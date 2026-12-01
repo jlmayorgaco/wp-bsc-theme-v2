@@ -93,7 +93,9 @@ if ( ! function_exists( 'bsc_get_free_shipping_progress_payload' ) ) {
 		}
 
 		$threshold = max( 0, (float) get_option( 'bsc_free_shipping_threshold', 300000 ) );
-		$current   = max( 0, (float) WC()->cart->get_subtotal() - (float) WC()->cart->get_discount_total() );
+		$current   = function_exists( 'bsc_cart_free_shipping_subtotal' )
+			? bsc_cart_free_shipping_subtotal()
+			: max( 0, (float) WC()->cart->get_subtotal() - (float) WC()->cart->get_discount_total() );
 		$qualified = $threshold <= 0 || $current >= $threshold || ( function_exists( 'bsc_cart_has_free_shipping_coupon' ) && bsc_cart_has_free_shipping_coupon() );
 		$remaining = $qualified ? 0 : max( 0, $threshold - $current );
 		$percent   = $threshold > 0 ? min( 100, (int) floor( ( $current / $threshold ) * 100 ) ) : 100;
