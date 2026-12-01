@@ -34,7 +34,7 @@ $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'larg
 				<p>Déjanos tus datos para avisarte cuando abramos una nueva fecha de este taller coreano y sé de las primeras personas en reservar tu lugar.</p>
 			</div>
 		<?php endif; ?>
-		<form class="bsc-workshops__booking" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form class="bsc-workshops__booking<?php if ( $open ) { echo ' bsc-workshops__booking--open'; } ?>" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="bsc_workshop_register">
 			<input type="hidden" name="workshop" value="<?php echo esc_attr( $id ); ?>">
 			<?php wp_nonce_field( 'bsc_workshop_register_' . $id, '_bsc_workshop_nonce', false ); ?>
@@ -51,6 +51,7 @@ $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'larg
 						</label>
 					<?php endforeach; ?>
 				</fieldset>
+				<div class="bsc-workshops__checkout">
 				<p class="bsc-workshops__remaining" data-remaining aria-live="polite"><?php echo esc_html( bsc_workshops_seat_label( $seats ) ); ?></p>
 				<div class="bsc-workshops__amount">
 					<div class="bsc-workshops__stepper">
@@ -60,7 +61,9 @@ $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'larg
 					</div>
 					<output class="bsc-workshops__price" data-price="<?php echo esc_attr( $settings['price'] ); ?>" data-group-price="<?php echo esc_attr( bsc_workshops_unit_price( $settings['price'], 2 ) ); ?>" aria-live="polite"><?php echo esc_html( bsc_workshops_price_label( $settings['price'] ) ); ?></output>
 				</div>
+				<p class="bsc-workshops__discount" data-discount hidden><s data-original></s> <span>-10% en cada cupo</span></p>
 				<button type="submit" class="bsc-workshops__button">¡ Reservar !</button>
+				</div>
 			<?php else : ?>
 				<div class="bsc-workshops__fields">
 					<label>Nombre completo: <input name="name" autocomplete="name" maxlength="120" required></label>

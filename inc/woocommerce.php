@@ -1402,14 +1402,32 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 		return false;
 	}
 
+	/**
+	 * Subtotal after discounts of the lines that ship. Virtual lines, such as
+	 * workshop seats, never count toward free shipping.
+	 */
+	function bsc_cart_free_shipping_subtotal(): float {
+		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return 0.0;
+		}
+
+		$total = 0.0;
+		foreach ( WC()->cart->get_cart() as $item ) {
+			$product = $item['data'] ?? null;
+			if ( $product instanceof WC_Product && $product->needs_shipping() ) {
+				$total += (float) ( $item['line_total'] ?? 0 );
+			}
+		}
+
+		return max( 0.0, $total );
+	}
+
 	function bsc_cart_qualifies_for_free_shipping(): bool {
 		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
 			return false;
 		}
 
-		$subtotal                = (float) WC()->cart->get_subtotal();
-		$discount                = (float) WC()->cart->get_discount_total();
-		$subtotal_after_discount = max( 0, $subtotal - $discount );
+		$subtotal_after_discount = bsc_cart_free_shipping_subtotal();
 		$min_amount              = (float) get_option( 'bsc_free_shipping_threshold', 300000 ); // BSC-064: configurable
 
 		return $subtotal_after_discount >= $min_amount || bsc_cart_has_free_shipping_coupon();
@@ -1422,9 +1440,7 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 			return $rates;
 		}
 
-		$subtotal                = WC()->cart->get_subtotal();
-		$discount                = WC()->cart->get_discount_total();
-		$subtotal_after_discount = $subtotal - $discount;
+		$subtotal_after_discount = bsc_cart_free_shipping_subtotal();
 		$min_amount              = (int) get_option( 'bsc_free_shipping_threshold', 300000 ); // BSC-064: configurable
 		// Si no alcanza el mínimo, eliminamos el envío gratuito
 		foreach ($rates as $rate_id => $rate) {

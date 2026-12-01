@@ -5,6 +5,16 @@
 
 
 jQuery(function ($) {
+  // Workshop seats: "Ir a pagar" stays disabled until the terms checkbox is ticked.
+  const syncWorkshopTerms = () => {
+    const $terms = $('[data-workshop-terms]');
+    if ($terms.length) {
+      $('[data-workshop-terms-button]').prop('disabled', !$terms.is(':checked'));
+    }
+  };
+  $(document).on('change', '[data-workshop-terms]', syncWorkshopTerms);
+  syncWorkshopTerms();
+
   /**
    * Constants for DOM selectors
    */
@@ -1160,6 +1170,11 @@ jQuery(function ($) {
         }
 
         $control.closest('tr').remove();
+        if ($('[data-workshop-cart-policy]').length && !$('.bsc__cart-row[data-workshop-ticket]').length) {
+          // The checkout button and terms box depend on the workshop seat: render the cart again.
+          window.location.reload();
+          return;
+        }
         $("[data-product_id=\"" + serverProductId + "\"].bsc__button-add-to-cart").removeClass('bsc__button-add-to-cart--hidden');
         $control.remove();
         $control.siblings('.added_to_cart.wc-forward').remove();

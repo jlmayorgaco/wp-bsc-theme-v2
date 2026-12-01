@@ -18,6 +18,12 @@ add_action( 'admin_enqueue_scripts', static function ( string $hook ) {
 		$dependencies[] = 'media-editor';
 	}
 	wp_enqueue_script( 'bsc-workshops-admin', $base . 'admin.js', $dependencies, bsc_get_asset_version( 'plugins/talleres/admin.js' ), true );
+	if ( current_user_can( 'upload_files' ) ) {
+		wp_localize_script( 'bsc-workshops-admin', 'bscWorkshopsAdmin', array(
+			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+			'posterNonce' => wp_create_nonce( 'bsc_workshops_video_poster' ),
+		) );
+	}
 } );
 
 function bsc_workshops_admin_guard(): void {
@@ -31,15 +37,39 @@ function bsc_workshops_admin_slot_fields( string $key, array $slot ): void {
 	$prefix = 'slots[' . $key . ']';
 	?>
 	<div class="bsc-workshops-admin__slot" data-workshop-slot>
-		<label>Horario visible <input name="<?php echo esc_attr( $prefix . '[label]' ); ?>" type="text" maxlength="120" value="<?php echo esc_attr( $slot['label'] ); ?>" placeholder="Sáb 24 - 10:00 a. m." required></label>
+		<label class="bsc-workshops-admin__slot-label">Horario visible <input name="<?php echo esc_attr( $prefix . '[label]' ); ?>" type="text" maxlength="120" value="<?php echo esc_attr( $slot['label'] ); ?>" placeholder="Sáb 24 - 10:00 a. m." required></label>
 		<label>Cupos <input name="<?php echo esc_attr( $prefix . '[capacity]' ); ?>" type="number" min="0" max="999" value="<?php echo esc_attr( $slot['capacity'] ); ?>" required></label>
-		<label>Fecha real para recordatorio <input name="<?php echo esc_attr( $prefix . '[start]' ); ?>" type="datetime-local" value="<?php echo esc_attr( $when ); ?>"></label>
-		<label class="bsc-workshops-admin__check"><input type="checkbox" name="<?php echo esc_attr( $prefix . '[open]' ); ?>" value="1" <?php checked( $slot['open'] ); ?>> Abierto</label>
-		<?php if ( isset( $slot['used'] ) ) : ?>
-			<span><?php echo esc_html( sprintf( '%d ocupados · %d disponibles', $slot['used'], bsc_workshops_available( $slot, $slot['used'] ) ) ); ?></span>
-		<?php endif; ?>
-		<button type="button" class="button-link-delete" data-remove-workshop-slot>Quitar horario</button>
+		<label>Fecha real (recordatorio) <input name="<?php echo esc_attr( $prefix . '[start]' ); ?>" type="datetime-local" value="<?php echo esc_attr( $when ); ?>"></label>
+		<div class="bsc-workshops-admin__slot-meta">
+			<label class="bsc-workshops-admin__check"><input type="checkbox" name="<?php echo esc_attr( $prefix . '[open]' ); ?>" value="1" <?php checked( $slot['open'] ); ?>> Abierto a reservas</label>
+			<?php if ( isset( $slot['used'] ) ) : ?>
+				<span class="bsc-admin-badge <?php echo $slot['used'] ? 'bsc-admin-badge--locked' : 'bsc-admin-badge--muted'; ?>"><?php echo esc_html( sprintf( '%d ocupados · %d disponibles', $slot['used'], bsc_workshops_available( $slot, $slot['used'] ) ) ); ?></span>
+			<?php endif; ?>
+			<button type="button" class="button-link-delete" data-remove-workshop-slot>Quitar horario</button>
+		</div>
 	</div>
+	<?php
+}
+
+function bsc_workshops_admin_video_item( int $video ): void {
+	$poster = get_the_post_thumbnail_url( $video, 'medium' );
+	?>
+	<li class="bsc-workshops-admin__video" data-video-id="<?php echo esc_attr( $video ); ?>" draggable="true">
+		<div class="bsc-workshops-admin__video-media">
+			<video src="<?php echo esc_url( wp_get_attachment_url( $video ) ); ?>"<?php if ( $poster ) : ?> poster="<?php echo esc_url( $poster ); ?>"<?php endif; ?> preload="metadata" controls muted playsinline></video>
+			<span class="bsc-workshops-admin__video-position" data-video-position></span>
+		</div>
+		<label class="bsc-workshops-admin__video-title">
+			<span>Título en la página</span>
+			<input type="text" name="video_titles[<?php echo esc_attr( $video ); ?>]" value="<?php echo esc_attr( $video ? get_post_field( 'post_title', $video, 'raw' ) : '' ); ?>" maxlength="120" placeholder="Ej.: Así son nuestros talleres" data-video-title>
+		</label>
+		<span class="bsc-workshops-admin__video-poster" data-video-poster-status aria-live="polite"></span>
+		<div class="bsc-workshops-admin__video-actions">
+			<button type="button" class="button button-small" data-move-video="-1" aria-label="Mover antes" title="Mover antes">&larr;</button>
+			<button type="button" class="button button-small" data-move-video="1" aria-label="Mover después" title="Mover después">&rarr;</button>
+			<button type="button" class="button-link-delete" data-remove-video>Quitar</button>
+		</div>
+	</li>
 	<?php
 }
 
@@ -53,6 +83,7 @@ function bsc_workshops_render_admin(): void {
 	$notices = array(
 		'saved' => 'Taller guardado.',
 		'gallery_saved' => 'Videos del carrusel guardados.',
+		'hero_saved' => 'Imagen del encabezado guardada.',
 		'updated' => 'Inscripción actualizada.',
 		'queued' => 'Correo añadido a la cola.',
 		'invalid' => 'Revisa el título, precio, horarios y cupos. Las fechas reales deben ser válidas.',
@@ -68,87 +99,184 @@ function bsc_workshops_render_admin(): void {
 	?>
 	<div class="wrap bsc-workshops-admin">
 		<header class="bsc-admin-page-header">
-			<div><h1>Talleres</h1><p class="bsc-admin-page-header__description">Publica la agenda y gestiona cupos, inscripciones y recordatorios.</p></div>
+			<div>
+				<span class="bsc-admin-page-header__eyebrow">BSC · Experiencias</span>
+				<h1>Talleres</h1>
+				<p class="bsc-admin-page-header__description">Publica la agenda, gestiona cupos e inscripciones y cuida cómo se ve la página pública.</p>
+			</div>
 			<div class="bsc-admin-page-header__actions">
-				<a class="button" href="<?php echo esc_url( bsc_workshops_public_url() ); ?>">Ver página pública</a>
-				<a class="button button-primary" href="<?php echo esc_url( bsc_workshops_admin_url() . '#taller-editor' ); ?>">Nuevo taller</a>
+				<a class="button" href="<?php echo esc_url( bsc_workshops_public_url() ); ?>" target="_blank" rel="noopener">Ver página pública</a>
+				<a class="button button-primary" href="<?php echo esc_url( bsc_workshops_admin_url() . '#taller-editor' ); ?>">+ Nuevo taller</a>
 			</div>
 		</header>
 		<?php if ( isset( $notices[ $notice ] ) ) : ?>
-			<div class="notice <?php echo in_array( $notice, array( 'saved', 'updated', 'queued' ), true ) ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html( $notices[ $notice ] ); ?></p></div>
+			<div class="notice is-dismissible <?php echo in_array( $notice, array( 'saved', 'gallery_saved', 'hero_saved', 'updated', 'queued' ), true ) ? 'notice-success' : 'notice-error'; ?>"><p><?php echo esc_html( $notices[ $notice ] ); ?></p></div>
 		<?php endif; ?>
+		<nav class="bsc-workshops-admin__nav" aria-label="Secciones de Talleres">
+			<a href="#taller-editor"><?php echo $post ? 'Editar taller' : 'Crear taller'; ?></a>
+			<?php if ( $post ) : ?><a href="#taller-inscripciones">Inscripciones</a><?php endif; ?>
+			<?php if ( current_user_can( 'upload_files' ) ) : ?>
+				<a href="#taller-hero">Imagen del encabezado</a>
+				<a href="#taller-videos">Videos del carrusel</a>
+			<?php endif; ?>
+		</nav>
+
 		<div class="bsc-workshops-admin__layout">
-			<section class="bsc-admin-panel">
-				<h2>Agenda de talleres</h2>
-				<?php if ( ! $list ) : ?><p>Aún no hay talleres. Crea el primero desde el formulario.</p><?php endif; ?>
-				<ul class="bsc-workshops-admin__list">
-					<?php foreach ( $list as $item ) : ?>
-						<li><a href="<?php echo esc_url( bsc_workshops_admin_url( $item->ID ) ); ?>" <?php if ( $item->ID === $id ) { echo 'aria-current="page"'; } ?>><?php echo esc_html( $item->post_title ); ?></a>
-							<small><?php echo 'publish' === $item->post_status ? 'Publicado' : 'Borrador'; ?><?php if ( bsc_workshops_is_demo( $item->ID ) ) { echo ' · Demo local'; } ?></small></li>
-					<?php endforeach; ?>
-				</ul>
-			</section>
-			<section class="bsc-admin-panel" id="taller-editor">
-				<h2><?php echo $post ? 'Editar taller' : 'Crear taller'; ?></h2>
+			<aside class="bsc-admin-panel bsc-workshops-admin__agenda" aria-labelledby="taller-agenda-title">
+				<div class="bsc-admin-panel__header">
+					<div>
+						<h2 class="bsc-admin-panel__title" id="taller-agenda-title">Agenda</h2>
+						<p class="bsc-admin-panel__description"><?php echo esc_html( sprintf( 1 === count( $list ) ? '%d taller' : '%d talleres', count( $list ) ) ); ?></p>
+					</div>
+				</div>
+				<?php if ( ! $list ) : ?>
+					<p class="bsc-workshops-admin__empty">Aún no hay talleres. Crea el primero con el formulario.</p>
+				<?php else : ?>
+					<ul class="bsc-workshops-admin__list">
+						<?php foreach ( $list as $item ) : ?>
+							<li>
+								<a href="<?php echo esc_url( bsc_workshops_admin_url( $item->ID ) . '#taller-editor' ); ?>"<?php if ( $item->ID === $id ) { echo ' aria-current="page"'; } ?>>
+									<strong><?php echo esc_html( $item->post_title ); ?></strong>
+									<span class="bsc-workshops-admin__badges">
+										<span class="bsc-admin-badge <?php echo 'publish' === $item->post_status ? 'bsc-admin-badge--success' : 'bsc-admin-badge--muted'; ?>"><?php echo 'publish' === $item->post_status ? 'Publicado' : 'Borrador'; ?></span>
+										<?php if ( bsc_workshops_is_demo( $item->ID ) ) : ?><span class="bsc-admin-badge bsc-admin-badge--warning">Demo local</span><?php endif; ?>
+									</span>
+								</a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+				<a class="button bsc-workshops-admin__new" href="<?php echo esc_url( bsc_workshops_admin_url() . '#taller-editor' ); ?>">+ Nuevo taller</a>
+			</aside>
+
+			<section class="bsc-admin-panel bsc-workshops-admin__editor-panel" id="taller-editor" aria-labelledby="taller-editor-title">
+				<div class="bsc-admin-panel__header">
+					<div>
+						<h2 class="bsc-admin-panel__title" id="taller-editor-title"><?php echo $post ? esc_html( 'Editar · ' . $post->post_title ) : 'Crear taller'; ?></h2>
+						<p class="bsc-admin-panel__description"><?php echo $post ? 'Los cambios se publican al guardar.' : 'Completa los datos y guarda como borrador o publícalo.'; ?></p>
+					</div>
+					<?php if ( $post ) : ?><a class="button" href="#taller-inscripciones">Ver inscripciones</a><?php endif; ?>
+				</div>
 				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" class="bsc-workshops-admin__editor">
 					<input type="hidden" name="action" value="bsc_workshop_save">
 					<input type="hidden" name="workshop" value="<?php echo esc_attr( $post ? $id : 0 ); ?>">
 					<input type="hidden" name="revision" value="<?php echo esc_attr( $post ? bsc_workshops_revision( $post, $settings ) : '' ); ?>">
 					<?php wp_nonce_field( 'bsc_workshop_save' ); ?>
-					<label>Nombre del taller <input name="title" value="<?php echo esc_attr( $post->post_title ?? '' ); ?>" maxlength="160" required placeholder="K-Beauty &amp; Matcha"></label>
-					<label>Descripción <textarea name="description" rows="3" maxlength="1600"><?php echo esc_textarea( $post->post_excerpt ?? '' ); ?></textarea></label>
-					<div class="bsc-workshops-admin__fields">
-						<label>Precio por persona (COP) <input name="price" type="number" min="0" max="4000000" step="1" value="<?php echo esc_attr( $settings['price'] ); ?>" required></label>
-						<label>Estado <select name="visibility"><option value="draft">Borrador</option><option value="publish" <?php selected( $post->post_status ?? '', 'publish' ); ?>>Publicado</option></select></label>
+
+					<div class="bsc-workshops-admin__group">
+						<h3>Información</h3>
+						<label>Nombre del taller <input name="title" value="<?php echo esc_attr( $post->post_title ?? '' ); ?>" maxlength="160" required placeholder="K-Beauty &amp; Matcha"></label>
+						<label>Descripción <textarea name="description" rows="3" maxlength="1600"><?php echo esc_textarea( $post->post_excerpt ?? '' ); ?></textarea></label>
+						<label>Lugar e indicaciones para el correo <textarea name="venue" rows="2" maxlength="500"><?php echo esc_textarea( $settings['venue'] ); ?></textarea></label>
 					</div>
-					<label>Lugar e indicaciones para el correo <textarea name="venue" rows="2" maxlength="500"><?php echo esc_textarea( $settings['venue'] ); ?></textarea></label>
-					<div class="bsc-workshops-admin__media">
-						<input type="hidden" name="image" value="<?php echo esc_attr( $settings['image'] ); ?>">
-						<?php if ( current_user_can( 'upload_files' ) ) : ?>
-							<div data-workshop-image><?php echo wp_get_attachment_image( $settings['image'], 'thumbnail' ); ?></div>
-							<button type="button" class="button" data-choose-workshop-image>Elegir foto</button>
-							<button type="button" class="button-link-delete" data-clear-workshop-image>Quitar foto</button>
-						<?php endif; ?>
+
+					<div class="bsc-workshops-admin__group bsc-workshops-admin__group--split">
+						<div>
+							<h3>Precio y estado</h3>
+							<div class="bsc-workshops-admin__fields">
+								<label>Precio por persona (COP) <input name="price" type="number" min="0" max="4000000" step="1" value="<?php echo esc_attr( $settings['price'] ); ?>" required></label>
+								<label>Estado <select name="visibility"><option value="draft">Borrador</option><option value="publish" <?php selected( $post->post_status ?? '', 'publish' ); ?>>Publicado</option></select></label>
+							</div>
+						</div>
+						<div>
+							<h3>Foto del taller</h3>
+							<div class="bsc-workshops-admin__media">
+								<input type="hidden" name="image" value="<?php echo esc_attr( $settings['image'] ); ?>">
+								<?php if ( current_user_can( 'upload_files' ) ) : ?>
+									<div class="bsc-workshops-admin__media-thumb" data-workshop-image><?php echo wp_get_attachment_image( $settings['image'], 'thumbnail' ); ?></div>
+									<button type="button" class="button" data-choose-workshop-image>Elegir foto</button>
+									<button type="button" class="button-link-delete" data-clear-workshop-image>Quitar foto</button>
+								<?php else : ?>
+									<p class="description">Necesitas permiso para subir archivos.</p>
+								<?php endif; ?>
+							</div>
+						</div>
 					</div>
-					<fieldset>
-						<legend>Horarios y cupos</legend>
+
+					<div class="bsc-workshops-admin__group">
+						<div class="bsc-workshops-admin__group-head">
+							<h3>Horarios y cupos</h3>
+							<button type="button" class="button" data-add-workshop-slot>+ Añadir horario</button>
+						</div>
 						<p class="description">Escribe el horario tal como debe verse en la agenda. Con fecha real, el cupo cierra al empezar el taller y el correo sale unas 24 horas antes. Zona horaria: <?php echo esc_html( wp_timezone_string() ); ?>.</p>
-						<div data-workshop-slots>
+						<div class="bsc-workshops-admin__slots" data-workshop-slots>
 							<?php foreach ( $settings['slots'] as $key => $slot ) : ?>
 								<?php bsc_workshops_admin_slot_fields( $key, $slot + array( 'used' => $counts[ $key ] ?? 0 ) ); ?>
 							<?php endforeach; ?>
 						</div>
 						<template data-workshop-slot-template><?php bsc_workshops_admin_slot_fields( '__new__', array( 'label' => '', 'capacity' => 1, 'start' => 0, 'open' => true ) ); ?></template>
-						<button type="button" class="button" data-add-workshop-slot>Añadir horario</button>
-					</fieldset>
-					<div><button class="button button-primary" type="submit">Guardar taller</button></div>
-				</form>
-			</section>
-		</div>
-		<?php if ( current_user_can( 'upload_files' ) ) : ?>
-			<section class="bsc-admin-panel bsc-workshops-admin__bookings" id="taller-videos">
-				<h2>Videos del carrusel</h2>
-				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" data-workshop-gallery>
-					<input type="hidden" name="action" value="bsc_workshop_save_gallery">
-					<input type="hidden" name="workshop" value="<?php echo esc_attr( $id ); ?>">
-					<?php wp_nonce_field( 'bsc_workshop_save_gallery' ); ?>
-					<?php $videos = bsc_workshops_gallery_ids(); ?>
-					<input type="hidden" name="video_ids" value="<?php echo esc_attr( implode( ',', $videos ) ); ?>">
-					<p>El carrusel usa el título de cada video de la biblioteca y el orden en que los eliges.</p>
-					<ol data-workshop-videos>
-						<?php foreach ( $videos as $video ) : ?>
-							<li><?php echo esc_html( get_the_title( $video ) ); ?></li>
-						<?php endforeach; ?>
-					</ol>
-					<div class="bsc-workshops-admin__actions">
-						<button type="button" class="button" data-choose-workshop-videos>Elegir videos</button>
-						<button type="button" class="button-link-delete" data-clear-workshop-videos>Quitar todos</button>
-						<button class="button button-primary" type="submit">Guardar videos</button>
+					</div>
+
+					<div class="bsc-admin-sticky-submit bsc-workshops-admin__submit">
+						<button class="button button-primary button-large" type="submit">Guardar taller</button>
 					</div>
 				</form>
 			</section>
-		<?php endif; ?>
+		</div>
+
 		<?php if ( $post ) { bsc_workshops_render_bookings( $post, $settings ); } ?>
+
+		<?php if ( current_user_can( 'upload_files' ) ) : ?>
+			<div class="bsc-workshops-admin__section-head">
+				<h2>Página pública</h2>
+				<p>Lo que ven los clientes en /talleres. Cada bloque se guarda por separado.</p>
+			</div>
+			<div class="bsc-workshops-admin__public">
+				<?php $hero = bsc_workshops_hero_id(); ?>
+				<section class="bsc-admin-panel bsc-workshops-admin__hero" id="taller-hero" aria-labelledby="taller-hero-title">
+					<div class="bsc-admin-panel__header">
+						<div>
+							<h2 class="bsc-admin-panel__title" id="taller-hero-title">Imagen del encabezado</h2>
+							<p class="bsc-admin-panel__description">Foto horizontal de al menos 1920 px de ancho.</p>
+						</div>
+					</div>
+					<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" data-workshop-hero>
+						<input type="hidden" name="action" value="bsc_workshop_save_hero">
+						<input type="hidden" name="workshop" value="<?php echo esc_attr( $id ); ?>">
+						<input type="hidden" name="hero_image" value="<?php echo esc_attr( $hero ?: '' ); ?>">
+						<?php wp_nonce_field( 'bsc_workshop_save_hero' ); ?>
+						<div class="bsc-workshops-admin__hero-preview" data-hero-preview data-default-src="<?php echo esc_url( get_template_directory_uri() . '/images/talleres/mesa.webp' ); ?>">
+							<img src="<?php echo esc_url( $hero ? wp_get_attachment_image_url( $hero, 'large' ) : get_template_directory_uri() . '/images/talleres/mesa.webp' ); ?>" alt="">
+						</div>
+						<p class="bsc-workshops-admin__hero-status" data-hero-status><?php echo $hero ? esc_html( 'Imagen personalizada: ' . get_the_title( $hero ) ) : 'Imagen original del tema.'; ?></p>
+						<p class="description">La vista previa recorta la imagen igual que la página: franja horizontal, centrada a lo ancho y un poco por debajo del centro a lo alto.</p>
+						<div class="bsc-workshops-admin__actions">
+							<button class="button button-primary" type="submit">Guardar imagen</button>
+							<button type="button" class="button" data-choose-hero-image>Cambiar imagen</button>
+							<button type="button" class="button-link-delete" data-reset-hero-image<?php if ( ! $hero ) { echo ' hidden'; } ?>>Volver a la original</button>
+							<span class="bsc-workshops-admin__dirty" data-dirty hidden>Cambios sin guardar</span>
+						</div>
+					</form>
+				</section>
+
+				<section class="bsc-admin-panel bsc-workshops-admin__gallery" id="taller-videos" aria-labelledby="taller-videos-title">
+					<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" data-workshop-gallery>
+						<div class="bsc-admin-panel__header">
+							<div>
+								<h2 class="bsc-admin-panel__title" id="taller-videos-title">Videos del carrusel</h2>
+								<p class="bsc-admin-panel__description">Se muestran en este orden. Arrastra las tarjetas o usa las flechas; el título aparece debajo de cada video.</p>
+							</div>
+							<button type="button" class="button" data-choose-workshop-videos>+ Añadir o cambiar videos</button>
+						</div>
+						<input type="hidden" name="action" value="bsc_workshop_save_gallery">
+						<input type="hidden" name="workshop" value="<?php echo esc_attr( $id ); ?>">
+						<?php wp_nonce_field( 'bsc_workshop_save_gallery' ); ?>
+						<?php $videos = bsc_workshops_gallery_ids(); ?>
+						<input type="hidden" name="video_ids" value="<?php echo esc_attr( implode( ',', $videos ) ); ?>">
+						<p class="bsc-workshops-admin__empty" data-videos-empty<?php if ( $videos ) { echo ' hidden'; } ?>>No hay videos elegidos. Mientras tanto la página muestra tres fotos de ejemplo.</p>
+						<ol class="bsc-workshops-admin__videos" data-workshop-videos>
+							<?php foreach ( $videos as $video ) { bsc_workshops_admin_video_item( $video ); } ?>
+						</ol>
+						<template data-workshop-video-template><?php bsc_workshops_admin_video_item( 0 ); ?></template>
+						<div class="bsc-workshops-admin__actions">
+							<button class="button button-primary" type="submit">Guardar videos</button>
+							<button type="button" class="button-link-delete" data-clear-workshop-videos>Quitar todos</button>
+							<span class="bsc-workshops-admin__dirty" data-dirty hidden>Cambios sin guardar</span>
+						</div>
+					</form>
+				</section>
+			</div>
+		<?php endif; ?>
 	</div>
 	<?php
 }
@@ -162,6 +290,26 @@ function bsc_workshops_admin_redirect( int $id, string $notice, string $section 
 	exit;
 }
 
+add_action( 'admin_post_bsc_workshop_save_hero', 'bsc_workshops_admin_save_hero' );
+function bsc_workshops_admin_save_hero(): void {
+	bsc_workshops_admin_guard();
+	check_admin_referer( 'bsc_workshop_save_hero' );
+	if ( ! current_user_can( 'upload_files' ) ) {
+		wp_die( 'No tienes permiso para cambiar imágenes.', '', array( 'response' => 403 ) );
+	}
+	$image = absint( bsc_workshops_input( 'hero_image' ) );
+	$workshop = absint( bsc_workshops_input( 'workshop' ) );
+	if ( $image && ! wp_attachment_is_image( $image ) ) {
+		bsc_workshops_admin_redirect( $workshop, 'failed', 'taller-hero' );
+	}
+	if ( $image ) {
+		update_option( 'bsc_workshops_hero', $image, false );
+	} else {
+		delete_option( 'bsc_workshops_hero' );
+	}
+	bsc_workshops_admin_redirect( $workshop, $image === bsc_workshops_hero_id() ? 'hero_saved' : 'failed', 'taller-hero' );
+}
+
 add_action( 'admin_post_bsc_workshop_save_gallery', 'bsc_workshops_admin_save_gallery' );
 function bsc_workshops_admin_save_gallery(): void {
 	bsc_workshops_admin_guard();
@@ -171,7 +319,60 @@ function bsc_workshops_admin_save_gallery(): void {
 	}
 	$videos = bsc_workshops_video_ids( explode( ',', bsc_workshops_input( 'video_ids' ) ) );
 	$saved  = update_option( 'bsc_workshops_gallery', $videos, false ) || $videos === get_option( 'bsc_workshops_gallery' );
+	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each title is sanitized below.
+	$titles = isset( $_POST['video_titles'] ) && is_array( $_POST['video_titles'] ) ? wp_unslash( $_POST['video_titles'] ) : array();
+	foreach ( $videos as $video ) {
+		if ( ! isset( $titles[ $video ] ) || ! is_string( $titles[ $video ] ) || ! current_user_can( 'edit_post', $video ) ) {
+			continue;
+		}
+		$title = sanitize_text_field( $titles[ $video ] );
+		if ( '' !== $title && get_post_field( 'post_title', $video, 'raw' ) !== $title ) {
+			$saved = ! is_wp_error( wp_update_post( array( 'ID' => $video, 'post_title' => $title ), true ) ) && $saved;
+		}
+	}
 	bsc_workshops_admin_redirect( absint( bsc_workshops_input( 'workshop' ) ), $saved ? 'gallery_saved' : 'failed', 'taller-videos' );
+}
+
+add_action( 'wp_ajax_bsc_workshops_video_poster', 'bsc_workshops_admin_video_poster' );
+/**
+ * Stores a frame captured in the browser as the video's poster (its featured image).
+ */
+function bsc_workshops_admin_video_poster(): void {
+	check_ajax_referer( 'bsc_workshops_video_poster' );
+	$video = absint( bsc_workshops_input( 'video_id' ) );
+	if ( ! bsc_current_user_has_bsc_page_access( 'bsc-talleres' ) || ! current_user_can( 'upload_files' ) || ! current_user_can( 'edit_post', $video ) ) {
+		wp_send_json_error( array( 'message' => 'Sin permiso.' ), 403 );
+	}
+	if ( ! bsc_workshops_video_ids( array( $video ) ) ) {
+		wp_send_json_error( array( 'message' => 'Video no válido.' ), 400 );
+	}
+	$existing = get_the_post_thumbnail_url( $video, 'medium' );
+	if ( $existing ) {
+		wp_send_json_success( array( 'url' => $existing ) );
+	}
+	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- validated below and by media_handle_upload().
+	if ( empty( $_FILES['poster']['tmp_name'] ) || ! empty( $_FILES['poster']['error'] ) || (int) $_FILES['poster']['size'] > 5 * MB_IN_BYTES ) {
+		wp_send_json_error( array( 'message' => 'Imagen no válida.' ), 400 );
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$_FILES['poster']['name'] = sanitize_file_name( pathinfo( (string) get_attached_file( $video ), PATHINFO_FILENAME ) . '-poster.jpg' );
+	$_FILES['poster']['type'] = 'image/jpeg';
+	$poster = media_handle_upload(
+		'poster',
+		$video,
+		array( 'post_title' => get_the_title( $video ) . ' (portada)' ),
+		array( 'test_form' => false, 'mimes' => array( 'jpg|jpeg|jpe' => 'image/jpeg' ) )
+	);
+	if ( is_wp_error( $poster ) ) {
+		wp_send_json_error( array( 'message' => $poster->get_error_message() ), 400 );
+	}
+	if ( ! wp_attachment_is_image( $poster ) || ! set_post_thumbnail( $video, $poster ) ) {
+		wp_delete_attachment( $poster, true );
+		wp_send_json_error( array( 'message' => 'No se pudo enlazar la portada.' ), 500 );
+	}
+	wp_send_json_success( array( 'url' => (string) get_the_post_thumbnail_url( $video, 'medium' ) ) );
 }
 
 add_action( 'admin_post_bsc_workshop_save', 'bsc_workshops_admin_save' );
@@ -280,9 +481,14 @@ function bsc_workshops_render_bookings( WP_Post $post, array $settings ): void {
 	$demo = bsc_workshops_is_demo( $id );
 	?>
 	<section class="bsc-admin-panel bsc-workshops-admin__bookings" id="taller-inscripciones">
-		<h2>Inscripciones · <?php echo esc_html( $post->post_title ); ?></h2>
+		<div class="bsc-admin-panel__header">
+			<div>
+				<h2 class="bsc-admin-panel__title">Inscripciones · <?php echo esc_html( $post->post_title ); ?></h2>
+				<p class="bsc-admin-panel__description"><?php echo esc_html( sprintf( 1 === $total ? '%d inscripción' : '%d inscripciones', $total ) ); ?></p>
+			</div>
+		</div>
 		<?php if ( ! $total ) : ?>
-			<p>Aún no hay inscripciones para este taller.</p>
+			<p class="bsc-workshops-admin__empty">Aún no hay inscripciones para este taller.</p>
 		<?php else : ?>
 			<div class="bsc-admin-table-wrap">
 				<table class="widefat striped">

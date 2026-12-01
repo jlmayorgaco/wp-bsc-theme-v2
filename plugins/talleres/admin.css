@@ -1,32 +1,104 @@
-.bsc-workshops-admin__layout { display:grid; grid-template-columns:minmax(230px, 1fr) minmax(0, 3fr); gap:20px; align-items:start; }
-.bsc-workshops-admin__layout .bsc-admin-panel,
-.bsc-workshops-admin__bookings { padding:20px; }
-.bsc-workshops-admin__layout h2,
-.bsc-workshops-admin__bookings h2 { margin-top:0; }
-.bsc-workshops-admin__list { margin:0; }
-.bsc-workshops-admin__list li { display:flex; justify-content:space-between; gap:8px; padding:10px 0; border-top:1px solid #eee; }
-.bsc-workshops-admin__list [aria-current="page"] { font-weight:700; }
-.bsc-workshops-admin__editor { display:grid; gap:15px; }
+/* Talleres admin — layout: agenda + editor, inscripciones, página pública. */
+.bsc-workshops-admin { --ws-line:#dcdcde; --ws-soft:#f6f7f7; --ws-muted:#646970; --ws-accent:#ffb6c1; max-width:1480px; }
+.bsc-workshops-admin [id] { scroll-margin-top:90px; }
+.bsc-workshops-admin .bsc-admin-panel { padding:20px; }
+.bsc-workshops-admin .bsc-admin-panel__title { font-size:16px; }
+.bsc-workshops-admin h3 { margin:0 0 10px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#3c434a; }
+.bsc-workshops-admin .bsc-admin-badge { display:inline-flex; min-height:20px; padding:1px 8px; white-space:nowrap; }
+.bsc-workshops-admin .button-link-delete { border:0; background:none; padding:0; min-height:0; color:#b32d2e; text-decoration:underline; text-underline-offset:2px; cursor:pointer; font-size:13px; }
+.bsc-workshops-admin .button-link-delete:hover { color:#8a2424; }
+.bsc-workshops-admin__empty { margin:0; padding:18px; border:1px dashed #c3c4c7; border-radius:8px; color:var(--ws-muted); text-align:center; background:#fbfbfb; }
+
+/* Section navigation */
+.bsc-workshops-admin__nav { position:sticky; top:32px; z-index:30; display:flex; flex-wrap:wrap; gap:6px; margin:0 0 18px; padding:8px; background:rgba(240,240,241,.92); backdrop-filter:blur(6px); border-radius:10px; }
+.bsc-workshops-admin__nav a { padding:6px 14px; border-radius:999px; background:#fff; border:1px solid var(--ws-line); color:#1d2327; font-weight:600; text-decoration:none; }
+.bsc-workshops-admin__nav a:hover, .bsc-workshops-admin__nav a:focus-visible { border-color:#2271b1; color:#2271b1; }
+
+/* Agenda + editor */
+.bsc-workshops-admin__layout { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:20px; align-items:start; }
+.bsc-workshops-admin__agenda { position:sticky; top:96px; display:grid; gap:12px; }
+.bsc-workshops-admin__agenda .bsc-admin-panel__header { margin:0; }
+.bsc-workshops-admin__list { display:grid; gap:6px; margin:0; }
+.bsc-workshops-admin__list li { margin:0; }
+.bsc-workshops-admin__list a { display:grid; gap:6px; padding:10px 12px; border:1px solid var(--ws-line); border-radius:8px; color:#1d2327; text-decoration:none; transition:border-color .15s, background .15s; }
+.bsc-workshops-admin__list a:hover { border-color:#2271b1; }
+.bsc-workshops-admin__list a[aria-current="page"] { border-color:var(--ws-accent); background:#fff5f7; box-shadow:inset 3px 0 0 var(--ws-accent); }
+.bsc-workshops-admin__badges { display:flex; flex-wrap:wrap; gap:4px; }
+.bsc-workshops-admin__new { justify-content:center; text-align:center; }
+
+.bsc-workshops-admin__editor { display:grid; gap:16px; }
+.bsc-workshops-admin__group { display:grid; gap:12px; padding:16px; border:1px solid var(--ws-line); border-radius:8px; background:#fff; }
+.bsc-workshops-admin__group h3 { margin:0; }
+.bsc-workshops-admin__group--split { grid-template-columns:minmax(0, 3fr) minmax(220px, 2fr); gap:20px; }
+.bsc-workshops-admin__group--split > div { display:grid; gap:12px; align-content:start; }
+.bsc-workshops-admin__group-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.bsc-workshops-admin__group .description { margin:0; }
 .bsc-workshops-admin__editor label { display:grid; gap:4px; min-width:0; font-weight:600; }
 .bsc-workshops-admin__editor input:not([type="checkbox"]),
 .bsc-workshops-admin__editor select,
-.bsc-workshops-admin__editor textarea { width:100%; max-width:100%; }
-.bsc-workshops-admin__editor fieldset { min-width:0; border:1px solid #dcdcde; padding:12px; border-radius:8px; }
-.bsc-workshops-admin__editor legend { padding:0 6px; font-weight:700; }
+.bsc-workshops-admin__editor textarea { width:100%; max-width:100%; min-height:36px; }
 .bsc-workshops-admin__fields { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
-.bsc-workshops-admin__slot { display:grid; grid-template-columns:minmax(135px, 2fr) 70px minmax(160px, 1fr); gap:8px 12px; align-items:center; padding:12px; background:#f6f7f7; border-radius:6px; margin:10px 0; }
-.bsc-workshops-admin__slot .bsc-workshops-admin__check { display:flex; align-items:center; }
-.bsc-workshops-admin__slot .button-link-delete { justify-self:start; }
-.bsc-workshops-admin__actions,
-.bsc-workshops-admin__media { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.bsc-workshops-admin__media img { display:block; width:72px; height:72px; object-fit:cover; border-radius:6px; }
+.bsc-workshops-admin__media { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.bsc-workshops-admin__media img { display:block; width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--ws-line); }
 .bsc-workshops-admin__media [data-workshop-image]:empty { display:none; }
+.bsc-workshops-admin__media [data-workshop-image]:empty ~ [data-clear-workshop-image] { display:none; }
+
+.bsc-workshops-admin__slots { display:grid; gap:10px; }
+.bsc-workshops-admin__slots:empty { display:none; }
+.bsc-workshops-admin__slot { display:grid; grid-template-columns:minmax(180px, 2fr) 90px minmax(200px, 1.3fr); gap:10px 12px; align-items:end; padding:12px 14px; background:var(--ws-soft); border:1px solid var(--ws-line); border-left:3px solid var(--ws-accent); border-radius:8px; }
+.bsc-workshops-admin__slot-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
+.bsc-workshops-admin__slot-meta .button-link-delete { margin-left:auto; }
+.bsc-workshops-admin__editor .bsc-workshops-admin__check { display:flex; align-items:center; gap:6px; }
+.bsc-workshops-admin__submit { margin:0; }
+
+/* Inscripciones */
 .bsc-workshops-admin__bookings { margin-top:20px; }
 .bsc-workshops-admin__bookings .widefat { min-width:620px; }
 .bsc-workshops-admin__bookings nav { margin-top:14px; }
+.bsc-workshops-admin__bookings .bsc-workshops-admin__actions { gap:6px 10px; }
+
+/* Página pública */
+.bsc-workshops-admin__section-head { margin:32px 0 12px; padding-top:20px; border-top:1px solid var(--ws-line); }
+.bsc-workshops-admin__section-head h2 { margin:0; font-size:20px; }
+.bsc-workshops-admin__section-head p { margin:4px 0 0; color:var(--ws-muted); }
+.bsc-workshops-admin__public { display:grid; grid-template-columns:minmax(300px, 1fr) minmax(0, 2fr); gap:20px; align-items:start; }
+.bsc-workshops-admin__actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+.bsc-workshops-admin__dirty { padding:2px 10px; border-radius:999px; background:#fff7ed; border:1px solid #fdba74; color:#9a3412; font-size:12px; font-weight:600; }
+.bsc-workshops-admin__dirty[hidden] { display:none; }
+
+.bsc-workshops-admin__hero form { display:grid; gap:10px; }
+.bsc-workshops-admin__hero-preview { border-radius:8px; overflow:hidden; background:#f0f0f1; border:1px solid var(--ws-line); }
+.bsc-workshops-admin__hero-preview img { display:block; width:100%; aspect-ratio:3 / 1; object-fit:cover; object-position:50% 59%; }
+.bsc-workshops-admin__hero-status { margin:0; font-weight:600; }
+.bsc-workshops-admin__hero .description { margin:0; }
+
+.bsc-workshops-admin__gallery form { display:grid; gap:14px; }
+.bsc-workshops-admin__gallery .bsc-admin-panel__header { margin:0; }
+.bsc-workshops-admin__videos { display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:14px; margin:0; padding:0; list-style:none; }
+.bsc-workshops-admin__videos:empty { display:none; }
+.bsc-workshops-admin__video { display:grid; gap:8px; align-content:start; margin:0; padding:8px; background:#fff; border:1px solid var(--ws-line); border-radius:10px; cursor:grab; transition:box-shadow .15s, border-color .15s; }
+.bsc-workshops-admin__video:hover { border-color:#c3c4c7; box-shadow:0 6px 18px rgba(0,0,0,.07); }
+.bsc-workshops-admin__video.is-dragging { opacity:.45; border-style:dashed; }
+.bsc-workshops-admin__video-media { position:relative; }
+.bsc-workshops-admin__video video { display:block; width:100%; aspect-ratio:9 / 16; object-fit:cover; background:#1d2327; border-radius:6px; }
+.bsc-workshops-admin__video-position { position:absolute; top:8px; left:8px; padding:2px 8px; border-radius:999px; background:rgba(29,35,39,.78); color:#fff; font-size:11px; font-weight:700; pointer-events:none; }
+.bsc-workshops-admin__video-title { display:grid; gap:3px; font-size:11px; font-weight:600; color:var(--ws-muted); }
+.bsc-workshops-admin__video-title input { width:100%; font-size:13px; font-weight:600; color:#1d2327; cursor:text; }
+.bsc-workshops-admin__video-poster { color:var(--ws-muted); font-size:11px; font-style:italic; }
+.bsc-workshops-admin__video-poster:empty { display:none; }
+.bsc-workshops-admin__video-actions { display:flex; align-items:center; gap:4px; }
+.bsc-workshops-admin__video-actions .button { min-width:30px; justify-content:center; }
+.bsc-workshops-admin__video-actions .button-link-delete { margin-left:auto; font-size:12px; }
+
+@media (max-width: 1280px) {
+  .bsc-workshops-admin__public { grid-template-columns:minmax(0, 1fr); }
+}
 @media (max-width: 1100px) {
   .bsc-workshops-admin__layout { grid-template-columns:minmax(0, 1fr); }
+  .bsc-workshops-admin__agenda { position:static; }
+  .bsc-workshops-admin__group--split { grid-template-columns:minmax(0, 1fr); }
 }
-@media (max-width: 600px) {
+@media (max-width: 782px) {
+  .bsc-workshops-admin__nav { top:46px; border-radius:8px; }
   .bsc-workshops-admin__fields, .bsc-workshops-admin__slot { grid-template-columns:minmax(0, 1fr); }
 }

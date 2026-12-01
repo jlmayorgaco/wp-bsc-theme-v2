@@ -81,6 +81,11 @@ function bsc_workshops_gallery_ids(): array {
 	return bsc_workshops_video_ids( (array) get_option( 'bsc_workshops_gallery', array() ) );
 }
 
+function bsc_workshops_hero_id(): int {
+	$id = absint( get_option( 'bsc_workshops_hero', 0 ) );
+	return $id && wp_attachment_is_image( $id ) ? $id : 0;
+}
+
 function bsc_workshops_settings( int $id ): array {
 	$data = $id > 0 ? get_post_meta( $id, '_bsc_workshop_settings', true ) : null;
 	$defaults = array( 'price' => 0, 'venue' => '', 'image' => 0, 'slots' => array() );
