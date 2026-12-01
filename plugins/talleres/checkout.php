@@ -3,6 +3,55 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/orders.php';
 
+/** Shown in the Talleres FAQ and on the cart when it holds a workshop seat. */
+function bsc_workshops_seat_policy(): string {
+	return 'Los cupos no son reembolsables ni aplican para cambio de fecha, porque al reservar tu lugar dejamos de venderlo a alguien más. Si no puedes asistir, escríbenos por WhatsApp y puedes ceder tu cupo a la persona que quieras! :)';
+}
+
+/** Terms acceptance for workshop seats: the cart form stores it in the session, checkout requires it. */
+function bsc_workshops_terms_accepted(): bool {
+	return function_exists( 'WC' ) && WC()->session && WC()->session->get( 'bsc_workshop_terms' );
+}
+
+function bsc_workshops_terms_url(): string {
+	$page = function_exists( 'wc_terms_and_conditions_page_id' ) ? wc_terms_and_conditions_page_id() : 0;
+	return $page ? (string) get_permalink( $page ) : home_url( '/policies/' );
+}
+
+add_action( 'template_redirect', static function (): void {
+	if ( ! function_exists( 'is_cart' ) || ! is_cart() || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! isset( $_POST['bsc_workshop_terms_submit'] ) ) {
+		return;
+	}
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_bsc_workshop_terms_nonce'] ?? '' ) ), 'bsc_workshop_terms' ) ) {
+		wc_add_notice( 'La sesión expiró. Vuelve a intentarlo.', 'error' );
+		wp_safe_redirect( wc_get_cart_url() );
+		exit;
+	}
+	if ( empty( $_POST['bsc_workshop_terms'] ) ) {
+		wc_add_notice( 'Debes aceptar los términos y condiciones para continuar.', 'error' );
+		wp_safe_redirect( wc_get_cart_url() );
+		exit;
+	}
+	WC()->session->set( 'bsc_workshop_terms', 1 );
+	wp_safe_redirect( wc_get_checkout_url() );
+	exit;
+} );
+
+add_action( 'template_redirect', static function (): void {
+	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || is_wc_endpoint_url() || ! bsc_workshops_cart_has_tickets() || bsc_workshops_terms_accepted() ) {
+		return;
+	}
+	wc_add_notice( 'Acepta los términos y condiciones del taller para continuar al pago.', 'error' );
+	wp_safe_redirect( wc_get_cart_url() );
+	exit;
+}, 20 );
+
+add_action( 'woocommerce_after_checkout_validation', static function ( array $data, WP_Error $errors ): void {
+	if ( bsc_workshops_cart_has_tickets() && ! bsc_workshops_terms_accepted() ) {
+		$errors->add( 'bsc_workshop_terms', 'Acepta los términos y condiciones del taller en el carrito para continuar.' );
+	}
+}, 10, 2 );
+
 /** Each workshop has one WooCommerce product. The slot is a cart-line attribute. */
 function bsc_workshops_product( int $id ) {
 	return BSC_DB_Lock::run( 'workshop:' . $id, static function () use ( $id ) {

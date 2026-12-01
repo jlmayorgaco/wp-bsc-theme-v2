@@ -47,14 +47,29 @@ $questions = array(
 	'¿Necesito llevar algo al taller coreano?' => 'Nada, nosotras te damos todoooo skincare, dispositivos coreanos, tips, trucos y más! Solo ven sin maquillaje.',
 	'¿Puedo ir sin saber nada de skincare?' => 'Sí. Te acompañamos paso a paso para que puedas repetir la rutina en casa.',
 	'¿Dónde queda exactamente?' => 'Los talleres son presenciales en Bogotá, cerca al Parque de la 93. Compartimos los detalles del lugar con la reserva confirmada.',
-	'¿Puedo cambiar mi fecha?' => 'Escríbenos por WhatsApp con el correo de tu reserva para revisar qué horarios tienen cupos.',
+	'¿Puedo cambiar mi fecha?' => bsc_workshops_seat_policy(),
 );
 
 get_header();
 ?>
 <main class="bsc bsc-workshops" id="talleres">
 	<section class="bsc-workshops__hero" aria-labelledby="talleres-title">
-		<img src="<?php echo esc_url( $assets . 'mesa.webp' ); ?>" alt="Mesa del taller Bubbles con espejos, toallas y accesorios de skincare" width="1104" height="974" fetchpriority="high">
+		<?php
+		$hero_alt = 'Mesa del taller Bubbles con espejos, toallas y accesorios de skincare';
+		$hero_id  = bsc_workshops_hero_id();
+		$hero_img = $hero_id ? wp_get_attachment_image( $hero_id, 'full', false, array(
+			'alt'           => trim( (string) get_post_meta( $hero_id, '_wp_attachment_image_alt', true ) ) ?: $hero_alt,
+			'sizes'         => '100vw',
+			'fetchpriority' => 'high',
+			'loading'       => 'eager',
+			'decoding'      => 'async',
+		) ) : '';
+		?>
+		<?php if ( $hero_img ) : ?>
+			<?php echo $hero_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-escaped markup. ?>
+		<?php else : ?>
+			<img src="<?php echo esc_url( $assets . 'mesa.webp' ); ?>" alt="<?php echo esc_attr( $hero_alt ); ?>" width="1104" height="974" fetchpriority="high">
+		<?php endif; ?>
 		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" href="#talleres-agenda">¡ Quierooo asistir !</a>
 	</section>
 
@@ -79,10 +94,9 @@ get_header();
 			<aside class="bsc-workshops__benefits" aria-label="Qué incluye el taller">
 				<ul>
 					<?php foreach ( $benefits as $icon => $copy ) : ?>
-						<li><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?php echo esc_attr( $icons[ $icon ] ); ?>"/></svg><span><?php echo wp_kses( $copy, array( 'strong' => array(), 'br' => array() ) ); ?></span></li>
+						<li><?php if ( 'smile' === $icon ) : ?><img src="<?php echo esc_url( $assets . 'carita.png' ); ?>" width="30" height="30" alt="" aria-hidden="true" loading="lazy" decoding="async"><?php else : ?><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?php echo esc_attr( $icons[ $icon ] ); ?>"/></svg><?php endif; ?><span><?php echo wp_kses( $copy, array( 'strong' => array(), 'br' => array() ) ); ?></span></li>
 					<?php endforeach; ?>
 				</ul>
-				<a class="bsc-workshops__benefit-photo" href="#talleres-experiencia" aria-label="Ver cómo se vive un taller"><img src="<?php echo esc_url( $assets . 'experiencia.webp' ); ?>" width="720" height="1278" alt="" loading="lazy"></a>
 			</aside>
 			<div class="bsc-workshops__cards">
 				<?php if ( ! $agenda ) : ?>
@@ -100,13 +114,15 @@ get_header();
 	</section>
 
 	<div class="bsc-workshops__ribbon">
-		<p>
-			<span class="bsc-workshops__ribbon-lead" aria-hidden="true">Según tu tipo de piel <span>///</span></span>
-			Taller coreano privado y personalizado <span aria-hidden="true">///</span>
-			Presencial en Bogotá <span aria-hidden="true">///</span>
-			Descuentos exclusivos <span aria-hidden="true">///</span>
-			Entiende la famosa rutina coreana según tu tipo de piel
-		</p>
+		<div class="bsc-workshops__ribbon-track">
+			<?php for ( $copy_index = 0; $copy_index < 4; $copy_index++ ) : ?>
+				<p<?php echo $copy_index ? ' aria-hidden="true"' : ''; ?>>
+					<?php foreach ( array( 'Taller coreano privado y personalizado', 'Presencial en Bogotá', 'Descuentos exclusivos', 'Entiende la famosa rutina coreana según tu tipo de piel' ) as $ribbon_item ) : ?>
+						<?php echo esc_html( $ribbon_item ); ?> <span aria-hidden="true">///</span>
+					<?php endforeach; ?>
+				</p>
+			<?php endfor; ?>
+		</div>
 	</div>
 
 	<?php get_template_part( 'plugins/talleres/gallery', null, compact( 'assets' ) ); ?>
@@ -129,7 +145,7 @@ get_header();
 		<div class="bsc-workshops__invitation">
 			<div class="bsc-workshops__hearts" aria-hidden="true">
 				<?php for ( $i = 0; $i < 3; ++$i ) : ?>
-					<svg width="30" height="30" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="<?php echo esc_attr( $icons['heart'] ); ?>"/></svg>
+					<svg width="30" height="30" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="<?php echo esc_attr( $icons['heart'] ); ?>"/></svg>
 				<?php endfor; ?>
 			</div>
 			<h2 id="talleres-invitacion">¿Te animas a vivir la verdadera rutina coreana en tu piel?</h2>

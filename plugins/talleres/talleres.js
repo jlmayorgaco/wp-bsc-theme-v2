@@ -71,6 +71,9 @@
     const price = form.querySelector('[data-price]');
     const unitPrice = Number(price.dataset.price);
     const groupPrice = Number(price.dataset.groupPrice);
+    const amount = form.querySelector('.bsc-workshops__amount');
+    const discount = form.querySelector('[data-discount]');
+    const original = form.querySelector('[data-original]');
     const less = form.querySelector('[data-step="-1"]');
     const more = form.querySelector('[data-step="1"]');
 
@@ -84,7 +87,13 @@
       more.disabled = quantity >= available;
       remaining.textContent = available === 1 ? '¡Queda el último cupo!' :
         (available <= 3 ? '¡Quedan los últimos ' + available + ' cupos!' : 'Quedan ' + available + ' cupos');
-      price.textContent = '$' + numberFormat.format((quantity > 1 ? groupPrice : unitPrice) * quantity);
+      const discounted = quantity > 1 && groupPrice < unitPrice;
+      price.textContent = '$' + numberFormat.format((discounted ? groupPrice : unitPrice) * quantity);
+      if (discount) {
+        discount.hidden = !discounted;
+        amount.classList.toggle('bsc-workshops__amount--discount', discounted);
+        original.textContent = discounted ? '$' + numberFormat.format(unitPrice * quantity) : '';
+      }
     };
     form.querySelectorAll('input[name="slot"]').forEach((radio) => radio.addEventListener('change', () => refresh(true)));
     less.addEventListener('click', () => { seats.stepDown(); refresh(true); });

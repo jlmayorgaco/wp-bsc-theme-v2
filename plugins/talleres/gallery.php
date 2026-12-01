@@ -27,7 +27,7 @@ $active = $count >= 3 ? 1 : 0;
 			<?php foreach ( $slides as $index => $slide ) : ?>
 				<figure class="bsc-workshops__slide"<?php if ( $index <= $active + 1 ) : ?> data-position="<?php echo esc_attr( $index - $active ); ?>"<?php endif; ?>>
 					<?php if ( $slide['video'] ) : ?>
-						<video src="<?php echo esc_url( $slide['video'] ); ?>"<?php if ( $slide['poster'] ) : ?> poster="<?php echo esc_url( $slide['poster'] ); ?>"<?php endif; ?> preload="<?php echo $index <= $active + 1 ? 'metadata' : 'none'; ?>" controls playsinline aria-labelledby="talleres-video-caption-<?php echo esc_attr( $index ); ?>"></video>
+						<video src="<?php echo esc_url( $slide['poster'] ? $slide['video'] : $slide['video'] . '#t=0.001' ); ?>"<?php if ( $slide['poster'] ) : ?> poster="<?php echo esc_url( $slide['poster'] ); ?>"<?php endif; ?> preload="<?php echo $index <= $active + 1 ? 'metadata' : 'none'; ?>" controls playsinline aria-labelledby="talleres-video-caption-<?php echo esc_attr( $index ); ?>"></video>
 					<?php else : ?>
 						<img src="<?php echo esc_url( $slide['poster'] ); ?>" alt="" width="720" height="1278" loading="lazy">
 					<?php endif; ?>
