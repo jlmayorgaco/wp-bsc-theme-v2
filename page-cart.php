@@ -17,11 +17,13 @@ require_once get_template_directory() . '/helpers/recommended_products.php';
 require_once get_template_directory() . '/components/products/card.php';
 require_once get_template_directory() . '/components/products/slider.php';
 
-if ( function_exists( 'bsc_workshops_cart_has_tickets' ) && bsc_workshops_cart_has_tickets() ) {
+$has_workshop_tickets = function_exists( 'bsc_workshops_cart_has_tickets' ) && bsc_workshops_cart_has_tickets();
+
+if ( $has_workshop_tickets ) {
 	remove_action( 'woocommerce_proceed_to_checkout', 'woocommerce_button_proceed_to_checkout', 20 );
 	add_action( 'woocommerce_proceed_to_checkout', static function (): void {
 		?>
-		<a href="<?php echo esc_url( wc_get_checkout_url() ); ?>" class="bsc__button checkout-button">Ir a pagar</a>
+		<button type="submit" form="bsc-workshop-terms-form" name="bsc_workshop_terms_submit" value="1" class="bsc__button checkout-button" data-workshop-terms-button>Ir a pagar</button>
 		<?php
 	}, 20 );
 }
@@ -101,7 +103,7 @@ $render_cart_recommendations = static function ( int $products_limit = 5 ): void
 						$product_id = $cart_item['product_id'];
 						$qty        = $cart_item['quantity'];
 						?>
-					<tr class="bsc__cart-row">
+					<tr class="bsc__cart-row"<?php echo function_exists( 'bsc_workshops_cart_id' ) && bsc_workshops_cart_id( $cart_item ) ? ' data-workshop-ticket' : ''; ?>>
 						<td class="bsc__cart-product">
 						<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>">
 							<?php echo wp_kses_post( $_product->get_image( 'woocommerce_thumbnail' ) ); ?>
@@ -164,6 +166,22 @@ $render_cart_recommendations = static function ( int $products_limit = 5 ): void
 				<?php endif; ?>
 				<?php woocommerce_cart_totals(); ?>
 			</div>
+			<?php if ( $has_workshop_tickets ) : ?>
+				<aside class="bsc__cart-policy" data-workshop-cart-policy aria-labelledby="bsc-cart-policy-title">
+					<svg class="bsc__cart-policy-icon" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27C13 24 3 17 3 11a6.5 6.5 0 0 1 13-1 6.5 6.5 0 0 1 13 1c0 6-10 13-13 16Z"/></svg>
+					<div>
+						<h3 class="bsc__cart-policy-title" id="bsc-cart-policy-title">Sobre tu cupo en el taller</h3>
+						<p class="bsc__cart-policy-text"><?php echo esc_html( bsc_workshops_seat_policy() ); ?></p>
+						<form class="bsc__cart-terms" id="bsc-workshop-terms-form" action="<?php echo esc_url( wc_get_cart_url() ); ?>" method="post">
+							<?php wp_nonce_field( 'bsc_workshop_terms', '_bsc_workshop_terms_nonce', false ); ?>
+							<label class="bsc__cart-terms-label">
+								<input type="checkbox" name="bsc_workshop_terms" value="1" required data-workshop-terms<?php checked( bsc_workshops_terms_accepted() ); ?>>
+								<span>Acepto los <a href="<?php echo esc_url( bsc_workshops_terms_url() ); ?>" target="_blank" rel="noopener">términos y condiciones</a></span>
+							</label>
+						</form>
+					</div>
+				</aside>
+			<?php endif; ?>
 		</div>
 	</div>
 
