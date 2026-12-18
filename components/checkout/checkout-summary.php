@@ -11,8 +11,10 @@ class BSC_Checkout_Review_Summary {
 		$this->cart = WC()->cart;
 	}
 
-	public function render(): void {
-		bsc_recalculate_checkout_totals();
+	public function render( bool $calculate = true ): void {
+		if ( $calculate ) {
+			bsc_recalculate_checkout_totals();
+		}
 
 		$summary        = bsc_get_checkout_summary_payload();
 		$cart_count     = (int) $summary['cart_count'];
@@ -25,7 +27,7 @@ class BSC_Checkout_Review_Summary {
 			$cart_count !== 1 ? 's' : ''
 		);
 
-		echo '<div class="bsc bsc__review-summary" id="bsc-review-summary">';
+		echo '<div class="bsc bsc__review-summary" id="bsc-review-summary" aria-live="polite" aria-atomic="true">';
 		echo '  <div class="review-summary__container">';
 		if ( $this->cart->needs_shipping() ) {
 			$this->render_free_shipping_progress();

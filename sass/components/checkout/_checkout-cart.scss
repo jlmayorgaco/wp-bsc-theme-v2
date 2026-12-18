@@ -137,6 +137,8 @@ $checkout-cart-btn-gap: 10px;
 
               a {
                 @include bsc.link-reset(bsc.$text);
+                display: inline-block;
+                min-height: 24px;
               }
             }
 
@@ -155,7 +157,7 @@ $checkout-cart-btn-gap: 10px;
 
             .item__variants {
               margin-top: 0.35rem;
-              color: bsc.$text-muted;
+              color: #51494d;
               font-size: 12px;
               letter-spacing: 0;
               line-height: 1.4;

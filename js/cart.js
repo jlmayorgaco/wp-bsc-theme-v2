@@ -5,6 +5,19 @@
 
 
 jQuery(function ($) {
+  // Handle both cached failures before DOM ready and later lazy-loaded cards.
+  function replaceBrokenCardImage(image) {
+    if (!image.matches?.('img.card__image') || image.dataset.fallback || !window.bsc_ajax?.theme_uri) return;
+    image.dataset.fallback = 'true';
+    image.removeAttribute('srcset');
+    image.removeAttribute('sizes');
+    image.src = window.bsc_ajax.theme_uri + '/images/bsc_logo_header_mobile.png';
+  }
+  document.addEventListener('error', event => replaceBrokenCardImage(event.target), true);
+  document.querySelectorAll('img.card__image').forEach(image => {
+    if (image.complete && !image.naturalWidth && image.currentSrc) replaceBrokenCardImage(image);
+  });
+
   // Workshop seats: "Ir a pagar" stays disabled until the terms checkbox is ticked.
   const syncWorkshopTerms = () => {
     const $terms = $('[data-workshop-terms]');
@@ -136,11 +149,15 @@ jQuery(function ($) {
     }
   }
 
+  function cartLabel(count) {
+    return 'Ir al checkout con ' + count + (Number(count) === 1 ? ' producto' : ' productos');
+  }
+
   function syncCartCount(count) {
     if (count === undefined || count === null) return;
 
     $(SELECTORS.footerCount).text(count);
-    $(SELECTORS.footerCart).attr('aria-label', `Shopping Cart with ${count} items`);
+    $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
   }
 
   function isCheckoutPage() {
@@ -546,8 +563,12 @@ jQuery(function ($) {
   function updateProductPrice($options) {
     const rawPrice = selectedVariantPrice($options);
     const variant = selectedVariant($options);
-    const $price = $options.closest('.bsc__product-info').find('.bsc__product-price .price').first();
-    const $target = $price.length ? $price : $options.closest('.bsc__product-info').find('.bsc__product-price').first();
+    const $info = $options.closest('.bsc__product-info');
+    const $price = $info.find('.bsc__product-price .price').first();
+    const $target = $price.length ? $price : $info.find('.bsc__product-price').first();
+    const $button = $info.find(SELECTORS.addToCart);
+    const currentPrice = rawPrice || $button.attr('data-product_price');
+    $button.attr('data-cart-price', currentPrice ? formatCopPrice(currentPrice) : null);
 
     if (!$target.length) return;
     if ($target.data('bscBaseHtml') === undefined) {
@@ -816,6 +837,10 @@ jQuery(function ($) {
   }
 
   function initProductVariantOptions() {
+    $('.bsc__product-info .bsc__button-add-to-cart[data-product_price]').each(function () {
+      this.dataset.cartPrice = formatCopPrice(this.dataset.product_price);
+    });
+
     $('[data-color-hex]').each(function () {
       applySwatchColor($(this), $(this).data('colorHex'));
     });
@@ -1006,7 +1031,7 @@ jQuery(function ($) {
       const count = rawCount ? parseInt(rawCount[0], 10) : 0;
 
       $(SELECTORS.footerCount).text(count);
-      $(SELECTORS.footerCart).attr('aria-label', `Shopping Cart with ${count} items`);
+      $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
     } else {
       refreshCartFragments();
     }
@@ -1035,7 +1060,7 @@ jQuery(function ($) {
       if (!rawHtml) {
         // BSC-004: carrito vacio - WC no devuelve fragmento, poner badge en 0
         $(SELECTORS.footerCount).text('0');
-        $(SELECTORS.footerCart).attr('aria-label', 'Shopping Cart with 0 items');
+        $(SELECTORS.footerCart).attr('aria-label', cartLabel(0));
         return;
       }
 
@@ -1046,7 +1071,7 @@ jQuery(function ($) {
       const cleanCount = $cartContents.find('.count').text().replace(/\D/g, '') || '0';
 
       $(SELECTORS.footerCount).text(cleanCount);
-      $(SELECTORS.footerCart).attr('aria-label', `Shopping Cart with ${cleanCount} items`);
+      $(SELECTORS.footerCart).attr('aria-label', cartLabel(cleanCount));
 
       postCartAction({ action: 'bsc_get_cart_quantities' })
         .done(function (res) {
@@ -1248,11 +1273,11 @@ jQuery(function ($) {
           const $frag = $('<div>').append(res.fragments['a.cart-contents']);
           const count = $frag.find('.count').text().replace(/\D/g, '') || '0';
           $(SELECTORS.footerCount).text(count);
-          $(SELECTORS.footerCart).attr('aria-label', `Shopping Cart with ${count} items`);
+          $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
         } else {
           // Cart is now empty - WC returns no fragment for empty cart
           $(SELECTORS.footerCount).text('0');
-          $(SELECTORS.footerCart).attr('aria-label', 'Shopping Cart with 0 items');
+          $(SELECTORS.footerCart).attr('aria-label', cartLabel(0));
         }
 
         if (typeof refreshCartFragments === 'function') refreshCartFragments();
@@ -1306,7 +1331,7 @@ function refreshReviewSummary() {
     })
     .fail((xhr, statusText) => {
       if (statusText !== 'abort') {
-        console.error('BSC: Error al refrescar el resumen del pedido.', xhr?.responseText);
+        console.error('BSC: Error al refrescar el resumen del pedido.', xhr?.status);
       }
     })
     .always(() => {

@@ -1,28 +1,8 @@
 jQuery(function ($) {
-  const requiredFieldLabels = {
-    billing_first_name: 'Nombres',
-    billing_last_name: 'Apellidos',
-    billing_cedula: 'Numero de cedula',
-    billing_email: 'Correo electronico',
-    billing_phone: 'Numero de telefono',
-    billing_country: 'Selecciona un pais',
-    billing_state: 'Selecciona un departamento',
-    billing_city: 'Selecciona una ciudad',
-    billing_postcode: 'Codigo postal',
-    billing_address_1: 'Direccion de entrega',
-  };
-
   const shippingToggleSelector = '#ship_to_different_address';
 
-  const requiredFieldLabelsIfShippingEnabled = {
-    shipping_country: 'Selecciona un pais',
-    shipping_state: 'Selecciona un departamento',
-    shipping_city: 'Selecciona una ciudad',
-    shipping_postcode: 'Codigo postal',
-    shipping_address_1: 'Direccion de entrega',
-  };
-
   function triggerWiggle($el) {
+    if (!$el.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     $el.removeClass('wiggle-animation');
     void $el[0].offsetWidth;
     $el.addClass('wiggle-animation');
@@ -36,7 +16,7 @@ jQuery(function ($) {
     $wrapper.addClass('has-error');
     $input.attr('aria-invalid', 'true');
     triggerWiggle($wrapper);
-    $input.one('input change', () => {
+    $input.off('.bscRequired').one('input.bscRequired change.bscRequired', () => {
       $wrapper.removeClass('has-error');
       $input.removeAttr('aria-invalid');
     });
@@ -45,21 +25,21 @@ jQuery(function ($) {
   function scrollToFirstError($form) {
     const $firstError = $form.find('.has-error').first();
     if ($firstError.length) {
-      $firstError[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const control = $firstError.find('input:enabled, select:enabled, textarea:enabled').first()[0];
+      if (control) control.focus({ preventScroll: true });
+      $firstError[0].scrollIntoView({ behavior: 'instant', block: 'center' });
     }
   }
 
   function isFieldEmpty($input) {
-    return $input.is('select')
-      ? !$input.val() || $input.prop('selectedIndex') === 0
-      : !$input.val().trim();
+    return !String($input.val() || '').trim();
   }
 
   function showCheckoutNotice(message, type) {
     let $notice = $('#bsc-checkout-notice');
 
     if (!$notice.length) {
-      $notice = $('<div id="bsc-checkout-notice" class="bsc__coupon-notice"></div>');
+      $notice = $('<div id="bsc-checkout-notice" class="bsc__coupon-notice" role="alert"></div>');
       $('form[name="checkout"]').prepend($notice);
     }
 
@@ -75,23 +55,16 @@ jQuery(function ($) {
   function validateRequiredFields($form) {
     let hasError = false;
 
-    $.each(requiredFieldLabels, function (fieldName) {
-      const $input = $form.find(`[name="${fieldName}"]`);
-      if ($input.length && isFieldEmpty($input)) {
+    // WooCommerce determines which fields are required for this order and country.
+    $form.find('.bsc__checkout-form .form-row').each(function () {
+      const $input = $(this).find('input:not([type=hidden]):enabled,select:enabled,textarea:enabled').first();
+      if (!$input.length || !$input.is(':visible')) return;
+      if (!$input.is('[required],[aria-required=true]') && !$(this).hasClass('validate-required')) return;
+      if (isFieldEmpty($input)) {
         markError($input);
         hasError = true;
       }
     });
-
-    if ($(shippingToggleSelector).is(':checked')) {
-      $.each(requiredFieldLabelsIfShippingEnabled, function (fieldName) {
-        const $input = $form.find(`[name="${fieldName}"]`);
-        if ($input.length && isFieldEmpty($input)) {
-          markError($input);
-          hasError = true;
-        }
-      });
-    }
 
     return hasError;
   }
@@ -100,6 +73,7 @@ jQuery(function ($) {
     const state = $('#billing_state').val();
     const $shippingRow = $('#review-summary__shipping').closest('.review-summary__row');
     const msgId = 'bsc-shipping-pending-msg';
+    if (!$shippingRow.length) return;
 
     if (!state) {
       $shippingRow.hide();
@@ -107,7 +81,7 @@ jQuery(function ($) {
         $shippingRow.after(
           '<div id="' + msgId + '" class="review-summary__row bsc-shipping-pending-row">' +
           '<div class="review-summary__label bsc-shipping-pending-notice">' +
-          'Selecciona tu departamento para ver el valor del envio.' +
+          'Selecciona tu departamento para ver el valor del envío.' +
           '</div></div>'
         );
       }
@@ -119,18 +93,20 @@ jQuery(function ($) {
 
   window.bscToggleShippingVisibility = toggleShippingVisibility;
 
-  let shippingRefreshTimer = null;
   let isReloadingBillingCity = false;
+  let cityLoadFailed = false;
   let cityReloadRequest = null;
   let cityReloadSequence = 0;
 
-  function queueShippingSummaryRefresh() {
-    clearTimeout(shippingRefreshTimer);
-    shippingRefreshTimer = setTimeout(() => {
-      if (typeof window.refreshReviewSummary === 'function') {
-        window.refreshReviewSummary();
-      }
-    }, 180);
+  function cityError() {
+    cityLoadFailed = true;
+    isReloadingBillingCity = false;
+    const $row = $('#billing_city_field');
+    $row.removeAttr('aria-busy');
+    $row.find('.bsc-city-retry').remove();
+    $('<button>', { type: 'button', class: 'bsc-city-retry', text: 'Reintentar cargar ciudades' })
+      .on('click', () => $('#billing_state').trigger('change')).appendTo($row);
+    showCheckoutNotice('No pudimos cargar las ciudades. Reintenta antes de pagar.', 'error');
   }
 
   function setupCityLoader() {
@@ -154,6 +130,8 @@ jQuery(function ($) {
         },
         beforeSend: () => {
           isReloadingBillingCity = true;
+          cityLoadFailed = false;
+          $('#billing_city_field').attr('aria-busy', 'true').find('.bsc-city-retry').remove();
 
           const $city = $('#billing_city');
           if ($city.length) {
@@ -164,17 +142,14 @@ jQuery(function ($) {
           }
 
           toggleShippingVisibility();
-          queueShippingSummaryRefresh();
-          $(document.body).trigger('update_checkout');
         },
         success: function (response) {
           if (requestSequence !== cityReloadSequence) {
             return;
           }
 
-          if (!response.success) {
-            isReloadingBillingCity = false;
-            showCheckoutNotice('Error al cargar las ciudades. Por favor recarga la pagina.', 'error');
+          if (!response?.success || !response.data?.html) {
+            cityError();
             return;
           }
 
@@ -183,7 +158,6 @@ jQuery(function ($) {
           $(document.body).trigger('city_to_select');
           updateCityPlaceholder();
           toggleShippingVisibility();
-          queueShippingSummaryRefresh();
           $(document.body).trigger('update_checkout');
         },
         error: (_xhr, statusText) => {
@@ -191,8 +165,7 @@ jQuery(function ($) {
             return;
           }
 
-          isReloadingBillingCity = false;
-          showCheckoutNotice('Hubo un problema al cargar las ciudades.', 'error');
+          cityError();
         },
         complete: () => {
           if (requestSequence === cityReloadSequence) {
@@ -209,12 +182,12 @@ jQuery(function ($) {
       }
 
       toggleShippingVisibility();
-      queueShippingSummaryRefresh();
       $(document.body).trigger('update_checkout');
     });
   }
 
   function updateCityPlaceholder() {
+    $('#billing_city').attr('aria-label', 'Selecciona una ciudad');
     $('#billing_city option:first-child').text('Selecciona una ciudad');
   }
 
@@ -238,21 +211,33 @@ jQuery(function ($) {
 
   init();
 
-  $(document.body).on('updated_checkout', function () {
+  $(document.body).on('updated_checkout', function (_event, response) {
     toggleShippingVisibility();
-    if (typeof refreshReviewSummary === 'function') {
+    if (!response?.fragments?.['#bsc-review-summary'] && typeof refreshReviewSummary === 'function') {
       refreshReviewSummary();
     }
   });
 
-  $('form[name="checkout"]').on('submit', function (e) {
-    const $form = $(this);
-    const hasError = validateRequiredFields($form);
-
-    if (hasError) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+  // Validate before WooCommerce handles submit, including keyboard submissions.
+  const form = document.querySelector('form[name="checkout"]');
+  if (!form) return;
+  form.addEventListener('submit', function (event) {
+    if (isReloadingBillingCity || cityLoadFailed) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showCheckoutNotice(cityLoadFailed ? 'Reintenta cargar las ciudades antes de pagar.' : 'Espera a que carguen las ciudades.', 'error');
+      const control = document.querySelector('.bsc-city-retry') || document.getElementById('billing_state');
+      if (control) control.focus();
+      return;
+    }
+    const $form = $(form);
+    if (validateRequiredFields($form)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const first = $form.find('.has-error :input').first();
+      const label = first.attr('aria-label') || first.attr('placeholder') || 'campo obligatorio';
+      showCheckoutNotice('Revisa el campo «' + label + '».', 'error');
       scrollToFirstError($form);
     }
-  });
+  }, true);
 });

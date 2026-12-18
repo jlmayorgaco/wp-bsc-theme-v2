@@ -133,11 +133,13 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		</div>
 
 		<div class="bsc__product-shortdesc">
+			<h2 class="screen-reader-text">Descripción de <?php echo esc_html( $product->get_name() ); ?></h2>
 			<?php the_excerpt(); ?>
 		</div>
 
 		<?php if ( ! empty( $color_variants ) || ! empty( $size_variants ) ) : ?>
 		<div class="bsc-product-options" data-bsc-product-options data-base-price-html="<?php echo esc_attr( $base_price_html ); ?>">
+			<h2 class="screen-reader-text">Opciones del producto</h2>
 			<input type="hidden" data-bsc-selected-color-name value="" />
 			<input type="hidden" data-bsc-selected-color-hex value="" />
 			<input type="hidden" data-bsc-selected-size-name value="" />

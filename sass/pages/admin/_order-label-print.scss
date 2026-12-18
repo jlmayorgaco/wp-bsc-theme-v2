@@ -1,169 +1,85 @@
-// =============================================================================
-// BSC Admin — Order Label Print Styles
-// Template : admin/order-label-print.php
-// Compiled : admin-order-label-print.css  (via sass/admin-order-label-print.scss)
-//
-// HOW TO EDIT
-//   – Change physical size  → $lbl-w / $lbl-h / @page rule below
-//   – Change section heights → $header-h / $claims-h / $obs-h / $footer-h
-//   – Change type scale      → $fs-* variables
-//   – Change colors          → $ink / $bg / $header-bg / $divider
-//   – Change inner padding   → $lbl-pad-x
-// =============================================================================
+// The SVG and the exact PDF share the same artboard in BSC_Order_Label_Layout.
+$width: 100mm;
+$height: 153mm;
+$ink: #231f20;
 
-
-// ── Physical dimensions ───────────────────────────────────────────────────────
-$lbl-w:     100mm;
-$lbl-h:     150mm;
-$lbl-pad-x: 4mm;   // left/right inner margin of every section
-
-// ── Fixed section heights ─────────────────────────────────────────────────────
-// Recipient block fills remaining space: 150 - 35 - 16 - 20 - 28 = 51mm
-$header-h:  35mm;
-$claims-h:  16mm;
-$obs-h:     20mm;
-$footer-h:  28mm;
-
-// ── Colors ────────────────────────────────────────────────────────────────────
-$ink:          #111;
-$ink-muted:    #555;
-$bg:           #fff;
-$header-bg:    #111;
-$header-fg:    #fff;
-$divider:      #ccc;
-$divider-dash: #bbb;
-
-// ── Typography ────────────────────────────────────────────────────────────────
-// pt units are print-safe and unaffected by browser zoom
-$font:             -apple-system, 'Helvetica Neue', Arial, sans-serif;
-$fs-hero:          30pt;  // "delicado"
-$fs-header-sub:    8pt;   // "NO poner peso encima"
-$fs-claim:         6.5pt; // claim labels (100% Original, etc.)
-$fs-contains-lbl:  6pt;   // "Contiene" header
-$fs-contains-val:  6.5pt; // product summary
-$fs-name:          13pt;  // recipient name
-$fs-phone:         11pt;  // recipient phone
-$fs-address:       9.5pt; // street address
-$fs-location:      9pt;   // city / department
-$fs-obs-lbl:       6pt;   // "Observaciones" header
-$fs-obs-val:       7.5pt; // observation text
-$fs-brand:         20pt;  // BSC lockup
-$fs-tagline:       9pt;   // SKIN CARE FIRST (outlined)
-
-
-// @page lives here at top level AND is repeated inside @media print below.
-// The duplication is intentional: top-level catches Firefox/Safari,
-// the @media print copy is what Chrome/Edge actually honours.
 @page {
-  size: #{$lbl-w} #{$lbl-h};
+  size: #{$width} #{$height};
   margin: 0;
 }
 
-
-// =============================================================================
-// Reset
-// =============================================================================
-
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
-
-
-// =============================================================================
-// Screen: body
-// =============================================================================
 
 body {
-  font-family: $font;
-  background: #e8e8e8;
-  padding: 16px;
+  margin: 0;
+  padding: 20px 12px;
+  background: #f3f3f4;
   color: $ink;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
 }
-
-
-// =============================================================================
-// Toolbar  (hidden in print)
-// =============================================================================
 
 .bsc-labels-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
   flex-wrap: wrap;
-  margin-bottom: 20px;
-  padding: 10px 14px;
-  background: $bg;
+  gap: 12px 8px;
+  max-width: 464px;
+  margin: 0 auto 20px;
+  padding: 16px;
   border: 1px solid #ddd;
-  border-radius: 6px;
-  max-width: calc(#{$lbl-w} + 20px);
+  border-radius: 8px;
+  background: #fff;
+
+  &__btn,
+  input {
+    padding: 8px 10px;
+    background: #fff;
+    color: $ink;
+    border: 1px solid #bcbcbc;
+    border-radius: 5px;
+    font: inherit;
+  }
 
   &__btn {
-    padding: 8px 16px;
-    font-size: 13px;
-    font-weight: 600;
     cursor: pointer;
-    border-radius: 4px;
-    border: 1.5px solid $ink;
-    font-family: $font;
-    line-height: 1;
+    font-weight: 600;
+
+    &:hover {
+      border-color: $ink;
+    }
 
     &--primary {
       background: $ink;
       color: #fff;
+      border-color: $ink;
     }
-
-    &--secondary {
-      background: $bg;
-      color: $ink;
-    }
-  }
-
-  &__hint {
-    font-size: 11px;
-    color: #666;
-    line-height: 1.4;
   }
 
   &__size-controls {
     display: flex;
-    align-items: center;
-    gap: 10px;
     flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
   }
 
-  &__size-field {
-    display: flex;
-    flex-direction: column;
+  label {
+    display: grid;
     gap: 4px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #444;
   }
 
-  &__size-input {
+  input {
     width: 84px;
-    padding: 7px 8px;
-    border: 1px solid #bbb;
-    border-radius: 4px;
-    font: inherit;
-    color: $ink;
-    background: $bg;
   }
 
-  &__notice {
-    flex-basis: 100%;
+  p {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: 6px;
-    background: #fff5da;
-    border: 1px solid #eed28b;
-    color: #6a5313;
+    color: #555;
     font-size: 12px;
-    line-height: 1.5;
+    text-align: center;
   }
 
   &__pdf-form {
@@ -171,329 +87,46 @@ body {
   }
 }
 
-
-// =============================================================================
-// Page wrapper  (one per order, creates page break in print)
-// =============================================================================
-
-.bsc-print-label-page {
-  margin-bottom: 16px;
-}
-
-
-// =============================================================================
-// Label
-// =============================================================================
-
 .bsc-print-label {
-  width: $lbl-w;
-  height: $lbl-h;
-  background: $bg;
-  color: $ink;
-  font-family: $font;
-  overflow: hidden;     // hard-clips content at physical dimensions
-  display: flex;
-  flex-direction: column;
-  margin: 0 auto;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, .18);
+  width: var(--label-width, $width);
+  max-width: 100%;
+  aspect-ratio: var(--label-ratio, 100 / 153);
+  margin: 0 auto 20px;
+  background: #fff;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, .14);
 
-
-  // ── 1. Header (black block) ─────────────────────────────────────────
-
-  &__header {
-    background: $header-bg;
-    color: $header-fg;
-    height: $header-h;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    padding: 4mm $lbl-pad-x 4mm ($lbl-pad-x - 0.5mm);
-    gap: 3mm;
-  }
-
-  &__header-icon {
-    flex-shrink: 0;
-    width: 18mm;
-    height: 18mm;
-  }
-
-  &__header-copy {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2.5mm;
-  }
-
-  &__header-title {
-    font-size: $fs-hero;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -.5pt;
-    color: $header-fg;
-  }
-
-  &__header-sub {
-    font-size: $fs-header-sub;
-    font-weight: 400;
-    letter-spacing: .3pt;
-    color: $header-fg;
-    line-height: 1.3;
-
-    strong {
-      font-size: $fs-header-sub + 1pt;
-      font-weight: 800;
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-  }
-
-
-  // ── 2. Claims row ───────────────────────────────────────────────────
-
-  &__claims {
-    height: $claims-h;
-    flex-shrink: 0;
-    display: flex;
-    align-items: stretch;
-    padding: 0 $lbl-pad-x;
-    border-bottom: 1px solid $divider;
-  }
-
-  &__claims-group {
-    display: flex;
-    align-items: center;
-    flex: 1;
-  }
-
-  &__claim {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    flex: 1;
+  svg {
+    display: block;
+    width: 100%;
     height: 100%;
-    padding: 1mm 1.5mm;
-    font-size: $fs-claim;
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: .2pt;
-
-    // dashed separator between sibling claims
-    & + & {
-      border-left: 1px dashed $divider-dash;
-    }
-  }
-
-  &__claim-icon {
-    display: block;
-    font-size: 9pt;
-    line-height: 1;
-    margin-bottom: 1.5mm;
-  }
-
-  &__contains {
-    flex-shrink: 0;
-    width: 33mm;
-    padding: 2mm 0 2mm 3mm;
-    border-left: 1px dashed $divider-dash;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    overflow: hidden;
-  }
-
-  &__contains-label {
-    font-size: $fs-contains-lbl;
-    font-weight: 700;
-    letter-spacing: .6pt;
-    text-transform: uppercase;
-    color: $ink-muted;
-    margin-bottom: 1mm;
-  }
-
-  &__contains-value {
-    font-size: $fs-contains-val;
-    color: $ink;
-    line-height: 1.4;
-    word-break: break-word;
-  }
-
-
-  // ── 3. Recipient (flex-grow, absorbs remaining height) ──────────────
-
-  &__recipient {
-    flex: 1;
-    min-height: 0;
-    padding: 3mm $lbl-pad-x 2mm;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 1.5mm;
-    overflow: hidden;
-  }
-
-  &__recipient-name {
-    font-size: $fs-name;
-    font-weight: 800;
-    line-height: 1.2;
-    word-break: break-word;
-  }
-
-  &__recipient-phone {
-    font-size: $fs-phone;
-    font-weight: 600;
-    letter-spacing: .5pt;
-    color: #222;
-  }
-
-  &__recipient-address {
-    font-size: $fs-address;
-    line-height: 1.5;
-    color: #222;
-    word-break: break-word;
-  }
-
-  &__recipient-location {
-    font-size: $fs-location;
-    font-weight: 600;
-    color: #333;
-    letter-spacing: .2pt;
-    text-transform: uppercase;
-    word-break: break-word;
-  }
-
-
-  // ── 4. Observations ─────────────────────────────────────────────────
-
-  &__observations {
-    height: $obs-h;
-    flex-shrink: 0;
-    padding: 2.5mm $lbl-pad-x;
-    border-top: 1px solid $divider;
-    overflow: hidden;
-  }
-
-  &__obs-label {
-    font-size: $fs-obs-lbl;
-    font-weight: 700;
-    letter-spacing: .9pt;
-    text-transform: uppercase;
-    color: $ink-muted;
-    margin-bottom: 1.5mm;
-  }
-
-  &__obs-value {
-    font-size: $fs-obs-val;
-    font-weight: 600;
-    letter-spacing: .8pt;
-    text-transform: uppercase;
-    color: $ink;
-    line-height: 1.45;
-    word-break: break-word;
-  }
-
-
-  // ── 5. Footer — BSC brand lockup ────────────────────────────────────
-
-  &__footer {
-    height: $footer-h;
-    flex-shrink: 0;
-    border-top: 1px solid $divider;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2mm $lbl-pad-x;
-    gap: 2mm;
-  }
-
-  &__footer-brand {
-    font-size: $fs-brand;
-    font-weight: 900;
-    letter-spacing: 3pt;
-    line-height: 1;
-    color: $ink;
-  }
-
-  &__footer-waves {
-    display: block;
-    width: 38mm;
-    height: auto;
-  }
-
-  &__footer-tagline {
-    display: flex;
-    gap: 4mm;
-    font-size: $fs-tagline;
-    font-weight: 900;
-    letter-spacing: 3pt;
-    -webkit-text-stroke: 1px $ink;
-    color: transparent;
-    line-height: 1;
+    font-family: Helvetica, Arial, sans-serif;
+    font-kerning: none;
+    font-variant-ligatures: none;
+    text-rendering: geometricPrecision;
   }
 }
-
-
-// =============================================================================
-// Print overrides
-// =============================================================================
 
 @media print {
-  // Repeated here: Chrome/Edge honour @page size only inside @media print
-  @page {
-    size: #{$lbl-w} #{$lbl-h};
-    margin: 0;
-  }
-
   body {
     background: transparent;
     padding: 0;
-    margin: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .bsc-labels-toolbar {
-    display: none !important;
-  }
-
-  .bsc-print-label-page {
-    display: block;
-    margin: 0;
-    padding: 0;
-    // Each page wrapper forces a new physical sheet
-    page-break-before: always;
-    break-before: page;
-    page-break-after: always;
-    break-after: page;
-    page-break-inside: avoid;
-    break-inside: avoid;
-
-    &:first-child {
-      page-break-before: auto;
-      break-before: auto;
-    }
-
-    &:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
+    display: none;
   }
 
   .bsc-print-label {
-    // Explicit physical dimensions — never rely on % in print
-    width: $lbl-w !important;
-    height: $lbl-h !important;
-    max-width: $lbl-w !important;
-    max-height: $lbl-h !important;
-    box-shadow: none;
+    height: var(--label-height, $height);
+    max-width: none;
     margin: 0;
-    overflow: hidden;
+    box-shadow: none;
+    break-inside: avoid;
   }
 
-  // Force exact colors — critical for the solid black header
-  * {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
+  .bsc-print-label + .bsc-print-label {
+    break-before: page;
   }
 }

@@ -50,12 +50,15 @@ class BSC_Checkout_Form_View {
 			foreach ($this->fields[ $group ] as $key => &$field) {
 				if (isset( $this->placeholder_map[ $key ] )) {
 					$field['placeholder'] = html_entity_decode( $this->placeholder_map[ $key ], ENT_QUOTES, 'UTF-8' );
+					$field['label'] = $field['placeholder'];
+					$field['custom_attributes']['aria-label'] = $field['label'];
 				} elseif (!isset( $field['placeholder'] ) && isset( $field['label'] )) {
 					$field['placeholder'] = $field['label'];
 				}
 
 				$field['class'][] = 'bsc__field';
 			}
+			unset( $field );
 		}
 
 		if (isset( $this->fields['order']['order_comments'] )) {
@@ -81,7 +84,7 @@ class BSC_Checkout_Form_View {
 				woocommerce_form_field( 'billing_email', $this->fields['billing']['billing_email'], $this->checkout->get_value( 'billing_email' ) );
 				woocommerce_form_field( 'billing_phone', $this->fields['billing']['billing_phone'], $this->checkout->get_value( 'billing_phone' ) );
 
-				$this->render_locked_country_field( 'billing_country', 'billing_country', 'Pais' );
+				$this->render_locked_country_field( 'billing_country', 'billing_country', 'País' );
 
 				echo '<div class="bsc__grid-3">';
 				woocommerce_form_field( 'billing_state', $this->fields['billing']['billing_state'], $this->checkout->get_value( 'billing_state' ) );

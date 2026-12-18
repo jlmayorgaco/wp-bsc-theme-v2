@@ -389,7 +389,7 @@ class BSCShopPage {
 			<img src="<?php echo esc_url( get_template_directory_uri() . '/images/bsc_rainbow.png' ); ?>"
 				alt="K-Beauty rainbow icon" loading="lazy">
 			</div>
-			<h2 class="bsc-hero__title">Paraíso de <strong>K-Beauty</strong></h2>
+			<h1 class="bsc-hero__title">Paraíso de <strong>K-Beauty</strong></h1>
 
 			<p class="bsc-hero__quote">
 			“Hace más de 15 años probé mi primer producto coreano y desde entonces quedé completamente enamorada del K-Beauty.
@@ -488,7 +488,7 @@ class BSCShopPage {
 
 		$this->renderBreadcrumbs( null, null, $cat );
 
-		echo "<h2 class='bsc__title bsc-hero__subtitle bsc__title--subcategory'>" . esc_html( bsc_get_product_category_display_name( $cat ) ) . '</h2>';
+		echo "<h1 class='bsc__title bsc-hero__subtitle bsc__title--subcategory'>" . esc_html( bsc_get_product_category_display_name( $cat ) ) . '</h1>';
 
 		if (!empty( $cat->description )) {
 			echo "<p class='bsc__description bsc__description--description-category'>" . wp_kses_post( $cat->description ) . '</p>';

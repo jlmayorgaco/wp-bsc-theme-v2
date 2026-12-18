@@ -173,9 +173,14 @@ $checkout-valid-color: rgb(0, 255, 13);
   }
 }
 
-// Remove Woo labels (handled with placeholders)
-.form-row label {
-  display: none;
+// Keep programmatic labels available even when a plugin replaces the city field.
+.bsc__checkout-form .form-row > label:not([for="ship_to_different_address"]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .form-row {
@@ -223,6 +228,24 @@ $checkout-valid-color: rgb(0, 255, 13);
     right: 5px !important;
     width: 20px;
   }
+}
+
+.bsc-city-retry {
+  margin: 8px 0;
+  min-height: 40px;
+  color: #333;
+  font: inherit;
+  border: 1px solid #333;
+  background: #fff;
+}
+
+.bsc__checkout-form :is(input, select, textarea) {
+  scroll-margin-block: 90px;
+}
+
+.bsc__checkout-form :is(input, select, textarea)::placeholder {
+  color: #686868;
+  opacity: 1;
 }
 
 // Error and success styles for WooCommerce checkout fields

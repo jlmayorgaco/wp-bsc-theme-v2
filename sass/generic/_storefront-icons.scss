@@ -1,0 +1,23 @@
+// Font Awesome Free 6.5.0 (SIL OFL 1.1). Regenerate with tools/subset-storefront-icons.py.
+// Other glyphs, including those on the private quiz, keep the full vendor fallback.
+@font-face {
+  font-family: BSCBrands;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/BSCBrands.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: BSCSolid;
+  font-weight: 900;
+  font-display: swap;
+  src: url("fonts/BSCSolid.woff2") format("woff2");
+}
+
+i.fab {
+  font-family: BSCBrands, "Font Awesome 6 Brands";
+}
+
+i.fas {
+  font-family: BSCSolid, "Font Awesome 6 Free";
+}

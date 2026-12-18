@@ -7,10 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/store-health.php';
+
 add_filter( 'the_generator', '__return_empty_string' );
 add_filter( 'xmlrpc_enabled', '__return_false' );
 
 add_action( 'send_headers', 'bsc_send_security_headers' );
+add_action( 'login_init', 'bsc_protect_private_response' );
+add_action( 'template_redirect', 'bsc_protect_sensitive_routes', -95 );
 add_filter( 'rest_pre_serve_request', 'bsc_send_rest_security_headers' );
 
 /**
@@ -28,6 +32,28 @@ function bsc_send_base_security_headers(): void {
 
 	if ( is_ssl() ) {
 		header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload' );
+	}
+}
+
+/** Never pass account and payment URLs on as referrers or store them in a shared cache. */
+function bsc_protect_private_response(): void {
+	if ( headers_sent() ) {
+		return;
+	}
+	nocache_headers();
+	header( 'X-Accel-Expires: 0' );
+	header( 'Referrer-Policy: no-referrer' );
+	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+	header( 'X-Content-Type-Options: nosniff' );
+}
+
+function bsc_protect_sensitive_routes(): void {
+	if ( is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) )
+		|| ( function_exists( 'is_account_page' ) && is_account_page() )
+		|| ( function_exists( 'is_checkout' ) && is_checkout() )
+		|| ( function_exists( 'is_cart' ) && is_cart() )
+		|| isset( $_GET['bsc_recover_cart'] ) || isset( $_GET['bsc_wompi_transaction_id'] ) ) {
+		bsc_protect_private_response();
 	}
 }
 

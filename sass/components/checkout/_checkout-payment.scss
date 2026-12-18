@@ -157,9 +157,11 @@ $bp-mobile: 480px;
 
 
     position: fixed;
-    bottom: 21px;
+    bottom: calc(21px + env(safe-area-inset-bottom));
     left: 10px;
-    width: 290px;
+    width: min(290px, calc(100vw - 86px));
+    padding-inline: 8px;
+    min-height: 44px;
     background-color: #333;
     color: white;
     border: 2px solid white;

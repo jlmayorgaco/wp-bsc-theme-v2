@@ -8,10 +8,8 @@
   }
 
   var defaultWidth = parseFloat(root.dataset.defaultWidthMm || '100');
-  var defaultHeight = parseFloat(root.dataset.defaultHeightMm || '150');
+  var defaultHeight = parseFloat(root.dataset.defaultHeightMm || '153');
   var autoPrint = root.dataset.autoprint === '1';
-  var storageWidthKey = 'bsc-order-label-width-mm';
-  var storageHeightKey = 'bsc-order-label-height-mm';
   var widthInput = document.getElementById('bsc-label-width-mm');
   var heightInput = document.getElementById('bsc-label-height-mm');
   var sizeStyle = document.getElementById('bsc-label-dynamic-size');
@@ -33,55 +31,39 @@
     return Math.round(parsed * 100) / 100;
   }
 
-  function buildSizeCss(widthMm, heightMm) {
-    return [
-      '@page { size: ' + widthMm + 'mm ' + heightMm + 'mm; margin: 0; }',
-      '.bsc-labels-toolbar { max-width: calc(' + widthMm + 'mm + 20px); }',
-      '.bsc-print-label {',
-      '  width: ' + widthMm + 'mm;',
-      '  height: ' + heightMm + 'mm;',
-      '  max-width: ' + widthMm + 'mm;',
-      '  max-height: ' + heightMm + 'mm;',
-      '}',
-      '@media print {',
-      '  @page { size: ' + widthMm + 'mm ' + heightMm + 'mm; margin: 0; }',
-      '  .bsc-print-label {',
-      '    width: ' + widthMm + 'mm !important;',
-      '    height: ' + heightMm + 'mm !important;',
-      '    max-width: ' + widthMm + 'mm !important;',
-      '    max-height: ' + heightMm + 'mm !important;',
-      '  }',
+  function applySize(widthMm, heightMm) {
+    var width = normalizeMm(widthMm, defaultWidth);
+    var height = normalizeMm(heightMm, defaultHeight);
+
+    widthInput.value = width;
+    heightInput.value = height;
+    pdfWidthInput.value = width;
+    pdfHeightInput.value = height;
+    sizeStyle.textContent = [
+      '@page { size: ' + width + 'mm ' + height + 'mm; margin: 0; }',
+      'body {',
+      '  --label-width: ' + width + 'mm;',
+      '  --label-height: ' + height + 'mm;',
+      '  --label-ratio: ' + width + ' / ' + height + ';',
       '}',
     ].join('\n');
   }
 
-  function applySize(widthMm, heightMm, persist) {
-    var normalizedWidth = normalizeMm(widthMm, defaultWidth);
-    var normalizedHeight = normalizeMm(heightMm, defaultHeight);
-
-    widthInput.value = normalizedWidth;
-    heightInput.value = normalizedHeight;
-    pdfWidthInput.value = normalizedWidth;
-    pdfHeightInput.value = normalizedHeight;
-    sizeStyle.textContent = buildSizeCss(normalizedWidth, normalizedHeight);
-
-    if (persist) {
-      window.localStorage.setItem(storageWidthKey, String(normalizedWidth));
-      window.localStorage.setItem(storageHeightKey, String(normalizedHeight));
-    }
+  function applyInputs() {
+    applySize(widthInput.value, heightInput.value);
   }
 
   var api = {
     downloadPdf: function () {
-      applySize(widthInput.value, heightInput.value, true);
+      applyInputs();
       pdfForm.submit();
     },
     print: function () {
-      applySize(widthInput.value, heightInput.value, true);
+      applyInputs();
       window.print();
     },
     resetSize: function () {
-      applySize(defaultWidth, defaultHeight, true);
+      applySize(defaultWidth, defaultHeight);
     },
     closeWindow: function () {
       window.close();
@@ -90,17 +72,9 @@
 
   window.BSCLabelPrint = api;
 
-  widthInput.addEventListener('input', function () {
-    applySize(widthInput.value, heightInput.value, true);
-  });
-
-  heightInput.addEventListener('input', function () {
-    applySize(widthInput.value, heightInput.value, true);
-  });
-
-  window.addEventListener('beforeprint', function () {
-    applySize(widthInput.value, heightInput.value, true);
-  });
+  widthInput.addEventListener('change', applyInputs);
+  heightInput.addEventListener('change', applyInputs);
+  window.addEventListener('beforeprint', applyInputs);
 
   document.addEventListener('click', function (event) {
     var actionButton = event.target.closest('[data-bsc-label-action]');
@@ -129,9 +103,7 @@
     }
   });
 
-  window.localStorage.removeItem(storageWidthKey);
-  window.localStorage.removeItem(storageHeightKey);
-  applySize(defaultWidth, defaultHeight, false);
+  applySize(defaultWidth, defaultHeight);
 
   if (autoPrint) {
     window.addEventListener('load', function () {

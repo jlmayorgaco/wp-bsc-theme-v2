@@ -1,0 +1,33 @@
+.bsc-chat .bsc-chat__message--event {
+  max-width: 100%;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.bsc-chat .bsc-chat__message--event .bsc-chat__bubble {
+  background: var(--bsc-info, #c7e7f1);
+  border-radius: 8px;
+}
+
+.bsc-chat .bsc-chat__new-messages {
+  position: sticky;
+  bottom: 8px;
+  display: block;
+  margin: 8px auto;
+  z-index: 1;
+}
+
+.bsc-chat .bsc-chat__history {
+  overflow-anchor: none;
+}
+
+.bsc-chat .bsc-chat__history button:focus-visible {
+  outline: 2px solid var(--bsc-ink, #303030);
+  outline-offset: 2px;
+}
+
+.bsc-chat .bsc-chat__history .bsc-chat__bubble p {
+  margin: 0 0 4px;
+}
+
+/*# sourceMappingURL=thread.css.map */

@@ -1,0 +1,432 @@
+<?php
+/**
+ * Consultas de bandeja limitadas al equipo del actor.
+ *
+ * @package BSC\Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Application\Inbox;
+
+use BSC\Chat\Application\Data\Actor;
+use BSC\Chat\Application\Data\Change;
+use BSC\Chat\Domain\Inbox\Conversation;
+use BSC\Chat\Domain\Inbox\ConversationState;
+use BSC\Chat\Domain\Inbox\Message;
+use Closure;
+use DomainException;
+use InvalidArgumentException;
+
+/** Proyecciones públicas de la bandeja. */
+final class InboxQueries {
+	/**
+	 * Recibe lectores limitados a las cuentas del actor y la clave de cursores.
+	 *
+	 * @param Closure $threads Lee filas por equipo, actor e ID opcional.
+	 * @param Closure $messages Lee filas por equipo, hilo, secuencia anterior, límite y modo notas.
+	 * @param Closure $changes Lee cambios por equipo, cursor exclusivo, límite y permiso de notas.
+	 * @param Closure $agents Lee agentes habilitados por equipo.
+	 * @param string  $cursor_key Clave privada para autenticar cursores.
+	 * @throws InvalidArgumentException Si la clave no es válida.
+	 */
+	public function __construct(
+		private Closure $threads,
+		private Closure $messages,
+		private Closure $changes,
+		private Closure $agents,
+		private string $cursor_key
+	) {
+		if ( strlen( $cursor_key ) < 32 ) {
+			throw new InvalidArgumentException( 'invalid_cursor_key' );
+		}
+	}
+
+	/**
+	 * Lista por espera ascendente y después actividad descendente.
+	 *
+	 * @param Actor       $actor Actor autorizado.
+	 * @param int         $limit Tamaño de página.
+	 * @param string|null $cursor Cursor de página anterior.
+	 * @param string|null $channel Canal.
+	 * @param string|null $state Estado.
+	 * @param string|null $query Texto de búsqueda.
+	 * @param bool        $mine Solo hilos propios.
+	 * @return array<string,mixed>
+	 * @throws InvalidArgumentException Si un filtro es inválido.
+	 */
+	public function list( Actor $actor, int $limit = 25, ?string $cursor = null, ?string $channel = null, ?string $state = null, ?string $query = null, bool $mine = false ): array {
+		$this->authorize( $actor, 'bsc_chat_read' );
+		$this->limit( $limit );
+		if ( ( null !== $channel && ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) )
+			|| ( null !== $state && null === ConversationState::tryFrom( $state ) )
+			|| ( null !== $query && ( '' === trim( $query ) || mb_strlen( $query ) > 128 ) ) ) {
+			throw new InvalidArgumentException( 'invalid_filter' );
+		}
+		$scope = implode( '|', array( 'threads', $actor->team_id, $actor->id, $channel, $state, hash( 'sha256', $query ?? '' ), (int) $mine ) );
+		$after = null === $cursor ? null : $this->decode( $cursor, $scope );
+		$rows  = array();
+		foreach ( ( $this->threads )( $actor->team_id, $actor->id ) as $row ) {
+			$thread = $row['thread'];
+			if ( ! $thread instanceof Conversation || $thread->team_id !== $actor->team_id
+				|| ! $this->visible( $actor, $thread )
+			|| ( null !== $channel && $row['channel'] !== $channel )
+				|| ( null !== $state && $thread->state->value !== $state )
+				|| ( $mine && $thread->owner_id !== $actor->id ) ) {
+				continue;
+			}
+			$preview = $row['preview'] ?? null;
+			$text    = $preview instanceof Message && ! $preview->is_internal() ? $preview->body : '';
+			if ( null !== $query && false === mb_stripos( $row['display_name'] . ' ' . $text, $query ) ) {
+				continue;
+			}
+			$key = $this->thread_key( $thread, $row['last_at'] );
+			if ( null !== $after && $this->compare( $key, $after ) <= 0 ) {
+				continue;
+			}
+			$rows[] = array(
+				'key'  => $key,
+				'item' => $this->project( $row ),
+			);
+		}
+		usort( $rows, fn( array $a, array $b ): int => $this->compare( $a['key'], $b['key'] ) );
+		return $this->page( $rows, $limit, $scope );
+	}
+
+	/**
+	 * Lee un hilo visible.
+	 *
+	 * @param Actor  $actor Actor autorizado.
+	 * @param string $id ID del hilo.
+	 * @return array<string,mixed>
+	 * @throws DomainException Si el hilo no está disponible.
+	 */
+	public function get( Actor $actor, string $id ): array {
+		$this->authorize( $actor, 'bsc_chat_read' );
+		foreach ( ( $this->threads )( $actor->team_id, $actor->id, $id ) as $row ) {
+			$thread = $row['thread'];
+			if ( $thread instanceof Conversation && $thread->team_id === $actor->team_id && $thread->id === $id && $this->visible( $actor, $thread ) ) {
+				return $this->project( $row );
+			}
+		}
+		throw new DomainException( 'thread_not_found' );
+	}
+
+	/**
+	 * Lee mensajes del canal en orden descendente.
+	 *
+	 * @param Actor    $actor Actor autorizado.
+	 * @param string   $id ID del hilo.
+	 * @param int|null $before Secuencia exclusiva.
+	 * @param int      $limit Tamaño de página.
+	 * @return array<string,mixed>
+	 */
+	public function history( Actor $actor, string $id, ?int $before = null, int $limit = 25 ): array {
+		return $this->message_page( $actor, $id, $before, $limit, false );
+	}
+
+	/**
+	 * Lee notas privadas con capacidad específica.
+	 *
+	 * @param Actor    $actor Actor autorizado.
+	 * @param string   $id ID del hilo.
+	 * @param int|null $before Secuencia exclusiva.
+	 * @param int      $limit Tamaño de página.
+	 * @return array<string,mixed>
+	 */
+	public function notes( Actor $actor, string $id, ?int $before = null, int $limit = 25 ): array {
+		return $this->message_page( $actor, $id, $before, $limit, true );
+	}
+
+	/**
+	 * Lee cambios sin contenido de mensajes.
+	 *
+	 * @param Actor       $actor Actor autorizado.
+	 * @param int         $limit Tamaño de página.
+	 * @param string|null $cursor Cursor anterior.
+	 * @return array<string,mixed>
+	 * @throws InvalidArgumentException Si el cursor es inválido.
+	 */
+	public function changes( Actor $actor, int $limit = 25, ?string $cursor = null ): array {
+		$this->authorize( $actor, 'bsc_chat_read' );
+		$this->limit( $limit );
+		$scope = implode( '|', array( 'changes', $actor->team_id, $actor->id ) );
+		$after = null === $cursor ? 0 : $this->decode( $cursor, $scope );
+		if ( ! is_int( $after ) || $after < 0 ) {
+			throw new InvalidArgumentException( 'invalid_cursor' );
+		}
+		$rows    = array();
+		$scanned = $after;
+		foreach ( ( $this->changes )( $actor->team_id, $after, $limit + 1, in_array( 'bsc_chat_notes', $actor->capabilities, true ) ) as $row ) {
+			$change = $row['change'];
+			$key    = $row['cursor'];
+			if ( is_int( $key ) && $key > $scanned && $change instanceof Change && $change->team_id === $actor->team_id ) {
+				$scanned = $key;
+			}
+			if ( ! $change instanceof Change || $change->team_id !== $actor->team_id || ! is_int( $key ) || $key <= $after
+				|| null === $change->thread_id || ! in_array( $change->entity, array( 'thread', 'message', 'cart', 'order', 'delivery', 'note', 'remove' ), true )
+				|| ( 'note' === $change->entity && ! in_array( 'bsc_chat_notes', $actor->capabilities, true ) ) ) {
+				continue;
+			}
+			// El lector SQL incluye el responsable en la misma consulta, sin descifrar mensajes.
+			if ( array_key_exists( 'owner_id', $row ) ) {
+				if ( null !== $row['owner_id'] && $actor->id !== $row['owner_id'] && ! in_array( 'bsc_chat_assign', $actor->capabilities, true ) ) {
+					continue;
+				}
+				if ( 'note' === $change->entity && $actor->id !== $row['owner_id'] ) {
+					continue;
+				}
+			} else {
+				try {
+					$this->get( $actor, $change->thread_id );
+				} catch ( DomainException $error ) {
+					continue;
+				}
+			}
+			$rows[] = array(
+				'key'  => $key,
+				'item' => array(
+					'cursor'    => $this->encode( $key, $scope ),
+					'thread_id' => $change->thread_id,
+					'entity'    => $change->entity,
+					'version'   => $change->version,
+				),
+			);
+		}
+		usort( $rows, static fn( array $a, array $b ): int => $a['key'] <=> $b['key'] );
+		// El cliente puede continuar incluso si esta página ya alcanzó el último cambio.
+		$page                = $this->page( $rows, $limit, $scope );
+		$last                = $page['items'] ? $page['items'][ count( $page['items'] ) - 1 ]['cursor'] : $this->encode( $after, $scope );
+		$page['next_cursor'] = count( $rows ) > $limit ? $last : $this->encode( $scanned, $scope );
+		return $page;
+	}
+
+	/**
+	 * Lista agentes habilitados.
+	 *
+	 * @param Actor       $actor Actor autorizado.
+	 * @param int         $limit Tamaño de página.
+	 * @param string|null $cursor Cursor anterior.
+	 * @return array<string,mixed>
+	 * @throws InvalidArgumentException Si el cursor es inválido.
+	 */
+	public function agents( Actor $actor, int $limit = 25, ?string $cursor = null ): array {
+		$this->authorize( $actor, 'bsc_chat_assign' );
+		$this->limit( $limit );
+		$scope = implode( '|', array( 'agents', $actor->team_id, $actor->id ) );
+		$after = null === $cursor ? 0 : $this->decode( $cursor, $scope );
+		if ( ! is_int( $after ) || $after < 0 ) {
+			throw new InvalidArgumentException( 'invalid_cursor' );
+		}
+		$rows = array();
+		foreach ( ( $this->agents )( $actor->team_id ) as $agent ) {
+			if ( $agent['id'] > $after ) {
+				$rows[] = array(
+					'key'  => $agent['id'],
+					'item' => array(
+						'user_id'      => $agent['id'],
+						'display_name' => $agent['display_name'],
+					),
+				);
+			}
+		}
+		usort( $rows, static fn( array $a, array $b ): int => $a['key'] <=> $b['key'] );
+		return $this->page( $rows, $limit, $scope );
+	}
+
+	/**
+	 * Separa mensajes de notas antes de crear la página.
+	 *
+	 * @return array<string,mixed>
+	 * @param Actor    $actor Agente autenticado.
+	 * @param string   $id Hilo autorizado.
+	 * @param int|null $before Secuencia anterior exclusiva.
+	 * @param int      $limit Número máximo de entradas.
+	 * @param bool     $notes Vista privada.
+	 * @throws InvalidArgumentException Si la secuencia es inválida.
+	 */
+	private function message_page( Actor $actor, string $id, ?int $before, int $limit, bool $notes ): array {
+		$this->authorize( $actor, $notes ? 'bsc_chat_notes' : 'bsc_chat_read' );
+		$this->limit( $limit );
+		if ( null !== $before && $before < 1 ) {
+			throw new InvalidArgumentException( 'invalid_sequence' );
+		}
+		$this->get( $actor, $id );
+		$rows = array();
+		foreach ( ( $this->messages )( $actor->team_id, $id, $before, $limit + 1, $notes ) as $row ) {
+			$message = $row['message'];
+			if ( ! $message instanceof Message || ( $notes ? ! $message->is_note() : $message->is_internal() )
+				|| ( null !== $before && $message->sequence_no >= $before ) ) {
+				continue;
+			}
+			$rows[] = array(
+				'key'  => $message->sequence_no,
+				'item' => array(
+					'id'        => $row['id'],
+					'thread_id' => $id,
+					'sequence'  => $message->sequence_no,
+					'author'    => $message->author,
+					'kind'      => $message->kind,
+					'body'      => $message->body,
+					'delivery'  => $message->delivery->value,
+					'at'        => $row['at'],
+				),
+			);
+		}
+		usort( $rows, static fn( array $a, array $b ): int => $b['key'] <=> $a['key'] );
+		$items = array_column( array_slice( $rows, 0, $limit ), 'item' );
+		$page  = array( 'items' => $items );
+		if ( count( $rows ) > $limit ) {
+			$page['next_cursor'] = (string) $rows[ $limit - 1 ]['key'];
+		}
+		return $page;
+	}
+
+	/**
+	 * Limita el hilo a campos públicos.
+	 *
+	 * @param array<string,mixed> $row Fila de lectura.
+	 * @return array<string,mixed>
+	 */
+	private function project( array $row ): array {
+		$thread = $row['thread'];
+		$item   = array(
+			'id'           => $thread->id,
+			'channel'      => $row['channel'],
+			'state'        => $thread->state->value,
+			'version'      => $thread->version,
+			'display_name' => $row['display_name'],
+			'last_at'      => $row['last_at'],
+			'unread'       => $row['unread'],
+			'verified'     => $row['verified'],
+		);
+		if ( null !== $thread->owner_id ) {
+			$item['owner_id'] = $thread->owner_id;
+		}
+		if ( ConversationState::Waiting === $thread->state ) {
+			$item['waiting_since'] = $thread->waiting_since?->format( DATE_ATOM );
+			$item['reason']        = $thread->reason;
+		}
+		$preview = $row['preview'] ?? null;
+		if ( $preview instanceof Message && ! $preview->is_internal() ) {
+			preg_match( '/^.{1,200}/us', $preview->body, $match );
+			if ( isset( $match[0] ) ) {
+				$item['preview'] = $match[0];
+			}
+		}
+		return $item;
+	}
+
+	/**
+	 * Ordena primero por antigüedad en espera y luego por actividad.
+	 *
+	 * @return array{int,string,string}
+	 * @param Conversation $thread Conversación.
+	 * @param string       $last_at Última actividad UTC.
+	 */
+	private function thread_key( Conversation $thread, string $last_at ): array {
+		return ConversationState::Waiting === $thread->state
+			? array( 0, $thread->waiting_since?->format( 'U.u' ) ?? '', $thread->id )
+			: array( 1, $last_at, $thread->id );
+	}
+
+	/**
+	 * Compara fecha e identificador para desempatar.
+	 *
+	 * @param array{int,string,string} $a Primera clave.
+	 * @param array{int,string,string} $b Segunda clave.
+	 */
+	private function compare( array $a, array $b ): int {
+		if ( $a[0] !== $b[0] ) {
+			return $a[0] <=> $b[0];
+		}
+		$order = 0 === $a[0] ? strcmp( $a[1], $b[1] ) : strcmp( $b[1], $a[1] );
+		return 0 !== $order ? $order : strcmp( $a[2], $b[2] );
+	}
+
+	/**
+	 * Emite el cursor únicamente si hay filas adicionales.
+	 *
+	 * @param list<array<string,mixed>> $rows Filas ordenadas.
+	 * @return array<string,mixed>
+	 * @param int                       $limit Tamaño de página.
+	 * @param string                    $scope Contexto firmado.
+	 */
+	private function page( array $rows, int $limit, string $scope ): array {
+		$page = array( 'items' => array_column( array_slice( $rows, 0, $limit ), 'item' ) );
+		if ( count( $rows ) > $limit ) {
+			$page['next_cursor'] = $this->encode( $rows[ $limit - 1 ]['key'], $scope );
+		}
+		return $page;
+	}
+
+	/**
+	 * Firma la posición para un único actor y combinación de filtros.
+	 *
+	 * @param int|array{int,string,string} $key Posición del último elemento.
+	 * @param string                       $scope Ámbito del cursor.
+	 */
+	private function encode( int|array $key, string $scope ): string {
+		$data = is_int( $key ) ? (string) $key : bin2hex( implode( '|', $key ) );
+		return $data . '.' . hash_hmac( 'sha256', $scope . ':' . $data, $this->cursor_key );
+	}
+
+	/**
+	 * Verifica la firma antes de interpretar la clave de orden.
+	 *
+	 * @param string $cursor Posición recibida.
+	 * @param string $scope Combinación esperada de actor y filtros.
+	 * @return int|array{int,string,string}
+	 * @throws InvalidArgumentException Si la posición está alterada o no pertenece al actor.
+	 */
+	private function decode( string $cursor, string $scope ): int|array {
+		$parts = explode( '.', $cursor, 2 );
+		if ( strlen( $cursor ) > 512 || 2 !== count( $parts ) || ! hash_equals( hash_hmac( 'sha256', $scope . ':' . $parts[0], $this->cursor_key ), $parts[1] ) ) {
+			throw new InvalidArgumentException( 'invalid_cursor' );
+		}
+		if ( ! str_starts_with( $scope, 'threads|' ) ) {
+			return (int) $parts[0];
+		}
+		$values = explode( '|', (string) hex2bin( $parts[0] ), 3 );
+		if ( 3 !== count( $values ) ) {
+			throw new InvalidArgumentException( 'invalid_cursor' );
+		}
+		return array( (int) $values[0], $values[1], $values[2] );
+	}
+
+	/**
+	 * Aplica el máximo acordado por página.
+	 *
+	 * @param int $limit Tamaño solicitado.
+	 * @throws InvalidArgumentException Si el tamaño está fuera del rango.
+	 */
+	private function limit( int $limit ): void {
+		if ( $limit < 1 || $limit > 50 ) {
+			throw new InvalidArgumentException( 'invalid_limit' );
+		}
+	}
+
+	/**
+	 * Replica la restricción de lectura por responsable de TeamPolicy.
+	 *
+	 * @param Actor        $actor Actor autorizado por el adaptador.
+	 * @param Conversation $thread Hilo del equipo.
+	 */
+	private function visible( Actor $actor, Conversation $thread ): bool {
+		return null === $thread->owner_id || $thread->owner_id === $actor->id
+			|| in_array( 'bsc_chat_assign', $actor->capabilities, true );
+	}
+
+	/**
+	 * Exige una capacidad concedida para el equipo.
+	 *
+	 * @param Actor  $actor Agente de la sesión.
+	 * @param string $capability Permiso de la consulta.
+	 * @throws DomainException Si falta el permiso.
+	 */
+	private function authorize( Actor $actor, string $capability ): void {
+		if ( ! in_array( $capability, $actor->capabilities, true ) ) {
+			throw new DomainException( 'forbidden' );
+		}
+	}
+}

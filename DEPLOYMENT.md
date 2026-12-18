@@ -23,3 +23,9 @@ Write-Output "Despliegue verificado: $published"
 ```
 
 Si falla la entrega por una interrupción temporal, abre **Settings → Webhooks → Recent Deliveries** y usa **Redeliver** en la entrega del push a `main`. Después vuelve a ejecutar la comprobación en **Actions** y repite el bloque.
+
+## Pagos y reembolsos de GA4
+
+En el flujo web de GA4 de la tienda, crea un secreto en **Administrar → Flujos de datos → Measurement Protocol → Secretos de API**. Guárdalo en el servidor como variable de entorno `BSC_GA4_API_SECRET` o como constante del mismo nombre en `wp-config.php`. El panel de configuración de BSC indica si está disponible, sin mostrar su valor.
+
+Con esa configuración, GA4 recibe los pagos confirmados y los reembolsos de pedidos con consentimiento de analítica registrado en el checkout. Verifica un pedido pagado y un reembolso de prueba en la propiedad correspondiente.

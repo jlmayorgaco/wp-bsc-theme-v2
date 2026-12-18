@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Domain y Application · BSC Chat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 Helvetica,Arial,sans-serif;color:#303030}h1,h2,p{margin:0}header{display:flex;align-items:center;justify-content:space-between;background:#f7c0cd;padding:19px 5vw}header img{width:128px}header strong{font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+main{max-width:1270px;padding:35px 4vw 30px;margin:auto}nav{display:flex;flex-wrap:wrap;gap:7px 27px;border-bottom:1px solid #aaa}button{font:600 15px/1.3 Helvetica,Arial,sans-serif;background:transparent;border:0;border-bottom:4px solid transparent;color:#575757;padding:10px 0 13px;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{border-color:#303030;color:#202020}button:hover{background:#fdf1f5}button:focus-visible{outline:2px solid #303030;outline-offset:2px}.intro{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:30px 0}
+h1{font-size:29px;line-height:1.25;margin-bottom:8px}.intro p,.end p{color:#565656}
+code{font:14px/1.45 Consolas,monospace;overflow-wrap:anywhere}.intro code{padding:8px 11px;border:1px solid #333;flex:none;background:#fff}
+.step{display:grid;grid-template-columns:26px 163px minmax(210px,29%) 1fr;gap:20px;align-items:center;padding:23px 0;border-top:1px solid #dedede}
+.step:first-child{border-color:#333}.step b{font-size:16px;letter-spacing:.02em}.step code{font-size:16px;font-weight:bold}.step span{color:#777;font-variant-numeric:tabular-nums}
+.step b em{font-style:normal;padding:4px 7px;margin-left:-7px}.app em{background:#c7e7f1}.dom em{background:#f7c0cd}
+.end{border-top:1px solid #303030;padding:24px 0 10px;display:grid;grid-template-columns:189px 1fr;gap:20px}.end>strong{justify-self:start;align-self:start;background:#fdf4c6;border:1px solid #303030;padding:4px 12px}.end h2{font-size:19px;margin-bottom:5px}
+footer{border-top:1px solid #ddd;font-size:13px;color:#555;margin-top:22px;padding-top:14px}
+@media(max-width:950px){.intro{flex-direction:column;align-items:start;gap:12px}.intro code{max-width:100%}.step{grid-template-columns:25px 160px 1fr;gap:10px 15px}.step p{grid-column:3}.end{grid-template-columns:170px 1fr}}
+@media(max-width:620px){body{font-size:15px}header img{width:90px}header strong{font-size:10px;max-width:145px;text-align:right}main{padding:18px 20px}h1{font-size:23px}nav{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}button{font-size:14px;text-align:left;padding:7px 0}.step{grid-template-columns:25px minmax(0,1fr);padding:19px 0}.step p,.step code{grid-column:2}.step code{font-size:15px}.step b em{margin-left:0}.end{grid-template-columns:1fr;gap:12px}.intro code{font-size:12px}.intro{padding:20px 0}}
+</style>
+<header><img alt="BSC" src="data:image/png;base64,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"><strong>Arquitectura de conversaciones</strong></header>
+<main>
+<nav aria-label="Casos del chatbot"></nav>
+<section aria-live="polite" aria-atomic="true"></section>
+<footer>Diseño propuesto de BSC Chat · Los casos son simulados. Esta guía funciona sin conexión y no envía mensajes.</footer>
+</main>
+<script>
+const flows=[
+ [
+  "Tomar chat",
+  "Dos asesoras pulsan «Tomar chat»",
+  "Sofía está en espera. Laura y Ana ven la versión 7 de la misma conversación.",
+  "POST /threads/{thread_id}/take",
+  [
+   "Entrada",
+   "InboxController::take",
+   "Identifica a la asesora por su sesión, comprueba permisos y lee la versión que tenía abierta."
+  ],
+  [
+   "Application",
+   "Transfer::take",
+   "Carga la conversación del equipo y comprueba si este intento ya se procesó. Pide al dominio la nueva asignación."
+  ],
+  [
+   "Domain",
+   "Conversation::take",
+   "Acepta el cambio desde bot o espera. Devuelve el hilo asignado a Laura, con versión 8 y una nueva generación para invalidar respuestas pendientes."
+  ],
+  [
+   "Infraestructura",
+   "ChatStore::saveIfVersion",
+   "Guarda el cambio solo si la versión en la base sigue siendo 7. Registra la transición y cancela las respuestas anteriores en la misma transacción."
+  ],
+  [
+   "Resultado",
+   "Laura recibe el chat. Ana recibe un conflicto 409 y actualiza la vista.",
+   "Si Laura reintenta la misma petición por un corte de red, recupera el resultado anterior. Nadie recibe dos veces el chat."
+  ]
+ ],
+ [
+  "Consultar stock",
+  "«¿Tienen la espuma de 125 ml?»",
+  "La clienta escribió por WhatsApp. BSC debe comprobar la presentación correcta antes de contestar.",
+  "bsc_chat_process_turn",
+  [
+   "Application",
+   "ProcessTurn::handle",
+   "Recupera el turno y revisa si el bot sigue activo. Obtiene una intención de búsqueda a partir del texto depurado."
+  ],
+  [
+   "Infraestructura",
+   "BscCatalog::find",
+   "Busca productos públicos en WooCommerce y comprueba la presentación y la disponibilidad web con las reglas de BSC."
+  ],
+  [
+   "Domain",
+   "AssistantPolicy::decide",
+   "En el diseño completo, la política exige una presentación verificable. CheckStock usa la oferta para responder, pedir una aclaración o derivar."
+  ],
+  [
+   "Application",
+   "DeliverMessage::handle",
+   "Revisa el hilo, el canal y la autorización justo antes de entregar la respuesta al adaptador de WhatsApp."
+  ],
+  [
+   "Resultado",
+   "La clienta recibe el precio y la disponibilidad de la presentación que pidió.",
+   "La IA recibe datos públicos. Las cantidades separadas de tienda y bodega quedan dentro de BSC."
+  ]
+ ],
+ [
+  "DeepSeek",
+  "«¿Aún les queda la de 125?»",
+  "No hay una regla local concluyente. El último mensaje puede referirse a una presentación de un producto.",
+  "ProcessTurn::handle",
+  [
+   "Application",
+   "ProcessTurn::handle",
+   "Revisa si debe pasar a una persona, descarta respuestas obsoletas y consulta las reglas locales. Solo la duda restante llega al clasificador."
+  ],
+  [
+   "Infraestructura",
+   "DeepSeekClassifier::classify",
+   "Combina prompts/classify.md con el texto depurado en mensajes separados. Solicita JSON y rechaza cualquier dato adicional."
+  ],
+  [
+   "Domain",
+   "Intent::tryFrom",
+   "Admite únicamente categorías conocidas. Si la respuesta es stock, la aplicación selecciona CheckStock. Los precios y la disponibilidad se consultan en BSC."
+  ],
+  [
+   "Application",
+   "CheckStock::handle",
+   "Busca la presentación. Si no está claro a qué producto se refiere, pide aclaración o deriva. La respuesta sale de una plantilla Markdown."
+  ],
+  [
+   "Resultado",
+   "La IA identifica la intención. El catálogo proporciona los hechos.",
+   "En el ejemplo, el transporte de DeepSeek y el catálogo son simulados. El modelo nunca elige el destinatario ni manda mensajes."
+  ]
+ ],
+ [
+  "Armar combo",
+  "«Tengo $150.000 para los dos productos»",
+  "El aceite cuesta $99.900 y la espuma $69.900. La clienta todavía no ha confirmado el carrito.",
+  "PUT /threads/{thread_id}/cart",
+  [
+   "Application",
+   "QuoteCart::handle",
+   "Comprueba quién edita el carrito, la versión y las cantidades. Solicita una cotización vigente a la tienda."
+  ],
+  [
+   "Infraestructura",
+   "BscCatalog::quote",
+   "WooCommerce y BSC calculan los importes reales de las dos líneas, con sus variantes y descuentos autorizados."
+  ],
+  [
+   "Domain",
+   "Cart::exceedsBudget",
+   "Compara $169.800 con $150.000. La selección supera el presupuesto en $19.800, incluso antes de incluir el envío."
+  ],
+  [
+   "Application",
+   "PrepareLink::handle",
+   "Tras ajustar y confirmar el combo, comprueba la nueva versión y prepara la vista previa. ShareLink coordina el envío por separado."
+  ],
+  [
+   "Resultado",
+   "Se propone cambiar un producto o consultar a una asesora.",
+   "Un cambio de cantidad invalida el enlace anterior. El checkout vuelve a comprobar el precio y el inventario antes de cobrar."
+  ]
+ ],
+ [
+  "Confirmar pago",
+  "Wompi notifica dos veces el mismo pago",
+  "El pedido está vinculado a un chat de Instagram. La tienda ya verificó la transacción.",
+  "bsc_wompi_payment_verified",
+  [
+   "Infraestructura",
+   "WooOrders::get",
+   "Vuelve a leer la orden de WooCommerce, el pago confirmado y posibles alertas de inventario o conciliación."
+  ],
+  [
+   "Application",
+   "OnPaid::record",
+   "Localiza el vínculo entre pedido y chat, detiene recordatorios y pide al dominio una decisión para esta transacción."
+  ],
+  [
+   "Domain",
+   "OrderLink::recordPayment",
+   "Reconoce la misma transacción sin repetir efectos. Si aparece una segunda aprobación diferente, exige revisión."
+  ],
+  [
+   "Infraestructura",
+   "Outbox::schedule",
+   "Persiste una única intención de confirmación por pedido. El trabajador valida el canal y el responsable antes de enviar."
+  ],
+  [
+   "Resultado",
+   "La confirmación duplicada no crea otro mensaje ni otro movimiento de inventario.",
+   "Si el pago es válido y falta stock, se informa al equipo y se retiene la preparación. El cobro y el despacho son decisiones independientes."
+  ]
+ ],
+ [
+  "Pedir una persona",
+  "El bot está escribiendo y la clienta pide ayuda",
+  "La IA procesa el mensaje anterior cuando entra «Quiero hablar con una asesora».",
+  "bsc_chat_process_event",
+  [
+   "Application",
+   "ProcessEvent::handle",
+   "Registra el nuevo mensaje. La solicitud de una persona tiene prioridad sobre la generación de una respuesta automática."
+  ],
+  [
+   "Domain",
+   "Conversation::requestHuman",
+   "Pasa el hilo a espera, fija la hora y cambia su generación. Repetir la solicitud conserva la antigüedad de la espera."
+  ],
+  [
+   "Application",
+   "Transfer::request",
+   "Guarda el motivo y programa un aviso al equipo una sola vez. Los siguientes mensajes se agregan al historial."
+  ],
+  [
+   "Domain",
+   "Conversation::acceptsBotReply",
+   "La respuesta que acaba de devolver la IA pertenece a la generación anterior. El dominio la descarta antes de enviarla."
+  ],
+  [
+   "Resultado",
+   "Sofía aparece en «Por revisar» y la asesora conserva el historial y el carrito.",
+   "La pausa rige desde la solicitud. Los mensajes ya aceptados por el proveedor permanecen en el historial."
+  ]
+ ],
+ [
+  "Seguimiento",
+  "La clienta pide la baja antes del recordatorio",
+  "Ya hay un mensaje de carrito pendiente. La clienta escribe «BAJA» antes de la hora programada.",
+  "bsc_chat_followup_due",
+  [
+   "Application",
+   "WithdrawConsent::handle",
+   "Registra la baja comercial de esa identidad y canal. Cancela los recordatorios que todavía se pueden detener."
+  ],
+  [
+   "Infraestructura",
+   "ConsentStore::latest",
+   "Antes del envío, el trabajador vuelve a leer la decisión vigente y los datos de la campaña."
+  ],
+  [
+   "Domain",
+   "ContactPolicy::evaluate",
+   "La baja impide el recordatorio comercial. Las confirmaciones de pedidos se evalúan por separado según su propósito."
+  ],
+  [
+   "Application",
+   "ScheduleFollowup::dispatch",
+   "Cancela la tarea o reconoce que ya quedó cancelada. Anota el motivo para que la asesora pueda verlo."
+  ],
+  [
+   "Resultado",
+   "El equipo ve «Cancelado por baja». La tarea no contacta a Meta.",
+   "Aunque se recupere una tarea antigua, la política se vuelve a comprobar. Una campaña anterior no restablece el permiso."
+  ]
+ ]
+];
+const nav=document.querySelector('nav');
+function show(n){
+ const [label,title,subtitle,entry,...steps]=flows[n];
+ const [name,conclusion,note]=steps.pop();
+ for(const [k,b] of [...nav.children].entries()) b.setAttribute('aria-pressed',k===n);
+ document.querySelector('section').innerHTML='<div class="intro"><div><h1>'+title+'</h1><p>'+subtitle+'</p></div><code>'+entry+'</code></div><div>'+steps.map(([role,fn,description],i)=>'<div class="step"><span>0'+(i+1)+'</span><b class="'+(role==='Application'?'app':role==='Domain'?'dom':'')+'"><em>'+role+'</em></b><code>'+fn+'</code><p>'+description+'</p></div>').join('')+'</div><div class="end"><strong>'+name+'</strong><div><h2>'+conclusion+'</h2><p>'+note+'</p></div></div>';
+}
+flows.forEach(([label],i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>show(i));nav.append(b)});
+show(0);
+</script>
+</html>

@@ -131,6 +131,12 @@ function bsc_format_product_available_price_html( array $price_data ): string {
 	return wc_price( $price );
 }
 
+/** Price shown before choosing an option, for search previews and analytics. */
+function bsc_storefront_price_amount( WC_Product $product ): string {
+	$lowest = bsc_get_product_lowest_available_price( $product );
+	return wc_format_decimal( $lowest['price'] ?? wc_get_price_to_display( $product ), wc_get_price_decimals() );
+}
+
 /**
  * Return the storefront price HTML shared by cards, product pages and search.
  *

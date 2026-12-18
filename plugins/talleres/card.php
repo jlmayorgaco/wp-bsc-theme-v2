@@ -3,6 +3,11 @@ defined( 'ABSPATH' ) || exit;
 
 $workshop = $args['workshop'];
 $settings = $args['settings'];
+$availability_labels = array(
+	'ended'    => 'Esta edición finalizó',
+	'full'     => '¡Cupos agotados!',
+	'upcoming' => 'Nuevas fechas próximamente',
+);
 $open = $args['open'];
 $id = $workshop->ID;
 $is_demo = bsc_workshops_is_demo( $id );
@@ -30,7 +35,7 @@ $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'larg
 						<svg width="26" height="26" viewBox="0 0 32 32" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M16 29C13 26 1 18 1 11a7.6 7.6 0 0 1 15-2 7.6 7.6 0 0 1 15 2c0 7-12 15-15 18Z"/></svg>
 					<?php endfor; ?>
 				</div>
-				<h3><?php echo $settings['slots'] ? '¡Cupos agotados!' : 'Nuevas fechas próximamente'; ?></h3>
+				<h3><?php echo esc_html( $availability_labels[ $args['status'] ] ); ?></h3>
 				<p>Déjanos tus datos para avisarte cuando abramos una nueva fecha de este taller coreano y sé de las primeras personas en reservar tu lugar.</p>
 			</div>
 		<?php endif; ?>

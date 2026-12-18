@@ -1,0 +1,66 @@
+<?php
+/**
+ * Control de pausa por canal.
+ *
+ * @package BSC\Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Application\Operations;
+
+use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Ports\OperationsStore;
+
+/** Reanuda únicamente después de conciliar el ámbito. */
+final readonly class PauseChannel {
+	/**
+	 * Recibe los datos y dependencias de la operación.
+	 *
+	 * @param OperationsStore $store Estado persistente.
+	 * @param Reconcile       $reconcile Conciliación de incidencias.
+	 */
+	public function __construct( private OperationsStore $store, private Reconcile $reconcile ) {}
+
+	/**
+	 * Valida el comando antes de ejecutarlo.
+	 *
+	 * @param int    $account Cuenta autorizada.
+	 * @param int    $team Equipo autorizado.
+	 * @param string $channel Canal vinculado.
+	 * @param int    $actor Usuario autenticado.
+	 * @param int    $version Versión esperada.
+	 * @param bool   $paused Pausa solicitada.
+	 * @return array{id:string,state:string}
+	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 */
+	public function handle( int $account, int $team, string $channel, int $actor, int $version, bool $paused ): array {
+		HealthQueries::validate( $account, $team, $channel );
+		if ( $actor < 1 || $version < 1 ) {
+			throw new OperationRejected( 'invalid_request' );
+		}
+		$state = $this->store->state( $account, $team, $channel );
+		if ( $state['version'] !== $version ) {
+			throw new OperationRejected( 'conflict' );
+		}
+		if ( ! $paused && $state['paused'] ) {
+			if ( ! $this->reconcile->run( $account, $team, $channel ) ) {
+				throw new OperationRejected( 'conflict' );
+			}
+			$metrics = $this->store->metrics( $account, $team, $channel );
+			if ( ! $metrics['connected'] || ! $metrics['inbound'] || $metrics['review'] ) {
+				throw new OperationRejected( 'conflict' );
+			}
+		}
+		$this->store->pause( $account, $team, $channel, $version, $paused, $actor );
+		$bytes    = random_bytes( 16 );
+		$bytes[6] = chr( ( ord( $bytes[6] ) & 15 ) | 64 );
+		$bytes[8] = chr( ( ord( $bytes[8] ) & 63 ) | 128 );
+		$hex      = bin2hex( $bytes );
+		$id       = substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
+		return array(
+			'id'    => $id,
+			'state' => 'completed',
+		);
+	}
+}

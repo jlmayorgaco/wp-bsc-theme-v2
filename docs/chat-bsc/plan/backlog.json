@@ -1,0 +1,2366 @@
+[
+  {
+    "id": "F01",
+    "title": "Arranque inerte y límites de configuración",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 1,
+    "depends": [],
+    "files": [
+      "plugins/bsc-chat/index.php",
+      "plugins/bsc-chat/bootstrap.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Infrastructure/Security/Secrets.php",
+      "plugins/bsc-chat/tests/integration/F01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "F02",
+    "title": "Banco de pruebas aislado y reloj controlable",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 1,
+    "depends": [],
+    "files": [
+      "plugins/bsc-chat/tests/bootstrap.php",
+      "plugins/bsc-chat/tests/run.php",
+      "plugins/bsc-chat/tests/fixtures/base.json",
+      "plugins/bsc-chat/tests/Fakes/FixedClock.php",
+      "plugins/bsc-chat/src/Ports/Clock.php",
+      "plugins/bsc-chat/tests/unit/F02.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "F03",
+    "title": "Contratos mínimos del núcleo y mapa de dependencias",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 1,
+    "depends": [],
+    "files": [
+      "plugins/bsc-chat/src/Application/Data/Actor.php",
+      "plugins/bsc-chat/src/Application/Data/Job.php",
+      "plugins/bsc-chat/src/Application/Data/Change.php",
+      "plugins/bsc-chat/src/Ports/AuditStore.php",
+      "plugins/bsc-chat/src/Ports/UnitOfWork.php",
+      "plugins/bsc-chat/tests/architecture/edges.php",
+      "plugins/bsc-chat/tests/unit/F03.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "F07",
+    "title": "Inventario de capacidades y módulos instalados",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 1,
+    "depends": [],
+    "files": [
+      "docs/chat-bsc/evidencia/entorno.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "F08",
+    "title": "Contrato de vistas y datos simulados del panel",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 1,
+    "depends": [],
+    "files": [
+      "tests/e2e/fixtures/chat/synthetic.json",
+      "docs/chat-bsc/evidencia/contrato-ui.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "DB01",
+    "title": "Migración reanudable del chat",
+    "phase": "P0",
+    "group": "Persistencia",
+    "wave": 2,
+    "depends": [
+      "F01",
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Db/Schema.php",
+      "plugins/bsc-chat/migrations/001_tables.php",
+      "plugins/bsc-chat/tests/integration/DB01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "F04",
+    "title": "Acceso por capacidad y equipo",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 2,
+    "depends": [
+      "F03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Capabilities.php",
+      "plugins/bsc-chat/src/Admin/TeamPolicy.php",
+      "plugins/bsc-chat/src/Ports/TeamAccess.php",
+      "plugins/bsc-chat/migrations/002_capabilities.php",
+      "plugins/bsc-chat/tests/integration/F04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "F05",
+    "title": "Cifrado, seudónimos y redacción",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 2,
+    "depends": [
+      "F01",
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Security/Encryption.php",
+      "plugins/bsc-chat/src/Infrastructure/Security/Redaction.php",
+      "plugins/bsc-chat/src/Infrastructure/Security/RateLimiter.php",
+      "plugins/bsc-chat/tests/unit/F05.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "F06",
+    "title": "Distribución de prompts Markdown sin exposición",
+    "phase": "P0",
+    "group": "Fundación",
+    "wave": 2,
+    "depends": [
+      "F01"
+    ],
+    "files": [
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/tests/unit/F06.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "CAT01",
+    "title": "Dinero, variante y oferta comercial",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 2,
+    "depends": [
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Sales/Money.php",
+      "plugins/bsc-chat/src/Domain/Sales/ProductOffer.php",
+      "plugins/bsc-chat/src/Domain/Sales/CartLine.php",
+      "plugins/bsc-chat/src/Domain/Sales/Cart.php",
+      "plugins/bsc-chat/src/Ports/Catalog.php",
+      "plugins/bsc-chat/tests/unit/CAT01.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA01",
+    "title": "Contrato estricto de intención y decisión",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 2,
+    "depends": [
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Assistant/Intent.php",
+      "plugins/bsc-chat/src/Domain/Assistant/Decision.php",
+      "plugins/bsc-chat/src/Domain/Assistant/DecisionRoute.php",
+      "plugins/bsc-chat/src/Domain/Assistant/DecisionReason.php",
+      "plugins/bsc-chat/src/Domain/Assistant/SafeContext.php",
+      "plugins/bsc-chat/src/Ports/IntentClassifier.php",
+      "plugins/bsc-chat/src/Ports/ContextBuilder.php",
+      "plugins/bsc-chat/src/Ports/ReplyComposer.php",
+      "plugins/bsc-chat/tests/unit/IA01.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IN01",
+    "title": "Estado del hilo, mensajes y entrega",
+    "phase": "P1",
+    "group": "Bandeja",
+    "wave": 2,
+    "depends": [
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Inbox/Conversation.php",
+      "plugins/bsc-chat/src/Domain/Inbox/ConversationState.php",
+      "plugins/bsc-chat/src/Domain/Inbox/Identity.php",
+      "plugins/bsc-chat/src/Domain/Inbox/Message.php",
+      "plugins/bsc-chat/src/Domain/Inbox/Delivery.php",
+      "plugins/bsc-chat/tests/unit/IN01.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI01",
+    "title": "Conciliar métricas existentes y contratos de medición",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 2,
+    "depends": [
+      "F02"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/fixtures/analytics/ledger.json",
+      "plugins/bsc-chat/tests/fixtures/analytics/kpis.md",
+      "plugins/bsc-chat/tests/integration/BI01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "DB02",
+    "title": "Transacción y registro de entrada único",
+    "phase": "P0",
+    "group": "Persistencia",
+    "wave": 3,
+    "depends": [
+      "DB01",
+      "F03",
+      "F05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Db/UnitOfWork.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/EventStore.php",
+      "plugins/bsc-chat/src/Ports/EventStore.php",
+      "plugins/bsc-chat/tests/integration/DB02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "CAT02",
+    "title": "Lectura de catálogo y stock dual BSC",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 3,
+    "depends": [
+      "CAT01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/BscCatalog.php",
+      "plugins/bsc-chat/tests/integration/CAT02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA02",
+    "title": "Reglas locales de seguridad e intención",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 3,
+    "depends": [
+      "IA01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Assistant/AssistantPolicy.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/LocalRules.php",
+      "plugins/bsc-chat/tests/unit/IA02.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA03",
+    "title": "Minimización del contexto y salida protegida",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 3,
+    "depends": [
+      "IA01",
+      "F05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/ContextBuilder.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/ResponseGuard.php",
+      "plugins/bsc-chat/tests/unit/IA03.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "IA06",
+    "title": "Mensajes aprobados y límites de tema",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 3,
+    "depends": [
+      "IA01",
+      "F06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "plugins/bsc-chat/src/Application/Actions/Greet.php",
+      "plugins/bsc-chat/src/Application/Actions/DeclineOffTopic.php",
+      "plugins/bsc-chat/messages/es_CO/greeting.md",
+      "plugins/bsc-chat/messages/es_CO/handoff.md",
+      "plugins/bsc-chat/messages/es_CO/scope.md",
+      "plugins/bsc-chat/tests/unit/IA06.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META02",
+    "title": "Contrato de canal y transporte de prueba",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 3,
+    "depends": [
+      "F03",
+      "IN01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/ChannelAdapter.php",
+      "plugins/bsc-chat/src/Application/Data/DeliveryResult.php",
+      "plugins/bsc-chat/src/Application/Data/InboundEvent.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Transport.php",
+      "plugins/bsc-chat/tests/fixtures/channel-contract.json",
+      "plugins/bsc-chat/tests/unit/META02.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "UI01",
+    "title": "Base visual BSC y navegación del administrador",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 3,
+    "depends": [
+      "F08",
+      "F01",
+      "F04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/views/inbox.php",
+      "plugins/bsc-chat/assets/css/tokens.css",
+      "plugins/bsc-chat/assets/css/inbox.css",
+      "sass/plugins/bsc-chat/assets/css/tokens.scss",
+      "sass/plugins/bsc-chat/assets/css/inbox.scss",
+      "plugins/bsc-chat/assets/css/tokens.css.map",
+      "plugins/bsc-chat/assets/css/inbox.css.map",
+      "plugins/bsc-chat/assets/js/app.js",
+      "tests/e2e/smoke/bsc-chat-ui01.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "TAL01",
+    "title": "Consultar horario y cotizar grupo",
+    "phase": "P3",
+    "group": "Talleres",
+    "wave": 3,
+    "depends": [
+      "CAT01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Workshops/QuoteSeats.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WorkshopCatalog.php",
+      "plugins/bsc-chat/src/Ports/Workshops.php",
+      "plugins/bsc-chat/tests/integration/TAL01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI02",
+    "title": "Seis tablas de analítica y retención",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 3,
+    "depends": [
+      "BI01",
+      "DB01"
+    ],
+    "files": [
+      "plugins/bsc-chat/migrations/003_analytics.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAnalyticsStore.php",
+      "plugins/bsc-chat/src/Ports/AnalyticsStore.php",
+      "plugins/bsc-chat/tests/integration/BI02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "DB03",
+    "title": "Cola duradera y reservas de trabajo",
+    "phase": "P0",
+    "group": "Persistencia",
+    "wave": 4,
+    "depends": [
+      "DB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/JobQueue.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/Outbox.php",
+      "plugins/bsc-chat/src/Infrastructure/Queue/ActionScheduler.php",
+      "plugins/bsc-chat/src/Infrastructure/Queue/Worker.php",
+      "plugins/bsc-chat/tests/integration/DB03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "HTTP01",
+    "title": "Frontera REST segura y repetición de comandos",
+    "phase": "P0",
+    "group": "REST",
+    "wave": 4,
+    "depends": [
+      "F04",
+      "DB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Http/RequestGuard.php",
+      "plugins/bsc-chat/src/Http/Errors.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/tests/integration/HTTP01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "CAT03",
+    "title": "Precio, disponibilidad y aclaración",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 4,
+    "depends": [
+      "CAT02",
+      "IA06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Actions/CheckStock.php",
+      "plugins/bsc-chat/src/Application/Actions/GetPrice.php",
+      "plugins/bsc-chat/messages/es_CO/available.md",
+      "plugins/bsc-chat/messages/es_CO/sold-out.md",
+      "plugins/bsc-chat/messages/es_CO/clarify.md",
+      "plugins/bsc-chat/tests/unit/CAT03.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/BscCatalog.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "CAT04",
+    "title": "Políticas comerciales, envío y devoluciones",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 4,
+    "depends": [
+      "IA06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Actions/ExplainShipping.php",
+      "plugins/bsc-chat/src/Application/Actions/ExplainReturns.php",
+      "plugins/bsc-chat/messages/es_CO/shipping.md",
+      "plugins/bsc-chat/messages/es_CO/returns.md",
+      "plugins/bsc-chat/tests/unit/CAT04.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "DB04",
+    "title": "Historial y cambios incrementales",
+    "phase": "P1",
+    "group": "Persistencia",
+    "wave": 4,
+    "depends": [
+      "DB02",
+      "IN01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Db/ChatStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/AuditStore.php",
+      "plugins/bsc-chat/src/Ports/ConversationStore.php",
+      "plugins/bsc-chat/tests/integration/DB04.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/UnitOfWork.php",
+      "plugins/bsc-chat/tests/integration/DB01.php",
+      "plugins/bsc-chat/tests/integration/DB02.php",
+      "plugins/bsc-chat/tests/integration/BI02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA04",
+    "title": "Cliente PHP de DeepSeek y simulador HTTP",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 4,
+    "depends": [
+      "IA01",
+      "IA03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/DeepSeekClassifier.php",
+      "plugins/bsc-chat/prompts/classify.md",
+      "plugins/bsc-chat/tests/unit/IA04.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "META03",
+    "title": "Adaptador de WhatsApp",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 4,
+    "depends": [
+      "META02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/WhatsApp.php",
+      "plugins/bsc-chat/tests/fixtures/wa/text.json",
+      "plugins/bsc-chat/tests/fixtures/wa/status.json",
+      "plugins/bsc-chat/tests/unit/META03.php",
+      "plugins/bsc-chat/src/Application/Data/ChannelEvent.php",
+      "plugins/bsc-chat/src/Ports/BatchAdapter.php",
+      "plugins/bsc-chat/src/Application/Data/InboundEvent.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Transport.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META04",
+    "title": "Adaptador de Instagram",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 4,
+    "depends": [
+      "META02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/Instagram.php",
+      "plugins/bsc-chat/tests/fixtures/ig/direct.json",
+      "plugins/bsc-chat/tests/fixtures/ig/comments.json",
+      "plugins/bsc-chat/tests/unit/META04.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META06",
+    "title": "Política de salida y vencimiento del canal",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 4,
+    "depends": [
+      "META02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/ChannelPolicy.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/ChannelPolicy.php",
+      "plugins/bsc-chat/tests/unit/META06.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI06",
+    "title": "Inversión publicitaria por CSV",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 4,
+    "depends": [
+      "BI02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/ImportAdSpend.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/AdsCsv.php",
+      "plugins/bsc-chat/src/Ports/AdSpendReader.php",
+      "plugins/bsc-chat/tests/integration/BI06.php",
+      "plugins/bsc-chat/src/Ports/AdSpendStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAdSpendStore.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "CAT05",
+    "title": "Venta consultiva y manejo de objeciones",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 5,
+    "depends": [
+      "CAT03",
+      "IA02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/Advise.php",
+      "plugins/bsc-chat/src/Domain/Sales/SizeOptions.php",
+      "plugins/bsc-chat/messages/es_CO/price-concern.md",
+      "plugins/bsc-chat/messages/es_CO/compare-sizes.md",
+      "plugins/bsc-chat/messages/es_CO/lower-spend.md",
+      "plugins/bsc-chat/messages/es_CO/pause.md",
+      "plugins/bsc-chat/messages/es_CO/decline-offer.md",
+      "plugins/bsc-chat/messages/es_CO/explore.md",
+      "plugins/bsc-chat/messages/es_CO/buy.md",
+      "plugins/bsc-chat/tests/unit/CAT05.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "CAT06",
+    "title": "Recomendación y combo dentro del presupuesto",
+    "phase": "P1",
+    "group": "Venta consultiva",
+    "wave": 5,
+    "depends": [
+      "CAT03",
+      "IA03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Actions/RecommendProducts.php",
+      "plugins/bsc-chat/src/Application/Actions/BuildBundle.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/GrowthBundles.php",
+      "plugins/bsc-chat/prompts/recommend.md",
+      "plugins/bsc-chat/prompts/extract-cart.md",
+      "plugins/bsc-chat/tests/unit/CAT06.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA05",
+    "title": "Límites por conversación y presupuesto",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 5,
+    "depends": [
+      "IA04",
+      "DB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/GuardBudget.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/MeteredClassifier.php",
+      "plugins/bsc-chat/src/Ports/UsageStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/UsageStore.php",
+      "plugins/bsc-chat/tests/integration/IA05.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/DeepSeekClassifier.php",
+      "plugins/bsc-chat/tests/unit/IA04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "IA07",
+    "title": "Configuración versionada y simulación sin efectos",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 5,
+    "depends": [
+      "IA04",
+      "IA06",
+      "HTTP01",
+      "DB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/SaveDraft.php",
+      "plugins/bsc-chat/src/Application/Assistant/PublishConfig.php",
+      "plugins/bsc-chat/src/Application/Assistant/ConfigQueries.php",
+      "plugins/bsc-chat/src/Application/Assistant/Simulate.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ConfigStore.php",
+      "plugins/bsc-chat/src/Ports/ConfigStore.php",
+      "plugins/bsc-chat/src/Http/AssistantController.php",
+      "plugins/bsc-chat/tests/integration/IA07.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/src/Application/OperationRejected.php",
+      "plugins/bsc-chat/src/Application/Data/CommandInput.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Assistant_get",
+      "Assistant_save",
+      "Assistant_simulate",
+      "Assistant_publish"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IN02",
+    "title": "Toma, traspaso, asignación y cierre",
+    "phase": "P1",
+    "group": "Bandeja",
+    "wave": 5,
+    "depends": [
+      "DB04",
+      "F04",
+      "DB03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/Transfer.php",
+      "plugins/bsc-chat/tests/integration/IN02.php",
+      "plugins/bsc-chat/src/Ports/UnitOfWork.php",
+      "plugins/bsc-chat/tests/unit/F03.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Inbox_take",
+      "Inbox_handoff",
+      "Inbox_assign",
+      "Inbox_resume",
+      "Inbox_resolve"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IN03",
+    "title": "Listas, historial, agentes y lecturas",
+    "phase": "P1",
+    "group": "Bandeja",
+    "wave": 5,
+    "depends": [
+      "DB04",
+      "F04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "plugins/bsc-chat/src/Application/Inbox/MarkRead.php",
+      "plugins/bsc-chat/tests/integration/IN03.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ChatStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Inbox_list",
+      "Inbox_changes",
+      "Inbox_agents",
+      "Inbox_get",
+      "Inbox_history",
+      "Inbox_seen",
+      "Notes_list"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META01",
+    "title": "Verificación de webhooks y reto literal",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 5,
+    "depends": [
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/Signature.php",
+      "plugins/bsc-chat/src/Http/WebhookController.php",
+      "plugins/bsc-chat/tests/integration/META01.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Meta_verify_whatsapp",
+      "Meta_verify_instagram"
+    ],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OUT01",
+    "title": "Permisos, retiro y supresión por finalidad",
+    "phase": "P1",
+    "group": "Seguimiento",
+    "wave": 5,
+    "depends": [
+      "HTTP01",
+      "DB04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Outreach/Consent.php",
+      "plugins/bsc-chat/src/Application/Outreach/RecordConsent.php",
+      "plugins/bsc-chat/src/Application/Outreach/WithdrawConsent.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ConsentStore.php",
+      "plugins/bsc-chat/src/Ports/ConsentStore.php",
+      "plugins/bsc-chat/src/Http/PrivacyController.php",
+      "plugins/bsc-chat/tests/integration/OUT01.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Privacy_list",
+      "Privacy_withdraw"
+    ],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "UI02",
+    "title": "Cliente REST, estado y sincronización",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 5,
+    "depends": [
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/api.js",
+      "plugins/bsc-chat/assets/js/store.js",
+      "plugins/bsc-chat/assets/js/sync.js",
+      "tests/e2e/smoke/bsc-chat-ui02.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "SALE01",
+    "title": "Carrito asociado y consultas de venta",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 5,
+    "depends": [
+      "CAT02",
+      "DB04",
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/QuoteCart.php",
+      "plugins/bsc-chat/src/Application/Sales/CancelCart.php",
+      "plugins/bsc-chat/src/Application/Sales/SalesQueries.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/CartStore.php",
+      "plugins/bsc-chat/src/Ports/CartStore.php",
+      "plugins/bsc-chat/src/Http/SalesController.php",
+      "plugins/bsc-chat/messages/es_CO/quote.md",
+      "plugins/bsc-chat/tests/integration/SALE01.php",
+      "plugins/bsc-chat/src/Domain/Sales/Cart.php",
+      "plugins/bsc-chat/src/Http/Errors.php",
+      "plugins/bsc-chat/tests/unit/CAT01.php",
+      "plugins/bsc-chat/tests/integration/HTTP01.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Sales_search",
+      "Sales_quote",
+      "Sales_replace",
+      "Sales_cancel",
+      "Sales_orders"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI07",
+    "title": "Lector de Ads Insights con paginación",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 5,
+    "depends": [
+      "BI06",
+      "F05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Analytics/MetaInsightsReader.php",
+      "plugins/bsc-chat/src/Application/Analytics/SyncCampaigns.php",
+      "plugins/bsc-chat/tests/integration/BI07.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IN04",
+    "title": "Respuesta de asesora y nota privada",
+    "phase": "P1",
+    "group": "Bandeja",
+    "wave": 6,
+    "depends": [
+      "IN02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/SendReply.php",
+      "plugins/bsc-chat/src/Application/Inbox/AddNote.php",
+      "plugins/bsc-chat/tests/integration/IN04.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ReplyQueue.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Inbox_send",
+      "Notes_create"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META05",
+    "title": "Ingreso confirmado y procesamiento ordenado",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 6,
+    "depends": [
+      "META01",
+      "META03",
+      "META04",
+      "DB03",
+      "DB04",
+      "IN02",
+      "OUT01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/IngestBatch.php",
+      "plugins/bsc-chat/src/Application/Inbox/ProcessEvent.php",
+      "plugins/bsc-chat/tests/integration/META05.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/EventStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Meta_ingest_whatsapp",
+      "Meta_ingest_instagram"
+    ],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OPS02",
+    "title": "Exportación, borrado y política de conservación",
+    "phase": "P1",
+    "group": "Operación",
+    "wave": 6,
+    "depends": [
+      "OUT01",
+      "F05",
+      "DB04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/PrivacyExporter.php",
+      "plugins/bsc-chat/src/Admin/PrivacyEraser.php",
+      "plugins/bsc-chat/src/Application/Operations/Retention.php",
+      "plugins/bsc-chat/tests/integration/OPS02.php",
+      "plugins/bsc-chat/src/Ports/PrivacyStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ChatStore.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT02",
+    "title": "Motor de contacto y agenda cancelable",
+    "phase": "P1",
+    "group": "Seguimiento",
+    "wave": 6,
+    "depends": [
+      "OUT01",
+      "META06",
+      "DB03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php",
+      "plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php",
+      "plugins/bsc-chat/src/Application/Outreach/CancelFollowup.php",
+      "plugins/bsc-chat/src/Application/Outreach/UpdateRules.php",
+      "plugins/bsc-chat/src/Application/Outreach/OutreachQueries.php",
+      "plugins/bsc-chat/src/Http/FollowupsController.php",
+      "plugins/bsc-chat/tests/integration/OUT02.php",
+      "plugins/bsc-chat/src/Ports/FollowupStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/FollowupStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ConsentStore.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Followups_list",
+      "Followups_cancel",
+      "Followups_rules",
+      "Followups_update"
+    ],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "UI07",
+    "title": "Editar y comparar instrucciones del bot",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 6,
+    "depends": [
+      "UI01",
+      "UI02",
+      "IA07"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/assistant.js",
+      "plugins/bsc-chat/assets/css/assistant.css",
+      "plugins/bsc-chat/views/assistant.php",
+      "tests/e2e/smoke/bsc-chat-ui07.spec.js",
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/src/Application/Assistant/Simulate.php",
+      "plugins/bsc-chat/tests/integration/IA07.php",
+      "plugins/bsc-chat/assets/css/assistant.css.map",
+      "sass/plugins/bsc-chat/assets/css/assistant.scss"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "SALE06",
+    "title": "Identidad comprobada y perfil opcional",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 6,
+    "depends": [
+      "SALE01",
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/VerifyCustomer.php",
+      "plugins/bsc-chat/src/Http/IdentityController.php",
+      "plugins/bsc-chat/src/Http/VerificationPage.php",
+      "plugins/bsc-chat/views/verify.php",
+      "plugins/bsc-chat/tests/integration/SALE06.php",
+      "plugins/bsc-chat/src/Ports/VerificationStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/VerificationStore.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Identity_request"
+    ],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "HTTP02",
+    "title": "Controladores REST de la bandeja",
+    "phase": "P1",
+    "group": "REST",
+    "wave": 7,
+    "depends": [
+      "HTTP01",
+      "IN03",
+      "IN04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Http/InboxController.php",
+      "plugins/bsc-chat/src/Http/NotesController.php",
+      "plugins/bsc-chat/tests/integration/HTTP02.php",
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "META07",
+    "title": "Entregar con protección de generación",
+    "phase": "P1",
+    "group": "Canales",
+    "wave": 7,
+    "depends": [
+      "META05",
+      "META06",
+      "IN04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/DeliverMessage.php",
+      "plugins/bsc-chat/tests/integration/META07.php",
+      "plugins/bsc-chat/src/Application/Data/MessageDeliveryContext.php",
+      "plugins/bsc-chat/src/Ports/MessageDeliveryStore.php",
+      "plugins/bsc-chat/src/Ports/TemplateChannelAdapter.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "CRM01",
+    "title": "Ficha de cliente verificado y rutina voluntaria",
+    "phase": "P3",
+    "group": "Fidelización",
+    "wave": 7,
+    "depends": [
+      "SALE06",
+      "CAT06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Loyalty/CustomerSummary.php",
+      "plugins/bsc-chat/src/Application/Loyalty/SaveRoutine.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/CustomerProfile.php",
+      "plugins/bsc-chat/tests/integration/CRM01.php",
+      "plugins/bsc-chat/migrations/004_preferences.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/Schema.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "CRM02",
+    "title": "Bubble Points y encargos del showroom",
+    "phase": "P3",
+    "group": "Fidelización",
+    "wave": 7,
+    "depends": [
+      "SALE06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Loyalty/GetBalance.php",
+      "plugins/bsc-chat/src/Application/Sales/GetDepositStatus.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/LoyaltyReader.php",
+      "plugins/bsc-chat/tests/integration/CRM02.php",
+      "plugins/bsc-chat/src/Ports/LoyaltyReader.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT05",
+    "title": "Aviso de reposición por variante",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 7,
+    "depends": [
+      "OUT02",
+      "CAT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/WatchVariant.php",
+      "plugins/bsc-chat/src/Application/Outreach/NotifyRestock.php",
+      "plugins/bsc-chat/tests/integration/OUT05.php",
+      "plugins/bsc-chat/src/Ports/RestockStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/RestockStore.php",
+      "plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php",
+      "plugins/bsc-chat/migrations/005_restock.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT08",
+    "title": "Panel de seguimiento y motivos de bloqueo",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 7,
+    "depends": [
+      "OUT02",
+      "UI02",
+      "UI01"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/followups.js",
+      "plugins/bsc-chat/assets/css/followups.css",
+      "plugins/bsc-chat/views/followups.php",
+      "tests/e2e/smoke/bsc-chat-out08.spec.js",
+      "plugins/bsc-chat/assets/css/followups.css.map",
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/views/assistant.php",
+      "sass/plugins/bsc-chat/assets/css/followups.scss"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI03",
+    "title": "Interacciones, comentarios y tiempos de atención",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 7,
+    "depends": [
+      "BI02",
+      "META05",
+      "IN04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Analytics/EpisodePolicy.php",
+      "plugins/bsc-chat/src/Domain/Analytics/ResponseClock.php",
+      "plugins/bsc-chat/src/Application/Analytics/ProjectInteraction.php",
+      "plugins/bsc-chat/tests/integration/BI03.php",
+      "plugins/bsc-chat/src/Ports/InteractionProjectionStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/MySqlInteractionProjectionStore.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA08",
+    "title": "Coordinador de turno supervisado",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 8,
+    "depends": [
+      "IA02",
+      "IA05",
+      "IA06",
+      "META07",
+      "IN02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Application/Assistant/ActionRegistry.php",
+      "plugins/bsc-chat/tests/integration/IA08.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/ReplyQueue.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OPS01",
+    "title": "Observabilidad, pausa, reintento y recuperación",
+    "phase": "P1",
+    "group": "Operación",
+    "wave": 8,
+    "depends": [
+      "DB03",
+      "META07",
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Operations/HealthQueries.php",
+      "plugins/bsc-chat/src/Application/Operations/PauseChannel.php",
+      "plugins/bsc-chat/src/Application/Operations/Reconcile.php",
+      "plugins/bsc-chat/src/Infrastructure/Queue/Watchdog.php",
+      "plugins/bsc-chat/src/Http/OpsController.php",
+      "plugins/bsc-chat/src/Http/ChannelsController.php",
+      "plugins/bsc-chat/tests/integration/OPS01.php",
+      "plugins/bsc-chat/src/Ports/OperationsStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/OperationsStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/OperationsRecovery.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Ops_status",
+      "Ops_pause",
+      "Channels_status"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "UI03",
+    "title": "Cola de conversaciones y filtros",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 8,
+    "depends": [
+      "UI01",
+      "UI02",
+      "HTTP02"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/inbox.js",
+      "plugins/bsc-chat/assets/css/list.css",
+      "tests/e2e/smoke/bsc-chat-ui03.spec.js",
+      "plugins/bsc-chat/assets/js/app.js",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/assets/css/list.css.map",
+      "sass/plugins/bsc-chat/assets/css/list.scss",
+      "tests/e2e/smoke/bsc-chat-ui01.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "UI04",
+    "title": "Historial y continuidad de lectura",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 8,
+    "depends": [
+      "UI01",
+      "UI02",
+      "HTTP02"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/thread.js",
+      "plugins/bsc-chat/assets/css/thread.css",
+      "tests/e2e/smoke/bsc-chat-ui04.spec.js",
+      "plugins/bsc-chat/assets/css/thread.css.map",
+      "sass/plugins/bsc-chat/assets/css/thread.scss"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "SALE02",
+    "title": "Enlace temporal y envío confirmado",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 8,
+    "depends": [
+      "SALE01",
+      "META07"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/PrepareLink.php",
+      "plugins/bsc-chat/src/Application/Sales/ShareLink.php",
+      "plugins/bsc-chat/src/Domain/Sales/SecureLink.php",
+      "plugins/bsc-chat/src/Ports/Checkout.php",
+      "plugins/bsc-chat/messages/es_CO/checkout.md",
+      "plugins/bsc-chat/src/Http/LinkController.php",
+      "plugins/bsc-chat/tests/integration/SALE02.php",
+      "plugins/bsc-chat/src/Application/Sales/LinkRules.php",
+      "plugins/bsc-chat/src/Application/Sales/ResolveLink.php",
+      "plugins/bsc-chat/src/Domain/Sales/LinkContext.php",
+      "plugins/bsc-chat/src/Domain/Sales/PreparedLink.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/CheckoutStore.php",
+      "plugins/bsc-chat/src/Application/Inbox/DeliverMessage.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/CartStore.php"
+    ],
+    "suite": "integration",
+    "operations": [
+      "Sales_link",
+      "Sales_share"
+    ],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "CRM03",
+    "title": "Regalos, fidelización y recomendaciones compartibles",
+    "phase": "P3",
+    "group": "Fidelización",
+    "wave": 8,
+    "depends": [
+      "CRM01",
+      "OUT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Loyalty/GiftSelection.php",
+      "plugins/bsc-chat/src/Application/Loyalty/Referral.php",
+      "plugins/bsc-chat/src/Application/Loyalty/SegmentEligibility.php",
+      "plugins/bsc-chat/tests/integration/CRM03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA09",
+    "title": "Evaluación de ventas y seguridad en español",
+    "phase": "P1",
+    "group": "Asistente",
+    "wave": 9,
+    "depends": [
+      "IA08"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/fixtures/assistant/es-CO.json",
+      "plugins/bsc-chat/tests/evaluation/classifier.php",
+      "plugins/bsc-chat/tests/unit/IA09.php"
+    ],
+    "suite": "unit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "UI05",
+    "title": "Tomar chat, responder y guardar notas",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 9,
+    "depends": [
+      "UI03",
+      "UI04"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/composer.js",
+      "plugins/bsc-chat/assets/css/composer.css",
+      "tests/e2e/smoke/bsc-chat-ui05.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "SALE03",
+    "title": "Canje seguro en el navegador de la tienda",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 9,
+    "depends": [
+      "SALE02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/RedeemCart.php",
+      "plugins/bsc-chat/src/Http/CartPage.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooCheckout.php",
+      "plugins/bsc-chat/views/cart-review.php",
+      "plugins/bsc-chat/assets/css/customer.css",
+      "plugins/bsc-chat/tests/integration/SALE03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "UI06",
+    "title": "Recorrido móvil y tableta",
+    "phase": "P1",
+    "group": "Experiencia",
+    "wave": 10,
+    "depends": [
+      "UI05"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/navigation.js",
+      "plugins/bsc-chat/assets/css/responsive.css",
+      "tests/e2e/smoke/bsc-chat-ui06.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "SALE04",
+    "title": "Vincular checkout y pedido con reservas existentes",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 10,
+    "depends": [
+      "SALE03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/BindOrder.php",
+      "plugins/bsc-chat/src/Domain/Sales/OrderLink.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooOrders.php",
+      "plugins/bsc-chat/src/Ports/OrderStore.php",
+      "plugins/bsc-chat/tests/integration/SALE04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "IA10",
+    "title": "Prueba de conectividad real de DeepSeek",
+    "phase": "P5",
+    "group": "Asistente",
+    "wave": 10,
+    "depends": [
+      "IA04",
+      "IA05",
+      "IA09"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/deepseek.php",
+      "plugins/bsc-chat/tests/live/README.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OPS03",
+    "title": "Conectar el módulo supervisado y sus hooks",
+    "phase": "P1",
+    "group": "Operación",
+    "wave": 11,
+    "depends": [
+      "F07",
+      "IA09",
+      "IA08",
+      "IA07",
+      "CAT04",
+      "CAT05",
+      "CAT06",
+      "OUT02",
+      "UI07",
+      "UI06",
+      "OPS01",
+      "OPS02"
+    ],
+    "files": [
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/bootstrap.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/assets/js/app.js",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/tests/integration/OPS03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "SALE05",
+    "title": "Confirmación única del pago Wompi",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 11,
+    "depends": [
+      "SALE04",
+      "DB03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/OnPaid.php",
+      "plugins/bsc-chat/messages/es_CO/paid.md",
+      "plugins/bsc-chat/tests/integration/SALE05.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "SALE07",
+    "title": "Panel de compra, cotización y confirmación",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 11,
+    "depends": [
+      "UI06",
+      "SALE02",
+      "SALE06"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/cart.js",
+      "plugins/bsc-chat/assets/css/cart.css",
+      "tests/e2e/smoke/bsc-chat-sale07.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OPS06",
+    "title": "Acciones y pantallas adicionales con contrato explícito",
+    "phase": "P3",
+    "group": "Operación",
+    "wave": 11,
+    "depends": [
+      "IA07",
+      "UI06",
+      "SALE06",
+      "TAL01",
+      "OUT02"
+    ],
+    "files": [
+      "docs/chat-bsc/extensiones.openapi.yaml",
+      "plugins/bsc-chat/src/Http/ExtensionsController.php",
+      "plugins/bsc-chat/assets/js/extensions.js",
+      "plugins/bsc-chat/views/extensions.php",
+      "tests/e2e/smoke/bsc-chat-ops06.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "BI05",
+    "title": "Origen de compra por anuncio, sesión y episodio",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 11,
+    "depends": [
+      "BI03",
+      "SALE04",
+      "OUT01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/LinkOrder.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/TouchReader.php",
+      "plugins/bsc-chat/src/Domain/Analytics/AttributionPolicy.php",
+      "plugins/bsc-chat/tests/integration/BI05.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "IA11",
+    "title": "Corpus de objeciones y evaluación supervisada",
+    "phase": "P5",
+    "group": "Asistente",
+    "wave": 11,
+    "depends": [
+      "IA09",
+      "CAT05",
+      "CAT06",
+      "IA10"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/sales-eval.php",
+      "plugins/bsc-chat/tests/live/sales-eval.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA01",
+    "title": "Regresión visual y accesibilidad de bandeja",
+    "phase": "P1",
+    "group": "Validación",
+    "wave": 12,
+    "depends": [
+      "OPS03"
+    ],
+    "files": [
+      "tests/e2e/smoke/bsc-chat-inbox.spec.js",
+      "tests/e2e/visual/bsc-chat-responsive.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "SALE08",
+    "title": "Cierre conversacional con aprobación explícita",
+    "phase": "P2",
+    "group": "Compra",
+    "wave": 12,
+    "depends": [
+      "SALE05",
+      "CAT05",
+      "CAT06",
+      "IA08"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/ConfirmSelection.php",
+      "plugins/bsc-chat/src/Application/Sales/AssistCheckout.php",
+      "plugins/bsc-chat/tests/integration/SALE08.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT03",
+    "title": "Evitar duplicar contacto con correo",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 12,
+    "depends": [
+      "OUT02",
+      "SALE05"
+    ],
+    "files": [
+      "inc/abandoned-cart.php",
+      "emails/bsc-followup-emails.php",
+      "plugins/bsc-chat/src/Application/Outreach/ReserveContact.php",
+      "plugins/bsc-chat/tests/integration/OUT03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "POS01",
+    "title": "Guía y avisos de despacho",
+    "phase": "P3",
+    "group": "Posventa",
+    "wave": 12,
+    "depends": [
+      "SALE05"
+    ],
+    "files": [
+      "admin/bsc-orders-page.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/Tracking.php",
+      "plugins/bsc-chat/src/Application/Sales/OnTracking.php",
+      "plugins/bsc-chat/messages/es_CO/tracking.md",
+      "plugins/bsc-chat/tests/integration/POS01.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "TAL02",
+    "title": "Reserva por carrito y confirmación del taller",
+    "phase": "P3",
+    "group": "Talleres",
+    "wave": 12,
+    "depends": [
+      "TAL01",
+      "SALE05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Workshops/PrepareBookingLink.php",
+      "plugins/bsc-chat/src/Application/Workshops/OnBookingConfirmed.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WorkshopCheckout.php",
+      "plugins/bsc-chat/tests/integration/TAL02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "BI04",
+    "title": "Libro de cobros, devoluciones y líneas",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 12,
+    "depends": [
+      "BI02",
+      "SALE05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Analytics/MoneyMovement.php",
+      "plugins/bsc-chat/src/Application/Analytics/ReconcilePayments.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/WooOrderReader.php",
+      "plugins/bsc-chat/tests/integration/BI04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OUT04",
+    "title": "Recuperar cotización, carrito o intento fallido",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 13,
+    "depends": [
+      "OUT03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/RecoverCart.php",
+      "plugins/bsc-chat/messages/es_CO/reminder.md",
+      "plugins/bsc-chat/tests/integration/OUT04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT06",
+    "title": "Cumpleaños y cupón anual",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 13,
+    "depends": [
+      "OUT03",
+      "SALE06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/BirthdayBenefit.php",
+      "plugins/bsc-chat/tests/integration/OUT06.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "OUT07",
+    "title": "Recompra parcial y reactivación",
+    "phase": "P3",
+    "group": "Seguimiento",
+    "wave": 13,
+    "depends": [
+      "OUT03",
+      "SALE06",
+      "CAT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/PlanReorder.php",
+      "plugins/bsc-chat/src/Application/Outreach/PlanReactivation.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/Repurchase.php",
+      "plugins/bsc-chat/tests/integration/OUT07.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "POS02",
+    "title": "Confirmar recepción y resolver novedades",
+    "phase": "P3",
+    "group": "Posventa",
+    "wave": 13,
+    "depends": [
+      "POS01",
+      "IN02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/AfterSales/AskAboutDelivery.php",
+      "plugins/bsc-chat/src/Application/AfterSales/RecordDeliveryReply.php",
+      "plugins/bsc-chat/src/Application/AfterSales/OpenIssue.php",
+      "plugins/bsc-chat/messages/es_CO/delivery.md",
+      "plugins/bsc-chat/tests/integration/POS02.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "POS04",
+    "title": "Contrato de transportadora y piloto sin despachos",
+    "phase": "P3",
+    "group": "Posventa",
+    "wave": 13,
+    "depends": [
+      "POS01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/CarrierGateway.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/CarrierSandbox.php",
+      "plugins/bsc-chat/tests/integration/POS04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "TAL03",
+    "title": "Lista de espera y recordatorio de asistencia",
+    "phase": "P3",
+    "group": "Talleres",
+    "wave": 13,
+    "depends": [
+      "TAL02",
+      "OUT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Workshops/NotifySeats.php",
+      "plugins/bsc-chat/src/Application/Workshops/PlanReminder.php",
+      "plugins/bsc-chat/messages/es_CO/workshop.md",
+      "plugins/bsc-chat/tests/integration/TAL03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "TAL04",
+    "title": "Asistencia por QR y kit de la sesión",
+    "phase": "P3",
+    "group": "Talleres",
+    "wave": 13,
+    "depends": [
+      "TAL02",
+      "SALE08"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Workshops/CheckIn.php",
+      "plugins/bsc-chat/src/Application/Workshops/BuildSessionCart.php",
+      "plugins/bsc-chat/src/Admin/WorkshopKits.php",
+      "plugins/bsc-chat/src/Http/WorkshopPage.php",
+      "plugins/bsc-chat/tests/integration/TAL04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI08",
+    "title": "Atribución y retorno verificable",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 13,
+    "depends": [
+      "BI04",
+      "BI05",
+      "BI06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/AssignOrderCredit.php",
+      "plugins/bsc-chat/src/Domain/Analytics/MetricDefinitions.php",
+      "plugins/bsc-chat/tests/integration/BI08.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "BI09",
+    "title": "Validar compra única Pixel, servidor y GA4",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 13,
+    "depends": [
+      "BI04",
+      "OUT01"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/meta-purchase-contract.php",
+      "plugins/bsc-chat/tests/fixtures/analytics/conversions.json",
+      "plugins/bsc-chat/tests/integration/BI09.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA02",
+    "title": "Ensayo de Meta con cuentas de prueba",
+    "phase": "P5",
+    "group": "Validación",
+    "wave": 13,
+    "depends": [
+      "QA01"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/meta-checklist.md",
+      "plugins/bsc-chat/tests/live/meta-fixtures.php"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "POS03",
+    "title": "Guía de uso y reseña voluntaria",
+    "phase": "P3",
+    "group": "Posventa",
+    "wave": 14,
+    "depends": [
+      "POS02",
+      "OUT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/AfterSales/OfferGuide.php",
+      "plugins/bsc-chat/src/Application/AfterSales/RequestReview.php",
+      "plugins/bsc-chat/messages/es_CO/care.md",
+      "plugins/bsc-chat/tests/integration/POS03.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "POS05",
+    "title": "Unificar estado de entrega visible",
+    "phase": "P3",
+    "group": "Posventa",
+    "wave": 14,
+    "depends": [
+      "POS02"
+    ],
+    "files": [
+      "inc/order-status.php",
+      "emails/bsc-emails.php",
+      "emails/bsc-order-delivered.php",
+      "plugins/bsc-chat/tests/integration/POS05.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "BI10",
+    "title": "Consultas de reportes y exportación agregada",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 14,
+    "depends": [
+      "BI08",
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/BuildReport.php",
+      "plugins/bsc-chat/src/Application/Analytics/RebuildWindow.php",
+      "plugins/bsc-chat/src/Http/ReportsController.php",
+      "docs/chat-bsc/reportes.openapi.yaml",
+      "plugins/bsc-chat/tests/integration/BI10.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OPS04",
+    "title": "Integrar compra, posventa, talleres y fidelización",
+    "phase": "P3",
+    "group": "Operación",
+    "wave": 15,
+    "depends": [
+      "OPS06",
+      "OPS03",
+      "SALE07",
+      "SALE08",
+      "POS03",
+      "POS04",
+      "POS05",
+      "TAL03",
+      "TAL04",
+      "OUT04",
+      "OUT05",
+      "OUT06",
+      "OUT07",
+      "OUT08",
+      "CRM02",
+      "CRM03"
+    ],
+    "files": [
+      "plugins/bsc-chat/bootstrap.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/assets/js/app.js",
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/tests/integration/OPS04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "BI11",
+    "title": "Panel de campañas y experiencia de atención",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 15,
+    "depends": [
+      "BI10",
+      "UI02",
+      "UI01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Reports/ConversationReport.php",
+      "plugins/bsc-chat/src/Admin/Reports/CampaignReport.php",
+      "plugins/bsc-chat/assets/js/reports.js",
+      "plugins/bsc-chat/assets/css/reports.css",
+      "admin/bsc-reports-page.php",
+      "tests/e2e/smoke/bsc-chat-bi11.spec.js"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI12",
+    "title": "Recompra, cohortes, objeciones y pruebas de guion",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 15,
+    "depends": [
+      "BI10",
+      "CRM01",
+      "IA07"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/CohortReport.php",
+      "plugins/bsc-chat/src/Application/Analytics/ExperimentReport.php",
+      "plugins/bsc-chat/src/Admin/Reports/RetentionReport.php",
+      "plugins/bsc-chat/tests/integration/BI12.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "BI13",
+    "title": "Preguntas sobre datos y resumen operativo",
+    "phase": "P4",
+    "group": "Analítica",
+    "wave": 15,
+    "depends": [
+      "BI10",
+      "IA05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/AskReport.php",
+      "plugins/bsc-chat/src/Application/Analytics/DailyBrief.php",
+      "plugins/bsc-chat/prompts/report-intent.md",
+      "plugins/bsc-chat/tests/integration/BI13.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar"
+  },
+  {
+    "id": "POS06",
+    "title": "Preparación, despacho y transportadora conectada en pruebas",
+    "phase": "P5",
+    "group": "Posventa",
+    "wave": 15,
+    "depends": [
+      "POS04",
+      "POS05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/CarrierAdapter.php",
+      "plugins/bsc-chat/src/Application/AfterSales/RequestDispatch.php",
+      "plugins/bsc-chat/tests/live/carrier.md",
+      "plugins/bsc-chat/tests/live/POS06.php"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA03",
+    "title": "Compra y taller de extremo a extremo",
+    "phase": "P3",
+    "group": "Validación",
+    "wave": 16,
+    "depends": [
+      "OPS04"
+    ],
+    "files": [
+      "tests/e2e/smoke/bsc-chat-commerce.spec.js",
+      "plugins/bsc-chat/tests/integration/commerce-race.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "OPS05",
+    "title": "Conectar medición y retiro de vínculos",
+    "phase": "P4",
+    "group": "Operación",
+    "wave": 16,
+    "depends": [
+      "OPS04",
+      "BI07",
+      "BI09",
+      "BI11",
+      "BI12",
+      "BI13"
+    ],
+    "files": [
+      "plugins/bsc-chat/bootstrap.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/src/Application/Analytics/EraseSubject.php",
+      "plugins/bsc-chat/assets/js/app.js",
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/tests/integration/OPS05.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA04",
+    "title": "Ensayo de carga y restauración",
+    "phase": "P4",
+    "group": "Validación",
+    "wave": 17,
+    "depends": [
+      "OPS05",
+      "QA03"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/performance/pilot.php",
+      "plugins/bsc-chat/tests/performance/protocol.md",
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA07",
+    "title": "Control de permisos y aislamiento de datos",
+    "phase": "P4",
+    "group": "Validación",
+    "wave": 17,
+    "depends": [
+      "OPS05"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/access-matrix.php",
+      "plugins/bsc-chat/tests/fixtures/privacy/matrix.json",
+      "plugins/bsc-chat/tests/integration/QA07.php"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA06",
+    "title": "Pagar en Wompi de pruebas y conciliar Meta",
+    "phase": "P5",
+    "group": "Validación",
+    "wave": 17,
+    "depends": [
+      "QA03",
+      "BI09"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/checkout-sandbox.md",
+      "plugins/bsc-chat/tests/live/QA06.php"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  },
+  {
+    "id": "QA05",
+    "title": "Auditoría de paquete y publicación gradual",
+    "phase": "P5",
+    "group": "Validación",
+    "wave": 18,
+    "depends": [
+      "QA04",
+      "QA01",
+      "IA11",
+      "QA02",
+      "QA06",
+      "QA07"
+    ],
+    "files": [
+      "tools/audit-bsc-chat-bundle.cjs",
+      "docs/chat-bsc/operacion-piloto.md",
+      "plugins/bsc-chat/tests/live/QA05.php"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada"
+  }
+]

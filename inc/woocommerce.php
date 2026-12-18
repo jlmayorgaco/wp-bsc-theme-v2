@@ -1318,6 +1318,25 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 
 
 
+	// The checkout can use a Spanish policy even when the WooCommerce language pack is missing.
+	add_filter( 'gettext_woocommerce', static function ( string $translation, string $text ): string {
+		if ( $translation !== $text || ! in_array( $text, array( 'privacy policy', 'terms and conditions' ), true ) ) {
+			return $translation;
+		}
+		$locale = get_locale();
+		if ( is_admin() || ( 'en_US' !== $locale && 0 !== strpos( $locale, 'es' ) ) ) {
+			return $translation;
+		}
+		return 'privacy policy' === $text ? 'política de privacidad' : 'términos y condiciones';
+	}, 20, 2 );
+
+	// Some stores have the link label twice, once in the copy and again in the placeholder.
+	add_filter( 'woocommerce_get_privacy_policy_text', static function ( $text, $type ) {
+		return 'checkout' === $type && wc_privacy_policy_page_id()
+			? str_replace( 'política de privacidad. [privacy_policy].', '[privacy_policy].', $text )
+			: $text;
+	}, 20, 2 );
+
 	add_filter( 'woocommerce_checkout_fields', 'bsc_translate_placeholders' );
 	function bsc_translate_placeholders( $fields ) {
 		$fields['billing']['billing_state']['placeholder']   = 'Selecciona un departamento…';
@@ -2238,3 +2257,5 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 		return $query_args;
 	}
 	add_filter( 'woocommerce_my_account_my_orders_query', 'bsc_my_account_orders_query_limit' );
+
+require_once __DIR__ . '/product/description.php';

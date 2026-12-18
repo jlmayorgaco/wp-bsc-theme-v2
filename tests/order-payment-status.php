@@ -82,6 +82,7 @@ class Wompi_Portal_Pagos_API {
 }
 
 require_once get_template_directory() . '/inc/order-status.php';
+require_once get_template_directory() . '/includes/class-bsc-showroom-deposits.php';
 require_once get_template_directory() . '/components/orders/order-progress-bar.php';
 require_once get_template_directory() . '/admin/bsc-orders-page.php';
 require_once get_template_directory() . '/inc/payments/wompi-compat.php';

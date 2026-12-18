@@ -1,0 +1,27 @@
+// Public home and workshop templates only. Keep module order aligned with style.scss.
+@use "tokens/css-vars";
+@use "components/primitives/typography";
+@use "generic/box-sizing";
+@use "generic/normalize";
+@use "generic/global";
+@use "components/icons";
+@use "mixins/mixins";
+@use "pages/page-home";
+@use "pages/page-shop";
+@use "components/header/header";
+@use "components/footer/footer";
+@use "components/forms/forms";
+@use "components/swiper/swiper_home";
+@use "components/analytics-consent";
+@use "components/products/card";
+@use "components/products/slider";
+@use "components/details/details";
+@use "components/tabs/tabs";
+@use "components/bubble-points/bubble-points-coupon";
+@use "components/bubble-points/bubble-points-modal";
+@use "components/motion/microinteractions";
+@use "generic/storefront-icons";
+
+.home__about--section img.about__icon {
+  height: auto;
+}

@@ -649,6 +649,7 @@ $container-width: bsc.$container-wide;
 
 /* ---- Category label ---- */
 .bsc-kb-card__label {
+  margin: 0;
   position: absolute;
   top: -20px;
   right: -2px;

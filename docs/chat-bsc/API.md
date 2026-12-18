@@ -1,0 +1,108 @@
+# Contratos HTTP de BSC Chat
+
+**Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 39 operaciones, 33 rutas y 42 esquemas. El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
+
+[Ver la separación entre Domain y Application](CAPAS.md). La última columna identifica el método propuesto que recibe el caso ya validado. Los dos retos GET de Meta se resuelven en el adaptador HTTP.
+
+## Bandeja y gestión
+
+Cada fila mapea directamente a un `operationId` del contrato. Por ejemplo, `Inbox_take` se implementaría en `Http/InboxController::take`. La capacidad de cada fila lleva el prefijo `bsc_chat_`. Usar [rutas REST de WordPress con permission_callback](https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/) y [autenticación por cookie y nonce](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/).
+
+| Método y ruta | Operación | Capacidad | Entrada JSON | Respuesta | Método en `Application/` |
+|---|---|---|---|---|---|
+| `GET /threads` | `Inbox_list` | `read` | — | 200 ThreadPage | `Inbox/InboxQueries::list` |
+| `GET /changes` | `Inbox_changes` | `read` | — | 200 ChangePage | `Inbox/InboxQueries::changes` |
+| `GET /agents` | `Inbox_agents` | `assign` | — | 200 AgentPage | `Inbox/InboxQueries::agents` |
+| `GET /threads/{thread_id}` | `Inbox_get` | `read` | — | 200 Thread | `Inbox/InboxQueries::get` |
+| `GET /threads/{thread_id}/messages` | `Inbox_history` | `read` | — | 200 MessagePage | `Inbox/InboxQueries::history` |
+| `POST /threads/{thread_id}/read` | `Inbox_seen` | `read` | Seen | 200 Thread | `Inbox/MarkRead::handle` |
+| `POST /threads/{thread_id}/take` | `Inbox_take` | `reply` | Version | 200 Thread | `Inbox/Transfer::take` |
+| `POST /threads/{thread_id}/handoff` | `Inbox_handoff` | `reply` | Transfer | 200 Thread | `Inbox/Transfer::request` |
+| `POST /threads/{thread_id}/assign` | `Inbox_assign` | `assign` | Claim | 200 Thread | `Inbox/Transfer::assign` |
+| `POST /threads/{thread_id}/resume` | `Inbox_resume` | `reply` | Version | 200 Thread | `Inbox/Transfer::resume` |
+| `POST /threads/{thread_id}/resolve` | `Inbox_resolve` | `reply` | Version | 200 Thread | `Inbox/Transfer::resolve` |
+| `POST /threads/{thread_id}/messages` | `Inbox_send` | `reply` | TextInput | 202 Message | `Inbox/SendReply::handle` |
+| `GET /threads/{thread_id}/notes` | `Notes_list` | `notes` | — | 200 MessagePage | `Inbox/InboxQueries::notes` |
+| `POST /threads/{thread_id}/notes` | `Notes_create` | `notes` | TextInput | 201 Message | `Inbox/AddNote::handle` |
+| `GET /products` | `Sales_search` | `sell` | — | 200 ProductPage | `Sales/SalesQueries::products` |
+| `GET /threads/{thread_id}/cart` | `Sales_quote` | `sell` | — | 200 Cart | `Sales/SalesQueries::cart` |
+| `PUT /threads/{thread_id}/cart` | `Sales_replace` | `sell` | CartInput | 200 Cart | `Sales/QuoteCart::handle` |
+| `POST /threads/{thread_id}/cart/cancel` | `Sales_cancel` | `sell` | LinkInput | 200 Cart | `Sales/CancelCart::handle` |
+| `POST /threads/{thread_id}/cart/link` | `Sales_link` | `sell` | LinkInput | 201 LinkPreview | `Sales/PrepareLink::handle` |
+| `POST /threads/{thread_id}/cart/share` | `Sales_share` | `sell` | Share | 202 Message | `Sales/ShareLink::handle` |
+| `GET /threads/{thread_id}/orders` | `Sales_orders` | `orders` | — | 200 OrderSummaryPage | `Sales/SalesQueries::orders` |
+| `POST /threads/{thread_id}/verify` | `Identity_request` | `reply` | Version | 202 Command | `Sales/VerifyCustomer::request` |
+| `GET /threads/{thread_id}/consents` | `Privacy_list` | `privacy` | — | 200 ConsentPage | `Outreach/OutreachQueries::consents` |
+| `POST /threads/{thread_id}/withdraw` | `Privacy_withdraw` | `privacy` | Withdrawal | 200 Consent | `Outreach/WithdrawConsent::handle` |
+| `GET /settings` | `Assistant_get` | `configure` | — | 200 BotConfigPage | `Assistant/ConfigQueries::versions` |
+| `POST /settings/drafts` | `Assistant_save` | `configure` | ConfigDraft | 201 BotConfig | `Assistant/SaveDraft::handle` |
+| `POST /settings/{version}/simulate` | `Assistant_simulate` | `configure` | TestInput | 200 Simulation | `Assistant/Simulate::handle` |
+| `POST /settings/{version}/publish` | `Assistant_publish` | `configure` | Version | 200 BotConfig | `Assistant/PublishConfig::handle` |
+| `GET /channels` | `Channels_status` | `configure` | — | 200 ChannelStatusPage | `Operations/HealthQueries::channels` |
+| `GET /followups` | `Followups_list` | `followup` | — | 200 FollowupPage | `Outreach/OutreachQueries::jobs` |
+| `POST /followups/{job_id}/cancel` | `Followups_cancel` | `followup` | Transfer | 200 Followup | `Outreach/CancelFollowup::handle` |
+| `GET /rules` | `Followups_rules` | `configure` | — | 200 Rules | `Outreach/OutreachQueries::rules` |
+| `PUT /rules` | `Followups_update` | `configure` | Rules | 200 Rules | `Outreach/UpdateRules::handle` |
+| `GET /health` | `Ops_status` | `monitor` | — | 200 Health | `Operations/HealthQueries::status` |
+| `POST /pause` | `Ops_pause` | `configure` | Pause | 200 Command | `Operations/PauseChannel::handle` |
+
+### Invariantes del servidor
+
+- Cada petición del panel lleva `X-WP-Nonce` de `wp_rest` y la cookie de sesión. Exigir además capacidad, equipo, canal y visibilidad del objeto. Resolver el actor desde WordPress. Para responder, anotar o editar el carrito comprobar la asignación actual. Un supervisor puede reasignar. Los datos de pedidos requieren acceso al pedido y titularidad comprobada para comunicarlo al cliente.
+- Una asesora ve la cola del equipo, sus casos y los chats del bot permitidos. Un supervisor puede abrir todos los casos dentro de su ámbito. Al cambiar de equipo, vaciar datos locales y descartar respuestas antiguas. Para `notes` devolver solo notas autorizadas. Excluirlas de `messages`, búsqueda general, IA, exportación de conversación ordinaria y transporte.
+- Los cambios del panel usan `Idempotency-Key` UUID. Guardar de forma atómica un HMAC de actor, método, ruta y clave, un resumen del cuerpo normalizado y la referencia al resultado. Repetir la misma solicitud con permisos aún vigentes recupera el resultado sin nuevos efectos. Otra carga con la misma clave produce 409. Verificar duplicados antes de validar la versión del reintento. No guardar cuerpos de respuesta con datos personales en claro.
+- `version` protege el hilo o el recurso editado. En el carrito, `version` pertenece al hilo y `cart_version` al carrito, con 0 solo para crearlo. Publicar usa la versión del borrador en la URL y la versión activa esperada en el cuerpo. La instalación crea una configuración manual inicial. `read` aplica un máximo monotónico por actor sin invalidar la composición de mensajes.
+- `202` significa trabajo aceptado localmente. Solo los eventos del proveedor cambian la entrega a `delivered` o `read`. Un `409` obliga a recargar el recurso sin perder el texto escrito. Un `422` incluye el motivo de negocio. Un `429` indica la próxima hora permitida mediante `Retry-After`. No repetir envíos con resultado incierto.
+- Las páginas se leen mediante cursores opacos ligados al ámbito, máximo 50. `before` usa la secuencia local del hilo. `changes` expone referencias a refrescar, nunca el contenido. Si caduca el cursor, devolver 409 `resync_required` y obtener una instantánea nueva. Capturar el cursor inicial antes de pedir la lista y reproducir los cambios posteriores. Evitar búsquedas sobre texto cifrado, limitar la consulta por nombre a contactos visibles y un conjunto acotado o índice de coincidencias por HMAC.
+- En `LineInput` una variante nativa y una clave de matriz son mutuamente excluyentes salvo una correspondencia explícita validada por BSC. Rechazar importes del navegador. Multiplicar en unidades monetarias menores. `16980000` centavos de COP se muestran como **$169.800**.
+
+### Ejemplo de toma y edición
+
+```http
+POST /wp-json/bsc-chat/v1/threads/29a2d780-8fca-4a03-a96e-25458fc89510/take
+Content-Type: application/json
+X-WP-Nonce: <nonce de sesión>
+Idempotency-Key: 9ee3c603-522a-4c0d-b36f-34d15981ec40
+
+{"version":7}
+```
+
+El ganador ve `state=human` y `version=8`. Una segunda asesora con la versión 7 recibe un conflicto. Para enviar la selección se prepara primero la cotización.
+
+```http
+PUT /wp-json/bsc-chat/v1/threads/29a2d780-8fca-4a03-a96e-25458fc89510/cart
+Content-Type: application/json
+X-WP-Nonce: <nonce de sesión>
+Idempotency-Key: d75350eb-fb04-45c3-b8ad-69868419598c
+
+{"version":8,"cart_version":0,"lines":[{"product_id":41,"quantity":1},{"product_id":56,"quantity":1}]}
+```
+
+Identificadores ficticios. `POST …/cart/link` devuelve una vista previa con `link_id`, dominio y caducidad. `POST …/cart/share` exige confirmar el mismo carrito y enlace. El servidor construye la URL y fija el destinatario desde el hilo. El agente no recibe el token de uso del cliente en la respuesta de preparación.
+
+## Entradas de Meta
+
+| Método y ruta | Control | Resultado | Operación y destino |
+|---|---|---|---|
+| `GET /webhooks/whatsapp` | Modo subscribe, token propio del canal, reto acotado | 200 texto plano o 403 | `Meta_verify_whatsapp` → `Http/WebhookController::challengeText` |
+| `POST /webhooks/whatsapp` | Cuerpo original firmado, WABA y número de negocio configurados | 200 tras persistir, incluido duplicado | `Meta_ingest_whatsapp` → `Application/Inbox/IngestBatch::handle` |
+| `GET /webhooks/instagram` | Modo subscribe, token propio del canal, reto acotado | 200 texto plano o 403 | `Meta_verify_instagram` → `Http/WebhookController::challengeText` |
+| `POST /webhooks/instagram` | Firma y cuenta profesional permitida | 200 tras persistir, incluido duplicado | `Meta_ingest_instagram` → `Application/Inbox/IngestBatch::handle` |
+
+En PHP contemplar la normalización de `hub.mode`, `hub.verify_token` y `hub.challenge` a nombres con guion bajo. Servir el reto literal con `rest_pre_serve_request` exclusivamente en estas rutas y peticiones de verificación válidas. El POST usa los bytes originales y `X-Hub-Signature-256`, con comparación constante antes de procesar los datos. El token del GET no autentica las entregas.
+
+Limitar longitud antes de decodificar, rechazar método o esquema inválido y separar cada entrada del lote. Un tipo nuevo firmado y reconocido como perteneciente a BSC se registra como no soportado. No genera respuestas libres ni bucles de reintento. Un fallo de escritura devuelve 503. Excluir las rutas de caché y de redirecciones a inicio de sesión, manteniendo la validación de firma. Evitar registros de cuerpo, token y parámetros sensibles. Seguir las guías de [WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) e [Instagram](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup).
+
+## Salidas y páginas de la tienda
+
+| Límite | Contrato |
+|---|---|
+| WhatsApp Cloud API | `POST https://graph.facebook.com/{version}/{phone_number_id}/messages` con token del servidor, remitente autorizado, destinatario derivado del contacto y tipo permitido. [Envío oficial](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages) |
+| Instagram con Instagram Login | `POST https://graph.instagram.com/{version}/{ig_id}/messages` con token de esa cuenta e identificador del remitente específico del canal. Confirmar permisos, entre ellos `instagram_business_manage_messages`, y el nivel de acceso. [API de mensajes de Instagram](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api) |
+| Modelo | `IntentClassifier::classify(SafeContext) → Intent`. Adaptador local por defecto y adaptador HTTP opcional con URL fija, esquema estricto, límite, tiempo máximo y salida validada |
+| Entrada de compra | `GET /compra-chat/#<secreto>` muestra la página propia sin alterar carrito. El fragmento permanece en el navegador y se elimina de la barra al leerlo. `POST /compra-chat/` con `preview` o `apply` y confirmación solo en el segundo caso. Respuesta 303 al checkout al completar. Si los clientes incrustados eliminan el fragmento, ofrecer un código manual de uso limitado |
+| Titularidad | `GET /verificar-chat/#<secreto>` y `POST /verificar-chat/` mediante controlador web, con inicio de sesión o verificación por un canal ya registrado y consentimiento de vinculación. Un enlace reenviado por sí mismo no acredita la cuenta |
+| WooCommerce y Wompi | Checkout existente, pago de pedido tras verificación y callback `?wc-api=wc_wompi`. El módulo de chat escucha el resultado guardado. No registrar una segunda ruta pública para marcar pagos |
+| Transportadora | Puerto futuro `CarrierGateway` para cotizar, emitir y consultar guías. Sin URL inventada. Habilitar por proveedor solo tras validar contrato, entorno de pruebas, cancelaciones y duplicados |
+
+Las vistas HTML de cliente y las API externas quedan fuera del contrato REST del panel. Las páginas propias usan HTTPS, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, sesión de WooCommerce, desafío CSRF único por sesión, validación de origen y limitación de intentos. Sin rastreadores ni scripts externos en el intercambio. Mantener la versión de Graph fijada y probada por canal. Tratar el identificador del usuario como opaco aunque en algunos eventos tenga forma de teléfono.

@@ -15,6 +15,7 @@ get_header( 'shop' ); ?>
 <main class="bsc__shop">
 
 	<?php if (!is_product_category()) : ?>
+		<h1 class="screen-reader-text"><?php echo esc_html( woocommerce_page_title( false ) ); ?></h1>
 
 		<?php
 		// BSC-013: 3-girls decorative grid — shown only on /shop/, not on category archives
@@ -44,6 +45,7 @@ get_header( 'shop' ); ?>
 			<?php
 			foreach ($bsc_groups as $bsc_index => $g) :
 				$term_link = trailingslashit( home_url( '/product-category/' . $g['slug'] . '/' ) );
+				bsc_catalog_visible_items( array( 'name' => $g['title'], 'url' => $term_link ) );
 				?>
 				<article class="bsc-kb-card">
 					<a href="<?php echo esc_url( $term_link ); ?>" class="bsc-kb-card__link">
@@ -70,7 +72,7 @@ get_header( 'shop' ); ?>
 								<p class="bsc-kb-text"><?php echo wp_kses( $g['text'], array( 'strong' => array() ) ); ?></p>
 							</div>
 						</div>
-						<div class="bsc-kb-card__label"><?php echo esc_html( $g['title'] ); ?></div>
+						<h2 class="bsc-kb-card__label"><?php echo esc_html( $g['title'] ); ?></h2>
 					</a>
 				</article>
 			<?php endforeach; ?>

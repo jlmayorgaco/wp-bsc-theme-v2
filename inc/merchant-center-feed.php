@@ -24,6 +24,10 @@ function bsc_merchant_center_price( WC_Product $product, ?float $override_price 
 		? (float) wc_get_price_to_display( $product )
 		: (float) wc_get_price_to_display( $product, array( 'price' => $override_price ) );
 
+	return bsc_merchant_display_price( $price );
+}
+
+function bsc_merchant_display_price( float $price ): string {
 	return number_format( max( 0, $price ), 2, '.', '' ) . ' ' . get_woocommerce_currency();
 }
 
@@ -235,6 +239,10 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 	$regular      = (float) $product->get_regular_price();
 	$sale         = (float) $product->get_sale_price();
 	$is_on_sale   = $product->is_on_sale() && $regular > 0 && $sale > 0 && $sale < $regular;
+	$option       = $parent ? null : bsc_get_product_lowest_available_price( $product );
+	if ( $option ) {
+		$is_on_sale = $option['price'] > 0 && $option['price'] < $option['regular_price'];
+	}
 	$link         = $product->get_permalink();
 	$brand        = bsc_merchant_center_get_brand( $product, $parent );
 	$product_type = bsc_merchant_center_get_product_type( $product, $parent );
@@ -255,10 +263,13 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 
 	bsc_merchant_center_write_tag( 'g:availability', bsc_merchant_center_get_availability( $product ) );
 	bsc_merchant_center_write_tag( 'g:condition', 'new' );
-	bsc_merchant_center_write_tag( 'g:price', bsc_merchant_center_price( $product, $is_on_sale ? $regular : null ) );
+	$price = $option
+		? bsc_merchant_display_price( $is_on_sale ? $option['regular_price'] : $option['price'] )
+		: bsc_merchant_center_price( $product, $is_on_sale ? $regular : null );
+	bsc_merchant_center_write_tag( 'g:price', $price );
 
 	if ( $is_on_sale ) {
-		bsc_merchant_center_write_tag( 'g:sale_price', bsc_merchant_center_price( $product, $sale ) );
+		bsc_merchant_center_write_tag( 'g:sale_price', $option ? bsc_merchant_display_price( $option['price'] ) : bsc_merchant_center_price( $product, $sale ) );
 	}
 
 	if ( $parent instanceof WC_Product ) {

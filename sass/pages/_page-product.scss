@@ -512,6 +512,14 @@
   .bsc__product-cart--add-to-cart-button {
   }
 
+  .bsc-product-detail-heading {
+    display: inline;
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+
   .bsc__product-detail {
     margin-bottom: 1rem;
 
@@ -634,6 +642,53 @@
 
 @media (max-width: 768px) {
 
+  // Keep the floating cart and WhatsApp above the fixed purchase bar.
+  .single-product .bsc.footer {
+    z-index: auto;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+
+    // Align the floating controls with the purchase button, clear of the product copy.
+    .footer__shopping-cart,
+    .footer__whatsapp {
+      width: 48px;
+      height: 48px;
+      bottom: calc(19px + env(safe-area-inset-bottom));
+      padding: 0;
+    }
+
+    .footer__shopping-cart {
+      right: 74px;
+    }
+
+    .footer__whatsapp {
+      right: 12px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .footer__wa {
+      display: none;
+    }
+
+    @media (max-width: 359px) {
+      .footer__shopping-cart,
+      .footer__whatsapp {
+        width: 44px;
+        height: 44px;
+        bottom: calc(20px + env(safe-area-inset-bottom));
+      }
+
+      .footer__shopping-cart {
+        right: 64px;
+      }
+
+      .footer__whatsapp {
+        right: 8px;
+      }
+    }
+  }
 
 .bsc__product-extra-images{
   margin-top: 30px;
@@ -746,21 +801,42 @@
 
     .bsc__product-cart--add-to-cart-button {
       position: fixed;
-      bottom: -12px;
-      z-index: 1000;
+      bottom: 0;
+      left: 0;
+      z-index: 90;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 0;
+      padding: 10px 136px calc(20px + env(safe-area-inset-bottom)) 12px;
+      border-top: 1px solid #eee;
+      background: #fff;
 
-      &.has-add-to-cart-toast {
-        bottom: 16px;
+      @media (max-width: 359px) {
+        padding-inline: 8px 119px;
       }
 
       .bsc__button-add-to-cart {
-       width: calc(100vw - 95px);
+        width: 100%;
+        min-height: 44px;
+        padding-inline: 0.375rem;
+        font-size: clamp(0.875rem, 4vw, 1rem);
+        letter-spacing: 0.04em;
         cursor: pointer;
         color: #fff;
         background-color: #333;
         border-radius: 30px;
         transition: background-color 0.25s ease-in-out, border-color 0.25s ease-in-out, box-shadow 0.25s ease-in-out, transform 0.25s ease-in-out;
-           border: 2px solid white;
+        border: 2px solid white;
+
+        &[data-cart-price]:not(:disabled):not(.is-selection-required)::after {
+          content: attr(data-cart-price);
+          margin-left: 0.45rem;
+          padding-left: 0.45rem;
+          border-left: 1px solid currentColor;
+          font-size: 0.9em;
+          letter-spacing: 0;
+          white-space: nowrap;
+        }
 
         &.is-selection-required,
         &.is-selection-required:hover,
@@ -773,7 +849,7 @@
       }
 
       .bsc__quantity-controls {
-        width: calc(100vw - 95px);
+        width: 100%;
         cursor: pointer;
         background-color: #ffffff;
         border: 1px solid #333;
@@ -786,14 +862,17 @@
       }
 
       .bsc__quantity-controls button {
-        width: 25px;
-        height: 20px;
+        width: 40px;
+        height: 40px;
         margin: 0;
         font-size: 20px;
         color: #333 !important;
         background-color: transparent !important;
         border: transparent !important;
-        outline: transparent !important;
+        &:focus-visible {
+          outline: 1px solid #333;
+          outline-offset: -3px;
+        }
       }
 
       .bsc__add-to-cart-toast {

@@ -197,7 +197,7 @@ class BSC_Products_Card {
 			&& bsc_product_has_public_variant_options( (int) $product_id );
 
 		if ( $this->type === 'variable' || ( $has_bsc_options && ! $force_direct_add ) ) {
-			echo '<a href="' . esc_url( $this->link ) . '" class="bsc__button bsc__button--product-card bsc__button-add-to-cart--variable" aria-label="Ver opciones del producto">';
+			echo '<a href="' . esc_url( $this->link ) . '" class="bsc__button bsc__button--product-card bsc__button-add-to-cart--variable" aria-label="Ver opciones de ' . esc_attr( $this->title ) . '">';
 			echo '<span>Ver opciones</span>';
 			echo '</a>';
 			return;
@@ -222,7 +222,7 @@ class BSC_Products_Card {
                 data-product_name="' . esc_attr( $this->title ) . '"
                 data-product_price="' . esc_attr( $formatted_price ) . '"
                 data-product_brand="' . esc_attr( $this->brand ) . '"
-                aria-label="' . esc_attr( $label ) . '"
+                aria-label="' . esc_attr( $label . ' · ' . $this->title ) . '"
             ><span>' . esc_html( $label ) . '</span></button>';
 
 			echo '<div class="bsc__quantity-controls" data-min="-1" data-product_id="' . esc_attr( $product_id ) . '" data-item-key="' . esc_attr( $cart_state['key'] ) . '" data-variant-key="" data-stock-total="' . esc_attr( null === $stock_total ? '' : (string) $stock_total ) . '">';
@@ -243,7 +243,7 @@ class BSC_Products_Card {
                 class="bsc__button bsc__button--product-card bsc__button-add-to-cart"
                 disabled
                 aria-disabled="true"
-                aria-label="Producto agotado"
+                aria-label="Agotado · ' . esc_attr( $this->title ) . '"
             ><span>Agotado</span></button>';
 			return;
 		}
@@ -257,7 +257,7 @@ class BSC_Products_Card {
             data-product_name="' . esc_attr( $this->title ) . '"
             data-product_price="' . esc_attr( $formatted_price ) . '"
             data-product_brand="' . esc_attr( $this->brand ) . '"
-            aria-label="' . esc_attr( $label ) . '"
+            aria-label="' . esc_attr( $label . ' · ' . $this->title ) . '"
         ><span>' . esc_html( $label ) . '</span></button>';
 	}
 
@@ -307,6 +307,17 @@ class BSC_Products_Card {
 	}
 
 	public function render(): void {
+		if ( function_exists( 'bsc_catalog_visible_items' ) && ( is_product_category() || is_search() ) ) {
+			bsc_catalog_visible_items( array(
+				'product_id' => $this->id,
+				'sku'        => $this->sku,
+				'url'        => $this->link,
+				'name'       => wp_strip_all_tags( $this->title ),
+				'price'      => $this->raw_price,
+				'brand'      => 'Sin marca' === $this->brand ? '' : $this->brand,
+				'categories' => array_slice( array_diff( $this->categories, array( $this->brand ) ), 0, 5 ),
+			) );
+		}
 		echo '<div class="bsc__product-card">';
 
 		echo '<a class="card__images" href="' . esc_url( $this->link ) . '">';
@@ -314,7 +325,8 @@ class BSC_Products_Card {
 		$this->render_discount_badge();
 		echo '</a>';
 
-		echo '<div class="card__rating">';
+		$rating_label = $this->rating > 0 ? 'Valoración de ' . $this->rating . ' sobre 5' : 'Sin valoraciones';
+		echo '<div class="card__rating" role="img" aria-label="' . esc_attr( $rating_label ) . '">';
 		$this->render_rating();
 		echo '</div>';
 

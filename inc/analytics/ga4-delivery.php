@@ -1,0 +1,226 @@
+<?php
+/**
+ * Send confirmed sales and refunds to the existing GA4 web stream.
+ *
+ * @package BSC2
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const BSC_GA4_ORDER_CONTEXT = '_bsc_ga4_order_context';
+const BSC_GA4_DELIVERED     = '_bsc_ga4_delivered';
+
+function bsc_ga4_api_secret(): string {
+	return trim( (string) ( defined( 'BSC_GA4_API_SECRET' ) ? BSC_GA4_API_SECRET : getenv( 'BSC_GA4_API_SECRET' ) ) );
+}
+
+function bsc_ga4_receipt_key(): string {
+	$receipt = $_COOKIE['bsc_ga4_order_consent'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only the exact token format below is accepted.
+	return is_string( $receipt ) && preg_match( '/^[a-f0-9]{32}$/D', $receipt ) ? 'bsc_ga4_consent_' . hash( 'sha256', $receipt ) : '';
+}
+
+function bsc_ga4_revoke_order_consent(): void {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		wp_send_json_error( null, 405 );
+	}
+	$key = bsc_ga4_receipt_key();
+	if ( $key && ! bsc_ga4_has_consent() && 'granted' === get_transient( $key ) ) {
+		$result = BSC_DB_Lock::run( $key, static fn(): bool => set_transient( $key, 'denied', 180 * DAY_IN_SECONDS ) || 'denied' === get_transient( $key ) );
+		if ( true !== $result ) {
+			wp_send_json_error( null, 503 );
+		}
+	}
+	wp_send_json_success();
+}
+add_action( 'wp_ajax_bsc_ga4_revoke_order_consent', 'bsc_ga4_revoke_order_consent' );
+add_action( 'wp_ajax_nopriv_bsc_ga4_revoke_order_consent', 'bsc_ga4_revoke_order_consent' );
+
+function bsc_ga4_capture_order_context( WC_Order $order ): void {
+	$measurement = bsc_ga4_get_measurement_id();
+	$key         = bsc_ga4_receipt_key();
+	if ( ! bsc_ga4_has_consent() || ! $measurement || ! $key ) {
+		$order->delete_meta_data( BSC_GA4_ORDER_CONTEXT );
+		return;
+	}
+
+	$client  = $_POST['bsc_ga4_client_id'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Validated below, on the validated WooCommerce checkout request.
+	$session = $_POST['bsc_ga4_session_id'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Validated below, on the validated WooCommerce checkout request.
+	$cookie  = $_COOKIE['_ga'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- The fallback only accepts the standard numeric client ID.
+	if ( ! is_string( $client ) || ! preg_match( '/^\d{1,20}\.\d{1,20}$/D', $client ) ) {
+		$client = is_string( $cookie ) && preg_match( '/^GA\d+\.\d+\.(\d{1,20}\.\d{1,20})$/D', $cookie, $matches ) ? $matches[1] : '';
+	}
+	if ( '' === $client ) {
+		$order->delete_meta_data( BSC_GA4_ORDER_CONTEXT );
+		return;
+	}
+
+	try {
+		$result = BSC_DB_Lock::run( $key, static function () use ( $key ): bool {
+			return 'denied' !== get_transient( $key )
+				&& ( set_transient( $key, 'granted', 180 * DAY_IN_SECONDS ) || 'granted' === get_transient( $key ) );
+		}, 0 );
+		if ( true === $result ) {
+			$order->update_meta_data(
+				BSC_GA4_ORDER_CONTEXT,
+				array(
+					'consent_key'    => $key,
+					'measurement_id' => $measurement,
+					'client_id'      => $client,
+					'session_id'     => is_string( $session ) && preg_match( '/^\d{1,12}$/D', $session ) ? (int) $session : 0,
+				)
+			);
+			return;
+		}
+	} catch ( Throwable $error ) {
+		// Checkout still proceeds if analytics storage is unavailable.
+	}
+	$order->delete_meta_data( BSC_GA4_ORDER_CONTEXT );
+}
+add_action( 'woocommerce_checkout_create_order', 'bsc_ga4_capture_order_context' );
+
+function bsc_ga4_purchase_trackable( WC_Order $order ): bool {
+	return bsc_analytics_is_checkout_order( $order ) && bsc_analytics_order_is_paid( $order )
+		&& $order->get_date_paid()->getTimestamp() >= time() - 3 * DAY_IN_SECONDS
+		&& ( ! bsc_is_wompi_gateway_id( $order->get_payment_method() ) || 'prod' === bsc_wompi_environment() );
+}
+
+function bsc_ga4_server_context( WC_Order $order ): array {
+	$context = $order->get_meta( BSC_GA4_ORDER_CONTEXT, true );
+	if ( ! is_array( $context ) || empty( $context['client_id'] ) || empty( $context['consent_key'] )
+		|| bsc_ga4_get_measurement_id() !== ( $context['measurement_id'] ?? '' ) || '' === bsc_ga4_api_secret() ) {
+		return array();
+	}
+	return 'granted' === get_transient( $context['consent_key'] ) ? $context : array();
+}
+
+function bsc_ga4_queue_event( string $event, int $id, int $attempt = 0 ): bool {
+	$delays = array( 10, 120, 600, 3600 );
+	if ( ! isset( $delays[ $attempt ] ) ) {
+		return false;
+	}
+	$args = array( $event, $id, $attempt );
+	$when = time() + $delays[ $attempt ];
+	try {
+		if ( function_exists( 'as_schedule_single_action' ) && ( as_has_scheduled_action( 'bsc_ga4_deliver_order_event', $args, 'bsc-ga4' )
+			|| as_schedule_single_action( $when, 'bsc_ga4_deliver_order_event', $args, 'bsc-ga4', true ) ) ) {
+			return true;
+		}
+	} catch ( Throwable $error ) {
+		// Use the standard WordPress scheduler as a fallback.
+	}
+	try {
+		return wp_next_scheduled( 'bsc_ga4_deliver_order_event', $args ) || wp_schedule_single_event( $when, 'bsc_ga4_deliver_order_event', $args );
+	} catch ( Throwable $error ) {
+		return false;
+	}
+}
+
+function bsc_ga4_queue_purchase( int $id ): void {
+	try {
+		$order = wc_get_order( $id );
+		if ( $order instanceof WC_Order && bsc_ga4_purchase_trackable( $order ) && bsc_ga4_server_context( $order ) && ! $order->get_meta( BSC_GA4_DELIVERED, true ) ) {
+			bsc_ga4_queue_event( 'purchase', $id );
+		}
+	} catch ( Throwable $error ) {
+		// Analytics must never change payment completion.
+	}
+}
+add_action( 'woocommerce_payment_complete', 'bsc_ga4_queue_purchase', 90 );
+add_action( 'woocommerce_order_status_changed', 'bsc_ga4_queue_purchase', 90 );
+add_action( 'bsc_wompi_payment_verified', 'bsc_ga4_queue_purchase', 90 );
+
+function bsc_ga4_queue_refund( int $order_id, int $refund_id ): void {
+	try {
+		$order = wc_get_order( $order_id );
+		if ( $order instanceof WC_Order && bsc_analytics_order_is_paid( $order ) && bsc_ga4_server_context( $order ) ) {
+			bsc_ga4_queue_event( 'refund', $refund_id );
+		}
+	} catch ( Throwable $error ) {
+		// Refunds stay independent of the analytics queue.
+	}
+}
+add_action( 'woocommerce_order_refunded', 'bsc_ga4_queue_refund', 90, 2 );
+
+function bsc_ga4_deliver_order_event( string $event, int $id, int $attempt ): void {
+	$result = BSC_DB_Lock::run( 'ga4-' . $event . ':' . $id, static function () use ( $event, $id ): string {
+		$record = wc_get_order( $id );
+		if ( 'refund' === $event && $record instanceof WC_Order_Refund && (float) $record->get_amount() > 0 ) {
+			$order = wc_get_order( $record->get_parent_id() );
+			$date  = $record->get_date_created();
+		} elseif ( 'purchase' === $event && $record instanceof WC_Order && bsc_ga4_purchase_trackable( $record ) ) {
+			$order = $record;
+			$date  = $order->get_date_paid();
+		} else {
+			return 'skipped';
+		}
+		if ( ! $order instanceof WC_Order || ! bsc_analytics_order_is_paid( $order ) || ! $date || $date->getTimestamp() < time() - 3 * DAY_IN_SECONDS ) {
+			return 'skipped';
+		}
+		$record->read_meta_data( true );
+		if ( $record->get_meta( BSC_GA4_DELIVERED, true ) ) {
+			return 'skipped';
+		}
+		$context = bsc_ga4_server_context( $order );
+		if ( ! $context ) {
+			return 'skipped';
+		}
+
+		$params = 'refund' === $event ? bsc_ga4_refund_payload( $order, $record ) : bsc_ga4_get_order_payload( $order );
+		$session_age = $date->getTimestamp() - $context['session_id'];
+		if ( 'purchase' === $event && $context['session_id'] && $session_age >= 0 && $session_age < DAY_IN_SECONDS ) {
+			$params['session_id'] = $context['session_id'];
+		}
+		$url = add_query_arg(
+			array( 'measurement_id' => $context['measurement_id'], 'api_secret' => bsc_ga4_api_secret() ),
+			'https://www.google-analytics.com/mp/collect'
+		);
+		if ( 'granted' !== get_transient( $context['consent_key'] ) ) {
+			return 'skipped';
+		}
+		$response = wp_remote_post(
+			$url,
+			array(
+				'headers'     => array( 'Content-Type' => 'application/json' ),
+				'timeout'     => 10,
+				'redirection' => 0,
+				'body'        => wp_json_encode(
+					array(
+						'client_id'        => $context['client_id'],
+						'timestamp_micros' => $date->getTimestamp() * 1000000,
+						'consent'          => array( 'ad_user_data' => 'DENIED', 'ad_personalization' => 'DENIED' ),
+						'events'           => array( array( 'name' => $event, 'params' => $params ) ),
+					)
+				),
+			)
+		);
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		if ( $status >= 200 && $status < 300 ) {
+			$record->update_meta_data( BSC_GA4_DELIVERED, 'accepted' );
+			$record->save_meta_data();
+			return 'accepted';
+		}
+
+		if ( 429 === $status || ( 'purchase' === $event && ( ! $status || $status >= 500 ) ) ) {
+			return 'retry';
+		}
+		if ( 'refund' === $event && ( ! $status || $status >= 500 ) ) {
+			// The provider may have received the refund. An automatic retry could count it twice.
+			$record->update_meta_data( BSC_GA4_DELIVERED, 'unconfirmed' );
+			$record->save_meta_data();
+			return 'unconfirmed';
+		}
+		return 'rejected';
+	} );
+
+	if ( 'accepted' === $result || 'skipped' === $result ) {
+		return;
+	}
+	if ( 'retry' === $result || is_wp_error( $result ) ) {
+		bsc_ga4_queue_event( $event, $id, $attempt + 1 );
+	}
+	wc_get_logger()->warning(
+		'GA4 no confirmó la recepción del evento.',
+		array( 'source' => 'bsc-ga4', 'event' => $event, 'id' => $id, 'attempt' => $attempt, 'result' => is_wp_error( $result ) ? $result->get_error_code() : $result )
+	);
+}
+add_action( 'bsc_ga4_deliver_order_event', 'bsc_ga4_deliver_order_event', 10, 3 );

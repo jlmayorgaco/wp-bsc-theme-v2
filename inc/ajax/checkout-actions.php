@@ -32,6 +32,8 @@ function bsc_reload_city_fields() {
 }
 
 function bsc_render_checkout_city_field( string $key, array $field, string $country, string $state ): string {
+	$field['label'] = 'Selecciona una ciudad';
+	$field['custom_attributes']['aria-label'] = $field['label'];
 	$cities = bsc_get_checkout_cities_for_state( $country, $state );
 
 	if ( empty( $cities ) ) {
@@ -70,7 +72,7 @@ function bsc_render_checkout_city_field( string $key, array $field, string $coun
 		<?php endif; ?>
 		</label>
 	<?php endif; ?>
-	<select name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $field_id ); ?>" class="<?php echo esc_attr( implode( ' ', $input_classes ) ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" data-placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php if ( $required ) : ?>required aria-required="true"<?php endif; ?>>
+	<select aria-label="<?php echo esc_attr( $label ); ?>" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $field_id ); ?>" class="<?php echo esc_attr( implode( ' ', $input_classes ) ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" data-placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php if ( $required ) : ?>required aria-required="true"<?php endif; ?>>
 		<option value=""><?php echo esc_html( $placeholder ); ?></option>
 		<?php foreach ( $cities as $city_code => $city_name ) : ?>
 		<option value="<?php echo esc_attr( bsc_format_checkout_city_option_value( (string) $city_code, (string) $city_name ) ); ?>"><?php echo esc_html( $city_name ); ?></option>

@@ -25,7 +25,7 @@ function bsc_seo_get_product_brand( WC_Product $product ): string {
 
 	$brand = $product->get_attribute( 'brand' );
 
-	return '' !== $brand ? $brand : get_bloginfo( 'name' );
+	return $brand;
 }
 
 /**
@@ -34,6 +34,11 @@ function bsc_seo_get_product_brand( WC_Product $product ): string {
  * @param WC_Product $product Product instance.
  */
 function bsc_seo_get_product_image_urls( WC_Product $product ): array {
+	static $cache = array();
+	$id = $product->get_id();
+	if ( isset( $cache[ $id ] ) ) {
+		return $cache[ $id ];
+	}
 	$image_ids = array_filter(
 		array_merge(
 			array( (int) $product->get_image_id() ),
@@ -41,6 +46,7 @@ function bsc_seo_get_product_image_urls( WC_Product $product ): array {
 		)
 	);
 	$urls      = array();
+	_prime_post_caches( array_slice( $image_ids, 0, 6 ), false, true );
 
 	foreach ( array_slice( $image_ids, 0, 6 ) as $image_id ) {
 		$url = wp_get_attachment_image_url( $image_id, 'full' );
@@ -49,7 +55,8 @@ function bsc_seo_get_product_image_urls( WC_Product $product ): array {
 		}
 	}
 
-	return array_values( array_unique( $urls ) );
+	$cache[ $id ] = array_values( array_unique( $urls ) );
+	return $cache[ $id ];
 }
 
 /**
@@ -58,15 +65,10 @@ function bsc_seo_get_product_image_urls( WC_Product $product ): array {
  * @param WC_Product $product Product instance.
  */
 function bsc_seo_get_availability_url( WC_Product $product ): string {
-	if ( $product->is_in_stock() ) {
-		return 'https://schema.org/InStock';
-	}
-
 	if ( 'onbackorder' === $product->get_stock_status() ) {
 		return 'https://schema.org/BackOrder';
 	}
-
-	return 'https://schema.org/OutOfStock';
+	return $product->is_in_stock() ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
 }
 
 /**
@@ -119,16 +121,26 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 			'@type'           => 'Offer',
 			'url'             => get_permalink( $product->get_id() ),
 			'priceCurrency'   => get_woocommerce_currency(),
-			'price'           => wc_format_decimal( wc_get_price_to_display( $product ), wc_get_price_decimals() ),
+			'price'           => bsc_storefront_price_amount( $product ),
 			'availability'    => bsc_seo_get_availability_url( $product ),
 			'itemCondition'   => 'https://schema.org/NewCondition',
-			'priceValidUntil' => current_datetime()->modify( '+1 year' )->format( 'Y-m-d' ),
+			'@id'             => get_permalink( $product->get_id() ) . '#offer',
 			'seller'          => array(
 				'@type' => 'Organization',
 				'name'  => get_bloginfo( 'name' ),
 			),
 		),
 	);
+
+	if ( '' === $schema['brand']['name'] ) {
+		unset( $schema['brand'] );
+	}
+	$end = $product->get_date_on_sale_to();
+	if ( '' === $product->get_price() ) {
+		unset( $schema['offers'] );
+	} elseif ( $end && $end->getTimestamp() > time() && $product->is_on_sale() && null === bsc_get_product_lowest_available_price( $product ) ) {
+		$schema['offers']['priceValidUntil'] = $end->date( 'Y-m-d' );
+	}
 
 	if ( ! empty( $identifiers['gtin'] ) ) {
 		$schema['gtin'] = $identifiers['gtin'];
@@ -143,7 +155,7 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 		$schema['aggregateRating'] = array(
 			'@type'       => 'AggregateRating',
 			'ratingValue' => (string) $product->get_average_rating(),
-			'reviewCount' => $rating_count,
+			'ratingCount' => $rating_count,
 		);
 	}
 
@@ -233,76 +245,30 @@ function bsc_seo_get_breadcrumb_schema(): array {
 	);
 }
 
-/**
- * Build ItemList schema for catalog/search pages.
- */
+/** Use only cards actually rendered, in display order, without repeating the catalog query. */
+function bsc_catalog_visible_items( array $card = array() ): array {
+	static $cards = array();
+	if ( $card && count( $cards ) < 12 ) {
+		$cards[ $card['url'] ] = $card;
+	}
+	return array_values( $cards );
+}
+
 function bsc_seo_get_item_list_schema(): array {
-	if ( ! class_exists( 'WooCommerce' ) ) {
-		return array();
-	}
-
-	$product_ids = array();
-
-	if ( function_exists( 'is_product_category' ) && is_product_category() ) {
-		$term = get_queried_object();
-		if ( $term instanceof WP_Term ) {
-			$product_ids = wc_get_products(
-				array(
-					'limit'    => 12,
-					'status'   => 'publish',
-					'return'   => 'ids',
-					'category' => array( $term->slug ),
-				)
-			);
-		}
-	} elseif ( function_exists( 'is_shop' ) && is_shop() ) {
-		$product_ids = wc_get_products(
-			array(
-				'limit'  => 12,
-				'status' => 'publish',
-				'return' => 'ids',
-			)
-		);
-	} elseif ( is_search() ) {
-		$query = get_search_query( false );
-		if ( '' !== $query ) {
-			$product_ids = get_posts(
-				array(
-					'post_type'      => 'product',
-					'post_status'    => 'publish',
-					's'              => $query,
-					'fields'         => 'ids',
-					'posts_per_page' => 12,
-					'no_found_rows'  => true,
-				)
-			);
-		}
-	}
-
-	$item_list = array();
-	foreach ( array_values( array_unique( array_map( 'absint', $product_ids ) ) ) as $index => $product_id ) {
-		$product = wc_get_product( $product_id );
-		if ( ! $product instanceof WC_Product ) {
-			continue;
-		}
-
-		$item_list[] = array(
+	$items = array();
+	foreach ( bsc_catalog_visible_items() as $index => $card ) {
+		$items[] = array(
 			'@type'    => 'ListItem',
 			'position' => $index + 1,
-			'url'      => get_permalink( $product_id ),
-			'name'     => wp_strip_all_tags( $product->get_name() ),
+			'url'      => $card['url'],
+			'name'     => $card['name'],
 		);
 	}
-
-	if ( empty( $item_list ) ) {
-		return array();
-	}
-
-	return array(
+	return $items ? array(
 		'@context'        => 'https://schema.org',
 		'@type'           => 'ItemList',
-		'itemListElement' => $item_list,
-	);
+		'itemListElement' => $items,
+	) : array();
 }
 
 /**
@@ -405,13 +371,30 @@ function bsc_seo_print_json_ld( array $schema ): void {
 		return;
 	}
 
-	echo '<script type="application/ld+json">' . wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>' . "\n";
+	echo '<script type="application/ld+json">' . wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '</script>' . "\n";
 }
 
 /**
  * Output structured data for public storefront pages.
  */
 function bsc_seo_output_structured_data(): void {
+	if ( bsc_seo_should_noindex() ) {
+		return;
+	}
+
+	if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+		// This URL lists multiple workshops. A single Event requires its own public page.
+		bsc_seo_print_json_ld( array(
+			'@context'    => 'https://schema.org',
+			'@type'       => 'CollectionPage',
+			'url'         => bsc_workshops_public_url(),
+			'name'        => bsc_seo_get_current_title(),
+			'description' => bsc_seo_get_current_description(),
+			'image'       => bsc_seo_get_primary_image_url(),
+			'inLanguage'  => 'es-CO',
+		) );
+		return;
+	}
 	if ( is_front_page() || is_home() ) {
 		bsc_seo_print_json_ld( bsc_seo_get_organization_schema() );
 		bsc_seo_print_json_ld( bsc_seo_get_website_schema() );
@@ -422,7 +405,7 @@ function bsc_seo_output_structured_data(): void {
 	}
 
 	if ( function_exists( 'is_product' ) && is_product() ) {
-		$product = wc_get_product( get_the_ID() );
+		$product = bsc_seo_get_current_product();
 		if ( $product instanceof WC_Product ) {
 			bsc_seo_print_json_ld( bsc_seo_get_product_schema( $product ) );
 			bsc_seo_print_json_ld( bsc_seo_get_breadcrumb_schema() );
@@ -437,7 +420,9 @@ function bsc_seo_output_structured_data(): void {
 			bsc_seo_print_json_ld( bsc_seo_get_breadcrumb_schema() );
 			bsc_seo_print_json_ld( bsc_seo_get_faq_schema() );
 		}
-		bsc_seo_print_json_ld( bsc_seo_get_item_list_schema() );
+		add_action( 'wp_footer', static function () {
+			bsc_seo_print_json_ld( bsc_seo_get_item_list_schema() );
+		}, 12 );
 	}
 }
 add_action( 'wp_head', 'bsc_seo_output_structured_data', 30 );

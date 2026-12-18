@@ -22,9 +22,9 @@ class BSC_Checkout_Main_View {
 			'icon' => '4ICONOS_CHECKOUT.png',
 			'copy' => '<strong>Muestras coreanas gratis</strong> en cada pedido',
 		),
-		array(
+		'shipping' => array(
 			'icon' => '5ICONOS_CHECKOUT.png',
-			'copy' => '<strong>Env&iacute;o gratis</strong> por compras mayores a $300.000',
+			'copy' => '<strong>Env&iacute;o gratis</strong> ',
 		),
 		array(
 			'icon' => '6ICONOS_CHECKOUT.png',
@@ -38,6 +38,7 @@ class BSC_Checkout_Main_View {
 
 	public function __construct() {
 		$this->checkout = WC()->checkout();
+		$this->trust_items['shipping']['copy'] .= lcfirst( bsc_free_shipping_copy() );
 
 		require_once get_template_directory() . '/components/checkout/checkout-cart.php';
 		require_once get_template_directory() . '/components/checkout/checkout-coupons.php';
@@ -49,6 +50,7 @@ class BSC_Checkout_Main_View {
 		?>
 		<form id="checkout" class="checkout woocommerce-checkout" name="checkout" method="post" action="<?php echo esc_url( wc_get_checkout_url() ); ?>" enctype="multipart/form-data">
 			<main class="bsc bsc__page bsc__page--dual bsc__page--checkout <?php echo esc_attr( $is_visible ? 'is-visible' : '' ); ?>">
+				<h1 class="screen-reader-text">Finalizar compra</h1>
 				<div class="bsc__page-1 bg-white">
 					<div class="bsc__container bsc__container--to-right">
 						<img class="bsc__checkout-logo"

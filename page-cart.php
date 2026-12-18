@@ -71,9 +71,9 @@ $render_cart_recommendations = static function ( int $products_limit = 5 ): void
 
 		<div class="bsc__product-recommendations bsc__cart-empty-recommendations">
 			<div class="section__container">
-			<h1 class="bsc__title">
+			<h2 class="bsc__title">
 				<strong>Recomendados</strong> para ti
-			</h1>
+			</h2>
 
 			<?php $render_cart_recommendations( 5 ); ?>
 			</div>

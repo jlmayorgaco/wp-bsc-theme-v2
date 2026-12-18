@@ -22,6 +22,14 @@ $slides_query = new WP_Query(
 $slides = array();
 
 if ($slides_query->have_posts()) {
+	// Warm the attachment and size metadata for the entire loop with one batch.
+	$slide_images = array();
+	foreach ( $slides_query->posts as $slide_post ) {
+		$slide_images[] = (int) get_post_thumbnail_id( $slide_post );
+		$slide_images[] = (int) get_post_meta( $slide_post->ID, '_slide_mobile_image_id', true );
+	}
+	_prime_post_caches( array_values( array_unique( array_filter( $slide_images ) ) ), false, true );
+
 	while ($slides_query->have_posts()) {
 		$slides_query->the_post();
 
@@ -41,13 +49,21 @@ if ($slides_query->have_posts()) {
 		$render_desktop_image_id = $desktop_image_id ? $desktop_image_id : $mobile_image_id;
 		$render_mobile_image_id  = $mobile_image_id ? $mobile_image_id : $desktop_image_id;
 
+		$button_text = (string) get_post_meta( $slide_post_id, '_slide_button_text', true );
+		$button_link = (string) get_post_meta( $slide_post_id, '_slide_button_link', true );
+		// Migrate only the legacy attendance CTA. Other slides share the WhatsApp URL.
+		if ( preg_match( '/^\s*¡?\s*quiero+\s+asistir\s*!?\s*$/iu', $button_text )
+			&& ( '' === $button_link || in_array( wp_parse_url( $button_link, PHP_URL_HOST ), array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true ) ) ) {
+			$button_link = bsc_workshops_public_url() . '#talleres-agenda';
+		}
+
 		$slides[] = array(
 			'title'            => get_the_title(),
 			'subtitle'         => get_post_meta( $slide_post_id, '_slide_subtitle', true ),
 			'desktop_image_id' => $render_desktop_image_id,
 			'mobile_image_id'  => $render_mobile_image_id,
-			'button_text'      => get_post_meta( $slide_post_id, '_slide_button_text', true ),
-			'button_link'      => get_post_meta( $slide_post_id, '_slide_button_link', true ),
+			'button_text'      => $button_text,
+			'button_link'      => $button_link,
 		);
 	}
 	wp_reset_postdata();
@@ -64,6 +80,13 @@ if (count( $repeated_slides ) > 0) : ?>
 			<div class="swiper-slide bsc-swiper__slide">
 				<div class="slide__image">
 				<?php
+				// Keep the first image and both swipe neighbors discoverable without loading the entire loop.
+				$defer_picture = $i > 1 && $i < count( $repeated_slides ) - 1;
+				if ( $defer_picture ) :
+					?>
+					<template data-slide-picture>
+				<?php endif; ?>
+				<?php
 				$image_attrs = array(
 					'alt'      => $slide['title'],
 					'loading'  => 0 === $i ? 'eager' : 'lazy',
@@ -73,6 +96,8 @@ if (count( $repeated_slides ) > 0) : ?>
 
 				if (0 === $i) {
 					$image_attrs['fetchpriority'] = 'high';
+				} else {
+					$image_attrs['fetchpriority'] = 'low';
 				}
 
 				$desktop_image_id = (int) $slide['desktop_image_id'];
@@ -105,11 +130,16 @@ if (count( $repeated_slides ) > 0) : ?>
 					);
 				}
 				?>
+				<?php if ( $defer_picture ) : ?>
+					</template>
+				<?php endif; ?>
 				</div>
 				<div class="slide__content">
 				<div class="slide__container">
 					<div class="slide__hero">
-					<h1 class="hero__title"><?php echo esc_html( $slide['title'] ); ?></h1>
+					<?php if ( '' !== trim( $slide['title'] ) ) : ?>
+					<h2 class="hero__title"><?php echo esc_html( $slide['title'] ); ?></h2>
+					<?php endif; ?>
 					<p class="hero__text"><?php echo esc_html( $slide['subtitle'] ); ?></p>
 					<a class="hero__button" href="<?php echo esc_url( $slide['button_link'] ); ?>">
 						<?php echo esc_html( $slide['button_text'] ); ?>
@@ -147,7 +177,7 @@ if (count( $repeated_slides ) > 0) : ?>
 		<div class="slide__content">
 			<div class="slide__container">
 			<div class="slide__hero fade-in">
-				<h1 class="hero__title">K-Beauty para tu piel</h1>
+				<h2 class="hero__title">K-Beauty para tu piel</h2>
 				<p class="hero__text">Descubre nuestra selección de skincare coreano</p>
 				<a class="hero__button" href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) ); ?>">Ver tienda</a>
 			</div>

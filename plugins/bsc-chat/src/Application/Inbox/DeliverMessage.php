@@ -1,0 +1,138 @@
+<?php
+/**
+ * Entrega protegida de mensajes pendientes.
+ *
+ * @package BSC_Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Application\Inbox;
+
+use BSC\Chat\Application\Data\DeliveryResult;
+use BSC\Chat\Application\Data\MessageDeliveryContext;
+use BSC\Chat\Domain\Inbox\ConversationState;
+use BSC\Chat\Domain\Inbox\Delivery;
+use BSC\Chat\Ports\ChannelAdapter;
+use BSC\Chat\Ports\ChannelPolicy;
+use BSC\Chat\Ports\Clock;
+use BSC\Chat\Ports\MessageDeliveryStore;
+use BSC\Chat\Ports\TemplateChannelAdapter;
+use Closure;
+use Throwable;
+
+/** Reserva una salida autorizada y registra el resultado del transporte. */
+final readonly class DeliverMessage {
+	/**
+	 * Verifica la autorización antes de enviar.
+	 *
+	 * @var Closure(MessageDeliveryContext):bool
+	 */
+	private Closure $allows;
+
+	/**
+	 * Recibe las dependencias de la operación.
+	 *
+	 * @param MessageDeliveryStore                          $store Reserva duradera.
+	 * @param ChannelPolicy                                 $policy Política vigente.
+	 * @param Clock                                         $clock Reloj UTC.
+	 * @param callable(MessageDeliveryContext):bool         $allows Autorización actual del autor y canal.
+	 * @param callable(string,string):?ChannelAdapter       $adapter Resolución por canal y cuenta.
+	 * @param null|callable(MessageDeliveryContext):?string $resolve_link Texto efímero para un enlace autorizado bajo la reserva.
+	 */
+	public function __construct(
+		private MessageDeliveryStore $store,
+		private ChannelPolicy $policy,
+		private Clock $clock,
+		callable $allows,
+		callable $adapter,
+		?callable $resolve_link = null
+	) {
+		$this->allows       = Closure::fromCallable( $allows );
+		$this->adapter      = Closure::fromCallable( $adapter );
+		$this->resolve_link = null === $resolve_link ? null : Closure::fromCallable( $resolve_link );
+	}
+
+	/**
+	 * Resuelve el transporte del canal y la cuenta.
+	 *
+	 * @var Closure(string,string):?ChannelAdapter
+	 */
+	private Closure $adapter;
+
+	/**
+	 * Resuelve el enlace solo dentro de una reserva de envío autorizada.
+	 *
+	 * @var null|Closure(MessageDeliveryContext):?string
+	 */
+	private ?Closure $resolve_link;
+
+	/**
+	 * Ejecuta la operación dentro del ámbito autorizado.
+	 *
+	 * @param string          $job_id Referencia del trabajo.
+	 * @param callable():void $begin Inicio de transporte del trabajador.
+	 * @return string Resultado de la cola.
+	 */
+	public function handle( string $job_id, callable $begin ): string {
+		$adapter = null;
+		$body    = null;
+		$context = $this->store->start(
+			$job_id,
+			function ( MessageDeliveryContext $c ) use ( $begin, &$adapter, &$body ): bool {
+				$m = $c->message;
+				$t = $c->thread;
+				$i = $c->identity;
+				if ( $c->paused || $m->is_internal() || Delivery::Pending !== $m->delivery
+					|| ! in_array( $m->kind, array( 'text', 'link', 'product', 'template' ), true )
+					|| $c->generation !== $t->generation || $c->owner_id !== $t->owner_id ) {
+					return false;
+				}
+				$human    = 'agent' === $m->author && ConversationState::Human === $t->state
+					&& null !== $m->actor_id && $t->owned_by( $m->actor_id ) && null === $c->courtesy_event;
+				$bot      = 'bot' === $m->author && ConversationState::Bot === $t->state && null === $t->reason && null === $c->courtesy_event && $m->sequence_no === $t->sequence_no;
+				$courtesy = 'text' === $m->kind && 'bot' === $m->author && ConversationState::Waiting === $t->state && null !== $c->courtesy_event && '' !== $c->courtesy_event;
+				if ( ! ( $human || $bot || $courtesy ) || ! ( $this->allows )( $c ) ) {
+					return false;
+				}
+				$decision = $this->policy->decide( $i->channel, $i->account, $i->subject, $c->purpose, $c->template, $c->grant, $c->events );
+				if ( ! $decision['allowed'] || ( 'template' === $m->kind ) !== ( null !== $c->template ) || ( null !== $c->template && $c->template !== $m->body ) ) {
+					return false;
+				}
+				$adapter = ( $this->adapter )( $i->channel, $i->account );
+				if ( ! $adapter instanceof ChannelAdapter || ( null !== $c->template && ! $adapter instanceof TemplateChannelAdapter ) ) {
+					return false;
+				}
+				$body = $m->body;
+				if ( 'link' === $m->kind ) {
+					if ( ! $human || null === $this->resolve_link ) {
+						return false;
+					}
+					$body = ( $this->resolve_link )( $c );
+					if ( null === $body || '' === trim( $body ) ) {
+						return false;
+					}
+				}
+				$begin();
+				return true;
+			}
+		);
+		if ( null === $context || null === $body || ! $adapter instanceof ChannelAdapter ) {
+			return 'done';
+		}
+		try {
+			$result = null !== $context->template && $adapter instanceof TemplateChannelAdapter
+				? $adapter->send_template( $context->identity->account, $context->identity->subject, $context->template )
+				: $adapter->send( $context->identity->account, $context->identity->subject, $body );
+		} catch ( Throwable $error ) {
+			$result = new DeliveryResult( Delivery::Uncertain );
+		}
+		$this->store->record( $job_id, $result, $this->clock->now() );
+		return match ( $result->delivery ) {
+			Delivery::Pending => 'retry',
+			Delivery::Uncertain => 'uncertain',
+			Delivery::Failed => 'failed',
+			default => 'done',
+		};
+	}
+}

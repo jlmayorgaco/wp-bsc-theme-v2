@@ -1,0 +1,114 @@
+{
+  "currency": "COP",
+  "orders": [
+    {
+      "id": "O1",
+      "created": "2026-12-17T15:00:00Z",
+      "total": 1000000
+    },
+    {
+      "id": "O2",
+      "created": "2026-12-17T18:00:00Z",
+      "total": 10000000
+    },
+    {
+      "id": "O3",
+      "created": "2026-12-17T20:00:00Z",
+      "total": 6000000
+    },
+    {
+      "id": "O4",
+      "created": "2026-12-18T14:00:00Z",
+      "total": 9000000
+    }
+  ],
+  "events": [
+    {
+      "id": "M1",
+      "order": "O2",
+      "kind": "payment",
+      "method": "wompi",
+      "at": "2026-12-18T04:30:00Z",
+      "amount": 10000000
+    },
+    {
+      "id": "M1",
+      "order": "O2",
+      "kind": "payment",
+      "method": "wompi",
+      "at": "2026-12-18T04:30:00Z",
+      "amount": 10000000
+    },
+    {
+      "id": "M2",
+      "order": "O3",
+      "kind": "payment",
+      "method": "cod",
+      "at": "2026-12-18T05:10:00Z",
+      "amount": 6000000
+    },
+    {
+      "id": "M3",
+      "order": "O4",
+      "kind": "deposit",
+      "method": "showroom",
+      "at": "2026-12-18T16:00:00Z",
+      "amount": 3000000
+    },
+    {
+      "id": "M4",
+      "order": "O4",
+      "kind": "deposit",
+      "method": "showroom",
+      "at": "2026-12-19T16:00:00Z",
+      "amount": 2000000
+    },
+    {
+      "id": "R1",
+      "order": "O2",
+      "kind": "refund",
+      "method": "wompi",
+      "at": "2026-12-19T17:00:00Z",
+      "amount": 2000000
+    },
+    {
+      "id": "R2",
+      "order": "O3",
+      "kind": "refund",
+      "method": "cod",
+      "at": "2026-12-19T18:00:00Z",
+      "amount": 6000000
+    },
+    {
+      "id": "V1",
+      "order": "O1",
+      "kind": "thank_you",
+      "method": "web",
+      "at": "2026-12-17T15:02:00Z",
+      "amount": 0
+    }
+  ],
+  "expected": {
+    "created": {
+      "2026-12-17": 17000000,
+      "2026-12-18": 9000000
+    },
+    "payments": {
+      "2026-12-17": 10000000,
+      "2026-12-18": 9000000,
+      "2026-12-19": 2000000
+    },
+    "refunds": {
+      "2026-12-19": 8000000
+    },
+    "net": 13000000,
+    "paidOrders": 2,
+    "deposit": 5000000,
+    "remaining": 4000000,
+    "netByDay": {
+      "2026-12-17": 10000000,
+      "2026-12-18": 9000000,
+      "2026-12-19": -6000000
+    }
+  }
+}

@@ -61,6 +61,9 @@ function bsc_ga4_get_product_item( WC_Product $product, int $quantity = 1, int $
 		'index'     => max( 0, $index ),
 	);
 
+	if ( $product->get_meta( '_bsc_workshop_id' ) ) {
+		$categories = array( 'Talleres' );
+	}
 	if ( $brand !== '' ) {
 		$item['item_brand'] = $brand;
 	}
@@ -84,35 +87,53 @@ function bsc_ga4_get_cart_items(): array {
 	foreach ( WC()->cart->get_cart() as $cart_item ) {
 		$product = $cart_item['data'] ?? null;
 		if ( $product instanceof WC_Product ) {
-			$items[] = bsc_ga4_get_product_item( $product, (int) ( $cart_item['quantity'] ?? 1 ), $index++ );
+			$item = bsc_ga4_get_product_item( $product, (int) ( $cart_item['quantity'] ?? 1 ), $index++ );
+			if ( ! empty( $cart_item['bsc_workshop_slot'] ) ) {
+				$item['item_variant'] = (string) $cart_item['bsc_workshop_slot'];
+			}
+			if ( isset( $cart_item['line_total'] ) ) {
+				$item['price'] = (float) $cart_item['line_total'] / $item['quantity'];
+			}
+			$items[] = $item;
 		}
 	}
 
 	return $items;
 }
 
-function bsc_ga4_get_cart_value(): float {
-	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
-		return 0.0;
-	}
+function bsc_ga4_items_value( array $items ): float {
+	return round( array_sum( array_map( static fn( array $item ): float => $item['price'] * $item['quantity'], $items ) ), wc_get_price_decimals() );
+}
 
-	return (float) WC()->cart->get_total( 'edit' );
+function bsc_ga4_order_items( WC_Abstract_Order $order ): array {
+	$items = array();
+	foreach ( $order->get_items() as $item ) {
+		$quantity = abs( (int) $item->get_quantity() );
+		if ( 0 === $quantity ) {
+			continue;
+		}
+		$product = $item->get_product();
+		$params = $product instanceof WC_Product ? bsc_ga4_get_product_item( $product, $quantity, count( $items ) ) : array(
+			'item_id'   => (string) ( $item->get_variation_id() ?: $item->get_product_id() ),
+			'quantity'  => $quantity,
+		);
+		$slot = $item->get_meta( '_bsc_workshop_slot' );
+		if ( $slot ) {
+			$params['item_variant'] = (string) $slot;
+			$params['item_category'] = 'Talleres';
+		}
+		$params['item_name'] = wp_strip_all_tags( $item->get_name() );
+		$params['price']     = abs( (float) $item->get_total() ) / $quantity;
+		$items[] = $params;
+	}
+	return $items;
 }
 
 function bsc_ga4_get_order_payload( WC_Order $order ): array {
-	$items = array();
-	$index = 0;
-
-	foreach ( $order->get_items() as $item ) {
-		$product = $item->get_product();
-		if ( $product instanceof WC_Product ) {
-			$items[] = bsc_ga4_get_product_item( $product, (int) $item->get_quantity(), $index++ );
-		}
-	}
-
+	$items = bsc_ga4_order_items( $order );
 	return array(
 		'transaction_id' => (string) $order->get_order_number(),
-		'value'          => (float) $order->get_total(),
+		'value'          => bsc_ga4_items_value( $items ),
 		'tax'            => (float) $order->get_total_tax(),
 		'shipping'       => (float) $order->get_shipping_total(),
 		'currency'       => $order->get_currency(),
@@ -121,21 +142,73 @@ function bsc_ga4_get_order_payload( WC_Order $order ): array {
 	);
 }
 
-function bsc_ga4_event_script( string $event_name, array $params, string $dedupe_key = '' ): string {
-	$payload = array(
-		'event'     => $event_name,
-		'ecommerce' => $params,
+function bsc_ga4_refund_payload( WC_Order $order, WC_Order_Refund $refund ): array {
+	$tax      = abs( (float) $refund->get_total_tax() );
+	$shipping = abs( (float) $refund->get_shipping_total() );
+	$params   = array(
+		'transaction_id' => (string) $order->get_order_number(),
+		'value'          => round( max( 0, (float) $refund->get_amount() - $tax - $shipping ), wc_get_price_decimals() ),
+		'tax'            => $tax,
+		'shipping'       => $shipping,
+		'currency'       => $order->get_currency(),
 	);
-
-	$encoded_payload = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-	$encoded_key     = wp_json_encode( $dedupe_key );
-	$requires_consent = bsc_ga4_consent_required() ? 'true' : 'false';
-
-	return "(function(){if({$requires_consent}&&!document.cookie.split(';').some(function(cookie){return cookie.trim()==='bsc_analytics_consent=granted';})){return;}var payload={$encoded_payload};var key={$encoded_key};if(key&&window.sessionStorage&&sessionStorage.getItem(key)){return;}window.dataLayer=window.dataLayer||[];window.dataLayer.push({ecommerce:null});window.dataLayer.push(payload);if(key&&window.sessionStorage){sessionStorage.setItem(key,'1');}}());";
+	$items = bsc_ga4_order_items( $refund );
+	if ( $items ) {
+		$params['items'] = $items;
+	}
+	return $params;
 }
 
+function bsc_ga4_order_from_confirmation(): ?WC_Order {
+	$id  = apply_filters( 'woocommerce_thankyou_order_id', absint( get_query_var( 'order-received' ) ) );
+	$key = isset( $_GET['key'] ) && is_string( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The order key authorizes the confirmation.
+	if ( ! $id || '' === $key ) {
+		return null;
+	}
+	$order = wc_get_order( $id );
+	return $order instanceof WC_Order && hash_equals( $order->get_order_key(), $key ) ? $order : null;
+}
+
+function bsc_ga4_checkout_data(): array {
+	$items = bsc_ga4_get_cart_items();
+	$tiers = array();
+	if ( $items && WC()->cart->needs_shipping() && WC()->cart->has_calculated_shipping() && WC()->customer->has_calculated_shipping() ) {
+		$chosen = (array) WC()->session?->get( 'chosen_shipping_methods', array() );
+		foreach ( WC()->shipping()->get_packages() as $index => $package ) {
+			$rate = $package['rates'][ $chosen[ $index ] ?? '' ] ?? null;
+			if ( ! $rate instanceof WC_Shipping_Rate ) {
+				$tiers = array();
+				break;
+			}
+			$tiers[] = wp_strip_all_tags( $rate->get_label() );
+		}
+	}
+	return array(
+		'ecommerce'     => array(
+			'currency' => get_woocommerce_currency(),
+			'value'    => bsc_ga4_items_value( $items ),
+			'items'    => $items,
+		),
+		'cart'          => md5( wp_json_encode( array_map( static fn( array $item ): array => array( $item['item_id'], $item['quantity'], $item['item_variant'] ?? '', $item['price'] ), $items ) ) ),
+		'shipping_tier' => implode( ' / ', array_unique( $tiers ) ),
+	);
+}
+
+function bsc_ga4_json_tag( string $id, array $data ): string {
+	return wp_get_inline_script_tag(
+		wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ),
+		array( 'type' => 'application/json', 'id' => $id )
+	);
+}
+
+function bsc_ga4_checkout_fragment( array $fragments ): array {
+	$fragments['#bsc-ga4-checkout'] = bsc_ga4_json_tag( 'bsc-ga4-checkout', bsc_ga4_checkout_data() );
+	return $fragments;
+}
+add_filter( 'woocommerce_update_order_review_fragments', 'bsc_ga4_checkout_fragment' );
+
 function bsc_ga4_output_page_events(): void {
-	if ( ! bsc_ga4_has_consent() || ! class_exists( 'WooCommerce' ) ) {
+	if ( ! class_exists( 'WooCommerce' ) ) {
 		return;
 	}
 
@@ -147,10 +220,12 @@ function bsc_ga4_output_page_events(): void {
 		$product = wc_get_product( get_the_ID() );
 		if ( $product instanceof WC_Product ) {
 			$event_name = 'view_item';
+			$item = bsc_ga4_get_product_item( $product );
+			$item['price'] = (float) bsc_storefront_price_amount( $product );
 			$params     = array(
 				'currency' => get_woocommerce_currency(),
-				'value'    => (float) wc_get_price_to_display( $product ),
-				'items'    => array( bsc_ga4_get_product_item( $product ) ),
+				'value'    => $item['price'],
+				'items'    => array( $item ),
 			);
 		}
 	} elseif ( is_cart() ) {
@@ -159,73 +234,41 @@ function bsc_ga4_output_page_events(): void {
 			$event_name = 'view_cart';
 			$params     = array(
 				'currency' => get_woocommerce_currency(),
-				'value'    => bsc_ga4_get_cart_value(),
+				'value'    => bsc_ga4_items_value( $items ),
 				'items'    => $items,
 			);
-		}
-	} elseif ( is_checkout() && ! is_wc_endpoint_url( 'order-received' ) ) {
-		$items = bsc_ga4_get_cart_items();
-		if ( ! empty( $items ) ) {
-			$event_name = 'begin_checkout';
-			$params     = array(
-				'currency' => get_woocommerce_currency(),
-				'value'    => bsc_ga4_get_cart_value(),
-				'items'    => $items,
-			);
-			$dedupe_key = 'bsc_ga4_begin_checkout_' . md5( wp_json_encode( $items ) );
 		}
 	} elseif ( is_wc_endpoint_url( 'order-received' ) ) {
-		$order_id = absint( get_query_var( 'order-received' ) );
-		$order    = $order_id > 0 ? wc_get_order( $order_id ) : false;
-		if ( $order instanceof WC_Order ) {
+		$order = bsc_ga4_has_consent() ? bsc_ga4_order_from_confirmation() : null;
+		if ( $order && bsc_ga4_purchase_trackable( $order ) && ! $order->get_meta( BSC_GA4_DELIVERED, true ) ) {
+			if ( bsc_ga4_server_context( $order ) && bsc_ga4_queue_event( 'purchase', $order->get_id() ) ) {
+				return;
+			}
 			$event_name = 'purchase';
 			$params     = bsc_ga4_get_order_payload( $order );
-			$dedupe_key = 'bsc_ga4_purchase_' . $order->get_id();
+			$dedupe_key = 'bsc_ga4_paid_purchase_' . $order->get_id();
 		}
-	} elseif ( is_shop() || is_product_category() || is_search() ) {
-		$product_ids = array();
-
-		if ( is_product_category() ) {
-			$term = get_queried_object();
-			if ( $term instanceof WP_Term ) {
-				$product_ids = wc_get_products(
-					array(
-						'limit'    => 12,
-						'status'   => 'publish',
-						'return'   => 'ids',
-						'category' => array( $term->slug ),
-					)
-				);
-			}
-		} elseif ( is_shop() ) {
-			$product_ids = wc_get_products(
-				array(
-					'limit'  => 12,
-					'status' => 'publish',
-					'return' => 'ids',
-				)
-			);
-		} else {
-			$query = get_search_query( false );
-			if ( '' !== $query ) {
-				$product_ids = get_posts(
-					array(
-						'post_type'      => 'product',
-						'post_status'    => 'publish',
-						's'              => $query,
-						'fields'         => 'ids',
-						'posts_per_page' => 12,
-						'no_found_rows'  => true,
-					)
-				);
-			}
-		}
-
+	} elseif ( is_checkout() && ! is_wc_endpoint_url( 'order-pay' ) && ! is_wc_endpoint_url( 'cancelled' ) ) {
+		echo bsc_ga4_json_tag( 'bsc-ga4-checkout', bsc_ga4_checkout_data() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded JSON from WordPress's inline script helper.
+		return;
+	} elseif ( is_product_category() || is_search() ) {
 		$items = array();
-		foreach ( array_values( array_unique( array_map( 'absint', $product_ids ) ) ) as $index => $product_id ) {
-			$product = wc_get_product( $product_id );
-			if ( $product instanceof WC_Product ) {
-				$items[] = bsc_ga4_get_product_item( $product, 1, $index );
+		foreach ( bsc_catalog_visible_items() as $index => $card ) {
+			if ( ! empty( $card['product_id'] ) ) {
+				$item = array(
+					'item_id'   => $card['sku'] ?: (string) $card['product_id'],
+					'item_name' => $card['name'],
+					'price'     => $card['price'],
+					'quantity'  => 1,
+					'index'     => $index,
+				);
+				if ( $card['brand'] ) {
+					$item['item_brand'] = $card['brand'];
+				}
+				foreach ( $card['categories'] as $i => $category ) {
+					$item[ 0 === $i ? 'item_category' : 'item_category' . ( $i + 1 ) ] = $category;
+				}
+				$items[] = $item;
 			}
 		}
 
@@ -244,9 +287,12 @@ function bsc_ga4_output_page_events(): void {
 		return;
 	}
 
-	wp_print_inline_script_tag( bsc_ga4_event_script( $event_name, $params, $dedupe_key ) );
+	echo bsc_ga4_json_tag(
+		'bsc-ga4-page',
+		array( 'event' => $event_name, 'ecommerce' => $params, 'key' => $dedupe_key )
+	); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded JSON from WordPress's inline script helper.
 }
-add_action( 'wp_footer', 'bsc_ga4_output_page_events', 25 );
+add_action( 'wp_footer', 'bsc_ga4_output_page_events', 15 );
 
 function bsc_ga4_localize_cart_data( array $data = array() ): array {
 	$data['currency'] = get_woocommerce_currency();

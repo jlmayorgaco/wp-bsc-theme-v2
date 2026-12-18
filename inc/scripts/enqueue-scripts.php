@@ -12,7 +12,11 @@ add_action(
 );
 
 function bsc_2_0_scripts() {
-	wp_enqueue_style( 'bsc-2-0-style', get_stylesheet_uri(), array(), bsc_get_asset_version( 'style.css' ) );
+	if ( bsc_uses_landing_assets() ) {
+		wp_enqueue_style( 'bsc-2-0-style', get_template_directory_uri() . '/storefront-landing.css', array(), bsc_get_asset_version( 'storefront-landing.css' ) );
+	} else {
+		wp_enqueue_style( 'bsc-2-0-style', get_stylesheet_uri(), array(), bsc_get_asset_version( 'style.css' ) );
+	}
 	wp_style_add_data( 'bsc-2-0-style', 'rtl', 'replace' );
 
 	$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
@@ -86,7 +90,7 @@ function bsc_2_0_scripts() {
 	);
 
 	$needs_cart_script = is_front_page()
-		|| is_shop()
+		|| is_search()
 		|| is_product()
 		|| is_product_category()
 		|| is_product_tag()
@@ -104,16 +108,8 @@ function bsc_2_0_scripts() {
 		);
 	}
 
-	// Slider mobile hint
-	wp_enqueue_script(
-		'bsc-2-0-slider-mobile-hint',
-		get_template_directory_uri() . '/js/bsc-slider-mobile-hint.js',
-		array(),
-		bsc_get_asset_version( 'js/bsc-slider-mobile-hint.js' ),
-		true
-	);
-
-	wp_enqueue_script(
+	// Only enqueue this handle when a product slider actually renders.
+	wp_register_script(
 		'bsc-2-0-product-slider-progress',
 		get_template_directory_uri() . '/js/product-slider-progress.js',
 		array(),
@@ -123,6 +119,14 @@ function bsc_2_0_scripts() {
 
 	// Scripts solo en home
 	if (is_front_page()) {
+		wp_enqueue_script(
+			'bsc-2-0-slider-mobile-hint',
+			get_template_directory_uri() . '/js/bsc-slider-mobile-hint.js',
+			array(),
+			bsc_get_asset_version( 'js/bsc-slider-mobile-hint.js' ),
+			true
+		);
+
 		// Tabs - seccion favoritos por tipo de piel
 		wp_enqueue_script(
 			'bsc-2-0-tabs',
@@ -152,7 +156,7 @@ function bsc_2_0_scripts() {
 	}
 
 	// Filtros y category filter - solo en catalogo y paginas de categoria
-	if (is_shop() || is_product_category() || is_product_tag() || is_archive()) {
+	if ( is_product_category() || is_product_tag() ) {
 		// AJAX product filters (sidebar)
 		wp_enqueue_script(
 			'bsc-2-0-products-filters',

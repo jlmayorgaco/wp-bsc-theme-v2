@@ -6,8 +6,11 @@
   var analyticsCookie = 'bsc_analytics_consent';
   var metaCookie = 'bsc_meta_consent';
   var purchaseConsentCookie = 'bsc_meta_purchase_consent';
+  var analyticsOrderCookie = 'bsc_ga4_order_consent';
   var preferenceChange = 'bsc_cookie_preferences_changed';
   var preferenceMaxAge = 180 * 24 * 60 * 60;
+  var measurementId = String(analyticsConfig.measurement_id || '');
+  var sentEvents = new Set();
 
   function cookieValue(name) {
     var prefix = name + '=';
@@ -29,14 +32,31 @@
     return consentState(metaCookie) === 'granted';
   }
 
+  function analyticsPageUrl(value) {
+    if (!value) return '';
+    var url = new URL(value);
+    // Keep campaign attribution while excluding recovery links, checkout credentials and form data.
+    const privateLink = /\/(order-received|order-pay|reset-password|lost-password)\//.test(url.pathname)
+      || ['key', 'bsc_recover_cart', 'bsc_wompi_transaction_id', 'transaction_id'].some(name => url.searchParams.has(name));
+    for (const name of Array.from(url.searchParams.keys())) {
+      if (privateLink || /^(?:_wpnonce|nonce|password|pass|email|billing_.+|shipping_.+|token|login|user_login|reset_key)$/i.test(name)) {
+        url.searchParams.delete(name);
+      }
+    }
+    if (privateLink) url.hash = '';
+    return url.href;
+  }
+
   function startAnalytics() {
-    var measurementId = String(analyticsConfig.measurement_id || '');
     if (!/^G-[A-Z0-9]+$/.test(measurementId) || document.querySelector('script[data-bsc-ga4]')) return;
 
     window.dataLayer = window.dataLayer || [];
     window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
-    window.gtag('config', measurementId);
+    window.gtag('config', measurementId, {
+      page_location: analyticsPageUrl(window.location.href),
+      page_referrer: analyticsPageUrl(document.referrer),
+    });
 
     var script = document.createElement('script');
     script.async = true;
@@ -45,14 +65,70 @@
     document.head.appendChild(script);
   }
 
-  function pushEcommerceEvent(eventName, ecommerce) {
+  function pushEcommerceEvent(eventName, ecommerce, key) {
     if (!hasAnalyticsConsent()) return;
 
-    window.dataLayer = window.dataLayer || [];
-    window.dataLayer.push({ ecommerce: null });
-    window.dataLayer.push({
-      event: eventName,
-      ecommerce: ecommerce || {},
+    if (key) {
+      if (sentEvents.has(key)) return;
+      try { if (window.sessionStorage.getItem(key)) return; } catch (_error) { /* Storage may be blocked. */ }
+    }
+
+    try {
+      if (measurementId) {
+        startAnalytics();
+        if (typeof window.gtag !== 'function') return;
+        window.gtag('event', eventName, Object.assign({ send_to: measurementId }, ecommerce));
+      } else {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ ecommerce: null });
+        window.dataLayer.push({ event: eventName, ecommerce: ecommerce || {} });
+      }
+    } catch (_error) {
+      // An unavailable analytics tag must never interrupt checkout.
+      return;
+    }
+    if (key) {
+      sentEvents.add(key);
+      try { window.sessionStorage.setItem(key, '1'); } catch (_error) { /* Storage may be blocked. */ }
+    }
+  }
+
+  function readEventData(id) {
+    var node = document.getElementById(id);
+    if (!node) return null;
+    try { return JSON.parse(node.textContent); } catch (_error) { return null; }
+  }
+
+  function trackCheckout(paymentType) {
+    if (!hasAnalyticsConsent()) return;
+    var data = readEventData('bsc-ga4-checkout');
+    if (!data?.ecommerce?.items?.length) return;
+
+    pushEcommerceEvent('begin_checkout', data.ecommerce, 'bsc_ga4_begin_' + data.cart);
+    if (data.shipping_tier) {
+      pushEcommerceEvent('add_shipping_info', Object.assign({ shipping_tier: data.shipping_tier }, data.ecommerce), 'bsc_ga4_shipping_' + data.cart);
+    }
+    if (paymentType) {
+      pushEcommerceEvent('add_payment_info', Object.assign({ payment_type: paymentType }, data.ecommerce), 'bsc_ga4_payment_' + data.cart);
+    }
+  }
+
+  function captureGaCheckoutContext() {
+    var form = document.querySelector('form[name="checkout"]');
+    if (!form || !measurementId || typeof window.gtag !== 'function') return;
+    ['client_id', 'session_id'].forEach(function (field) {
+      window.gtag('get', measurementId, field, function (value) {
+        if (!value || !hasAnalyticsConsent()) return;
+        var name = 'bsc_ga4_' + field;
+        var input = form.elements.namedItem(name);
+        if (!input) {
+          input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          form.appendChild(input);
+        }
+        input.value = String(value);
+      });
     });
   }
 
@@ -77,28 +153,28 @@
     writeCookie(name, '', 0, window.location.hostname);
   }
 
-  function renewPurchaseConsent(newGrant) {
-    var receipt = cookieValue(purchaseConsentCookie);
+  function renewOrderConsent(cookie, newGrant) {
+    var receipt = cookieValue(cookie);
     if (newGrant || !receipt) {
       if (!window.crypto?.getRandomValues) return;
       receipt = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
         return byte.toString(16).padStart(2, '0');
       }).join('');
     }
-    writeCookie(purchaseConsentCookie, receipt, preferenceMaxAge);
+    writeCookie(cookie, receipt, preferenceMaxAge);
   }
 
-  function revokePurchaseConsent() {
-    var receipt = cookieValue(purchaseConsentCookie);
+  function revokeOrderConsent(cookie, action, hasConsent) {
+    var receipt = cookieValue(cookie);
     var ajaxUrl = window.bsc_ajax?.ajax_url;
     if (!receipt || !ajaxUrl) return;
     fetch(ajaxUrl, {
       method: 'POST',
-      body: new URLSearchParams({action: 'bsc_meta_revoke_purchase_consent'}),
+      body: new URLSearchParams({action: action}),
       keepalive: true,
     }).then(function (response) {
-      if (response.ok && !hasMetaConsent() && cookieValue(purchaseConsentCookie) === receipt) {
-        clearCookie(purchaseConsentCookie);
+      if (response.ok && !hasConsent() && cookieValue(cookie) === receipt) {
+        clearCookie(cookie);
       }
     }).catch(function () { /* Retry when the shopper next opens the store. */ });
   }
@@ -107,7 +183,7 @@
     if (typeof window.fbq === 'function') window.fbq('consent', 'revoke');
     ['_fbp', '_fbc', 'wc_facebook_signals_state'].forEach(clearCookie);
     try { window.sessionStorage.removeItem('wc_facebook_signals_seen_event_ids'); } catch (_error) { /* Storage may be blocked. */ }
-    revokePurchaseConsent();
+    revokeOrderConsent(purchaseConsentCookie, 'bsc_meta_revoke_purchase_consent', hasMetaConsent);
   }
 
   function trackMetaPurchase() {
@@ -140,10 +216,18 @@
   }
 
   function updateTracking() {
-    var measurementId = String(analyticsConfig.measurement_id || '');
     var allowAnalytics = hasAnalyticsConsent();
     if (measurementId) window['ga-disable-' + measurementId] = !allowAnalytics;
-    if (allowAnalytics) startAnalytics();
+    if (!allowAnalytics) {
+      revokeOrderConsent(analyticsOrderCookie, 'bsc_ga4_revoke_order_consent', hasAnalyticsConsent);
+      return;
+    }
+    if (measurementId && !cookieValue(analyticsOrderCookie)) renewOrderConsent(analyticsOrderCookie, false);
+    startAnalytics();
+    var page = readEventData('bsc-ga4-page');
+    if (page) pushEcommerceEvent(page.event, page.ecommerce, page.key || 'bsc_ga4_page_' + page.event + '_' + window.location.pathname);
+    trackCheckout();
+    captureGaCheckoutContext();
   }
 
   function initPreferences() {
@@ -186,7 +270,7 @@
 
     function syncPreferences() {
       var metaAllowed = !!metaField && hasMetaConsent();
-      if (metaAllowed && !cookieValue(purchaseConsentCookie)) renewPurchaseConsent(false);
+      if (metaAllowed && !cookieValue(purchaseConsentCookie)) renewOrderConsent(purchaseConsentCookie, false);
       if (metaField && !metaAllowed && (analyticsConfig.meta_tracking || cookieValue(purchaseConsentCookie))) revokeMeta();
       if (metaField && refreshMetaView(metaAllowed, privateView)) return;
       updateTracking();
@@ -195,6 +279,7 @@
 
     function savePreferences(reject) {
       var hadMetaConsent = hasMetaConsent();
+      var hadAnalyticsConsent = hasAnalyticsConsent();
       fields.forEach(function (field) {
         writeCookie(field.name, !reject && field.checked ? 'granted' : 'denied', preferenceMaxAge);
       });
@@ -202,11 +287,17 @@
       var metaAllowed = !!metaField && hasMetaConsent();
       if (metaField && !metaAllowed) revokeMeta();
       if (metaAllowed && !hadMetaConsent) clearCookie('wc_facebook_signals_state');
-      if (metaAllowed) renewPurchaseConsent(!hadMetaConsent);
+      if (metaAllowed) renewOrderConsent(purchaseConsentCookie, !hadMetaConsent);
+      if (measurementId && hasAnalyticsConsent()) {
+        renewOrderConsent(analyticsOrderCookie, !hadAnalyticsConsent);
+      }
       showPanel(false);
 
       try { window.localStorage.setItem(preferenceChange, String(Date.now())); } catch (_error) { /* Cookies still apply. */ }
-      if (metaField && refreshMetaView(metaAllowed, privateView)) return;
+      if (metaField && refreshMetaView(metaAllowed, privateView)) {
+        if (!hasAnalyticsConsent()) updateTracking();
+        return;
+      }
       updateTracking();
     }
 
@@ -265,11 +356,12 @@
         });
       });
 
-      $('form[name="checkout"]').on('change', 'input[name="payment_method"]', function () {
-        pushEcommerceEvent('add_payment_info', {
-          currency: window.bsc_analytics?.currency || 'COP',
-          payment_type: $(this).val() || '',
-        });
+      $(document.body).on('updated_checkout', function (_event, response) {
+        if (response?.result === 'success') trackCheckout();
+      });
+      $('form[name="checkout"]').on('checkout_place_order_success', function () {
+        var method = $(this).find('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]').first().val();
+        trackCheckout(method);
       });
     });
   }

@@ -1,0 +1,234 @@
+{
+  "ThreadPage": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "channel": "whatsapp",
+        "state": "waiting",
+        "version": 3,
+        "display_name": "Contacto Alfa",
+        "waiting_since": "2026-12-17T14:00:00Z",
+        "reason": "Consulta de producto",
+        "preview": "Necesito ayuda con la bolsa",
+        "last_at": "2026-12-17T14:04:00Z",
+        "window_until": "2026-12-18T14:04:00Z",
+        "unread": 2,
+        "verified": false
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "channel": "instagram",
+        "state": "human",
+        "version": 8,
+        "display_name": "Contacto Beta",
+        "owner_id": 7,
+        "last_at": "2026-12-17T14:05:00Z",
+        "unread": 0,
+        "verified": true
+      }
+    ]
+  },
+  "Thread": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "channel": "instagram",
+    "state": "human",
+    "version": 8,
+    "display_name": "Contacto Beta",
+    "owner_id": 7,
+    "last_at": "2026-12-17T14:05:00Z",
+    "unread": 0,
+    "verified": true
+  },
+  "MessagePage": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "thread_id": "00000000-0000-4000-8000-000000000002",
+        "sequence": 1,
+        "author": "customer",
+        "kind": "text",
+        "body": "Quiero revisar mi pedido",
+        "delivery": "received",
+        "at": "2026-12-17T14:02:00Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "thread_id": "00000000-0000-4000-8000-000000000002",
+        "sequence": 2,
+        "author": "agent",
+        "kind": "text",
+        "body": "Revisaré el estado del pedido.",
+        "delivery": "read",
+        "at": "2026-12-17T14:03:00Z",
+        "actor_name": "Asesora Siete"
+      }
+    ]
+  },
+  "NotesPage": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "thread_id": "00000000-0000-4000-8000-000000000002",
+        "sequence": 3,
+        "author": "agent",
+        "kind": "note",
+        "body": "Consultar con bodega antes de cambiar el destino.",
+        "delivery": "internal",
+        "at": "2026-12-17T14:04:00Z",
+        "actor_name": "Asesora Siete"
+      }
+    ]
+  },
+  "ChangePage": {
+    "items": [
+      {
+        "cursor": "c1",
+        "thread_id": "00000000-0000-4000-8000-000000000001",
+        "entity": "thread",
+        "version": 3
+      },
+      {
+        "cursor": "c2",
+        "thread_id": "00000000-0000-4000-8000-000000000002",
+        "entity": "note",
+        "version": 8
+      }
+    ]
+  },
+  "Cart": {
+    "id": "00000000-0000-4000-8000-000000000021",
+    "thread_id": "00000000-0000-4000-8000-000000000001",
+    "version": 4,
+    "status": "quoted",
+    "lines": [
+      {
+        "product": {
+          "product_id": 101,
+          "label": "Producto de prueba",
+          "variation_id": 102,
+          "variant_key": "prueba-50",
+          "unit_cents": 3500000,
+          "available": true,
+          "url": "https://example.invalid/producto-prueba"
+        },
+        "quantity": 2,
+        "total_cents": 7000000
+      }
+    ],
+    "subtotal_cents": 7000000,
+    "currency": "COP",
+    "delivery_cost": "checkout",
+    "expires_at": "2026-12-17T15:00:00Z"
+  },
+  "ProductPage": {
+    "items": [
+      {
+        "product_id": 101,
+        "label": "Producto de prueba",
+        "variation_id": 102,
+        "variant_key": "prueba-50",
+        "unit_cents": 3500000,
+        "available": true,
+        "url": "https://example.invalid/producto-prueba"
+      }
+    ]
+  },
+  "LinkPreview": {
+    "link_id": "00000000-0000-4000-8000-000000000022",
+    "cart_version": 4,
+    "expires_at": "2026-12-17T15:00:00Z",
+    "display_host": "example.invalid"
+  },
+  "OrderSummaryPage": {
+    "items": [
+      {
+        "number": "BSC-PRUEBA-1",
+        "state": "En revisión de bodega",
+        "payment": "paid",
+        "total_cents": 7000000,
+        "shipping": "Cambio de destino pendiente",
+        "verified_at": "2026-12-17T14:05:00Z"
+      }
+    ]
+  },
+  "BotConfigPage": {
+    "items": [
+      {
+        "version": 1,
+        "status": "active",
+        "instructions": "Responder consultas de catálogo.",
+        "topics": [
+          "catalog"
+        ],
+        "greeting": "Hola",
+        "handoff": "Solicitar ayuda humana",
+        "mode": "suggest",
+        "daily_limit_cents": 0,
+        "channels": [
+          "whatsapp",
+          "instagram"
+        ],
+        "created_at": "2026-12-17T12:00:00Z"
+      }
+    ]
+  },
+  "FollowupPage": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000031",
+        "thread_id": "00000000-0000-4000-8000-000000000001",
+        "channel": "whatsapp",
+        "purpose": "cart",
+        "status": "blocked",
+        "reason": "Revisión de consentimiento pendiente",
+        "version": 1
+      }
+    ]
+  },
+  "Error": {
+    "code": "version_conflict",
+    "message": "El chat cambió de responsable.",
+    "data": {
+      "status": 409,
+      "current_version": 9,
+      "request_id": "00000000-0000-4000-8000-000000000041"
+    }
+  },
+  "TakenThread": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "channel": "whatsapp",
+    "state": "human",
+    "version": 4,
+    "display_name": "Contacto Alfa",
+    "preview": "Necesito ayuda con la bolsa",
+    "last_at": "2026-12-17T14:04:00Z",
+    "window_until": "2026-12-18T14:04:00Z",
+    "unread": 2,
+    "verified": false,
+    "owner_id": 7
+  },
+  "WaitingHistory": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "thread_id": "00000000-0000-4000-8000-000000000001",
+        "sequence": 1,
+        "author": "customer",
+        "kind": "text",
+        "body": "Necesito ayuda con la bolsa",
+        "delivery": "received",
+        "at": "2026-12-17T14:00:00Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "thread_id": "00000000-0000-4000-8000-000000000001",
+        "sequence": 2,
+        "author": "system",
+        "kind": "event",
+        "body": "Bot en pausa por solicitud de ayuda",
+        "delivery": "internal",
+        "at": "2026-12-17T14:01:00Z"
+      }
+    ]
+  }
+}

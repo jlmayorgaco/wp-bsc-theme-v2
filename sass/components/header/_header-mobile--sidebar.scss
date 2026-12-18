@@ -262,8 +262,8 @@ $sidebar-mobile-cta-radius: 30px;
     align-items: center;
     margin: 1em 0;
 
-    h5,
-    h4 {
+    strong,
+    span {
       font-size: 12px;
       letter-spacing: 1px;
       text-transform: uppercase;
@@ -271,11 +271,11 @@ $sidebar-mobile-cta-radius: 30px;
       padding: 0;
     }
 
-    h5 {
+    strong {
       font-weight: bold;
     }
 
-    h4 {
+    span {
       font-weight: normal;
     }
   }

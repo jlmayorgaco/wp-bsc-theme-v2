@@ -18,9 +18,9 @@
 
 	<section class="section home__products--section">
 			<div class="section__container">
-				<h1 class="bsc__title">
+				<h2 class="bsc__title">
 				<strong>Últimos</strong> Lanzamientos
-				</h1>
+				</h2>
 				<?php
 				$key     = 'ultimos_lanzamientos';
 				$options = $home_options;
@@ -32,7 +32,7 @@
 				?>
 			</div>
 			<div class="section__container">
-				<h1 class="bsc__title"><strong>Favoritos</strong> en BSC</h1>
+				<h2 class="bsc__title"><strong>Favoritos</strong> en BSC</h2>
 
 				<div class="bsc__tabs">
 				<div class="tabs__header tabs__headers--favs">
@@ -80,7 +80,7 @@
 					$slider->render();
 					?>
 					</div>
-					<div class="tab__content" data-tab-name="piel-normal">
+					<div class="tab__content" data-tab-name="piel-normal" hidden>
 					<?php
 						$key     = 'piel_normal';
 						$options = $home_options;
@@ -91,7 +91,7 @@
 						$slider->render();
 					?>
 					</div>
-					<div class="tab__content" data-tab-name="piel-mixta">
+					<div class="tab__content" data-tab-name="piel-mixta" hidden>
 						<?php
 						$key     = 'piel_mixta';
 						$options = $home_options;
@@ -102,7 +102,7 @@
 						$slider->render();
 						?>
 					</div>
-					<div class="tab__content" data-tab-name="piel-grasa">
+					<div class="tab__content" data-tab-name="piel-grasa" hidden>
 					<?php
 						$key     = 'piel_grasa';
 						$options = $home_options;
@@ -113,7 +113,7 @@
 						$slider->render();
 					?>
 					</div>
-					<div class="tab__content" data-tab-name="hair-care">
+					<div class="tab__content" data-tab-name="hair-care" hidden>
 					<?php
 						$key     = 'hair_care';
 						$options = $home_options;
@@ -124,7 +124,7 @@
 						$slider->render();
 					?>
 					</div>
-					<div class="tab__content" data-tab-name="maquillaje">
+					<div class="tab__content" data-tab-name="maquillaje" hidden>
 					<?php
 						$key     = 'maquillaje';
 						$options = $home_options;
@@ -218,7 +218,7 @@
 				</div>
 
 				<div class="bsc-kb-card__front">
-					<img class="bsc-kb-card__icon" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25px">
+					<img class="bsc-kb-card__icon" loading="lazy" decoding="async" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25px">
 					<p class="bsc-kb-text">
 						<?php echo wp_kses( $g['text'], array( 'strong' => array() ) ); ?>
 					</p>
@@ -248,7 +248,7 @@
 		</div>
 		<div class="section__front">
 		<div class="section__container">
-		<img class="brands__title" alt="" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
+		<img class="brands__title" loading="lazy" decoding="async" alt="" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
 			<ul class="brands__items">
 		<?php
 		$brands = bsc_get_home_brand_items();
@@ -262,7 +262,7 @@
 			?>
 			<li class="brands__item" data-brand-name="<?php echo esc_attr( $name ); ?>" data-brand-slug="<?php echo esc_attr( $slug ); ?>">
 			<a href="<?php echo esc_url( $brand_url ); ?>">
-				<img src="<?php echo esc_url( $image_url ); ?>" alt="<?php echo esc_attr( 'Marca ' . $name ); ?>">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $image_url ); ?>" alt="<?php echo esc_attr( 'Marca ' . $name ); ?>">
 			</a>
 			</li>
 			<?php
@@ -275,9 +275,9 @@
 
 	<section class="section home__featured-products">
 		<div class="section__container">
-				<h1 class="bsc__title">
+				<h2 class="bsc__title">
 				<strong>Productos</strong> Destacados
-				</h1>
+				</h2>
 				<?php
 				$key     = 'productos_destacados';
 				$options = $home_options;
@@ -314,25 +314,25 @@
 			<div class="about__cols">
 
 			<div class="about__col">
-				<img class="about__icon" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon1.png' ); ?>" alt="">
-				<h1 class="about__title">Envíos gratis</h1>
-				<h2 class="about__subtitle">Por compras mayores a $300.000</h2>
+				<img class="about__icon" loading="lazy" decoding="async" width="285" height="208" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon1.png' ); ?>" alt="">
+				<h2 class="about__title">Envíos gratis</h2>
+				<p class="about__subtitle"><?php echo esc_html( bsc_free_shipping_copy() ); ?></p>
 			</div>
 
 			<div class="about__col-separator"></div>
 
 			<div class="about__col">
-				<img class="about__icon" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon2.png' ); ?>" alt="">
-				<h1 class="about__title">Sumas puntos en BSC</h1>
-				<h2 class="about__subtitle">con cada compra que hagas</h2>
+				<img class="about__icon" loading="lazy" decoding="async" width="285" height="208" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon2.png' ); ?>" alt="">
+				<h2 class="about__title">Sumas puntos en BSC</h2>
+				<p class="about__subtitle">con cada compra que hagas</p>
 			</div>
 
 			<div class="about__col-separator"></div>
 
 			<div class="about__col">
-				<img class="about__icon" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon3.png' ); ?>" alt="">
-				<h1 class="about__title">K-Beauty gratis</h1>
-				<h2 class="about__subtitle">con el programa de fidelización</h2>
+				<img class="about__icon" loading="lazy" decoding="async" width="285" height="208" src="<?php echo esc_url( $theme_uri . '/images/bsc_home_about_icon3.png' ); ?>" alt="">
+				<h2 class="about__title">K-Beauty gratis</h2>
+				<p class="about__subtitle">con el programa de fidelización</p>
 			</div>
 
 			</div>
@@ -347,9 +347,10 @@
 			<!-- Left Column -->
 			<div class="home__contact__col home__contact__col--left">
 			<div class="home__contact__title-row">
-				<h1 class="home__contact__headline">But first skincare</h1>
+				<h2 class="home__contact__headline">But first skincare</h2>
 				<img
 				class="home__contact__wave"
+				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_wave.png' ); ?>"
 				alt="Wave"
 				>
@@ -359,16 +360,19 @@
 			<div class="home__contact__blog-row">
 				<img
 				class="home__contact__blog-card"
+				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image1.png' ); ?>"
 				alt="Bubble Blog"
 				>
 				<img
 				class="home__contact__blog-photo"
+				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image2.png' ); ?>"
 				alt=""
 				>
 				<img
 				class="home__contact__blog-sticker"
+				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image3.png' ); ?>"
 				alt=""
 				>
@@ -379,9 +383,9 @@
 			<!-- Right Column -->
 			<div class="home__contact__col home__contact__col--right">
 			<div class="home__contact__hearts">
-				<img src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
 			</div>
 
 			<p class="home__contact__description">
@@ -400,6 +404,7 @@
 
 			<img
 				class="home__contact__final-image"
+				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_final_image.png' ); ?>"
 				alt="BSC Skin Care First"
 			>
