@@ -948,7 +948,7 @@ jQuery(function ($) {
       }
 
       syncCartCount(response.cart_count);
-      $(document.body).trigger('added_to_cart', [response.fragments, response.cart_hash, $btn]);
+      $(document.body).trigger('added_to_cart', [response.fragments, response.cart_hash, $btn, response.bsc_meta_add_to_cart]);
     }).fail((err) => {
       if (cartErrorMessage(err).includes('stock suficiente')) {
         markSelectedVariantOutOfStock($btn);

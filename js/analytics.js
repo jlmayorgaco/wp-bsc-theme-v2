@@ -5,18 +5,28 @@
 
   var analyticsCookie = 'bsc_analytics_consent';
   var metaCookie = 'bsc_meta_consent';
+  var purchaseConsentCookie = 'bsc_meta_purchase_consent';
   var preferenceChange = 'bsc_cookie_preferences_changed';
+  var preferenceMaxAge = 180 * 24 * 60 * 60;
 
-  function consentState(name) {
+  function cookieValue(name) {
     var prefix = name + '=';
     var cookie = document.cookie.split(';').map(function (entry) { return entry.trim(); })
       .find(function (entry) { return entry.startsWith(prefix); });
-    var value = cookie ? cookie.slice(prefix.length) : '';
+    return cookie ? cookie.slice(prefix.length) : '';
+  }
+
+  function consentState(name) {
+    var value = cookieValue(name);
     return value === 'granted' || value === 'denied' ? value : 'unknown';
   }
 
   function hasAnalyticsConsent() {
     return !analyticsConfig.consent_required || consentState(analyticsCookie) === 'granted';
+  }
+
+  function hasMetaConsent() {
+    return consentState(metaCookie) === 'granted';
   }
 
   function startAnalytics() {
@@ -62,16 +72,56 @@
     document.cookie = name + '=' + value + '; Max-Age=' + maxAge + '; Path=/; SameSite=Lax' + secure + (domain ? '; Domain=' + domain : '');
   }
 
+  function clearCookie(name) {
+    writeCookie(name, '', 0);
+    writeCookie(name, '', 0, window.location.hostname);
+  }
+
+  function renewPurchaseConsent(newGrant) {
+    var receipt = cookieValue(purchaseConsentCookie);
+    if (newGrant || !receipt) {
+      if (!window.crypto?.getRandomValues) return;
+      receipt = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+        return byte.toString(16).padStart(2, '0');
+      }).join('');
+    }
+    writeCookie(purchaseConsentCookie, receipt, preferenceMaxAge);
+  }
+
+  function revokePurchaseConsent() {
+    var receipt = cookieValue(purchaseConsentCookie);
+    var ajaxUrl = window.bsc_ajax?.ajax_url;
+    if (!receipt || !ajaxUrl) return;
+    fetch(ajaxUrl, {
+      method: 'POST',
+      body: new URLSearchParams({action: 'bsc_meta_revoke_purchase_consent'}),
+      keepalive: true,
+    }).then(function (response) {
+      if (response.ok && !hasMetaConsent() && cookieValue(purchaseConsentCookie) === receipt) {
+        clearCookie(purchaseConsentCookie);
+      }
+    }).catch(function () { /* Retry when the shopper next opens the store. */ });
+  }
+
   function revokeMeta() {
     if (typeof window.fbq === 'function') window.fbq('consent', 'revoke');
-    ['_fbp', '_fbc', 'wc_facebook_signals_state'].forEach(function (name) {
-      writeCookie(name, '', 0);
-      writeCookie(name, '', 0, window.location.hostname);
-    });
+    ['_fbp', '_fbc', 'wc_facebook_signals_state'].forEach(clearCookie);
     try { window.sessionStorage.removeItem('wc_facebook_signals_seen_event_ids'); } catch (_error) { /* Storage may be blocked. */ }
+    revokePurchaseConsent();
+  }
+
+  function trackMetaPurchase() {
+    var purchase = document.getElementById('bsc-meta-purchase');
+    if (!purchase || !hasMetaConsent() || typeof window.fbq !== 'function') return;
+    var payload = JSON.parse(purchase.textContent);
+    var key = 'bsc_meta_purchase_' + payload.event_id;
+    try { if (window.sessionStorage.getItem(key)) return; } catch (_error) { /* Storage may be blocked. */ }
+    window.fbq('trackSingle', payload.pixel, 'Purchase', payload.data, {eventID: payload.event_id});
+    try { window.sessionStorage.setItem(key, '1'); } catch (_error) { /* Meta still deduplicates by event ID. */ }
   }
 
   function refreshMetaView(metaAllowed, privateView) {
+    if (!privateView) return false;
     var url = new URL(window.location.href);
     var isPrivate = url.searchParams.has(privateView);
 
@@ -83,6 +133,8 @@
       return false;
     }
 
+    // WooCommerce may have already applied a cart action from the original URL.
+    ['add-to-cart', 'remove_item', 'undo_item'].forEach(function (key) { url.searchParams.delete(key); });
     window.location.replace(url.href);
     return true;
   }
@@ -106,70 +158,66 @@
     var open = document.querySelector('[data-bsc-cookie-open]');
     var metaField = form.elements.namedItem(metaCookie);
     var privateView = panel.dataset.metaPrivateView;
+    var close = panel.querySelector('[data-bsc-cookie-close]');
+    var title = panel.querySelector('#bsc-cookie-title');
+
+    // Cached HTML may still include the introductory notice and separate details.
     var summary = panel.querySelector('[data-bsc-cookie-summary]');
     var details = panel.querySelector('[data-bsc-cookie-details]');
-    var configure = panel.querySelector('[data-bsc-cookie-configure]');
-    var close = panel.querySelector('[data-bsc-cookie-close]');
-    var pending = false;
+    if (summary && details) {
+      summary.hidden = true;
+      details.hidden = false;
+      panel.setAttribute('aria-labelledby', 'bsc-cookie-title');
+    }
 
-    function showPanel(view, moveFocus) {
-      var visible = view !== 'closed';
+    function showPanel(visible, moveFocus) {
       panel.hidden = !visible;
-      // A cached page may still have the previous single-panel markup.
-      if (summary && details) {
-        summary.hidden = view !== 'summary';
-        details.hidden = view !== 'details';
-        panel.setAttribute('aria-labelledby', view === 'summary' ? 'bsc-cookie-summary-title' : 'bsc-cookie-title');
-      }
       if (open) {
         open.setAttribute('aria-expanded', String(visible));
       }
-      if (!moveFocus) return;
-      var focus = view === 'details' ? panel.querySelector('#bsc-cookie-title') : view === 'summary' ? configure : open;
+      if (moveFocus === false) return;
+      var focus = visible ? title : open;
       if (focus) focus.focus({ preventScroll: true });
     }
 
-    function dismissDetails() {
+    function syncFields() {
       fields.forEach(function (field) { field.checked = consentState(field.name) === 'granted'; });
-      showPanel(pending && summary ? 'summary' : 'closed', true);
     }
 
     function syncPreferences() {
-      var metaAllowed = !!metaField && consentState(metaCookie) === 'granted';
-      if (metaField && !metaAllowed && analyticsConfig.meta_tracking) revokeMeta();
+      var metaAllowed = !!metaField && hasMetaConsent();
+      if (metaAllowed && !cookieValue(purchaseConsentCookie)) renewPurchaseConsent(false);
+      if (metaField && !metaAllowed && (analyticsConfig.meta_tracking || cookieValue(purchaseConsentCookie))) revokeMeta();
       if (metaField && refreshMetaView(metaAllowed, privateView)) return;
       updateTracking();
-
-      pending = false;
-      fields.forEach(function (field) {
-        var state = consentState(field.name);
-        field.checked = state === 'granted';
-        pending = pending || state === 'unknown';
-      });
-      showPanel(pending ? (summary ? 'summary' : 'details') : 'closed', false);
+      syncFields();
     }
 
     function savePreferences(reject) {
+      var hadMetaConsent = hasMetaConsent();
       fields.forEach(function (field) {
-        writeCookie(field.name, !reject && field.checked ? 'granted' : 'denied', 180 * 24 * 60 * 60);
+        writeCookie(field.name, !reject && field.checked ? 'granted' : 'denied', preferenceMaxAge);
       });
 
-      var metaAllowed = !!metaField && consentState(metaCookie) === 'granted';
+      var metaAllowed = !!metaField && hasMetaConsent();
       if (metaField && !metaAllowed) revokeMeta();
-      updateTracking();
-      pending = false;
-      showPanel('closed', true);
+      if (metaAllowed && !hadMetaConsent) clearCookie('wc_facebook_signals_state');
+      if (metaAllowed) renewPurchaseConsent(!hadMetaConsent);
+      showPanel(false);
 
       try { window.localStorage.setItem(preferenceChange, String(Date.now())); } catch (_error) { /* Cookies still apply. */ }
-      if (metaField) refreshMetaView(metaAllowed, privateView);
+      if (metaField && refreshMetaView(metaAllowed, privateView)) return;
+      updateTracking();
     }
 
     if (open) {
       open.hidden = false;
-      open.addEventListener('click', function () { showPanel('details', true); });
+      open.addEventListener('click', function () {
+        syncFields();
+        showPanel(true);
+      });
     }
-    if (configure) configure.addEventListener('click', function () { showPanel('details', true); });
-    if (close) close.addEventListener('click', dismissDetails);
+    if (close) close.addEventListener('click', function () { showPanel(false); });
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -179,7 +227,7 @@
       button.addEventListener('click', function () { savePreferences(true); });
     });
     panel.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && (details ? !details.hidden : !pending)) dismissDetails();
+      if (event.key === 'Escape') showPanel(false);
     });
     window.addEventListener('storage', function (event) {
       if (event.key === preferenceChange) syncPreferences();
@@ -188,16 +236,23 @@
       if (event.persisted) syncPreferences();
     });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && metaField && analyticsConfig.meta_tracking && consentState(metaCookie) !== 'granted') {
+      if (!document.hidden && metaField && analyticsConfig.meta_tracking && !hasMetaConsent()) {
         syncPreferences();
       }
     });
     syncPreferences();
+    if (window.matchMedia('(min-width: 768px)').matches && fields.some(function (field) { return consentState(field.name) === 'unknown'; })) {
+      showPanel(true, false);
+    }
   }
 
   if (window.jQuery) {
     window.jQuery(function ($) {
-      $(document.body).on('added_to_cart', function (_event, _fragments, _hash, $button) {
+      $(document.body).on('added_to_cart', function (_event, _fragments, _hash, $button, metaFragment) {
+        if (metaFragment && analyticsConfig.meta_tracking && hasMetaConsent()) {
+          // Only regular cart fragments go through WooCommerce's fragment cache.
+          $('div.wc-facebook-pixel-event-placeholder').first().replaceWith(metaFragment);
+        }
         if (!$button || !$button.length) return;
 
         var quantity = parseInt($button.data('quantity'), 10);
@@ -220,5 +275,6 @@
   }
 
   initPreferences();
+  trackMetaPurchase();
   window.bscPushEcommerceEvent = pushEcommerceEvent;
 }());
