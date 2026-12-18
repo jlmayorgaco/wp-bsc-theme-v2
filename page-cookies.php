@@ -28,6 +28,7 @@ bsc_render_static_page_template(
 			<div class="bsc__info-block">
 				<h2>Control de preferencias</h2>
 				<p>Abre «Preferencias de cookies» en el pie de página para cambiar o retirar tu permiso en cualquier momento.</p>
+				<p>Si permites la publicidad de Meta al pagar, guardamos esa elección con tu pedido para respetarla cuando Wompi confirme la compra, incluso si ya cerraste la tienda.</p>
 			</div>
 			<?php
 		},
