@@ -8,6 +8,7 @@ define( 'ABSPATH', __DIR__ );
 
 function add_action( $hook, $callback, $priority = 10, $argc = 1 ): void { $GLOBALS['hooks'][ $hook ] = array( $callback, $priority, $argc ); }
 function add_filter( ...$args ): void {}
+function do_action( ...$args ): void {}
 function sanitize_key( $value ): string { return preg_replace( '/[^a-z0-9_-]/', '', strtolower( $value ) ); }
 function sanitize_text_field( $value ): string { return trim( strip_tags( (string) $value ) ); }
 function sanitize_email( $value ): string { return (string) $value; }

@@ -195,30 +195,50 @@ function bsc_ajax_add_to_cart_handler() {
 		);
 	}
 
-	$added = WC()->cart->add_to_cart( $product_id, $quantity, 0, array(), $cart_item_data );
+	$meta_allowed        = function_exists( 'facebook_for_woocommerce' ) && bsc_meta_tracking_allowed();
+	$meta_event_key      = 'facebook_for_woocommerce_add_to_cart_event_id';
+	$previous_meta_event = $meta_allowed ? WC()->session?->get( $meta_event_key ) : null;
+
+	// This endpoint stays on the current page, so Meta must return the browser event in the AJAX response.
+	$stay_on_page = static fn(): string => 'no';
+	if ( $meta_allowed ) {
+		add_filter( 'pre_option_woocommerce_cart_redirect_after_add', $stay_on_page, PHP_INT_MAX );
+	}
+	try {
+		$added = WC()->cart->add_to_cart( $product_id, $quantity, 0, array(), $cart_item_data );
+		if ( $added ) {
+			do_action( 'woocommerce_ajax_added_to_cart', $product_id );
+		}
+	} finally {
+		if ( $meta_allowed ) {
+			remove_filter( 'pre_option_woocommerce_cart_redirect_after_add', $stay_on_page, PHP_INT_MAX );
+		}
+	}
 
 	if ($added) {
 		$cart_item = WC()->cart->get_cart_item( $added );
 
-		// WC_Cart has already fired woocommerce_add_to_cart for server tracking.
-		// The AJAX hook lets integrations attach their browser fragment to the same add.
-		do_action( 'woocommerce_ajax_added_to_cart', $product_id );
-
 		ob_start();
 		woocommerce_mini_cart();
 		$mini_cart = ob_get_clean();
+		$fragments = apply_filters(
+			'woocommerce_add_to_cart_fragments',
+			array( 'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $mini_cart . '</div>' )
+		);
+
+		// Keep the one-time event out of WooCommerce's saved cart fragments.
+		$meta_selector = 'div.wc-facebook-pixel-event-placeholder';
+		$meta_event    = $meta_allowed ? WC()->session?->get( $meta_event_key ) : null;
+		$meta_fragment = $meta_event && $meta_event !== $previous_meta_event ? ( $fragments[ $meta_selector ] ?? '' ) : '';
+		unset( $fragments[ $meta_selector ] );
 
 		wp_send_json(
 			array(
-				'fragments'     => apply_filters(
-					'woocommerce_add_to_cart_fragments',
-					array(
-						'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $mini_cart . '</div>',
-					)
-				),
-				'cart_hash'     => WC()->cart->get_cart_hash(),
-				'cart_count'    => (int) WC()->cart->get_cart_contents_count(),
-				'bsc_cart_item' => array(
+				'fragments'            => $fragments,
+				'bsc_meta_add_to_cart' => $meta_fragment,
+				'cart_hash'            => WC()->cart->get_cart_hash(),
+				'cart_count'           => (int) WC()->cart->get_cart_contents_count(),
+				'bsc_cart_item'        => array(
 					'key'         => $added,
 					'quantity'    => max( 1, (int) ( $cart_item['quantity'] ?? $quantity ) ),
 					'product_id'  => (int) ( $cart_item['product_id'] ?? $product_id ),
