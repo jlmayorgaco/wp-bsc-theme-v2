@@ -35,6 +35,9 @@ const sources = Object.freeze({
   'messages/es_CO/delivery.md': ['order'],
   'messages/es_CO/care.md': ['product'],
   'messages/es_CO/workshop.md': ['date'],
+  'messages/es_CO/media-image.md': [],
+  'messages/es_CO/media-voice.md': [],
+  'messages/es_CO/rating.md': [],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 

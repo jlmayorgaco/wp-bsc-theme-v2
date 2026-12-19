@@ -92,10 +92,13 @@ final readonly class DeliverMessage {
 					&& null !== $m->actor_id && $t->owned_by( $m->actor_id ) && null === $c->courtesy_event;
 				$bot      = 'bot' === $m->author && ConversationState::Bot === $t->state && null === $t->reason && null === $c->courtesy_event && $m->sequence_no === $t->sequence_no;
 				$courtesy = 'text' === $m->kind && 'bot' === $m->author && ConversationState::Waiting === $t->state && null !== $c->courtesy_event && '' !== $c->courtesy_event;
-				if ( ! ( $human || $bot || $courtesy ) || ! ( $this->allows )( $c ) ) {
+				// Solicitud de calificación: texto del bot tras resolver, con la generación y la secuencia del cierre.
+				$rating = 'rating' === $c->purpose && 'text' === $m->kind && 'bot' === $m->author && ConversationState::Resolved === $t->state
+					&& null === $t->reason && null === $c->courtesy_event && $m->sequence_no === $t->sequence_no;
+				if ( ! ( $human || $bot || $courtesy || $rating ) || ! ( $this->allows )( $c ) ) {
 					return false;
 				}
-				$decision = $this->policy->decide( $i->channel, $i->account, $i->subject, $c->purpose, $c->template, $c->grant, $c->events );
+				$decision = $this->policy->decide( $i->channel, $i->account, $i->subject, $rating ? 'service' : $c->purpose, $c->template, $c->grant, $c->events );
 				if ( ! $decision['allowed'] || ( 'template' === $m->kind ) !== ( null !== $c->template ) || ( null !== $c->template && $c->template !== $m->body ) ) {
 					return false;
 				}

@@ -31,7 +31,9 @@ if [ -d "$EXT_DIR" ] && ! "$PHP_BIN" -n -m | tr -d '\r' | grep -qix sodium; then
 		for ext in sodium mysqli mbstring openssl curl; do
 			[ -f "$EXT_DIR/php_$ext.dll" ] && echo "extension=$ext"
 		done
-	} > "$LOCAL_DIR/php/php.ini"
+	} > "$LOCAL_DIR/php/php.ini.$$"
+	# Reemplazo atómico: varias ejecuciones en paralelo comparten este archivo.
+	mv -f "$LOCAL_DIR/php/php.ini.$$" "$LOCAL_DIR/php/php.ini"
 	export PHPRC="$(cygpath -w "$LOCAL_DIR/php" 2>/dev/null || echo "$LOCAL_DIR/php")"
 fi
 

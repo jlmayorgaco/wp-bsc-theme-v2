@@ -67,20 +67,46 @@ final class ReplyQueue {
 	}
 
 	/**
+	 * Registra la solicitud de calificación de un hilo resuelto.
+	 *
+	 * La clave de deduplicación depende solo del hilo: el índice único de la cola impide una segunda
+	 * solicitud aunque dos conexiones compitan. Una repetición falla con reply_enqueue_failed.
+	 *
+	 * @param Conversation $thread Hilo resuelto tras guardar el texto del bot.
+	 * @throws RuntimeException Si el hilo no está resuelto o ya tiene solicitud.
+	 */
+	public function enqueue_rating( Conversation $thread ): void {
+		$this->queue( $thread, 'bot', null, true );
+	}
+
+	/**
+	 * Indica si el hilo ya tiene su solicitud de calificación.
+	 *
+	 * @param Conversation $thread Hilo consultado.
+	 * @return bool Si existe el trabajo único de calificación.
+	 */
+	public function has_rating( Conversation $thread ): bool {
+		$key = hash( 'sha256', 'rating:' . $thread->id );
+		return null !== $this->db->get_var( $this->db->prepare( "SELECT id FROM `{$this->db->prefix}bsc_chat_jobs` WHERE dedupe_key=UNHEX(%s) LIMIT 1", $key ) );
+	}
+
+	/**
 	 * Registra únicamente el último texto del autor esperado bajo la transacción activa.
 	 *
 	 * @param Conversation $thread Hilo actualizado.
 	 * @param string       $author Autor interno esperado.
 	 * @param string|null  $event_id Evento entrante al que se liga una cortesía; nulo para una respuesta normal.
+	 * @param bool         $rating Si es la solicitud de calificación de un hilo resuelto.
 	 * @throws RuntimeException Si no hay una respuesta pendiente de esa revisión.
 	 */
-	private function queue( Conversation $thread, string $author, ?string $event_id = null ): void {
+	private function queue( Conversation $thread, string $author, ?string $event_id = null, bool $rating = false ): void {
 		$prefix     = $this->db->prefix . 'bsc_chat_';
 		$connection = $this->work->connection_id();
 		$hex        = bin2hex( random_bytes( 16 ) );
 		$id         = substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
 		$courtesy   = null !== $event_id;
-		$key        = hash( 'sha256', ( $courtesy ? 'courtesy:' : 'reply:' ) . $thread->id . ':' . $thread->sequence_no );
+		$key        = $rating ? hash( 'sha256', 'rating:' . $thread->id ) : hash( 'sha256', ( $courtesy ? 'courtesy:' : 'reply:' ) . $thread->id . ':' . $thread->sequence_no );
+		$state_sql  = $rating ? " AND t.state='resolved'" : '';
 		if ( $courtesy ) {
 			// El evento debe existir, estar procesado y pertenecer al mismo hilo; el mensaje se liga una sola vez.
 			$link = $this->db->prepare(
@@ -102,14 +128,14 @@ final class ReplyQueue {
 				throw new RuntimeException( 'reply_enqueue_failed' );
 			}
 		}
-		$purpose = $courtesy ? ',purpose' : '';
-		$value   = $courtesy ? ",'courtesy'" : '';
+		$purpose = $courtesy || $rating ? ',purpose' : '';
+		$value   = $courtesy ? ",'courtesy'" : ( $rating ? ",'rating'" : '' );
 		$sql     = $this->db->prepare(
 			"INSERT INTO `{$prefix}jobs` (id,dedupe_key,thread_id,kind{$purpose},ref_id,generation,state,due_at,created_at)
 			SELECT %s,UNHEX(%s),t.id,'message.send'{$value},m.id,t.generation,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
 			FROM `{$prefix}messages` m JOIN `{$prefix}threads` t ON t.id=m.thread_id
 			WHERE t.id=%s AND t.team_id=%d AND t.version=%d AND t.generation=%d AND m.sequence_no=%d
-			AND m.author=%s AND m.kind='text' AND m.delivery='pending' AND CONNECTION_ID()={$connection}",
+			AND m.author=%s AND m.kind='text' AND m.delivery='pending'{$state_sql} AND CONNECTION_ID()={$connection}",
 			$id,
 			$key,
 			$thread->id,

@@ -136,7 +136,9 @@ final class MessageDeliveryStore implements StorePort {
 					throw new RuntimeException( 'thread_read_failed' );
 				}
 				$message  = new Message( (int) $msg['sequence_no'], $msg['author'], $msg['kind'], $this->crypto->decrypt( $msg['body_cipher'], 'message:' . $thread['id'] . ':' . $msg['id'] ), Delivery::from( $msg['delivery'] ), isset( $msg['actor_id'] ) ? (int) $msg['actor_id'] : null );
-				$facts    = ( $this->facts )( $id, $current, $message, (string) ( $job['purpose'] ?? 'service' ) );
+				// La calificación se trata como servicio dentro de la ventana: los hechos y el permiso son los de servicio.
+				$rating   = 'rating' === ( $job['purpose'] ?? null );
+				$facts    = ( $this->facts )( $id, $current, $message, $rating ? 'service' : (string) ( $job['purpose'] ?? 'service' ) );
 				$courtesy = null;
 				if ( 'courtesy' === $job['purpose'] ) {
 					// Lista cerrada: el texto y los mensajes multimedia que pasan a una persona.
@@ -164,6 +166,20 @@ final class MessageDeliveryStore implements StorePort {
 						$courtesy = $event['id'];
 					}
 				}
+				$rating_once = true;
+				if ( $rating ) {
+					// El bloqueo del hilo serializa; el índice único de la cola ya impide un segundo trabajo.
+					$other       = $this->one(
+						$this->db->prepare(
+							"SELECT m.id FROM {$j} j JOIN {$m} m ON m.id=j.ref_id AND m.thread_id=j.thread_id
+						WHERE j.thread_id=%s AND j.purpose='rating' AND j.id<>%s
+						AND m.delivery IN ('in_flight','accepted','delivered','read','uncertain') LIMIT 1 FOR UPDATE",
+							$thread['id'],
+							$job_id
+						)
+					);
+					$rating_once = null === $other;
+				}
 				$context = new MessageDeliveryContext(
 					$current,
 					$id,
@@ -171,7 +187,7 @@ final class MessageDeliveryStore implements StorePort {
 					(int) $job['generation'],
 					$message->actor_id,
 					$facts['paused'],
-					'courtesy' === $job['purpose'] ? ( null !== $courtesy ? 'service' : 'invalid' ) : (string) ( $job['purpose'] ?? 'service' ),
+					'courtesy' === $job['purpose'] ? ( null !== $courtesy ? 'service' : 'invalid' ) : ( $rating ? ( $rating_once ? 'rating' : 'invalid' ) : (string) ( $job['purpose'] ?? 'service' ) ),
 					$facts['grant'],
 					$facts['events'],
 					$courtesy,
