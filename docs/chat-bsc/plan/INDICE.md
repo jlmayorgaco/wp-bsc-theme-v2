@@ -211,6 +211,7 @@ Tickets agregados por el [roadmap](ROADMAP.md). El hito indica el orden de entre
 | [WEB02](tickets/WEB02.md) | Widget de chat en la tienda | H2 | P1 | 7 | WEB01, UI02 |
 | [WEB03](tickets/WEB03.md) | Contexto de página, carrito y sesión | H2 | P2 | 8 | WEB02, SALE01, CAT02 |
 | [WEB04](tickets/WEB04.md) | Fuera de horario y continuidad a WhatsApp | H2 | P1 | 8 | WEB02, OUT01 |
+| [WEB05](tickets/WEB05.md) | Conectar el canal web al núcleo | H2 | P1 | 13 | WEB01, WEB02, OPS07 |
 | [IA12](tickets/IA12.md) | Memoria del hilo y estado de la venta | H3 | P1 | 9 | IA08, IA03, DB04 |
 | [IA13](tickets/IA13.md) | Base de conocimiento con fuente | H3 | P1 | 6 | IA06, HTTP01, DB02, F09 |
 | [IA14](tickets/IA14.md) | Respuesta redactada con herramientas de lectura | H3 | P1 | 10 | IA12, IA13, CAT03, CAT04, IA05 |

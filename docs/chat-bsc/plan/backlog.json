@@ -4169,5 +4169,33 @@
    "tests/e2e/smoke/bsc-chat-adm18.spec.js",
    "docs/chat-bsc/contratos/ADM18.yaml"
   ]
+ },
+ {
+  "id": "WEB05",
+  "title": "Conectar el canal web al núcleo",
+  "phase": "P1",
+  "group": "Integración",
+  "wave": 13,
+  "depends": [
+   "WEB01",
+   "WEB02",
+   "OPS07"
+  ],
+  "files": [
+   "plugins/bsc-chat/src/Module.php",
+   "plugins/bsc-chat/src/Application/Data/InboundEvent.php",
+   "plugins/bsc-chat/src/Domain/Inbox/Identity.php",
+   "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+   "plugins/bsc-chat/src/Application/Inbox/WindowStatus.php",
+   "plugins/bsc-chat/src/Application/Data/CommandInput.php",
+   "plugins/bsc-chat/src/Admin/TeamPolicy.php",
+   "plugins/bsc-chat/src/Http/Routes.php",
+   "plugins/bsc-chat/tests/integration/WEB05.php"
+  ],
+  "suite": "integration",
+  "operations": [],
+  "external": false,
+  "review": "revisión especializada",
+  "hito": "H2"
  }
 ]
