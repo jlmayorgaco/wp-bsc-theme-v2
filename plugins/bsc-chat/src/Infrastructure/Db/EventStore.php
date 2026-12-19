@@ -173,9 +173,23 @@ final class EventStore implements EventStorePort {
 		foreach ( $batch as $item ) {
 			$event = $item->event;
 			$this->work->lock( self::frame( 'inbound', $event->channel, $event->account, $event->sender ) );
-			$key      = $this->channel_key( $item );
-			$row      = $this->db->get_row( $this->db->prepare( "SELECT state,HEX(body_digest) AS digest FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) FOR UPDATE", $key ), ARRAY_A );
-			$expected = $this->encryption->fingerprint( self::frame( EventCodec::encode( $item ), 'meta_ingest_' . $event->channel ), 'event_body' );
+			$key = $this->channel_key( $item );
+			$row = $this->db->get_row( $this->db->prepare( "SELECT state,HEX(body_digest) AS digest FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) FOR UPDATE", $key ), ARRAY_A );
+			if ( 'web' === $event->channel ) {
+				// El canal web guarda un formato propio (`web_ingest`), no el de Meta.
+				$web_payload = wp_json_encode(
+					array(
+						'v'    => 1,
+						'sid'  => $event->sender,
+						'key'  => $event->message_id,
+						'text' => (string) $item->text,
+					),
+					JSON_UNESCAPED_UNICODE
+				);
+				$expected    = $this->encryption->fingerprint( self::frame( is_string( $web_payload ) ? $web_payload : '', 'web_ingest' ), 'event_body' );
+			} else {
+				$expected = $this->encryption->fingerprint( self::frame( EventCodec::encode( $item ), 'meta_ingest_' . $event->channel ), 'event_body' );
+			}
 			if ( ! is_array( $row ) || ! hash_equals( bin2hex( $expected ), strtolower( $row['digest'] ) ) ) {
 				throw new RuntimeException( 'event_not_authenticated' );
 			}

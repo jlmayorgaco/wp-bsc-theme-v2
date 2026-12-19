@@ -58,7 +58,7 @@ final class InboxQueries {
 	public function list( Actor $actor, int $limit = 25, ?string $cursor = null, ?string $channel = null, ?string $state = null, ?string $query = null, bool $mine = false ): array {
 		$this->authorize( $actor, 'bsc_chat_read' );
 		$this->limit( $limit );
-		if ( ( null !== $channel && ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) )
+		if ( ( null !== $channel && ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) )
 			|| ( null !== $state && null === ConversationState::tryFrom( $state ) )
 			|| ( null !== $query && ( '' === trim( $query ) || mb_strlen( $query ) > 128 ) ) ) {
 			throw new InvalidArgumentException( 'invalid_filter' );

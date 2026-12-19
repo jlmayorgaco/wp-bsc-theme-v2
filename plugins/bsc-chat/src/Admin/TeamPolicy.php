@@ -95,7 +95,7 @@ final class TeamPolicy {
 	 * @param int|null $assignee Responsable vigente, si existe.
 	 */
 	public function allows( int $user, string $capability, int $account, int $team, string $channel, ?int $assignee ): bool {
-		if ( $user < 1 || $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ||
+		if ( $user < 1 || $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ||
 			( null !== $assignee && $assignee < 1 ) || ! Capabilities::known( $capability ) ||
 			! $this->access->session_active( $user ) ||
 			! $this->access->member( $user, $account, $team, $channel ) ||

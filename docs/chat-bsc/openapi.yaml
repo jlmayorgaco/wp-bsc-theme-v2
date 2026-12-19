@@ -42,6 +42,7 @@ paths:
             enum:
               - whatsapp
               - instagram
+              - web
         - in: query
           name: state
           required: false
@@ -1819,6 +1820,7 @@ components:
           enum:
             - whatsapp
             - instagram
+            - web
         state:
           type: string
           enum:
@@ -2287,6 +2289,7 @@ components:
             enum:
               - whatsapp
               - instagram
+              - web
           uniqueItems: true
         created_at:
           type: string
@@ -2576,6 +2579,7 @@ components:
             enum:
               - whatsapp
               - instagram
+              - web
           uniqueItems: true
       required:
         - version
@@ -2802,6 +2806,7 @@ components:
           enum:
             - whatsapp
             - instagram
+            - web
       required:
         - text
         - channel

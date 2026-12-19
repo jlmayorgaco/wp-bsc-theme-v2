@@ -16,7 +16,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 
-/** Calcula cuánto falta para el cierre y qué se podrá enviar después. */
+/**
+ * Calcula cuánto falta para el cierre y qué se podrá enviar después.
+ *
+ * El canal web no tiene ventana de 24 horas ni plantillas: eso es de Meta. Mientras la visitante conserve su sesión
+ * se le puede escribir con texto libre, y el servidor lo hace cumplir al publicar la respuesta (`WebChannel::send`
+ * falla si la sesión caducó o se revocó). Por eso aquí el estado es `none` (sin ventana) y `can_send` es `text`.
+ */
 final class WindowStatus {
 	private const CLOSING_SECONDS = 7200;
 	private const FORMAT          = 'Y-m-d\TH:i:s\Z';

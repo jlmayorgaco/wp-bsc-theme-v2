@@ -41,7 +41,7 @@ final readonly class InboundEvent {
 		public string $message_id,
 		DateTimeImmutable $occurred_at
 	) {
-		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
+		if ( ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 			throw new InvalidArgumentException( 'invalid_channel' );
 		}
 		foreach ( array( $account, $sender ) as $id ) {

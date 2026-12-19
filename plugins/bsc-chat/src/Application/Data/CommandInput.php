@@ -87,7 +87,8 @@ final class CommandInput {
 					}
 					break;
 				case 'channel':
-					if ( ! in_array( $value, array( 'whatsapp', 'instagram' ), true ) ) {
+					// La pausa es de Meta: el canal web no se pausa desde ahí. La prueba del asistente sí lo admite.
+					if ( ! in_array( $value, 'Pause' === $schema ? array( 'whatsapp', 'instagram' ) : array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 						return false;
 					}
 					break;
@@ -128,7 +129,7 @@ final class CommandInput {
 					break;
 				case 'topics':
 				case 'channels':
-					$allowed = 'topics' === $field ? array( 'catalog', 'bundles', 'policies', 'promotions' ) : array( 'whatsapp', 'instagram' );
+					$allowed = 'topics' === $field ? array( 'catalog', 'bundles', 'policies', 'promotions' ) : array( 'whatsapp', 'instagram', 'web' );
 					if ( ! is_array( $value ) || ! array_is_list( $value ) || count( $value ) > count( $allowed ) ) {
 						return false;
 					}

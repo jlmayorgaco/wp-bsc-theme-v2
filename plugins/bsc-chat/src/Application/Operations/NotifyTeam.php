@@ -31,6 +31,7 @@ final readonly class NotifyTeam {
 	private const CHANNELS = array(
 		'whatsapp'  => 'WhatsApp',
 		'instagram' => 'Instagram',
+		'web'       => 'Chat web',
 	);
 
 	/**

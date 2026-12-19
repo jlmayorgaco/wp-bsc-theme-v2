@@ -57,7 +57,7 @@ final readonly class InboxReader {
 		$parts        = array();
 		foreach ( $accounts as $account ) {
 			$channel = $account['channel'];
-			if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || '' === $account['account'] ) {
+			if ( ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) || '' === $account['account'] ) {
 				throw new InvalidArgumentException( 'invalid_inbox_scope' );
 			}
 			$key     = bin2hex( $crypto->fingerprint( $account['account'], 'account:' . $channel ) );

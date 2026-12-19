@@ -66,6 +66,7 @@ use BSC\Chat\Http\OpsController;
 use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\Routes;
 use BSC\Chat\Http\TeamController;
+use BSC\Chat\Http\WebChatController;
 use BSC\Chat\Infrastructure\AI\ContextBuilder;
 use BSC\Chat\Infrastructure\AI\LocalRules;
 use BSC\Chat\Infrastructure\AI\MarkdownReplies;
@@ -96,9 +97,14 @@ use BSC\Chat\Infrastructure\Queue\Worker;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\BscCatalog;
+use BSC\Chat\Infrastructure\Web\VisitorSession;
+use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Ports\ChannelAdapter;
+use BSC\Chat\Ports\ChannelPolicy as ChannelPolicyPort;
 use BSC\Chat\Ports\Clock;
+use BSC\Chat\Ports\EventStore as EventStorePort;
 use BSC\Chat\Ports\ReplyComposer;
+use BSC\Chat\Storefront\Widget;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -127,7 +133,9 @@ final class Module {
 	/** Grupo de Action Scheduler y ganchos propios. */
 	private const GROUP = 'bsc-chat';
 	/** Tipos de trabajo que este módulo despacha. Los demás (p. ej. seguimiento) los atenderá su propio consumidor. */
-	private const JOB_KINDS = array( 'meta_ingest_whatsapp', 'meta_ingest_instagram', 'assistant.turn', 'message.send' );
+	private const JOB_KINDS = array( 'meta_ingest_whatsapp', 'meta_ingest_instagram', 'web_ingest', 'assistant.turn', 'message.send' );
+	/** Cuenta interna del canal web: no es de un proveedor, así que no sale de la configuración ni del entorno. */
+	private const WEB_ACCOUNT = 'bsc-web';
 	/** Canales del equipo: los que el Centro de control resume y la pausa detiene. */
 	private const CHANNELS = array( 'whatsapp', 'instagram' );
 	/** Zona donde opera la tienda: define el día del resumen diario y del gasto de IA. */
@@ -159,6 +167,13 @@ final class Module {
 	 * @var bool
 	 */
 	private static bool $retire_hooked = false;
+
+	/**
+	 * Whether the storefront widget hooks are already registered.
+	 *
+	 * @var bool
+	 */
+	private static bool $widget_hooked = false;
 
 	/**
 	 * Mode selected once the theme dependencies are available.
@@ -278,6 +293,12 @@ final class Module {
 					add_action( 'action_scheduler_init', array( self::class, 'retire' ), 20, 0 );
 				}
 				return;
+			}
+			// El widget de la tienda solo se engancha con el canal web encendido por configuración. Con la bandera apagada no
+			// existe ni un gancho. Aun enganchado, solo emite algo si `web_on()` lo confirma en cada petición.
+			if ( ! self::$widget_hooked && function_exists( 'add_action' ) && self::web_flag() ) {
+				( new Widget( static fn(): bool => self::web_on() ) )->register();
+				self::$widget_hooked = true;
 			}
 			if ( self::$hooked || ! function_exists( 'add_action' ) ) {
 				return;
@@ -463,13 +484,17 @@ final class Module {
 	/**
 	 * Resuelve manejadores y guardias declarados por descriptor.
 	 *
-	 * Ningún descriptor declara hoy un manejador: los de OPS07 se conectan con bind(). Cada ticket que lo declare
-	 * debe añadir aquí su fábrica; una clase sin fábrica se rechaza y consta en Routes::rejected().
+	 * Los descriptores de OPS07 se conectan con bind(). El de WEB01 (`routes/web.php`) declara `WebChatController` y solo
+	 * se resuelve con el canal web encendido y conectado de verdad (`web_on()`): apagado, la clase se rechaza, consta en
+	 * Routes::rejected() y no se registra ninguna ruta pública. Cada ticket que declare un manejador añade aquí su fábrica.
 	 *
 	 * @param string $class Clase bajo BSC\Chat\Http.
-	 * @throws RuntimeException Siempre, hasta que exista una fábrica registrada.
+	 * @throws RuntimeException Si la clase no tiene fábrica o el canal web está apagado.
 	 */
 	public static function resolve( string $class ): object {
+		if ( WebChatController::class === $class && self::web_on() ) {
+			return self::web_controller();
+		}
 		throw new RuntimeException( 'handler_not_wired:' . substr( hash( 'sha256', $class ), 0, 8 ) );
 	}
 
@@ -629,6 +654,16 @@ final class Module {
 			self::$dirty = true;
 			return 'done';
 		}
+		if ( 'web_ingest' === $row['kind'] ) {
+			// Canal apagado o sin conectar: no se consume ni se escribe nada. El trabajo se reintenta con espera y, si el canal
+			// sigue apagado, termina en `failed` a la vista de la cola; el hecho queda pendiente y se puede reprocesar al encender.
+			if ( ! self::web_on() ) {
+				return 'retry';
+			}
+			self::ingest_web( $row['ref_id'] );
+			self::$dirty = true;
+			return 'done';
+		}
 		if ( 'assistant.turn' === $row['kind'] ) {
 			if ( null === $row['thread_id'] || null === $row['generation'] || null === $row['version'] ) {
 				return 'done';
@@ -679,13 +714,13 @@ final class Module {
 	private static function turn_text( string $event_id, string $thread_id ): ?string {
 		$db  = self::db();
 		$row = $db->get_row(
-			$db->prepare( "SELECT HEX(dedupe_key) AS k,payload_cipher FROM `{$db->prefix}bsc_chat_events` WHERE id=%s AND thread_id=%s AND state='processed'", $event_id, $thread_id ),
+			$db->prepare( "SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE id=%s AND thread_id=%s AND state='processed'", $event_id, $thread_id ),
 			ARRAY_A
 		);
 		if ( ! is_array( $row ) || ! isset( $row['payload_cipher'] ) ) {
 			return null;
 		}
-		return EventCodec::decode( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ) )->text;
+		return self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] )->text;
 	}
 
 	/**
@@ -885,44 +920,48 @@ final class Module {
 		return $retention instanceof Retention ? $retention : throw new RuntimeException( 'retention_unavailable' );
 	}
 
-	/** Procesa los hechos de entrada de un remitente. */
+	/** Procesa los hechos de entrada de un remitente (Meta o web: `EventStore::claim` reconoce ambos formatos). */
 	private static function process_event(): ProcessEvent {
-		$process = self::once(
-			'process_event',
-			static function (): ProcessEvent {
-				$events   = self::events();
-				$transfer = self::transfer();
-				return new ProcessEvent(
-					self::chat(),
-					self::work(),
-					static function ( string $channel, string $account ): int {
-						if ( ( self::accounts()[ $channel ] ?? null ) !== $account ) {
-							throw new InvalidArgumentException( 'unknown_account' );
-						}
-						return self::TEAM;
-					},
-					$events->claim( ... ),
-					static function ( Conversation $thread, ChannelEvent $item ) use ( $events ): bool {
-						$fresh = $events->fresh( $thread, $item );
-						if ( $fresh ) {
-							self::wake_on_message( $thread );
-						}
-						return $fresh;
-					},
-					static function ( Conversation $thread, Identity $identity ): void {
-						self::withdraw( $thread, $identity->account, $identity->channel );
-					},
-					// Los acuses quedan en el registro de eventos para la conciliación. Aún no actualizan el mensaje.
-					static function ( ChannelEvent $item ): void {},
-					static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer ): void {
-						$transfer->request_from_turn( $thread, 'needs_review' );
-					},
-					$events->turn( ... ),
-					static fn( string $channel, string $account ): bool => ( self::accounts()[ $channel ] ?? null ) === $account
-				);
-			}
-		);
+		$process = self::once( 'process_event', static fn(): ProcessEvent => self::build_process_event( self::events()->claim( ... ) ) );
 		return $process instanceof ProcessEvent ? $process : throw new RuntimeException( 'process_event_unavailable' );
+	}
+
+	/**
+	 * Construye el procesador de hechos de entrada. Solo cambia cómo se reclama el hecho en el registro de eventos.
+	 *
+	 * @param Closure $claim Reclamación: recibe el lote y devuelve los hechos nuevos.
+	 */
+	private static function build_process_event( Closure $claim ): ProcessEvent {
+		$events   = self::events();
+		$transfer = self::transfer();
+		return new ProcessEvent(
+			self::chat(),
+			self::work(),
+			static function ( string $channel, string $account ): int {
+				if ( self::channel_account( $channel ) !== $account ) {
+					throw new InvalidArgumentException( 'unknown_account' );
+				}
+				return self::TEAM;
+			},
+			$claim,
+			static function ( Conversation $thread, ChannelEvent $item ) use ( $events ): bool {
+				$fresh = $events->fresh( $thread, $item );
+				if ( $fresh ) {
+					self::wake_on_message( $thread );
+				}
+				return $fresh;
+			},
+			static function ( Conversation $thread, Identity $identity ): void {
+				self::withdraw( $thread, $identity->account, $identity->channel );
+			},
+			// Los acuses quedan en el registro de eventos para la conciliación. Aún no actualizan el mensaje.
+			static function ( ChannelEvent $item ): void {},
+			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer ): void {
+				$transfer->request_from_turn( $thread, 'needs_review' );
+			},
+			$events->turn( ... ),
+			static fn( string $channel, string $account ): bool => self::channel_account( $channel ) === $account
+		);
 	}
 
 	/** Transiciones de traspaso sin permisos de sesión: solo las usa el flujo interno. */
@@ -1023,14 +1062,16 @@ final class Module {
 					self::audit(),
 					static function ( Identity $identity, Conversation $thread, $message, string $purpose ) use ( $ops ): array {
 						return array(
-							'paused' => $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],
+							// La pausa del Centro de control es de WhatsApp e Instagram: el canal web no tiene estado de operación propio.
+							'paused' => 'web' === $identity->channel ? false : $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],
 							'grant'  => array(
 								'channel' => $identity->channel,
 								'account' => $identity->account,
 								'sender'  => $identity->subject,
 								'purpose' => $purpose,
 								// Solo el servicio dentro de la ventana está conectado. Pedidos y campañas exigen su consentimiento.
-								'granted' => 'service' === $purpose,
+								// En la web la «ventana» es la sesión de la visitante: sin ella la respuesta no tendría quién la lea.
+								'granted' => 'service' === $purpose && ( 'web' !== $identity->channel || self::web_session_alive( $identity->subject ) ),
 							),
 							'events' => self::window_events( $thread->id ),
 						);
@@ -1038,7 +1079,7 @@ final class Module {
 				);
 				return new DeliverMessage(
 					$store,
-					new ChannelPolicy( self::clock(), $policies ),
+					self::delivery_policy( new ChannelPolicy( self::clock(), $policies ) ),
 					self::clock(),
 					static function ( MessageDeliveryContext $context ): bool {
 						$author = $context->message->author;
@@ -1064,6 +1105,10 @@ final class Module {
 	 * @param string $account Cuenta del proveedor.
 	 */
 	private static function adapter( string $channel, string $account ): ?ChannelAdapter {
+		if ( 'web' === $channel ) {
+			// El canal web no sale a ninguna red: publica en su propia bandeja de salida. Funciona igual en simulación y supervisado.
+			return self::WEB_ACCOUNT === $account && self::web_on() ? self::web_channel() : null;
+		}
 		if ( 'simulation' !== self::$mode || ( self::accounts()[ $channel ] ?? null ) !== $account ) {
 			return null;
 		}
@@ -1105,14 +1150,14 @@ final class Module {
 		$db   = self::db();
 		$rows = $db->get_results(
 			$db->prepare(
-				"SELECT HEX(dedupe_key) AS k,payload_cipher FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind='message.text' AND state='processed' ORDER BY occurred_at DESC LIMIT 5",
+				"SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind='message.text' AND state='processed' ORDER BY occurred_at DESC LIMIT 5",
 				$thread_id
 			),
 			ARRAY_A
 		);
 		$result = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$item     = EventCodec::decode( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ) );
+			$item     = self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] );
 			$result[] = array(
 				'event'   => $item->event,
 				'kind'    => $item->kind,
@@ -1121,6 +1166,15 @@ final class Module {
 			);
 		}
 		return $result;
+	}
+
+	/**
+	 * Cuenta de un canal para procesar hechos ya aceptados: la del proveedor o, en el canal web, la interna.
+	 *
+	 * @param string $channel Canal.
+	 */
+	private static function channel_account( string $channel ): ?string {
+		return 'web' === $channel ? self::WEB_ACCOUNT : ( self::accounts()[ $channel ] ?? null );
 	}
 
 	/**
@@ -1182,6 +1236,10 @@ final class Module {
 	 * @param string       $channel Canal.
 	 */
 	private static function withdraw( Conversation $thread, string $account, string $channel ): void {
+		// La visitante web es anónima y no concede finalidades comerciales: no hay nada que retirar.
+		if ( 'web' === $channel ) {
+			return;
+		}
 		$withdraw = new WithdrawConsent( new ConsentStore( self::db(), self::work(), self::crypto() ), self::clock() );
 		$scope    = array(
 			'thread_id'   => $thread->id,
@@ -1238,7 +1296,7 @@ final class Module {
 				self::TEAM
 			)
 		);
-		if ( ! is_string( $channel ) || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
+		if ( ! is_string( $channel ) || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 			throw new Errors( 'not_found' );
 		}
 		return $channel;
@@ -1255,6 +1313,12 @@ final class Module {
 			$accounts[] = array(
 				'channel' => $channel,
 				'account' => $account,
+			);
+		}
+		if ( self::web_on() ) {
+			$accounts[] = array(
+				'channel' => 'web',
+				'account' => self::WEB_ACCOUNT,
 			);
 		}
 		return new InboxReader( self::db(), self::crypto(), self::TEAM, $user, $accounts, static fn(): int => self::now() );
@@ -1776,7 +1840,7 @@ final class Module {
 					ARRAY_A
 				);
 				// Solo se avisa de lo que sigue esperando: una transacción revertida o una toma inmediata no avisan.
-				if ( ! is_array( $row ) || 'waiting' !== $row['state'] || null !== $row['owner'] || ! in_array( $row['channel'], self::CHANNELS, true ) ) {
+				if ( ! is_array( $row ) || 'waiting' !== $row['state'] || null !== $row['owner'] || ! ( in_array( $row['channel'], self::CHANNELS, true ) || 'web' === $row['channel'] ) ) {
 					continue;
 				}
 				// El episodio de espera entra en la clave: un chat que vuelve a esperar avisa de nuevo aunque el reclamo anterior siga vivo.
@@ -1847,6 +1911,12 @@ final class Module {
 			},
 			'purge_unavailable'  => static function (): void {
 				self::notify_store()->purge( self::now() );
+			},
+			'web_unavailable'    => static function (): void {
+				// Retención del canal web: sesiones caducadas, sus respuestas y los contadores viejos. Solo con el canal encendido.
+				if ( self::web_flag() ) {
+					self::web_sessions()->purge();
+				}
 			},
 		);
 		foreach ( $steps as $code => $step ) {
@@ -1923,8 +1993,299 @@ final class Module {
 	 * @param string $channel Canal.
 	 */
 	private static function member( int $user, int $account, int $team, string $channel ): bool {
-		return self::ACCOUNT === $account && self::TEAM === $team && in_array( $channel, array( 'whatsapp', 'instagram' ), true )
+		return self::ACCOUNT === $account && self::TEAM === $team && ( in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || ( 'web' === $channel && self::web_on() ) )
 			&& function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_read' );
+	}
+
+	/** Bandera del canal web: apagada por defecto, y un valor inválido cuenta como apagado. */
+	private static function web_flag(): bool {
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_WEB_ENABLED', $invalid );
+	}
+
+	/**
+	 * El canal web está encendido y todo lo que necesita existe. Se decide en cada petición y no se guarda entre ellas.
+	 *
+	 * Exige el módulo activo, la bandera `BSC_CHAT_WEB_ENABLED`, el esquema completo y que el núcleo admita el canal en
+	 * la bandeja, la entrega y los avisos. Sin cualquiera de ellos no se registra ninguna ruta pública ni el widget.
+	 */
+	private static function web_on(): bool {
+		$on = self::once(
+			'web_on',
+			static function (): bool {
+				if ( 'off' === self::$mode || ! self::web_flag() ) {
+					return false;
+				}
+				try {
+					self::schema_guard();
+					return self::web_ready();
+				} catch ( Throwable $error ) {
+					return false;
+				}
+			}
+		);
+		return true === $on;
+	}
+
+	/**
+	 * Comprueba, sin escribir nada, que las piezas del núcleo que el canal web atraviesa admiten `web`.
+	 *
+	 * Es una sonda de conducta: la bandeja (InboxReader), el registro de la entrega (clave del proveedor) y el aviso al
+	 * equipo. Si una pieza no lo admite, el canal no se enciende en lugar de aceptar mensajes que nadie vería.
+	 */
+	private static function web_ready(): bool {
+		try {
+			$crypto = self::crypto();
+			$scope  = array(
+				array(
+					'channel' => 'web',
+					'account' => self::WEB_ACCOUNT,
+				),
+			);
+			new InboxReader( self::db(), $crypto, self::TEAM, 1, $scope );
+			( new MessageDeliveryStore( self::db(), self::work(), self::chat(), $crypto, self::audit(), static fn(): array => array() ) )->provider_key( 'web', self::WEB_ACCOUNT, 'web:probe:1' );
+			( new NotifyTeam(
+				static fn(): array => array(),
+				static fn(): array => array(),
+				static fn(): bool => false,
+				static function (): void {},
+				static fn(): bool => false,
+				static fn(): bool => false
+			) )->notify( self::ACCOUNT, self::TEAM, 'web', 'probe', 'waiting' );
+			return true;
+		} catch ( Throwable $error ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Si la visitante todavía puede leer: la sesión no está revocada ni vencida y su cadena vigente no ha caducado.
+	 *
+	 * Es la «ventana» del canal web. Se lee dentro de la reserva de entrega, justo antes de publicar.
+	 *
+	 * @param string $sid Identificador de la sesión (el remitente del hilo).
+	 */
+	private static function web_session_alive( string $sid ): bool {
+		if ( 1 !== preg_match( '/^[0-9a-f]{32}$/D', $sid ) ) {
+			return false;
+		}
+		$db  = self::db();
+		$row = $db->get_row( $db->prepare( "SELECT rotated_at,expires_at,revoked FROM `{$db->prefix}bsc_chat_web_sessions` WHERE sid=%s", $sid ), ARRAY_A );
+		$now = self::now();
+		return is_array( $row ) && 0 === (int) $row['revoked'] && (int) $row['expires_at'] > $now && (int) $row['rotated_at'] + VisitorSession::TOKEN_TTL > $now;
+	}
+
+	/**
+	 * Sesiones firmadas de las visitantes.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function web_sessions(): VisitorSession {
+		$sessions = self::once( 'web_sessions', static fn(): VisitorSession => new VisitorSession( self::db(), self::crypto(), self::clock(), self::WEB_ACCOUNT ) );
+		return $sessions instanceof VisitorSession ? $sessions : throw new RuntimeException( 'web_sessions_unavailable' );
+	}
+
+	/**
+	 * Canal web: publica las respuestas en la bandeja de salida de cada sesión.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function web_channel(): WebChannel {
+		$channel = self::once( 'web_channel', static fn(): WebChannel => new WebChannel( self::db(), self::crypto(), self::clock(), self::WEB_ACCOUNT ) );
+		return $channel instanceof WebChannel ? $channel : throw new RuntimeException( 'web_channel_unavailable' );
+	}
+
+	/** Registro de eventos que avisa al módulo de que hay un trabajo nuevo, para que se agende al terminar la petición. */
+	private static function web_events(): EventStorePort {
+		$mark = static function (): void {
+			self::$dirty = true;
+		};
+		return new class( self::events(), $mark ) implements EventStorePort {
+			/**
+			 * Envuelve el registro de eventos.
+			 *
+			 * @param EventStore $inner Registro idempotente.
+			 * @param Closure    $after Aviso de trabajo nuevo.
+			 */
+			public function __construct( private EventStore $inner, private Closure $after ) {}
+
+			/**
+			 * Registra y avisa.
+			 *
+			 * @param string $channel Canal.
+			 * @param string $account Cuenta.
+			 * @param string $provider_id Identificador del hecho.
+			 * @param string $kind Clase del hecho.
+			 * @param string $payload Cuerpo.
+			 * @param string $job_kind Clase de trabajo.
+			 */
+			public function record( string $channel, string $account, string $provider_id, string $kind, #[\SensitiveParameter] string $payload, string $job_kind ): string {
+				$id = $this->inner->record( $channel, $account, $provider_id, $kind, $payload, $job_kind );
+				( $this->after )();
+				return $id;
+			}
+		};
+	}
+
+	/**
+	 * Guardia y manejador de las rutas públicas del chat web.
+	 *
+	 * La IP del cliente es `REMOTE_ADDR`; detrás de un proxy, el sitio la sustituye con el filtro `bsc_chat_web_remote_ip` tras validar la cadena de su proxy.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function web_controller(): WebChatController {
+		$controller = self::once(
+			'web_controller',
+			static function (): WebChatController {
+				return new WebChatController(
+					self::web_sessions(),
+					self::web_channel(),
+					self::web_events(),
+					static fn(): bool => self::web_on(),
+					static function (): ?string {
+						$ip = WebChatController::server_ip();
+						$ip = function_exists( 'apply_filters' ) ? apply_filters( 'bsc_chat_web_remote_ip', $ip ) : $ip;
+						return is_string( $ip ) ? $ip : null;
+					},
+					self::WEB_ACCOUNT
+				);
+			}
+		);
+		return $controller instanceof WebChatController ? $controller : throw new RuntimeException( 'web_controller_unavailable' );
+	}
+
+	/**
+	 * Política de salida del núcleo: la de Meta para WhatsApp e Instagram y una propia para la web.
+	 *
+	 * Decisión de la ventana web: no hay 24 horas ni plantillas (son de Meta). Se puede responder con texto libre mientras
+	 * la visitante haya escrito en el hilo y su sesión siga viva (`web_session_alive`, que llega como permiso). Una sesión
+	 * caducada o revocada cancela la respuesta, igual que una ventana cerrada en WhatsApp. No hay contacto saliente: ni
+	 * plantillas, ni finalidades de pedido o campaña.
+	 *
+	 * @param ChannelPolicy $meta Política de Meta.
+	 */
+	private static function delivery_policy( ChannelPolicy $meta ): ChannelPolicyPort {
+		return new class( $meta, self::WEB_ACCOUNT ) implements ChannelPolicyPort {
+			/**
+			 * Compone ambas políticas.
+			 *
+			 * @param ChannelPolicy $meta Política de Meta.
+			 * @param string        $web_account Cuenta interna del canal web.
+			 */
+			public function __construct( private ChannelPolicy $meta, private string $web_account ) {}
+
+			/**
+			 * Decide justo antes del envío.
+			 *
+			 * @param string                                                                                        $channel Canal.
+			 * @param string                                                                                        $account Cuenta.
+			 * @param string                                                                                        $sender Destinatario opaco.
+			 * @param string                                                                                        $purpose Finalidad.
+			 * @param string|null                                                                                   $template Plantilla.
+			 * @param array{channel:string,account:string,sender:string,purpose:string,granted:bool}                $grant Permiso.
+			 * @param list<array{event:\BSC\Chat\Application\Data\InboundEvent,kind:string,echo:bool,private:bool}> $events Hechos recibidos.
+			 * @return array{allowed:bool,reason:string,version:?string,suggest_review:bool}
+			 */
+			public function decide( string $channel, string $account, string $sender, string $purpose, ?string $template, array $grant, array $events ): array {
+				if ( 'web' !== $channel ) {
+					return $this->meta->decide( $channel, $account, $sender, $purpose, $template, $grant, $events );
+				}
+				$deny = static fn( string $reason ): array => array(
+					'allowed'        => false,
+					'reason'         => $reason,
+					'version'        => 'web1',
+					'suggest_review' => true,
+				);
+				if ( $account !== $this->web_account || '' === $sender ) {
+					return $deny( 'unknown_policy' );
+				}
+				if ( 'service' !== $purpose ) {
+					return $deny( 'purpose_not_supported' );
+				}
+				if ( null !== $template ) {
+					return $deny( 'template_not_approved' );
+				}
+				if ( ( $grant['channel'] ?? null ) !== $channel || ( $grant['account'] ?? null ) !== $account || ( $grant['sender'] ?? null ) !== $sender
+					|| ( $grant['purpose'] ?? null ) !== $purpose ) {
+					return $deny( 'permission_missing' );
+				}
+				// La sesión de la visitante caducó o se revocó: nadie leería la respuesta.
+				if ( true !== ( $grant['granted'] ?? null ) ) {
+					return $deny( 'session_expired' );
+				}
+				foreach ( $events as $entry ) {
+					$event = $entry['event'] ?? null;
+					if ( $event instanceof \BSC\Chat\Application\Data\InboundEvent && 'message.text' === ( $entry['kind'] ?? null ) && false === ( $entry['echo'] ?? null )
+						&& $channel === $event->channel && $account === $event->account && $sender === $event->sender ) {
+						return array(
+							'allowed'        => true,
+							'reason'         => 'visitor_session',
+							'version'        => 'web1',
+							'suggest_review' => false,
+						);
+					}
+				}
+				return $deny( 'no_visitor_message' );
+			}
+
+			/**
+			 * Duración de la ventana: el canal web no tiene.
+			 *
+			 * @param string $channel Canal.
+			 * @param string $account Cuenta.
+			 */
+			public function window_seconds( string $channel, string $account ): ?int {
+				return 'web' === $channel ? null : $this->meta->window_seconds( $channel, $account );
+			}
+		};
+	}
+
+	/**
+	 * Hecho de entrada descifrado: el formato de Meta o el del canal web (`{v,sid,key,text}`).
+	 *
+	 * @param string $payload Contenido descifrado del registro.
+	 * @param string $at Instante UTC del hecho (`Y-m-d H:i:s.u`), que el registro web guarda fuera del contenido.
+	 * @throws InvalidArgumentException Si el contenido no es válido.
+	 */
+	private static function event_item( #[\SensitiveParameter] string $payload, string $at ): ChannelEvent {
+		$data = json_decode( $payload, true, 32 );
+		if ( is_array( $data ) && 1 === ( $data['v'] ?? null ) && isset( $data['sid'] ) ) {
+			$sid  = $data['sid'];
+			$key  = $data['key'] ?? null;
+			$text = $data['text'] ?? null;
+			if ( ! is_string( $sid ) || 1 !== preg_match( '/^[0-9a-f]{32}$/D', $sid ) || ! is_string( $key ) || 1 !== preg_match( '/^[0-9a-f-]{36}$/D', $key ) || ! is_string( $text ) || '' === $text ) {
+				throw new InvalidArgumentException( 'invalid_event_payload' );
+			}
+			return new ChannelEvent( new InboundEvent( 'web', self::WEB_ACCOUNT, $sid, $sid . ':' . $key, $key, new DateTimeImmutable( $at, new DateTimeZone( 'UTC' ) ) ), 'message.text', $text, true );
+		}
+		return EventCodec::decode( $payload );
+	}
+
+	/**
+	 * Consume un mensaje de la visitante registrado por `WebChatController`.
+	 *
+	 * Lee el hecho pendiente, lo autentica (descifrado con la clave del evento) y lo procesa como cualquier otro canal.
+	 * Un contenido corrupto lanza y el trabajo falla a la vista de la cola: nunca se descarta en silencio.
+	 *
+	 * @param string $event_id Evento de referencia del trabajo.
+	 * @throws RuntimeException Si el hecho no es del canal web.
+	 */
+	private static function ingest_web( string $event_id ): void {
+		$db  = self::db();
+		$row = $db->get_row(
+			$db->prepare( "SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(received_at AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE id=%s AND kind='message.text' AND state='pending'", $event_id ),
+			ARRAY_A
+		);
+		// Ya procesado (reintento del trabajo) o inexistente: no hay nada que hacer.
+		if ( ! is_array( $row ) ) {
+			return;
+		}
+		$item = self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] );
+		if ( 'web' !== $item->event->channel ) {
+			throw new RuntimeException( 'event_not_web' );
+		}
+		self::process_event()->handle( array( $item ) );
 	}
 
 	/**

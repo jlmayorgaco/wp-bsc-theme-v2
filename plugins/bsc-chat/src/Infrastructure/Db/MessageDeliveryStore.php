@@ -87,7 +87,7 @@ final class MessageDeliveryStore implements StorePort {
 	 * @throws InvalidArgumentException Si no se puede completar la operación.
 	 */
 	public function provider_key( string $channel, string $account, string $remote_id ): string {
-		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true )
+		if ( ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true )
 			|| '' === $account || strlen( $account ) > 200
 			|| ! preg_match( '#^[a-zA-Z0-9_.:/+=-]{1,300}$#D', $remote_id ) ) {
 			throw new InvalidArgumentException( 'invalid_provider_id' );
@@ -195,7 +195,7 @@ final class MessageDeliveryStore implements StorePort {
 				);
 				if ( ! $authorize( $context ) ) {
 					$this->write( $this->db->prepare( "UPDATE {$m} SET delivery='cancelled' WHERE id=%s AND delivery='pending' AND CONNECTION_ID()={$conn}", $msg['id'] ) );
-					$this->audit->append( new Change( $current->team_id, 'delivery', $current->version, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $current->id, $msg['id'], null, 'authorization_denied' ) );
+					$this->audit->append( new Change( $current->team_id, 'delivery', $current->version, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $current->id, $msg['id'], null, 'web' === $id->channel && false === ( $facts['grant']['granted'] ?? null ) ? 'session_expired' : 'authorization_denied' ) );
 					return null;
 				}
 				$this->write( $this->db->prepare( "UPDATE {$m} SET delivery='in_flight' WHERE id=%s AND delivery='pending' AND CONNECTION_ID()={$conn}", $msg['id'] ) );

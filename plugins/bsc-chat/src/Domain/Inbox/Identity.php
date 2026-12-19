@@ -33,7 +33,7 @@ final readonly class Identity {
 		public ?DateTimeImmutable $verified_at = null,
 		public ?string $id = null
 	) {
-		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || '' === trim( $account ) || '' === trim( $subject ) || ( null !== $id && '' === trim( $id ) ) ) {
+		if ( ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) || '' === trim( $account ) || '' === trim( $subject ) || ( null !== $id && '' === trim( $id ) ) ) {
 			throw new InvalidArgumentException( 'invalid_identity' );
 		}
 		if ( ( null === $customer_id ) !== ( null === $verified_at ) || ( null !== $customer_id && $customer_id < 1 ) ) {

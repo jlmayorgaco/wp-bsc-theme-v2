@@ -609,7 +609,8 @@ final class Routes {
 					}
 					break;
 				case 'channel':
-					if ( ! in_array( $value, array( 'whatsapp', 'instagram' ), true ) ) {
+					// La bandeja muestra también el canal web. Los seguimientos son contacto saliente de Meta y no.
+					if ( ! in_array( $value, 'Inbox_list' === $operation ? array( 'whatsapp', 'instagram', 'web' ) : array( 'whatsapp', 'instagram' ), true ) ) {
 						return false;
 					}
 					break;

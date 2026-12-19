@@ -116,7 +116,7 @@ final class WebChannel implements ChannelAdapter {
 		}
 		try {
 			// La fila de la sesión queda retenida hasta confirmar: la secuencia se publica en orden.
-			$taken = $this->db->query( $this->db->prepare( "UPDATE `{$this->sessions}` SET out_seq=LAST_INSERT_ID(out_seq+1) WHERE sid=%s AND revoked=0 AND expires_at>%d", $sender, $now ) );
+			$taken = $this->db->query( $this->db->prepare( "UPDATE `{$this->sessions}` SET out_seq=LAST_INSERT_ID(out_seq+1) WHERE sid=%s AND revoked=0 AND expires_at>%d AND rotated_at>%d", $sender, $now, $now - VisitorSession::TOKEN_TTL ) );
 			if ( 1 !== $taken ) {
 				$this->db->query( 'ROLLBACK' );
 				return new DeliveryResult( Delivery::Failed );
