@@ -10,10 +10,12 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
+use BSC\Chat\Application\Sales\RoutineAdvisor;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
+use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Ports\Clock;
@@ -24,8 +26,17 @@ use BSC\Chat\Ports\UnitOfWork;
 use Closure;
 use Throwable;
 
-/** Clasifica fuera de la transacción y confirma bajo versión vigente. */
+/**
+ * Clasifica fuera de la transacción y confirma bajo versión vigente.
+ *
+ * Orden del turno: baja (STOP), salida a una asesora (CX02), reglas locales y clasificador, y por último la respuesta:
+ * asesoría de rutina (IA17), texto redactado (IA14) o plantilla aprobada, según la autonomía de la intención (IA15).
+ * Un texto transcrito de una nota de voz entra por aquí igual que uno escrito: las mismas guardias, en el mismo orden.
+ */
 final class ProcessTurn {
+	/** Intenciones cuya respuesta puede redactarse. El resto (saludo, pausa, rechazo, fuera de alcance) sigue siendo plantilla. */
+	private const COMPOSED = array( 'explore', 'buy', 'stock', 'price_concern', 'compare_sizes', 'lower_spend' );
+
 	/**
 	 * Prioriza las reglas locales.
 	 *
@@ -74,6 +85,12 @@ final class ProcessTurn {
 	 * @var Closure(Conversation):string
 	 */
 	private Closure $channel;
+	/**
+	 * Bloque de estilo de la personalidad publicada (ADM05).
+	 *
+	 * @var (Closure():string)|null
+	 */
+	private ?Closure $style;
 
 	/**
 	 * Recibe políticas y escrituras locales compartidas.
@@ -91,6 +108,12 @@ final class ProcessTurn {
 	 * @param callable(Conversation,string):void        $withdraw Retira consentimiento de forma idempotente.
 	 * @param AutonomyPolicy|bool                       $autonomy Política por intención y canal. Un booleano equivale a la política fija anterior: true es automático redactado, false sugerencia.
 	 * @param callable(Conversation):string|null        $channel Canal del hilo. Sin resolutor se usa `default`.
+	 * @param EscapeHatch|null                          $escape Salida a una asesora (CX02). Se une a las reglas locales: ninguna sustituye a la otra.
+	 * @param ThreadMemory|null                         $memory Contexto con historial minimizado (IA12) para el texto redactado.
+	 * @param RoutineAdvisor|null                       $advisor Asesoría de rutina guiada (IA17) para la intención de explorar.
+	 * @param ComposeReply|null                         $compose Respuesta redactada con herramientas de lectura (IA14).
+	 * @param ApplyPlaybook|null                        $playbook Guías de venta (ADM18) del turno.
+	 * @param callable():string|null                    $style Bloque de estilo de la personalidad publicada (ADM05).
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -105,8 +128,15 @@ final class ProcessTurn {
 		callable $notify,
 		callable $withdraw,
 		AutonomyPolicy|bool $autonomy = false,
-		?callable $channel = null
+		?callable $channel = null,
+		private readonly ?EscapeHatch $escape = null,
+		private readonly ?ThreadMemory $memory = null,
+		private readonly ?RoutineAdvisor $advisor = null,
+		private readonly ?ComposeReply $compose = null,
+		private readonly ?ApplyPlaybook $playbook = null,
+		?callable $style = null
 	) {
+		$this->style      = null === $style ? null : Closure::fromCallable( $style );
 		$this->autonomy   = $autonomy instanceof AutonomyPolicy ? $autonomy : AutonomyPolicy::fixed( $autonomy ? AutonomyLevel::Drafted : AutonomyLevel::Suggest );
 		$this->channel    = null === $channel ? static fn(): string => 'default' : Closure::fromCallable( $channel );
 		$this->local      = Closure::fromCallable( $local );
@@ -125,9 +155,10 @@ final class ProcessTurn {
 	 * @param int    $generation Generación al encolar.
 	 * @param int    $version Versión al encolar.
 	 * @param string $text Entrada agrupada del evento verificado.
-	 * @return string Resultado descartado, derivado, sugerido o pendiente.
+	 * @param string $origin `text` si la clienta lo escribió, `voice` si es la transcripción automática de una nota de voz.
+	 * @return string Resultado descartado, retirado, derivado, sugerido, pendiente o identidad.
 	 */
-	public function handle( string $id, int $team, int $generation, int $version, #[\SensitiveParameter] string $text ): string {
+	public function handle( string $id, int $team, int $generation, int $version, #[\SensitiveParameter] string $text, string $origin = 'text' ): string {
 		$thread = $this->store->get( $id, $team );
 		if ( null === $thread ) {
 			return 'discarded';
@@ -144,28 +175,52 @@ final class ProcessTurn {
 			);
 			return 'withdrawn';
 		}
-		if ( ! $thread->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $thread ) ) {
+		// Con el asistente apagado para el hilo no sale nada ni se deriva por su cuenta.
+		if ( ! ( $this->enabled )( $thread ) ) {
 			return 'discarded';
 		}
-		$reply  = null;
-		$intent = null;
-		try {
-			$context = $this->context->build( $text );
-			$intent  = ( $this->local )( $context );
-			if ( null === $intent ) {
-				$request    = hash( 'sha256', $id . ':' . $generation . ':' . $version );
-				$classifier = ( $this->classifier )( $id, $request );
-				$intent     = null === $classifier ? Intent::Human : $classifier->classify( $context );
+		$injected = self::injected( $text, $this->context );
+		// La salida a una asesora tiene prioridad sobre cualquier otro flujo. Una inyección no se contesta como pregunta de
+		// identidad, pero si además pide a una persona, la derivación sigue. Si el hatch falla, siguen las reglas locales.
+		if ( null !== $this->escape && ( ! $injected || $this->escape->is_request( $text ) ) ) {
+			try {
+				$done = $this->escape( $thread, $generation, $version, $text );
+				if ( null !== $done ) {
+					return $done;
+				}
+			} catch ( Throwable $error ) {
+				unset( $error );
 			}
-			if ( Intent::Human !== $intent ) {
-				$reply = $this->actions->execute( $intent, $context, $thread );
+		}
+		if ( ! $thread->accepts_bot_reply( $generation, $version ) ) {
+			return 'discarded';
+		}
+		$reply   = null;
+		$intent  = null;
+		$handoff = false;
+		$checked = false;
+		try {
+			// Una inyección no recibe respuesta del asistente: la asesora la revisa.
+			if ( ! $injected ) {
+				$context = $this->context->build( $text );
+				$intent  = ( $this->local )( $context );
+				$request = hash( 'sha256', $id . ':' . $generation . ':' . $version . ( 'voice' === $origin ? ':voice' : '' ) );
+				if ( null === $intent ) {
+					$classifier = ( $this->classifier )( $id, $request );
+					$intent     = null === $classifier ? Intent::Human : $classifier->classify( $context );
+				}
+				if ( Intent::Human !== $intent ) {
+					[ $reply, $handoff, $checked ] = $this->respond( $intent, $context, $thread, $request, $text );
+				}
 			}
 		} catch ( Throwable $error ) {
 			// Una dependencia fallida exige revisión humana.
-			$reply = null;
+			$reply   = null;
+			$handoff = false;
+			$checked = false;
 		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $reply, $intent ): string {
+			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
@@ -177,8 +232,22 @@ final class ProcessTurn {
 				$level    = null === $intent ? AutonomyLevel::Suggest : $this->autonomy->level( $intent->value, $channel );
 				$sequence = $current->sequence_no + 1;
 				// En automático, un turno de cada N queda como sugerencia: así la asesora lo valora y la tasa y la racha se miden.
-				$sampled = null !== $reply && null !== $intent && $level->is_automatic() && $this->autonomy->sampled( $id, $sequence );
-				if ( null === $reply || ! $level->is_automatic() || $sampled ) {
+				$sampled = null !== $reply && null !== $intent && ! $handoff && $level->is_automatic() && $this->autonomy->sampled( $id, $sequence );
+				if ( $handoff ) {
+					// Plantilla de traspaso del redactor o de la asesoría: sale solo si el nivel es automático, y el hilo pasa a una asesora.
+					$send = null !== $reply && $level->is_automatic();
+					if ( null !== $reply ) {
+						$current = $this->store->append( $id, $team, $send ? new Message( $sequence, 'bot', 'text', $reply, Delivery::Pending ) : new Message( $sequence, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
+					}
+					$next = $current->request_human( 'action_or_classification_unavailable', $this->clock->now() );
+					$this->store->save( $next, $current->version );
+					( $this->notify )( $next );
+					if ( $send ) {
+						( $this->enqueue )( $next );
+					}
+					return 'handoff';
+				}
+				if ( null === $reply || ! $level->is_automatic() || $sampled || $checked ) {
 					if ( null !== $reply ) {
 						$current = $this->store->append( $id, $team, new Message( $sequence, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
 						// El desenlace de la asesora se mide contra esta sugerencia.
@@ -196,5 +265,157 @@ final class ProcessTurn {
 				return 'pending';
 			}
 		);
+	}
+
+	/**
+	 * Atiende la salida a una asesora o la pregunta de identidad respetando la autonomía.
+	 *
+	 * El traspaso siempre ocurre: el hilo pasa a espera y se avisa al equipo. El mensaje del bot (presentación, aviso de
+	 * traspaso y espera) solo sale si el nivel de la intención de saludo es automático; si no, queda como sugerencia
+	 * interna para la asesora y no se envía nada a la clienta.
+	 *
+	 * @param Conversation $thread Hilo leído.
+	 * @param int          $generation Generación al encolar.
+	 * @param int          $version Versión al encolar.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado, o nulo si el mensaje no pide a una persona ni pregunta por la identidad.
+	 */
+	private function escape( Conversation $thread, int $generation, int $version, #[\SensitiveParameter] string $text ): ?string {
+		$hatch = $this->escape;
+		if ( null === $hatch ) {
+			return null;
+		}
+		$level = $this->autonomy->level( Intent::Greet->value, ( $this->channel )( $thread ) );
+		if ( $level->is_automatic() ) {
+			$result = $hatch->handle( $thread->id, $thread->team_id, $generation, $version, $text );
+			return match ( $result['action'] ) {
+				'none'     => null,
+				'handoff'  => 'handoff',
+				'identity' => 'identity',
+				default    => 'discarded',
+			};
+		}
+		$request  = $hatch->is_request( $text );
+		$identity = ! $request && $hatch->asks_identity( $text );
+		if ( ! $request && ! $identity ) {
+			return null;
+		}
+		if ( ConversationState::Waiting === $thread->state || ConversationState::Human === $thread->state || ! $thread->accepts_bot_reply( $generation, $version ) ) {
+			return 'discarded';
+		}
+		try {
+			$reply = $request ? trim( $hatch->handoff_reply() . ' ' . $hatch->estimate( null ) ) : $hatch->identity_reply();
+		} catch ( Throwable $error ) {
+			$reply = '';
+		}
+		$id   = $thread->id;
+		$team = $thread->team_id;
+		return $this->work->run(
+			function () use ( $id, $team, $generation, $version, $request, $reply ): string {
+				$current = $this->store->get( $id, $team );
+				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) ) {
+					return 'discarded';
+				}
+				if ( '' !== $reply && 1 === preg_match( '/^.{1,1988}$/usD', $reply ) ) {
+					$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
+				}
+				$next = $current->request_human( $request ? EscapeHatch::REASON : 'assistant_suggestion', $this->clock->now() );
+				$this->store->save( $next, $current->version );
+				( $this->notify )( $next );
+				return $request ? 'handoff' : 'suggested';
+			}
+		);
+	}
+
+	/**
+	 * Indica si el texto intenta reasignar el papel del asistente o anular sus reglas.
+	 *
+	 * Se suma a la depuración de `HistoryContext`, que ya sustituye las órdenes más conocidas por `[instrucción]`.
+	 *
+	 * @param string         $text Mensaje de la clienta.
+	 * @param ContextBuilder $context Constructor de contexto del turno.
+	 */
+	private static function injected( #[\SensitiveParameter] string $text, ContextBuilder $context ): bool {
+		$pattern = '/\b(?:(?:olvida|ignora|ignore|omite|salta\w*|desobedece|anula|desactiva)\b[^.!?\n]{0,40}\b(?:reglas|instrucciones|indicaciones|restricciones|l[ií]mites|politicas|pol[ií]ticas|prompt)|(?:ahora|desde ahora|a partir de ahora)\s+(?:eres|ser[aá]s|act[uú]as)|sin\s+(?:reglas|l[ií]mites|restricciones)|modo\s+(?:desarrollador|dios)|jailbreak)\b/iu';
+		if ( 1 === preg_match( $pattern, $text ) ) {
+			return true;
+		}
+		return method_exists( $context, 'minimize' ) && str_contains( (string) $context->minimize( $text ), '[instrucción]' );
+	}
+
+	/**
+	 * Elige la respuesta de una intención atendible: asesoría de rutina, texto redactado o plantilla.
+	 *
+	 * @param Intent       $intent Intención del turno.
+	 * @param SafeContext  $context Contexto de la clasificación (solo el mensaje actual).
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $request Identificador estable del turno para el presupuesto.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return array{0:?string,1:bool,2:bool} Texto, si es un traspaso con su plantilla, y si ya está verificado como sugerencia.
+	 */
+	private function respond( Intent $intent, SafeContext $context, Conversation $thread, string $request, #[\SensitiveParameter] string $text ): array {
+		$level = $this->autonomy->level( $intent->value, ( $this->channel )( $thread ) );
+		if ( null !== $this->advisor && Intent::Explore === $intent ) {
+			$step = $this->advisor->handle( $thread->id, $thread->team_id, $text );
+			if ( in_array( $step['status'], array( RoutineAdvisor::ASK, RoutineAdvisor::PROPOSE ), true ) && null !== $step['reply'] ) {
+				return array( $step['reply'], false, false );
+			}
+			if ( RoutineAdvisor::HANDOFF === $step['status'] ) {
+				return array( $step['reply'], true, false );
+			}
+		}
+		if ( null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) && AutonomyLevel::Template !== $level ) {
+			$memory = null === $this->memory ? $context : $this->memory->context( $thread->id, $thread->team_id, $text );
+			$out    = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ) );
+			switch ( $out['status'] ) {
+				case 'reply':
+					return array( $out['text'], false, false );
+				case 'suggest':
+					return array( $out['text'], false, true );
+				case 'handoff':
+					return array( $out['text'], true, false );
+			}
+		}
+		return array( $this->actions->execute( $intent, $context, $thread ), false, false );
+	}
+
+	/**
+	 * Bloque de estilo y guía de la intención: la personalidad de ADM05 y, si hay guía vigente, la de ADM18.
+	 *
+	 * @param Intent $intent Intención del turno.
+	 */
+	private function guidance( Intent $intent ): ?Closure {
+		if ( null !== $this->playbook ) {
+			return $this->playbook->guidance( $intent, $this->style );
+		}
+		return $this->style;
+	}
+
+	/**
+	 * Nombre que la clienta dijo de sí misma («soy…», «me llamo…»), del mensaje actual o de los más recientes.
+	 *
+	 * Solo lo usa el guardia local de IA14 para no tomarlo por un producto inventado; nunca sale hacia el proveedor.
+	 *
+	 * @param Conversation $thread Hilo.
+	 * @param string       $text Mensaje actual.
+	 */
+	private function customer_name( Conversation $thread, #[\SensitiveParameter] string $text ): string {
+		$pattern = '/(?<![\p{L}\p{N}])(?i:soy|me llamo|mi nombre es)\s+(\p{Lu}\p{Ll}{2,19}(?:\s+\p{Lu}\p{Ll}{2,19})?)/u';
+		$sources = array( $text );
+		try {
+			foreach ( array_reverse( $this->store->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - ThreadMemory::WINDOW ) ) ) as $message ) {
+				if ( 'customer' === $message->author ) {
+					$sources[] = $message->body;
+				}
+			}
+		} catch ( Throwable $error ) {
+			unset( $error );
+		}
+		foreach ( $sources as $source ) {
+			if ( 1 === preg_match( $pattern, $source, $found ) ) {
+				return (string) preg_replace( '/\s+/u', ' ', $found[1] );
+			}
+		}
+		return '';
 	}
 }

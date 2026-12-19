@@ -8,6 +8,9 @@
 declare(strict_types=1);
 
 defined( 'ABSPATH' ) || exit;
+
+// El servidor ya guarda y devuelve la personalidad (IA25): la pantalla la envía y la conserva con el borrador.
+$personality_store = true;
 ?>
 <section class="bsc-chat bsc-assistant" data-bsc-assistant data-rest="<?php echo esc_url( $rest_url ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" aria-label="Asistente BSC" data-personality-store="<?php echo ! empty( $personality_store ) ? '1' : '0'; ?>">
 	<header class="bsc-assistant__bar">

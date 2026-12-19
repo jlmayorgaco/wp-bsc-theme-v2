@@ -17,7 +17,9 @@ use BSC\Chat\Admin\PrivacyExporter;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
+use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
+use BSC\Chat\Application\Assistant\EscapeHatch;
 use BSC\Chat\Application\Assistant\ProcessTurn;
 use BSC\Chat\Application\Assistant\PublishConfig;
 use BSC\Chat\Application\Assistant\PublishGate;
@@ -52,6 +54,7 @@ use BSC\Chat\Application\Outreach\WithdrawConsent;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
+use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Http\AssistantController;
@@ -195,6 +198,13 @@ final class Module {
 	 * @var array<string,mixed>
 	 */
 	private static array $overrides = array();
+
+	/**
+	 * Evento entrante del turno en curso. La cortesía de un traspaso se liga a él para entregarse con el hilo en espera.
+	 *
+	 * @var string|null
+	 */
+	private static ?string $turn_event = null;
 
 	/**
 	 * Hay trabajos nuevos por planificar al terminar la petición.
@@ -670,7 +680,12 @@ final class Module {
 			}
 			$text = self::turn_text( $row['ref_id'], $row['thread_id'] );
 			if ( null !== $text ) {
-				self::process_turn()->handle( $row['thread_id'], self::TEAM, $row['generation'], $row['version'], $text );
+				self::$turn_event = $row['ref_id'];
+				try {
+					self::process_turn()->handle( $row['thread_id'], self::TEAM, $row['generation'], $row['version'], $text );
+				} finally {
+					self::$turn_event = null;
+				}
 			}
 			self::$dirty = true;
 			return 'done';
@@ -1027,7 +1042,30 @@ final class Module {
 						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
 					},
 					new AutonomyPolicy( new AutonomyStore( self::db(), self::work() ), self::clock(), work: self::work() ),
-					static fn( Conversation $thread ): string => self::thread_channel( $thread->id )
+					static fn( Conversation $thread ): string => self::thread_channel( $thread->id ),
+					// Salida a una asesora (CX02), en unión con las reglas locales. Sin datos de cola ni horario configurados
+					// responde con la plantilla sin estimación. El redactor, la asesoría y la guía solo se conectan al
+					// configurar un proveedor (IA14, IA17): sin ellos el turno es el de siempre.
+					new EscapeHatch(
+						self::chat(),
+						self::work(),
+						self::clock(),
+						$copy,
+						static fn( Conversation $thread ): ?array => null,
+						static fn(): ?BusinessHours => null,
+						static function ( Conversation $thread ) use ( $replies ): void {
+							// Tras un traspaso el hilo ya está en espera: el aviso va como cortesía ligada al evento del turno.
+							if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
+								$replies->enqueue_courtesy( $thread, self::$turn_event );
+							} else {
+								$replies->enqueue_bot( $thread );
+							}
+							self::$dirty = true;
+						},
+						static function ( Conversation $thread ): void {
+							self::queue_notice( $thread );
+						}
+					)
 				);
 			}
 		);
@@ -1061,6 +1099,8 @@ final class Module {
 					self::crypto(),
 					self::audit(),
 					static function ( Identity $identity, Conversation $thread, $message, string $purpose ) use ( $ops ): array {
+						// La cortesía tras un traspaso es servicio dentro de la ventana: lleva el mismo permiso que una respuesta de servicio.
+						$purpose = 'courtesy' === $purpose ? 'service' : $purpose;
 						return array(
 							// La pausa del Centro de control es de WhatsApp e Instagram: el canal web no tiene estado de operación propio.
 							'paused' => 'web' === $identity->channel ? false : $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],

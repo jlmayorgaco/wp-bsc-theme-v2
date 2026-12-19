@@ -11,6 +11,7 @@ namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
+use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Sales\RoutineQuestion;
 use BSC\Chat\Ports\Clock;
@@ -44,6 +45,24 @@ final class ComposeReply {
 	/** Largo máximo del bloque de guía, en caracteres. */
 	public const MAX_GUIDANCE = 1200;
 
+	/**
+	 * Pregunta de seguimiento de ADM18: el token exacto `ask:N` (N de 1 a 9, con límite de palabra) o `[[ask:N]]`.
+	 * El texto lo pone el catálogo, nunca el modelo.
+	 */
+	private const ASK = '\[\[ask:([1-9])\]\]|(?<![\p{L}\p{N}_:\[])ask:([1-9])(?![\p{L}\p{N}_\]])';
+
+	/** Texto de estilo de ADM05 por tono y por nivel de emojis. Frases fijas del código, sin datos ni órdenes. */
+	private const STYLE_TONE  = array(
+		'formal' => 'Tono formal: trata de usted, sin jerga ni diminutivos.',
+		'close'  => 'Tono cercano: trata de tú, con calidez y frases cortas.',
+		'fun'    => 'Tono divertido: ligero y simpático, sin exagerar.',
+	);
+	private const STYLE_EMOJI = array(
+		'none'     => 'No uses emojis.',
+		'moderate' => 'Usa un emoji por mensaje como máximo.',
+		'frequent' => 'Puedes usar algunos emojis.',
+	);
+
 	/** Códigos del proveedor que pueden registrarse como motivo. */
 	private const WRITER_REASONS = array( 'writer_auth', 'writer_busy', 'writer_timeout', 'writer_unavailable', 'writer_invalid' );
 
@@ -53,17 +72,18 @@ final class ComposeReply {
 	/**
 	 * Recibe el redactor, las herramientas, el guardia, los mensajes aprobados y los límites de gasto.
 	 *
-	 * @param ReplyWriter      $writer Redactor del proveedor.
-	 * @param ToolRegistry     $tools Herramientas de lectura.
-	 * @param Closure          $guard Guardia de fundamentación.
-	 * @param ReplyComposer    $copy Mensajes aprobados.
-	 * @param UsageStore       $usage Reservas de presupuesto.
-	 * @param Clock            $clock Reloj de negocio.
-	 * @param GuardBudget      $budget Límites y tarifas.
-	 * @param ContextMinimizer $minimizer Detección de temas sensibles.
-	 * @param string           $model Modelo configurado, para el registro de uso.
-	 * @param string           $version Versión del contrato, para el registro de uso.
-	 * @param Closure|null     $guidance Punto de entrada de ADM05 y ADM18: devuelve el bloque de estilo y guía publicado.
+	 * @param ReplyWriter        $writer Redactor del proveedor.
+	 * @param ToolRegistry       $tools Herramientas de lectura.
+	 * @param Closure            $guard Guardia de fundamentación.
+	 * @param ReplyComposer      $copy Mensajes aprobados.
+	 * @param UsageStore         $usage Reservas de presupuesto.
+	 * @param Clock              $clock Reloj de negocio.
+	 * @param GuardBudget        $budget Límites y tarifas.
+	 * @param ContextMinimizer   $minimizer Detección de temas sensibles.
+	 * @param string             $model Modelo configurado, para el registro de uso.
+	 * @param string             $version Versión del contrato, para el registro de uso.
+	 * @param Closure|null       $guidance Punto de entrada de ADM05 y ADM18: devuelve el bloque de estilo y guía publicado.
+	 * @param ApplyPlaybook|null $playbook Guía de ADM18: sus preguntas de seguimiento sustituyen a `[[ask:N]]` y sus frases a evitar filtran la respuesta.
 	 * @phpstan-param Closure(string, list<array<string,mixed>>, string):array{ok:bool,violations:list<string>} $guard
 	 * @phpstan-param (Closure():string)|null $guidance
 	 */
@@ -78,7 +98,8 @@ final class ComposeReply {
 		private readonly ContextMinimizer $minimizer,
 		private readonly string $model,
 		private readonly string $version,
-		private readonly ?Closure $guidance = null
+		private readonly ?Closure $guidance = null,
+		private readonly ?ApplyPlaybook $playbook = null
 	) {}
 
 	/**
@@ -93,17 +114,20 @@ final class ComposeReply {
 	 * @param string        $text Mensaje actual sin minimizar, solo para comprobaciones locales; no sale del servidor.
 	 * @param SafeContext   $context Conversación minimizada de IA12.
 	 * @param AutonomyLevel $level Nivel de IA15 de la intención.
+	 * @param Closure|null  $guidance Bloque de estilo y guía de este turno (ADM05 y ADM18, por intención). Sustituye al del constructor.
+	 * @param Intent|null   $intent Intención del turno: con ella se aplican las preguntas y las frases a evitar de la guía.
+	 * @param string        $name Nombre que la clienta dio de sí misma. Solo sirve al guardia local: nunca viaja al proveedor.
 	 * @return array{status:string,text:?string,reason:string,violations:list<string>,tools:list<string>,citations:list<array{entry_id:int,title:string,source:string}>}
 	 * @throws InvalidArgumentException Si falta la plantilla de traspaso.
 	 */
-	public function handle( string $thread, string $request, #[SensitiveParameter] string $text, #[SensitiveParameter] SafeContext $context, AutonomyLevel $level ): array {
+	public function handle( string $thread, string $request, #[SensitiveParameter] string $text, #[SensitiveParameter] SafeContext $context, AutonomyLevel $level, ?Closure $guidance = null, ?Intent $intent = null, #[SensitiveParameter] string $name = '' ): array {
 		if ( AutonomyLevel::Drafted !== $level && AutonomyLevel::Suggest !== $level ) {
 			return $this->result( 'skip', null, 'level_template' );
 		}
 		if ( $this->minimizer->is_sensitive( $text ) || RoutineQuestion::is_health( $text ) || RoutineQuestion::is_persistent( $text ) || ToolRegistry::is_directive( $text ) ) {
 			return $this->handoff( 'sensitive' );
 		}
-		$guidance     = $this->guidance_text();
+		$block        = $this->guidance_text( $guidance );
 		$observations = array();
 		$used         = array();
 		for ( $step = 1; $step <= self::MAX_TOOLS + 1; $step++ ) {
@@ -113,7 +137,7 @@ final class ComposeReply {
 			}
 			$started = hrtime( true );
 			try {
-				$next   = $this->writer->write( $context, $observations, $guidance );
+				$next   = $this->writer->write( $context, $observations, $block );
 				$tokens = $this->writer->usage();
 			} catch ( Throwable $failure ) {
 				$this->settle( $thread, $id, null, $started, true );
@@ -128,7 +152,7 @@ final class ComposeReply {
 			}
 			$this->settle( $thread, $id, null === $tokens ? null : array( $cost, $tokens ), $started, null === $tokens );
 			if ( 'reply' === ( $next['kind'] ?? null ) && is_string( $next['text'] ?? null ) ) {
-				return $this->finish( $next['text'], $observations, $used, $level, $context->text );
+				return $this->finish( $next['text'], $observations, $used, $level, self::guard_context( $context->text, $name ), $intent );
 			}
 			if ( 'tool' !== ( $next['kind'] ?? null ) || ! is_string( $next['tool'] ?? null ) || ! is_array( $next['args'] ?? null ) ) {
 				return $this->handoff( 'writer_invalid', $used );
@@ -161,6 +185,9 @@ final class ComposeReply {
 	 * cambiar herramientas o mostrar secretos; y corta al largo máximo. El resultado solo viaja como dato `style`:
 	 * el guardia y los límites no dependen de él.
 	 *
+	 * Los corchetes se quitan siempre, también los de `[[ask:N]]`: el modelo ve `ask:N` sin ellos (lo fija ADM18) y el
+	 * servidor sustituye después ese token exacto por la pregunta del catálogo, si la guía publicada la ofrece.
+	 *
 	 * @param string $block Texto publicado por el equipo.
 	 */
 	public static function sanitize_guidance( string $block ): string {
@@ -177,7 +204,29 @@ final class ComposeReply {
 			$lines[] = $line;
 		}
 		$clean = implode( "\n", $lines );
-		return mb_strlen( $clean, 'UTF-8' ) > self::MAX_GUIDANCE ? rtrim( mb_substr( $clean, 0, self::MAX_GUIDANCE, 'UTF-8' ) ) : $clean;
+		$clean = mb_strlen( $clean, 'UTF-8' ) > self::MAX_GUIDANCE ? rtrim( mb_substr( $clean, 0, self::MAX_GUIDANCE, 'UTF-8' ) ) : $clean;
+		return $clean;
+	}
+
+	/**
+	 * Bloque de estilo de la personalidad de ADM05 (tono y emojis). Frases fijas del código por cada valor permitido.
+	 *
+	 * Un valor desconocido no produce texto: lo que guarda el equipo nunca se copia al bloque del modelo. El saludo, el
+	 * horario y el mensaje fuera de horario son plantillas del servidor y no viajan aquí.
+	 *
+	 * @param array<string,mixed> $personality Personalidad publicada con `tone` y `emoji`.
+	 */
+	public static function style_from( array $personality ): string {
+		$tone  = $personality['tone'] ?? null;
+		$emoji = $personality['emoji'] ?? null;
+		$lines = array();
+		if ( is_string( $tone ) && isset( self::STYLE_TONE[ $tone ] ) ) {
+			$lines[] = self::STYLE_TONE[ $tone ];
+		}
+		if ( is_string( $emoji ) && isset( self::STYLE_EMOJI[ $emoji ] ) ) {
+			$lines[] = self::STYLE_EMOJI[ $emoji ];
+		}
+		return implode( "\n", $lines );
 	}
 
 	/**
@@ -220,13 +269,17 @@ final class ComposeReply {
 
 	/**
 	 * Lee y sanea la guía publicada. Un fallo del lector equivale a no tener guía.
+	 *
+	 * @param Closure|null $turn Bloque de este turno, si el llamador lo calcula por intención.
 	 */
-	private function guidance_text(): string {
-		if ( null === $this->guidance ) {
+	private function guidance_text( ?Closure $turn = null ): string {
+		$source = $turn ?? $this->guidance;
+		if ( null === $source ) {
 			return '';
 		}
 		try {
-			return self::sanitize_guidance( (string) ( $this->guidance )() );
+			// El modelo ve `ask:N` sin corchetes (lo fija ADM18). Si lo escribe, el token pasa el guardia y se sustituye después.
+			return self::sanitize_guidance( (string) $source() );
 		} catch ( Throwable $error ) {
 			return '';
 		}
@@ -290,29 +343,83 @@ final class ComposeReply {
 	 * @param array<int,string>         $used Herramientas usadas.
 	 * @param AutonomyLevel             $level Nivel de autonomía.
 	 * @param string                    $context Conversación minimizada, de donde sale el nombre de la clienta.
+	 * @param Intent|null               $intent Intención del turno, para las preguntas y las frases a evitar de la guía.
 	 * @return array{status:string,text:?string,reason:string,violations:array<int,string>,tools:array<int,string>,citations:array<int,array{entry_id:int,title:string,source:string}>}
 	 */
-	private function finish( string $draft, array $observations, array $used, AutonomyLevel $level, string $context ): array {
+	private function finish( string $draft, array $observations, array $used, AutonomyLevel $level, string $context, ?Intent $intent = null ): array {
 		$results = array_map( static fn( array $observation ): array => $observation['result'], $observations );
 		if ( array() !== $results && array() === array_filter( $results, static fn( array $result ): bool => ! $result['empty'] ) ) {
 			return $this->handoff( 'no_evidence', $used );
 		}
 		// El guardia revisa el borrador con sus marcadores: lo que el modelo escribió a mano, no lo que el sistema inserta.
+		// `[[ask:N]]` no es un dato: la pregunta sale del catálogo después del guardia, así que el guardia no lo ve.
+		$checked = trim( (string) preg_replace( '/[ \t]*(?:' . self::ASK . ')/u', '', $draft ) );
 		try {
-			$verdict = ( $this->guard )( $draft, $results, $context );
+			$verdict = ( $this->guard )( $checked, $results, $context );
 		} catch ( Throwable $error ) {
 			return $this->handoff( 'ungrounded', $used, array( 'guard' ) );
 		}
 		if ( ! $verdict['ok'] ) {
 			return $this->handoff( 'ungrounded', $used, $verdict['violations'] );
 		}
-		$expanded = $this->expand( $draft, $results );
+		$expanded = $this->expand( $this->follow_ups( $draft, $intent ), $results );
 		if ( null === $expanded ) {
 			return $this->handoff( 'ungrounded', $used, array( 'marker' ) );
+		}
+		// Frases que el equipo pidió evitar: se mira el texto final, con lo que el sistema insertó, y si aparece no sale.
+		if ( null !== $intent && null !== $this->playbook && $this->avoided( $expanded, $intent ) ) {
+			return $this->handoff( 'avoided_phrase', $used, array( 'avoid' ) );
 		}
 		$out              = $this->result( AutonomyLevel::Suggest === $level ? 'suggest' : 'reply', trim( $expanded ), 'grounded', array(), $used );
 		$out['citations'] = $this->citations( $results );
 		return $out;
+	}
+
+	/**
+	 * Sustituye el token `ask:N` por la pregunta N-ésima aprobada de la guía publicada. Sin guía o sin esa pregunta, el token se quita.
+	 *
+	 * @param string      $draft Texto del modelo.
+	 * @param Intent|null $intent Intención del turno.
+	 */
+	private function follow_ups( string $draft, ?Intent $intent ): string {
+		$asks = array();
+		if ( null !== $intent && null !== $this->playbook ) {
+			try {
+				$asks = $this->playbook->follow_ups_for( $intent );
+			} catch ( Throwable $error ) {
+				$asks = array();
+			}
+		}
+		$text = (string) preg_replace_callback(
+			'/' . self::ASK . '/u',
+			static fn( array $found ): string => $asks[ (int) ( '' !== $found[1] ? $found[1] : ( $found[2] ?? 0 ) ) - 1 ] ?? '',
+			$draft
+		);
+		return trim( (string) preg_replace( '/[ \t]{2,}/', ' ', $text ) );
+	}
+
+	/**
+	 * Indica si el texto contiene una frase a evitar de la guía vigente. Un lector que falla cuenta como coincidencia: ante la duda, traspaso.
+	 *
+	 * @param string $text Respuesta final.
+	 * @param Intent $intent Intención del turno.
+	 */
+	private function avoided( string $text, Intent $intent ): bool {
+		try {
+			return null !== $this->playbook?->contains_avoided( $text, $intent );
+		} catch ( Throwable $error ) {
+			return true;
+		}
+	}
+
+	/**
+	 * Contexto que ve el guardia local: la conversación minimizada y, si la clienta dijo su nombre, la frase que lo declara.
+	 *
+	 * @param string $context Conversación minimizada.
+	 * @param string $name Nombre de la clienta; se ignora si no tiene la forma de uno o dos nombres propios.
+	 */
+	private static function guard_context( string $context, string $name ): string {
+		return 1 === preg_match( '/^\p{Lu}\p{Ll}{2,19}(?: \p{Lu}\p{Ll}{2,19})?$/u', $name ) ? $context . "\nsoy " . $name : $context;
 	}
 
 	/**

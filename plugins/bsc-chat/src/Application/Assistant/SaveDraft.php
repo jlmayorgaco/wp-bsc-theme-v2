@@ -12,6 +12,7 @@ namespace BSC\Chat\Application\Assistant;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Data\CommandInput;
 use BSC\Chat\Ports\ConfigStore;
+use InvalidArgumentException;
 
 /** Guarda borradores validados. */
 final readonly class SaveDraft {
@@ -38,6 +39,20 @@ final readonly class SaveDraft {
 		// El texto editorial no puede introducir destinos ni plantillas ejecutables.
 		foreach ( array( 'instructions', 'greeting', 'handoff' ) as $field ) {
 			if ( '' === trim( $config[ $field ] ) || preg_match( '~https?://|www\.|[<>]|\{\{|[\x00-\x08\x0B\x0C\x0E-\x1F]~i', $config[ $field ] ) ) {
+				throw new OperationRejected( 'invalid_request' );
+			}
+		}
+		// El saludo y el mensaje fuera de horario salen al canal como plantillas: llevan además el filtro de texto saliente.
+		if ( 1 === preg_match( CommandInput::OUTBOUND_TEXT, $config['greeting'] ) ) {
+			throw new OperationRejected( 'invalid_request' );
+		}
+		if ( isset( $config['personality'] ) ) {
+			if ( 1 === preg_match( CommandInput::OUTBOUND_TEXT, $config['personality']['after_hours'] ) ) {
+				throw new OperationRejected( 'invalid_request' );
+			}
+			try {
+				BusinessHours::from_array( $config['personality']['hours'] );
+			} catch ( InvalidArgumentException $error ) {
 				throw new OperationRejected( 'invalid_request' );
 			}
 		}

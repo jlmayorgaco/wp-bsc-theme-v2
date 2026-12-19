@@ -17,6 +17,7 @@ final class Secrets {
 		'meta_app'    => 'BSC_CHAT_META_APP_SECRET',
 		'meta_verify' => 'BSC_CHAT_META_VERIFY_TOKEN',
 		'encryption'  => 'BSC_CHAT_ENCRYPTION_KEY',
+		'transcriber' => 'BSC_CHAT_TRANSCRIBER_KEY',
 	);
 
 	/**

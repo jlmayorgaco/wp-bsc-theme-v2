@@ -12,6 +12,12 @@ namespace BSC\Chat\Application\Data;
 /** Valida datos cerrados antes de ejecutar una operación, desde HTTP o desde PHP. */
 final class CommandInput {
 	/**
+	 * Texto que no puede salir a una clienta como plantilla editable: enlaces, marcadores `{{` o `[[`, etiquetas,
+	 * controles (incluido el retorno de carro) y caracteres bidireccionales o invisibles.
+	 */
+	public const OUTBOUND_TEXT = '~https?://|www\.|[<>]|\{\{|\[\[|[\x00-\x08\x0B-\x1F\x7F]|[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]~iu';
+
+	/**
 	 * Comprueba UUID en formato canónico.
 	 *
 	 * @param string $value Identificador recibido.
@@ -40,7 +46,7 @@ final class CommandInput {
 			'TestInput'   => array( 'text', 'channel' ),
 			'Pause'       => array( 'version', 'channel', 'paused' ),
 			'Rules'       => array( 'version', 'cart_enabled', 'delay_minutes', 'max_per_cart', 'template_name' ),
-			'ConfigDraft' => array( 'version', 'instructions', 'topics', 'greeting', 'handoff', 'mode', 'daily_limit_cents', 'channels' ),
+			'ConfigDraft' => array( 'version', 'instructions', 'topics', 'greeting', 'handoff', 'mode', 'daily_limit_cents', 'channels', 'personality' ),
 		);
 		if ( ! isset( $schemas[ $schema ] ) || array_diff( array_keys( $body ), $schemas[ $schema ] ) ) {
 			return false;
@@ -48,6 +54,10 @@ final class CommandInput {
 		$required = $schemas[ $schema ];
 		if ( 'Rules' === $schema ) {
 			$required = array_diff( $required, array( 'template_name' ) );
+		}
+		// La personalidad es opcional: un cliente anterior sigue guardando borradores sin ella.
+		if ( 'ConfigDraft' === $schema ) {
+			$required = array_diff( $required, array( 'personality' ) );
 		}
 		if ( array_diff( $required, array_keys( $body ) ) ) {
 			return false;
@@ -144,6 +154,19 @@ final class CommandInput {
 					break;
 				case 'mode':
 					if ( ! in_array( $value, array( 'manual', 'suggest', 'auto' ), true ) ) {
+						return false;
+					}
+					break;
+				case 'personality':
+					// La forma se comprueba aquí; el texto y el horario, al guardar (SaveDraft).
+					if ( ! is_array( $value ) || array() !== array_diff( array_keys( $value ), array( 'tone', 'emoji', 'after_hours', 'hours' ) )
+						|| array() !== array_diff( array( 'tone', 'emoji', 'after_hours', 'hours' ), array_keys( $value ) )
+						|| ! in_array( $value['tone'], array( 'formal', 'close', 'fun' ), true ) || ! in_array( $value['emoji'], array( 'none', 'moderate', 'frequent' ), true )
+						|| ! is_string( $value['after_hours'] ) || '' === trim( $value['after_hours'] ) || ! mb_check_encoding( $value['after_hours'], 'UTF-8' ) || mb_strlen( $value['after_hours'], 'UTF-8' ) > 400
+						|| 1 === preg_match( self::OUTBOUND_TEXT, $value['after_hours'] )
+						|| ! is_array( $value['hours'] ) || array() !== array_diff( array_keys( $value['hours'] ), array( 'timezone', 'weekly' ) )
+						|| ! isset( $value['hours']['weekly'] ) || ! is_array( $value['hours']['weekly'] )
+						|| ( array_key_exists( 'timezone', $value['hours'] ) && 'America/Bogota' !== $value['hours']['timezone'] ) ) {
 						return false;
 					}
 					break;

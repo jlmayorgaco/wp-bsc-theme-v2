@@ -59,7 +59,7 @@ final class ConfigStore implements ConfigStorePort {
 	private function project( array $row ): array {
 		$data = json_decode( $row['config_json'], true, 32, JSON_THROW_ON_ERROR );
 		return array_merge(
-			array_intersect_key( $data['config'], array_flip( array( 'instructions', 'topics', 'greeting', 'handoff', 'mode', 'daily_limit_cents', 'channels' ) ) ),
+			array_intersect_key( $data['config'], array_flip( array( 'instructions', 'topics', 'greeting', 'handoff', 'mode', 'daily_limit_cents', 'channels', 'personality' ) ) ),
 			array(
 				'version'    => (int) $row['version'],
 				'status'     => $row['state'],
