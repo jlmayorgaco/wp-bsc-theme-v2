@@ -15,11 +15,21 @@ use BSC\Chat\Ports\ConfigStore;
 /** Publica borradores mediante CAS. */
 final readonly class PublishConfig {
 	/**
-	 * Recibe el almacén de versiones.
+	 * Recibe el almacén de versiones y, opcionalmente, la puerta de corpus.
 	 *
-	 * @param ConfigStore $store Configuración por cuenta, equipo y canal.
+	 * @param ConfigStore      $store Configuración por cuenta, equipo y canal.
+	 * @param PublishGate|null $gate Puerta previa a publicar. Sin ella se publica como antes.
 	 */
-	public function __construct( private ConfigStore $store ) {}
+	public function __construct( private ConfigStore $store, private ?PublishGate $gate = null ) {}
+
+	/**
+	 * Indica si la composición montó la puerta. Producción debe exigir true.
+	 *
+	 * @return bool Verdadero con puerta.
+	 */
+	public function gated(): bool {
+		return null !== $this->gate;
+	}
 
 	/**
 	 * Publica el borrador si la revisión activa sigue vigente.
@@ -28,13 +38,28 @@ final readonly class PublishConfig {
 	 * @param int    $actor Usuario con permiso de configuración.
 	 * @param int    $draft Versión del borrador.
 	 * @param int    $expected Versión publicada al abrir el borrador.
-	 * @return array<string,mixed> Resultado público.
-	 * @throws OperationRejected Si las entradas o la revisión solicitada no son válidas.
+	 * @return array<string,mixed> Resultado público. Con puerta, incluye el informe del corpus.
+	 * @throws OperationRejected Si las entradas no son válidas, la revisión cambió o el corpus bloquea (conflict).
 	 */
 	public function handle( string $scope, int $actor, int $draft, int $expected ): array {
 		if ( min( $actor, $draft, $expected ) < 1 ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
-		return $this->store->publish( $scope, $actor, $draft, $expected );
+		if ( null === $this->gate ) {
+			return $this->store->publish( $scope, $actor, $draft, $expected );
+		}
+		$report = $this->gate->check( $scope, $draft, $expected );
+		if ( ! $report['publishable'] ) {
+			// El detalle queda en $gate->blocked_by(). El controlador solo traduce el 409.
+			$this->gate->record( $scope, $report, 'blocked' );
+			throw new OperationRejected( 'conflict' );
+		}
+		$result = $this->store->publish( $scope, $actor, $draft, $expected );
+		// Ya publicada, un fallo del registro no revierte ni lanza: se señala en el resultado.
+		$recorded = $this->gate->record( $scope, $report, 'published' );
+		return $result + array(
+			'corpus'          => $report,
+			'corpus_recorded' => $recorded,
+		);
 	}
 }
