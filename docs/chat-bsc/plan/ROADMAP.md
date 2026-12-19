@@ -85,11 +85,11 @@ IA10, IA11 e IA24 son pruebas con proveedor real y requieren autorización. Sin 
 
 **Listo cuando:** una nota de voz simulada recibe respuesta en texto a partir de su transcripción; las guías de venta publicadas cambian cómo orienta el bot sin saltarse sus límites; en el chat web las preguntas frecuentes, de producto y de compatibilidad se resuelven solas con fuente comprobable; salud, reclamos y dudas sin fuente llegan a una asesora con resumen; y cada cambio de guion pasa el corpus antes de publicarse.
 
-### H4 · WhatsApp real, supervisado · 5 tickets
+### H4 · WhatsApp real, supervisado · 6 tickets
 
 | Originales | Nuevos |
 |---|---|
-| QA02 | IA19 ADM14 CX04 MKT03 |
+| QA02 | IA19 ADM14 ADM20 CX04 MKT03 |
 
 Después Instagram, con respuesta a comentarios y paso a mensaje directo.
 

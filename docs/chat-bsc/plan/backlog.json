@@ -4284,5 +4284,40 @@
    "plugins/bsc-chat/tests/integration/OPS03.php",
    "plugins/bsc-chat/tests/integration/ADM19.php"
   ]
+ },
+ {
+  "operations": [],
+  "external": false,
+  "phase": "P3",
+  "group": "Integración",
+  "suite": "integration",
+  "review": "revisión especializada",
+  "hito": "H4",
+  "id": "ADM20",
+  "title": "Claves de proveedores desde wp-admin",
+  "wave": 16,
+  "depends": [
+   "IA25",
+   "ADM14",
+   "ADM19"
+  ],
+  "files": [
+   "plugins/bsc-chat/src/Infrastructure/Security/Secrets.php",
+   "plugins/bsc-chat/src/Infrastructure/Security/EnvFile.php",
+   "plugins/bsc-chat/src/Application/Operations/ProviderKeys.php",
+   "plugins/bsc-chat/src/Http/ProviderKeysController.php",
+   "plugins/bsc-chat/routes/providers.php",
+   "plugins/bsc-chat/screens/providers.php",
+   "plugins/bsc-chat/views/providers.php",
+   "plugins/bsc-chat/assets/js/providers.js",
+   "sass/plugins/bsc-chat/assets/css/providers.scss",
+   "plugins/bsc-chat/assets/css/providers.css",
+   "plugins/bsc-chat/assets/css/providers.css.map",
+   "plugins/bsc-chat/src/Module.php",
+   "plugins/bsc-chat/tests/integration/OPS03.php",
+   "plugins/bsc-chat/tests/integration/ADM20.php",
+   "tests/e2e/smoke/bsc-chat-adm20.spec.js",
+   "docs/chat-bsc/contratos/ADM20.yaml"
+  ]
  }
 ]
