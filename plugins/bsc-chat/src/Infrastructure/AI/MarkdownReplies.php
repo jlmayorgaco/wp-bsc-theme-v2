@@ -57,6 +57,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'points'                 => array( 'points', 'value', 'date', 'redeem_points', 'redeem_value', 'rest', 'missing' ),
 		'special-order'          => array( 'product', 'quantity', 'deposit', 'days', 'id' ),
 		'gift'                   => array( 'occasion', 'options' ),
+		'confirm-selection'      => array( 'options' ),
 	);
 
 	/**
