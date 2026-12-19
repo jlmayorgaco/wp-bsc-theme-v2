@@ -1,0 +1,34 @@
+// Punto de entrada de la aplicación de Chat BSC. La página PHP (src/Admin/App.php) deja `#bsc-chat-app`
+// con la configuración en `data-config`; aquí se monta React de WordPress (`wp.element`).
+import { createElement, createRoot, render } from '@wordpress/element';
+import { createClient } from './api.js';
+import { createLive } from './live.js';
+import { Shell } from './shell/Shell.jsx';
+import { Home } from './sections/home/Home.jsx';
+
+// Secciones ya migradas, por ruta. Cada ficha APP agrega la suya; las demás abren su URL PHP.
+const VIEWS = { '/inicio': Home };
+
+function boot() {
+  const root = window.document.getElementById('bsc-chat-app');
+  if (!root) return;
+  let config;
+  try {
+    config = JSON.parse(root.getAttribute('data-config') || '');
+    const client = createClient({ restUrl: config.restUrl, nonce: config.nonce });
+    const live = createLive({ client });
+    const tree = <Shell config={config} client={client} live={live} views={VIEWS} />;
+    root.replaceChildren();
+    if (createRoot) createRoot(root).render(tree);
+    else render(tree, root);
+    root.removeAttribute('data-config');
+  } catch (error) {
+    const note = window.document.createElement('p');
+    note.className = 'bsc-app__boot';
+    note.setAttribute('role', 'alert');
+    note.textContent = 'No se pudo iniciar Chat BSC. Recarga la página; si sigue igual, avisa a quien administra el sitio.';
+    root.replaceChildren(note);
+  }
+}
+
+boot();

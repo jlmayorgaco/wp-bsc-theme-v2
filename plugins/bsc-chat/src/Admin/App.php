@@ -1,0 +1,207 @@
+<?php
+/**
+ * Página de la aplicación de Chat BSC dentro de wp-admin (APP01).
+ *
+ * Una sola página, `admin.php?page=bsc-chat`, que monta una aplicación de React de WordPress en `#bsc-chat-app`
+ * dentro del área normal de wp-admin (`.wrap`), con el lateral y la barra superior visibles. Es la entrada
+ * «Chat BSC» del lateral (ver Menu::add_menu): las pantallas PHP siguen registradas, ocultas, con su slug y su permiso.
+ *
+ * La configuración inicial viaja en `data-config` y no lleva secretos: modo, URL REST, nonce de la sesión (el mismo
+ * que WordPress entrega a cualquier script del administrador), permisos de la persona y las secciones que puede ver.
+ * La aplicación no decide permisos: muestra lo que el servidor permite y el servidor vuelve a comprobarlos en cada ruta REST.
+ *
+ * @package BSC_Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Admin;
+
+use BSC\Chat\Module;
+
+/** Registra, protege y describe la página de la aplicación. */
+final class App {
+	public const SLUG = 'bsc-chat';
+
+	/** Nombre de cada sección en la navegación (PANEL.md §2). */
+	private const SECTIONS = array(
+		'inicio'           => 'Inicio',
+		'conversaciones'   => 'Conversaciones',
+		'campanas'         => 'Campañas',
+		'automatizaciones' => 'Automatizaciones',
+		'asistente'        => 'Asistente',
+		'informes'         => 'Informes',
+		'equipo'           => 'Equipo',
+		'ajustes'          => 'Ajustes',
+	);
+
+	/** Ruta de la aplicación de cada pantalla conocida. Las nuevas derivan la suya de sección y slug. */
+	private const ROUTES = array(
+		'bsc-chat-home'       => '/inicio',
+		'bsc-chat-inbox'      => '/conversaciones',
+		'bsc-chat-assistant'  => '/asistente/personalidad',
+		'bsc-chat-knowledge'  => '/asistente/conocimiento',
+		'bsc-chat-playbook'   => '/asistente/guias',
+		'bsc-chat-autonomy'   => '/asistente/autonomia',
+		'bsc-chat-playground' => '/asistente/pruebas',
+		'bsc-chat-followups'  => '/automatizaciones/seguimiento',
+		'bsc-chat-extensions' => '/automatizaciones/acciones',
+		'bsc-chat-channels'   => '/ajustes/canales',
+		'bsc-chat-providers'  => '/ajustes/proveedores',
+		'bsc-chat-privacy'    => '/ajustes/privacidad',
+		'bsc-chat-team'       => '/equipo/horarios',
+	);
+
+	/**
+	 * Identificador de pantalla que WordPress asignó a la página.
+	 *
+	 * @var string
+	 */
+	private static string $hook = '';
+
+	/** Identificador de pantalla registrado, o vacío si la página no existe para esta persona. */
+	public static function hook(): string {
+		return self::$hook;
+	}
+
+	/** Olvida la página registrada. Menu::add_menu lo llama antes de volver a registrar. */
+	public static function reset(): void {
+		self::$hook = '';
+	}
+
+	/** Dirección de la aplicación. */
+	public static function url(): string {
+		return admin_url( 'admin.php?page=' . self::SLUG );
+	}
+
+	/**
+	 * Permiso que exige la página: el de la primera pantalla que la persona puede ver.
+	 *
+	 * La aplicación no tiene un permiso propio. Quien puede abrir alguna pantalla del módulo puede abrir la
+	 * aplicación, y cada sección y cada ruta REST exigen el suyo. Vacío si no puede ver ninguna.
+	 */
+	public static function capability(): string {
+		foreach ( Screens::navigation() as $screens ) {
+			foreach ( $screens as $screen ) {
+				return (string) $screen['capability'];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Registra la página como la entrada visible «Chat BSC» bajo BSC.
+	 *
+	 * Lo llama Menu::add_menu. Sin módulo o sin ninguna pantalla permitida no registra nada.
+	 *
+	 * @return string Identificador de pantalla de WordPress, o vacío si no se registró.
+	 */
+	public static function add_page(): string {
+		self::reset();
+		$capability = self::capability();
+		if ( 'off' === Module::mode() || '' === $capability ) {
+			return '';
+		}
+		$hook       = add_submenu_page( Capabilities::MENU_PARENT, 'Chat BSC', 'Chat BSC', $capability, self::SLUG, array( self::class, 'render' ) );
+		self::$hook = is_string( $hook ) ? $hook : '';
+		return self::$hook;
+	}
+
+	/** Indica si la pantalla actual de wp-admin es la aplicación y la persona puede verla. */
+	public static function is_screen(): bool {
+		if ( '' === self::$hook || 'off' === Module::mode() || ! function_exists( 'get_current_screen' ) ) {
+			return false;
+		}
+		$screen = get_current_screen();
+		return is_object( $screen ) && self::$hook === $screen->id && current_user_can( self::capability() );
+	}
+
+	/**
+	 * Ruta de la aplicación para una pantalla.
+	 *
+	 * @param string $slug Slug de la pantalla.
+	 * @param string $section Sección a la que pertenece.
+	 */
+	public static function route( string $slug, string $section ): string {
+		return self::ROUTES[ $slug ] ?? '/' . $section . '/' . preg_replace( '/^bsc-chat-/', '', $slug );
+	}
+
+	/**
+	 * Configuración inicial. Sin secretos ni datos de clientas.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function config(): array {
+		$sections = array();
+		$known    = array();
+		foreach ( Screens::SECTIONS as $key ) {
+			foreach ( Screens::by_section( $key, false ) as $slug => $screen ) {
+				$known[] = self::route( $slug, $key );
+			}
+		}
+		foreach ( Screens::navigation() as $key => $screens ) {
+			$tabs = array();
+			foreach ( $screens as $slug => $screen ) {
+				$tabs[] = array(
+					'slug'      => $slug,
+					'label'     => $screen['label'],
+					'title'     => $screen['title'],
+					'route'     => self::route( $slug, $key ),
+					'legacyUrl' => admin_url( 'admin.php?page=' . $slug ),
+				);
+			}
+			$sections[] = array(
+				'key'   => $key,
+				'label' => self::SECTIONS[ $key ] ?? $key,
+				'tabs'  => $tabs,
+			);
+		}
+		return array(
+			'version'      => 1,
+			'mode'         => Module::mode(),
+			'restUrl'      => rest_url( 'bsc-chat/v1/' ),
+			'nonce'        => wp_create_nonce( 'wp_rest' ),
+			'adminUrl'     => admin_url( 'index.php' ),
+			'loginUrl'     => wp_login_url( self::url() ),
+			'appUrl'       => self::url(),
+			'canConfigure' => current_user_can( Menu::CONFIGURE ),
+			'capabilities' => array_values( array_filter( Capabilities::ALL, 'current_user_can' ) ),
+			'sections'     => $sections,
+			'known'        => array_values( array_unique( $known ) ),
+		);
+	}
+
+	/**
+	 * Recursos compilados: dependencias de WordPress y versión que genera tools/build-bsc-chat-app.cjs.
+	 *
+	 * @return array{dependencies:list<string>,version:string}
+	 */
+	public static function asset(): array {
+		$file   = dirname( __DIR__, 2 ) . '/assets/app/app.asset.php';
+		$data   = is_file( $file ) ? include $file : array();
+		$data   = is_array( $data ) ? $data : array();
+		$deps   = isset( $data['dependencies'] ) && is_array( $data['dependencies'] ) ? array_values( array_filter( $data['dependencies'], 'is_string' ) ) : array( 'wp-element', 'wp-api-fetch' );
+		$latest = isset( $data['version'] ) && is_string( $data['version'] ) && '' !== $data['version'] ? $data['version'] : '1.0.0';
+		return array(
+			'dependencies' => $deps,
+			'version'      => $latest,
+		);
+	}
+
+	/** Dibuja el contenedor de la aplicación. Sin módulo o sin permiso no dibuja nada. */
+	public static function render(): void {
+		if ( 'off' === Module::mode() || '' === self::capability() || ! current_user_can( self::capability() ) ) {
+			return;
+		}
+		$json = wp_json_encode( self::config() );
+		?>
+		<div class="wrap bsc-chat-app-wrap">
+			<hr class="wp-header-end">
+			<div id="bsc-chat-app" class="bsc-chat" data-config="<?php echo esc_attr( false === $json ? '{}' : $json ); ?>">
+				<p class="bsc-app__boot" role="status">Cargando Chat BSC…</p>
+				<noscript><p class="bsc-app__boot">Chat BSC necesita JavaScript. Actívalo en el navegador para usar la aplicación.</p></noscript>
+			</div>
+		</div>
+		<?php
+	}
+}

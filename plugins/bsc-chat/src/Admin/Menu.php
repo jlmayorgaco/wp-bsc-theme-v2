@@ -138,10 +138,11 @@ final class Menu {
 	/**
 	 * Registra las pantallas del módulo con una sola entrada visible bajo BSC.
 	 *
-	 * Todas conservan su slug, su capacidad y su función de salida. Solo la pantalla de entrada
-	 * (Inicio o la primera permitida) cuelga de BSC y se llama «Chat BSC»; las demás se registran
-	 * sin menú padre, de modo que `admin.php?page=<slug>` sigue funcionando, el permiso se exige
-	 * igual y `get_plugin_page_hook()` las resuelve, pero el lateral no las lista.
+	 * Todas conservan su slug, su capacidad y su función de salida. Solo una cuelga de BSC y se llama
+	 * «Chat BSC»: la aplicación de una sola página (App, APP01) y, donde la clase no existe, la pantalla de
+	 * entrada (Inicio o la primera permitida). Las demás se registran sin menú padre, de modo que
+	 * `admin.php?page=<slug>` sigue funcionando, el permiso se exige igual y `get_plugin_page_hook()` las
+	 * resuelve, pero el lateral no las lista.
 	 */
 	public static function add_menu(): void {
 		self::$entry          = '';
@@ -150,15 +151,21 @@ final class Menu {
 		self::$hook           = '';
 		self::$assistant_hook = '';
 		self::$followups_hook = '';
+		if ( class_exists( App::class ) ) {
+			App::reset();
+		}
 		if ( 'off' === Module::mode() ) {
 			return;
 		}
 		$entry = Screens::entry();
-		$show  = static function ( string $slug, string $title, string $label ) use ( $entry ): array {
-			return $slug === $entry ? array( Capabilities::MENU_PARENT, $title, 'Chat BSC' ) : array( '', $title, $label );
+		// La entrada visible es la aplicación (APP01) cuando existe; si no, la primera pantalla permitida (ADM21).
+		// `class_exists` evita cargar la aplicación en un arranque que no la incluye.
+		$app   = '' !== $entry && class_exists( App::class ) ? App::add_page() : '';
+		$show  = static function ( string $slug, string $title, string $label ) use ( $entry, $app ): array {
+			return '' === $app && $slug === $entry ? array( Capabilities::MENU_PARENT, $title, 'Chat BSC' ) : array( '', $title, $label );
 		};
-		$added = static function ( string $slug, mixed $hook, string $title = '' ) use ( $entry ): string {
-			if ( $slug === $entry ) {
+		$added = static function ( string $slug, mixed $hook, string $title = '' ) use ( $entry, $app ): string {
+			if ( '' === $app && $slug === $entry ) {
 				self::$entry = $slug;
 			}
 			self::$pages[] = $slug;
@@ -199,6 +206,10 @@ final class Menu {
 				);
 				Screens::set_hook( $slug, $hook );
 			}
+		}
+		if ( '' !== $app ) {
+			self::$entry   = App::SLUG;
+			self::$pages[] = App::SLUG;
 		}
 		// Los filtros de resaltado se enganchan aquí, no en el arranque: solo existen si hay una entrada que resaltar.
 		if ( '' !== self::$entry && function_exists( 'add_filter' ) ) {

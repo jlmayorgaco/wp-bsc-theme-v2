@@ -1,0 +1,122 @@
+// Cliente REST de la aplicación de Chat BSC. Solo habla con `bsc-chat/v1`, sobre `wp.apiFetch`.
+// La aplicación no decide permisos: traduce la respuesta del servidor a un estado común (ver `classify`).
+import apiFetch from '@wordpress/api-fetch';
+
+export function uuid() {
+  const crypto = window.crypto;
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+/** Error de la API. `status` 0 significa que la solicitud no llegó al servidor. */
+export class ApiError extends Error {
+  constructor(status, options = {}) {
+    super(options.message || 'No se pudo completar la solicitud.');
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = options.code || '';
+    this.retryAt = options.retryAt || 0;
+  }
+}
+
+/**
+ * Estado común de una falla: `offline`, `session` (401), `forbidden` (403), `conflict` (409), `server` (5xx)
+ * o `failed` para el resto. Las vistas eligen el estado de `States.jsx` con este valor.
+ */
+export function classify(error) {
+  const status = error && typeof error.status === 'number' ? error.status : 0;
+  if (status === 0) return 'offline';
+  if (status === 401) return 'session';
+  if (status === 403) return 'forbidden';
+  if (status === 409) return 'conflict';
+  return status >= 500 ? 'server' : 'failed';
+}
+
+/** Una falla de permiso o de sesión no se arregla repitiendo: la capa `live` deja de consultar. */
+export function isFatal(error) {
+  const kind = classify(error);
+  return kind === 'session' || kind === 'forbidden';
+}
+
+function retryAt(response) {
+  const header = response.headers.get('Retry-After');
+  if (header === null) return 0;
+  const seconds = Number(header);
+  return Number.isFinite(seconds) ? Date.now() + Math.max(0, seconds) * 1000 : Date.parse(header) || 0;
+}
+
+/**
+ * @param {{restUrl:string, nonce:string, fetcher?:Function}} options
+ */
+export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
+  const base = new URL(restUrl, window.location.href);
+  if (base.origin !== window.location.origin || !['http:', 'https:'].includes(base.protocol)) {
+    throw new Error('Origen no permitido.');
+  }
+
+  function endpoint(path, query) {
+    if (!/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(path)) throw new Error('Ruta no permitida.');
+    const url = new URL(base);
+    if (url.searchParams.has('rest_route')) {
+      url.searchParams.set('rest_route', url.searchParams.get('rest_route').replace(/\/$/, '') + '/' + path);
+    } else {
+      url.pathname = url.pathname.replace(/\/$/, '') + '/' + path;
+    }
+    Object.entries(query || {}).forEach(([name, value]) => {
+      if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, value);
+    });
+    return url.toString();
+  }
+
+  /** Devuelve la respuesta cruda (también 304) o lanza `ApiError`. Nunca lanza por un estado HTTP no exitoso sin traducirlo. */
+  async function send(path, { method = 'GET', query, data, signal, key, etag } = {}) {
+    const headers = { 'X-WP-Nonce': nonce };
+    // Toda escritura lleva una clave de idempotencia: un reintento con la misma clave no repite el efecto.
+    if (method !== 'GET') headers['Idempotency-Key'] = key || uuid();
+    if (etag) headers['If-None-Match'] = etag;
+    let response;
+    try {
+      response = await fetcher({ url: endpoint(path, query), method, headers, data, signal, parse: false, cache: 'no-store', credentials: 'same-origin' });
+    } catch (thrown) {
+      if (typeof Response !== 'undefined' && thrown instanceof Response) {
+        response = thrown;
+      } else if (thrown && thrown.name === 'AbortError') {
+        throw thrown;
+      } else {
+        throw new ApiError(0, { code: 'offline', message: 'Sin conexión.' });
+      }
+    }
+    if (response.status === 304) return response;
+    if (!response.ok) throw new ApiError(response.status, { retryAt: retryAt(response) });
+    return response;
+  }
+
+  async function json(response) {
+    try {
+      return await response.json();
+    } catch (error) {
+      throw new ApiError(502, { code: 'invalid_json', message: 'Respuesta no válida.' });
+    }
+  }
+
+  return {
+    /** Lectura simple. */
+    async get(path, options = {}) {
+      return json(await send(path, options));
+    },
+    /** Escritura con clave de idempotencia (la que se pasa en `key` o una nueva). */
+    async post(path, data, options = {}) {
+      return json(await send(path, { ...options, method: 'POST', data }));
+    },
+    /** Lectura condicional para la capa `live`: `{ notModified }` o `{ data, etag }`. */
+    async conditional(path, { etag, signal, query } = {}) {
+      const response = await send(path, { etag, signal, query });
+      if (response.status === 304) return { notModified: true, etag };
+      return { notModified: false, data: await json(response), etag: response.headers.get('ETag') || '' };
+    },
+  };
+}

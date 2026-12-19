@@ -488,6 +488,10 @@ final class Routes {
 		if ( isset( $input_query['rest_route'] ) && $request->get_route() === $input_query['rest_route'] ) {
 			unset( $input_query['rest_route'] );
 		}
+		// `wp.apiFetch` añade `_locale=user` a toda petición; es un parámetro de WordPress, no de la operación.
+		if ( isset( $input_query['_locale'] ) && 'user' === $input_query['_locale'] ) {
+			unset( $input_query['_locale'] );
+		}
 		if ( ! self::valid_query( $operation, $input_query, $declared['legacy_query'] ?? null, $declared['custom_query'] ?? array() ) ) {
 			throw new Errors( 'invalid_request' );
 		}

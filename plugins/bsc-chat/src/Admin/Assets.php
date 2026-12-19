@@ -53,8 +53,31 @@ final class Assets {
 		return self::active() ? $classes . ' bsc-chat-screen' : $classes;
 	}
 
+	/** Indica si la pantalla actual es la aplicación de una sola página (APP01). */
+	private static function app(): bool {
+		return class_exists( App::class ) && App::is_screen();
+	}
+
+	/**
+	 * Carga el paquete compilado y su hoja, solo en la página de la aplicación.
+	 *
+	 * No añade la clase `bsc-chat-screen`: esa clase oculta el lateral y la barra de WordPress, y la aplicación
+	 * vive dentro de ellos.
+	 */
+	private static function enqueue_app(): void {
+		$base  = get_stylesheet_directory_uri() . '/plugins/bsc-chat/assets/';
+		$asset = App::asset();
+		wp_enqueue_style( 'bsc-chat-tokens', $base . 'css/tokens.css', array(), '1.0.0' );
+		wp_enqueue_style( 'bsc-chat-spa', $base . 'css/app.css', array( 'bsc-chat-tokens' ), $asset['version'] );
+		wp_enqueue_script( 'bsc-chat-spa', $base . 'app/app.js', $asset['dependencies'], $asset['version'], true );
+	}
+
 	/** Carga hojas y cliente de la bandeja. */
 	public static function enqueue(): void {
+		if ( self::app() ) {
+			self::enqueue_app();
+			return;
+		}
 		if ( ! self::active() ) {
 			return;
 		}

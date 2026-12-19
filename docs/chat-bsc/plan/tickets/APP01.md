@@ -36,6 +36,7 @@ Contrato común: [APP.md](../APP.md). Diseño: [DESIGN.md](../../DESIGN.md), [PA
 - `plugins/bsc-chat/src/Admin/App.php`
 - `plugins/bsc-chat/src/Admin/Menu.php`
 - `plugins/bsc-chat/src/Admin/Assets.php`
+- `plugins/bsc-chat/src/Http/Routes.php`
 - `tools/build-bsc-chat-app.cjs`
 - `tools/check-app-build-sync.js`
 - `package.json`
