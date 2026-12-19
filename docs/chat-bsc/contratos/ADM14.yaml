@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM14 Activación guiada de canales
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Lista de pasos por canal (WhatsApp,
+    Instagram y chat web) con su estado comprobado y el siguiente paso: configuración presente, webhook verificado,
+    plantillas aprobadas, mensaje de prueba recibido y mensaje de prueba enviado. En el canal web se suma, como
+    prerrequisito de producción, que la pausa del Centro de control lo cubra.
+
+    Reglas de seguridad. La ruta solo lee: no envía mensajes, no llama a Meta y no escribe. Los secretos nunca salen:
+    cada ajuste se informa por su nombre público y un estado (`valid` es forma correcta, no validez ante Meta, que es una
+    prueba externa), sin valor ni fragmento. El estado de cada paso sale de datos locales que guardan los demás módulos.
+    `done` exige evidencia; `pending` es que la fuente respondió y aún no hay registro; `unchecked` es que la fuente no
+    puede decirlo (el dato no existe, falló la lectura o el valor no es confiable); `not_applicable` es que el canal no
+    usa el paso. En web, el hecho `pause_covers` queda fijo en `false` hasta que la pausa del Centro de control admita el canal. Un canal solo se puede activar (`can_activate`) cuando todos sus pasos aplicables están en `done`.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /channel-setup:
+    get:
+      operationId: ChannelSetup_checklist
+      tags: [ChannelSetup]
+      summary: Pasos de activación de cada canal con su estado y el siguiente paso
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/channel-setup.php
+      x-application: BSC\Chat\Application\Operations\ChannelChecklist
+      responses:
+        '200':
+          description: Un elemento por canal, en el orden whatsapp, instagram, web.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Checklist'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    Checklist:
+      type: object
+      additionalProperties: false
+      required: [channels, degraded]
+      properties:
+        channels:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Channel'
+        degraded:
+          type: boolean
+          description: Verdadero si la lectura de los registros locales de algún canal falló. Esos pasos quedan `unchecked`.
+    Channel:
+      type: object
+      additionalProperties: false
+      required: [channel, state, can_activate, next, steps]
+      properties:
+        channel: { type: string, enum: [whatsapp, instagram, web] }
+        state:
+          type: string
+          enum: [not_configured, partial, complete]
+          description: >-
+            `complete` si todos los pasos aplicables están cumplidos. `not_configured` solo si todos los ajustes del canal
+            están en `missing` (ausentes) y ningún paso está cumplido; un ajuste `malformed`, `off` o `unchecked` ya cuenta
+            como configuración empezada. `partial` en los demás casos.
+        can_activate:
+          type: boolean
+          description: Verdadero solo si no queda ningún paso aplicable sin cumplir (ni pendiente ni sin comprobar).
+        next:
+          description: Primer paso aplicable sin cumplir, o nulo si el canal está completo.
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [step, action]
+              properties:
+                step: { $ref: '#/components/schemas/StepId' }
+                action:
+                  type: string
+                  enum: [set_settings, verify_webhook, approve_templates, send_test_inbound, send_test_outbound, cover_web_pause]
+        steps:
+          type: array
+          description: >-
+            En orden: config, webhook, templates, inbound, outbound y, solo en web, pause. Webhook y plantillas no aplican
+            al canal web; plantillas tampoco a Instagram. `pause` depende del hecho `pause_covers`, que la conexión deja
+            fijo en `false` hasta que la pausa del Centro de control admita el canal web.
+          items:
+            $ref: '#/components/schemas/Step'
+    StepId:
+      type: string
+      enum: [config, webhook, templates, inbound, outbound, pause]
+    Step:
+      type: object
+      additionalProperties: false
+      required: [id, state, detail, at]
+      properties:
+        id: { $ref: '#/components/schemas/StepId' }
+        state: { type: string, enum: [done, pending, unchecked, not_applicable] }
+        detail:
+          description: Código del motivo; la pantalla lo traduce a texto.
+          oneOf:
+            - type: 'null'
+            - type: string
+              enum:
+                - missing_settings
+                - malformed_settings
+                - unchecked_settings
+                - blocked_by_config
+                - no_record
+                - source_unavailable
+                - invalid_data
+                - templates_incomplete
+                - no_templates
+                - not_covered
+        at:
+          description: Momento del registro que cumple el paso (UTC), si lo hay. Debe ser una fecha real y no futura (margen de 5 minutos); si no, el paso queda `unchecked` con `invalid_data`.
+          oneOf:
+            - type: 'null'
+            - { type: string, pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$' }
+        progress:
+          type: object
+          additionalProperties: false
+          description: Solo en `templates`.
+          required: [approved, expected]
+          properties:
+            approved: { type: integer, minimum: 0 }
+            expected: { type: integer, minimum: 0 }
+        settings:
+          type: array
+          description: Solo en `config`. Nunca incluye el valor.
+          items:
+            $ref: '#/components/schemas/Setting'
+    Setting:
+      type: object
+      additionalProperties: false
+      required: [id, name, state]
+      properties:
+        id:
+          type: string
+          enum: [whatsapp_account, instagram_account, meta_token, meta_app, meta_verify, encryption, web_enabled]
+        name: { type: string, description: 'Nombre público del ajuste del servidor, por ejemplo BSC_CHAT_META_TOKEN.' }
+        state:
+          type: string
+          enum: [valid, malformed, missing, off, unchecked]
+          description: >-
+            `valid`: presente con la forma esperada (no implica que Meta lo acepte). `malformed`: presente con forma
+            incorrecta. `missing`: ausente. `off`: solo `web_enabled`, apagado con 0 o false. `unchecked`: el lector del ajuste falló.
