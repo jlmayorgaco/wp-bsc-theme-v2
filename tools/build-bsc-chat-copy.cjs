@@ -56,6 +56,7 @@ const sources = Object.freeze({
   'messages/es_CO/complete-routine.md': ['step', 'product'],
   'messages/es_CO/points.md': ['points', 'value', 'date', 'redeem_points', 'redeem_value', 'rest', 'missing'],
   'messages/es_CO/special-order.md': ['product', 'quantity', 'deposit', 'days', 'id'],
+  'messages/es_CO/gift.md': ['occasion', 'options'],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 
