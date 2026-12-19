@@ -54,6 +54,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'nudge-free-shipping'    => array( 'amount' ),
 		'free-shipping-gap'      => array( 'gap' ),
 		'complete-routine'       => array( 'step', 'product' ),
+		'points'                 => array( 'points', 'value', 'date', 'redeem_points', 'redeem_value', 'rest', 'missing' ),
 	);
 
 	/**

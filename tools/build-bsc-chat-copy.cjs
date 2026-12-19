@@ -54,6 +54,7 @@ const sources = Object.freeze({
   'messages/es_CO/nudge-free-shipping.md': ['amount'],
   'messages/es_CO/free-shipping-gap.md': ['gap'],
   'messages/es_CO/complete-routine.md': ['step', 'product'],
+  'messages/es_CO/points.md': ['points', 'value', 'date', 'redeem_points', 'redeem_value', 'rest', 'missing'],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 
