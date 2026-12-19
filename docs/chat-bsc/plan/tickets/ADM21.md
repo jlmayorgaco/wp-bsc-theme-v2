@@ -41,16 +41,47 @@ Hoy cada pantalla del chat se registra como un submenú suelto bajo BSC. Eso dej
 - `plugins/bsc-chat/src/Admin/Menu.php`
 - `plugins/bsc-chat/src/Admin/Screens.php`
 - `plugins/bsc-chat/src/Admin/Capabilities.php`
+- `plugins/bsc-chat/src/Admin/Assets.php`
 - `plugins/bsc-chat/views/partials/nav.php`
 - `plugins/bsc-chat/views/inbox.php`
 - `plugins/bsc-chat/views/assistant.php`
 - `plugins/bsc-chat/views/followups.php`
-- `plugins/bsc-chat/views/*.php` (solo para usar la cabecera y la navegación comunes)
-- `plugins/bsc-chat/screens/*.php` (solo `label` y `order`)
-- `sass/plugins/bsc-chat/assets/css/*.scss`
-- `plugins/bsc-chat/assets/css/*.css`
+- `plugins/bsc-chat/views/home.php`
+- `plugins/bsc-chat/views/knowledge.php`
+- `plugins/bsc-chat/views/playbook.php`
+- `plugins/bsc-chat/views/playground.php`
+- `plugins/bsc-chat/views/autonomy.php`
+- `plugins/bsc-chat/views/channels.php`
+- `plugins/bsc-chat/views/providers.php`
+- `plugins/bsc-chat/views/privacy.php`
+- `plugins/bsc-chat/views/team.php`
+- `plugins/bsc-chat/views/extensions.php`
+- `plugins/bsc-chat/screens/home.php`
+- `plugins/bsc-chat/screens/knowledge.php`
+- `plugins/bsc-chat/screens/playbook.php`
+- `plugins/bsc-chat/screens/playground.php`
+- `plugins/bsc-chat/screens/autonomy.php`
+- `plugins/bsc-chat/screens/channels.php`
+- `plugins/bsc-chat/screens/providers.php`
+- `plugins/bsc-chat/screens/privacy.php`
+- `plugins/bsc-chat/screens/team.php`
+- `plugins/bsc-chat/screens/extensions.php`
+- `sass/plugins/bsc-chat/assets/css/nav.scss`
+- `sass/plugins/bsc-chat/assets/css/home.scss`
+- `sass/plugins/bsc-chat/assets/css/inbox.scss`
+- `sass/plugins/bsc-chat/assets/css/assistant.scss`
+- `sass/plugins/bsc-chat/assets/css/followups.scss`
+- `plugins/bsc-chat/assets/css/nav.css`
+- `plugins/bsc-chat/assets/css/home.css`
+- `plugins/bsc-chat/assets/css/inbox.css`
+- `plugins/bsc-chat/assets/css/assistant.css`
+- `plugins/bsc-chat/assets/css/followups.css`
+- `plugins/bsc-chat/assets/css/nav.css.map`
+- `plugins/bsc-chat/assets/css/home.css.map`
+- `plugins/bsc-chat/assets/css/inbox.css.map`
+- `plugins/bsc-chat/assets/css/assistant.css.map`
+- `plugins/bsc-chat/assets/css/followups.css.map`
 - `plugins/bsc-chat/assets/js/nav.js`
-- `plugins/bsc-chat/src/Admin/Assets.php`
 - `plugins/bsc-chat/tests/integration/ADM21.php`
 - `plugins/bsc-chat/tests/integration/F09.php`
 - `plugins/bsc-chat/tests/integration/ADM01.php`
@@ -58,7 +89,7 @@ Hoy cada pantalla del chat se registra como un submenú suelto bajo BSC. Eso dej
 - `tests/e2e/smoke/admin-dashboard.spec.js`
 - `tests/e2e/smoke/admin-roles.spec.js`
 
-Los demás archivos se consultan en modo lectura. Si falta un contrato o hace falta editar otro archivo, registra la dependencia con el coordinador.
+Las vistas y los descriptores se tocan solo para usar la cabecera y la navegación comunes, y en los descriptores solo `label` y `order`. Los demás archivos se consultan en modo lectura. Si falta un contrato o hace falta editar otro archivo, registra la dependencia con el coordinador.
 
 ## Criterios de aceptación
 
