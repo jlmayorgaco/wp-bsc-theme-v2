@@ -25,6 +25,7 @@ final class Errors extends RuntimeException {
 		'conflict'          => array( 409, 'La solicitud entra en conflicto.' ),
 		'offer_unavailable' => array( 422, 'La presentación o cantidad solicitada no está disponible.' ),
 		'price_changed'     => array( 422, 'El precio cambió. Revisa la cotización antes de continuar.' ),
+		'rate_limited'      => array( 429, 'Demasiadas solicitudes. Espera un momento.' ),
 		'unavailable'       => array( 503, 'Servicio no disponible.' ),
 	);
 

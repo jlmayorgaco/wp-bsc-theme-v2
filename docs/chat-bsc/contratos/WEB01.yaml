@@ -1,0 +1,221 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · WEB01 Canal web y sesión firmada
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Tres rutas públicas para la
+    visitante anónima de la tienda: abrir una sesión, enviar un mensaje y leer las respuestas del equipo.
+    No hay sesión de WordPress ni capacidad: la autorización es una sesión firmada que viaja en el cuerpo
+    (nunca en la URL ni en cabeceras), con límite de frecuencia por sesión y por IP. La IP solo se guarda como
+    huella con clave. El texto es texto plano: el marcado se rechaza, nunca se reescribe, y el cliente debe mostrarlo con
+    textContent, nunca como HTML. Con el módulo o el canal web apagados las tres rutas responden 403 y no
+    escriben nada. Las horas son segundos Unix UTC. Ninguna respuesta incluye datos del equipo.
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths:
+  /web/sessions:
+    post:
+      operationId: Web_open
+      tags:
+        - Web
+      summary: Abre una sesión anónima
+      description: >-
+        Devuelve la sesión firmada que la visitante presentará en las demás rutas. Es una cadena opaca de
+        hasta 200 caracteres: no se interpreta, se guarda y se reenvía. Límite por IP (10 por 10 minutos).
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebOpen'
+      responses:
+        '201':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSession'
+        '400':
+          description: Cuerpo fuera del contrato.
+        '403':
+          description: Canal apagado, IP no identificable u origen no permitido.
+        '429':
+          description: Límite de aperturas superado.
+  /web/messages:
+    post:
+      operationId: Web_send
+      tags:
+        - Web
+      summary: Envía un mensaje de la visitante
+      description: >-
+        Idempotente por `key`: repetir el mismo texto con la misma clave no crea otro mensaje. La misma clave
+        con otro texto es un conflicto. La clave vale solo dentro de la sesión. Límite de 12 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebSend'
+      responses:
+        '202':
+          description: Mensaje recibido. Si la sesión rotó, `session` trae la nueva y la anterior deja de valer en 2 minutos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebAccepted'
+        '400':
+          description: Texto vacío, de más de 1000 caracteres o 4000 bytes, con marcado o caracteres no permitidos, clave que no es UUID o cuerpo fuera del contrato.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Es siempre la misma respuesta, sin detalle.
+        '409':
+          description: La clave ya se usó con otro texto.
+        '429':
+          description: Límite de frecuencia superado. No se encola ningún trabajo.
+        '503':
+          description: Almacén no disponible. No se concede nada por omisión.
+  /web/poll:
+    post:
+      operationId: Web_poll
+      tags:
+        - Web
+      summary: Lee las respuestas posteriores a un cursor
+      description: >-
+        Consulta incremental: devuelve hasta 50 respuestas con `seq` mayor que `after`, solo de la sesión
+        que pregunta. Se usa POST para que la sesión no viaje en la URL. Límite de 60 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebPoll'
+      responses:
+        '200':
+          description: Respuestas nuevas. Si la sesión rotó, `session` trae la nueva.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebReplies'
+        '400':
+          description: Cuerpo fuera del contrato.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Sin detalle.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible.
+components:
+  schemas:
+    WebOpen:
+      type: object
+      additionalProperties: false
+      required:
+        - page
+      properties:
+        page:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '^/[A-Za-z0-9._~%/-]{0,198}$'
+          description: Ruta de la página donde empezó la conversación, sin dominio ni consulta.
+    WebSession:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - expires_in
+      properties:
+        session:
+          type: string
+          maxLength: 200
+          description: Sesión firmada y opaca. Caduca a las 24 horas sin uso y a los 7 días como máximo.
+        expires_in:
+          type: integer
+          description: Segundos de validez de esta emisión.
+    WebSend:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - key
+        - text
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        key:
+          type: string
+          format: uuid
+          description: Clave de idempotencia generada por el cliente, una por mensaje.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Texto plano, sin cambios. Se rechaza el marcado (`<` seguido de letra, `/`, `!` o `?`), los caracteres de control salvo salto de línea y tabulador, los de formato Unicode y los separadores de línea y párrafo.
+    WebAccepted:
+      type: object
+      required:
+        - accepted
+      properties:
+        accepted:
+          type: boolean
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    WebPoll:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        after:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+          description: Última secuencia que la visitante ya tiene. Por defecto 0.
+    WebReplies:
+      type: object
+      required:
+        - messages
+        - next
+      properties:
+        messages:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/WebReply'
+        next:
+          type: integer
+          description: Cursor para la siguiente consulta.
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    WebReply:
+      type: object
+      additionalProperties: false
+      required:
+        - seq
+        - text
+        - at
+      properties:
+        seq:
+          type: integer
+        text:
+          type: string
+          description: Texto plano. Mostrar con textContent.
+        at:
+          type: integer
+          description: Segundos Unix UTC.
