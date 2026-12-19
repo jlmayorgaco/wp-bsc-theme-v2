@@ -661,6 +661,19 @@ function bsc_ajax_save_tracking(): void {
 		if ( $email_error ) {
 			error_log( 'BSC: error al enviar email de envío — ' . $email_error );
 		}
+
+		// POS01: marca cuándo se guardó la guía; el aviso del chat no despierta guías anteriores a su activación.
+		update_post_meta( $order_id, '_bsc_tracking_saved_at', time() );
+
+		// POS01: marca cuándo se guardó la guía; el aviso del chat no despierta guías anteriores a su activación.
+		update_post_meta( $order_id, '_bsc_tracking_saved_at', time() );
+
+		// POS01: avisa al chat de la guía ya guardada y del correo ya intentado. Un fallo del chat nunca rompe el guardado.
+		try {
+			do_action( 'bsc_order_tracking_saved', $order_id, hash( 'sha256', $tracking_code . "\n" . $tracking_link ) );
+		} catch ( Throwable $chat_error ) {
+			error_log( 'BSC: aviso de guía al chat falló (' . get_class( $chat_error ) . ')' );
+		}
 	}
 
 	wp_send_json_success(
