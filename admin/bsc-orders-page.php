@@ -150,6 +150,35 @@ function bsc_handle_bulk_export(): void {
 	}
 }
 
+// ADM10: «Escribir a la clienta» desde el pedido. Sin el módulo de chat no se registra nada.
+if ( class_exists( '\BSC\Chat\Admin\OrderLink' ) ) {
+	add_action(
+		'admin_init',
+		function (): void {
+			// phpcs:disable WordPress.Security.NonceVerification -- OrderLink::handle_post() verifica el nonce y el permiso.
+			if ( ! \BSC\Chat\Admin\OrderLink::available() || ! isset( $_POST['bsc_chat_order_write'] ) || 'bsc-orders' !== ( isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '' ) ) {
+				return;
+			}
+			// phpcs:disable WordPress.Security.ValidatedSanitizedInput -- Los campos se validan uno a uno en OrderLink::handle_post().
+			$result = \BSC\Chat\Admin\OrderLink::handle_request( (array) wp_unslash( $_POST ) );
+			$order  = isset( $_POST['order'] ) ? absint( wp_unslash( $_POST['order'] ) ) : 0;
+			// phpcs:enable WordPress.Security.ValidatedSanitizedInput
+			// phpcs:enable WordPress.Security.NonceVerification
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page'            => 'bsc-orders',
+						'bsc_chat_order'  => $order,
+						'bsc_chat_result' => $result['code'],
+					),
+					admin_url( 'admin.php' )
+				)
+			);
+			exit;
+		}
+	);
+}
+
 // Status tabs config
 function bsc_orders_status_tabs(): array {
 	return array(
@@ -307,6 +336,23 @@ function bsc_render_orders_page(): void {
 
 	if ( isset( $_GET['bsc_abono_order'] ) ) {
 		bsc_render_showroom_deposit_order( absint( wp_unslash( $_GET['bsc_abono_order'] ) ) );
+		return;
+	}
+
+	// ADM10: panel del chat de un pedido. Sin el módulo de chat la pantalla no cambia.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Lectura GET de navegación, el panel no cambia nada y el envío exige nonce.
+	if ( isset( $_GET['bsc_chat_order'] ) && class_exists( '\BSC\Chat\Admin\OrderLink' ) && \BSC\Chat\Admin\OrderLink::available() ) {
+		ob_start();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Lectura GET de navegación, pedido y código de aviso saneados.
+		\BSC\Chat\Admin\OrderLink::print_for( absint( wp_unslash( $_GET['bsc_chat_order'] ) ), isset( $_GET['bsc_chat_result'] ) ? sanitize_key( wp_unslash( $_GET['bsc_chat_result'] ) ) : '' );
+		$chat_panel = (string) ob_get_clean();
+		?>
+		<div class="wrap bsc-admin-orders">
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=bsc-orders' ) ); ?>">Volver a pedidos</a>
+			<h1>Chat del pedido</h1>
+			<?php echo '' !== $chat_panel ? $chat_panel : '<p>Este pedido no tiene una conversación de chat que puedas ver.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML escapado por OrderLink. ?>
+		</div>
+		<?php
 		return;
 	}
 
