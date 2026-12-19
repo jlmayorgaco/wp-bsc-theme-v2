@@ -46,6 +46,8 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'compatibility-tie'      => array( 'step' ),
 		'compatibility-separate' => array(),
 		'compatibility-pending'  => array(),
+		'substitute'             => array( 'product', 'options' ),
+		'substitute-restock'     => array( 'product' ),
 	);
 
 	/**

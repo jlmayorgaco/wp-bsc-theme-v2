@@ -3818,6 +3818,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Actions/SuggestSubstitute.php",
    "plugins/bsc-chat/messages/es_CO/substitute.md",
+   "plugins/bsc-chat/messages/es_CO/substitute-restock.md",
    "plugins/bsc-chat/tests/unit/NEG01.php"
   ],
   "suite": "unit",
