@@ -40,7 +40,11 @@
  * persona puede ver, incluidas las tres históricas (Conversaciones, Asistente y
  * Seguimiento), ordenadas por `order` y luego por etiqueta. `navigation()` agrupa
  * las secciones en el orden de PANEL.md, con «inicio» primero y sin secciones
- * vacías. Las pantallas históricas valen 10 de `order`.
+ * vacías. Las pantallas históricas valen 10 de `order`. `label` es el texto corto de
+ * la pestaña: sin duplicados dentro de la sección ni nombres técnicos.
+ *
+ * Menú lateral. Solo una pantalla se ve bajo BSC, con el texto «Chat BSC» (ver
+ * `entry()`); el resto se registra oculta y se llega por la navegación propia.
  *
  * @package BSC_Chat
  */
@@ -65,7 +69,7 @@ final class Screens {
 	 */
 	private const HISTORIC = array(
 		Menu::SLUG      => array( 'Conversaciones', 'conversaciones', Menu::READ ),
-		Menu::ASSISTANT => array( 'Asistente', 'asistente', Menu::CONFIGURE ),
+		Menu::ASSISTANT => array( 'Personalidad', 'asistente', Menu::CONFIGURE ),
 		Menu::FOLLOWUPS => array( 'Seguimiento', 'automatizaciones', Menu::FOLLOWUP ),
 	);
 
@@ -202,6 +206,32 @@ final class Screens {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * Slug de la pantalla a la que apunta la única entrada del menú lateral.
+	 *
+	 * Es Inicio si la persona puede verlo; si no, la primera pantalla permitida de la primera sección.
+	 * Vacío si no puede ver ninguna.
+	 */
+	public static function entry(): string {
+		foreach ( self::navigation() as $screens ) {
+			return (string) array_key_first( $screens );
+		}
+		return '';
+	}
+
+	/**
+	 * Sección a la que pertenece una pantalla del módulo, propia o declarada.
+	 *
+	 * @param string $slug Slug de la pantalla.
+	 * @return string Sección o vacío si el slug no es del módulo.
+	 */
+	public static function section_of( string $slug ): string {
+		if ( isset( self::HISTORIC[ $slug ] ) ) {
+			return self::HISTORIC[ $slug ][1];
+		}
+		return (string) ( self::accepted()[ $slug ]['section'] ?? '' );
 	}
 
 	/**

@@ -19,7 +19,7 @@ return array(
 	'section'    => 'ajustes',
 	'capability' => 'bsc_chat_configure',
 	'view'       => 'views/privacy.php',
-	'order'      => 20,
+	'order'      => 30,
 	'assets'     => array(
 		'styles'  => array( 'assets/css/home.css', 'assets/css/privacy.css' ),
 		'scripts' => array( 'assets/js/api.js', 'assets/js/privacy.js' ),

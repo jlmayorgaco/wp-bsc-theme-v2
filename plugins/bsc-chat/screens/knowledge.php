@@ -17,7 +17,7 @@ return array(
 	'section'    => 'asistente',
 	'capability' => 'bsc_chat_configure',
 	'view'       => 'views/knowledge.php',
-	'order'      => 15,
+	'order'      => 20,
 	'assets'     => array(
 		'styles'  => array( 'assets/css/home.css', 'assets/css/knowledge.css' ),
 		'scripts' => array( 'assets/js/api.js', 'assets/js/knowledge.js' ),

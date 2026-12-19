@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 return array(
 	'title'      => 'Activación de canales',
-	'label'      => 'Activación de canales',
+	'label'      => 'Canales',
 	'section'    => 'ajustes',
 	'capability' => 'bsc_chat_configure',
 	'view'       => 'views/channels.php',

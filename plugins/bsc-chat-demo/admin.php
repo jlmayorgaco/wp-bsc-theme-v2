@@ -16,7 +16,8 @@ final class Admin {
 	}
 
 	public static function menu(): void {
-		$hook = add_submenu_page( 'bsc-dashboard', 'Conversaciones BSC', 'Conversaciones', self::CAPABILITY, self::PAGE, array( self::class, 'render' ) );
+		// Prototipo local: sin menú padre para no duplicar la entrada «Chat BSC» del lateral (ADM21).
+		$hook = add_submenu_page( '', 'Conversaciones BSC (prototipo)', 'Conversaciones', self::CAPABILITY, self::PAGE, array( self::class, 'render' ) );
 		if ( $hook ) {
 			add_action( 'load-' . $hook, array( self::class, 'assets' ) );
 		}

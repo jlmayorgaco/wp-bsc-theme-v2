@@ -17,7 +17,7 @@ return array(
 	'section'    => 'asistente',
 	'capability' => 'bsc_chat_configure',
 	'view'       => 'views/autonomy.php',
-	'order'      => 20,
+	'order'      => 40,
 	'assets'     => array(
 		'styles'  => array( 'assets/css/home.css', 'assets/css/autonomy.css' ),
 		'scripts' => array( 'assets/js/api.js', 'assets/js/autonomy.js' ),

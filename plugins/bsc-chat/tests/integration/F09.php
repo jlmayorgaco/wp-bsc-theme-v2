@@ -787,7 +787,8 @@ try {
 	Menu::add_menu();
 	check_f09( array( Menu::SLUG, Menu::ASSISTANT, Menu::FOLLOWUPS, 'bsc-chat-demo' ) === array_keys( $GLOBALS['f09']['menu'] ), 'La pantalla nueva aparece tras las existentes.' );
 	$entry = $GLOBALS['f09']['menu']['bsc-chat-demo'];
-	check_f09( Capabilities::MENU_PARENT === $entry[0] && 'bsc_chat_monitor' === $entry[3] && 'Informe de ensayo' === $entry[1], 'Cuelga de BSC con su capacidad.' );
+	check_f09( '' === $entry[0] && 'bsc_chat_monitor' === $entry[3] && 'Informe de ensayo' === $entry[1], 'Se registra oculta (sin menú padre) y con su capacidad (ADM21).' );
+	check_f09( Capabilities::MENU_PARENT === $GLOBALS['f09']['menu'][ Menu::SLUG ][0] && 'Chat BSC' === $GLOBALS['f09']['menu'][ Menu::SLUG ][2] && Menu::SLUG === Menu::entry(), 'La primera pantalla permitida es la única entrada visible bajo BSC.' );
 	check_f09( 'Conversaciones' === $GLOBALS['f09']['menu'][ Menu::SLUG ][1] && Menu::READ === $GLOBALS['f09']['menu'][ Menu::SLUG ][3] && Menu::FOLLOWUP === $GLOBALS['f09']['menu'][ Menu::FOLLOWUPS ][3], 'Las pantallas existentes conservan título y permiso.' );
 	ob_start();
 	$entry[4]();
