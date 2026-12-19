@@ -23,7 +23,7 @@ Tres reglas que no cambian:
 
 ## 2. Dónde estamos
 
-- **62 de 170 tickets hechos.** Las olas 1 a 8 del plan original están cerradas en el tablero. Quedan 42 originales y 66 nuevos.
+- **62 de 173 tickets hechos.** Las olas 1 a 8 del plan original están cerradas en el tablero. Quedan 42 originales y 69 nuevos.
 - **La ola 8 está en el árbol sin commit.** Codex la integró y la marcó como hecha, pero dejó cerca de 88 archivos modificados sobre `847fc6d`.
 - **Pruebas sin comprobar por completo.** En la revisión de hoy pasaron 44 de 54 suites PHP con el PHP 8.2.27 de Local. Las otras 10 no se pudieron ejecutar: seis piden el MySQL desechable (BI02, DB01–04, HTTP01), F05 falla por falta de la extensión sodium en la consola, y HTTP02, IA07 e IN03 terminan con una excepción sin diagnosticar. Esa medición es anterior al cierre de la ola 8.
 - **Evidencia incompleta.** El tablero cita informes de las olas 3 a 8 que no están en el repositorio. Solo existen `evidencia/ola-1.md` y `ola-2.md`.
@@ -75,15 +75,15 @@ Sin tickets en el tablero. Es la condición para repartir.
 
 **Listo cuando:** una visitante pregunta desde la ficha de un producto, la asesora lo ve con el producto y el carrito, y responde. El p95 del checkout no cambia.
 
-### H3 · Asistente que conversa · 18 tickets
+### H3 · Asistente que conversa · 21 tickets
 
 | Originales | Nuevos |
 |---|---|
-| IA10 IA11 | IA12 IA13 IA14 IA15 IA16 IA17 IA18 IA20 IA21 ADM02 ADM03 ADM04 ADM05 ADM06 NEG01 NEG02 |
+| IA10 IA11 | IA12 IA13 IA14 IA15 IA16 IA17 IA18 IA20 IA21 IA23 IA24 ADM02 ADM03 ADM04 ADM05 ADM06 ADM18 NEG01 NEG02 |
 
-IA10 e IA11 son pruebas con proveedor real y requieren autorización. Sin el corpus de IA11 no se sube ningún nivel de autonomía.
+IA10, IA11 e IA24 son pruebas con proveedor real y requieren autorización. Sin el corpus de IA11 no se sube ningún nivel de autonomía.
 
-**Listo cuando:** en el chat web las preguntas frecuentes, de producto y de compatibilidad se resuelven solas con fuente comprobable; salud, reclamos y dudas sin fuente llegan a una asesora con resumen; y cada cambio de guion pasa el corpus antes de publicarse.
+**Listo cuando:** una nota de voz simulada recibe respuesta en texto a partir de su transcripción; las guías de venta publicadas cambian cómo orienta el bot sin saltarse sus límites; en el chat web las preguntas frecuentes, de producto y de compatibilidad se resuelven solas con fuente comprobable; salud, reclamos y dudas sin fuente llegan a una asesora con resumen; y cada cambio de guion pasa el corpus antes de publicarse.
 
 ### H4 · WhatsApp real, supervisado · 5 tickets
 

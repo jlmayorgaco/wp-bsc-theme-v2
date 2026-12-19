@@ -4082,5 +4082,86 @@
   "external": false,
   "review": "revisión especializada",
   "hito": "H1"
+ },
+ {
+  "operations": [],
+  "external": false,
+  "id": "IA23",
+  "title": "Transcripción de notas de voz",
+  "phase": "P1",
+  "group": "Asistente",
+  "wave": 10,
+  "depends": [
+   "IA16",
+   "IA05",
+   "IA12",
+   "META05",
+   "OPS02"
+  ],
+  "suite": "integration",
+  "review": "revisión especializada",
+  "hito": "H3",
+  "files": [
+   "plugins/bsc-chat/src/Ports/Transcriber.php",
+   "plugins/bsc-chat/src/Application/Assistant/TranscribeVoice.php",
+   "plugins/bsc-chat/src/Infrastructure/AI/SpeechTranscriber.php",
+   "plugins/bsc-chat/src/Infrastructure/Meta/MediaFetcher.php",
+   "plugins/bsc-chat/tests/integration/IA23.php",
+   "docs/chat-bsc/contratos/IA23.yaml"
+  ]
+ },
+ {
+  "operations": [],
+  "external": true,
+  "id": "IA24",
+  "title": "Prueba real de transcripción de voz",
+  "phase": "P5",
+  "group": "Asistente",
+  "wave": 11,
+  "depends": [
+   "IA23",
+   "IA10"
+  ],
+  "suite": "live",
+  "review": "revisión especializada",
+  "hito": "H3",
+  "files": [
+   "plugins/bsc-chat/tests/live/transcribe.php",
+   "plugins/bsc-chat/tests/live/transcribe.md"
+  ]
+ },
+ {
+  "operations": [],
+  "external": false,
+  "id": "ADM18",
+  "title": "Guías de venta por tipo de pregunta",
+  "phase": "P1",
+  "group": "Experiencia",
+  "wave": 11,
+  "depends": [
+   "ADM05",
+   "IA14",
+   "IA15",
+   "UI07"
+  ],
+  "suite": "integration",
+  "review": "revisión especializada",
+  "hito": "H3",
+  "files": [
+   "plugins/bsc-chat/src/Domain/Assistant/Playbook.php",
+   "plugins/bsc-chat/src/Application/Assistant/ApplyPlaybook.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/PlaybookStore.php",
+   "plugins/bsc-chat/migrations/013_playbook.php",
+   "plugins/bsc-chat/routes/playbook.php",
+   "plugins/bsc-chat/screens/playbook.php",
+   "plugins/bsc-chat/views/playbook.php",
+   "plugins/bsc-chat/assets/js/playbook.js",
+   "sass/plugins/bsc-chat/assets/css/playbook.scss",
+   "plugins/bsc-chat/assets/css/playbook.css",
+   "plugins/bsc-chat/assets/css/playbook.css.map",
+   "plugins/bsc-chat/tests/integration/ADM18.php",
+   "tests/e2e/smoke/bsc-chat-adm18.spec.js",
+   "docs/chat-bsc/contratos/ADM18.yaml"
+  ]
  }
 ]

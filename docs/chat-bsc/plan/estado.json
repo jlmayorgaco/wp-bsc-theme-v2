@@ -656,13 +656,17 @@
     "integrated": "d94adb7"
   },
   "OPS07": {
-    "status": "claimed",
+    "status": "review",
     "owner": "sonnet-OPS07",
-    "updated": "2026-12-19T05:08:35.340Z"
+    "updated": "2026-12-19T05:32:16.182Z",
+    "evidence": "evidencia/OPS07.md"
   },
   "UI08": {
-    "status": "claimed",
+    "status": "done",
     "owner": "sonnet-UI08",
-    "updated": "2026-12-19T05:15:26.557Z"
+    "updated": "2026-12-19T05:57:13.116Z",
+    "evidence": "evidencia/UI08.md",
+    "reviewer": "revisor-UI08",
+    "integrated": "35ccbbf"
   }
 }
