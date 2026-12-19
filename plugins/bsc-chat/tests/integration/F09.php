@@ -311,7 +311,12 @@ try {
 		check_f09( $plain->operation( $id ) === array_combine( array( 'method', 'path', 'capability', 'schema', 'status' ), $tuple ), 'Operación intacta ' . $id );
 	}
 	$default = new Routes( $guard );
-	check_f09( array_keys( $base ) === $default->operation_ids() && array() === $default->rejected(), 'El módulo real aún no declara rutas propias, o las declaradas son válidas.' );
+	// El módulo real puede declarar rutas propias: las iniciales van primero, intactas, y ninguna declarada se rechaza.
+	$declared = $default->operation_ids();
+	check_f09( array_keys( $base ) === array_slice( $declared, 0, count( $base ) ) && array() === $default->rejected(), 'Las rutas declaradas del módulo real son válidas y conservan las iniciales.' );
+	foreach ( $base as $id => $tuple ) {
+		check_f09( $default->operation( $id ) === array_combine( array( 'method', 'path', 'capability', 'schema', 'status' ), $tuple ), 'Operación real intacta ' . $id );
+	}
 
 	$demo_route = array(
 		'operation'  => 'Demo_ping',
