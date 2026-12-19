@@ -4275,6 +4275,8 @@
    "plugins/bsc-chat/src/Module.php",
    "plugins/bsc-chat/routes/knowledge.php",
    "plugins/bsc-chat/routes/autonomy.php",
+   "plugins/bsc-chat/routes/playbook.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/PlaybookStore.php",
    "plugins/bsc-chat/src/Ports/AutonomyStore.php",
    "plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php",
    "plugins/bsc-chat/migrations/015_autonomy_examples.php",

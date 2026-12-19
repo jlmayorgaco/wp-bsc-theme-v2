@@ -9,6 +9,7 @@ Conectar las pantallas y datos de H3 que quedaron parciales, para que el equipo 
 - Las ocho rutas de IA13 tienen `handler` y `Module` construye `KnowledgeController`. La purga diaria de grupos cuelga de `periodic()`.
 - `AutonomyStore` ofrece `$ledger` (historial con versión por celda) y `$examples` (tres ejemplos recientes por intención y canal, ya redactados), con su migración. Las rutas de ADM02 tienen `handler`, y la pantalla puede subir niveles con confirmación.
 - El perfil de piel de IA18 entra en la exportación y el borrado de OPS02. El borrado ocurre una vez por solicitud, fuera del bucle de identidades. La exportación delega en `export_customer()`.
+- Las rutas de ADM18 (`routes/playbook.php`) tienen `handler` y `PlaybookStore` recibe `$terms` (categorías de producto). El modo sombra de IA19 entra en la exportación y el borrado de OPS02.
 - OPS03 y F09 se actualizan con los nuevos conteos de rutas, si el cambio es legítimo.
 
 Los ejemplos de autonomía no guardan texto de la clienta sin redactar. Nada se activa sin la configuración del módulo.
@@ -28,6 +29,8 @@ Los ejemplos de autonomía no guardan texto de la clienta sin redactar. Nada se 
 - `plugins/bsc-chat/src/Module.php`
 - `plugins/bsc-chat/routes/knowledge.php`
 - `plugins/bsc-chat/routes/autonomy.php`
+- `plugins/bsc-chat/routes/playbook.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/PlaybookStore.php`
 - `plugins/bsc-chat/src/Ports/AutonomyStore.php`
 - `plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php`
 - `plugins/bsc-chat/migrations/015_autonomy_examples.php`
