@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
+use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
@@ -61,6 +62,18 @@ final class ProcessTurn {
 	 * @var Closure(Conversation,string):void
 	 */
 	private Closure $withdraw;
+	/**
+	 * Decide por intención y canal quién responde.
+	 *
+	 * @var AutonomyPolicy
+	 */
+	private AutonomyPolicy $autonomy;
+	/**
+	 * Resuelve el canal del hilo.
+	 *
+	 * @var Closure(Conversation):string
+	 */
+	private Closure $channel;
 
 	/**
 	 * Recibe políticas y escrituras locales compartidas.
@@ -76,7 +89,8 @@ final class ProcessTurn {
 	 * @param callable(Conversation):void               $enqueue Persiste intención de entrega.
 	 * @param callable(Conversation):void               $notify Persiste aviso privado.
 	 * @param callable(Conversation,string):void        $withdraw Retira consentimiento de forma idempotente.
-	 * @param bool                                      $automatic Habilita envío automático autorizado.
+	 * @param AutonomyPolicy|bool                       $autonomy Política por intención y canal. Un booleano equivale a la política fija anterior: true es automático redactado, false sugerencia.
+	 * @param callable(Conversation):string|null        $channel Canal del hilo. Sin resolutor se usa `default`.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -90,8 +104,11 @@ final class ProcessTurn {
 		callable $enqueue,
 		callable $notify,
 		callable $withdraw,
-		private readonly bool $automatic = false
+		AutonomyPolicy|bool $autonomy = false,
+		?callable $channel = null
 	) {
+		$this->autonomy   = $autonomy instanceof AutonomyPolicy ? $autonomy : AutonomyPolicy::fixed( $autonomy ? AutonomyLevel::Drafted : AutonomyLevel::Suggest );
+		$this->channel    = null === $channel ? static fn(): string => 'default' : Closure::fromCallable( $channel );
 		$this->local      = Closure::fromCallable( $local );
 		$this->classifier = Closure::fromCallable( $classifier );
 		$this->enabled    = Closure::fromCallable( $enabled );
@@ -130,7 +147,8 @@ final class ProcessTurn {
 		if ( ! $thread->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $thread ) ) {
 			return 'discarded';
 		}
-		$reply = null;
+		$reply  = null;
+		$intent = null;
 		try {
 			$context = $this->context->build( $text );
 			$intent  = ( $this->local )( $context );
@@ -147,7 +165,7 @@ final class ProcessTurn {
 			$reply = null;
 		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $reply ): string {
+			function () use ( $id, $team, $generation, $version, $reply, $intent ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
@@ -155,9 +173,18 @@ final class ProcessTurn {
 				if ( null !== $reply && ( '' === trim( $reply ) || strlen( $reply ) > 7900 || 1 !== preg_match( '/^.{1,1988}$/usD', $reply ) || preg_match( '/[<>\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $reply ) ) ) {
 					$reply = null;
 				}
-				if ( null === $reply || ! $this->automatic ) {
+				$channel  = ( $this->channel )( $current );
+				$level    = null === $intent ? AutonomyLevel::Suggest : $this->autonomy->level( $intent->value, $channel );
+				$sequence = $current->sequence_no + 1;
+				// En automático, un turno de cada N queda como sugerencia: así la asesora lo valora y la tasa y la racha se miden.
+				$sampled = null !== $reply && null !== $intent && $level->is_automatic() && $this->autonomy->sampled( $id, $sequence );
+				if ( null === $reply || ! $level->is_automatic() || $sampled ) {
 					if ( null !== $reply ) {
-						$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
+						$current = $this->store->append( $id, $team, new Message( $sequence, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
+						// El desenlace de la asesora se mide contra esta sugerencia.
+						if ( null !== $intent ) {
+							$this->autonomy->track( AutonomyPolicy::suggestion_id( $id, $sequence ), $intent->value, $channel );
+						}
 					}
 					$next = $current->request_human( null === $reply ? 'action_or_classification_unavailable' : 'assistant_suggestion', $this->clock->now() );
 					$this->store->save( $next, $current->version );
