@@ -2919,7 +2919,9 @@
    "tests/e2e/smoke/bsc-chat-adm02.spec.js",
    "plugins/bsc-chat/src/Http/AutonomyController.php",
    "plugins/bsc-chat/routes/autonomy.php",
-   "docs/chat-bsc/contratos/ADM02.yaml"
+   "docs/chat-bsc/contratos/ADM02.yaml",
+   "plugins/bsc-chat/src/Application/Assistant/AutonomyPolicy.php",
+   "plugins/bsc-chat/tests/integration/ADM02.php"
   ],
   "suite": "e2e",
   "operations": [],

@@ -27,6 +27,8 @@ Subir de nivel pide confirmación y muestra tres ejemplos recientes. La pantalla
 - `plugins/bsc-chat/src/Http/AutonomyController.php`
 - `plugins/bsc-chat/routes/autonomy.php`
 - `docs/chat-bsc/contratos/ADM02.yaml`
+- `plugins/bsc-chat/src/Application/Assistant/AutonomyPolicy.php`
+- `plugins/bsc-chat/tests/integration/ADM02.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

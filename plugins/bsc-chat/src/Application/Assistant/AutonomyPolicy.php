@@ -162,13 +162,15 @@ final class AutonomyPolicy {
 	 * Bloquea la fila de la intención y el canal, mide y cambia en la misma transacción. Tras una bajada
 	 * automática solo cuenta la muestra posterior a ella, así que no se sube de nuevo sin desenlaces nuevos.
 	 *
-	 * @param string        $intent Valor de intención.
-	 * @param string        $channel Canal.
-	 * @param AutonomyLevel $to Nivel pedido.
-	 * @param int           $actor Persona responsable.
-	 * @throws OperationRejected Si la intención no está permitida, no hay muestra y tasa suficientes o el nivel cambió a la vez.
+	 * @param string             $intent Valor de intención.
+	 * @param string             $channel Canal.
+	 * @param AutonomyLevel      $to Nivel pedido.
+	 * @param int                $actor Persona responsable.
+	 * @param AutonomyLevel|null $expected_from Nivel que la persona vio. Si, con la fila bloqueada, el vigente es otro, se rechaza con `level_changed` sin escribir. Null no lo comprueba.
+	 * @param bool               $confirmed Si la persona confirmó una subida. Se decide con el nivel bloqueado: una subida sin confirmar se rechaza con `confirmation_required`. Por defecto es verdadero, como antes.
+	 * @throws OperationRejected Si la intención no está permitida, no hay muestra y tasa suficientes, falta la confirmación o el nivel cambió a la vez.
 	 */
-	public function change( string $intent, string $channel, AutonomyLevel $to, int $actor ): AutonomyLevel {
+	public function change( string $intent, string $channel, AutonomyLevel $to, int $actor, ?AutonomyLevel $expected_from = null, bool $confirmed = true ): AutonomyLevel {
 		$this->assert_scope( $intent, $channel );
 		if ( null === $this->store || null === $this->work || $actor < 1 ) {
 			throw new OperationRejected( 'autonomy_unavailable' );
@@ -179,9 +181,15 @@ final class AutonomyPolicy {
 		$store = $this->store;
 		// El rechazo esperado se devuelve y se lanza fuera: lanzar dentro marcaría solo-reversión una transacción ajena.
 		$rejection = $this->work->run_or_join(
-			function () use ( $store, $intent, $channel, $to, $actor ): ?string {
+			function () use ( $store, $intent, $channel, $to, $actor, $expected_from, $confirmed ): ?string {
 				$from = $store->lock( $intent, $channel, $this->now() );
+				if ( null !== $expected_from && $from !== $expected_from ) {
+					return 'level_changed';
+				}
 				if ( $to->rank() > $from->rank() ) {
+					if ( ! $confirmed ) {
+						return 'confirmation_required';
+					}
 					$stats = $store->stats( $intent, $channel, $this->window_start( $intent, $channel ) );
 					$total = array_sum( $stats );
 					if ( $total < $this->min_sample ) {
@@ -202,6 +210,7 @@ final class AutonomyPolicy {
 				match ( $rejection ) {
 					'insufficient_sample' => 'insufficient_sample',
 					'rate_below_threshold' => 'rate_below_threshold',
+					'confirmation_required' => 'confirmation_required',
 					default => 'level_changed',
 				}
 			);
