@@ -2813,6 +2813,10 @@
    "plugins/bsc-chat/src/Application/Knowledge/CheckCompatibility.php",
    "plugins/bsc-chat/src/Application/Knowledge/RoutineOrder.php",
    "plugins/bsc-chat/messages/es_CO/compatibility.md",
+   "plugins/bsc-chat/messages/es_CO/compatibility-order.md",
+   "plugins/bsc-chat/messages/es_CO/compatibility-tie.md",
+   "plugins/bsc-chat/messages/es_CO/compatibility-separate.md",
+   "plugins/bsc-chat/messages/es_CO/compatibility-pending.md",
    "plugins/bsc-chat/tests/unit/IA20.php"
   ],
   "suite": "unit",

@@ -41,6 +41,11 @@ const sources = Object.freeze({
   'messages/es_CO/rating.md': [],
   'messages/es_CO/routine-question.md': ['question'],
   'messages/es_CO/routine-proposal.md': ['options'],
+  'messages/es_CO/compatibility.md': ['first', 'second', 'indication'],
+  'messages/es_CO/compatibility-order.md': ['first', 'first_step', 'second', 'second_step'],
+  'messages/es_CO/compatibility-tie.md': ['step'],
+  'messages/es_CO/compatibility-separate.md': [],
+  'messages/es_CO/compatibility-pending.md': [],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 
