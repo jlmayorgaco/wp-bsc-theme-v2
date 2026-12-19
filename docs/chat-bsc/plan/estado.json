@@ -752,13 +752,22 @@
     "integrated": "677a4ba"
   },
   "ADM18": {
-    "status": "claimed",
+    "status": "review",
     "owner": "sonnet-ADM18",
-    "updated": "2026-12-19T13:28:19.313Z"
+    "updated": "2026-12-19T13:57:24.531Z",
+    "evidence": "evidencia/ADM18.md"
   },
   "WEB05": {
     "status": "claimed",
     "owner": "sonnet-WEB05",
     "updated": "2026-12-19T13:50:54.386Z"
+  },
+  "ADM04": {
+    "status": "done",
+    "owner": "sonnet-ADM04",
+    "updated": "2026-12-19T14:18:47.222Z",
+    "evidence": "evidencia/ADM04.md",
+    "reviewer": "revisor-ADM04",
+    "integrated": "f49454c"
   }
 }

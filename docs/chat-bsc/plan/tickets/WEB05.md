@@ -34,6 +34,12 @@ No cambian los contratos ni las reglas de WEB01 y WEB02. El canal web no tiene v
 - `plugins/bsc-chat/src/Admin/TeamPolicy.php`
 - `plugins/bsc-chat/src/Http/Routes.php`
 - `plugins/bsc-chat/tests/integration/WEB05.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php`
+- `plugins/bsc-chat/src/Application/Operations/NotifyTeam.php`
+- `plugins/bsc-chat/src/Infrastructure/Web/WebChannel.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/EventStore.php`
+- `docs/chat-bsc/openapi.yaml`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

@@ -2969,6 +2969,7 @@
    "plugins/bsc-chat/src/Infrastructure/Store/ProductFacts.php",
    "plugins/bsc-chat/assets/js/product-fields.js",
    "admin/bsc-product-edit-page.php",
+   "admin/bsc-products-page.php",
    "plugins/bsc-chat/tests/integration/ADM04.php"
   ],
   "suite": "integration",
@@ -4192,7 +4193,13 @@
    "plugins/bsc-chat/src/Application/Data/CommandInput.php",
    "plugins/bsc-chat/src/Admin/TeamPolicy.php",
    "plugins/bsc-chat/src/Http/Routes.php",
-   "plugins/bsc-chat/tests/integration/WEB05.php"
+   "plugins/bsc-chat/tests/integration/WEB05.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php",
+   "plugins/bsc-chat/src/Application/Operations/NotifyTeam.php",
+   "plugins/bsc-chat/src/Infrastructure/Web/WebChannel.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/EventStore.php",
+   "docs/chat-bsc/openapi.yaml"
   ],
   "suite": "integration",
   "operations": [],
