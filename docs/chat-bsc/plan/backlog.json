@@ -4571,5 +4571,104 @@
       "plugins/bsc-chat/tests/integration/APP05.php",
       "tests/e2e/smoke/bsc-chat-app05.spec.js"
     ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Integración",
+    "suite": "integration",
+    "review": "revisión estándar",
+    "hito": "H5",
+    "id": "CON01",
+    "title": "Catálogo de textos completo y regenerado",
+    "wave": 14,
+    "depends": [
+      "SALE08",
+      "NEG03",
+      "POS02"
+    ],
+    "files": [
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "package.json",
+      "plugins/bsc-chat/tests/integration/CON01.php"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Integración",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H5",
+    "id": "CON02",
+    "title": "Asistente simulado y herramientas conectadas",
+    "wave": 15,
+    "depends": [
+      "CON01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Application/Assistant/ActionRegistry.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/LocalRules.php",
+      "plugins/bsc-chat/src/Application/Assistant/Tools/ToolRegistry.php",
+      "plugins/bsc-chat/src/Application/Assistant/ComposeReply.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/GroundingGuard.php",
+      "plugins/bsc-chat/tests/integration/CON02.php"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Integración",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H5",
+    "id": "CON03",
+    "title": "Venta conectada: carrito, aprobación, enlace y pedido",
+    "wave": 16,
+    "depends": [
+      "CON02"
+    ],
+    "files": [
+      "plugins/bsc-chat/routes/sales.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Application/Sales/RedeemLinks.php",
+      "plugins/bsc-chat/migrations/017_redeem.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/views/inbox.php",
+      "includes/class-bsc-order-stock.php",
+      "plugins/bsc-chat/tests/integration/CON03.php",
+      "tests/e2e/smoke/bsc-chat-con03.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Integración",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H5",
+    "id": "CON04",
+    "title": "Pago, guía, entrega y pedido conectados",
+    "wave": 17,
+    "depends": [
+      "CON03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Module.php",
+      "inc/payments/wompi-security.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/AddressRequests.php",
+      "plugins/bsc-chat/migrations/018_postsale.php",
+      "plugins/bsc-chat/tests/integration/CON04.php",
+      "tests/e2e/smoke/bsc-chat-con04.spec.js"
+    ]
   }
 ]
