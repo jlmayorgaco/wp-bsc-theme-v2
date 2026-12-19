@@ -355,6 +355,10 @@ final class Sale05Stale implements PaidLedger {
 		return $this->real->order( $order_id );
 	}
 
+	public function payment_in_progress( int $order_id ): int {
+		return $this->real->payment_in_progress( $order_id );
+	}
+
 	public function row( int $order_id ): ?array {
 		if ( $this->stale ) {
 			$this->stale = false;

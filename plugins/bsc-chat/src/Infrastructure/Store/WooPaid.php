@@ -74,6 +74,25 @@ final class WooPaid implements PaidLedger {
 	}
 
 	/**
+	 * Instante en que Wompi dejó el cobro `PENDING` (marca del tema), o cero.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	public function payment_in_progress( int $order_id ): int {
+		if ( ! function_exists( 'wc_get_order' ) ) {
+			return 0;
+		}
+		$order = wc_get_order( $order_id );
+		if ( ! is_object( $order ) || ! method_exists( $order, 'get_meta' ) ) {
+			return 0;
+		}
+		$order->read_meta_data( true );
+		$id = (string) $order->get_meta( '_bsc_wompi_pending_id', true );
+		$at = (string) $order->get_meta( '_bsc_wompi_pending_at', true );
+		return '' !== $id && ctype_digit( $at ) && (int) $at > 0 ? (int) $at : 0;
+	}
+
+	/**
 	 * Fila del pedido con el equipo de su hilo. Sin escrituras.
 	 *
 	 * @param int $order_id Pedido.

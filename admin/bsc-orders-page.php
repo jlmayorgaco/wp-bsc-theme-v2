@@ -57,6 +57,7 @@ add_action(
 					'selectFirst'         => 'Selecciona al menos un pedido primero.',
 					'selectStatus'        => 'Selecciona el estado que quieres aplicar.',
 					'bulkStatusConfirm'   => 'Vas a cambiar el estado de los pedidos seleccionados. ¿Continuar?',
+					'addressConfirm'      => 'Este pedido tiene un cambio de dirección pendiente del chat. Revisa la conversación antes de despachar. ¿Ya validaste la dirección?',
 				),
 			)
 		);
@@ -110,6 +111,7 @@ function bsc_handle_bulk_export(): void {
 
 		$status_slug = bsc_normalize_order_status_slug( $status_key );
 		$updated     = 0;
+		$skipped     = array();
 
 		foreach ( $order_ids as $order_id ) {
 			$order = wc_get_order( $order_id );
@@ -118,6 +120,12 @@ function bsc_handle_bulk_export(): void {
 				continue;
 			}
 			if ( $order->has_status( BSC_Showroom_Deposits::STATUS ) && 'cancelled' !== $status_slug ) {
+				continue;
+			}
+
+			// Chat BSC: despachar en lote no valida direcciones; los pedidos con un cambio pendiente se omiten y se avisa cuáles.
+			if ( 'shipped' === $status_slug && null !== bsc_orders_address_change_mark( $order ) ) {
+				$skipped[] = $order->get_id();
 				continue;
 			}
 
@@ -142,8 +150,11 @@ function bsc_handle_bulk_export(): void {
 		}
 
 		$redirect_url = wp_get_referer() ?: admin_url( 'admin.php?page=bsc-orders' );
-		$redirect_url = remove_query_arg( array( 'bsc_bulk_updated' ), $redirect_url );
+		$redirect_url = remove_query_arg( array( 'bsc_bulk_updated', 'bsc_bulk_address_skipped' ), $redirect_url );
 		$redirect_url = add_query_arg( 'bsc_bulk_updated', $updated, $redirect_url );
+		if ( array() !== $skipped ) {
+			$redirect_url = add_query_arg( 'bsc_bulk_address_skipped', implode( ',', $skipped ), $redirect_url );
+		}
 
 		wp_safe_redirect( $redirect_url );
 		exit;
@@ -449,6 +460,7 @@ function bsc_render_orders_page(): void {
 				<p><?php echo esc_html( sprintf( '%d pedidos actualizados.', $updated_count ) ); ?></p>
 			</div>
 		<?php endif; ?>
+		<?php bsc_orders_render_skipped_notice( isset( $_GET['bsc_bulk_address_skipped'] ) ? sanitize_text_field( wp_unslash( $_GET['bsc_bulk_address_skipped'] ) ) : '' ); ?>
 		<?php // phpcs:enable WordPress.Security.NonceVerification.Recommended ?>
 
 		<div class="bsc-admin-stat-grid bsc-orders-summary">
@@ -556,10 +568,99 @@ function bsc_render_orders_page(): void {
 					Selecciona al menos un pedido primero.
 				</span>
 			</div>
+			<?php bsc_orders_render_address_notice( (array) $table->items ); ?>
 			<div class="bsc-admin-table-wrap bsc-admin-orders__table-wrap">
 				<?php $table->display(); ?>
 			</div>
 		</form>
+	</div>
+	<?php
+}
+
+/**
+ * Chat BSC: marca de cambio de dirección pendiente de un pedido (`instante|solicitud`), o nulo si no la tiene.
+ * Sin el chat la marca no existe y la pantalla no cambia.
+ *
+ * @param WC_Order $order Pedido.
+ * @return array{at:int,request:int}|null
+ */
+function bsc_orders_address_change_mark( WC_Order $order ): ?array {
+	$value = (string) $order->get_meta( '_bsc_address_change_pending', true );
+	if ( 1 !== preg_match( '/^([1-9][0-9]{0,11})\|([1-9][0-9]{0,11})$/D', $value, $parts ) ) {
+		return null;
+	}
+	return array(
+		'at'      => (int) $parts[1],
+		'request' => (int) $parts[2],
+	);
+}
+
+/**
+ * Chat BSC: puerta de despacho. Sin marca no hace nada. Con marca exige la confirmación «Ya validé la dirección»; al recibirla borra
+ * la marca, deja la nota de auditoría y avisa al chat.
+ *
+ * @param WC_Order $order Pedido.
+ * @param bool     $confirmed Si la persona confirmó que validó la dirección.
+ * @param string   $consequence Lo que no se hizo (para el mensaje).
+ * @return array{code:string,message:string}|null Respuesta de error, o nulo si puede seguir.
+ */
+function bsc_orders_address_gate( WC_Order $order, bool $confirmed, string $consequence ): ?array {
+	$mark = bsc_orders_address_change_mark( $order );
+	if ( null === $mark ) {
+		return null;
+	}
+	if ( ! $confirmed ) {
+		return array(
+			'code'    => 'address_change_pending',
+			'message' => 'Cambio de dirección pendiente: revisa el chat antes de despachar. ' . $consequence,
+		);
+	}
+	$order->delete_meta_data( '_bsc_address_change_pending' );
+	$order->add_order_note( sprintf( 'Ya validé la dirección: %s confirmó el cambio de dirección pedido por chat (solicitud %d) antes de despachar.', wp_get_current_user()->display_name, $mark['request'] ) );
+	$order->save();
+	try {
+		do_action( 'bsc_address_change_validated', $order->get_id(), $mark['request'] );
+	} catch ( Throwable $chat_error ) {
+		error_log( 'BSC: aviso de dirección validada al chat falló (' . get_class( $chat_error ) . ')' );
+	}
+	return null;
+}
+
+/**
+ * Chat BSC: aviso de los pedidos que un cambio de estado en lote omitió por tener un cambio de dirección pendiente.
+ *
+ * @param string $raw Lista de pedidos separada por comas (`bsc_bulk_address_skipped`).
+ */
+function bsc_orders_render_skipped_notice( string $raw ): void {
+	$ids = array_values( array_filter( array_map( 'absint', explode( ',', $raw ) ) ) );
+	if ( array() === $ids ) {
+		return;
+	}
+	?>
+	<div class="notice notice-warning is-dismissible bsc-orders-notice">
+		<p><?php echo esc_html( 'Cambio de dirección pendiente: revisa el chat antes de despachar. Quedaron sin cambiar: #' . implode( ', #', $ids ) . '.' ); ?></p>
+	</div>
+	<?php
+}
+
+/**
+ * Chat BSC: aviso visible de los pedidos de la vista con un cambio de dirección pendiente.
+ *
+ * @param array $orders Pedidos de la página.
+ */
+function bsc_orders_render_address_notice( array $orders ): void {
+	$numbers = array();
+	foreach ( $orders as $order ) {
+		if ( $order instanceof WC_Order && null !== bsc_orders_address_change_mark( $order ) ) {
+			$numbers[] = '#' . $order->get_order_number();
+		}
+	}
+	if ( array() === $numbers ) {
+		return;
+	}
+	?>
+	<div class="notice notice-warning bsc-orders-notice bsc-orders-address-notice">
+		<p><strong>Cambio de dirección pendiente: revisa el chat antes de despachar.</strong> <?php echo esc_html( 'Pedidos: ' . implode( ', ', $numbers ) . '.' ); ?></p>
 	</div>
 	<?php
 }
@@ -598,6 +699,15 @@ function bsc_ajax_update_order_status(): void {
 				'status_key' => bsc_orders_archive_status_key(),
 			)
 		);
+	}
+
+	// Chat BSC: despachar con un cambio de dirección pendiente pide la misma confirmación que la guía.
+	if ( 'shipped' === $status ) {
+		$confirmed = isset( $_POST['address_validated'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['address_validated'] ) );
+		$blocked = bsc_orders_address_gate( $order, $confirmed, 'El estado no cambió.' );
+		if ( null !== $blocked ) {
+			wp_send_json_error( $blocked );
+		}
 	}
 
 	bsc_unarchive_order_from_admin( $order );
@@ -646,6 +756,15 @@ function bsc_ajax_save_tracking(): void {
 
 	if ( $tracking_code && '' === $tracking_link ) {
 		wp_send_json_error( array( 'message' => 'Ingresa la URL completa de seguimiento antes de guardar la guia.' ) );
+	}
+
+	// Chat BSC: con un cambio de dirección pendiente la guía no se guarda hasta que la bodega confirme que validó la dirección.
+	if ( '' !== $tracking_code ) {
+		$confirmed = isset( $_POST['address_validated'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['address_validated'] ) );
+		$blocked = bsc_orders_address_gate( $order, $confirmed, 'La guía no se guardó.' );
+		if ( null !== $blocked ) {
+			wp_send_json_error( $blocked );
+		}
 	}
 
 	update_post_meta( $order_id, '_bsc_tracking_code', $tracking_code );

@@ -34,6 +34,9 @@ final class Tracking implements TrackingLedger {
 	/** Marca del pedido con la confirmación de entrega de la clienta. Nunca se deduce del estado ni de la guía. */
 	public const DELIVERY_META = '_bsc_chat_delivery_confirmed_at';
 
+	/** Marca del pedido con una solicitud de cambio de dirección del chat sin validar: `instante|solicitud`, nunca la dirección. */
+	public const ADDRESS_META = '_bsc_address_change_pending';
+
 	/** Clase de la fila de rechazo terminal. */
 	public const SKIPPED = 'order.tracking.skipped';
 
@@ -370,6 +373,58 @@ final class Tracking implements TrackingLedger {
 		$order->delete_meta_data( self::CASE_META );
 		$order->save();
 		return true;
+	}
+
+	/**
+	 * Marca el pedido con una solicitud de cambio de dirección del chat (`instante|solicitud`, sin la dirección). La lee la pantalla de
+	 * Pedidos BSC para avisar a la bodega antes de despachar.
+	 *
+	 * @param int $order_id Pedido.
+	 * @param int $at Instante Unix.
+	 * @param int $request_id Solicitud del chat.
+	 */
+	public function mark_address_change( int $order_id, int $at, int $request_id ): bool {
+		$order = $this->writable( $order_id );
+		if ( null === $order || $at < 1 || $request_id < 1 ) {
+			return false;
+		}
+		$order->update_meta_data( self::ADDRESS_META, $at . '|' . $request_id );
+		$order->save();
+		return true;
+	}
+
+	/**
+	 * Quita la marca de cambio de dirección. Idempotente.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	public function clear_address_change( int $order_id ): bool {
+		$order = $this->writable( $order_id );
+		if ( null === $order ) {
+			return false;
+		}
+		$order->delete_meta_data( self::ADDRESS_META );
+		$order->save();
+		return true;
+	}
+
+	/**
+	 * La marca de cambio de dirección del pedido.
+	 *
+	 * @param int $order_id Pedido.
+	 * @return array{at:int,request:int}|null
+	 */
+	public function address_change( int $order_id ): ?array {
+		$order = $this->writable( $order_id );
+		if ( null === $order ) {
+			return null;
+		}
+		$order->read_meta_data( true );
+		$value = (string) $order->get_meta( self::ADDRESS_META, true );
+		return 1 === preg_match( '/^([1-9][0-9]{0,11})\|([1-9][0-9]{0,11})$/D', $value, $m ) ? array(
+			'at'      => (int) $m[1],
+			'request' => (int) $m[2],
+		) : null;
 	}
 
 	/**

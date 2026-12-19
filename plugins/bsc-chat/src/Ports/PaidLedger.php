@@ -36,6 +36,14 @@ interface PaidLedger {
 	public function order( int $order_id ): ?array;
 
 	/**
+	 * Instante Unix en que Wompi reportó `PENDING` para el pedido (PSE, Nequi, transferencia) y todavía no hay resultado; cero si no
+	 * hay un cobro en curso. La pasarela borra la marca al llegar `APPROVED`, `DECLINED`, `VOIDED` o `ERROR`. Solo lectura.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	public function payment_in_progress( int $order_id ): int;
+
+	/**
 	 * Fila de `bsc_chat_orders` del pedido, con el equipo del hilo (cero si el hilo ya no existe). Solo lectura.
 	 * `verified` es la huella hexadecimal de la aprobación verificada, o vacía.
 	 *

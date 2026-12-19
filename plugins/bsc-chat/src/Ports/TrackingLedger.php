@@ -92,6 +92,33 @@ interface TrackingLedger {
 	public function note( int $order_id, string $text ): void;
 
 	/**
+	 * Marca el pedido con una solicitud de cambio de dirección hecha por el chat: la bodega la ve y no despacha sin validarla.
+	 * Guarda solo el instante y el número de la solicitud, nunca la dirección. Repetirla renueva el instante.
+	 *
+	 * @param int $order_id Pedido.
+	 * @param int $at Instante Unix de la solicitud.
+	 * @param int $request_id Solicitud del chat.
+	 * @return bool True si el pedido existe y quedó marcado.
+	 */
+	public function mark_address_change( int $order_id, int $at, int $request_id ): bool;
+
+	/**
+	 * Quita la marca de cambio de dirección. Idempotente.
+	 *
+	 * @param int $order_id Pedido.
+	 * @return bool True si el pedido existe y quedó sin marca.
+	 */
+	public function clear_address_change( int $order_id ): bool;
+
+	/**
+	 * La marca de cambio de dirección del pedido, o nulo si no la tiene.
+	 *
+	 * @param int $order_id Pedido.
+	 * @return array{at:int,request:int}|null
+	 */
+	public function address_change( int $order_id ): ?array;
+
+	/**
 	 * Si el pedido tiene un caso de posventa abierto.
 	 *
 	 * @param int $order_id Pedido.

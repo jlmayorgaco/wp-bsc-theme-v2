@@ -244,6 +244,21 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 					$note = 'Pago Wompi verificado. Transacción: ' . $id;
 				}
 			}
+			// Solo lectura para el chat: marca el cobro asíncrono (PSE, Nequi, transferencia) que sigue en curso y la quita con cualquier resultado.
+			$pending_id = (string) $order->get_meta( '_bsc_wompi_pending_id', true );
+			if ( 'PENDING' === $status ) {
+				if ( ! $paid && ! $fulfilled && '' === $accepted && $pending_id !== $id ) {
+					$order->update_meta_data( '_bsc_wompi_pending_id', $id );
+					// Otro intento pendiente no reinicia el reloj: cuenta desde el primer PENDING sin resolver.
+					if ( '' === $pending_id ) {
+						$order->update_meta_data( '_bsc_wompi_pending_at', time() );
+					}
+				}
+			} elseif ( '' !== $pending_id && ( $pending_id === $id || in_array( $action, array( 'approve', 'record' ), true ) ) ) {
+				// Un resultado tardío de otra transacción no borra el cobro que sigue en curso.
+				$order->delete_meta_data( '_bsc_wompi_pending_id' );
+				$order->delete_meta_data( '_bsc_wompi_pending_at' );
+			}
 			$seen[] = $event_key;
 			$order->update_meta_data( '_bsc_wompi_events', array_slice( array_values( array_unique( $seen ) ), -50 ) );
 			if ( ! $order->save() ) {
