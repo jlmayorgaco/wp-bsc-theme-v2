@@ -86,7 +86,7 @@ final readonly class WebPush {
 	 *
 	 * @param mixed $endpoint Dirección guardada por la suscripción.
 	 */
-	private static function allowed( mixed $endpoint ): bool {
+	public static function allowed( mixed $endpoint ): bool {
 		if ( ! is_string( $endpoint ) || strlen( $endpoint ) > 1000 || 1 === preg_match( '/[\x00-\x20\x7F\\\\]/', $endpoint ) ) {
 			return false;
 		}

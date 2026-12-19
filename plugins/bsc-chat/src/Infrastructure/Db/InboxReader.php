@@ -10,11 +10,14 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Db;
 
 use BSC\Chat\Application\Data\Change;
+use BSC\Chat\Application\Inbox\Tags;
+use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use DateTimeImmutable;
 use DateTimeZone;
+use Closure;
 use InvalidArgumentException;
 use RuntimeException;
 use wpdb;
@@ -43,9 +46,10 @@ final readonly class InboxReader {
 	 * @param int                                        $team Equipo de la sesión.
 	 * @param int                                        $actor Agente de la sesión.
 	 * @param list<array{channel:string,account:string}> $accounts Cuentas autorizadas.
+	 * @param Closure|null                               $now Segundos Unix del reloj del módulo; sin él, la hora del sistema.
 	 * @throws InvalidArgumentException Si falta el ámbito autorizado.
 	 */
-	public function __construct( private wpdb $db, private Encryption $crypto, private int $team, private int $actor, array $accounts ) {
+	public function __construct( private wpdb $db, private Encryption $crypto, private int $team, private int $actor, array $accounts, private ?Closure $now = null ) {
 		if ( $team < 1 || $actor < 1 || ! $accounts || ! preg_match( '/^[a-zA-Z0-9_]{1,46}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_inbox_scope' );
 		}
@@ -68,14 +72,28 @@ final readonly class InboxReader {
 	 * @param int         $team Equipo seleccionado.
 	 * @param int         $actor Agente que consulta sus lecturas.
 	 * @param string|null $id Identificador para una consulta de detalle.
+	 * @param string|null $tag Etiqueta que debe tener el hilo (texto visible o clave). Solo en la lista.
 	 * @return list<array<string,mixed>>
 	 */
-	public function threads( int $team, int $actor, ?string $id = null ): array {
+	public function threads( int $team, int $actor, ?string $id = null, ?string $tag = null ): array {
 		if ( $this->team !== $team || $this->actor !== $actor ) {
 			return array();
 		}
-		$p      = $this->prefix;
-		$filter = null === $id ? '' : $this->db->prepare( ' AND t.id=%s', $id );
+		$p = $this->prefix;
+		if ( null === $id ) {
+			// La lista deja fuera los chats pospuestos; el detalle de uno concreto sigue disponible.
+			$filter = $this->db->prepare( " AND NOT EXISTS (SELECT 1 FROM {$p}snoozes z WHERE z.thread_id=t.id AND z.woken_at IS NULL AND z.until_at>%d)", null === $this->now ? time() : (int) ( $this->now )() );
+			if ( null !== $tag ) {
+				try {
+					$key = Tags::tag_key( Tags::normalize( $tag ) );
+				} catch ( OperationRejected $error ) {
+					return array();
+				}
+				$filter .= $this->db->prepare( " AND EXISTS (SELECT 1 FROM {$p}thread_tags g WHERE g.thread_id=t.id AND g.tag=%s)", $key );
+			}
+		} else {
+			$filter = $this->db->prepare( ' AND t.id=%s', $id );
+		}
 		$sql    = $this->db->prepare(
 			"SELECT t.*, i.channel, i.verified_at,i.customer_id, COALESCE(r.last_sequence,0) AS read_sequence,
 			m.id AS message_id,m.author,m.actor_id,m.kind,m.body_cipher,m.delivery,m.sequence_no AS message_sequence,

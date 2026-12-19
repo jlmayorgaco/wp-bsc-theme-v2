@@ -23,6 +23,8 @@ final readonly class OpsController {
 	 * @param int           $team Equipo autorizado.
 	 * @param string        $channel Canal vinculado.
 	 * @param string        $mode Modo de atención.
+	 * @param array         $channels Canales que se pueden pausar. Vacío es solo el canal vinculado.
+	 * @phpstan-param list<string> $channels
 	 */
 	public function __construct(
 		private HealthQueries $health,
@@ -30,9 +32,13 @@ final readonly class OpsController {
 		private int $account,
 		private int $team,
 		private string $channel,
-		private string $mode
+		private string $mode,
+		private array $channels = array()
 	) {
 		HealthQueries::validate( $account, $team, $channel );
+		foreach ( $channels as $item ) {
+			HealthQueries::validate( $account, $team, $item );
+		}
 	}
 
 	/**
@@ -51,15 +57,17 @@ final readonly class OpsController {
 		$identity = static fn( array $data ): array => $data;
 		$query    = static fn( array $data ): array => $data;
 		$routes->bind( 'Ops_status', $scope, fn(): array => $this->health->status( $this->account, $this->team, $this->channel, $this->mode ), $identity, $query );
+		$allowed = array() === $this->channels ? array( $this->channel ) : $this->channels;
 		$routes->bind(
 			'Ops_pause',
-			function ( int $actor, array $params, array $body ) use ( $scope ): array {
-				if ( $body['channel'] !== $this->channel ) {
+			function ( int $actor, array $params, array $body ) use ( $scope, $allowed ): array {
+				// Cada canal autorizado se pausa por separado y el permiso se comprueba sobre el canal pedido.
+				if ( ! in_array( $body['channel'], $allowed, true ) ) {
 					throw new Errors( 'forbidden' );
 				}
-				return $scope();
+				return array( 'channel' => $body['channel'] ) + $scope();
 			},
-			fn( int $actor, array $params, array $body ): array => $this->pause->handle( $this->account, $this->team, $this->channel, $actor, $body['version'], $body['paused'] ),
+			fn( int $actor, array $params, array $body ): array => $this->pause->handle( $this->account, $this->team, $body['channel'], $actor, $body['version'], $body['paused'] ),
 			$identity,
 			$query
 		);

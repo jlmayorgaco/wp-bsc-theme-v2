@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · OPS07 Avisos al equipo
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Declara las cuatro rutas de
+    preferencias y suscripciones de avisos (ADM12). Cada persona gestiona solo las suyas: ninguna ruta recibe un
+    identificador de usuario. El aviso nunca incluye nombre, teléfono ni texto de la clienta. Las demás rutas que
+    OPS07 conecta (Control, Equipo y herramientas de la bandeja) ya están en ADM01.yaml, ADM11.yaml y CX06.yaml.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /notify:
+    get:
+      operationId: Notify_status
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/notify.php
+      x-application: BSC\Chat\Http\NotifyController
+      summary: Estado de los avisos de la persona
+      responses:
+        '200':
+          description: Preferencias, cantidad de dispositivos y datos públicos del cliente de avisos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyState'
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin acceso al equipo.
+  /notify/preferences:
+    post:
+      operationId: Notify_preferences
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/notify.php
+      summary: Silencia, reactiva o elige el medio de aviso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, push, mail]
+              properties:
+                enabled: { type: boolean }
+                push: { type: boolean }
+                mail: { type: boolean }
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyState'
+        '400': { description: Cuerpo inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+  /notify/subscriptions:
+    post:
+      operationId: Notify_subscribe
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/notify.php
+      summary: Guarda el dispositivo de la persona (idempotente por endpoint)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint, p256dh, auth]
+              properties:
+                endpoint: { type: string, minLength: 10, maxLength: 1000, description: Solo https y de un servicio de avisos permitido. }
+                p256dh: { type: string, minLength: 1, maxLength: 200 }
+                auth: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyState'
+        '400': { description: Endpoint no válido (por ejemplo http). }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '409': { description: La persona ya tiene el máximo de dispositivos. }
+  /notify/subscriptions/delete:
+    post:
+      operationId: Notify_unsubscribe
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/notify.php
+      summary: Retira el dispositivo de la persona
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        '200':
+          description: Si existía el dispositivo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed]
+                properties:
+                  removed: { type: boolean }
+        '400': { description: Cuerpo inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+components:
+  schemas:
+    NotifyState:
+      type: object
+      required: [enabled, push, mail, subscriptions, max_subscriptions, public_key, worker_url]
+      properties:
+        enabled: { type: boolean }
+        push: { type: boolean }
+        mail: { type: boolean }
+        subscriptions: { type: integer, minimum: 0 }
+        max_subscriptions: { type: integer }
+        public_key: { type: [string, 'null'], description: Clave pública VAPID del servidor; nula si no está configurada. }
+        worker_url: { type: string }

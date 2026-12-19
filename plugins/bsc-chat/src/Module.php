@@ -30,14 +30,21 @@ use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
 use BSC\Chat\Application\Inbox\AddNote;
+use BSC\Chat\Application\Inbox\AutoAssign;
 use BSC\Chat\Application\Inbox\DeliverMessage;
 use BSC\Chat\Application\Inbox\IngestBatch;
 use BSC\Chat\Application\Inbox\InboxQueries;
 use BSC\Chat\Application\Inbox\MarkRead;
 use BSC\Chat\Application\Inbox\ProcessEvent;
+use BSC\Chat\Application\Inbox\QuickReplies;
 use BSC\Chat\Application\Inbox\SendReply;
+use BSC\Chat\Application\Inbox\Snooze;
+use BSC\Chat\Application\Inbox\Tags;
 use BSC\Chat\Application\Inbox\Transfer;
+use BSC\Chat\Application\Operations\ControlSummary;
+use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
+use BSC\Chat\Application\Operations\NotifyTeam;
 use BSC\Chat\Application\Operations\PauseChannel;
 use BSC\Chat\Application\Operations\Reconcile;
 use BSC\Chat\Application\Operations\Retention;
@@ -49,12 +56,16 @@ use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Http\AssistantController;
 use BSC\Chat\Http\ChannelsController;
+use BSC\Chat\Http\ControlController;
 use BSC\Chat\Http\Errors;
 use BSC\Chat\Http\InboxController;
+use BSC\Chat\Http\InboxToolsController;
+use BSC\Chat\Http\NotifyController;
 use BSC\Chat\Http\NotesController;
 use BSC\Chat\Http\OpsController;
 use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\Routes;
+use BSC\Chat\Http\TeamController;
 use BSC\Chat\Infrastructure\AI\ContextBuilder;
 use BSC\Chat\Infrastructure\AI\LocalRules;
 use BSC\Chat\Infrastructure\AI\MarkdownReplies;
@@ -65,20 +76,26 @@ use BSC\Chat\Infrastructure\Db\ConfigStore;
 use BSC\Chat\Infrastructure\Db\ConsentStore;
 use BSC\Chat\Infrastructure\Db\EventStore;
 use BSC\Chat\Infrastructure\Db\InboxReader;
+use BSC\Chat\Infrastructure\Db\InboxToolsStore;
 use BSC\Chat\Infrastructure\Db\MessageDeliveryStore;
+use BSC\Chat\Infrastructure\Db\NotifyStore;
 use BSC\Chat\Infrastructure\Db\OperationsRecovery;
 use BSC\Chat\Infrastructure\Db\OperationsStore;
 use BSC\Chat\Infrastructure\Db\Outbox;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\Schema;
+use BSC\Chat\Infrastructure\Db\TeamStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
+use BSC\Chat\Infrastructure\Notify\Mail;
+use BSC\Chat\Infrastructure\Notify\WebPush;
 use BSC\Chat\Infrastructure\Queue\Watchdog;
 use BSC\Chat\Infrastructure\Queue\Worker;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Infrastructure\Security\Secrets;
+use BSC\Chat\Infrastructure\Store\BscCatalog;
 use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\Clock;
 use BSC\Chat\Ports\ReplyComposer;
@@ -111,6 +128,16 @@ final class Module {
 	private const GROUP = 'bsc-chat';
 	/** Tipos de trabajo que este módulo despacha. Los demás (p. ej. seguimiento) los atenderá su propio consumidor. */
 	private const JOB_KINDS = array( 'meta_ingest_whatsapp', 'meta_ingest_instagram', 'assistant.turn', 'message.send' );
+	/** Canales del equipo: los que el Centro de control resume y la pausa detiene. */
+	private const CHANNELS = array( 'whatsapp', 'instagram' );
+	/** Zona donde opera la tienda: define el día del resumen diario y del gasto de IA. */
+	private const STORE_ZONE = 'America/Bogota';
+	/** Hora local desde la que sale el resumen diario. */
+	private const DIGEST_HOUR = 7;
+	/** Vigencia de un aviso reclamado: un chat que vuelve a esperar después puede avisar otra vez. */
+	private const NOTICE_TTL = 14400;
+	/** Vigencia de los reclamos del resumen diario: sobrevive al día que protegen. */
+	private const DIGEST_TTL = 259200;
 
 	/**
 	 * Whether the theme hook is already registered.
@@ -160,6 +187,13 @@ final class Module {
 	 * @var bool
 	 */
 	private static bool $dirty = false;
+
+	/**
+	 * Esperas nuevas por avisar al terminar la petición, fuera de toda transacción.
+	 *
+	 * @var list<array{thread:string,team:int}>
+	 */
+	private static array $notices = array();
 
 	/**
 	 * Última causa de fallo contenida, sin datos personales.
@@ -285,7 +319,8 @@ final class Module {
 	/**
 	 * Sustituye una pieza para ensayos. Solo existe en simulación.
 	 *
-	 * @param string $name `transport` (ChannelAdapter) o `catalog` (array de textos compilados).
+	 * @param string $name `transport` (ChannelAdapter), `catalog` (array de textos compilados), `push` (callable endpoint, carga y vigencia a estado HTTP),
+	 *                     `mail` (callable destino, asunto y cuerpo a bool) o `clock` (Clock). Con `null` se retira el sustituto.
 	 * @param mixed  $value Sustituto.
 	 * @throws LogicException Si el módulo no está en simulación o el nombre no es válido.
 	 * @throws InvalidArgumentException Si el valor no tiene la forma esperada.
@@ -294,7 +329,13 @@ final class Module {
 		if ( 'simulation' !== self::$mode ) {
 			throw new LogicException( 'override_not_allowed' );
 		}
-		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) ) ) ) {
+		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock' ), true ) ) {
+			unset( self::$overrides[ $name ] );
+			unset( self::$services['deliver'], self::$services['process_turn'] );
+			return;
+		}
+		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) )
+			|| ( in_array( $name, array( 'push', 'mail' ), true ) && is_callable( $value ) ) || ( 'clock' === $name && $value instanceof Clock ) ) ) {
 			throw new InvalidArgumentException( 'invalid_override' );
 		}
 		self::$overrides[ $name ] = $value;
@@ -356,16 +397,10 @@ final class Module {
 		}
 		try {
 			self::schema_guard();
-			$policy = TeamPolicy::wordpress(
-				static fn( int $user, int $account, int $team, string $channel ): bool => self::member( $user, $account, $team, $channel )
-			);
+			$policy = self::policy();
 			$guard  = new RequestGuard( $policy, self::db(), self::work(), self::crypto() );
 			$routes = new Routes( $guard, null, array( self::class, 'resolve' ) );
-			$actor  = static fn( int $user ): Actor => new Actor(
-				$user,
-				self::TEAM,
-				array_values( array_filter( Capabilities::ALL, static fn( string $capability ): bool => function_exists( 'user_can' ) && user_can( $user, $capability ) ) )
-			);
+			$actor  = static fn( int $user ): Actor => self::actor( $user );
 			$scope  = static fn( int $user, array $params ): array => self::thread_scope( $params );
 			$chat   = self::chat();
 			$work   = self::work();
@@ -383,7 +418,17 @@ final class Module {
 					$chat->mark_read( $id, $team, $user, $sequence );
 				}
 			);
-			$transfer = new Transfer( $chat, $work, $policy->allows( ... ), $policy->can_take( ... ), $policy->can_assign( ... ), self::clock(), static function (): void {} );
+			$transfer = new Transfer(
+				$chat,
+				$work,
+				$policy->allows( ... ),
+				$policy->can_take( ... ),
+				$policy->can_assign( ... ),
+				self::clock(),
+				static function ( Conversation $thread ): void {
+					self::queue_notice( $thread );
+				}
+			);
 			$reply    = new SendReply(
 				$chat,
 				$work,
@@ -407,7 +452,8 @@ final class Module {
 			) )->bind( $routes );
 			$health = new HealthQueries( self::ops() );
 			( new ChannelsController( $health, self::ACCOUNT, self::TEAM, array( self::CHANNEL, 'instagram' ), $policy ) )->bind( $routes );
-			( new OpsController( $health, new PauseChannel( self::ops(), self::reconcile() ), self::ACCOUNT, self::TEAM, self::CHANNEL, 'suggest' ) )->bind( $routes );
+			( new OpsController( $health, new PauseChannel( self::ops(), self::reconcile() ), self::ACCOUNT, self::TEAM, self::CHANNEL, 'suggest', self::CHANNELS ) )->bind( $routes );
+			self::extend( $routes );
 			$routes->register();
 		} catch ( Throwable $error ) {
 			self::contain( 'rest_unavailable' );
@@ -417,8 +463,8 @@ final class Module {
 	/**
 	 * Resuelve manejadores y guardias declarados por descriptor.
 	 *
-	 * Ningún descriptor externo está conectado todavía: cada ticket que declare un manejador
-	 * debe añadir aquí su fábrica. Mientras tanto la ruta se rechaza y consta en Routes::rejected().
+	 * Ningún descriptor declara hoy un manejador: los de OPS07 se conectan con bind(). Cada ticket que lo declare
+	 * debe añadir aquí su fábrica; una clase sin fábrica se rechaza y consta en Routes::rejected().
 	 *
 	 * @param string $class Clase bajo BSC\Chat\Http.
 	 * @throws RuntimeException Siempre, hasta que exista una fábrica registrada.
@@ -502,11 +548,12 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'watchdog_unavailable' );
 		}
+		self::periodic();
 	}
 
 	/** Agenda los trabajos vencidos tras confirmar la escritura. Los fallos se contienen. */
 	public static function flush(): void {
-		if ( 'off' === self::$mode || ! self::$dirty ) {
+		if ( 'off' === self::$mode || ( ! self::$dirty && array() === self::$notices ) ) {
 			return;
 		}
 		self::$dirty = false;
@@ -527,6 +574,7 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'schedule_unavailable' );
 		}
+		self::notify_waiting();
 	}
 
 	/**
@@ -692,10 +740,17 @@ final class Module {
 	private static function clock(): Clock {
 		$clock = self::once(
 			'clock',
-			static fn(): Clock => new class() implements Clock {
+			static fn(): Clock => new class( static fn(): DateTimeImmutable => self::instant() ) implements Clock {
+				/**
+				 * Lee el instante del módulo.
+				 *
+				 * @param Closure $read Lector del instante actual.
+				 */
+				public function __construct( private Closure $read ) {}
+
 				/** Instante actual en UTC. */
 				public function now(): DateTimeImmutable {
-					return new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
+					return ( $this->read )();
 				}
 			}
 		);
@@ -847,7 +902,13 @@ final class Module {
 						return self::TEAM;
 					},
 					$events->claim( ... ),
-					$events->fresh( ... ),
+					static function ( Conversation $thread, ChannelEvent $item ) use ( $events ): bool {
+						$fresh = $events->fresh( $thread, $item );
+						if ( $fresh ) {
+							self::wake_on_message( $thread );
+						}
+						return $fresh;
+					},
 					static function ( Conversation $thread, Identity $identity ): void {
 						self::withdraw( $thread, $identity->account, $identity->channel );
 					},
@@ -870,7 +931,17 @@ final class Module {
 			'transfer',
 			static function (): Transfer {
 				$deny = static fn(): bool => false;
-				return new Transfer( self::chat(), self::work(), $deny, $deny, $deny, self::clock(), static function (): void {} );
+				return new Transfer(
+					self::chat(),
+					self::work(),
+					$deny,
+					$deny,
+					$deny,
+					self::clock(),
+					static function ( Conversation $thread ): void {
+						self::queue_notice( $thread );
+					}
+				);
 			}
 		);
 		return $transfer instanceof Transfer ? $transfer : throw new RuntimeException( 'transfer_unavailable' );
@@ -908,8 +979,10 @@ final class Module {
 						$replies->enqueue_bot( $thread );
 						self::$dirty = true;
 					},
-					// El estado «en espera» ya es el aviso persistente que ve el panel.
-					static function ( Conversation $thread ): void {},
+					// El estado «en espera» ya es el aviso persistente que ve el panel; el aviso al equipo sale al terminar.
+					static function ( Conversation $thread ): void {
+						self::queue_notice( $thread );
+					},
 					static function ( Conversation $thread, string $reason ): void {
 						$channel = self::thread_channel( $thread->id );
 						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
@@ -1184,7 +1257,637 @@ final class Module {
 				'account' => $account,
 			);
 		}
-		return new InboxReader( self::db(), self::crypto(), self::TEAM, $user, $accounts );
+		return new InboxReader( self::db(), self::crypto(), self::TEAM, $user, $accounts, static fn(): int => self::now() );
+	}
+
+	/**
+	 * Conecta al registro de rutas el Centro de control, el equipo y las herramientas de la bandeja.
+	 *
+	 * Cada grupo se contiene por separado: si uno no puede construirse, los demás y las rutas iniciales siguen.
+	 *
+	 * @param Routes $routes Registro de rutas.
+	 */
+	private static function extend( Routes $routes ): void {
+		$actor  = static fn( int $user ): Actor => self::actor( $user );
+		$groups = array(
+			'control_unavailable' => static function () use ( $routes ): void {
+				( new ControlController(
+					new ControlSummary(
+						self::ops(),
+						static fn( int $account, int $team ): array => self::tools()->attention( $team, self::now() ),
+						static fn( int $account, int $team ): array => self::spend()
+					),
+					self::ACCOUNT,
+					self::TEAM,
+					self::CHANNELS,
+					static fn(): string => self::$mode,
+					static fn( int $user ): bool => function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_configure' )
+				) )->bind( $routes );
+			},
+			'team_unavailable'    => static function () use ( $routes, $actor ): void {
+				( new TeamController( self::auto_assign(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
+			'notify_unavailable'  => static function () use ( $routes ): void {
+				self::notify_controller()->bind( $routes );
+			},
+			'tools_unavailable'   => static function () use ( $routes, $actor ): void {
+				( new InboxToolsController(
+					self::quick_replies(),
+					self::snoozes(),
+					self::tags(),
+					$actor,
+					static fn( array $params ): array => self::thread_scope( $params ),
+					self::ACCOUNT,
+					self::TEAM,
+					self::CHANNEL
+				) )->bind( $routes );
+			},
+		);
+		foreach ( $groups as $code => $connect ) {
+			try {
+				$connect();
+			} catch ( Throwable $error ) {
+				self::contain( $code );
+			}
+		}
+	}
+
+	/**
+	 * Persona autenticada con las capacidades del módulo que tiene hoy.
+	 *
+	 * @param int $user Usuario.
+	 */
+	private static function actor( int $user ): Actor {
+		return new Actor(
+			$user,
+			self::TEAM,
+			array_values( array_filter( Capabilities::ALL, static fn( string $capability ): bool => function_exists( 'user_can' ) && user_can( $user, $capability ) ) )
+		);
+	}
+
+	/** Política de acceso por equipo y canal, compartida por las rutas y las herramientas. */
+	private static function policy(): TeamPolicy {
+		$policy = self::once(
+			'policy',
+			static fn(): TeamPolicy => TeamPolicy::wordpress(
+				static fn( int $user, int $account, int $team, string $channel ): bool => self::member( $user, $account, $team, $channel )
+			)
+		);
+		return $policy instanceof TeamPolicy ? $policy : throw new RuntimeException( 'policy_unavailable' );
+	}
+
+	/** Instante actual en UTC, o el del reloj sustituto en simulación. */
+	private static function instant(): DateTimeImmutable {
+		$override = self::$overrides['clock'] ?? null;
+		return $override instanceof Clock ? $override->now() : new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
+	}
+
+	/** Segundos Unix del reloj del módulo. */
+	private static function now(): int {
+		return self::clock()->now()->getTimestamp();
+	}
+
+	/** Horarios, ajustes y esperas del equipo. */
+	private static function team_store(): TeamStore {
+		$store = self::once( 'team_store', static fn(): TeamStore => new TeamStore( self::db() ) );
+		return $store instanceof TeamStore ? $store : throw new RuntimeException( 'team_store_unavailable' );
+	}
+
+	/** Respuestas rápidas, etiquetas, filtros, pospuestos y cola de atención. */
+	private static function tools(): InboxToolsStore {
+		$store = self::once( 'tools', static fn(): InboxToolsStore => new InboxToolsStore( self::db() ) );
+		return $store instanceof InboxToolsStore ? $store : throw new RuntimeException( 'tools_unavailable' );
+	}
+
+	/** Preferencias, suscripciones y reclamos de los avisos. */
+	private static function notify_store(): NotifyStore {
+		$store = self::once( 'notify_store', static fn(): NotifyStore => new NotifyStore( self::db() ) );
+		return $store instanceof NotifyStore ? $store : throw new RuntimeException( 'notify_store_unavailable' );
+	}
+
+	/** Reparto de esperas entre quienes están en turno. */
+	private static function auto_assign(): AutoAssign {
+		$assign = self::once(
+			'auto_assign',
+			static function (): AutoAssign {
+				$team = self::team_store();
+				return new AutoAssign(
+					self::clock(),
+					self::chat(),
+					self::work(),
+					$team->shifts( ... ),
+					$team->settings( ... ),
+					// Un chat pospuesto no se reparte ni avisa: se excluye en SQL, así no ocupa el límite de la cola.
+					static fn( int $id, int $limit ): array => self::tools()->waiting( $id, $limit, self::now() ),
+					$team->loads( ... ),
+					static fn( int $agent, int $id, string $channel ): bool => self::eligible( $agent, $id, $channel ),
+					$team->record_alert( ... ),
+					static function ( int $id, string $thread, int $waited ): void {
+						self::alert_supervisors( $id, $thread );
+					},
+					$team->save_shift( ... ),
+					$team->save_settings( ... ),
+					static fn( int $id ): array => self::people()
+				);
+			}
+		);
+		return $assign instanceof AutoAssign ? $assign : throw new RuntimeException( 'auto_assign_unavailable' );
+	}
+
+	/**
+	 * Personas del equipo que pueden recibir chats: leen y responden.
+	 *
+	 * @return list<array{user_id:int,name:string}>
+	 */
+	private static function people(): array {
+		if ( ! function_exists( 'get_users' ) || ! function_exists( 'user_can' ) ) {
+			return array();
+		}
+		$result = array();
+		foreach ( get_users( array( 'capability' => 'bsc_chat_reply' ) ) as $user ) {
+			if ( user_can( (int) $user->ID, 'bsc_chat_read' ) ) {
+				$result[] = array(
+					'user_id' => (int) $user->ID,
+					'name'    => (string) $user->display_name,
+				);
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Personas del equipo con una capacidad.
+	 *
+	 * @param string       $capability Capacidad del módulo.
+	 * @param list<string> $channels Canales: basta con atender uno. Quien no pertenece al equipo del canal del chat no recibe el aviso.
+	 * @return list<int>
+	 */
+	private static function holders( string $capability, array $channels ): array {
+		if ( ! function_exists( 'get_users' ) ) {
+			return array();
+		}
+		$result = array();
+		foreach ( get_users( array( 'capability' => $capability ) ) as $user ) {
+			foreach ( $channels as $channel ) {
+				if ( self::member( (int) $user->ID, self::ACCOUNT, self::TEAM, $channel ) ) {
+					$result[] = (int) $user->ID;
+					break;
+				}
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Si la persona atiende el canal: puede leer y responder. No exige la sesión activa de quien consulta.
+	 *
+	 * @param int    $agent Persona.
+	 * @param int    $team Equipo.
+	 * @param string $channel Canal.
+	 */
+	private static function eligible( int $agent, int $team, string $channel ): bool {
+		return self::member( $agent, self::ACCOUNT, $team, $channel ) && function_exists( 'user_can' ) && user_can( $agent, 'bsc_chat_reply' );
+	}
+
+	/**
+	 * Personas en turno ahora que atienden el canal.
+	 *
+	 * @param string $channel Canal del chat.
+	 * @return list<int>
+	 */
+	private static function on_duty( string $channel ): array {
+		$names = array_column( self::people(), 'name', 'user_id' );
+		$now   = self::clock()->now();
+		$ids   = array();
+		foreach ( self::team_store()->shifts( self::TEAM ) as $shift ) {
+			if ( isset( $names[ $shift->user_id ] ) && $shift->on_duty( $now ) && self::eligible( $shift->user_id, self::TEAM, $channel ) ) {
+				$ids[] = $shift->user_id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Avisos a quien está en turno cuando un chat pasa a espera.
+	 *
+	 * @param Closure $audience Personas por canal: (string) => list<int>.
+	 */
+	private static function notifier( Closure $audience ): NotifyTeam {
+		return new NotifyTeam(
+			static fn( int $account, int $team, string $channel ): array => $audience( $channel ),
+			static fn( int $user ): array => self::notify_store()->preferences( $user ),
+			static fn( string $key ): bool => self::claim( $key ),
+			static function ( string $key ): void {
+				self::notify_store()->release( $key );
+			},
+			static fn( int $user, array $payload ): bool => self::web_push()->send( $user, $payload ),
+			static fn( int $user, string $subject, string $body ): bool => self::mailer()->send( $user, $subject, $body )
+		);
+	}
+
+	/** Aviso de turno: solo quien está en turno. */
+	private static function notify_team(): NotifyTeam {
+		$team = self::once( 'notify_team', static fn(): NotifyTeam => self::notifier( static fn( string $channel ): array => self::on_duty( $channel ) ) );
+		return $team instanceof NotifyTeam ? $team : throw new RuntimeException( 'notify_team_unavailable' );
+	}
+
+	/** Aviso de espera larga: supervisión, es decir, quien puede asignar. */
+	private static function alert_team(): NotifyTeam {
+		$team = self::once( 'alert_team', static fn(): NotifyTeam => self::notifier( static fn( string $channel ): array => self::holders( 'bsc_chat_assign', array( $channel ) ) ) );
+		return $team instanceof NotifyTeam ? $team : throw new RuntimeException( 'alert_team_unavailable' );
+	}
+
+	/**
+	 * Reclamo atómico de un aviso. Los del resumen diario viven más que los de un chat.
+	 *
+	 * @param string $key Clave del aviso.
+	 */
+	private static function claim( string $key ): bool {
+		return self::notify_store()->claim( $key, str_starts_with( $key, 'adm12d:' ) ? self::DIGEST_TTL : self::NOTICE_TTL, self::now() );
+	}
+
+	/** Push web. Sin transporte VAPID conectado no sale ningún envío real: el aviso cae al correo. */
+	private static function web_push(): WebPush {
+		$push = self::once(
+			'web_push',
+			static fn(): WebPush => new WebPush(
+				static fn( int $user ): array => self::notify_store()->endpoints( $user ),
+				static function ( string $endpoint, string $json, int $ttl ): int {
+					$override = self::$overrides['push'] ?? null;
+					return is_callable( $override ) ? (int) $override( $endpoint, $json, $ttl ) : 0;
+				},
+				static function ( int $user, string $endpoint ): void {
+					self::notify_store()->unsubscribe( $user, $endpoint );
+				}
+			)
+		);
+		return $push instanceof WebPush ? $push : throw new RuntimeException( 'web_push_unavailable' );
+	}
+
+	/** Correo del equipo. Solo el modo supervisado usa wp_mail; la simulación solo entrega a un sustituto de ensayo. */
+	private static function mailer(): Mail {
+		$mail = self::once(
+			'mailer',
+			static fn(): Mail => new Mail(
+				static function ( int $user ): ?string {
+					$data = function_exists( 'get_userdata' ) ? get_userdata( $user ) : false;
+					return is_object( $data ) && isset( $data->user_email ) ? (string) $data->user_email : null;
+				},
+				static function ( string $to, string $subject, string $body ): bool {
+					$override = self::$overrides['mail'] ?? null;
+					if ( is_callable( $override ) ) {
+						return true === $override( $to, $subject, $body );
+					}
+					return 'supervised' === self::$mode && function_exists( 'wp_mail' ) && true === wp_mail( $to, $subject, $body );
+				}
+			)
+		);
+		return $mail instanceof Mail ? $mail : throw new RuntimeException( 'mailer_unavailable' );
+	}
+
+	/** Resumen diario por correo para quien monitorea. */
+	private static function daily_digest(): DailyDigest {
+		$digest = self::once(
+			'daily_digest',
+			static fn(): DailyDigest => new DailyDigest(
+				self::clock(),
+				static fn( int $account, int $team ): array => self::holders( 'bsc_chat_monitor', self::CHANNELS ),
+				static fn( int $user ): array => self::notify_store()->preferences( $user ),
+				static fn( int $account, int $team, string $from, string $to ): array => self::digest_figures( $team, $from, $to ),
+				static fn( string $key ): bool => self::claim( $key ),
+				static function ( string $key ): void {
+					self::notify_store()->release( $key );
+				},
+				static fn( int $user, string $subject, string $body ): bool => self::mailer()->send( $user, $subject, $body ),
+				self::STORE_ZONE
+			)
+		);
+		return $digest instanceof DailyDigest ? $digest : throw new RuntimeException( 'digest_unavailable' );
+	}
+
+	/**
+	 * Cifras del día para el resumen. Las ventas se leen del total de cada pedido de WooCommerce originado en un chat.
+	 *
+	 * @param int    $team Equipo.
+	 * @param string $from Inicio UTC.
+	 * @param string $to Fin exclusivo UTC.
+	 * @return array{chats:int,waiting_episodes:int,orders:int,sales_minor:int,currency:string,unanswered:int}
+	 */
+	private static function digest_figures( int $team, string $from, string $to ): array {
+		$store  = self::notify_store();
+		$chat   = $store->chat_figures( $team, $from, $to );
+		$orders = $store->chat_orders( $from, $to );
+		$sales  = 0;
+		if ( function_exists( 'wc_get_order' ) ) {
+			foreach ( $orders as $id ) {
+				$order = wc_get_order( $id );
+				if ( is_object( $order ) && method_exists( $order, 'get_total' ) ) {
+					$sales += (int) round( (float) $order->get_total() * 100 );
+				}
+			}
+		}
+		$currency = function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'COP';
+		return array(
+			'chats'            => $chat['chats'],
+			'waiting_episodes' => $chat['waiting_episodes'],
+			'orders'           => count( $orders ),
+			'sales_minor'      => max( 0, $sales ),
+			'currency'         => 1 === preg_match( '/^[A-Z]{3}$/D', $currency ) ? $currency : 'COP',
+			'unanswered'       => $chat['unanswered'],
+		);
+	}
+
+	/** Manejador REST de las preferencias y suscripciones de avisos. */
+	private static function notify_controller(): NotifyController {
+		$key    = getenv( 'BSC_CHAT_VAPID_PUBLIC_KEY' );
+		$public = is_string( $key ) && 1 === preg_match( '/^[A-Za-z0-9_-]{20,200}$/D', $key ) ? $key : null;
+		$base   = function_exists( 'get_stylesheet_directory_uri' ) ? get_stylesheet_directory_uri() : '';
+		$inbox  = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=bsc-chat-inbox' ) : '';
+		return new NotifyController(
+			self::notify_store(),
+			static fn(): int => self::now(),
+			self::ACCOUNT,
+			self::TEAM,
+			self::CHANNEL,
+			$public,
+			$base . '/plugins/bsc-chat/assets/js/notify-worker.js?inbox=' . rawurlencode( $inbox )
+		);
+	}
+
+	/** Respuestas rápidas y adjuntos de producto y cupón. */
+	private static function quick_replies(): QuickReplies {
+		$replies = self::once(
+			'quick_replies',
+			static function (): QuickReplies {
+				$tools = self::tools();
+				return new QuickReplies(
+					self::clock(),
+					$tools->replies( ... ),
+					$tools->put_reply( ... ),
+					$tools->remove_reply( ... ),
+					static fn(): string => function_exists( 'wp_generate_uuid4' ) ? strtolower( wp_generate_uuid4() ) : self::uuid(),
+					new BscCatalog(),
+					static fn( string $code ): ?array => self::coupon( $code )
+				);
+			}
+		);
+		return $replies instanceof QuickReplies ? $replies : throw new RuntimeException( 'quick_replies_unavailable' );
+	}
+
+	/** Chats pospuestos. */
+	private static function snoozes(): Snooze {
+		$snooze = self::once(
+			'snooze',
+			static function (): Snooze {
+				$tools = self::tools();
+				return new Snooze( self::clock(), self::policy()->allows( ... ), $tools->thread_scope( ... ), $tools->snooze( ... ), $tools->release( ... ), $tools->hidden( ... ), $tools->due( ... ) );
+			}
+		);
+		return $snooze instanceof Snooze ? $snooze : throw new RuntimeException( 'snooze_unavailable' );
+	}
+
+	/** Etiquetas y filtros guardados. */
+	private static function tags(): Tags {
+		$tags = self::once(
+			'tags',
+			static function (): Tags {
+				$tools = self::tools();
+				return new Tags(
+					self::policy()->allows( ... ),
+					$tools->thread_scope( ... ),
+					$tools->thread_tags( ... ),
+					static function ( string $thread, int $team, array $list ) use ( $tools ): void {
+						// Se une a la transacción del guardia de idempotencia; fuera de ella abre la suya. El almacén no abre ninguna.
+						self::work()->run_or_join(
+							static function () use ( $tools, $thread, $team, $list ): bool {
+								$tools->put_thread_tags( $thread, $team, $list, self::now() );
+								return true;
+							}
+						);
+					},
+					$tools->tag_catalog( ... ),
+					$tools->filters( ... ),
+					static function ( int $team, int $user, array $list ) use ( $tools ): void {
+						$tools->put_filters( $team, $user, $list, self::now() );
+					}
+				);
+			}
+		);
+		return $tags instanceof Tags ? $tags : throw new RuntimeException( 'tags_unavailable' );
+	}
+
+	/**
+	 * Estado de un cupón de WooCommerce por su código, o null si no existe o WooCommerce no está disponible.
+	 *
+	 * @param string $code Código ya validado.
+	 * @return array{valid:bool,reason:?string}|null
+	 */
+	private static function coupon( string $code ): ?array {
+		if ( ! function_exists( 'wc_get_coupon_id_by_code' ) || ! class_exists( 'WC_Coupon' ) ) {
+			return null;
+		}
+		$id = (int) wc_get_coupon_id_by_code( $code );
+		if ( $id < 1 ) {
+			return null;
+		}
+		$coupon  = new \WC_Coupon( $id );
+		$expires = $coupon->get_date_expires();
+		if ( null !== $expires && $expires->getTimestamp() < self::now() ) {
+			return array(
+				'valid'  => false,
+				'reason' => 'expired',
+			);
+		}
+		$limit = (int) $coupon->get_usage_limit();
+		if ( $limit > 0 && (int) $coupon->get_usage_count() >= $limit ) {
+			return array(
+				'valid'  => false,
+				'reason' => 'usage_limit',
+			);
+		}
+		return array(
+			'valid'  => true,
+			'reason' => null,
+		);
+	}
+
+	/**
+	 * Gasto de IA del día contra su tope, leído de las reservas del módulo.
+	 *
+	 * El tope sale de `BSC_CHAT_AI_DAILY_CAP_MICRO` (microdólares). Sin él vale 0 y el panel no calcula porcentaje.
+	 *
+	 * @return array{spent_micro:int,cap_micro:int,period:string}
+	 * @throws RuntimeException Si las reservas no se pueden leer.
+	 */
+	private static function spend(): array {
+		$period = self::clock()->now()->setTimezone( new DateTimeZone( self::STORE_ZONE ) )->format( 'Y-m-d' );
+		$db     = self::db();
+		$rows   = $db->get_results( $db->prepare( "SELECT HEX(dedupe_key) AS k,payload_cipher FROM `{$db->prefix}bsc_chat_events` WHERE kind='ai.usage' AND occurred_at=%s", $period . ' 00:00:00' ), ARRAY_A );
+		if ( ! is_array( $rows ) || '' !== $db->last_error ) {
+			throw new RuntimeException( 'spend_unavailable' );
+		}
+		$total = 0;
+		foreach ( $rows as $row ) {
+			$data = json_decode( self::crypto()->decrypt( (string) $row['payload_cipher'], 'ai_usage:' . strtolower( (string) $row['k'] ) ), true, 16, JSON_THROW_ON_ERROR );
+			if ( ! is_array( $data ) || ! is_int( $data['charge'] ?? null ) || $data['charge'] < 0 ) {
+				throw new RuntimeException( 'spend_unavailable' );
+			}
+			$total += $data['charge'];
+		}
+		$cap = getenv( 'BSC_CHAT_AI_DAILY_CAP_MICRO' );
+		return array(
+			'spent_micro' => $total,
+			'cap_micro'   => is_string( $cap ) && 1 === preg_match( '/^[0-9]{1,15}$/D', $cap ) ? (int) $cap : 0,
+			'period'      => $period,
+		);
+	}
+
+	/**
+	 * Anota una espera nueva para avisar al terminar la petición, nunca dentro de la transacción que la creó.
+	 *
+	 * @param Conversation $thread Hilo que pasó a espera.
+	 */
+	private static function queue_notice( Conversation $thread ): void {
+		self::$notices[] = array(
+			'thread' => $thread->id,
+			'team'   => $thread->team_id,
+		);
+		self::$dirty     = true;
+	}
+
+	/** Avisa de las esperas anotadas a quien está en turno. Un fallo se contiene y no vuelve a la tienda. */
+	private static function notify_waiting(): void {
+		$pending     = self::$notices;
+		self::$notices = array();
+		$seen        = array();
+		foreach ( $pending as $item ) {
+			if ( isset( $seen[ $item['thread'] ] ) ) {
+				continue;
+			}
+			$seen[ $item['thread'] ] = true;
+			try {
+				$db  = self::db();
+				$row = $db->get_row(
+					$db->prepare(
+						"SELECT i.channel AS channel,t.state AS state,t.owner_id AS owner,CAST(t.waiting_since AS CHAR) AS episode FROM `{$db->prefix}bsc_chat_threads` t JOIN `{$db->prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE t.id=%s AND t.team_id=%d",
+						$item['thread'],
+						$item['team']
+					),
+					ARRAY_A
+				);
+				// Solo se avisa de lo que sigue esperando: una transacción revertida o una toma inmediata no avisan.
+				if ( ! is_array( $row ) || 'waiting' !== $row['state'] || null !== $row['owner'] || ! in_array( $row['channel'], self::CHANNELS, true ) ) {
+					continue;
+				}
+				// El episodio de espera entra en la clave: un chat que vuelve a esperar avisa de nuevo aunque el reclamo anterior siga vivo.
+				self::notify_team()->notify( self::ACCOUNT, $item['team'], (string) $row['channel'], $item['thread'] . '@' . (string) $row['episode'], 'waiting' );
+			} catch ( Throwable $error ) {
+				self::contain( 'notify_unavailable' );
+			}
+		}
+	}
+
+	/**
+	 * Avisa a supervisión de una espera larga. Si nadie recibió el aviso lanza, y AutoAssign deshace su registro para reintentar.
+	 *
+	 * @param int    $team Equipo.
+	 * @param string $thread Hilo.
+	 * @throws RuntimeException Si ningún medio entregó el aviso.
+	 */
+	private static function alert_supervisors( int $team, string $thread ): void {
+		try {
+			$db      = self::db();
+			$episode = $db->get_var( $db->prepare( "SELECT CAST(waiting_since AS CHAR) FROM `{$db->prefix}bsc_chat_threads` WHERE id=%s AND team_id=%d", $thread, $team ) );
+			if ( ! is_string( $episode ) || '' === $episode ) {
+				throw new RuntimeException( 'alert_failed' );
+			}
+			$result = self::alert_team()->notify( self::ACCOUNT, $team, self::thread_channel( $thread ), 'alert:' . $thread . '@' . $episode, 'waiting' );
+		} catch ( Throwable $error ) {
+			throw new RuntimeException( 'alert_failed' );
+		}
+		if ( 0 === $result['notified'] && $result['failed'] > 0 ) {
+			throw new RuntimeException( 'alert_failed' );
+		}
+	}
+
+	/**
+	 * Un mensaje de la clienta despierta el chat pospuesto. Si falla, el mensaje se guarda igual.
+	 *
+	 * @param Conversation $thread Hilo que recibió el mensaje.
+	 */
+	private static function wake_on_message( Conversation $thread ): void {
+		try {
+			self::snoozes()->on_message( $thread->id, $thread->team_id );
+		} catch ( Throwable $error ) {
+			self::contain( 'snooze_unavailable' );
+		}
+	}
+
+	/**
+	 * Trabajos periódicos, fuera de toda transacción exterior: cada reclamo del reparto abre la suya.
+	 *
+	 * Corren dentro del barrido de un minuto: despertar pospuestos, repartir esperas, resumen diario y purga de reclamos.
+	 * Cada paso se contiene por separado.
+	 */
+	private static function periodic(): void {
+		try {
+			self::schema_guard();
+		} catch ( Throwable $error ) {
+			return;
+		}
+		$steps = array(
+			'wake_unavailable'   => static function (): void {
+				self::snoozes()->wake_due( self::TEAM, InboxToolsStore::WAKE_LIMIT );
+			},
+			'assign_unavailable' => static function (): void {
+				self::auto_assign()->distribute( self::TEAM );
+			},
+			'digest_unavailable' => static function (): void {
+				self::send_digest();
+			},
+			'purge_unavailable'  => static function (): void {
+				self::notify_store()->purge( self::now() );
+			},
+		);
+		foreach ( $steps as $code => $step ) {
+			try {
+				$step();
+			} catch ( Throwable $error ) {
+				self::contain( $code );
+			}
+		}
+	}
+
+	/**
+	 * Envía el resumen del día anterior una vez al día, desde la hora local configurada.
+	 *
+	 * Un intento por cuarto de hora y un cierre al terminar sin fallos; cada persona recibe uno solo por día (reclamo propio).
+	 */
+	private static function send_digest(): void {
+		$local = self::clock()->now()->setTimezone( new DateTimeZone( self::STORE_ZONE ) );
+		$hour  = (int) $local->format( 'G' );
+		if ( $hour < self::DIGEST_HOUR ) {
+			return;
+		}
+		$day   = $local->format( 'Y-m-d' );
+		$store = self::notify_store();
+		$now   = self::now();
+		if ( $store->holds( 'digest-done:' . $day, $now ) || ! $store->claim( 'digest-run:' . $day . ':' . intdiv( ( $hour - self::DIGEST_HOUR ) * 60 + (int) $local->format( 'i' ), 15 ), 900, $now ) ) {
+			return;
+		}
+		$result = self::daily_digest()->send( self::ACCOUNT, self::TEAM );
+		if ( 0 === $result['failed'] ) {
+			$store->claim( 'digest-done:' . $day, self::DIGEST_TTL, $now );
+		}
+	}
+
+	/** UUID versión 4 cuando WordPress no lo ofrece. */
+	private static function uuid(): string {
+		$bytes    = random_bytes( 16 );
+		$bytes[6] = chr( ( ord( $bytes[6] ) & 15 ) | 64 );
+		$bytes[8] = chr( ( ord( $bytes[8] ) & 63 ) | 128 );
+		$hex      = bin2hex( $bytes );
+		return substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
 	}
 
 	/** Usuario autenticado de la petición. */
