@@ -4396,5 +4396,167 @@
       "tests/e2e/smoke/admin-dashboard.spec.js",
       "tests/e2e/smoke/admin-roles.spec.js"
     ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H4",
+    "id": "APP01",
+    "title": "Base de la aplicación de Chat BSC en wp-admin",
+    "wave": 18,
+    "depends": [
+      "ADM21"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/index.jsx",
+      "plugins/bsc-chat/app/src/router.js",
+      "plugins/bsc-chat/app/src/api.js",
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "plugins/bsc-chat/app/src/shell/Nav.jsx",
+      "plugins/bsc-chat/app/src/shell/States.jsx",
+      "plugins/bsc-chat/app/src/sections/home/Home.jsx",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "plugins/bsc-chat/src/Admin/App.php",
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "tools/build-bsc-chat-app.cjs",
+      "tools/check-app-build-sync.js",
+      "package.json",
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H4",
+    "id": "APP02",
+    "title": "Conversaciones en la aplicación",
+    "wave": 19,
+    "depends": [
+      "APP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/List.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Composer.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión estándar",
+    "hito": "H4",
+    "id": "APP03",
+    "title": "Asistente en la aplicación",
+    "wave": 19,
+    "depends": [
+      "APP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Knowledge.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Autonomy.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Playground.jsx",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "plugins/bsc-chat/tests/integration/APP03.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H4",
+    "id": "APP04",
+    "title": "Ajustes y Equipo en la aplicación",
+    "wave": 19,
+    "depends": [
+      "APP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/settings/Channels.jsx",
+      "plugins/bsc-chat/app/src/sections/settings/Providers.jsx",
+      "plugins/bsc-chat/app/src/sections/settings/Privacy.jsx",
+      "plugins/bsc-chat/app/src/sections/team/Team.jsx",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "plugins/bsc-chat/tests/integration/APP04.php",
+      "tests/e2e/smoke/bsc-chat-app04.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión estándar",
+    "hito": "H4",
+    "id": "APP05",
+    "title": "Automatizaciones en la aplicación y retiro de vistas PHP",
+    "wave": 20,
+    "depends": [
+      "APP02",
+      "APP03",
+      "APP04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/automations/Followups.jsx",
+      "plugins/bsc-chat/app/src/sections/automations/Extensions.jsx",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Screens.php",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/tests/integration/APP05.php",
+      "tests/e2e/smoke/bsc-chat-app05.spec.js"
+    ]
   }
 ]
