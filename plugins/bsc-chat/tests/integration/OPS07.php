@@ -744,6 +744,8 @@ try {
 	ops07_check( $before_mail + 1 === count( ops07_mails( 'Chat en espera' ) ) && 'ana@bsc.test' === ops07_mails( 'Chat en espera' )[ $before_mail ][0], 'sin push activo avisa por correo' );
 
 	// ---------------------------------------------------------- Resumen diario: una sola vez por persona y día
+	// Las pasadas anteriores usan el reloj real: desde las 07:00 en Bogotá ya pudieron enviar el resumen del día real.
+	$GLOBALS['mails'] = array_values( array_filter( $GLOBALS['mails'], static fn( array $m ): bool => ! str_starts_with( $m[1], 'Resumen de chats' ) ) );
 	$clock = new BSC\Chat\Tests\Fakes\FixedClock( new DateTimeImmutable( '2031-03-10 13:00:00', new DateTimeZone( 'UTC' ) ) );
 	Module::override( 'clock', $clock );
 	ops07_do( 'bsc_chat_watchdog' );
