@@ -46,6 +46,11 @@ function bsc_enqueue_customers_admin_assets(): void {
 		file_exists( $js_path ) ? (string) filemtime( $js_path ) : '1',
 		true
 	);
+
+	// Pestaña de chat (BSC Chat): solo existe con el módulo encendido y permiso de lectura del chat.
+	if ( class_exists( '\BSC\Chat\Admin\CustomerTab' ) ) {
+		\BSC\Chat\Admin\CustomerTab::enqueue();
+	}
 }
 
 /**
@@ -927,6 +932,13 @@ function bsc_render_customer_editor( WP_User $user ): void {
 				<button type="submit" class="button button-primary" data-saving-label="Guardando…">Guardar datos del cliente</button>
 			</div>
 		</form>
+
+		<?php
+		// Pestaña de chat (BSC Chat). Imprime solo con el módulo encendido y permiso de lectura del chat.
+		if ( class_exists( '\BSC\Chat\Admin\CustomerTab' ) ) {
+			\BSC\Chat\Admin\CustomerTab::print_for( $user->ID );
+		}
+		?>
 	</div>
 	<?php
 }
