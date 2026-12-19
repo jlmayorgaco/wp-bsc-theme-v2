@@ -636,6 +636,10 @@ function bsc_render_products_page(): void {
 		? $status_raw
 		: '';
 	$paged      = max( 1, intval( wp_unslash( $_GET['paged'] ?? 1 ) ) );
+	// Ficha para el asistente de chat (ADM04): filtro y aviso solo con el modulo encendido.
+	$chat_facts_on     = function_exists( 'bsc_product_edit_chat_facts_available' ) && bsc_product_edit_chat_facts_available();
+	$chat_facts_filter = $chat_facts_on && 'incomplete' === sanitize_key( wp_unslash( $_GET['chat_facts'] ?? '' ) );
+	$chat_facts_notice = $chat_facts_on ? \BSC\Chat\Admin\ProductFields::notice( sanitize_key( wp_unslash( $_GET['facts_error'] ?? '' ) ) ) : null;
     // phpcs:enable WordPress.Security.NonceVerification.Recommended
 	$per_page = 20;
 
@@ -653,6 +657,9 @@ function bsc_render_products_page(): void {
 	}
 	if ( 'publish_in_stock' === $status ) {
 		$args['meta_query'] = bsc_admin_products_stock_query();
+	}
+	if ($chat_facts_filter) {
+		$args['meta_query'] = \BSC\Chat\Infrastructure\Store\ProductFacts::merge_incomplete_filter( $args['meta_query'] ?? array() ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Filtro de administracion sobre un solo metadato.
 	}
 
 	$query    = new WP_Query( $args );
@@ -674,6 +681,10 @@ function bsc_render_products_page(): void {
 				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=product' ) ); ?>">Nuevo producto</a>
 			</div>
 		</div>
+
+		<?php if (null !== $chat_facts_notice) : ?>
+			<div class="notice notice-warning is-dismissible"><p><?php echo esc_html( $chat_facts_notice ); ?></p></div>
+		<?php endif; ?>
 
 		<div class="bsc-admin-stat-grid bsc-admin-products__summary">
 			<div class="bsc-admin-stat-card">
@@ -723,9 +734,18 @@ function bsc_render_products_page(): void {
 					<option value="draft" <?php selected( $status, 'draft' ); ?>>Borradores</option>
 				</select>
 			</div>
+			<?php if ($chat_facts_on) : ?>
+				<div class="bsc-admin-field">
+					<label for="bsc-products-chat-facts">Ficha del asistente</label>
+					<select id="bsc-products-chat-facts" name="chat_facts">
+						<option value="">Todas</option>
+						<option value="incomplete" <?php selected( $chat_facts_filter ); ?>>Incompletas</option>
+					</select>
+				</div>
+			<?php endif; ?>
 			<div class="bsc-admin-filter-panel__actions">
 				<button type="submit" class="button button-primary">Filtrar</button>
-				<?php if ($search || $status) : ?>
+				<?php if ($search || $status || $chat_facts_filter) : ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=bsc-products' ) ); ?>" class="button">Limpiar</a>
 				<?php endif; ?>
 			</div>
