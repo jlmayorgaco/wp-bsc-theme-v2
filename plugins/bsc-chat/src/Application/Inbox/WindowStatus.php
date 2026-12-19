@@ -1,0 +1,105 @@
+<?php
+/**
+ * Estado de la ventana de 24 horas de un hilo.
+ *
+ * @package BSC\Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Application\Inbox;
+
+use BSC\Chat\Application\Data\InboundEvent;
+use BSC\Chat\Ports\ChannelPolicy;
+use BSC\Chat\Ports\Clock;
+use DateTimeImmutable;
+use DateTimeZone;
+use InvalidArgumentException;
+
+/** Calcula cuánto falta para el cierre y qué se podrá enviar después. */
+final class WindowStatus {
+	private const CLOSING_SECONDS = 7200;
+	private const FORMAT          = 'Y-m-d\TH:i:s\Z';
+
+	/**
+	 * Recibe la política de salida, que también aporta la duración, y el reloj.
+	 *
+	 * @param ChannelPolicy $policy Política de META06: decide y expone la duración.
+	 * @param Clock         $clock Reloj UTC.
+	 */
+	public function __construct( private ChannelPolicy $policy, private Clock $clock ) {}
+
+	/**
+	 * Estado listo para la bandeja. El estado y el envío posible salen siempre de la política.
+	 *
+	 * @param string                 $channel Canal del hilo: whatsapp, instagram o web. Se normaliza a minúsculas.
+	 * @param string                 $account Cuenta empresarial.
+	 * @param string                 $sender Remitente opaco.
+	 * @param DateTimeImmutable|null $last_inbound Último mensaje de texto de la clienta.
+	 * @return array{channel:string,state:string,can_send:string,closes_at:?string,seconds_left:?int,reason:string}
+	 * @throws InvalidArgumentException Si el canal no existe.
+	 */
+	public function for_thread( string $channel, string $account, string $sender, ?DateTimeImmutable $last_inbound ): array {
+		$channel = strtolower( trim( $channel ) );
+		if ( 'web' === $channel ) {
+			return $this->build( $channel, 'none', 'text', null, null, 'no_window' );
+		}
+		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
+			throw new InvalidArgumentException( 'invalid_channel' );
+		}
+		$last   = $last_inbound?->setTimezone( new DateTimeZone( 'UTC' ) );
+		$events = array();
+		if ( null !== $last ) {
+			$events[] = array(
+				'event'   => new InboundEvent( $channel, $account, $sender, 'window-status', 'window-status', $last ),
+				'kind'    => 'message.text',
+				'echo'    => false,
+				'private' => true,
+			);
+		}
+		// El permiso no cambia la ventana: se consulta con un permiso de servicio vigente y sin plantilla.
+		$grant    = array(
+			'channel' => $channel,
+			'account' => $account,
+			'sender'  => $sender,
+			'purpose' => 'service',
+			'granted' => true,
+		);
+		$decision = $this->policy->decide( $channel, $account, $sender, 'service', null, $grant, $events );
+		if ( 'unknown_policy' === $decision['reason'] ) {
+			return $this->build( $channel, 'closed', 'none', null, 0, 'unknown_policy' );
+		}
+		// La duración solo sirve para mostrar el cierre y la cuenta atrás.
+		$seconds = $this->policy->window_seconds( $channel, $account );
+		$close   = null !== $last && null !== $seconds ? $last->modify( '+' . $seconds . ' seconds' ) : null;
+		$closes  = null === $close ? null : $close->format( self::FORMAT );
+		if ( ! $decision['allowed'] ) {
+			return $this->build( $channel, 'closed', 'whatsapp' === $channel ? 'template' : 'none', $closes, 0, $decision['reason'] );
+		}
+		$left  = null === $close ? null : max( 0, $close->getTimestamp() - $this->clock->now()->getTimestamp() );
+		$state = null !== $left && $left <= self::CLOSING_SECONDS ? 'closing' : 'open';
+		return $this->build( $channel, $state, 'text', $closes, $left, $decision['reason'] );
+	}
+
+	/**
+	 * Forma única de salida.
+	 *
+	 * @param string      $channel Canal.
+	 * @param string      $state open, closing, closed o none.
+	 * @param string      $can_send text, template o none.
+	 * @param string|null $closes_at Cierre en UTC.
+	 * @param int|null    $seconds_left Segundos restantes.
+	 * @param string      $reason Motivo de la política.
+	 * @return array{channel:string,state:string,can_send:string,closes_at:?string,seconds_left:?int,reason:string}
+	 */
+	private function build( string $channel, string $state, string $can_send, ?string $closes_at, ?int $seconds_left, string $reason ): array {
+		return array(
+			'channel'      => $channel,
+			'state'        => $state,
+			'can_send'     => $can_send,
+			'closes_at'    => $closes_at,
+			'seconds_left' => $seconds_left,
+			'reason'       => $reason,
+		);
+	}
+}

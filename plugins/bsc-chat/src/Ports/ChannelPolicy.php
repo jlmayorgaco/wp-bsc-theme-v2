@@ -24,4 +24,13 @@ interface ChannelPolicy {
 	 * @return array{allowed:bool,reason:string,version:?string,suggest_review:bool} Decisión sin contenido privado.
 	 */
 	public function decide( string $channel, string $account, string $sender, string $purpose, ?string $template, array $grant, array $events ): array;
+
+	/**
+	 * Duración de la ventana de respuesta libre. Solo lectura: no cambia ninguna decisión.
+	 *
+	 * @param string $channel Canal de salida.
+	 * @param string $account Cuenta empresarial.
+	 * @return int|null Segundos de ventana, o null si no hay política vigente.
+	 */
+	public function window_seconds( string $channel, string $account ): ?int;
 }

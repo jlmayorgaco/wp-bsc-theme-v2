@@ -90,4 +90,19 @@ final readonly class ChannelPolicy implements ChannelPolicyPort {
 			'suggest_review' => false,
 		);
 	}
+
+	/**
+	 * Duración de la ventana de la política vigente, sin evaluar permisos ni hechos.
+	 *
+	 * @param string $channel Canal de salida.
+	 * @param string $account Cuenta empresarial.
+	 * @return int|null Segundos de ventana, o null si no hay política vigente.
+	 */
+	public function window_seconds( string $channel, string $account ): ?int {
+		$policy = $this->policies[ $channel ][ $account ] ?? null;
+		if ( ! is_array( $policy ) || 'v1' !== ( $policy['version'] ?? null ) || ! is_int( $policy['window_seconds'] ?? null ) || $policy['window_seconds'] <= 0 ) {
+			return null;
+		}
+		return $policy['window_seconds'];
+	}
 }
