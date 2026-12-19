@@ -51,6 +51,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'bot-disclosure'         => array(),
 		'wait-estimate'          => array( 'ahead', 'minutes', 'day', 'time' ),
 		'web-offline'            => array( 'code' ),
+		'nudge-free-shipping'    => array( 'amount' ),
 	);
 
 	/**
