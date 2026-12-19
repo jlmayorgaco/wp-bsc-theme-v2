@@ -38,6 +38,8 @@ const sources = Object.freeze({
   'messages/es_CO/media-image.md': [],
   'messages/es_CO/media-voice.md': [],
   'messages/es_CO/rating.md': [],
+  'messages/es_CO/routine-question.md': ['question'],
+  'messages/es_CO/routine-proposal.md': ['options'],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 
