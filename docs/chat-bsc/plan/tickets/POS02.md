@@ -20,6 +20,8 @@ Separar cobro, preparación, despacho y entrega. Un caso abierto suspende promoc
 - `plugins/bsc-chat/src/Application/AfterSales/AskAboutDelivery.php`
 - `plugins/bsc-chat/src/Application/AfterSales/RecordDeliveryReply.php`
 - `plugins/bsc-chat/src/Application/AfterSales/OpenIssue.php`
+- `plugins/bsc-chat/src/Ports/DeliveryLedger.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/Delivery.php`
 - `plugins/bsc-chat/messages/es_CO/delivery.md`
 - `plugins/bsc-chat/tests/integration/POS02.php`
 
