@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM11 Equipo, horarios y asignación
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Añade la lectura del equipo
+    y dos escrituras de supervisión: el horario de una persona y los ajustes de reparto. El reparto
+    automático lo ejecuta un trabajo periódico (AutoAssign::distribute) y no tiene ruta pública.
+    Un tramo se escribe `D HH:MM-HH:MM` con el día ISO (1 lunes a 7 domingo) en la zona horaria de la
+    persona. El inicio cuenta y el fin no. Un tramo no cruza la medianoche. Sin disponibilidad nadie
+    está en turno. Ninguna respuesta incluye identificadores de chats, mensajes ni datos de clientas.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /team:
+    get:
+      operationId: Team_roster
+      tags:
+        - Team
+      summary: Ajustes de reparto, personas con su turno y resumen de la espera
+      x-wp-capability: bsc_chat_assign
+      x-descriptor: plugins/bsc-chat/routes/team.php
+      x-application: BSC\Chat\Application\Inbox\AutoAssign
+      responses:
+        '200':
+          description: Estado del equipo autorizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamRoster'
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso de asignación o equipo ajeno.
+        '503':
+          description: Fuente no disponible. La pantalla ofrece reintentar.
+  /team/shifts:
+    post:
+      operationId: Team_shift
+      tags:
+        - Team
+      summary: Guarda el horario y la disponibilidad de una persona
+      description: Reemplaza el horario anterior de la persona en ese equipo. Repetir la misma petición deja el mismo resultado.
+      x-wp-capability: bsc_chat_assign
+      x-descriptor: plugins/bsc-chat/routes/team.php
+      x-application: BSC\Chat\Application\Inbox\AutoAssign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftInput'
+      responses:
+        '200':
+          description: La persona con su turno actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMember'
+        '400':
+          description: Persona ajena al equipo, zona horaria desconocida o tramos inválidos, que se cruzan o en exceso.
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso de asignación.
+  /team/settings:
+    post:
+      operationId: Team_settings
+      tags:
+        - Team
+      summary: Guarda el reparto automático y el tiempo máximo de espera
+      x-wp-capability: bsc_chat_assign
+      x-descriptor: plugins/bsc-chat/routes/team.php
+      x-application: BSC\Chat\Application\Inbox\AutoAssign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsInput'
+      responses:
+        '200':
+          description: Ajustes vigentes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamSettings'
+        '400':
+          description: Tiempo máximo fuera de rango.
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso de asignación.
+components:
+  securitySchemes:
+    WordPressCookie:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in
+    RestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+  schemas:
+    TeamRoster:
+      type: object
+      additionalProperties: false
+      required: [settings, members, review]
+      properties:
+        settings:
+          $ref: '#/components/schemas/TeamSettings'
+        members:
+          type: array
+          description: Personas del equipo con permiso para responder, con o sin horario.
+          items:
+            $ref: '#/components/schemas/TeamMember'
+        review:
+          type: object
+          additionalProperties: false
+          required: [waiting, oldest_seconds, on_duty]
+          description: Esperas sin responsable (Por revisar). Cuenta hasta 200.
+          properties:
+            waiting: { type: integer, minimum: 0 }
+            oldest_seconds:
+              type: [integer, 'null']
+              minimum: 0
+              description: Nulo si nadie espera.
+            on_duty:
+              type: integer
+              minimum: 0
+              description: Personas en turno ahora. Con cero, la espera queda en Por revisar y se avisa al vencer el tiempo máximo.
+    TeamSettings:
+      type: object
+      additionalProperties: false
+      required: [auto_assign, max_wait_seconds]
+      properties:
+        auto_assign:
+          type: boolean
+          description: Si se reparte cada espera a quien está en turno y tiene menos chats. Nunca quita un chat con responsable.
+        max_wait_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+          description: Segundos de espera antes de avisar a supervisión, una sola vez por espera.
+    TeamMember:
+      type: object
+      additionalProperties: false
+      required: [user_id, name, timezone, available, configured, windows, on_duty, load]
+      properties:
+        user_id: { type: integer, minimum: 1 }
+        name: { type: string }
+        timezone: { type: string, description: 'Identificador IANA, por ejemplo America/Bogota.' }
+        available: { type: boolean }
+        configured:
+          type: boolean
+          description: Falso si la persona aún no tiene horario guardado.
+        windows:
+          type: array
+          maxItems: 28
+          items:
+            type: string
+            pattern: '^[1-7] (?:[01][0-9]|2[0-3]):[0-5][0-9]-(?:[01][0-9]|2[0-4]):[0-5][0-9]$'
+        on_duty: { type: boolean }
+        load:
+          type: integer
+          minimum: 0
+          description: Chats que atiende ahora.
+    ShiftInput:
+      type: object
+      additionalProperties: false
+      required: [user_id, timezone, available, windows]
+      properties:
+        user_id: { type: integer, minimum: 1 }
+        timezone: { type: string, maxLength: 48 }
+        available: { type: boolean }
+        windows:
+          type: array
+          maxItems: 28
+          items:
+            type: string
+            pattern: '^[1-7] (?:[01][0-9]|2[0-3]):[0-5][0-9]-(?:[01][0-9]|2[0-4]):[0-5][0-9]$'
+    SettingsInput:
+      type: object
+      additionalProperties: false
+      required: [auto_assign, max_wait_seconds]
+      properties:
+        auto_assign: { type: boolean }
+        max_wait_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
