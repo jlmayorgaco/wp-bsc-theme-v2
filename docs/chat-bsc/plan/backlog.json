@@ -4327,5 +4327,43 @@
       "tests/e2e/smoke/bsc-chat-adm20.spec.js",
       "docs/chat-bsc/contratos/ADM20.yaml"
     ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión especializada",
+    "hito": "H4",
+    "id": "ADM21",
+    "title": "Sección única «Chat BSC» en BSC Admin",
+    "wave": 16,
+    "depends": [
+      "ADM01",
+      "F09",
+      "ADM20"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Menu.php",
+      "plugins/bsc-chat/src/Admin/Screens.php",
+      "plugins/bsc-chat/src/Admin/Capabilities.php",
+      "plugins/bsc-chat/views/partials/nav.php",
+      "plugins/bsc-chat/views/inbox.php",
+      "plugins/bsc-chat/views/assistant.php",
+      "plugins/bsc-chat/views/followups.php",
+      "plugins/bsc-chat/views/*.php",
+      "plugins/bsc-chat/screens/*.php",
+      "sass/plugins/bsc-chat/assets/css/*.scss",
+      "plugins/bsc-chat/assets/css/*.css",
+      "plugins/bsc-chat/assets/js/nav.js",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/tests/integration/ADM21.php",
+      "plugins/bsc-chat/tests/integration/F09.php",
+      "plugins/bsc-chat/tests/integration/ADM01.php",
+      "tests/e2e/smoke/bsc-chat-adm21.spec.js",
+      "tests/e2e/smoke/admin-dashboard.spec.js",
+      "tests/e2e/smoke/admin-roles.spec.js"
+    ]
   }
 ]
