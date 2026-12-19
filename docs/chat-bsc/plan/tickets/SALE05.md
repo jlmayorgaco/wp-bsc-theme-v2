@@ -18,6 +18,8 @@ Evitar duplicar reservas, órdenes, cobros o avisos. Las consultas no alteran in
 ## Archivos propios
 
 - `plugins/bsc-chat/src/Application/Sales/OnPaid.php`
+- `plugins/bsc-chat/src/Ports/PaidLedger.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/WooPaid.php`
 - `plugins/bsc-chat/messages/es_CO/paid.md`
 - `plugins/bsc-chat/tests/integration/SALE05.php`
 
