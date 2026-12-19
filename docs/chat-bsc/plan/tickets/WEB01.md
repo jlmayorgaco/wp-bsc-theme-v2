@@ -25,7 +25,7 @@ Ruta pública con límite de frecuencia por sesión e IP seudonimizada, tamaño 
 - `plugins/bsc-chat/src/Http/WebChatController.php`
 - `plugins/bsc-chat/routes/web.php`
 - `plugins/bsc-chat/migrations/006_web.php`
-- `tests/integration/WEB01.php`
+- `plugins/bsc-chat/tests/integration/WEB01.php`
 - `docs/chat-bsc/contratos/WEB01.yaml`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

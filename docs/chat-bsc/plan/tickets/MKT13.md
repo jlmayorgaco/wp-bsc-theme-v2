@@ -18,7 +18,7 @@ El contexto incluye solo la campaña y su oferta. Caduca con la vigencia de la o
 ## Archivos propios
 
 - `plugins/bsc-chat/src/Application/Assistant/CampaignContext.php`
-- `tests/integration/MKT13.php`
+- `plugins/bsc-chat/tests/integration/MKT13.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

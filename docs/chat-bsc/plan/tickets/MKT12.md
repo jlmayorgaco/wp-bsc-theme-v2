@@ -20,7 +20,7 @@ Los cupones se crean con WooCommerce y son los únicos descuentos válidos. Al a
 - `plugins/bsc-chat/src/Domain/Outreach/Offer.php`
 - `plugins/bsc-chat/src/Application/Outreach/IssueOffer.php`
 - `plugins/bsc-chat/src/Infrastructure/Store/CouponIssuer.php`
-- `tests/integration/MKT12.php`
+- `plugins/bsc-chat/tests/integration/MKT12.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

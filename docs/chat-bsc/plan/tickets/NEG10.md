@@ -21,7 +21,7 @@ Respeta el stock dual de BSC. El apartado vence y libera la unidad.
 - `plugins/bsc-chat/src/Infrastructure/Store/ShowroomStock.php`
 - `plugins/bsc-chat/src/Application/Sales/ReserveForPickup.php`
 - `plugins/bsc-chat/messages/es_CO/showroom.md`
-- `tests/integration/NEG10.php`
+- `plugins/bsc-chat/tests/integration/NEG10.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

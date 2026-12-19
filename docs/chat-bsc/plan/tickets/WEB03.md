@@ -22,7 +22,7 @@ El identificador de producto que envía el navegador se valida contra el catálo
 - `plugins/bsc-chat/src/Application/Web/AddToCart.php`
 - `plugins/bsc-chat/src/Infrastructure/Web/WooSessionCart.php`
 - `plugins/bsc-chat/routes/web-cart.php`
-- `tests/integration/WEB03.php`
+- `plugins/bsc-chat/tests/integration/WEB03.php`
 - `docs/chat-bsc/contratos/WEB03.yaml`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

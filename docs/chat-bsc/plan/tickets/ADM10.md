@@ -20,7 +20,7 @@ El botón respeta ventana del canal, autorización y estado del hilo. Si no se p
 - `plugins/bsc-chat/src/Admin/OrderLink.php`
 - `plugins/bsc-chat/src/Application/Inbox/StartFromOrder.php`
 - `admin/bsc-orders-page.php`
-- `tests/integration/ADM10.php`
+- `plugins/bsc-chat/tests/integration/ADM10.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

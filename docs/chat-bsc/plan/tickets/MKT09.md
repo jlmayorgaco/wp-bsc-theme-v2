@@ -22,7 +22,7 @@ Nada generado se envía sin aprobación humana. Las variables se rellenan en el 
 - `plugins/bsc-chat/src/Application/Outreach/SubmitTemplate.php`
 - `plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php`
 - `plugins/bsc-chat/prompts/campaign-copy.md`
-- `tests/integration/MKT09.php`
+- `plugins/bsc-chat/tests/integration/MKT09.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

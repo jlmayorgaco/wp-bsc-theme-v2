@@ -20,7 +20,7 @@ Un contacto por pedido. Nunca con novedad o reclamo abierto.
 - `plugins/bsc-chat/src/Application/Outreach/AskReview.php`
 - `plugins/bsc-chat/src/Application/Outreach/OfferReferral.php`
 - `plugins/bsc-chat/messages/es_CO/review-ask.md`
-- `tests/integration/MKT04.php`
+- `plugins/bsc-chat/tests/integration/MKT04.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

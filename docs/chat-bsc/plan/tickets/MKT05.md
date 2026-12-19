@@ -19,7 +19,7 @@ Un aviso por persona y producto. Caduca a los días configurados.
 
 - `plugins/bsc-chat/src/Application/Outreach/InterestList.php`
 - `plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php`
-- `tests/integration/MKT05.php`
+- `plugins/bsc-chat/tests/integration/MKT05.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

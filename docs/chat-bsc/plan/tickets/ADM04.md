@@ -21,7 +21,7 @@ Se guardan como metadatos del producto mediante el CRUD de WooCommerce. Cambio m
 - `plugins/bsc-chat/src/Infrastructure/Store/ProductFacts.php`
 - `plugins/bsc-chat/assets/js/product-fields.js`
 - `admin/bsc-product-edit-page.php`
-- `tests/integration/ADM04.php`
+- `plugins/bsc-chat/tests/integration/ADM04.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

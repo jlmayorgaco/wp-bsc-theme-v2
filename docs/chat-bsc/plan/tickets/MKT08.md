@@ -18,7 +18,7 @@ Se detiene si la persona compra, responde, pide la baja o abre un reclamo. Nunca
 
 - `plugins/bsc-chat/src/Domain/Outreach/Sequence.php`
 - `plugins/bsc-chat/src/Application/Outreach/AdvanceSequence.php`
-- `tests/integration/MKT08.php`
+- `plugins/bsc-chat/tests/integration/MKT08.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

@@ -28,7 +28,7 @@ Toda salida pasa por el motor de contacto de OUT02. Sin autorización de marketi
 - `plugins/bsc-chat/src/Http/CampaignsController.php`
 - `plugins/bsc-chat/routes/campaigns.php`
 - `plugins/bsc-chat/migrations/012_campaigns.php`
-- `tests/integration/MKT01.php`
+- `plugins/bsc-chat/tests/integration/MKT01.php`
 - `docs/chat-bsc/contratos/MKT01.yaml`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

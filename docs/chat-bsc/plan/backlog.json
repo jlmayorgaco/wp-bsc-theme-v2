@@ -2486,7 +2486,7 @@
    "plugins/bsc-chat/src/Admin/Assets.php",
    "plugins/bsc-chat/src/Admin/Screens.php",
    "plugins/bsc-chat/src/Infrastructure/Db/Schema.php",
-   "tests/integration/F09.php"
+   "plugins/bsc-chat/tests/integration/F09.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2513,7 +2513,7 @@
    "plugins/bsc-chat/src/Http/WebChatController.php",
    "plugins/bsc-chat/routes/web.php",
    "plugins/bsc-chat/migrations/006_web.php",
-   "tests/integration/WEB01.php",
+   "plugins/bsc-chat/tests/integration/WEB01.php",
    "docs/chat-bsc/contratos/WEB01.yaml"
   ],
   "suite": "integration",
@@ -2562,7 +2562,7 @@
    "plugins/bsc-chat/src/Application/Web/AddToCart.php",
    "plugins/bsc-chat/src/Infrastructure/Web/WooSessionCart.php",
    "plugins/bsc-chat/routes/web-cart.php",
-   "tests/integration/WEB03.php",
+   "plugins/bsc-chat/tests/integration/WEB03.php",
    "docs/chat-bsc/contratos/WEB03.yaml"
   ],
   "suite": "integration",
@@ -2585,7 +2585,7 @@
    "plugins/bsc-chat/src/Application/Web/LeaveContact.php",
    "plugins/bsc-chat/src/Application/Web/ContinueOnWhatsApp.php",
    "plugins/bsc-chat/messages/es_CO/web-offline.md",
-   "tests/integration/WEB04.php"
+   "plugins/bsc-chat/tests/integration/WEB04.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2608,7 +2608,7 @@
    "plugins/bsc-chat/src/Domain/Assistant/SaleState.php",
    "plugins/bsc-chat/src/Application/Assistant/ThreadMemory.php",
    "plugins/bsc-chat/src/Infrastructure/AI/HistoryContext.php",
-   "tests/integration/IA12.php"
+   "plugins/bsc-chat/tests/integration/IA12.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2637,7 +2637,7 @@
    "plugins/bsc-chat/src/Http/KnowledgeController.php",
    "plugins/bsc-chat/routes/knowledge.php",
    "plugins/bsc-chat/migrations/007_knowledge.php",
-   "tests/integration/IA13.php",
+   "plugins/bsc-chat/tests/integration/IA13.php",
    "docs/chat-bsc/contratos/IA13.yaml"
   ],
   "suite": "integration",
@@ -2669,7 +2669,7 @@
    "plugins/bsc-chat/src/Infrastructure/AI/GroundingGuard.php",
    "plugins/bsc-chat/src/Infrastructure/AI/ModelReplyWriter.php",
    "plugins/bsc-chat/prompts/reply.md",
-   "tests/integration/IA14.php"
+   "plugins/bsc-chat/tests/integration/IA14.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2696,7 +2696,7 @@
    "plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php",
    "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
    "plugins/bsc-chat/migrations/008_autonomy.php",
-   "tests/integration/IA15.php"
+   "plugins/bsc-chat/tests/integration/IA15.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2742,7 +2742,7 @@
    "plugins/bsc-chat/src/Domain/Sales/RoutineQuestion.php",
    "plugins/bsc-chat/messages/es_CO/routine-question.md",
    "plugins/bsc-chat/messages/es_CO/routine-proposal.md",
-   "tests/integration/IA17.php"
+   "plugins/bsc-chat/tests/integration/IA17.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2767,7 +2767,7 @@
    "plugins/bsc-chat/src/Ports/SkinProfileStore.php",
    "plugins/bsc-chat/src/Infrastructure/Db/SkinProfileStore.php",
    "plugins/bsc-chat/migrations/014_skin_profile.php",
-   "tests/integration/IA18.php"
+   "plugins/bsc-chat/tests/integration/IA18.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2790,7 +2790,7 @@
    "plugins/bsc-chat/src/Application/Assistant/ShadowReport.php",
    "plugins/bsc-chat/src/Infrastructure/Db/ShadowStore.php",
    "plugins/bsc-chat/migrations/013_shadow.php",
-   "tests/integration/IA19.php"
+   "plugins/bsc-chat/tests/integration/IA19.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2836,7 +2836,7 @@
    "plugins/bsc-chat/src/Application/Assistant/RunCorpus.php",
    "plugins/bsc-chat/src/Application/Assistant/PublishConfig.php",
    "tests/fixtures/corpus/casos.json",
-   "tests/integration/IA21.php"
+   "plugins/bsc-chat/tests/integration/IA21.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2859,7 +2859,7 @@
    "plugins/bsc-chat/src/Ports/ImageMatcher.php",
    "plugins/bsc-chat/src/Application/Assistant/IdentifyProduct.php",
    "plugins/bsc-chat/src/Infrastructure/AI/VisionMatcher.php",
-   "tests/integration/IA22.php"
+   "plugins/bsc-chat/tests/integration/IA22.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -2969,7 +2969,7 @@
    "plugins/bsc-chat/src/Infrastructure/Store/ProductFacts.php",
    "plugins/bsc-chat/assets/js/product-fields.js",
    "admin/bsc-product-edit-page.php",
-   "tests/integration/ADM04.php"
+   "plugins/bsc-chat/tests/integration/ADM04.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3100,7 +3100,7 @@
    "plugins/bsc-chat/src/Admin/CustomerTab.php",
    "plugins/bsc-chat/assets/js/customer-tab.js",
    "admin/bsc-customers-page.php",
-   "tests/integration/ADM09.php"
+   "plugins/bsc-chat/tests/integration/ADM09.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3122,7 +3122,7 @@
    "plugins/bsc-chat/src/Admin/OrderLink.php",
    "plugins/bsc-chat/src/Application/Inbox/StartFromOrder.php",
    "admin/bsc-orders-page.php",
-   "tests/integration/ADM10.php"
+   "plugins/bsc-chat/tests/integration/ADM10.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3154,7 +3154,7 @@
    "plugins/bsc-chat/src/Infrastructure/Db/TeamStore.php",
    "plugins/bsc-chat/migrations/010_team.php",
    "plugins/bsc-chat/routes/team.php",
-   "tests/integration/ADM11.php",
+   "plugins/bsc-chat/tests/integration/ADM11.php",
    "docs/chat-bsc/contratos/ADM11.yaml"
   ],
   "suite": "integration",
@@ -3181,7 +3181,7 @@
    "plugins/bsc-chat/src/Infrastructure/Notify/Mail.php",
    "plugins/bsc-chat/assets/js/notify.js",
    "plugins/bsc-chat/assets/js/notify-worker.js",
-   "tests/integration/ADM12.php"
+   "plugins/bsc-chat/tests/integration/ADM12.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3359,7 +3359,7 @@
    "plugins/bsc-chat/src/Application/Assistant/EscapeHatch.php",
    "plugins/bsc-chat/messages/es_CO/bot-disclosure.md",
    "plugins/bsc-chat/messages/es_CO/wait-estimate.md",
-   "tests/integration/CX02.php"
+   "plugins/bsc-chat/tests/integration/CX02.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3402,7 +3402,7 @@
   "files": [
    "plugins/bsc-chat/src/Domain/Inbox/ThreadLink.php",
    "plugins/bsc-chat/src/Application/Inbox/LinkThreads.php",
-   "tests/integration/CX04.php"
+   "plugins/bsc-chat/tests/integration/CX04.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3454,7 +3454,7 @@
    "plugins/bsc-chat/assets/css/inbox-tools.css",
    "plugins/bsc-chat/assets/css/inbox-tools.css.map",
    "plugins/bsc-chat/routes/inbox-tools.php",
-   "tests/integration/CX06.php",
+   "plugins/bsc-chat/tests/integration/CX06.php",
    "docs/chat-bsc/contratos/CX06.yaml"
   ],
   "suite": "integration",
@@ -3498,7 +3498,7 @@
    "plugins/bsc-chat/src/Domain/Inbox/Rating.php",
    "plugins/bsc-chat/src/Application/Inbox/RequestRating.php",
    "plugins/bsc-chat/messages/es_CO/rating.md",
-   "tests/integration/CX08.php"
+   "plugins/bsc-chat/tests/integration/CX08.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3528,7 +3528,7 @@
    "plugins/bsc-chat/src/Http/CampaignsController.php",
    "plugins/bsc-chat/routes/campaigns.php",
    "plugins/bsc-chat/migrations/012_campaigns.php",
-   "tests/integration/MKT01.php",
+   "plugins/bsc-chat/tests/integration/MKT01.php",
    "docs/chat-bsc/contratos/MKT01.yaml"
   ],
   "suite": "integration",
@@ -3550,7 +3550,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Outreach/ReplenishmentClock.php",
    "plugins/bsc-chat/messages/es_CO/replenish.md",
-   "tests/integration/MKT02.php"
+   "plugins/bsc-chat/tests/integration/MKT02.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3571,7 +3571,7 @@
   "files": [
    "plugins/bsc-chat/src/Infrastructure/Meta/ReferralCodec.php",
    "plugins/bsc-chat/src/Application/Analytics/RecordReferral.php",
-   "tests/integration/MKT03.php"
+   "plugins/bsc-chat/tests/integration/MKT03.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3593,7 +3593,7 @@
    "plugins/bsc-chat/src/Application/Outreach/AskReview.php",
    "plugins/bsc-chat/src/Application/Outreach/OfferReferral.php",
    "plugins/bsc-chat/messages/es_CO/review-ask.md",
-   "tests/integration/MKT04.php"
+   "plugins/bsc-chat/tests/integration/MKT04.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3614,7 +3614,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Outreach/InterestList.php",
    "plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php",
-   "tests/integration/MKT05.php"
+   "plugins/bsc-chat/tests/integration/MKT05.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3663,7 +3663,7 @@
    "plugins/bsc-chat/src/Application/Outreach/Triggers/Inactive.php",
    "plugins/bsc-chat/src/Application/Outreach/Triggers/PointsExpiring.php",
    "plugins/bsc-chat/src/Application/Outreach/Triggers/FirstPurchase.php",
-   "tests/integration/MKT07.php"
+   "plugins/bsc-chat/tests/integration/MKT07.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3683,7 +3683,7 @@
   "files": [
    "plugins/bsc-chat/src/Domain/Outreach/Sequence.php",
    "plugins/bsc-chat/src/Application/Outreach/AdvanceSequence.php",
-   "tests/integration/MKT08.php"
+   "plugins/bsc-chat/tests/integration/MKT08.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3707,7 +3707,7 @@
    "plugins/bsc-chat/src/Application/Outreach/SubmitTemplate.php",
    "plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php",
    "plugins/bsc-chat/prompts/campaign-copy.md",
-   "tests/integration/MKT09.php"
+   "plugins/bsc-chat/tests/integration/MKT09.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3729,7 +3729,7 @@
    "plugins/bsc-chat/src/Domain/Outreach/ControlGroup.php",
    "plugins/bsc-chat/src/Application/Outreach/ArbitrateSend.php",
    "plugins/bsc-chat/src/Application/Outreach/CampaignResults.php",
-   "tests/integration/MKT10.php"
+   "plugins/bsc-chat/tests/integration/MKT10.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3750,7 +3750,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Outreach/ChooseChannel.php",
    "plugins/bsc-chat/src/Infrastructure/Notify/CampaignMail.php",
-   "tests/integration/MKT11.php"
+   "plugins/bsc-chat/tests/integration/MKT11.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3772,7 +3772,7 @@
    "plugins/bsc-chat/src/Domain/Outreach/Offer.php",
    "plugins/bsc-chat/src/Application/Outreach/IssueOffer.php",
    "plugins/bsc-chat/src/Infrastructure/Store/CouponIssuer.php",
-   "tests/integration/MKT12.php"
+   "plugins/bsc-chat/tests/integration/MKT12.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3792,7 +3792,7 @@
   ],
   "files": [
    "plugins/bsc-chat/src/Application/Assistant/CampaignContext.php",
-   "tests/integration/MKT13.php"
+   "plugins/bsc-chat/tests/integration/MKT13.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3836,7 +3836,7 @@
    "plugins/bsc-chat/src/Application/Sales/CompleteRoutine.php",
    "plugins/bsc-chat/src/Application/Sales/FreeShippingGap.php",
    "plugins/bsc-chat/messages/es_CO/free-shipping-gap.md",
-   "tests/integration/NEG02.php"
+   "plugins/bsc-chat/tests/integration/NEG02.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3861,7 +3861,7 @@
    "plugins/bsc-chat/src/Application/Sales/ChangeAddress.php",
    "plugins/bsc-chat/src/Application/Sales/ResendPayLink.php",
    "plugins/bsc-chat/messages/es_CO/order-status.md",
-   "tests/integration/NEG03.php"
+   "plugins/bsc-chat/tests/integration/NEG03.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3884,7 +3884,7 @@
    "plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php",
    "plugins/bsc-chat/src/Application/Sales/ConfirmCod.php",
    "plugins/bsc-chat/messages/es_CO/cod-confirm.md",
-   "tests/integration/NEG04.php"
+   "plugins/bsc-chat/tests/integration/NEG04.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3907,7 +3907,7 @@
    "plugins/bsc-chat/src/Application/Assistant/Tools/PointsTool.php",
    "plugins/bsc-chat/src/Application/Loyalty/PointsValue.php",
    "plugins/bsc-chat/messages/es_CO/points.md",
-   "tests/integration/NEG05.php"
+   "plugins/bsc-chat/tests/integration/NEG05.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3929,7 +3929,7 @@
    "plugins/bsc-chat/src/Domain/Loyalty/SpecialOrder.php",
    "plugins/bsc-chat/src/Application/Loyalty/TakeSpecialOrder.php",
    "plugins/bsc-chat/messages/es_CO/special-order.md",
-   "tests/integration/NEG06.php"
+   "plugins/bsc-chat/tests/integration/NEG06.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3950,7 +3950,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Sales/GiftFinder.php",
    "plugins/bsc-chat/messages/es_CO/gift.md",
-   "tests/integration/NEG07.php"
+   "plugins/bsc-chat/tests/integration/NEG07.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3971,7 +3971,7 @@
   "files": [
    "plugins/bsc-chat/src/Domain/Outreach/RecoveryCouponRule.php",
    "plugins/bsc-chat/src/Application/Outreach/OfferRecoveryCoupon.php",
-   "tests/integration/NEG08.php"
+   "plugins/bsc-chat/tests/integration/NEG08.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -3994,7 +3994,7 @@
    "plugins/bsc-chat/src/Application/Analytics/ObjectionReport.php",
    "plugins/bsc-chat/views/demand.php",
    "plugins/bsc-chat/screens/demand.php",
-   "tests/integration/NEG09.php"
+   "plugins/bsc-chat/tests/integration/NEG09.php"
   ],
   "suite": "integration",
   "operations": [],
@@ -4017,7 +4017,7 @@
    "plugins/bsc-chat/src/Infrastructure/Store/ShowroomStock.php",
    "plugins/bsc-chat/src/Application/Sales/ReserveForPickup.php",
    "plugins/bsc-chat/messages/es_CO/showroom.md",
-   "tests/integration/NEG10.php"
+   "plugins/bsc-chat/tests/integration/NEG10.php"
   ],
   "suite": "integration",
   "operations": [],

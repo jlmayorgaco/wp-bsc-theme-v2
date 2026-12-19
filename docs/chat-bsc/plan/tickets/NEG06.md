@@ -20,7 +20,7 @@ El asistente no promete precio ni fecha de llegada. Una asesora confirma.
 - `plugins/bsc-chat/src/Domain/Loyalty/SpecialOrder.php`
 - `plugins/bsc-chat/src/Application/Loyalty/TakeSpecialOrder.php`
 - `plugins/bsc-chat/messages/es_CO/special-order.md`
-- `tests/integration/NEG06.php`
+- `plugins/bsc-chat/tests/integration/NEG06.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

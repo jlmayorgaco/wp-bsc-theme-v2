@@ -19,7 +19,7 @@ Un solo canal por persona y campaña. Requiere autorización de correo.
 
 - `plugins/bsc-chat/src/Application/Outreach/ChooseChannel.php`
 - `plugins/bsc-chat/src/Infrastructure/Notify/CampaignMail.php`
-- `tests/integration/MKT11.php`
+- `plugins/bsc-chat/tests/integration/MKT11.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

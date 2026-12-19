@@ -21,7 +21,7 @@ Es un mensaje de servicio, sin promoción. No cancela pedidos automáticamente.
 - `plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php`
 - `plugins/bsc-chat/src/Application/Sales/ConfirmCod.php`
 - `plugins/bsc-chat/messages/es_CO/cod-confirm.md`
-- `tests/integration/NEG04.php`
+- `plugins/bsc-chat/tests/integration/NEG04.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

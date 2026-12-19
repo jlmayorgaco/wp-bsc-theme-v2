@@ -19,7 +19,7 @@ Sin suposiciones sobre la piel de la destinataria.
 
 - `plugins/bsc-chat/src/Application/Sales/GiftFinder.php`
 - `plugins/bsc-chat/messages/es_CO/gift.md`
-- `tests/integration/NEG07.php`
+- `plugins/bsc-chat/tests/integration/NEG07.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

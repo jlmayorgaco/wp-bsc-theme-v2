@@ -21,7 +21,7 @@ Solo datos agregados, sin texto de clientes. Una muestra pequeña se indica.
 - `plugins/bsc-chat/src/Application/Analytics/ObjectionReport.php`
 - `plugins/bsc-chat/views/demand.php`
 - `plugins/bsc-chat/screens/demand.php`
-- `tests/integration/NEG09.php`
+- `plugins/bsc-chat/tests/integration/NEG09.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

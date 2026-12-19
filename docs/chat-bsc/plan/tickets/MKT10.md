@@ -20,7 +20,7 @@ El tope se aplica entre campañas y automatizaciones. Los mensajes de servicio n
 - `plugins/bsc-chat/src/Domain/Outreach/ControlGroup.php`
 - `plugins/bsc-chat/src/Application/Outreach/ArbitrateSend.php`
 - `plugins/bsc-chat/src/Application/Outreach/CampaignResults.php`
-- `tests/integration/MKT10.php`
+- `plugins/bsc-chat/tests/integration/MKT10.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

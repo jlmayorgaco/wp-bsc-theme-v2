@@ -24,7 +24,7 @@ El aviso no incluye texto de la clienta ni datos personales, solo canal y motivo
 - `plugins/bsc-chat/src/Infrastructure/Notify/Mail.php`
 - `plugins/bsc-chat/assets/js/notify.js`
 - `plugins/bsc-chat/assets/js/notify-worker.js`
-- `tests/integration/ADM12.php`
+- `plugins/bsc-chat/tests/integration/ADM12.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

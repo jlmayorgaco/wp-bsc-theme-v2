@@ -21,7 +21,7 @@ El saldo y la equivalencia salen del sistema de puntos. El canje se aplica en el
 - `plugins/bsc-chat/src/Application/Assistant/Tools/PointsTool.php`
 - `plugins/bsc-chat/src/Application/Loyalty/PointsValue.php`
 - `plugins/bsc-chat/messages/es_CO/points.md`
-- `tests/integration/NEG05.php`
+- `plugins/bsc-chat/tests/integration/NEG05.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

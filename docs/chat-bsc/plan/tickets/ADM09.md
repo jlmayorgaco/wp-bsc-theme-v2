@@ -21,7 +21,7 @@ Solo para clienta verificada y según permisos del equipo. Cambio mínimo en la 
 - `plugins/bsc-chat/src/Admin/CustomerTab.php`
 - `plugins/bsc-chat/assets/js/customer-tab.js`
 - `admin/bsc-customers-page.php`
-- `tests/integration/ADM09.php`
+- `plugins/bsc-chat/tests/integration/ADM09.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

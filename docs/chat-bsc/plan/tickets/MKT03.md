@@ -19,7 +19,7 @@ Solo identificadores de anuncio y campaña. Sin datos personales adicionales.
 
 - `plugins/bsc-chat/src/Infrastructure/Meta/ReferralCodec.php`
 - `plugins/bsc-chat/src/Application/Analytics/RecordReferral.php`
-- `tests/integration/MKT03.php`
+- `plugins/bsc-chat/tests/integration/MKT03.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

@@ -23,7 +23,7 @@ Sin verificación no se muestra nada del pedido. El cambio de dirección queda c
 - `plugins/bsc-chat/src/Application/Sales/ChangeAddress.php`
 - `plugins/bsc-chat/src/Application/Sales/ResendPayLink.php`
 - `plugins/bsc-chat/messages/es_CO/order-status.md`
-- `tests/integration/NEG03.php`
+- `plugins/bsc-chat/tests/integration/NEG03.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

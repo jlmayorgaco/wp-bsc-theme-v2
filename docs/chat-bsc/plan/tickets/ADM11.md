@@ -30,7 +30,7 @@ La asignación automática nunca quita un chat ya tomado. Fuera de horario nadie
 - `plugins/bsc-chat/src/Infrastructure/Db/TeamStore.php`
 - `plugins/bsc-chat/migrations/010_team.php`
 - `plugins/bsc-chat/routes/team.php`
-- `tests/integration/ADM11.php`
+- `plugins/bsc-chat/tests/integration/ADM11.php`
 - `docs/chat-bsc/contratos/ADM11.yaml`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

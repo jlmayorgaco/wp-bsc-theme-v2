@@ -19,7 +19,7 @@ Tope de descuento y de presupuesto. Una vez por persona en el periodo configurad
 
 - `plugins/bsc-chat/src/Domain/Outreach/RecoveryCouponRule.php`
 - `plugins/bsc-chat/src/Application/Outreach/OfferRecoveryCoupon.php`
-- `tests/integration/NEG08.php`
+- `plugins/bsc-chat/tests/integration/NEG08.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
