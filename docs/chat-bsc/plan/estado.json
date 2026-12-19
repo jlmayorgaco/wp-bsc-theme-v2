@@ -752,15 +752,20 @@
     "integrated": "677a4ba"
   },
   "ADM18": {
-    "status": "review",
+    "status": "done",
     "owner": "sonnet-ADM18",
-    "updated": "2026-12-19T13:57:24.531Z",
-    "evidence": "evidencia/ADM18.md"
+    "updated": "2026-12-19T16:52:59.280Z",
+    "evidence": "evidencia/ADM18.md",
+    "reviewer": "revisor-ADM18",
+    "integrated": "8487c9d"
   },
   "WEB05": {
-    "status": "claimed",
+    "status": "done",
     "owner": "sonnet-WEB05",
-    "updated": "2026-12-19T13:50:54.386Z"
+    "updated": "2026-12-19T14:43:26.526Z",
+    "evidence": "evidencia/WEB05.md",
+    "reviewer": "revisor-WEB05",
+    "integrated": "7154b4c"
   },
   "ADM04": {
     "status": "done",
@@ -771,8 +776,77 @@
     "integrated": "f49454c"
   },
   "IA20": {
-    "status": "claimed",
+    "status": "done",
     "owner": "sonnet-IA20",
-    "updated": "2026-12-19T14:18:51.377Z"
+    "updated": "2026-12-19T14:36:43.787Z",
+    "evidence": "evidencia/IA20.md",
+    "reviewer": "revisor-IA20",
+    "integrated": "8bd8898"
+  },
+  "CX02": {
+    "status": "done",
+    "owner": "sonnet-CX02",
+    "updated": "2026-12-19T14:59:03.268Z",
+    "evidence": "evidencia/CX02.md",
+    "reviewer": "revisor-CX02",
+    "integrated": "17b4581"
+  },
+  "NEG01": {
+    "status": "done",
+    "owner": "sonnet-NEG01",
+    "updated": "2026-12-19T14:41:51.789Z",
+    "evidence": "evidencia/NEG01.md",
+    "reviewer": "revisor-NEG01",
+    "integrated": "4f88b47"
+  },
+  "WEB03": {
+    "status": "done",
+    "owner": "sonnet-WEB03",
+    "updated": "2026-12-19T16:31:49.242Z",
+    "evidence": "evidencia/WEB03.md",
+    "reviewer": "revisor-WEB03",
+    "integrated": "aa3157b"
+  },
+  "WEB04": {
+    "status": "done",
+    "owner": "sonnet-WEB04",
+    "updated": "2026-12-19T16:25:53.598Z",
+    "evidence": "evidencia/WEB04.md",
+    "reviewer": "revisor-WEB04",
+    "integrated": "07ac3b7"
+  },
+  "CX01": {
+    "status": "done",
+    "owner": "sonnet-CX01",
+    "updated": "2026-12-19T15:10:30.079Z",
+    "evidence": "evidencia/CX01.md",
+    "reviewer": "revisor-CX01",
+    "integrated": "15eb7d8"
+  },
+  "CX03": {
+    "status": "done",
+    "owner": "sonnet-CX03",
+    "updated": "2026-12-19T16:51:19.938Z",
+    "evidence": "evidencia/CX03.md",
+    "reviewer": "revisor-CX03",
+    "integrated": "8032819"
+  },
+  "NEG02": {
+    "status": "done",
+    "owner": "sonnet-NEG02",
+    "updated": "2026-12-19T16:54:41.830Z",
+    "evidence": "evidencia/NEG02.md",
+    "reviewer": "revisor-NEG02",
+    "integrated": "387b647"
+  },
+  "IA25": {
+    "status": "claimed",
+    "owner": "sonnet-IA25",
+    "updated": "2026-12-19T16:54:55.653Z"
+  },
+  "ADM06": {
+    "status": "claimed",
+    "owner": "sonnet-ADM06",
+    "updated": "2026-12-19T16:54:55.768Z"
   }
 }
