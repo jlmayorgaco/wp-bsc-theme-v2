@@ -1,0 +1,221 @@
+// Acciones internas extensibles (OPS06). Comparte marco, barra y avisos con home.scss (.bsc-home).
+$phone: 760px;
+
+.bsc-extensions {
+	&__hint {
+		margin: 4px 0 12px;
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__load {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		min-height: 20px;
+		margin: 0 0 12px;
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__notice > p,
+	&__off {
+		margin: 0 0 8px;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	&__empty {
+		margin: 12px 0;
+		color: var(--bsc-muted, #666463);
+	}
+
+	&__list {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: 20px;
+		margin: 16px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	&__action {
+		min-width: 0;
+		padding: 18px 20px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+		background: var(--bsc-panel, #faf9f9);
+		overflow-wrap: anywhere;
+
+		h3 {
+			margin-bottom: 4px;
+			font-size: 17px;
+		}
+	}
+
+	// El modo se dice con texto y con el trazo del borde, no solo con color.
+	&__badge {
+		display: inline-block;
+		margin: 0 0 8px;
+		padding: 1px 8px;
+		border: 2px solid var(--bsc-ink, #303030);
+		border-radius: 4px;
+		background: #fff;
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	&__action[data-mode="manual"] &__badge {
+		border-style: dashed;
+		background: var(--bsc-wait, #fdf4c6);
+	}
+
+	&__perm,
+	&__note {
+		margin: 4px 0;
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__manual {
+		margin: 8px 0;
+		padding: 8px 12px;
+		border-left: 4px solid var(--bsc-ink, #303030);
+		background: var(--bsc-wait, #fdf4c6);
+	}
+
+	&__form {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 8px 0;
+
+		button {
+			align-self: flex-start;
+			min-height: 44px;
+			min-width: 44px;
+		}
+	}
+
+	&__field {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+
+		label {
+			font-size: 13px;
+			font-weight: 700;
+		}
+
+		input {
+			min-height: 44px;
+			padding: 6px 10px;
+			border: 1px solid var(--bsc-ink, #303030);
+			border-radius: 4px;
+			background: var(--bsc-incoming, #f4f4f3);
+			font: inherit;
+		}
+	}
+
+	&__preview,
+	&__result {
+		margin: 8px 0 0;
+		padding: 10px 12px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+		background: #fff;
+
+		h4 {
+			margin: 0 0 6px;
+			font-size: 15px;
+		}
+
+		dl {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			gap: 2px 12px;
+			margin: 0 0 8px;
+		}
+
+		dt {
+			font-weight: 700;
+		}
+
+		dd {
+			margin: 0;
+		}
+
+		button {
+			min-height: 44px;
+			min-width: 44px;
+		}
+	}
+
+	&__result-title {
+		margin: 0 0 4px;
+		font-weight: 700;
+	}
+
+	&__result[data-result="unverified"] {
+		border-style: dashed;
+		border-width: 2px;
+		border-color: var(--bsc-ink, #303030);
+	}
+
+	&__effect {
+		margin: 4px 0;
+		font-weight: 600;
+	}
+
+	&__error {
+		margin: 8px 0 0;
+		padding: 6px 10px;
+		border-left: 4px solid var(--bsc-ink, #303030);
+		background: var(--bsc-wait, #fdf4c6);
+		font-weight: 600;
+	}
+
+	&__recent {
+		margin-top: 24px;
+
+		ul {
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+	}
+
+	&__row {
+		padding: 6px 8px;
+		border-left: 3px solid var(--bsc-line, #dedcdb);
+		overflow-wrap: anywhere;
+	}
+
+	&__row[data-row-status="unverified"] {
+		border-left-color: var(--bsc-ink, #303030);
+	}
+
+	[data-refresh] {
+		min-height: 44px;
+		min-width: 44px;
+	}
+}
+
+@media (max-width: $phone) {
+	.bsc-extensions {
+		&__list {
+			gap: 14px;
+		}
+
+		&__action {
+			padding: 14px;
+		}
+
+		&__form button,
+		[data-refresh] {
+			flex: 1 1 100%;
+			align-self: stretch;
+		}
+	}
+}

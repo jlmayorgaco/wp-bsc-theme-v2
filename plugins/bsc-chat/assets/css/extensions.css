@@ -1,0 +1,180 @@
+.bsc-extensions__hint {
+  margin: 4px 0 12px;
+  color: var(--bsc-muted, #666463);
+  font-size: 13px;
+}
+.bsc-extensions__load {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 20px;
+  margin: 0 0 12px;
+  color: var(--bsc-muted, #666463);
+  font-size: 13px;
+}
+.bsc-extensions__notice > p, .bsc-extensions__off {
+  margin: 0 0 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.bsc-extensions__empty {
+  margin: 12px 0;
+  color: var(--bsc-muted, #666463);
+}
+.bsc-extensions__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bsc-extensions__action {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--bsc-line, #dedcdb);
+  border-radius: 4px;
+  background: var(--bsc-panel, #faf9f9);
+  overflow-wrap: anywhere;
+}
+.bsc-extensions__action h3 {
+  margin-bottom: 4px;
+  font-size: 17px;
+}
+.bsc-extensions__badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 1px 8px;
+  border: 2px solid var(--bsc-ink, #303030);
+  border-radius: 4px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.bsc-extensions__action[data-mode=manual] .bsc-extensions__badge {
+  border-style: dashed;
+  background: var(--bsc-wait, #fdf4c6);
+}
+.bsc-extensions__perm, .bsc-extensions__note {
+  margin: 4px 0;
+  color: var(--bsc-muted, #666463);
+  font-size: 13px;
+}
+.bsc-extensions__manual {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--bsc-ink, #303030);
+  background: var(--bsc-wait, #fdf4c6);
+}
+.bsc-extensions__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+}
+.bsc-extensions__form button {
+  align-self: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+}
+.bsc-extensions__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bsc-extensions__field label {
+  font-size: 13px;
+  font-weight: 700;
+}
+.bsc-extensions__field input {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--bsc-ink, #303030);
+  border-radius: 4px;
+  background: var(--bsc-incoming, #f4f4f3);
+  font: inherit;
+}
+.bsc-extensions__preview, .bsc-extensions__result {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bsc-line, #dedcdb);
+  border-radius: 4px;
+  background: #fff;
+}
+.bsc-extensions__preview h4, .bsc-extensions__result h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.bsc-extensions__preview dl, .bsc-extensions__result dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+}
+.bsc-extensions__preview dt, .bsc-extensions__result dt {
+  font-weight: 700;
+}
+.bsc-extensions__preview dd, .bsc-extensions__result dd {
+  margin: 0;
+}
+.bsc-extensions__preview button, .bsc-extensions__result button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.bsc-extensions__result-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.bsc-extensions__result[data-result=unverified] {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--bsc-ink, #303030);
+}
+.bsc-extensions__effect {
+  margin: 4px 0;
+  font-weight: 600;
+}
+.bsc-extensions__error {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 4px solid var(--bsc-ink, #303030);
+  background: var(--bsc-wait, #fdf4c6);
+  font-weight: 600;
+}
+.bsc-extensions__recent {
+  margin-top: 24px;
+}
+.bsc-extensions__recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bsc-extensions__row {
+  padding: 6px 8px;
+  border-left: 3px solid var(--bsc-line, #dedcdb);
+  overflow-wrap: anywhere;
+}
+.bsc-extensions__row[data-row-status=unverified] {
+  border-left-color: var(--bsc-ink, #303030);
+}
+.bsc-extensions [data-refresh] {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (max-width: 760px) {
+  .bsc-extensions__list {
+    gap: 14px;
+  }
+  .bsc-extensions__action {
+    padding: 14px;
+  }
+  .bsc-extensions__form button,
+  .bsc-extensions [data-refresh] {
+    flex: 1 1 100%;
+    align-self: stretch;
+  }
+}
+
+/*# sourceMappingURL=extensions.css.map */

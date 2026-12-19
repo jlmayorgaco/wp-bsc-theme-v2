@@ -1,0 +1,306 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · OPS06 Acciones internas extensibles
+  version: 0.6.0
+  description: >-
+    Mapa de operaciones adicionales, separado del contrato v0.1 (openapi.yaml, que no se modifica). Define tres rutas
+    fijas para acciones internas de talleres, rutinas, saldos, alertas y casos de entrega. El marcador `{action}` solo
+    admite una clave de una lista cerrada de cinco (`workshop`, `routine`, `balance`, `alert`, `delivery_case`) que el
+    servidor resuelve a un servicio inyectado: ni la URL, ni un identificador enviado por la IA, ni el cuerpo eligen una
+    clase, y no existe un ejecutor genérico. Cada acción pasa por vista previa sin efectos, comprobación del permiso de
+    esa acción, confirmación ligada a la vista previa (persona, acción, contenido, versión y vencimiento firmados; el
+    token es de un solo uso), aplicación única por clave de solicitud y relectura del resultado. Sin adaptador conectado,
+    la acción queda en atención manual: no hay token ni se puede confirmar. Con la función apagada no hay acciones ni
+    escritura, la tienda sigue igual y lo ya hecho sigue legible para conciliar. Apagarla no borra datos. Ninguna
+    respuesta incluye secretos ni datos de clientas más allá de la referencia que la persona escribió.
+
+
+    Lo que este contrato garantiza depende de dos piezas que conecta el módulo, no de la ruta: (1) un libro de
+    repeticiones con conexión propia, fuera de la transacción del recibo de `RequestGuard`, con claves únicas sobre la
+    solicitud y sobre el token (si compartiera la conexión, un ROLLBACK tras un resultado incierto borraría la reserva);
+    (2) un adaptador por acción cuyo `apply` es idempotente por clave, incrementa la versión del recurso y no hace
+    transporte externo (lo que deba salir se encola en la cola duradera). Sin ellas la acción queda en atención manual.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /extensions:
+    get:
+      operationId: Extensions_list
+      tags: [Extensions]
+      summary: Acciones que la persona puede usar, su modo y lo último aplicado
+      description: >-
+        Solo lista las acciones cuya capacidad tiene la persona. Con la función apagada `actions` viene vacío y
+        `recent` sigue legible para conciliar (también filtrado por capacidad).
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/extensions.php
+      x-application: BSC\Chat\Application\Extensions\ExtensionActions::catalog
+      responses:
+        '200':
+          description: Catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad base o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /extensions/{action}/preview:
+    post:
+      operationId: Extensions_preview
+      tags: [Extensions]
+      summary: Vista previa sin efectos y token de confirmación
+      description: >-
+        Lee el estado actual y describe lo que confirmar haría. No escribe. Con adaptador devuelve `mode=enabled`, la
+        versión que vio y un token firmado de 10 minutos. Sin adaptador devuelve `mode=manual`, sin vista previa ni
+        token. Requiere `Idempotency-Key` UUID como toda escritura del panel.
+      x-wp-capability: bsc_chat_read
+      x-action-capability: 'La de cada acción (ver ActionKey): se comprueba dentro del caso de uso.'
+      x-descriptor: plugins/bsc-chat/routes/extensions.php
+      x-application: BSC\Chat\Application\Extensions\ExtensionActions::preview
+      parameters:
+        - $ref: '#/components/parameters/Action'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInput'
+      responses:
+        '200':
+          description: Vista previa o atención manual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preview'
+        '400': { description: Referencia o cantidad fuera del contrato. }
+        '401': { description: Sesión vencida. }
+        '403': { description: La persona no tiene la capacidad de esa acción. }
+        '404': { description: Clave fuera de la lista cerrada o referencia inexistente. }
+        '503': { description: Función apagada o fuente no disponible. }
+  /extensions/{action}/confirm:
+    post:
+      operationId: Extensions_confirm
+      tags: [Extensions]
+      summary: Confirma exactamente lo que mostró la vista previa
+      description: >-
+        Orden de comprobaciones: clave de la lista, capacidad, función encendida, formato de la clave de solicitud,
+        adaptador conectado, duplicado, token y versión, y solo entonces se reserva la clave y se aplica. Un duplicado
+        con el mismo contenido devuelve el resultado guardado con `replayed=true`, aunque la vista previa haya caducado.
+        La misma clave con otro contenido, un token de otra persona, acción o contenido, un token caducado o una
+        versión que cambió desde la vista previa dan 409 y no producen efecto. Un rechazo conocido del adaptador libera
+        la clave y el token. Un fallo incierto (503) deja la reserva, y el token gastado, para conciliar: reintentar con
+        la misma clave, o con otra y el mismo token, da 409 hasta revisarla; no se repite a ciegas. El token es de un solo
+        uso: un segundo confirm con otra clave y el mismo token da 409 (`preview_used` internamente). El resultado se
+        relee en su fuente: si no se confirma, `status=unverified`. Que el efecto ocurra una sola vez depende además de
+        que el adaptador sea idempotente por clave.
+      x-wp-capability: bsc_chat_read
+      x-action-capability: 'La de cada acción (ver ActionKey): se comprueba dentro del caso de uso.'
+      x-descriptor: plugins/bsc-chat/routes/extensions.php
+      x-application: BSC\Chat\Application\Extensions\ExtensionActions::confirm
+      parameters:
+        - $ref: '#/components/parameters/Action'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmInput'
+      responses:
+        '200':
+          description: Aplicada, o recuperada si la clave ya se había usado con el mismo contenido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400': { description: Clave de solicitud que no es UUID, o campos fuera del contrato. }
+        '401': { description: Sesión vencida. }
+        '403': { description: La persona no tiene la capacidad de esa acción. }
+        '404': { description: Clave fuera de la lista cerrada. }
+        '409': { description: Sin adaptador, vista previa caducada, ajena o ya usada, versión distinta, clave reutilizada con otro contenido (incluida otra versión) o en curso. }
+        '503': { description: Función apagada, o resultado incierto que se concilia. }
+components:
+  securitySchemes:
+    WordPressCookie:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in_HASH
+      description: Nombre ilustrativo. WordPress define el sufijo según el sitio.
+    RestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+      description: Nonce de wp_rest para la sesión de WordPress.
+  parameters:
+    Action:
+      name: action
+      in: path
+      required: true
+      description: Clave de la lista cerrada. Cualquier otro valor da 404 y no instancia nada.
+      schema:
+        $ref: '#/components/schemas/ActionKey'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID. Repetir la misma solicitud con permisos vigentes devuelve el mismo resultado sin otro efecto.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ActionKey:
+      type: string
+      pattern: '^[a-z_]{1,24}$'
+      enum: [workshop, routine, balance, alert, delivery_case]
+      x-capabilities:
+        workshop: bsc_chat_sell
+        routine: bsc_chat_reply
+        balance: bsc_chat_orders
+        alert: bsc_chat_monitor
+        delivery_case: bsc_chat_orders
+    ActionInput:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Referencia que la persona escribió. El adaptador decide si existe. Sin caracteres de control.
+        quantity:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        option:
+          type: string
+          minLength: 1
+          maxLength: 40
+    ConfirmInput:
+      type: object
+      additionalProperties: false
+      required: [reference, version, token, key]
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 64
+        quantity:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        option:
+          type: string
+          minLength: 1
+          maxLength: 40
+        version:
+          type: integer
+          minimum: 0
+          maximum: 4294967295
+          description: Versión del recurso que vio la vista previa. Entra en la comparación de repeticiones.
+        token:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Token de la vista previa (vencimiento, nonce y firma). Ligado a persona, acción, contenido y versión. De un solo uso.
+        key:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+          description: Misma clave de la cabecera Idempotency-Key.
+    Catalog:
+      type: object
+      additionalProperties: false
+      required: [enabled, actions, recent]
+      properties:
+        enabled:
+          type: boolean
+        actions:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label, capability, mode]
+            properties:
+              key: { $ref: '#/components/schemas/ActionKey' }
+              label: { type: string }
+              capability: { type: string }
+              mode:
+                type: string
+                enum: [enabled, manual]
+        recent:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, reference, status, at]
+            properties:
+              action: { $ref: '#/components/schemas/ActionKey' }
+              reference: { type: string }
+              status:
+                type: string
+                enum: [done, unverified]
+              at:
+                type: integer
+                description: Segundos Unix en UTC.
+    Preview:
+      type: object
+      additionalProperties: false
+      required: [action, label, permission, mode, preview, version, token, expires_in, confirm_required]
+      properties:
+        action: { $ref: '#/components/schemas/ActionKey' }
+        label: { type: string }
+        permission:
+          type: object
+          additionalProperties: false
+          required: [capability]
+          properties:
+            capability: { type: string }
+        mode:
+          type: string
+          enum: [enabled, manual]
+        preview:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [rows, effect]
+          properties:
+            rows:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [label, value]
+                properties:
+                  label: { type: string }
+                  value: { type: string }
+            effect: { type: string }
+        version: { type: [integer, 'null'] }
+        token: { type: [string, 'null'] }
+        expires_in: { type: [integer, 'null'], description: Segundos de vigencia. }
+        confirm_required:
+          type: boolean
+    Result:
+      type: object
+      additionalProperties: false
+      required: [replayed, action, status, reference, summary, verified]
+      properties:
+        replayed:
+          type: boolean
+        action: { $ref: '#/components/schemas/ActionKey' }
+        status:
+          type: string
+          enum: [done, unverified]
+        reference:
+          type: string
+          description: Referencia del resultado en su fuente, para conciliar.
+        summary: { type: string }
+        verified:
+          type: boolean
+          description: Si el resultado se volvió a leer en su fuente y coincide.
