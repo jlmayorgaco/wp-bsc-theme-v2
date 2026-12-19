@@ -30,6 +30,18 @@ Tres reglas que no cambian:
 - **Nada está conectado todavía.** `Module::boot()` solo resuelve el modo. Rutas, menú, cola y trabajador se montan en OPS03.
 - **El asistente clasifica, no conversa.** Mira el último mensaje, elige una de 11 intenciones y responde con una de 17 plantillas.
 
+## 2.1 Prioridad vigente (2026-12-19)
+
+El usuario aprobó este orden:
+
+1. **Pausa de H6 (marketing, campañas, talleres) y H7 (informes).** Las fichas siguen en el tablero, pero no se reclaman hasta nueva orden.
+2. **Conexión de lo construido.** En el sitio Local, en modo simulación, debe funcionar el flujo completo: asistente, cotización, aprobación, pago, guía, entrega y consulta del pedido.
+3. **Aplicación React dentro de wp-admin** ([APP.md](APP.md)): primero APP01 y APP02.
+4. **Ritmo de trabajo.**
+   - Como máximo dos agentes a la vez.
+   - Revisión especializada solo para pagos, datos personales, claves y canales.
+   - El resto lleva revisión estándar.
+
 ## 3. Qué cambia frente al plan original
 
 | Cambio | Motivo |
