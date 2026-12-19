@@ -21,6 +21,11 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
 	$GLOBALS['bsc_test_hooks'][] = array( $hook, $callback, $priority, $args );
 }
 
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['bsc_test_hooks'][] = array( $hook, $callback, $priority, $args );
+	return true;
+}
+
 function bsc_test_check( bool $condition, string $message ): void {
 	if ( ! $condition ) {
 		throw new RuntimeException( $message );
@@ -86,7 +91,22 @@ try {
 	putenv( 'BSC_CHAT_META_ENABLED=invalid' );
 	$config = Module::configuration();
 	bsc_test_check( ! $config['meta'] && $config['deepseek'], 'Un flag inválido no debe activar el transporte.' );
-	bsc_test_check( 1 === count( $GLOBALS['bsc_test_hooks'] ), 'Se registraron rutas o tareas no autorizadas.' );
+	// Desde OPS03 el arranque registra los ganchos de ARQUITECTURA §5: esta es la lista exacta, sin duplicados ni extras.
+	// Desviaciones de §5 que el código mantiene: `admin_menu` usa prioridad 30 (Menu) y `admin_body_class` aísla la pantalla (Assets).
+	$expected = array(
+		array( 'after_setup_theme', array( Module::class, 'boot' ), 30, 0 ),
+		array( 'admin_menu', array( \BSC\Chat\Admin\Menu::class, 'add_menu' ), 30, 1 ),
+		array( 'admin_enqueue_scripts', array( \BSC\Chat\Admin\Assets::class, 'enqueue' ), 10, 1 ),
+		array( 'admin_body_class', array( \BSC\Chat\Admin\Assets::class, 'body_class' ), 10, 1 ),
+		array( 'wp_privacy_personal_data_exporters', array( Module::class, 'privacy_exporters' ), 10, 1 ),
+		array( 'wp_privacy_personal_data_erasers', array( Module::class, 'privacy_erasers' ), 10, 1 ),
+		array( 'rest_api_init', array( Module::class, 'rest' ), 10, 0 ),
+		array( 'action_scheduler_init', array( Module::class, 'schedule' ), 20, 0 ),
+		array( 'bsc_chat_job', array( Module::class, 'run_job' ), 10, 1 ),
+		array( 'bsc_chat_watchdog', array( Module::class, 'watchdog' ), 10, 0 ),
+		array( 'shutdown', array( Module::class, 'flush' ), 10, 0 ),
+	);
+	bsc_test_check( $expected === $GLOBALS['bsc_test_hooks'], 'Los ganchos registrados no son exactamente los autorizados: ' . json_encode( array_map( static fn( array $h ): string => $h[0], $GLOBALS['bsc_test_hooks'] ) ) );
 	echo "F01 OK\n";
 } catch ( Throwable $error ) {
 	fwrite( STDERR, $error->getMessage() . "\n" );
