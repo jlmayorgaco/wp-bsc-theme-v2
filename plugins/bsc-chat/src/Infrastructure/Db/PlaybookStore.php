@@ -22,7 +22,8 @@ use wpdb;
  *
  * Todo cambio toma primero la fila del borrador, así que guardar, publicar y despublicar la misma guía se encolan.
  * La revisión de contenido la aporta quien conecta el almacén (`ApplyPlaybook::review`) y corre dentro de ese
- * bloqueo: lo que se revisa es exactamente lo que se publica.
+ * bloqueo: lo que se revisa es exactamente lo que se publica. Publicar y despublicar se unen a la transacción de la
+ * solicitud si ya hay una (la guardia de las rutas abre una por comando) y abren la propia si no.
  */
 final class PlaybookStore {
 	/**
@@ -129,7 +130,7 @@ final class PlaybookStore {
 	 */
 	public function publish( int $team, string $intent, int $expected, int $actor, DateTimeImmutable $at ): array {
 		self::assert_intent( $intent );
-		return $this->work->run(
+		return $this->work->run_or_join(
 			function () use ( $team, $intent, $expected, $actor, $at ): array {
 				$row = $this->locked_draft( $team, $intent );
 				if ( null === $row || (int) $row['version'] !== $expected ) {
@@ -188,7 +189,7 @@ final class PlaybookStore {
 	 */
 	public function unpublish( int $team, string $intent, int $expected, int $actor, DateTimeImmutable $at ): int {
 		self::assert_intent( $intent );
-		return $this->work->run(
+		return $this->work->run_or_join(
 			function () use ( $team, $intent, $expected, $actor, $at ): int {
 				if ( null === $this->locked_draft( $team, $intent ) ) {
 					throw new OperationRejected( 'version_conflict' );

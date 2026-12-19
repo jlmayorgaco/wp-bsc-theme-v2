@@ -364,7 +364,8 @@ try {
 	ops03_check( array( 'bsc_chat_watchdog' => 60 ) === $GLOBALS['scheduled'], 'barrido programado una sola vez' );
 
 	ops03_do( 'rest_api_init' );
-	ops03_check( 40 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
+	// 40 de los tickets anteriores, 8 de conocimiento (IA13), 3 de autonomía (ADM02) y 6 de guías (ADM18) conectadas por ADM19.
+	ops03_check( 57 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
 	foreach ( array_keys( $GLOBALS['routes'] ) as $route ) {
 		ops03_check( ! str_contains( $route, 'webhooks' ), 'ningún webhook público al arrancar' );
 	}
@@ -454,7 +455,7 @@ try {
 	}
 	$GLOBALS['routes'] = array();
 	ops03_do( 'rest_api_init' );
-	ops03_check( 40 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
+	ops03_check( 57 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
 	Module::receive( array( ops03_event( 'cuenta-real-1', 'evt-real', 'Hola', 'cliente-2' ) ) );
 	ops03_drain();
 	ops03_check( $before_threads + 1 === ops03_count( 'threads' ), 'el canal real crea su hilo' );

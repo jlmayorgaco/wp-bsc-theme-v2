@@ -12,14 +12,27 @@ namespace BSC\Chat\Infrastructure\Db;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Ports\AutonomyStore as Store;
+use BSC\Chat\Ports\ContextMinimizer;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use RuntimeException;
 use wpdb;
 
-/** Consultas preparadas sobre las tablas de la migración 008. */
+/**
+ * Consultas preparadas sobre las tablas de las migraciones 008 y 015.
+ *
+ * Además del contrato del puerto, ofrece lo que la pantalla de ADM02 necesita y el puerto no declara: el historial con la
+ * versión de cada celda (`ledger`) y los ejemplos recientes ya redactados (`examples`, `remember_example`). No están en
+ * el puerto para no obligar a otros implementadores (por ejemplo, el doble en memoria de ADM02) a ofrecerlos.
+ */
 final class AutonomyStore implements Store {
+	/** Ejemplos que se conservan por intención y canal. */
+	public const EXAMPLES_KEPT = 3;
+
+	/** Largo máximo de un ejemplo guardado, en caracteres. */
+	public const EXAMPLE_LENGTH = 280;
+
 	/**
 	 * Prefijo de las tablas del sitio.
 	 *
@@ -30,11 +43,12 @@ final class AutonomyStore implements Store {
 	/**
 	 * Usa la conexión del sitio y su unidad de trabajo.
 	 *
-	 * @param wpdb       $db Conexión del sitio.
-	 * @param UnitOfWork $work Unidad de trabajo.
+	 * @param wpdb                  $db Conexión del sitio.
+	 * @param UnitOfWork            $work Unidad de trabajo.
+	 * @param ContextMinimizer|null $minimizer Redacta el texto de un ejemplo antes de guardarlo. Sin él no se guarda ninguno.
 	 * @throws InvalidArgumentException Si el prefijo no es válido.
 	 */
-	public function __construct( private readonly wpdb $db, private readonly UnitOfWork $work ) {
+	public function __construct( private readonly wpdb $db, private readonly UnitOfWork $work, private readonly ?ContextMinimizer $minimizer = null ) {
 		if ( ! preg_match( '/^[A-Za-z0-9_]{1,43}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_autonomy_connection' );
 		}
@@ -213,6 +227,134 @@ final class AutonomyStore implements Store {
 		$limit = max( 1, min( 100, $limit ) );
 		$rows  = $this->db->get_results( $this->db->prepare( "SELECT outcome FROM `{$table}` WHERE intent=%s AND channel=%s AND outcome<>'pending' ORDER BY decided_at DESC, id DESC LIMIT {$limit} LOCK IN SHARE MODE", $intent, $channel ), ARRAY_A );
 		return array_values( array_map( static fn( array $row ): string => (string) $row['outcome'], $rows ) );
+	}
+
+	/**
+	 * Historial reciente de cambios y número de cambios de cada celda (su versión).
+	 *
+	 * @param int           $limit Máximo de cambios, el más reciente primero.
+	 * @param callable|null $names Nombre de una persona por su ID, o null: (int) => ?string. El ID 0 es el sistema.
+	 * @phpstan-param (callable(int):?string)|null $names
+	 * @return array{versions:array<string,int>,changes:list<array{intent:string,channel:string,from:string,to:string,reason:string,actor_name:?string,at:string}>}
+	 * @throws RuntimeException Si falla una lectura.
+	 */
+	public function ledger( int $limit, ?callable $names = null ): array {
+		$table    = $this->prefix . 'autonomy_changes';
+		$limit    = max( 1, min( 100, $limit ) );
+		$versions = array();
+		$totals   = $this->db->get_results( "SELECT intent,channel,COUNT(*) AS total FROM `{$table}` GROUP BY intent,channel", ARRAY_A );
+		if ( '' !== (string) $this->db->last_error ) {
+			throw new RuntimeException( 'autonomy_read_failed' );
+		}
+		foreach ( $totals as $row ) {
+			$versions[ $row['intent'] . ':' . $row['channel'] ] = (int) $row['total'];
+		}
+		$rows = $this->db->get_results( "SELECT intent,channel,from_level,to_level,reason,actor_id,changed_at FROM `{$table}` ORDER BY id DESC LIMIT {$limit}", ARRAY_A );
+		if ( '' !== (string) $this->db->last_error ) {
+			throw new RuntimeException( 'autonomy_read_failed' );
+		}
+		$changes = array();
+		foreach ( $rows as $row ) {
+			$actor     = (int) $row['actor_id'];
+			$changes[] = array(
+				'intent'     => (string) $row['intent'],
+				'channel'    => (string) $row['channel'],
+				'from'       => (string) $row['from_level'],
+				'to'         => (string) $row['to_level'],
+				'reason'     => (string) $row['reason'],
+				'actor_name' => $actor > 0 && null !== $names ? $names( $actor ) : null,
+				'at'         => self::iso( (string) $row['changed_at'] ),
+			);
+		}
+		return array(
+			'versions' => $versions,
+			'changes'  => $changes,
+		);
+	}
+
+	/**
+	 * Ejemplos recientes de sugerencias aceptadas, el más reciente primero. El texto ya viene redactado.
+	 *
+	 * @param string $intent Valor de intención.
+	 * @param string $channel Canal.
+	 * @param int    $limit Máximo de ejemplos.
+	 * @return list<array{text:string,outcome:string,at:string}>
+	 * @throws RuntimeException Si falla la lectura, o si la intención o el canal no tienen el formato permitido (`OperationRejected`).
+	 */
+	public function examples( string $intent, string $channel, int $limit ): array {
+		self::assert_scope( $intent, $channel );
+		$table = $this->prefix . 'autonomy_examples';
+		$limit = max( 1, min( 10, $limit ) );
+		$rows  = $this->db->get_results( $this->db->prepare( "SELECT body,outcome,created_at FROM `{$table}` WHERE intent=%s AND channel=%s ORDER BY id DESC LIMIT {$limit}", $intent, $channel ), ARRAY_A );
+		if ( '' !== (string) $this->db->last_error ) {
+			throw new RuntimeException( 'autonomy_read_failed' );
+		}
+		return array_values(
+			array_map(
+				static fn( array $row ): array => array(
+					'text'    => (string) $row['body'],
+					'outcome' => (string) $row['outcome'],
+					'at'      => self::iso( (string) $row['created_at'] ),
+				),
+				$rows
+			)
+		);
+	}
+
+	/**
+	 * Guarda el texto de una sugerencia que la asesora aceptó, como ejemplo para revisar antes de subir de nivel.
+	 *
+	 * Nunca se guarda texto sin redactar: pasa por `ContextMinimizer::minimize()` y solo se conserva si queda algo más
+	 * que marcas. Un texto que trata salud, medicación, embarazo o menores no se guarda. Sin minimizador no se guarda
+	 * nada. Solo una sugerencia ya decidida como aceptada puede ser ejemplo. Repetirla no duplica. De cada intención y
+	 * canal se conservan los tres más recientes.
+	 *
+	 * @param string            $suggestion_id Identificador de `AutonomyPolicy::suggestion_id()`.
+	 * @param string            $text Texto de la sugerencia, tal como la vio la asesora.
+	 * @param DateTimeImmutable $at Instante.
+	 * @return bool True si quedó guardado; false si no era elegible o ya estaba.
+	 * @throws RuntimeException Si falla una escritura.
+	 */
+	public function remember_example( string $suggestion_id, #[\SensitiveParameter] string $text, DateTimeImmutable $at ): bool {
+		if ( null === $this->minimizer || 1 !== preg_match( '/^[0-9a-f]{64}$/D', $suggestion_id ) ) {
+			return false;
+		}
+		$outcomes = $this->prefix . 'autonomy_outcomes';
+		$rows     = $this->db->get_results( $this->db->prepare( "SELECT intent,channel FROM `{$outcomes}` WHERE suggestion_id=%s AND outcome='accepted'", $suggestion_id ), ARRAY_A );
+		if ( 1 !== count( $rows ) || $this->minimizer->is_sensitive( $text ) ) {
+			return false;
+		}
+		$clean = mb_substr( $this->minimizer->minimize( $text ), 0, self::EXAMPLE_LENGTH, 'UTF-8' );
+		if ( ! $this->minimizer->has_content( $clean ) ) {
+			return false;
+		}
+		$intent   = (string) $rows[0]['intent'];
+		$channel  = (string) $rows[0]['channel'];
+		$examples = $this->prefix . 'autonomy_examples';
+		return $this->work->run_or_join(
+			function () use ( $examples, $suggestion_id, $intent, $channel, $clean, $at ): bool {
+				$added = $this->write( $this->db->prepare( "INSERT IGNORE INTO `{$examples}` (suggestion_id,intent,channel,outcome,body,created_at) VALUES (%s,%s,%s,'accepted',%s,%s)", $suggestion_id, $intent, $channel, $clean, $this->stamp( $at ) ) );
+				if ( $added < 1 ) {
+					return false;
+				}
+				$keep = self::EXAMPLES_KEPT;
+				$this->write( $this->db->prepare( "DELETE FROM `{$examples}` WHERE intent=%s AND channel=%s AND id NOT IN (SELECT id FROM (SELECT id FROM `{$examples}` WHERE intent=%s AND channel=%s ORDER BY id DESC LIMIT {$keep}) AS kept)", $intent, $channel, $intent, $channel ) );
+				return true;
+			}
+		);
+	}
+
+	/**
+	 * Instante UTC de una columna DATETIME como texto ISO 8601.
+	 *
+	 * @param string $stamp Valor de la columna.
+	 */
+	private static function iso( string $stamp ): string {
+		try {
+			return ( new DateTimeImmutable( $stamp, new DateTimeZone( 'UTC' ) ) )->format( 'Y-m-d\TH:i:s\Z' );
+		} catch ( \Exception ) {
+			return '';
+		}
 	}
 
 	/**

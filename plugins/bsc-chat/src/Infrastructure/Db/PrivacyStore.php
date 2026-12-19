@@ -11,12 +11,23 @@ namespace BSC\Chat\Infrastructure\Db;
 
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Ports\PrivacyStore as PrivacyStorePort;
+use BSC\Chat\Ports\SkinProfileStore;
 use InvalidArgumentException;
 use RuntimeException;
 use wpdb;
 
-/** Conserva identificadores seudónimos, permisos y enlaces contables. */
+/**
+ * Conserva identificadores seudónimos, permisos y enlaces contables.
+ *
+ * Además de los mensajes y la rutina, la exportación y el borrado incluyen el perfil de piel (IA18, por cuenta de la
+ * titular) y las comparaciones del modo sombra (IA19, por identidad). El perfil y la sombra van al final de la
+ * exportación, después de lo que ya exportaba OPS02, para que una página siga siendo estable. Sin esos almacenes
+ * (argumentos opcionales) el comportamiento es el de siempre.
+ */
 final class PrivacyStore implements PrivacyStorePort {
+	/** Comparaciones del modo sombra que se exportan por identidad. */
+	private const SHADOW_LIMIT = 1000;
+
 	/**
 	 * Prefijo de tablas de chat.
 	 *
@@ -27,12 +38,20 @@ final class PrivacyStore implements PrivacyStorePort {
 	/**
 	 * Recibe la conexión y las claves privadas del sitio.
 	 *
-	 * @param wpdb       $db Conexión WordPress.
-	 * @param UnitOfWork $work Transacción compartida.
-	 * @param Encryption $crypto Cifrado de mensajes.
+	 * @param wpdb                  $db Conexión WordPress.
+	 * @param UnitOfWork            $work Transacción compartida. Debe ser la misma de los almacenes siguientes.
+	 * @param Encryption            $crypto Cifrado de mensajes.
+	 * @param SkinProfileStore|null $skin Perfil de piel de la titular (IA18).
+	 * @param ShadowStore|null      $shadow Comparaciones del modo sombra (IA19).
 	 * @throws InvalidArgumentException Si la conexión es ajena al sitio.
 	 */
-	public function __construct( private readonly wpdb $db, private readonly UnitOfWork $work, private readonly Encryption $crypto ) {
+	public function __construct(
+		private readonly wpdb $db,
+		private readonly UnitOfWork $work,
+		private readonly Encryption $crypto,
+		private readonly ?SkinProfileStore $skin = null,
+		private readonly ?ShadowStore $shadow = null
+	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,49}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
 		}
@@ -85,6 +104,11 @@ final class PrivacyStore implements PrivacyStorePort {
 				'value' => $this->crypto->decrypt( $row['body_cipher'], $context ),
 			);
 		}
+		// Solo la última página llega al perfil y a la sombra: si la página está llena, aún quedan mensajes y rutina.
+		if ( count( $result ) < $limit && ( null !== $this->skin || null !== $this->shadow ) ) {
+			$base = count( $result ) > 0 || 0 === $offset ? $offset + count( $result ) : $this->base_total( $customer );
+			array_push( $result, ...array_slice( $this->extras( $customer ), max( 0, $offset - $base ), $limit - count( $result ) ) );
+		}
 		return $result;
 	}
 
@@ -113,7 +137,11 @@ final class PrivacyStore implements PrivacyStorePort {
 				if ( $this->db->last_error ) {
 					throw new RuntimeException( 'privacy_read_failed' );
 				}
+				// El perfil de piel es de la titular, no de una identidad: se borra una vez por solicitud, fuera del bucle y aunque
+				// ya no queden identidades verificadas. Se une a esta transacción.
+				$this->skin?->erase_customer( $customer );
 				foreach ( $ids as $id ) {
+					$this->shadow?->erase_identity( (string) $id );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}restock` WHERE identity_id=%s", $id ) );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}prefs` WHERE identity_id=%s AND customer_id=%d", $id, $customer ) );
 					$this->write(
@@ -193,6 +221,80 @@ final class PrivacyStore implements PrivacyStorePort {
 				return $count;
 			}
 		);
+	}
+
+	/**
+	 * Cuántos elementos exporta la consulta base (mensajes y rutina), para ubicar el perfil y la sombra a continuación.
+	 *
+	 * @param int $customer Cuenta de la titular.
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	private function base_total( int $customer ): int {
+		$p     = $this->prefix;
+		$total = $this->db->get_var(
+			$this->db->prepare(
+				"SELECT (SELECT COUNT(*) FROM `{$p}messages` m INNER JOIN `{$p}threads` t ON t.id=m.thread_id INNER JOIN `{$p}identities` i ON i.id=t.identity_id
+				WHERE i.customer_id=%d AND i.verified_at <= UTC_TIMESTAMP(6) AND m.kind='text' AND m.delivery <> 'internal')
+				+ (SELECT COUNT(*) FROM `{$p}prefs` r INNER JOIN `{$p}identities` i ON i.id=r.identity_id AND i.customer_id=r.customer_id
+				WHERE r.customer_id=%d AND i.verified_at <= UTC_TIMESTAMP(6) AND OCTET_LENGTH(r.profile_cipher)>0)",
+				$customer,
+				$customer
+			)
+		);
+		if ( $this->db->last_error || ! is_string( $total ) || ! ctype_digit( $total ) ) {
+			throw new RuntimeException( 'privacy_read_failed' );
+		}
+		return (int) $total;
+	}
+
+	/**
+	 * Perfil de piel y comparaciones del modo sombra de la titular, en un orden fijo: el perfil y luego la sombra por identidad.
+	 *
+	 * @param int $customer Cuenta de la titular.
+	 * @return list<array{id:string,label:string,value:string}>
+	 * @throws RuntimeException Si falla una lectura o un perfil no se puede descifrar: la solicitud se reintenta, no se omite.
+	 */
+	private function extras( int $customer ): array {
+		$items = array();
+		$skin  = $this->skin?->export_customer( $customer );
+		if ( null !== $skin ) {
+			$items[] = array(
+				'id'    => 'skin-' . $customer,
+				'label' => 'Perfil de piel',
+				'value' => self::encode( $skin ),
+			);
+		}
+		if ( null !== $this->shadow ) {
+			$p   = $this->prefix;
+			$ids = $this->db->get_col( $this->db->prepare( "SELECT id FROM `{$p}identities` WHERE customer_id=%d AND verified_at <= UTC_TIMESTAMP(6) ORDER BY id", $customer ) );
+			if ( $this->db->last_error ) {
+				throw new RuntimeException( 'privacy_read_failed' );
+			}
+			foreach ( $ids as $id ) {
+				foreach ( $this->shadow->export_identity( (string) $id, self::SHADOW_LIMIT ) as $number => $row ) {
+					$items[] = array(
+						'id'    => 'shadow-' . $id . '-' . $number,
+						'label' => 'Comparación del modo sombra',
+						'value' => self::encode( $row ),
+					);
+				}
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Texto JSON de un elemento exportado.
+	 *
+	 * @param array<string,mixed> $data Datos del elemento.
+	 * @throws RuntimeException Si no se puede codificar.
+	 */
+	private static function encode( array $data ): string {
+		$json = wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		if ( false === $json ) {
+			throw new RuntimeException( 'privacy_encode_failed' );
+		}
+		return $json;
 	}
 
 	/**

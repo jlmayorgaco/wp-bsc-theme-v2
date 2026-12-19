@@ -16,6 +16,7 @@ use BSC\Chat\Admin\PrivacyEraser;
 use BSC\Chat\Admin\PrivacyExporter;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
+use BSC\Chat\Application\Assistant\ApplyPlaybook;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
 use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
@@ -43,6 +44,8 @@ use BSC\Chat\Application\Inbox\SendReply;
 use BSC\Chat\Application\Inbox\Snooze;
 use BSC\Chat\Application\Inbox\Tags;
 use BSC\Chat\Application\Inbox\Transfer;
+use BSC\Chat\Application\Knowledge\FindAnswer;
+use BSC\Chat\Application\Knowledge\SaveEntry;
 use BSC\Chat\Application\Operations\ControlSummary;
 use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
@@ -50,19 +53,23 @@ use BSC\Chat\Application\Operations\NotifyTeam;
 use BSC\Chat\Application\Operations\PauseChannel;
 use BSC\Chat\Application\Operations\Reconcile;
 use BSC\Chat\Application\Operations\Retention;
+use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Outreach\WithdrawConsent;
 use BSC\Chat\Domain\Assistant\Intent;
+use BSC\Chat\Domain\Assistant\Playbook;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Http\AssistantController;
+use BSC\Chat\Http\AutonomyController;
 use BSC\Chat\Http\ChannelsController;
 use BSC\Chat\Http\ControlController;
 use BSC\Chat\Http\Errors;
 use BSC\Chat\Http\InboxController;
 use BSC\Chat\Http\InboxToolsController;
+use BSC\Chat\Http\KnowledgeController;
 use BSC\Chat\Http\NotifyController;
 use BSC\Chat\Http\NotesController;
 use BSC\Chat\Http\OpsController;
@@ -71,6 +78,7 @@ use BSC\Chat\Http\Routes;
 use BSC\Chat\Http\TeamController;
 use BSC\Chat\Http\WebChatController;
 use BSC\Chat\Infrastructure\AI\ContextBuilder;
+use BSC\Chat\Infrastructure\AI\HistoryContext;
 use BSC\Chat\Infrastructure\AI\LocalRules;
 use BSC\Chat\Infrastructure\AI\MarkdownReplies;
 use BSC\Chat\Infrastructure\Db\AuditStore;
@@ -81,14 +89,18 @@ use BSC\Chat\Infrastructure\Db\ConsentStore;
 use BSC\Chat\Infrastructure\Db\EventStore;
 use BSC\Chat\Infrastructure\Db\InboxReader;
 use BSC\Chat\Infrastructure\Db\InboxToolsStore;
+use BSC\Chat\Infrastructure\Db\KnowledgeStore;
 use BSC\Chat\Infrastructure\Db\MessageDeliveryStore;
 use BSC\Chat\Infrastructure\Db\NotifyStore;
 use BSC\Chat\Infrastructure\Db\OperationsRecovery;
 use BSC\Chat\Infrastructure\Db\OperationsStore;
 use BSC\Chat\Infrastructure\Db\Outbox;
+use BSC\Chat\Infrastructure\Db\PlaybookStore;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\Schema;
+use BSC\Chat\Infrastructure\Db\ShadowStore;
+use BSC\Chat\Infrastructure\Db\SkinProfileStore;
 use BSC\Chat\Infrastructure\Db\TeamStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
@@ -149,6 +161,16 @@ final class Module {
 	private const NOTICE_TTL = 14400;
 	/** Vigencia de los reclamos del resumen diario: sobrevive al día que protegen. */
 	private const DIGEST_TTL = 259200;
+	/** Umbrales de autonomía. La política y la pantalla los leen de aquí: no pueden diferir. */
+	private const AUTONOMY = array(
+		'min_sample'     => 20,
+		'min_rate'       => 80,
+		'discard_streak' => 5,
+		'window_days'    => 30,
+		'sample_every'   => 5,
+	);
+	/** Días que se conserva un grupo de preguntas sin respuesta que ya no hace falta. */
+	private const GAP_DAYS = 90;
 
 	/**
 	 * Whether the theme hook is already registered.
@@ -931,7 +953,7 @@ final class Module {
 
 	/** Exportación y borrado de privacidad. */
 	private static function retention(): Retention {
-		$retention = self::once( 'retention', static fn(): Retention => new Retention( new PrivacyStore( self::db(), self::work(), self::crypto() ) ) );
+		$retention = self::once( 'retention', static fn(): Retention => new Retention( new PrivacyStore( self::db(), self::work(), self::crypto(), self::skin_store(), self::shadow_store() ) ) );
 		return $retention instanceof Retention ? $retention : throw new RuntimeException( 'retention_unavailable' );
 	}
 
@@ -1041,7 +1063,7 @@ final class Module {
 						$channel = self::thread_channel( $thread->id );
 						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
 					},
-					new AutonomyPolicy( new AutonomyStore( self::db(), self::work() ), self::clock(), work: self::work() ),
+					self::autonomy_policy(),
 					static fn( Conversation $thread ): string => self::thread_channel( $thread->id ),
 					// Salida a una asesora (CX02), en unión con las reglas locales. Sin datos de cola ni horario configurados
 					// responde con la plantilla sin estimación. El redactor, la asesoría y la guía solo se conectan al
@@ -1374,7 +1396,7 @@ final class Module {
 	private static function extend( Routes $routes ): void {
 		$actor  = static fn( int $user ): Actor => self::actor( $user );
 		$groups = array(
-			'control_unavailable' => static function () use ( $routes ): void {
+			'control_unavailable'   => static function () use ( $routes ): void {
 				( new ControlController(
 					new ControlSummary(
 						self::ops(),
@@ -1388,13 +1410,39 @@ final class Module {
 					static fn( int $user ): bool => function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_configure' )
 				) )->bind( $routes );
 			},
-			'team_unavailable'    => static function () use ( $routes, $actor ): void {
+			'team_unavailable'      => static function () use ( $routes, $actor ): void {
 				( new TeamController( self::auto_assign(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
 			},
-			'notify_unavailable'  => static function () use ( $routes ): void {
+			'notify_unavailable'    => static function () use ( $routes ): void {
 				self::notify_controller()->bind( $routes );
 			},
-			'tools_unavailable'   => static function () use ( $routes, $actor ): void {
+			'knowledge_unavailable' => static function () use ( $routes, $actor ): void {
+				( new KnowledgeController( self::knowledge_read(), self::knowledge_write(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
+			'autonomy_unavailable'  => static function () use ( $routes, $actor ): void {
+				( new AutonomyController(
+					self::autonomy_policy(),
+					self::autonomy_store(),
+					self::clock(),
+					static fn( int $limit ): array => self::autonomy_store()->ledger( $limit, static fn( int $id ): ?string => self::user_name( $id ) ),
+					static fn( string $intent, string $channel, int $limit ): array => self::autonomy_store()->examples( $intent, $channel, $limit ),
+					array_merge( self::CHANNELS, array( 'web' ) ),
+					array(
+						'min_sample'   => self::AUTONOMY['min_sample'],
+						'min_rate'     => self::AUTONOMY['min_rate'],
+						'window_days'  => self::AUTONOMY['window_days'],
+						'sample_every' => self::AUTONOMY['sample_every'],
+					),
+					$actor,
+					self::ACCOUNT,
+					self::TEAM,
+					self::CHANNEL
+				) )->bind( $routes );
+			},
+			'playbook_unavailable'  => static function () use ( $routes, $actor ): void {
+				self::bind_playbook( $routes, $actor );
+			},
+			'tools_unavailable'     => static function () use ( $routes, $actor ): void {
 				( new InboxToolsController(
 					self::quick_replies(),
 					self::snoozes(),
@@ -1958,6 +2006,31 @@ final class Module {
 					self::web_sessions()->purge();
 				}
 			},
+			'gaps_unavailable'   => static function (): void {
+				// Grupos de preguntas sin respuesta que ya no hacen falta (IA13), una vez al día.
+				self::daily(
+					'gaps',
+					static function (): void {
+						$pass = 0;
+						do {
+							$purged = self::knowledge_read()->purge_gaps( self::GAP_DAYS, 500 );
+						} while ( 500 === $purged && ++$pass < 10 );
+					}
+				);
+			},
+			'shadow_unavailable' => static function (): void {
+				// Comparaciones del modo sombra más viejas que su retención (IA19), una vez al día.
+				self::daily(
+					'shadow',
+					static function (): void {
+						$before = self::now() - ShadowStore::RETENTION_DAYS * 86400;
+						$pass = 0;
+						do {
+							$purged = self::shadow_store()->prune( $before, 500 );
+						} while ( 500 === $purged && ++$pass < 10 );
+					}
+				);
+			},
 		);
 		foreach ( $steps as $code => $step ) {
 			try {
@@ -1966,6 +2039,350 @@ final class Module {
 				self::contain( $code );
 			}
 		}
+	}
+
+	/**
+	 * Ejecuta un trabajo una sola vez por día UTC. Un fallo libera el reclamo para reintentar y se propaga.
+	 *
+	 * @param string  $name Nombre corto del trabajo: `a-z 0-9 -`.
+	 * @param Closure $run Trabajo.
+	 * @throws Throwable Lo que lance el trabajo.
+	 */
+	private static function daily( string $name, Closure $run ): void {
+		$key   = 'adm19-' . $name . ':' . self::clock()->now()->format( 'Y-m-d' );
+		$store = self::notify_store();
+		if ( ! $store->claim( $key, self::DIGEST_TTL, self::now() ) ) {
+			return;
+		}
+		try {
+			$run();
+		} catch ( Throwable $error ) {
+			$store->release( $key );
+			throw $error;
+		}
+	}
+
+	/**
+	 * Niveles de autonomía, historial y ejemplos ya redactados (ADM02).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function autonomy_store(): AutonomyStore {
+		$store = self::once( 'autonomy_store', static fn(): AutonomyStore => new AutonomyStore( self::db(), self::work(), new HistoryContext() ) );
+		return $store instanceof AutonomyStore ? $store : throw new RuntimeException( 'autonomy_store_unavailable' );
+	}
+
+	/**
+	 * Política de autonomía de IA15: la misma que decide cada turno y que aplica los cambios de la pantalla.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function autonomy_policy(): AutonomyPolicy {
+		$policy = self::once(
+			'autonomy_policy',
+			static fn(): AutonomyPolicy => new AutonomyPolicy(
+				self::autonomy_store(),
+				self::clock(),
+				self::AUTONOMY['min_sample'],
+				self::AUTONOMY['min_rate'],
+				self::AUTONOMY['discard_streak'],
+				self::AUTONOMY['window_days'],
+				null,
+				self::AUTONOMY['sample_every'],
+				self::work()
+			)
+		);
+		return $policy instanceof AutonomyPolicy ? $policy : throw new RuntimeException( 'autonomy_policy_unavailable' );
+	}
+
+	/**
+	 * Búsqueda y lectura de la base de conocimiento (IA13). Redacta las preguntas antes de guardarlas.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function knowledge_read(): FindAnswer {
+		$read = self::once( 'knowledge_read', static fn(): FindAnswer => new FindAnswer( new KnowledgeStore( self::db() ), self::clock(), new HistoryContext() ) );
+		return $read instanceof FindAnswer ? $read : throw new RuntimeException( 'knowledge_read_unavailable' );
+	}
+
+	/**
+	 * Escritura de la base de conocimiento (IA13).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function knowledge_write(): SaveEntry {
+		$write = self::once( 'knowledge_write', static fn(): SaveEntry => new SaveEntry( new KnowledgeStore( self::db() ), self::clock(), self::work() ) );
+		return $write instanceof SaveEntry ? $write : throw new RuntimeException( 'knowledge_write_unavailable' );
+	}
+
+	/**
+	 * Perfil de piel de la clienta (IA18).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function skin_store(): SkinProfileStore {
+		$store = self::once( 'skin_store', static fn(): SkinProfileStore => new SkinProfileStore( self::db(), self::work(), self::crypto() ) );
+		return $store instanceof SkinProfileStore ? $store : throw new RuntimeException( 'skin_store_unavailable' );
+	}
+
+	/**
+	 * Comparaciones del modo sombra (IA19).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function shadow_store(): ShadowStore {
+		$store = self::once( 'shadow_store', static fn(): ShadowStore => new ShadowStore( self::db(), self::work() ) );
+		return $store instanceof ShadowStore ? $store : throw new RuntimeException( 'shadow_store_unavailable' );
+	}
+
+	/**
+	 * Nombre público de una persona del equipo, o null si no existe.
+	 *
+	 * @param int $id Usuario.
+	 */
+	private static function user_name( int $id ): ?string {
+		$user = function_exists( 'get_userdata' ) ? get_userdata( $id ) : false;
+		return is_object( $user ) && '' !== trim( (string) $user->display_name ) ? (string) $user->display_name : null;
+	}
+
+	/**
+	 * Categorías de producto que existen entre los IDs dados.
+	 *
+	 * Sin la taxonomía no se acepta ningún ID: la guía no se guarda con prioridades que no se pueden comprobar.
+	 *
+	 * @param array $ids IDs de término.
+	 * @phpstan-param list<int> $ids
+	 * @param bool  $names Devolver el nombre de cada una (ID => nombre) en lugar de solo el ID.
+	 * @return array<int,mixed>
+	 * @throws RuntimeException Si WooCommerce o la taxonomía no están disponibles.
+	 */
+	private static function product_terms( array $ids, bool $names ): array {
+		if ( array() === $ids ) {
+			return array();
+		}
+		$found = function_exists( 'get_terms' ) ? get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'include'    => $ids,
+				'hide_empty' => false,
+				'fields'     => $names ? 'id=>name' : 'ids',
+			)
+		) : null;
+		if ( ! is_array( $found ) ) {
+			throw new RuntimeException( 'terms_unavailable' );
+		}
+		if ( ! $names ) {
+			return array_values( array_map( 'intval', $found ) );
+		}
+		$out = array();
+		foreach ( $found as $id => $name ) {
+			$out[ (int) $id ] = html_entity_decode( (string) $name, ENT_QUOTES, 'UTF-8' );
+		}
+		return $out;
+	}
+
+	/**
+	 * Guías de venta por tipo de pregunta (ADM18). Las prioridades se validan contra las categorías de producto.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function playbook_store(): PlaybookStore {
+		$store = self::once(
+			'playbook_store',
+			static fn(): PlaybookStore => new PlaybookStore(
+				self::db(),
+				self::work(),
+				static fn( Playbook $guide ): array => ApplyPlaybook::review( $guide ),
+				static fn( array $ids ): array => self::product_terms( $ids, false )
+			)
+		);
+		return $store instanceof PlaybookStore ? $store : throw new RuntimeException( 'playbook_store_unavailable' );
+	}
+
+	/**
+	 * Conecta las seis rutas de las guías de venta (ADM18).
+	 *
+	 * @param Routes  $routes Registro de rutas.
+	 * @param Closure $actor Persona autenticada con sus capacidades: (int) => Actor.
+	 * @throws Errors Si una operación no puede conectarse.
+	 */
+	private static function bind_playbook( Routes $routes, Closure $actor ): void {
+		$store    = self::playbook_store();
+		$scope    = static fn(): array => array(
+			'account'  => self::ACCOUNT,
+			'team'     => self::TEAM,
+			'channel'  => self::CHANNEL,
+			'assignee' => null,
+		);
+		$identity = static fn( array $data ): array => $data;
+		$person   = static function ( int $user ) use ( $actor ): Actor {
+			$who = $actor( $user );
+			if ( ! $who instanceof Actor ) {
+				throw new Errors( 'unavailable' );
+			}
+			if ( self::TEAM !== $who->team_id || ! in_array( 'bsc_chat_configure', $who->capabilities, true ) ) {
+				throw new Errors( 'forbidden' );
+			}
+			return $who;
+		};
+		// Los motivos de negocio salen como el código público del contrato: 409 de versión, 400 de forma.
+		$guarded = static function ( Closure $run ): array {
+			try {
+				return $run();
+			} catch ( OperationRejected $error ) {
+				throw new Errors(
+					match ( $error->reason ) {
+						'version_conflict' => 'conflict',
+						'intent_invalid', 'too_long', 'term_invalid' => 'invalid_request',
+						default => 'unavailable',
+					}
+				);
+			} catch ( InvalidArgumentException ) {
+				throw new Errors( 'invalid_request' );
+			}
+		};
+		$guide   = static fn( string $intent, array $body ): Playbook => Playbook::from_array( array( 'intent' => $intent ) + array_diff_key( $body, array_flip( array( 'version', 'number' ) ) ) );
+		$state   = static fn( string $intent ): array => self::playbook_state( $store, $intent );
+		$now     = static fn(): DateTimeImmutable => self::clock()->now();
+		$routes->bind(
+			'Playbook_list',
+			$scope,
+			static fn( int $user ): array => $guarded(
+				static function () use ( $person, $user, $store ): array {
+					$person( $user );
+					return array( 'items' => array_map( static fn( array $row ): array => self::playbook_summary( $row ), $store->overview( self::TEAM ) ) );
+				}
+			),
+			$identity,
+			$identity
+		);
+		$routes->bind(
+			'Playbook_get',
+			$scope,
+			static fn( int $user, array $params ): array => $guarded(
+				static function () use ( $person, $user, $params, $state ): array {
+					$person( $user );
+					return $state( (string) $params['intent'] );
+				}
+			),
+			$identity,
+			$identity
+		);
+		$routes->bind(
+			'Playbook_draft',
+			$scope,
+			static fn( int $user, array $params, array $body ): array => $guarded(
+				static function () use ( $person, $user, $params, $body, $store, $guide, $state, $now ): array {
+					$who    = $person( $user );
+					$intent = (string) $params['intent'];
+					$store->save_draft( self::TEAM, $guide( $intent, $body ), (int) $body['version'], $who->id, $now() );
+					return $state( $intent );
+				}
+			),
+			$identity,
+			$identity
+		);
+		$routes->bind(
+			'Playbook_preview',
+			$scope,
+			static fn( int $user, array $params, array $body ): array => $guarded(
+				static function () use ( $person, $user, $params, $body, $guide ): array {
+					$person( $user );
+					return ApplyPlaybook::preview( $guide( (string) $params['intent'], $body ), static fn( array $ids ): array => self::product_terms( $ids, true ) );
+				}
+			),
+			$identity,
+			$identity
+		);
+		$routes->bind(
+			'Playbook_publish',
+			$scope,
+			static fn( int $user, array $params, array $body ): array => $guarded(
+				static function () use ( $person, $user, $params, $body, $store, $state, $now ): array {
+					$who    = $person( $user );
+					$intent = (string) $params['intent'];
+					$result = $store->publish( self::TEAM, $intent, (int) $body['version'], $who->id, $now() );
+					if ( array() !== $result['problems'] ) {
+						// El contrato responde 422 y el motivo se pide a la vista previa con el mismo texto. `Errors` solo tiene un 422.
+						throw new Errors( 'offer_unavailable' );
+					}
+					return $state( $intent );
+				}
+			),
+			$identity,
+			$identity
+		);
+		$routes->bind(
+			'Playbook_unpublish',
+			$scope,
+			static fn( int $user, array $params, array $body ): array => $guarded(
+				static function () use ( $person, $user, $params, $body, $store, $state, $now ): array {
+					$who    = $person( $user );
+					$intent = (string) $params['intent'];
+					$store->unpublish( self::TEAM, $intent, (int) $body['number'], $who->id, $now() );
+					return $state( $intent );
+				}
+			),
+			$identity,
+			$identity
+		);
+	}
+
+	/**
+	 * Estado público de una intención: borrador, versión vigente, versiones publicadas e historial.
+	 *
+	 * @param PlaybookStore $store Guías.
+	 * @param string        $intent Intención.
+	 * @return array<string,mixed>
+	 * @throws OperationRejected Con `intent_invalid`.
+	 */
+	private static function playbook_state( PlaybookStore $store, string $intent ): array {
+		$history = $store->history( self::TEAM, $intent, 20 );
+		return self::playbook_summary(
+			array(
+				'intent'   => $intent,
+				'draft'    => $store->draft( self::TEAM, $intent ),
+				'live'     => $store->live( self::TEAM, $intent ),
+				'versions' => array() === $history ? 0 : $history[0]['number'],
+			)
+		) + array(
+			'history' => array_map(
+				static fn( array $row ): array => array(
+					'number'       => $row['number'],
+					'active'       => $row['active'],
+					'published_at' => gmdate( 'Y-m-d\TH:i:s\Z', $row['published_at'] ),
+				),
+				$history
+			),
+		);
+	}
+
+	/**
+	 * Fila pública de una guía. Los campos de la guía salen de `Playbook::to_array()`, sin la intención.
+	 *
+	 * @param array<string,mixed> $row Fila de `PlaybookStore::overview()` o del estado de una intención.
+	 * @return array<string,mixed>
+	 */
+	private static function playbook_summary( array $row ): array {
+		$fields = static function ( Playbook $guide ): array {
+			$data = $guide->to_array();
+			unset( $data['intent'] );
+			return $data;
+		};
+		$draft  = $row['draft'];
+		$live   = $row['live'];
+		return array(
+			'intent'   => (string) $row['intent'],
+			'draft'    => null === $draft ? null : $fields( $draft['playbook'] ) + array(
+				'version'    => $draft['version'],
+				'updated_at' => gmdate( 'Y-m-d\TH:i:s\Z', $draft['updated_at'] ),
+			),
+			'live'     => null === $live ? null : $fields( $live['playbook'] ) + array(
+				'number'       => $live['number'],
+				'published_at' => gmdate( 'Y-m-d\TH:i:s\Z', $live['published_at'] ),
+			),
+			'versions' => (int) $row['versions'],
+		);
 	}
 
 	/**
