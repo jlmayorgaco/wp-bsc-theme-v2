@@ -138,6 +138,7 @@ La ola indica la primera ronda teórica. Usar el tablero para comprobar la dispo
 | Ticket | Entrega | Fase | Requiere |
 |---|---|---|---|
 | [QA01](tickets/QA01.md) | Regresión visual y accesibilidad de bandeja | P1 | OPS03 |
+| [OPS07](tickets/OPS07.md) | Conectar el Centro de control, el equipo, los avisos y las herramientas de bandeja | P1 | OPS03, ADM01, ADM11, ADM12, CX06 |
 | [SALE08](tickets/SALE08.md) | Cierre conversacional con aprobación explícita | P2 | SALE05, CAT05, CAT06, IA08 |
 | [OUT03](tickets/OUT03.md) | Evitar duplicar contacto con correo | P3 | OUT02, SALE05 |
 | [POS01](tickets/POS01.md) | Guía y avisos de despacho | P3 | SALE05 |
@@ -148,6 +149,7 @@ La ola indica la primera ronda teórica. Usar el tablero para comprobar la dispo
 
 | Ticket | Entrega | Fase | Requiere |
 |---|---|---|---|
+| [UI08](tickets/UI08.md) | Sesión, reintento y navegación de la bandeja | P1 | QA01, UI06, OPS03 |
 | [OUT04](tickets/OUT04.md) | Recuperar cotización, carrito o intento fallido | P3 | OUT03 |
 | [OUT06](tickets/OUT06.md) | Cumpleaños y cupón anual | P3 | OUT03, SALE06 |
 | [OUT07](tickets/OUT07.md) | Recompra parcial y reactivación | P3 | OUT03, SALE06, CAT02 |

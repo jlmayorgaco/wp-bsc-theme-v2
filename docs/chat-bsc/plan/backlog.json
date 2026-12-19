@@ -4022,5 +4022,65 @@
   "external": false,
   "review": "revisión especializada",
   "hito": "H8"
+ },
+ {
+  "id": "OPS07",
+  "title": "Conectar el Centro de control, el equipo, los avisos y las herramientas de bandeja",
+  "phase": "P1",
+  "group": "Operación",
+  "wave": 12,
+  "depends": [
+   "OPS03",
+   "ADM01",
+   "ADM11",
+   "ADM12",
+   "CX06"
+  ],
+  "files": [
+   "plugins/bsc-chat/src/Module.php",
+   "plugins/bsc-chat/src/Http/OpsController.php",
+   "plugins/bsc-chat/src/Http/ControlController.php",
+   "plugins/bsc-chat/src/Http/TeamController.php",
+   "plugins/bsc-chat/src/Http/InboxToolsController.php",
+   "plugins/bsc-chat/src/Http/NotifyController.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/InboxToolsStore.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/NotifyStore.php",
+   "plugins/bsc-chat/migrations/012_notify.php",
+   "plugins/bsc-chat/routes/notify.php",
+   "plugins/bsc-chat/tests/integration/OPS07.php"
+  ],
+  "suite": "integration",
+  "operations": [],
+  "external": false,
+  "review": "revisión especializada",
+  "hito": "H1"
+ },
+ {
+  "id": "UI08",
+  "title": "Sesión, reintento y navegación de la bandeja",
+  "phase": "P1",
+  "group": "Experiencia",
+  "wave": 13,
+  "depends": [
+   "QA01",
+   "UI06",
+   "OPS03"
+  ],
+  "files": [
+   "plugins/bsc-chat/assets/js/app.js",
+   "plugins/bsc-chat/assets/js/api.js",
+   "plugins/bsc-chat/src/Admin/Assets.php",
+   "sass/plugins/bsc-chat/assets/css/inbox.scss",
+   "plugins/bsc-chat/assets/css/inbox.css",
+   "plugins/bsc-chat/assets/css/inbox.css.map",
+   "tests/e2e/smoke/bsc-chat-inbox.spec.js",
+   "tests/e2e/visual/bsc-chat-responsive.spec.js"
+  ],
+  "suite": "e2e",
+  "operations": [],
+  "external": false,
+  "review": "revisión especializada",
+  "hito": "H1"
  }
 ]

@@ -494,5 +494,175 @@
     "evidence": "ola-8/informe.md",
     "reviewer": "codex-review",
     "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "F09": {
+    "status": "done",
+    "owner": "sonnet-F09",
+    "updated": "2026-12-19T01:03:15.543Z",
+    "evidence": "evidencia/F09.md",
+    "reviewer": "revisor-F09",
+    "integrated": "3872b57"
+  },
+  "IA09": {
+    "status": "done",
+    "owner": "sonnet-IA09",
+    "updated": "2026-12-19T00:27:47.332Z",
+    "evidence": "evidencia/IA09.md",
+    "reviewer": "revisor-IA09",
+    "integrated": "12d06ef"
+  },
+  "UI05": {
+    "status": "done",
+    "owner": "sonnet-UI05",
+    "updated": "2026-12-19T00:27:12.651Z",
+    "evidence": "evidencia/UI05.md",
+    "reviewer": "revisor-UI05",
+    "integrated": "daba7c5"
+  },
+  "UI06": {
+    "status": "done",
+    "owner": "sonnet-UI06",
+    "updated": "2026-12-19T00:56:43.539Z",
+    "evidence": "evidencia/UI06.md",
+    "reviewer": "revisor-UI06",
+    "integrated": "b628cd0"
+  },
+  "CX07": {
+    "status": "done",
+    "owner": "sonnet-CX07",
+    "updated": "2026-12-19T00:36:26.963Z",
+    "evidence": "evidencia/CX07.md",
+    "reviewer": "revisor-CX07",
+    "integrated": "47b9606"
+  },
+  "CX05": {
+    "status": "done",
+    "owner": "sonnet-CX05",
+    "updated": "2026-12-19T00:36:25.869Z",
+    "evidence": "evidencia/CX05.md",
+    "reviewer": "revisor-CX05",
+    "integrated": "11d22e2"
+  },
+  "IA12": {
+    "status": "done",
+    "owner": "sonnet-IA12",
+    "updated": "2026-12-19T01:06:23.044Z",
+    "evidence": "evidencia/IA12.md",
+    "reviewer": "revisor-IA12",
+    "integrated": "c0f3230"
+  },
+  "IA15": {
+    "status": "done",
+    "owner": "sonnet-IA15",
+    "updated": "2026-12-19T01:11:40.629Z",
+    "evidence": "evidencia/IA15.md",
+    "reviewer": "revisor-IA15",
+    "integrated": "3630ccb"
+  },
+  "IA16": {
+    "status": "done",
+    "owner": "sonnet-IA16",
+    "updated": "2026-12-19T00:46:48.615Z",
+    "evidence": "evidencia/IA16.md",
+    "reviewer": "revisor-IA16",
+    "integrated": "ee64b90"
+  },
+  "IA21": {
+    "status": "done",
+    "owner": "sonnet-IA21",
+    "updated": "2026-12-19T00:42:09.840Z",
+    "evidence": "evidencia/IA21.md",
+    "reviewer": "revisor-IA21",
+    "integrated": "738aa54"
+  },
+  "MKT03": {
+    "status": "done",
+    "owner": "sonnet-MKT03",
+    "updated": "2026-12-19T00:47:05.693Z",
+    "evidence": "evidencia/MKT03.md",
+    "reviewer": "revisor-MKT03",
+    "integrated": "f314da8"
+  },
+  "SALE03": {
+    "status": "done",
+    "owner": "sonnet-SALE03",
+    "updated": "2026-12-19T01:06:51.555Z",
+    "evidence": "evidencia/SALE03.md",
+    "reviewer": "revisor-SALE03",
+    "integrated": "1b9624b"
+  },
+  "CX08": {
+    "status": "done",
+    "owner": "sonnet-CX08",
+    "updated": "2026-12-19T01:02:13.007Z",
+    "evidence": "evidencia/CX08.md",
+    "reviewer": "revisor-CX08",
+    "integrated": "b6e8aeb"
+  },
+  "NEG10": {
+    "status": "done",
+    "owner": "sonnet-NEG10",
+    "updated": "2026-12-19T04:12:41.388Z",
+    "evidence": "evidencia/NEG10.md",
+    "reviewer": "revisor-NEG10",
+    "integrated": "63c5600"
+  },
+  "OPS03": {
+    "status": "done",
+    "owner": "sonnet-OPS03",
+    "updated": "2026-12-19T04:25:49.099Z",
+    "evidence": "evidencia/OPS03.md",
+    "reviewer": "revisor-OPS03",
+    "integrated": "e61f491"
+  },
+  "ADM01": {
+    "status": "done",
+    "owner": "sonnet-ADM01",
+    "updated": "2026-12-19T04:20:41.731Z",
+    "evidence": "evidencia/ADM01.md",
+    "reviewer": "revisor-ADM01",
+    "integrated": "cf7e873"
+  },
+  "CX06": {
+    "status": "done",
+    "owner": "sonnet-CX06",
+    "updated": "2026-12-19T04:36:01.956Z",
+    "evidence": "evidencia/CX06.md",
+    "reviewer": "revisor-CX06",
+    "integrated": "f49b02b"
+  },
+  "ADM11": {
+    "status": "done",
+    "owner": "sonnet-ADM11",
+    "updated": "2026-12-19T04:45:57.621Z",
+    "evidence": "evidencia/ADM11.md",
+    "reviewer": "revisor-ADM11",
+    "integrated": "f9bd4d2"
+  },
+  "ADM12": {
+    "status": "done",
+    "owner": "sonnet-ADM12",
+    "updated": "2026-12-19T04:33:27.435Z",
+    "evidence": "evidencia/ADM12.md",
+    "reviewer": "revisor-ADM12",
+    "integrated": "817386b"
+  },
+  "QA01": {
+    "status": "done",
+    "owner": "sonnet-QA01",
+    "updated": "2026-12-19T05:15:26.440Z",
+    "evidence": "evidencia/QA01.md",
+    "reviewer": "revisor-QA01",
+    "integrated": "d94adb7"
+  },
+  "OPS07": {
+    "status": "claimed",
+    "owner": "sonnet-OPS07",
+    "updated": "2026-12-19T05:08:35.340Z"
+  },
+  "UI08": {
+    "status": "claimed",
+    "owner": "sonnet-UI08",
+    "updated": "2026-12-19T05:15:26.557Z"
   }
 }

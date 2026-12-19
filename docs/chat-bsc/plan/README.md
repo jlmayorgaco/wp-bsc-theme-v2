@@ -1,8 +1,8 @@
 # BSC Chat · Plan de ejecución
 
-Revisión del 18 de diciembre de 2026. **Para continuar el proyecto empezar por el [roadmap](ROADMAP.md)**, que ordena el trabajo en hitos, y por el [panel de administración](PANEL.md). **168 tickets (104 originales y 64 de la ampliación), 18 olas de dependencia y 39 operaciones de la API base asignadas.** Seis tickets requieren una comprobación externa o de publicación. El resto se puede desarrollar localmente con dependencias completas y datos de ensayo. El volumen de partida es de 30 chats diarios. No hay medición del servidor de producción.
+Revisión del 18 de diciembre de 2026. **Para continuar el proyecto empezar por el [roadmap](ROADMAP.md)**, que ordena el trabajo en hitos, y por el [panel de administración](PANEL.md). **170 tickets (104 originales y 66 de la ampliación), 18 olas de dependencia y 39 operaciones de la API base asignadas.** Seis tickets requieren una comprobación externa o de publicación. El resto se puede desarrollar localmente con dependencias completas y datos de ensayo. El volumen de partida es de 30 chats diarios. No hay medición del servidor de producción.
 
-[Roadmap por hitos](ROADMAP.md) · [Panel de Chat BSC](PANEL.md) · [Índice de los 168 tickets](INDICE.md) · [Coordinación y prompts para agentes](AGENTES.md) · [Calidad y pruebas](CALIDAD.md) · [Contrato visual](INTERFAZ.md) · [Revisión de integración](REVISION.md) · [Backlog para herramientas](backlog.json)
+[Roadmap por hitos](ROADMAP.md) · [Panel de Chat BSC](PANEL.md) · [Índice de los 170 tickets](INDICE.md) · [Coordinación y prompts para agentes](AGENTES.md) · [Calidad y pruebas](CALIDAD.md) · [Contrato visual](INTERFAZ.md) · [Revisión de integración](REVISION.md) · [Backlog para herramientas](backlog.json)
 
 ## Producto y primera entrega
 
