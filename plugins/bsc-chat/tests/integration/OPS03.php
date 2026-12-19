@@ -461,8 +461,8 @@ try {
 	ops03_drain();
 	ops03_check( $before_threads + 1 === ops03_count( 'threads' ), 'el canal real crea su hilo' );
 	$real = (string) $db->get_var( "SELECT t.id FROM `{$prefix}bsc_chat_threads` t JOIN `{$prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE i.channel='whatsapp' AND t.id<>'{$thread}'" );
-	// Sin catálogo compilado el asistente no inventa texto: deriva sin sugerencia.
-	ops03_check( 1 === ops03_count( 'messages', "thread_id='{$real}'" ), 'sin catálogo compilado no hay sugerencia' );
+	// Con el catálogo real pero sin proveedor de IA el asistente no inventa texto: deriva sin sugerencia (solo queda un evento interno).
+	ops03_check( 1 === ops03_count( 'messages', "thread_id='{$real}' AND author='customer'" ) && 0 === ops03_count( 'messages', "thread_id='{$real}' AND author IN ('bot','agent')" ), 'sin modelo real el asistente no inventa texto: deriva sin sugerencia' );
 	$version = (int) $db->get_var( "SELECT version FROM `{$prefix}bsc_chat_threads` WHERE id='{$real}'" );
 	ops03_ok( ops03_call( 'POST', '/threads/{thread_id}/take', array( 'version' => $version ), array(), $real ) );
 	$version = (int) $db->get_var( "SELECT version FROM `{$prefix}bsc_chat_threads` WHERE id='{$real}'" );

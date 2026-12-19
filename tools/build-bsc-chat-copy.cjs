@@ -7,11 +7,12 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { TextDecoder } = require('node:util');
 
+// Las fuentes de fichas pausadas (prompts/report-intent.md, messages/es_CO/reminder.md, care.md y workshop.md)
+// se añaden aquí, y a MarkdownReplies::MARKERS, con su ficha.
 const sources = Object.freeze({
   'prompts/classify.md': [],
   'prompts/recommend.md': [],
   'prompts/extract-cart.md': [],
-  'prompts/report-intent.md': [],
   'prompts/reply.md': [],
   'messages/es_CO/greeting.md': ['name'],
   'messages/es_CO/available.md': ['product', 'price'],
@@ -20,10 +21,9 @@ const sources = Object.freeze({
   'messages/es_CO/scope.md': [],
   'messages/es_CO/handoff.md': [],
   'messages/es_CO/quote.md': ['product', 'price', 'quantity', 'total'],
-  'messages/es_CO/checkout.md': ['url'],
+  'messages/es_CO/checkout.md': [],
   'messages/es_CO/paid.md': ['order'],
   'messages/es_CO/tracking.md': ['tracking', 'order'],
-  'messages/es_CO/reminder.md': ['product', 'url'],
   'messages/es_CO/shipping.md': [],
   'messages/es_CO/returns.md': [],
   'messages/es_CO/price-concern.md': [],
@@ -34,11 +34,11 @@ const sources = Object.freeze({
   'messages/es_CO/explore.md': [],
   'messages/es_CO/buy.md': [],
   'messages/es_CO/delivery.md': ['order'],
-  'messages/es_CO/care.md': ['product'],
-  'messages/es_CO/workshop.md': ['date'],
   'messages/es_CO/media-image.md': [],
   'messages/es_CO/media-voice.md': [],
   'messages/es_CO/rating.md': [],
+  'messages/es_CO/showroom.md': ['product', 'until'],
+  'messages/es_CO/order-status.md': ['order', 'tracking', 'url'],
   'messages/es_CO/routine-question.md': ['question'],
   'messages/es_CO/routine-proposal.md': ['options'],
   'messages/es_CO/compatibility.md': ['first', 'second', 'indication'],

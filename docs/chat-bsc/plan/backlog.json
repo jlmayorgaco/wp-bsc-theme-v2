@@ -4592,7 +4592,8 @@
       "tools/build-bsc-chat-copy.cjs",
       "plugins/bsc-chat/generated/copy.php",
       "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
-      "plugins/bsc-chat/tests/integration/CON01.php"
+      "plugins/bsc-chat/tests/integration/CON01.php",
+      "plugins/bsc-chat/tests/integration/OPS03.php"
     ]
   },
   {

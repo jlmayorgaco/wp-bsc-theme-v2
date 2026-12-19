@@ -23,10 +23,9 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'scope'                  => array(),
 		'handoff'                => array(),
 		'quote'                  => array( 'product', 'price', 'quantity', 'total' ),
-		'checkout'               => array( 'url' ),
+		'checkout'               => array(),
 		'paid'                   => array( 'order' ),
 		'tracking'               => array( 'tracking', 'order' ),
-		'reminder'               => array( 'product', 'url' ),
 		'shipping'               => array(),
 		'returns'                => array(),
 		'price-concern'          => array(),
@@ -37,8 +36,6 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'explore'                => array(),
 		'buy'                    => array(),
 		'delivery'               => array( 'order' ),
-		'care'                   => array( 'product' ),
-		'workshop'               => array( 'date' ),
 		'routine-question'       => array( 'question' ),
 		'routine-proposal'       => array( 'options' ),
 		'compatibility'          => array( 'first', 'second', 'indication' ),
@@ -58,6 +55,11 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'special-order'          => array( 'product', 'quantity', 'deposit', 'days', 'id' ),
 		'gift'                   => array( 'occasion', 'options' ),
 		'confirm-selection'      => array( 'options' ),
+		'media-image'            => array(),
+		'media-voice'            => array(),
+		'rating'                 => array(),
+		'showroom'               => array( 'product', 'until' ),
+		'order-status'           => array( 'order', 'tracking', 'url' ),
 	);
 
 	/**
