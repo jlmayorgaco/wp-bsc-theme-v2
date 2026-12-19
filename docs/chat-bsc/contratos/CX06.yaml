@@ -1,0 +1,669 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · CX06 Productividad de la bandeja
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Añade respuestas
+    rápidas por equipo, adjuntos de producto y cupón, etiquetas, chats pospuestos y filtros guardados.
+    Los comandos (POST) llevan Idempotency-Key como el resto del módulo. Un adjunto agotado o un
+    cupón vencido no se rechaza: viaja con `warning` y la pantalla pide confirmación antes de enviar.
+    Las horas son segundos Unix UTC. Ninguna respuesta incluye credenciales ni datos de clientas.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /quick-replies:
+    get:
+      operationId: QuickReplies_list
+      tags:
+        - QuickReplies
+      summary: Respuestas rápidas que empiezan por el texto escrito tras «/»
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\QuickReplies::match
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Texto escrito, con «/» inicial. Máximo 33 caracteres.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickReplyList'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+    post:
+      operationId: QuickReplies_save
+      tags:
+        - QuickReplies
+      summary: Crea o edita una respuesta rápida del equipo
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\QuickReplies::save
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickReplySave'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickReply'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /quick-replies/{reply_id}/delete:
+    parameters:
+      - name: reply_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: QuickReplies_delete
+      tags:
+        - QuickReplies
+      summary: Borra una respuesta rápida
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\QuickReplies::remove
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Confirm'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /threads/{thread_id}/snooze:
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: Inbox_snooze
+      tags:
+        - Inbox
+      summary: Pospone un chat hasta una hora
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Snooze::snooze
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnoozeInput'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snoozed'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /threads/{thread_id}/unsnooze:
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: Inbox_unsnooze
+      tags:
+        - Inbox
+      summary: Quita la posposición de un chat
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Snooze::resume
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Confirm'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resumed'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /threads/{thread_id}/tags:
+    parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: Inbox_tag
+      tags:
+        - Inbox
+      summary: Añade o quita una etiqueta del chat
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Tags::add|remove
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagInput'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagList'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /attachments/product:
+    get:
+      operationId: Attachments_product
+      tags:
+        - Attachments
+      summary: Prepara el adjunto de un producto; avisa si está agotado
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\QuickReplies::attach_product
+      parameters:
+        - name: product_id
+          in: query
+          required: false
+          description: Producto.
+          schema:
+            type: integer
+        - name: variation_id
+          in: query
+          required: false
+          description: Variación exacta, si el producto la exige.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductAttachment'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /attachments/coupon:
+    get:
+      operationId: Attachments_coupon
+      tags:
+        - Attachments
+      summary: Prepara el adjunto de un cupón; avisa si no está vigente
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\QuickReplies::attach_coupon
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Código del cupón.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponAttachment'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /filters:
+    get:
+      operationId: Filters_list
+      tags:
+        - Filters
+      summary: Filtros guardados de la persona
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Tags::filters
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterList'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+    post:
+      operationId: Filters_save
+      tags:
+        - Filters
+      summary: Guarda un filtro con nombre
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Tags::save_filter
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FilterInput'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterList'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+  /filters/delete:
+    post:
+      operationId: Filters_delete
+      tags:
+        - Filters
+      summary: Borra un filtro guardado
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/inbox-tools.php
+      x-application: BSC\Chat\Application\Inbox\Tags::delete_filter
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FilterName'
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+        '400':
+          description: Datos fuera del contrato (hora pasada o a más de 30 días, atajo o etiqueta inválidos).
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso o equipo ajeno.
+        '404':
+          description: Hilo, respuesta, producto o cupón inexistente en el equipo.
+        '409':
+          description: Versión cambiada, atajo repetido o límite alcanzado.
+components:
+  securitySchemes:
+    WordPressCookie:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in
+    RestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+  schemas:
+    Confirm:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+    Deleted:
+      type: object
+      additionalProperties: false
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+          description: Falso si ya no existía.
+    Resumed:
+      type: object
+      additionalProperties: false
+      required: [resumed]
+      properties:
+        resumed:
+          type: boolean
+          description: Falso si no había una posposición activa.
+    SnoozeInput:
+      type: object
+      additionalProperties: false
+      required: [until]
+      properties:
+        until:
+          type: integer
+          description: Hora de regreso. Entre 1 minuto y 30 días desde ahora.
+    Snoozed:
+      type: object
+      additionalProperties: false
+      required: [thread, until]
+      properties:
+        thread:
+          type: string
+          format: uuid
+        until:
+          type: integer
+    QuickReplySave:
+      type: object
+      additionalProperties: false
+      required: [shortcut, body]
+      properties:
+        shortcut:
+          type: string
+          minLength: 2
+          maxLength: 33
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        id:
+          type: string
+          format: uuid
+          description: Respuesta que se edita. Sin id se crea.
+        version:
+          type: integer
+          description: Versión vista al editar. Si cambió, 409 version_conflict.
+    QuickReply:
+      type: object
+      additionalProperties: false
+      required: [id, shortcut, body, version, updated_by, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        shortcut:
+          type: string
+        body:
+          type: string
+        version:
+          type: integer
+        updated_by:
+          type: integer
+        updated_at:
+          type: integer
+    QuickReplyList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/QuickReply'
+    TagInput:
+      type: object
+      additionalProperties: false
+      required: [action, tag]
+      properties:
+        action:
+          type: string
+          enum: [add, remove]
+        tag:
+          type: string
+          minLength: 1
+          maxLength: 40
+    TagList:
+      type: object
+      additionalProperties: false
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+    ProductAttachment:
+      type: object
+      additionalProperties: false
+      required: [kind, product_id, variation_id, label, url, price_cents, currency, available, warning]
+      properties:
+        kind:
+          type: string
+          enum: [product]
+        product_id:
+          type: integer
+        variation_id:
+          type: [integer, 'null']
+        label:
+          type: string
+        url:
+          type: string
+          format: uri
+        price_cents:
+          type: integer
+        currency:
+          type: string
+        available:
+          type: boolean
+        warning:
+          type: [string, 'null']
+          enum: [out_of_stock, null]
+          description: Con `out_of_stock` la pantalla pide confirmación antes de enviar.
+    CouponAttachment:
+      type: object
+      additionalProperties: false
+      required: [kind, code, valid, reason, warning]
+      properties:
+        kind:
+          type: string
+          enum: [coupon]
+        code:
+          type: string
+        valid:
+          type: boolean
+        reason:
+          type: [string, 'null']
+        warning:
+          type: [string, 'null']
+          enum: [coupon_unavailable, null]
+    FilterInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        state:
+          type: string
+          enum: [bot, waiting, human, resolved]
+        tag:
+          type: string
+          maxLength: 40
+        mine:
+          type: boolean
+        query:
+          type: string
+          maxLength: 80
+    FilterName:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+    FilterList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filter]
+            properties:
+              name:
+                type: string
+              filter:
+                type: object
+                additionalProperties: false
+                properties:
+                  state:
+                    type: string
+                    enum: [bot, waiting, human, resolved]
+                  tag:
+                    type: string
+                  mine:
+                    type: boolean
+                  query:
+                    type: string
