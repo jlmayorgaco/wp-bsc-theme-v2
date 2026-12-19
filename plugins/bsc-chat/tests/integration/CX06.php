@@ -412,7 +412,7 @@ function cx06_wiring(): void {
 	foreach ( $ids as $id ) {
 		cx06_check( str_contains( $contract, 'operationId: ' . $id ), "El contrato declara {$id}." );
 	}
-	cx06_check( 1 === preg_match( '/^openapi: 3\.1\.0$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
+	cx06_check( 1 === preg_match( '/^openapi: 3\.1\.0\r?$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
 	foreach ( array( 'wpdb', 'sk-', 'secret', 'token' ) as $leak ) {
 		cx06_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 	}
