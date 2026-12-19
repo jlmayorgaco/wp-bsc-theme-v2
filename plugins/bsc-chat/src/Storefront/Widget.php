@@ -1,0 +1,124 @@
+<?php
+/**
+ * Widget de chat en la tienda.
+ *
+ * @package BSC_Chat
+ */
+
+declare(strict_types=1);
+
+namespace BSC\Chat\Storefront;
+
+use Closure;
+
+/**
+ * Decide dónde aparece el chat de la tienda y emite lo mínimo para arrancarlo.
+ *
+ * Con el módulo apagado `Module` no llama a `register()`, así que no existe ni un gancho. Aun registrado, el
+ * widget solo emite algo si `$enabled` (módulo activo y canal web encendido, leído en cada petición) responde
+ * verdadero y la página no es de compra:
+ *
+ *  - No aparece en checkout, pago de pedido, pedido recibido, carrito, mi cuenta ni en el administrador. Si
+ *    WooCommerce no ofrece sus condicionales no se puede descartar el checkout, y entonces tampoco aparece.
+ *  - Emite un script diferido en el pie (`defer`, sin dependencias, en el pie de página) y un contenedor vacío con
+ *    dos direcciones. No encola hoja de estilos: el script la inserta cuando la página está en reposo o tras la
+ *    primera interacción, de modo que nada del widget ocupa la ruta crítica de pintado.
+ *  - No usa estilos en línea ni imprime scripts. El script nunca llama al chat hasta que la visitante envía.
+ */
+final class Widget {
+	/** Identificador del script. */
+	public const HANDLE = 'bsc-chat-widget';
+
+	/** Versión de los recursos propios. */
+	private const VERSION = '1.0.0';
+
+	/**
+	 * Lector del interruptor: módulo activo y canal web encendido.
+	 *
+	 * @var Closure
+	 */
+	private Closure $enabled;
+
+	/**
+	 * Resultado de la decisión en esta petición, para no repetirla en el pie.
+	 *
+	 * @var bool|null
+	 */
+	private ?bool $decision = null;
+
+	/**
+	 * Crea el widget.
+	 *
+	 * @param callable():bool $enabled Verdadero con el módulo activo y el canal web encendido.
+	 */
+	public function __construct( callable $enabled ) {
+		$this->enabled = Closure::fromCallable( $enabled );
+	}
+
+	/** Registra los ganchos de la tienda. Lo llama `Module` solo con el módulo activo. */
+	public function register(): void {
+		if ( ! function_exists( 'add_action' ) ) {
+			return;
+		}
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ), 20, 0 );
+		add_action( 'wp_footer', array( $this, 'render' ), 20, 0 );
+	}
+
+	/** Encola el script diferido si la página lo admite. */
+	public function enqueue(): void {
+		if ( ! $this->visible() ) {
+			return;
+		}
+		wp_enqueue_script(
+			self::HANDLE,
+			$this->assets() . 'js/widget.js',
+			array(),
+			self::VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
+
+	/** Imprime el contenedor vacío con lo que el script necesita. */
+	public function render(): void {
+		if ( ! $this->visible() ) {
+			return;
+		}
+		printf( '<div class="bsc-web" data-bsc-web data-rest="%1$s" data-css="%2$s"></div>' . "\n", esc_url( rest_url( 'bsc-chat/v1' ) ), esc_url( $this->assets() . 'css/widget.css?ver=' . self::VERSION ) );
+	}
+
+	/** Carpeta pública de recursos del módulo: viven en el tema padre, no en un tema hijo. */
+	private function assets(): string {
+		return get_template_directory_uri() . '/plugins/bsc-chat/assets/';
+	}
+
+	/** Decide si esta página lleva el widget. Primero lo barato, el interruptor al final. */
+	private function visible(): bool {
+		if ( null !== $this->decision ) {
+			return $this->decision;
+		}
+		$this->decision = $this->allowed() && true === (bool) ( $this->enabled )();
+		return $this->decision;
+	}
+
+	/** Páginas donde el chat no se muestra. */
+	private function allowed(): bool {
+		if ( ( function_exists( 'is_admin' ) && is_admin() ) || ( function_exists( 'is_feed' ) && is_feed() )
+			|| ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) ) {
+			return false;
+		}
+		// Sin los condicionales de WooCommerce no se puede saber si es una página de compra: no se muestra.
+		foreach ( array( 'is_checkout', 'is_cart', 'is_account_page', 'is_checkout_pay_page', 'is_order_received_page', 'is_wc_endpoint_url' ) as $name ) {
+			if ( ! function_exists( $name ) ) {
+				return false;
+			}
+		}
+		if ( is_checkout() || is_cart() || is_account_page() || is_checkout_pay_page() || is_order_received_page()
+			|| is_wc_endpoint_url( 'order-pay' ) || is_wc_endpoint_url( 'order-received' ) ) {
+			return false;
+		}
+		return true;
+	}
+}

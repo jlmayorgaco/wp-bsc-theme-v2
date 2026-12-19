@@ -1,0 +1,693 @@
+/**
+ * Widget de chat de la tienda (WEB02).
+ *
+ * Habla con las tres rutas públicas de WEB01 (`/web/sessions`, `/web/messages`, `/web/poll`). La sesión firmada viaja en
+ * el cuerpo, se guarda solo en sessionStorage y se sustituye cuando una respuesta trae otra. Todo texto se pinta con
+ * textContent: nada de HTML, ni propio ni del servidor. No inserta estilos en línea: usa clases de widget.css.
+ *
+ * Rendimiento: el script es diferido y al cargarse no hace nada visible ni de red. La hoja y la burbuja aparecen cuando
+ * la página queda en reposo (requestIdleCallback) o en la primera interacción, lo que ocurra antes. El chat no se
+ * consulta hasta que la visitante envía su primer mensaje, o hasta que recarga una conversación ya empezada.
+ */
+(function (root) {
+	'use strict';
+
+	const doc = root.document;
+	const STORE = 'bsc-web-chat';
+	const MAX_CHARS = 1000;
+	const MAX_BYTES = 4000;
+	const MAX_ITEMS = 100;
+	const ACTIVE_MS = 10 * 60 * 1000;
+	const WAIT_MS = 90 * 1000;
+	const COOLDOWN_SEND = 15 * 1000;
+	const COOLDOWN_OPEN = 60 * 1000;
+	const TEXT = {
+		title: 'Chat con BSC',
+		open: 'Abrir chat con BSC',
+		close: 'Cerrar chat',
+		notice: 'Te responde un asistente virtual de Bubble Skin Care. No compartas datos de pago ni contraseñas.',
+		empty: 'Escribe tu pregunta y te respondemos aquí.',
+		label: 'Escribe tu mensaje',
+		send: 'Enviar',
+		retry: 'Reintentar',
+		sending: 'Enviando…',
+		sent: 'Enviado',
+		failed: 'No se envió',
+		me: 'Tú: ',
+		bsc: 'BSC: ',
+		connecting: 'Conectando…',
+		loading: 'Cargando conversación…',
+		waiting: 'Esperando respuesta',
+		slow: 'Seguimos esperando la respuesta. Puedes cerrar el chat y volver más tarde.',
+		reconnecting: 'Reconectando…',
+		renewed: 'Abrimos una conversación nueva porque la anterior venció. Tu mensaje se envió.',
+		renewedPoll: 'Abrimos una conversación nueva porque la anterior venció.',
+		tooLong: 'El mensaje supera los 1000 caracteres. Acórtalo para enviarlo.',
+		markup: 'El mensaje no puede llevar etiquetas ni marcado (un «<» seguido de una letra, «/», «!» o «?»). Reescríbelo sin ellas.',
+		chars: 'El mensaje tiene caracteres que no se pueden enviar. Quítalos e inténtalo de nuevo.',
+		failure: 'No pudimos enviar tu mensaje. Revisa tu conexión y pulsa Reintentar.',
+		rejected: 'No pudimos enviar tu mensaje. Revisa que no tenga símbolos especiales y pulsa Reintentar.',
+		fast: 'Estás escribiendo muy rápido. Espera unos segundos y pulsa Reintentar.',
+		tries: 'Demasiados intentos de abrir el chat. Espera unos minutos y vuelve a intentarlo.',
+		pause: 'Espera unos segundos antes de volver a intentarlo.',
+		denied: 'El chat no está disponible en este momento. Vuelve a intentarlo más tarde.',
+		new1: ' mensaje nuevo',
+		newN: ' mensajes nuevos'
+	};
+
+	function uuid() {
+		if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
+		const bytes = root.crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 15) | 64;
+		bytes[8] = (bytes[8] & 63) | 128;
+		const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+		return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+	}
+
+	function element(tag, className, text) {
+		const node = doc.createElement(tag);
+		if (className) node.className = className;
+		if (text !== undefined) node.textContent = text;
+		return node;
+	}
+
+	function icon() {
+		const ns = 'http://www.w3.org/2000/svg';
+		const svg = doc.createElementNS(ns, 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.setAttribute('focusable', 'false');
+		const path = doc.createElementNS(ns, 'path');
+		path.setAttribute('d', 'M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z');
+		svg.appendChild(path);
+		return svg;
+	}
+
+	/** Misma regla que el servidor: texto plano, sin marcado ni caracteres de control o de formato. */
+	function check(text) {
+		if (!text) return 'empty';
+		if (Array.from(text).length > MAX_CHARS || new root.TextEncoder().encode(text).length > MAX_BYTES) return 'tooLong';
+		if (/<[A-Za-z/!?]/.test(text)) return 'markup';
+		if (/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(text.replace(/[\n\t]/g, ''))) return 'chars';
+		return '';
+	}
+
+	/** Ruta de la página que acepta el contrato: sin dominio ni consulta y con el alfabeto permitido. */
+	function pagePath() {
+		const clean = String(root.location.pathname || '/').replace(/[^A-Za-z0-9._~%/-]/g, '-').slice(0, 199);
+		return clean.charAt(0) === '/' ? clean : '/' + clean;
+	}
+
+	class Chat {
+		constructor(host) {
+			this.host = host;
+			this.rest = new URL(host.dataset.rest, root.location.href);
+			this.css = new URL(host.dataset.css, root.location.href);
+			if (this.rest.origin !== root.location.origin || this.css.origin !== root.location.origin) throw new Error('Origen no permitido.');
+			const saved = this.load();
+			this.session = saved.session;
+			this.after = saved.after;
+			this.items = saved.items;
+			this.activity = saved.activity;
+			this.nodes = new Map();
+			this.isOpen = false;
+			this.denied = false;
+			this.loaded = !this.session;
+			this.connecting = false;
+			this.reconnecting = false;
+			this.waiting = false;
+			this.note = '';
+			this.unread = 0;
+			this.idle = 0;
+			this.errors = 0;
+			this.blockedUntil = 0;
+			this.timer = 0;
+			this.waitTimer = 0;
+			this.polling = false;
+			this.opening = null;
+			this.queue = Promise.resolve();
+			this.previous = null;
+			this.shownStatus = null;
+			this.renew = false;
+			this.renewals = 0;
+		}
+
+		// ----- Almacenamiento: solo sessionStorage, con un tope de mensajes. -----
+		load() {
+			const empty = { session: '', after: 0, items: [], activity: 0 };
+			try {
+				const data = JSON.parse(root.sessionStorage.getItem(STORE) || 'null');
+				if (!data || data.v !== 1 || typeof data.session !== 'string' || !Array.isArray(data.items)) return empty;
+				const items = data.items.filter((m) => m && (m.from === 'me' || m.from === 'bsc') && typeof m.text === 'string').slice(-MAX_ITEMS).map((m) => ({
+					id: String(m.id), from: m.from, text: m.text, key: m.key, state: m.from === 'me' ? (m.state === 'sent' ? 'sent' : 'failed') : 'sent'
+				}));
+				return { session: data.session.slice(0, 200), after: Number(data.after) > 0 ? Number(data.after) : 0, items, activity: Number(data.activity) || 0 };
+			} catch (e) {
+				return empty;
+			}
+		}
+
+		save() {
+			// Con el chat denegado no se vuelve a guardar nada: la conversación ya se borró.
+			if (this.denied) return;
+			try {
+				root.sessionStorage.setItem(STORE, JSON.stringify({
+					v: 1, session: this.session, after: this.after, activity: this.activity,
+					items: this.items.slice(-MAX_ITEMS).map((m) => ({ id: m.id, from: m.from, text: m.text, key: m.key, state: m.state }))
+				}));
+			} catch (e) {
+				// Sin almacenamiento la conversación sigue en memoria.
+			}
+		}
+
+		// ----- Interfaz. -----
+		build() {
+			const launcher = element('button', 'bsc-web__launcher');
+			launcher.type = 'button';
+			launcher.setAttribute('aria-haspopup', 'dialog');
+			launcher.setAttribute('aria-expanded', 'false');
+			launcher.setAttribute('aria-controls', 'bsc-web-dialog');
+			launcher.setAttribute('aria-label', TEXT.open);
+			const badge = element('span', 'bsc-web__badge');
+			badge.setAttribute('aria-hidden', 'true');
+			badge.hidden = true;
+			launcher.append(icon(), badge);
+
+			const dialog = element('section', 'bsc-web__dialog');
+			dialog.id = 'bsc-web-dialog';
+			dialog.setAttribute('role', 'dialog');
+			dialog.setAttribute('aria-modal', 'true');
+			dialog.setAttribute('aria-labelledby', 'bsc-web-title');
+			dialog.hidden = true;
+			const head = element('div', 'bsc-web__head');
+			const title = element('h2', 'bsc-web__title', TEXT.title);
+			title.id = 'bsc-web-title';
+			const close = element('button', 'bsc-web__close', '×');
+			close.type = 'button';
+			close.setAttribute('aria-label', TEXT.close);
+			head.append(title, close);
+			const notice = element('p', 'bsc-web__notice', TEXT.notice);
+			const log = element('div', 'bsc-web__log');
+			log.setAttribute('role', 'log');
+			log.setAttribute('aria-live', 'polite');
+			log.setAttribute('aria-relevant', 'additions');
+			log.setAttribute('aria-label', 'Mensajes');
+			const empty = element('p', 'bsc-web__empty', TEXT.empty);
+			log.appendChild(empty);
+			const status = element('p', 'bsc-web__status');
+			status.setAttribute('role', 'status');
+			const form = element('form', 'bsc-web__form');
+			form.noValidate = true;
+			const field = element('div', 'bsc-web__field');
+			const label = element('label', 'bsc-web__sr', TEXT.label);
+			label.htmlFor = 'bsc-web-input';
+			const input = element('textarea', 'bsc-web__input');
+			input.id = 'bsc-web-input';
+			input.rows = 1;
+			input.autocomplete = 'off';
+			input.enterKeyHint = 'send';
+			const count = element('p', 'bsc-web__count');
+			count.hidden = true;
+			field.append(label, input, count);
+			const send = element('button', 'bsc-web__send', TEXT.send);
+			send.type = 'submit';
+			form.append(field, send);
+			dialog.append(head, notice, log, status, form);
+			this.host.append(launcher, dialog);
+			Object.assign(this, { launcher, badge, dialog, close, log, empty, status, form, input, count, send });
+
+			launcher.addEventListener('click', () => (this.isOpen ? this.closeWindow() : this.openWindow()));
+			close.addEventListener('click', () => this.closeWindow());
+			form.addEventListener('submit', (event) => { event.preventDefault(); this.submit(); });
+			input.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.submit(); }
+			});
+			input.addEventListener('input', () => this.counter());
+			dialog.addEventListener('keydown', (event) => this.keys(event));
+			doc.addEventListener('focusin', (event) => {
+				// El aviso de analítica de la tienda tiene prioridad: si está visible, la trampa no le quita el foco.
+				const notice = this.consent();
+				if (this.isOpen && !this.host.contains(event.target) && !(notice && notice.contains(event.target))) this.focusFirst();
+			});
+			doc.addEventListener('visibilitychange', () => { if (!doc.hidden) this.wake(); });
+			this.items.forEach((item) => this.draw(item));
+			this.refresh();
+		}
+
+		focusables() {
+			return Array.from(this.dialog.querySelectorAll('button, textarea, a[href]')).filter((n) => !n.disabled && !n.hidden && n.getClientRects().length > 0);
+		}
+
+		/** Aviso de analítica de la tienda, si está visible. */
+		consent() {
+			const panel = doc.querySelector('[data-bsc-cookie-panel]');
+			return panel && !panel.hidden && panel.getClientRects().length > 0 ? panel : null;
+		}
+
+		focusFirst() {
+			(this.denied ? this.close : this.input).focus();
+		}
+
+		keys(event) {
+			// Escape llega aquí solo si el foco está dentro del diálogo; una tecla de otro componente de la tienda no lo cierra.
+			if (event.key === 'Escape') { event.preventDefault(); this.closeWindow(); return; }
+			if (event.key !== 'Tab') return;
+			const list = this.focusables();
+			if (!list.length) { event.preventDefault(); return; }
+			const first = list[0];
+			const last = list[list.length - 1];
+			const active = doc.activeElement;
+			if (event.shiftKey && (active === first || !list.includes(active))) { event.preventDefault(); last.focus(); }
+			else if (!event.shiftKey && (active === last || !list.includes(active))) { event.preventDefault(); first.focus(); }
+		}
+
+		openWindow() {
+			this.previous = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : this.launcher;
+			this.isOpen = true;
+			this.dialog.hidden = false;
+			this.launcher.setAttribute('aria-expanded', 'true');
+			this.unread = 0;
+			this.touch();
+			this.refresh();
+			this.focusFirst();
+			this.scroll();
+			if ((this.session || this.renew) && !this.denied) this.schedule(0);
+		}
+
+		closeWindow() {
+			this.isOpen = false;
+			this.dialog.hidden = true;
+			this.launcher.setAttribute('aria-expanded', 'false');
+			this.touch();
+			const back = this.previous && doc.contains(this.previous) ? this.previous : this.launcher;
+			this.previous = null;
+			this.refresh();
+			const shown = (node) => node.getClientRects().length > 0;
+			if (shown(back)) back.focus();
+			else if (shown(this.launcher)) this.launcher.focus();
+			else {
+				// Ni el origen ni la burbuja se ven (el aviso de analítica las oculta): el foco va al aviso o, sin él, al body.
+				const notice = this.consent();
+				const target = notice && (notice.querySelector('button, [href], input, [tabindex]') || notice);
+				if (target && target.focus) { if (!target.matches('button, [href], input, [tabindex]')) target.tabIndex = -1; target.focus(); }
+				else if (doc.activeElement && doc.activeElement !== doc.body) doc.activeElement.blur();
+			}
+		}
+
+		scroll() {
+			this.log.scrollTop = this.log.scrollHeight;
+		}
+
+		counter() {
+			const length = Array.from(this.input.value).length;
+			this.count.hidden = length < 800;
+			this.count.textContent = length + '/' + MAX_CHARS;
+		}
+
+		/** Texto de la región de estado. Una sola región: lo más urgente primero. */
+		statusText() {
+			if (this.denied) return '';
+			if (this.connecting) return TEXT.connecting;
+			if (!this.loaded) return TEXT.loading;
+			if (this.reconnecting) return TEXT.reconnecting;
+			if (this.note) return this.note;
+			if (this.waiting) return this.slow ? TEXT.slow : TEXT.waiting;
+			return '';
+		}
+
+		refresh() {
+			const text = this.statusText();
+			const animated = this.waiting && !this.slow && text === TEXT.waiting;
+			// Se escribe solo si cambió: reescribir el mismo texto haría que el lector lo anuncie otra vez.
+			const key = text + (animated ? '|puntos' : '');
+			if (key !== this.shownStatus) {
+				this.shownStatus = key;
+				this.status.textContent = text;
+				if (animated) {
+					const dots = element('span', 'bsc-web__dots');
+					dots.setAttribute('aria-hidden', 'true');
+					dots.append(element('span'), element('span'), element('span'));
+					this.status.appendChild(dots);
+				}
+			}
+			const total = this.unread;
+			this.launcher.setAttribute('aria-label', total > 0 ? TEXT.open + ', ' + total + (total === 1 ? TEXT.new1 : TEXT.newN) : TEXT.open);
+			this.badge.hidden = total <= 0;
+			this.badge.textContent = total > 9 ? '9+' : String(total);
+			this.input.disabled = this.denied;
+			this.send.disabled = this.denied;
+			this.empty.hidden = this.items.length > 0;
+			let lastMine = null;
+			this.items.forEach((item) => { if (item.from === 'me') lastMine = item; });
+			this.items.forEach((item) => { if (item.from === 'me') this.state(item, item === lastMine); });
+		}
+
+		/** Un solo aviso accionable a la vez; se crea y retira para que se anuncie cada vez. */
+		alert(text) {
+			if (this.alertNode) { this.alertNode.remove(); this.alertNode = null; }
+			if (!text) return;
+			const node = element('p', 'bsc-web__alert', text);
+			node.setAttribute('role', 'alert');
+			this.alertNode = node;
+			this.dialog.insertBefore(node, this.form);
+		}
+
+		draw(item) {
+			let entry = this.nodes.get(item.id);
+			if (!entry) {
+				const wrap = element('div', 'bsc-web__msg bsc-web__msg--' + item.from);
+				const bubble = element('p', 'bsc-web__bubble');
+				const who = element('span', 'bsc-web__sr', item.from === 'me' ? TEXT.me : TEXT.bsc);
+				const body = element('span', '', item.text);
+				bubble.append(who, body);
+				const meta = element('div', 'bsc-web__meta');
+				wrap.append(bubble, meta);
+				this.log.appendChild(wrap);
+				entry = { wrap, meta };
+				this.nodes.set(item.id, entry);
+				if (this.empty.parentNode) this.empty.hidden = true;
+				this.scroll();
+			}
+			return entry;
+		}
+
+		state(item, last) {
+			const entry = this.draw(item);
+			// Solo se reconstruye si cambió: así un botón Reintentar con el foco no desaparece en cada consulta.
+			const shown = item.state === 'failed' && this.denied ? 'gone' : item.state === 'sent' && !last ? 'quiet' : item.state;
+			if (entry.shown === shown) return;
+			entry.shown = shown;
+			entry.meta.replaceChildren();
+			if (item.state === 'sending') entry.meta.append(element('span', '', TEXT.sending));
+			else if (item.state === 'failed') {
+				entry.meta.append(element('span', '', TEXT.failed));
+				if (!this.denied) {
+					const retry = element('button', 'bsc-web__retry', TEXT.retry);
+					retry.type = 'button';
+					retry.addEventListener('click', () => this.retry(item));
+					entry.meta.append(retry);
+				}
+			} else if (item.state === 'sent' && last) entry.meta.append(element('span', '', TEXT.sent));
+		}
+
+		add(from, text, extra) {
+			const item = Object.assign({ id: uuid(), from, text, state: 'sent' }, extra || {});
+			this.items.push(item);
+			while (this.items.length > MAX_ITEMS) {
+				const gone = this.items.shift();
+				const entry = this.nodes.get(gone.id);
+				if (entry) { entry.wrap.remove(); this.nodes.delete(gone.id); }
+			}
+			this.draw(item);
+			return item;
+		}
+
+		touch() {
+			this.activity = Date.now();
+			this.save();
+		}
+
+		// ----- Red. -----
+		url(path) {
+			const url = new URL(this.rest);
+			if (url.searchParams.has('rest_route')) url.searchParams.set('rest_route', url.searchParams.get('rest_route').replace(/\/$/, '') + '/web/' + path);
+			else url.pathname = url.pathname.replace(/\/$/, '') + '/web/' + path;
+			return url;
+		}
+
+		async call(path, body) {
+			let response;
+			try {
+				response = await root.fetch(this.url(path), {
+					method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+					headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+				});
+			} catch (e) {
+				return { status: 0, data: null };
+			}
+			let data = null;
+			try { data = await response.json(); } catch (e) { data = null; }
+			return { status: response.status, data };
+		}
+
+		take(data) {
+			if (data && typeof data.session === 'string' && data.session.length >= 20 && data.session.length <= 200) { this.session = data.session; this.save(); }
+		}
+
+		/** Abre la sesión una sola vez aunque varias acciones la pidan a la vez. */
+		ensure(announce) {
+			if (this.session) return Promise.resolve();
+			if (!this.opening) {
+				this.connecting = true;
+				this.refresh();
+				this.opening = this.call('sessions', { page: pagePath() }).then((res) => {
+					this.connecting = false;
+					this.opening = null;
+					if (res.status === 201 && res.data && typeof res.data.session === 'string' && res.data.session.length >= 20) {
+						this.session = res.data.session;
+						this.after = 0;
+						if (announce) this.note = announce;
+						this.save();
+						this.refresh();
+						return;
+					}
+					this.refresh();
+					throw { status: res.status };
+				});
+			}
+			return this.opening;
+		}
+
+		deny() {
+			this.denied = true;
+			this.waiting = false;
+			root.clearTimeout(this.timer);
+			root.clearTimeout(this.waitTimer);
+			this.renew = false;
+			try { root.sessionStorage.removeItem(STORE); } catch (e) { /* sin almacenamiento no hay nada que borrar */ }
+			this.alert(TEXT.denied);
+			this.refresh();
+			if (this.isOpen) this.close.focus();
+		}
+
+		// ----- Envío. -----
+		submit() {
+			if (this.denied) return;
+			const text = this.input.value.replace(/\r\n?/g, '\n').trim();
+			const problem = check(text);
+			if (problem === 'empty') { this.input.focus(); return; }
+			if (problem) { this.alert(TEXT[problem]); this.input.focus(); return; }
+			if (Date.now() < this.blockedUntil) { this.alert(TEXT.pause); this.input.focus(); return; }
+			this.alert('');
+			const item = this.add('me', text, { state: 'sending', key: uuid() });
+			this.input.value = '';
+			this.counter();
+			this.refresh();
+			this.deliver(item);
+		}
+
+		retry(item) {
+			if (this.denied) return;
+			if (Date.now() < this.blockedUntil) { this.alert(TEXT.pause); return; }
+			this.alert('');
+			item.state = 'sending';
+			this.refresh();
+			this.deliver(item);
+			this.input.focus();
+		}
+
+		deliver(item) {
+			this.queue = this.queue.then(() => this.transmit(item)).catch(() => { if (item.state === 'sending') this.fail(item, TEXT.failure, 0); });
+			return this.queue;
+		}
+
+		fail(item, message, cooldown) {
+			item.state = 'failed';
+			if (cooldown) this.blockedUntil = Date.now() + cooldown;
+			this.alert(message);
+			this.save();
+			this.refresh();
+		}
+
+		async transmit(item) {
+			this.touch();
+			this.note = '';
+			let renewed = false;
+			for (let attempt = 0; attempt < 2; attempt++) {
+				try {
+					await this.ensure(renewed ? TEXT.renewed : '');
+				} catch (error) {
+					if (error.status === 403) this.deny();
+					else this.fail(item, error.status === 429 ? TEXT.tries : TEXT.failure, error.status === 429 ? COOLDOWN_OPEN : 0);
+					if (error.status === 403) item.state = 'failed';
+					this.refresh();
+					return;
+				}
+				const used = this.session;
+				const res = await this.call('messages', { session: used, key: item.key, text: item.text });
+				if (res.status === 202) {
+					this.take(res.data);
+					item.state = 'sent';
+					this.waiting = true;
+					this.slow = false;
+					root.clearTimeout(this.waitTimer);
+					this.waitTimer = root.setTimeout(() => { this.slow = true; this.refresh(); }, WAIT_MS);
+					this.errors = 0;
+					this.reconnecting = false;
+					this.idle = 0;
+					this.save();
+					this.refresh();
+					this.schedule(1500);
+					return;
+				}
+				if (res.status === 403 && !renewed) {
+					// La sesión venció o se revocó: se abre otra y se reenvía con la misma clave (la clave vale por sesión).
+					renewed = true;
+					if (this.session === used) { this.session = ''; this.after = 0; }
+					continue;
+				}
+				if (res.status === 403) { item.state = 'failed'; this.deny(); this.save(); return; }
+				if (res.status === 429) return this.fail(item, TEXT.fast, COOLDOWN_SEND);
+				if (res.status === 400) return this.fail(item, TEXT.rejected, 0);
+				if (res.status === 409) { item.key = uuid(); return this.fail(item, TEXT.rejected, 0); }
+				return this.fail(item, TEXT.failure, 0);
+			}
+		}
+
+		// ----- Consulta de respuestas con intervalo prudente. -----
+		allowed() {
+			if (this.denied) return false;
+			// Sin sesión por una renovación pendiente solo se insiste con la ventana abierta.
+			if (!this.session) return this.renew && this.isOpen;
+			return this.isOpen || Date.now() - this.activity < ACTIVE_MS;
+		}
+
+		delay() {
+			const base = Math.min(15000, 2000 * Math.pow(1.5, this.idle));
+			let wait = base * Math.pow(2, Math.min(this.errors, 5));
+			if (!this.isOpen) wait *= 3;
+			if (doc.hidden) wait *= 6;
+			return Math.min(60000, wait);
+		}
+
+		schedule(wait) {
+			root.clearTimeout(this.timer);
+			if (!this.allowed()) return;
+			this.timer = root.setTimeout(() => this.poll(), wait === undefined ? this.delay() : wait);
+		}
+
+		/** Al volver a la pestaña o abrir la ventana se consulta ya, sin esperar el intervalo largo. */
+		wake() {
+			if (this.allowed()) this.schedule(0);
+		}
+
+		async poll() {
+			if (this.polling) return;
+			if (!this.allowed()) return;
+			this.polling = true;
+			if (!this.session) {
+				await this.renewSession();
+				this.polling = false;
+				return;
+			}
+			const session = this.session;
+			const res = await this.call('poll', { session, after: this.after });
+			this.polling = false;
+			if (session !== this.session) { this.schedule(0); return; }
+			this.loaded = true;
+			if (res.status === 200 && res.data && Array.isArray(res.data.messages)) {
+				this.take(res.data);
+				this.errors = 0;
+				this.renewals = 0;
+				this.reconnecting = false;
+				const fresh = res.data.messages.filter((m) => m && Number.isInteger(m.seq) && m.seq > this.after && typeof m.text === 'string');
+				fresh.forEach((m) => { this.add('bsc', m.text, { seq: m.seq }); });
+				const next = Number.isInteger(res.data.next) ? res.data.next : this.after;
+				this.after = Math.max(next, fresh.reduce((top, m) => Math.max(top, m.seq), this.after));
+				if (fresh.length) {
+					this.idle = 0;
+					this.waiting = false;
+					this.note = '';
+					root.clearTimeout(this.waitTimer);
+					if (!this.isOpen) this.unread += fresh.length;
+					this.touch();
+				} else this.idle += 1;
+				this.save();
+				this.refresh();
+				this.schedule();
+				return;
+			}
+			if (res.status === 403) {
+				// Sesión vencida: se abre otra y se sigue con lo que ya está en pantalla. Si la nueva también se rechaza
+				// al consultar, no es caducidad: el chat se da por denegado y no se abren más sesiones.
+				if (this.renewals >= 1) { this.deny(); return; }
+				this.renewals += 1;
+				this.session = '';
+				this.after = 0;
+				this.renew = true;
+				await this.renewSession();
+				return;
+			}
+			this.errors += 1;
+			this.reconnecting = true;
+			this.refresh();
+			this.schedule();
+		}
+
+		/** Abre la sesión que falta tras un 403 en la consulta. Un fallo temporal reintenta con retroceso. */
+		async renewSession() {
+			try {
+				await this.ensure(TEXT.renewedPoll);
+				this.renew = false;
+				this.errors = 0;
+				this.reconnecting = false;
+				this.save();
+				this.refresh();
+				this.schedule(0);
+			} catch (error) {
+				if (error.status === 403) { this.deny(); return; }
+				this.errors += 1;
+				this.reconnecting = true;
+				this.refresh();
+				// Con la ventana cerrada `allowed()` es falso: se reintenta al volver a abrirla.
+				this.schedule();
+			}
+		}
+
+		start() {
+			this.build();
+			if (this.session && this.allowed()) this.schedule(0);
+		}
+	}
+
+	function inject(host) {
+		const chat = new Chat(host);
+		const link = doc.createElement('link');
+		link.rel = 'stylesheet';
+		link.href = chat.css.href;
+		const run = () => { chat.start(); };
+		link.addEventListener('load', run, { once: true });
+		// Sin hoja no hay burbuja: sería un botón sin forma. La visitante sigue con la tienda normal.
+		doc.head.appendChild(link);
+		return chat;
+	}
+
+	function boot() {
+		const host = doc.querySelector('[data-bsc-web]');
+		if (!host || host.dataset.bscWebStarted) return;
+		host.dataset.bscWebStarted = '1';
+		let started = false;
+		const go = () => {
+			if (started) return;
+			started = true;
+			['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((name) => root.removeEventListener(name, go, true));
+			try { inject(host); } catch (e) { host.remove(); }
+		};
+		['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((name) => root.addEventListener(name, go, { capture: true, once: true, passive: true }));
+		if (typeof root.requestIdleCallback === 'function') root.requestIdleCallback(go, { timeout: 2500 });
+		else root.setTimeout(go, 1500);
+	}
+
+	if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot, { once: true });
+	else boot();
+}(window));
