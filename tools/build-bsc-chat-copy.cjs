@@ -48,6 +48,8 @@ const sources = Object.freeze({
   'messages/es_CO/compatibility-pending.md': [],
   'messages/es_CO/substitute.md': ['product', 'options'],
   'messages/es_CO/substitute-restock.md': ['product'],
+  'messages/es_CO/bot-disclosure.md': [],
+  'messages/es_CO/wait-estimate.md': ['ahead', 'minutes', 'day', 'time'],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 
