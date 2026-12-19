@@ -4338,7 +4338,7 @@
     "hito": "H4",
     "id": "ADM21",
     "title": "Sección única «Chat BSC» en BSC Admin",
-    "wave": 16,
+    "wave": 17,
     "depends": [
       "ADM01",
       "F09",

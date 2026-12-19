@@ -1,6 +1,6 @@
 # ADM21 · Sección única «Chat BSC» en BSC Admin
 
-P3 · Interfaz · ola 16 · revisión especializada · trabajo local · hito H4
+P3 · Interfaz · ola 17 · revisión especializada · trabajo local · hito H4
 
 ## Resultado y alcance
 
