@@ -50,21 +50,63 @@ final class ReplyQueue {
 	}
 
 	/**
+	 * Registra la cortesía del bot tras un traspaso, ligada al evento entrante ya procesado.
+	 *
+	 * El hilo debe estar en espera con la revisión y la generación nuevas. El mensaje queda
+	 * asociado al evento una sola vez, así que no puede haber dos cortesías por el mismo evento.
+	 *
+	 * @param Conversation $thread Hilo en espera tras guardar el texto y el traspaso.
+	 * @param string       $event_id Evento entrante procesado del mismo hilo.
+	 * @throws InvalidArgumentException Si el evento no tiene forma de identificador.
+	 */
+	public function enqueue_courtesy( Conversation $thread, string $event_id ): void {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{36}$/D', $event_id ) ) {
+			throw new InvalidArgumentException( 'invalid_event' );
+		}
+		$this->queue( $thread, 'bot', $event_id );
+	}
+
+	/**
 	 * Registra únicamente el último texto del autor esperado bajo la transacción activa.
 	 *
 	 * @param Conversation $thread Hilo actualizado.
 	 * @param string       $author Autor interno esperado.
+	 * @param string|null  $event_id Evento entrante al que se liga una cortesía; nulo para una respuesta normal.
 	 * @throws RuntimeException Si no hay una respuesta pendiente de esa revisión.
 	 */
-	private function queue( Conversation $thread, string $author ): void {
+	private function queue( Conversation $thread, string $author, ?string $event_id = null ): void {
 		$prefix     = $this->db->prefix . 'bsc_chat_';
 		$connection = $this->work->connection_id();
 		$hex        = bin2hex( random_bytes( 16 ) );
 		$id         = substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
-		$key        = hash( 'sha256', 'reply:' . $thread->id . ':' . $thread->sequence_no );
-		$sql        = $this->db->prepare(
-			"INSERT INTO `{$prefix}jobs` (id,dedupe_key,thread_id,kind,ref_id,generation,state,due_at,created_at)
-			SELECT %s,UNHEX(%s),t.id,'message.send',m.id,t.generation,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
+		$courtesy   = null !== $event_id;
+		$key        = hash( 'sha256', ( $courtesy ? 'courtesy:' : 'reply:' ) . $thread->id . ':' . $thread->sequence_no );
+		if ( $courtesy ) {
+			// El evento debe existir, estar procesado y pertenecer al mismo hilo; el mensaje se liga una sola vez.
+			$link = $this->db->prepare(
+				"UPDATE `{$prefix}messages` m JOIN `{$prefix}threads` t ON t.id=m.thread_id
+				SET m.event_id=%s
+				WHERE t.id=%s AND t.team_id=%d AND t.version=%d AND t.generation=%d AND t.state='waiting' AND m.sequence_no=%d
+				AND m.author='bot' AND m.kind='text' AND m.delivery='pending' AND m.event_id IS NULL
+				AND EXISTS (SELECT 1 FROM `{$prefix}events` e WHERE e.id=%s AND e.thread_id=t.id AND e.state='processed')
+				AND CONNECTION_ID()={$connection}",
+				(string) $event_id,
+				$thread->id,
+				$thread->team_id,
+				$thread->version,
+				$thread->generation,
+				$thread->sequence_no,
+				(string) $event_id
+			);
+			if ( 1 !== $this->db->query( $link ) ) {
+				throw new RuntimeException( 'reply_enqueue_failed' );
+			}
+		}
+		$purpose = $courtesy ? ',purpose' : '';
+		$value   = $courtesy ? ",'courtesy'" : '';
+		$sql     = $this->db->prepare(
+			"INSERT INTO `{$prefix}jobs` (id,dedupe_key,thread_id,kind{$purpose},ref_id,generation,state,due_at,created_at)
+			SELECT %s,UNHEX(%s),t.id,'message.send'{$value},m.id,t.generation,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
 			FROM `{$prefix}messages` m JOIN `{$prefix}threads` t ON t.id=m.thread_id
 			WHERE t.id=%s AND t.team_id=%d AND t.version=%d AND t.generation=%d AND m.sequence_no=%d
 			AND m.author=%s AND m.kind='text' AND m.delivery='pending' AND CONNECTION_ID()={$connection}",

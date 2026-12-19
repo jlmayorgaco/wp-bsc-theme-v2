@@ -27,6 +27,19 @@ use wpdb;
 /** Serializa reserva, cortesía y resultado con las escrituras del hilo. */
 final class MessageDeliveryStore implements StorePort {
 	/**
+	 * Eventos entrantes procesados que habilitan una única cortesía por generación.
+	 */
+	private const COURTESY_EVENTS = array(
+		'message.text',
+		'message.unsupported',
+		'message.audio',
+		'message.image',
+		'message.video',
+		'message.location',
+		'message.document',
+	);
+
+	/**
 	 * Reconstruye los hechos vigentes del canal.
 	 *
 	 * @var Closure(Identity,\BSC\Chat\Domain\Inbox\Conversation,Message,string):array{paused:bool,purpose:string,grant:array<string,mixed>,events:list<array<string,mixed>>,template?:?string}
@@ -126,10 +139,12 @@ final class MessageDeliveryStore implements StorePort {
 				$facts    = ( $this->facts )( $id, $current, $message, (string) ( $job['purpose'] ?? 'service' ) );
 				$courtesy = null;
 				if ( 'courtesy' === $job['purpose'] ) {
+					// Lista cerrada: el texto y los mensajes multimedia que pasan a una persona.
 					$e     = $this->prefix . 'events';
+					$kinds = "'" . implode( "','", self::COURTESY_EVENTS ) . "'";
 					$event = isset( $msg['event_id'] ) ? $this->one(
 						$this->db->prepare(
-							"SELECT id FROM {$e} WHERE id=%s AND thread_id=%s AND kind='message.text' AND state='processed' FOR UPDATE",
+							"SELECT id FROM {$e} WHERE id=%s AND thread_id=%s AND kind IN ({$kinds}) AND state='processed' FOR UPDATE",
 							$msg['event_id'],
 							$thread['id']
 						)
