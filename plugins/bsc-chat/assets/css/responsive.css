@@ -1,0 +1,55 @@
+.bsc-chat {
+  --bsc-keyboard: 0px;
+}
+
+.bsc-chat[data-keyboard=open] {
+  height: calc(100dvh - var(--bsc-keyboard));
+  padding-bottom: 0;
+}
+
+.bsc-chat[data-layout=phone],
+.bsc-chat[data-layout=tablet] {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+.bsc-chat[data-layout=phone]:not([data-keyboard=open]),
+.bsc-chat[data-layout=tablet]:not([data-keyboard=open]) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.bsc-chat[data-layout=phone] .bsc-chat__header,
+.bsc-chat[data-layout=tablet] .bsc-chat__header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.bsc-chat[data-layout=phone] .bsc-chat__composer,
+.bsc-chat[data-layout=tablet] .bsc-chat__composer {
+  max-height: calc((100dvh - var(--bsc-keyboard)) * 0.5);
+  overflow-y: auto;
+}
+.bsc-chat[data-layout=phone] .bsc-chat__composer .bsc-chat__form button[type=submit],
+.bsc-chat[data-layout=tablet] .bsc-chat__composer .bsc-chat__form button[type=submit] {
+  position: sticky;
+  bottom: 0;
+}
+.bsc-chat[data-layout=phone] .bsc-chat__back,
+.bsc-chat[data-layout=phone] .bsc-chat__bag,
+.bsc-chat[data-layout=tablet] .bsc-chat__back,
+.bsc-chat[data-layout=tablet] .bsc-chat__bag {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.bsc-chat[data-layout=phone][data-keyboard=open] .bsc-chat__composer textarea {
+  min-height: 48px;
+}
+
+.bsc-chat[data-layout=phone] .bsc-chat__workspace,
+.bsc-chat[data-layout=tablet] .bsc-chat__workspace {
+  overflow-x: hidden;
+}
+
+.bsc-chat__back:focus-visible,
+.bsc-chat__bag:focus-visible {
+  outline: 2px solid var(--bsc-focus);
+  outline-offset: 2px;
+}
+
+/*# sourceMappingURL=responsive.css.map */
