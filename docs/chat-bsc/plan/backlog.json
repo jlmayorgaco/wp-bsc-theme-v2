@@ -4199,5 +4199,69 @@
   "external": false,
   "review": "revisión especializada",
   "hito": "H2"
+ },
+ {
+  "operations": [],
+  "external": false,
+  "phase": "P1",
+  "group": "Integración",
+  "suite": "integration",
+  "review": "revisión especializada",
+  "hito": "H3",
+  "id": "IA25",
+  "title": "Conectar el asistente: voz, redacción y estilo",
+  "wave": 14,
+  "depends": [
+   "WEB05",
+   "IA14",
+   "IA17",
+   "IA23",
+   "ADM05",
+   "ADM18"
+  ],
+  "files": [
+   "plugins/bsc-chat/src/Module.php",
+   "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+   "plugins/bsc-chat/src/Application/Assistant/HandleMedia.php",
+   "plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php",
+   "plugins/bsc-chat/src/Infrastructure/Security/Secrets.php",
+   "plugins/bsc-chat/src/Application/Assistant/SaveDraft.php",
+   "plugins/bsc-chat/src/Application/Data/CommandInput.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/ConfigStore.php",
+   "plugins/bsc-chat/views/assistant.php",
+   "docs/chat-bsc/openapi.yaml",
+   "docs/chat-bsc/ARQUITECTURA.md",
+   "plugins/bsc-chat/tests/integration/IA25.php"
+  ]
+ },
+ {
+  "operations": [],
+  "external": false,
+  "phase": "P3",
+  "group": "Integración",
+  "suite": "integration",
+  "review": "revisión especializada",
+  "hito": "H3",
+  "id": "ADM19",
+  "title": "Conectar las pantallas del asistente y la privacidad del perfil",
+  "wave": 15,
+  "depends": [
+   "IA25",
+   "IA13",
+   "ADM02",
+   "ADM03",
+   "IA18"
+  ],
+  "files": [
+   "plugins/bsc-chat/src/Module.php",
+   "plugins/bsc-chat/routes/knowledge.php",
+   "plugins/bsc-chat/routes/autonomy.php",
+   "plugins/bsc-chat/src/Ports/AutonomyStore.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php",
+   "plugins/bsc-chat/migrations/015_autonomy_examples.php",
+   "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php",
+   "plugins/bsc-chat/tests/integration/OPS03.php",
+   "plugins/bsc-chat/tests/integration/ADM19.php"
+  ]
  }
 ]

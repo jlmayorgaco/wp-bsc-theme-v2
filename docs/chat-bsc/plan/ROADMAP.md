@@ -75,11 +75,11 @@ Sin tickets en el tablero. Es la condición para repartir.
 
 **Listo cuando:** una visitante pregunta desde la ficha de un producto, la asesora lo ve con el producto y el carrito, y responde. El p95 del checkout no cambia.
 
-### H3 · Asistente que conversa · 21 tickets
+### H3 · Asistente que conversa · 23 tickets
 
 | Originales | Nuevos |
 |---|---|
-| IA10 IA11 | IA12 IA13 IA14 IA15 IA16 IA17 IA18 IA20 IA21 IA23 IA24 ADM02 ADM03 ADM04 ADM05 ADM06 ADM18 NEG01 NEG02 |
+| IA10 IA11 | IA12 IA13 IA14 IA15 IA16 IA17 IA18 IA20 IA21 IA23 IA24 IA25 ADM02 ADM03 ADM04 ADM05 ADM06 ADM18 ADM19 NEG01 NEG02 |
 
 IA10, IA11 e IA24 son pruebas con proveedor real y requieren autorización. Sin el corpus de IA11 no se sube ningún nivel de autonomía.
 

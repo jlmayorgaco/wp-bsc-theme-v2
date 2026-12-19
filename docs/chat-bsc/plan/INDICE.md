@@ -232,6 +232,8 @@ Tickets agregados por el [roadmap](ROADMAP.md). El hito indica el orden de entre
 | [IA23](tickets/IA23.md) | Transcripción de notas de voz | H3 | P1 | 10 | IA16, IA05, IA12, META05, OPS02 |
 | [IA24](tickets/IA24.md) * | Prueba real de transcripción de voz | H3 | P5 | 11 | IA23, IA10 |
 | [ADM18](tickets/ADM18.md) | Guías de venta por tipo de pregunta | H3 | P1 | 11 | ADM05, IA14, IA15, UI07 |
+| [IA25](tickets/IA25.md) | Conectar el asistente: voz, redacción y estilo | H3 | P1 | 14 | WEB05, IA14, IA17, IA23, ADM05, ADM18 |
+| [ADM19](tickets/ADM19.md) | Conectar las pantallas del asistente y la privacidad del perfil | H3 | P3 | 15 | IA25, IA13, ADM02, ADM03, IA18 |
 | [ADM07](tickets/ADM07.md) | Campañas: lista y ciclo de vida | H6 | P3 | 14 | MKT01, ADM01 |
 | [ADM08](tickets/ADM08.md) | Automatizaciones con interruptor y embudo | H6 | P3 | 15 | OUT08, MKT07, ADM01 |
 | [ADM09](tickets/ADM09.md) | Pestaña de chat en Clientes BSC | H6 | P3 | 11 | CRM01, IA18, IN03 |
