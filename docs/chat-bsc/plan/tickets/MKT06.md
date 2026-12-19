@@ -20,7 +20,7 @@ El borrador nunca se envía sin aprobación. Las fechas móviles se calculan por
 - `plugins/bsc-chat/src/Application/Outreach/SeasonCalendar.php`
 - `plugins/bsc-chat/src/Application/Outreach/PrepareSeasonal.php`
 - `plugins/bsc-chat/config/calendario-co.php`
-- `tests/unit/MKT06.php`
+- `plugins/bsc-chat/tests/unit/MKT06.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

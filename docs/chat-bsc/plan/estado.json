@@ -769,5 +769,10 @@
     "evidence": "evidencia/ADM04.md",
     "reviewer": "revisor-ADM04",
     "integrated": "f49454c"
+  },
+  "IA20": {
+    "status": "claimed",
+    "owner": "sonnet-IA20",
+    "updated": "2026-12-19T14:18:51.377Z"
   }
 }

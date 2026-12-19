@@ -2719,7 +2719,7 @@
    "plugins/bsc-chat/src/Application/Assistant/HandleMedia.php",
    "plugins/bsc-chat/messages/es_CO/media-voice.md",
    "plugins/bsc-chat/messages/es_CO/media-image.md",
-   "tests/unit/IA16.php"
+   "plugins/bsc-chat/tests/unit/IA16.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -2813,7 +2813,7 @@
    "plugins/bsc-chat/src/Application/Knowledge/CheckCompatibility.php",
    "plugins/bsc-chat/src/Application/Knowledge/RoutineOrder.php",
    "plugins/bsc-chat/messages/es_CO/compatibility.md",
-   "tests/unit/IA20.php"
+   "plugins/bsc-chat/tests/unit/IA20.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -3338,7 +3338,7 @@
    "plugins/bsc-chat/src/Domain/Inbox/RichMessage.php",
    "plugins/bsc-chat/src/Infrastructure/Meta/InteractiveCodec.php",
    "plugins/bsc-chat/assets/js/widget-cards.js",
-   "tests/unit/CX01.php"
+   "plugins/bsc-chat/tests/unit/CX01.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -3381,7 +3381,7 @@
    "plugins/bsc-chat/src/Application/Web/NudgeRules.php",
    "plugins/bsc-chat/assets/js/widget-nudge.js",
    "plugins/bsc-chat/messages/es_CO/nudge-free-shipping.md",
-   "tests/unit/CX03.php"
+   "plugins/bsc-chat/tests/unit/CX03.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -3477,7 +3477,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Inbox/WindowStatus.php",
    "plugins/bsc-chat/assets/js/window-clock.js",
-   "tests/unit/CX07.php"
+   "plugins/bsc-chat/tests/unit/CX07.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -3637,7 +3637,7 @@
    "plugins/bsc-chat/src/Application/Outreach/SeasonCalendar.php",
    "plugins/bsc-chat/src/Application/Outreach/PrepareSeasonal.php",
    "plugins/bsc-chat/config/calendario-co.php",
-   "tests/unit/MKT06.php"
+   "plugins/bsc-chat/tests/unit/MKT06.php"
   ],
   "suite": "unit",
   "operations": [],
@@ -3814,7 +3814,7 @@
   "files": [
    "plugins/bsc-chat/src/Application/Actions/SuggestSubstitute.php",
    "plugins/bsc-chat/messages/es_CO/substitute.md",
-   "tests/unit/NEG01.php"
+   "plugins/bsc-chat/tests/unit/NEG01.php"
   ],
   "suite": "unit",
   "operations": [],

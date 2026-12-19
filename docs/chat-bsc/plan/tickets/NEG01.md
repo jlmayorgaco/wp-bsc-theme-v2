@@ -19,7 +19,7 @@ Solo sustitutos definidos por BSC, publicados y con stock.
 
 - `plugins/bsc-chat/src/Application/Actions/SuggestSubstitute.php`
 - `plugins/bsc-chat/messages/es_CO/substitute.md`
-- `tests/unit/NEG01.php`
+- `plugins/bsc-chat/tests/unit/NEG01.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
