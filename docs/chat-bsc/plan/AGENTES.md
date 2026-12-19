@@ -54,7 +54,7 @@ Los tickets marcados como prueba externa no se asignan a un agente sin autorizac
 ### Antes de la primera tanda
 
 1. La base tiene que estar en un commit de `MVP2`. Un agente que parte de archivos sin integrar trabaja sobre una base que nadie puede reproducir.
-2. `php` en el PATH de la sesión (PHP 8.2 de Local con mbstring, mysqli y sodium) y el MySQL desechable configurado con las variables `BSC_CHAT_TEST_DB_*` de [calidad](CALIDAD.md). Las suites del módulo deben pasar antes de repartir.
+2. `bash tools/chat-test.sh` en verde. El script localiza el PHP 8.2 de Local, carga mbstring, mysqli y sodium, levanta un MySQL desechable en Docker y define las variables `BSC_CHAT_TEST_DB_*`. Con IDs ejecuta solo esas suites y con `--php` ejecuta PHP con la misma configuración (`bash tools/chat-test.sh --php -l archivo.php`). Donde una ficha diga `php plugins/bsc-chat/tests/run.php ID`, usar `bash tools/chat-test.sh ID`.
 3. `node docs/chat-bsc/plan/tablero.cjs check` correcto.
 
 ### Ciclo de una tanda

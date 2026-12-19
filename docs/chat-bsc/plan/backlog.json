@@ -1551,7 +1551,9 @@
   "files": [
    "plugins/bsc-chat/assets/js/composer.js",
    "plugins/bsc-chat/assets/css/composer.css",
-   "tests/e2e/smoke/bsc-chat-ui05.spec.js"
+   "tests/e2e/smoke/bsc-chat-ui05.spec.js",
+   "plugins/bsc-chat/assets/css/composer.css.map",
+   "sass/plugins/bsc-chat/assets/css/composer.scss"
   ],
   "suite": "e2e",
   "operations": [],
