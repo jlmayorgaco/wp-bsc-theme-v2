@@ -293,7 +293,7 @@ final class EscapeHatch {
 		$parts  = array();
 		$when   = null;
 		$local  = $now->setTimezone( new DateTimeZone( BusinessHours::ZONE ) );
-		if ( null !== $hours && ( ! $hours->is_open( $now ) || self::is_holiday( $local ) ) ) {
+		if ( null !== $hours && ( ! $hours->is_open( $now ) || ColombianHolidays::is_holiday( $local ) ) ) {
 			$when    = self::next_opening( $hours, $now );
 			$parts[] = null === $when ? 'closed_unknown' : 'closed';
 		} elseif ( null === $queue ) {
@@ -516,7 +516,7 @@ final class EscapeHatch {
 	private static function next_opening( BusinessHours $hours, DateTimeImmutable $now ): ?DateTimeImmutable {
 		$start = $now->setTimezone( new DateTimeZone( BusinessHours::ZONE ) );
 		$start = $start->setTime( (int) $start->format( 'G' ), (int) $start->format( 'i' ) );
-		$open  = static fn( DateTimeImmutable $at ): bool => $hours->is_open( $at ) && ! self::is_holiday( $at );
+		$open  = static fn( DateTimeImmutable $at ): bool => $hours->is_open( $at ) && ! ColombianHolidays::is_holiday( $at );
 		for ( $i = 1, $max = self::SCAN * 24 * 60 / self::STEP; $i <= $max; ++$i ) {
 			$at = $start->modify( '+' . ( $i * self::STEP ) . ' minutes' );
 			if ( $open( $at ) ) {
@@ -534,75 +534,22 @@ final class EscapeHatch {
 	}
 
 	/**
-	 * Indica si el día local es festivo en Colombia.
-	 *
-	 * @param DateTimeImmutable $local Instante en la zona de Bogotá.
-	 */
-	private static function is_holiday( DateTimeImmutable $local ): bool {
-		return isset( self::holidays( (int) $local->format( 'Y' ) )[ $local->format( 'Y-m-d' ) ] );
-	}
-
-	/**
-	 * Festivos de Colombia de un año: fijos, trasladados al lunes siguiente (Ley Emiliani) y los de Semana Santa.
+	 * Festivos de un año. El cálculo vive en {@see ColombianHolidays}; esta función se conserva porque CX02 la ejercita por reflexión.
 	 *
 	 * @param int $year Año.
 	 * @return array<string,true> Fechas `Y-m-d`.
 	 */
 	private static function holidays( int $year ): array {
-		$day    = static fn( int $month, int $date ): DateTimeImmutable => new DateTimeImmutable( sprintf( '%04d-%02d-%02d', $year, $month, $date ), new DateTimeZone( BusinessHours::ZONE ) );
-		$moved  = static fn( DateTimeImmutable $d ): DateTimeImmutable => 1 === (int) $d->format( 'N' ) ? $d : $d->modify( 'next monday' );
-		$easter = self::easter( $year );
-		$dates  = array(
-			// Fijos.
-			$day( 1, 1 ),
-			$day( 5, 1 ),
-			$day( 7, 20 ),
-			$day( 8, 7 ),
-			$day( 12, 8 ),
-			$day( 12, 25 ),
-			// Se trasladan al lunes siguiente.
-			$moved( $day( 1, 6 ) ),
-			$moved( $day( 3, 19 ) ),
-			$moved( $day( 6, 29 ) ),
-			$moved( $day( 8, 15 ) ),
-			$moved( $day( 10, 12 ) ),
-			$moved( $day( 11, 1 ) ),
-			$moved( $day( 11, 11 ) ),
-			// Jueves y Viernes Santo fijos; Ascensión, Corpus Christi y Sagrado Corazón se trasladan.
-			$easter->modify( '-3 days' ),
-			$easter->modify( '-2 days' ),
-			$moved( $easter->modify( '+39 days' ) ),
-			$moved( $easter->modify( '+60 days' ) ),
-			$moved( $easter->modify( '+68 days' ) ),
-		);
-		$out    = array();
-		foreach ( $dates as $date ) {
-			$out[ $date->format( 'Y-m-d' ) ] = true;
-		}
-		return $out;
+		return ColombianHolidays::holidays( $year );
 	}
 
 	/**
-	 * Domingo de Pascua (algoritmo de Butcher, calendario gregoriano).
+	 * Domingo de Pascua. Delegado en {@see ColombianHolidays}, por la misma razón.
 	 *
 	 * @param int $year Año.
 	 */
 	private static function easter( int $year ): DateTimeImmutable {
-		$a     = $year % 19;
-		$b     = intdiv( $year, 100 );
-		$c     = $year % 100;
-		$d     = intdiv( $b, 4 );
-		$e     = $b % 4;
-		$f     = intdiv( $b + 8, 25 );
-		$g     = intdiv( $b - $f + 1, 3 );
-		$h     = ( 19 * $a + $b - $d - $g + 15 ) % 30;
-		$i     = intdiv( $c, 4 );
-		$k     = $c % 4;
-		$l     = ( 32 + 2 * $e + 2 * $i - $h - $k ) % 7;
-		$m     = intdiv( $a + 11 * $h + 22 * $l, 451 );
-		$month = intdiv( $h + $l - 7 * $m + 114, 31 );
-		$date  = ( ( $h + $l - 7 * $m + 114 ) % 31 ) + 1;
-		return new DateTimeImmutable( sprintf( '%04d-%02d-%02d', $year, $month, $date ), new DateTimeZone( BusinessHours::ZONE ) );
+		return ColombianHolidays::easter( $year );
 	}
 
 	/**

@@ -20,6 +20,8 @@ El contacto se guarda cifrado y con finalidad de servicio. No abre permiso de ma
 - `plugins/bsc-chat/src/Application/Web/LeaveContact.php`
 - `plugins/bsc-chat/src/Application/Web/ContinueOnWhatsApp.php`
 - `plugins/bsc-chat/messages/es_CO/web-offline.md`
+- `plugins/bsc-chat/src/Application/Assistant/ColombianHolidays.php`
+- `plugins/bsc-chat/src/Application/Assistant/EscapeHatch.php`
 - `plugins/bsc-chat/tests/integration/WEB04.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
