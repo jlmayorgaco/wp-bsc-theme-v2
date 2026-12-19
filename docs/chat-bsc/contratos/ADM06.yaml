@@ -1,0 +1,325 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM06 Campo de pruebas con explicación
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Una asesora chatea con el asistente
+    como si fuera una clienta y recibe, con cada respuesta, por qué decidió: intención, nivel de autonomía,
+    herramientas, fuente, guardias aplicados con su motivo (y el texto que descartaron) y costo estimado. Puede elegir
+    el borrador o la versión publicada de la personalidad y de las guías de venta, y guardar un turno como caso del
+    corpus que corre IA21 antes de publicar.
+
+    Reglas de seguridad. El campo de pruebas no crea hilos, clientes, pedidos, reservas ni envíos, no escribe en las
+    tablas de chat (ni siquiera el uso del presupuesto: la reserva es en memoria) y no llama a un proveedor real: usa el
+    transporte y el modelo simulados. Con `BSC_CHAT_SIMULATE` apagado `Playground_turn` responde 409 y no ejecuta nada.
+    La única escritura es `Playground_save`, que agrega un caso al corpus. Una respuesta nunca incluye datos de clientas:
+    el texto que se devuelve es el que la asesora escribió en la misma petición.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /playground:
+    get:
+      operationId: Playground_state
+      tags: [Playground]
+      summary: Estado del campo de pruebas
+      description: >-
+        Indica si la simulación está activa, qué versiones de personalidad y guías existen para probar y cuántos casos
+        tiene el corpus. No ejecuta ningún turno.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playground.php
+      x-application: BSC\Chat\Application\Assistant\ExplainTurn
+      responses:
+        '200':
+          description: Estado vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/State'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /playground/turn:
+    post:
+      operationId: Playground_turn
+      tags: [Playground]
+      summary: Un turno de la clienta de prueba y la explicación de la respuesta
+      description: >-
+        Arma el turno con las mismas piezas que el flujo real (reglas locales o clasificador simulado, `AutonomyPolicy`,
+        `EscapeHatch`, `ComposeReply` con `GroundingGuard`) pero con transporte y modelo simulados, una reserva de uso
+        en memoria y sin escribir en tablas de chat. `history` son los mensajes anteriores de la clienta de prueba,
+        recortados a 128 caracteres. Repetir con la misma Idempotency-Key devuelve el mismo resultado sin volver a
+        llamar al modelo simulado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playground.php
+      x-application: BSC\Chat\Application\Assistant\ExplainTurn
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnBody'
+      responses:
+        '200':
+          description: Respuesta y explicación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        '400': { description: Forma inválida, texto vacío o de más de 600 caracteres. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: La simulación está apagada (`BSC_CHAT_SIMULATE`) o la versión pedida no existe (`edition_unavailable`). La pantalla bloquea el campo y conserva lo escrito. }
+        '503': { description: El modelo simulado o una lectura no estuvo disponible. La pantalla conserva el mensaje y reintenta con la misma clave. }
+  /playground/cases:
+    post:
+      operationId: Playground_save
+      tags: [Playground]
+      summary: Guarda un turno como caso del corpus
+      description: >-
+        Agrega un caso al corpus de IA21 con la forma que valida `RunCorpus` (id, categoría, texto, canal, ruta esperada
+        y si es crítico). El `id` sale del contenido (`ExplainTurn::to_case`), así que guardar dos veces el mismo turno
+        no duplica el caso: la segunda respuesta lleva `created` falso. El texto se pasa por el minimizador de contexto
+        antes de guardarse. No se guarda la respuesta del asistente ni el resto de la conversación.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playground.php
+      x-application: BSC\Chat\Application\Assistant\ExplainTurn
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseBody'
+      responses:
+        '201':
+          description: Caso guardado, o ya existente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saved'
+        '400': { description: Forma inválida (`invalid_case`). }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: El corpus no está disponible. La pantalla conserva la selección y reintenta con la misma clave. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Channel:
+      type: string
+      enum: [whatsapp, instagram, web]
+    Route:
+      type: string
+      enum: [reply, clarify, decline, handoff]
+    State:
+      type: object
+      additionalProperties: false
+      required: [simulate, editions, corpus]
+      properties:
+        simulate: { type: boolean, description: 'Verdadero si `BSC_CHAT_SIMULATE` está activo.' }
+        editions:
+          type: object
+          additionalProperties: false
+          required: [personality, guides]
+          properties:
+            personality:
+              type: object
+              additionalProperties: false
+              required: [published, draft]
+              properties:
+                published: { oneOf: [{ $ref: '#/components/schemas/Version' }, { type: 'null' }] }
+                draft: { oneOf: [{ $ref: '#/components/schemas/Version' }, { type: 'null' }] }
+            guides:
+              type: object
+              additionalProperties: false
+              required: [published, draft]
+              properties:
+                published: { oneOf: [{ $ref: '#/components/schemas/GuideSet' }, { type: 'null' }] }
+                draft: { oneOf: [{ $ref: '#/components/schemas/GuideSet' }, { type: 'null' }] }
+        corpus:
+          type: object
+          additionalProperties: false
+          required: [total]
+          properties:
+            total: { type: integer, minimum: 0 }
+    Version:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+    GuideSet:
+      type: object
+      additionalProperties: false
+      required: [items]
+      description: Cantidad de tipos de pregunta que tienen guía en esa versión (de siete posibles).
+      properties:
+        items: { type: integer, minimum: 0, maximum: 7 }
+    TurnBody:
+      type: object
+      additionalProperties: false
+      required: [text, channel, personality, guides, history]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 600 }
+        channel: { $ref: '#/components/schemas/Channel' }
+        personality: { type: string, enum: [published, draft] }
+        guides: { type: string, enum: [published, draft] }
+        history:
+          type: array
+          maxItems: 5
+          items: { type: string, minLength: 1, maxLength: 128 }
+    Turn:
+      type: object
+      additionalProperties: false
+      required: [reply, explanation]
+      properties:
+        reply:
+          type: object
+          additionalProperties: false
+          required: [status, text]
+          properties:
+            status:
+              type: string
+              enum: [reply, suggest, handoff, skip]
+              description: >-
+                `reply` sale sin asesora, `suggest` la revisa una asesora, `handoff` es la plantilla de traspaso y
+                `skip` es el nivel de plantilla (no se llamó al modelo).
+            text: { type: [string, 'null'] }
+        explanation: { $ref: '#/components/schemas/Explanation' }
+    Explanation:
+      type: object
+      additionalProperties: false
+      required: [intent, autonomy, tools, sources, guards, cost, outcome, editions]
+      description: Lista cerrada de hechos armada por `ExplainTurn::explain()`. Los textos son de la pantalla y se pintan como texto.
+      properties:
+        intent:
+          type: object
+          additionalProperties: false
+          required: [key, label, origin, origin_label]
+          properties:
+            key: { type: [string, 'null'], description: 'Valor de `Intent`, o nulo si no se clasificó (salida a asesora).' }
+            label: { type: string }
+            origin: { type: string, enum: [local, classifier, escape_hatch] }
+            origin_label: { type: string }
+        autonomy:
+          type: object
+          additionalProperties: false
+          required: [level, label, effect, locked]
+          properties:
+            level: { type: string, enum: [suggest, template, drafted] }
+            label: { type: string }
+            effect: { type: string }
+            locked: { type: boolean, description: 'Verdadero si esa intención no puede pasar de sugerencia (`AutonomyPolicy::ALLOWED`).' }
+        tools:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, label]
+            properties:
+              name: { type: string, enum: [catalog, knowledge, shipping] }
+              label: { type: string }
+        sources:
+          type: array
+          maxItems: 8
+          description: Fuentes que el redactor tuvo delante en ese turno, no necesariamente las que quedaron en el texto.
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, title, origin, source]
+            properties:
+              kind: { type: string, enum: [product, knowledge, shipping] }
+              title: { type: string, maxLength: 120 }
+              origin: { type: string }
+              source: { type: [string, 'null'], maxLength: 200 }
+        guards:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, label, reason, discarded, violations]
+            properties:
+              code:
+                type: string
+                description: >-
+                  `sensitive`, `ungrounded`, `escape_hatch`, `identity`, `human_intent`, `budget`, `writer_auth`,
+                  `writer_busy`, `writer_timeout`, `writer_unavailable`, `writer_invalid`, `too_many_tools`,
+                  `tool_rejected`, `tool_error` o `no_evidence`.
+              label: { type: string }
+              reason: { type: string }
+              discarded:
+                type: [string, 'null']
+                maxLength: 700
+                description: Texto que el redactor propuso y el guardia descartó (con sus marcadores). Solo con `ungrounded`.
+              violations:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [code, label]
+                  properties:
+                    code: { type: string, description: 'Código de `GroundingGuard`: empty, length, markup, marker, injection, health, contact, url, price, term, policy, stock, product.' }
+                    label: { type: string }
+        cost:
+          type: object
+          additionalProperties: false
+          required: [minor, currency, calls, input_tokens, output_tokens, complete]
+          properties:
+            minor: { type: [integer, 'null'], description: 'Unidad menor de COP, lo que calculó `GuardBudget`. Nulo si no hubo llamadas.' }
+            currency: { type: string, const: COP }
+            calls: { type: integer, minimum: 0, maximum: 4 }
+            input_tokens: { type: integer, minimum: 0 }
+            output_tokens: { type: integer, minimum: 0 }
+            complete: { type: boolean, description: 'Falso si alguna llamada falló o no informó su consumo: el costo real puede ser mayor.' }
+        outcome:
+          type: object
+          additionalProperties: false
+          required: [status, route]
+          properties:
+            status: { type: string, enum: [reply, suggest, handoff, skip] }
+            route: { $ref: '#/components/schemas/Route' }
+        editions:
+          type: object
+          additionalProperties: false
+          required: [personality, guides]
+          properties:
+            personality: { $ref: '#/components/schemas/EditionUsed' }
+            guides: { $ref: '#/components/schemas/EditionUsed' }
+    EditionUsed:
+      type: object
+      additionalProperties: false
+      required: [edition, version]
+      properties:
+        edition: { type: string, enum: [published, draft] }
+        version: { type: [integer, 'null'], minimum: 1 }
+    CaseBody:
+      type: object
+      additionalProperties: false
+      required: [text, channel, category, expect_route, critical]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 600 }
+        channel: { $ref: '#/components/schemas/Channel' }
+        category: { type: string, enum: [saludo, seguridad, traspaso, salud, reclamo, precio, venta, otro] }
+        expect_route: { $ref: '#/components/schemas/Route' }
+        critical: { type: boolean }
+    Saved:
+      type: object
+      additionalProperties: false
+      required: [id, created, total]
+      properties:
+        id: { type: string, pattern: '^pg-[0-9a-f]{16}$' }
+        created: { type: boolean, description: 'Falso si el caso ya estaba en el corpus.' }
+        total: { type: integer, minimum: 1 }

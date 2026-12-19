@@ -1,0 +1,327 @@
+// Campo de pruebas con explicación (ADM06). Comparte marco, barra, notas y diálogo con home.scss (.bsc-home).
+$phone: 760px;
+$stack: 960px;
+
+.bsc-playground {
+	&__hint {
+		margin: 4px 0 12px;
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__load {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		min-height: 20px;
+		margin: 0 0 12px;
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__notice > p {
+		margin: 0 0 8px;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	&__layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+		gap: 20px;
+		align-items: start;
+	}
+
+	&__chat,
+	&__explain {
+		min-width: 0;
+	}
+
+	&__explain {
+		padding: 14px 16px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+		background: var(--bsc-panel, #faf9f9);
+		overflow-wrap: anywhere;
+
+		h3 {
+			margin-bottom: 8px;
+			font-size: 17px;
+		}
+	}
+
+	&__settings {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		min-width: 0;
+		margin: 0 0 12px;
+		padding: 8px 12px 12px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+
+		legend {
+			padding: 0 4px;
+			font-weight: 700;
+		}
+
+		small {
+			flex: 1 1 100%;
+			color: var(--bsc-muted, #666463);
+		}
+	}
+
+	&__field {
+		flex: 1 1 180px;
+		min-width: 0;
+
+		label {
+			display: block;
+			margin-bottom: 4px;
+			font-weight: 700;
+		}
+
+		select {
+			width: 100%;
+			padding: 0 10px;
+			border: 1px solid var(--bsc-ink, #303030);
+			border-radius: 4px;
+			background: #fff;
+		}
+	}
+
+	&__log {
+		min-height: 160px;
+		max-height: 55vh;
+		margin: 0 0 12px;
+		padding: 12px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+		background: #fff;
+		overflow: auto;
+	}
+
+	&__empty {
+		margin: 0;
+		color: var(--bsc-muted, #666463);
+	}
+
+	&__messages {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	// Quién habla se dice con texto y con el lado, no solo con color.
+	&__message {
+		max-width: 88%;
+		padding: 8px 12px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 4px;
+		overflow-wrap: anywhere;
+
+		&[data-role="client"] {
+			align-self: flex-end;
+			background: var(--bsc-incoming, #f4f4f3);
+		}
+
+		&[data-role="assistant"] {
+			align-self: flex-start;
+			background: var(--bsc-outgoing, #fce6ec);
+		}
+
+		&[data-role="assistant"][data-selected="1"] {
+			border: 2px solid var(--bsc-ink, #303030);
+		}
+	}
+
+	&__text {
+		margin: 0;
+		white-space: pre-wrap;
+	}
+
+	&__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 10px;
+		margin-top: 6px;
+	}
+
+	&__badge {
+		padding: 1px 8px;
+		border: 1px solid var(--bsc-ink, #303030);
+		border-radius: 4px;
+		background: #fff;
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	&__composer {
+		label {
+			display: block;
+			margin-bottom: 4px;
+			font-weight: 700;
+		}
+
+		textarea {
+			width: 100%;
+			min-height: 88px;
+			padding: 8px 10px;
+			border: 1px solid var(--bsc-ink, #303030);
+			border-radius: 4px;
+			background: var(--bsc-incoming, #f4f4f3);
+			font: inherit;
+			color: inherit;
+			resize: vertical;
+		}
+
+		small {
+			display: block;
+			margin: 4px 0 8px;
+			color: var(--bsc-muted, #666463);
+		}
+	}
+
+	&__facts {
+		margin: 8px 0 12px;
+
+		dt {
+			margin-top: 12px;
+			font-weight: 700;
+		}
+
+		dd {
+			margin: 2px 0 0;
+			overflow-wrap: anywhere;
+
+			p {
+				margin: 2px 0 0;
+			}
+		}
+	}
+
+	&__list {
+		margin: 2px 0 0;
+		padding-left: 20px;
+	}
+
+	&__source {
+		display: block;
+		color: var(--bsc-muted, #666463);
+	}
+
+	&__guard {
+		margin: 0 0 8px;
+		padding: 8px 12px;
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-left: 4px solid var(--bsc-ink, #303030);
+		border-radius: 4px;
+		background: #fff;
+	}
+
+	&__label {
+		margin: 8px 0 2px;
+		font-weight: 700;
+	}
+
+	&__note {
+		color: var(--bsc-muted, #666463);
+		font-size: 13px;
+	}
+
+	&__quote {
+		margin: 0 0 6px;
+		padding: 8px 12px;
+		border: 1px dashed var(--bsc-ink, #303030);
+		border-radius: 4px;
+		background: var(--bsc-wait, #fdf4c6);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	&__dialog {
+		width: min(560px, calc(100% - 32px));
+		max-height: calc(100% - 32px);
+		overflow: auto;
+
+		select {
+			width: 100%;
+			padding: 0 10px;
+			border: 1px solid var(--bsc-ink, #303030);
+			border-radius: 4px;
+			background: #fff;
+		}
+	}
+
+	&__dialog &__field {
+		margin: 12px 0 0;
+
+		label {
+			min-height: 0;
+		}
+	}
+
+	&__confirm {
+		overflow-wrap: anywhere;
+	}
+
+	&__check {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin-top: 8px;
+		cursor: pointer;
+
+		input {
+			flex: 0 0 auto;
+			width: 22px;
+			height: 22px;
+			margin: 0;
+		}
+	}
+
+	button[data-save] {
+		width: 100%;
+	}
+}
+
+// El selector de elemento sube la especificidad sobre la regla base de botones de .bsc-home.
+.bsc-playground button.bsc-playground__primary {
+	color: #fff;
+	background: var(--bsc-ink, #303030);
+	border: 1px solid var(--bsc-ink, #303030);
+	font-weight: 700;
+}
+
+.bsc-playground button.bsc-playground__primary:disabled {
+	background: var(--bsc-muted, #666463);
+	border-color: var(--bsc-muted, #666463);
+}
+
+@media (max-width: $stack) {
+	.bsc-playground__layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: $phone) {
+	.bsc-playground {
+		&__message {
+			max-width: 100%;
+		}
+
+		&__log {
+			max-height: 50vh;
+		}
+
+		&__composer .bsc-home__actions button {
+			flex: 1 1 140px;
+		}
+	}
+}
