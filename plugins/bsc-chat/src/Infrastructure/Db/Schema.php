@@ -9,20 +9,262 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\Db;
 
+use BSC\Chat\Infrastructure\DescriptorFiles;
+use InvalidArgumentException;
 use RuntimeException;
+use Throwable;
 use wpdb;
 
-/** Installs tables explicitly. Construction and readiness never install anything. */
+/**
+ * Installs tables explicitly. Construction and readiness never install anything.
+ *
+ * Los archivos 001 a 005 son el catálogo histórico y se cargan por nombre. Cada
+ * ticket nuevo agrega tablas con un archivo numerado `migrations/NNN_nombre.php`
+ * (NNN desde 006, tres dígitos, un archivo por número, nombre `[a-z][a-z0-9_]*`)
+ * sin editar esta clase. El archivo solo hace `return array( ... )`: no declara
+ * funciones ni clases. Devuelve plantillas por nombre lógico de tabla:
+ *
+ *     return array(
+ *         'reports' => 'CREATE TABLE {prefix}bsc_chat_reports (
+ *           id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ *           state VARCHAR(16) NOT NULL,
+ *           created_at DATETIME(6) NOT NULL,
+ *           PRIMARY KEY (id),
+ *           KEY by_state (state,created_at)
+ *         ) ENGINE=InnoDB DEFAULT CHARSET={charset} COLLATE={collate}',
+ *     );
+ *
+ * Formato exacto. Cabecera `CREATE TABLE {prefix}bsc_chat_<nombre> (` y cierre
+ * `) ENGINE=InnoDB DEFAULT CHARSET={charset} COLLATE={collate}`. Una definición por
+ * línea. Columnas únicas de tipo CHAR, VARCHAR o BINARY (con longitud), BIGINT,
+ * SMALLINT o TINYINT (UNSIGNED opcional), DATETIME (precisión opcional), BLOB,
+ * MEDIUMBLOB o MEDIUMTEXT, con NULL o NOT NULL, y opcionalmente AUTO_INCREMENT,
+ * DEFAULT numérico y `CHARACTER SET ascii COLLATE ascii_bin` (solo CHAR y VARCHAR).
+ * Una `PRIMARY KEY (...)` sin nombre y los índices `KEY nombre (...)` o
+ * `UNIQUE KEY nombre (...)` con nombre único, sobre columnas que existan y que no
+ * sean BLOB ni MEDIUMTEXT. No hay claves foráneas ni otra sintaxis.
+ *
+ * Los números 000 a 005 están reservados a los archivos históricos: otro archivo
+ * con esos números se rechaza. Las migraciones deben ser compatibles y
+ * reanudables: se ejecutan con CREATE TABLE IF NOT EXISTS y se verifican.
+ *
+ * Una migración descubierta que se rechaza NO se omite en silencio: ready() queda
+ * en falso y migrate() lanza una excepción con el nombre del archivo, antes de
+ * crear ninguna tabla. Así no quedan migraciones anteriores a medias ni se
+ * instalan las posteriores sin la rechazada; se corrige o se retira el archivo y
+ * se vuelve a ejecutar migrate(). rejected() lista los archivos y su motivo.
+ */
 final class Schema {
 	public const VERSION = 2;
 	private const OPTION = 'bsc_chat_schema_version';
 
+	private const INDEX_LINE  = '/^(PRIMARY KEY|UNIQUE KEY|KEY)(?: ([a-z_]+))? \(([a-z_,]+)\)$/';
+	private const COLUMN_LINE = '/^([a-z_]+) ((?:CHAR|VARCHAR|BINARY|BIGINT|SMALLINT|TINYINT|DATETIME|BLOB|MEDIUMBLOB|MEDIUMTEXT)(?:\([0-9]+\))?(?: UNSIGNED)?)(.*)$/';
+
+	/** Primer número de migración que se descubre por archivo. */
+	private const FIRST_DISCOVERED = 6;
+
+	/**
+	 * Archivos históricos 001 a 005, cargados por nombre.
+	 *
+	 * @var list<string>
+	 */
+	private const HISTORIC = array( '001_tables.php', '002_capabilities.php', '003_analytics.php', '004_preferences.php', '005_restock.php' );
+
+	/** Tablas del catálogo histórico 001, 004 y 005. */
+	private const CORE_TABLES = 15;
+
 	/**
 	 * Use the current site connection.
 	 *
-	 * @param wpdb $db Database connection for this site.
+	 * @param wpdb        $db Database connection for this site.
+	 * @param string|null $root Raíz del módulo con migraciones por descubrir. Por defecto, el módulo real.
 	 */
-	public function __construct( private readonly wpdb $db ) {}
+	public function __construct( private readonly wpdb $db, private readonly ?string $root = null ) {}
+
+	/**
+	 * Archivos de migración rechazados y su motivo.
+	 *
+	 * @return array<string,string> Motivo por nombre de archivo.
+	 */
+	public function rejected(): array {
+		return self::discover_migrations( $this->root ?? dirname( __DIR__, 3 ), $this->core() )['rejected'];
+	}
+
+	/**
+	 * Plantillas del catálogo histórico, sin resolver.
+	 *
+	 * @return array<string,string>
+	 * @throws RuntimeException Si el catálogo no está completo.
+	 */
+	private function core(): array {
+		$templates  = require dirname( __DIR__, 3 ) . '/migrations/001_tables.php';
+		$templates += require dirname( __DIR__, 3 ) . '/migrations/004_preferences.php';
+		$templates += require dirname( __DIR__, 3 ) . '/migrations/005_restock.php';
+		if ( self::CORE_TABLES !== count( $templates ) ) {
+			throw new RuntimeException( 'Incomplete chat schema.' );
+		}
+		return $templates;
+	}
+
+	/**
+	 * Descubre las migraciones numeradas desde 006.
+	 *
+	 * Los números 000 a 005 están reservados a los cinco archivos históricos. Un
+	 * archivo con otro nombre, un número reservado o inválido, o que no pasa la
+	 * validación, se rechaza con su nombre.
+	 *
+	 * @param string               $root Raíz del módulo.
+	 * @param array<string,string> $known Plantillas ya definidas, por nombre lógico.
+	 * @return array{templates:array<string,string>,rejected:array<string,string>}
+	 */
+	public static function discover_migrations( string $root, array $known ): array {
+		require_once dirname( __DIR__ ) . '/DescriptorFiles.php';
+		$templates = array();
+		$rejected  = array();
+		$numbers   = array();
+		foreach ( DescriptorFiles::names( $root, 'migrations' ) as $name ) {
+			if ( in_array( $name, self::HISTORIC, true ) ) {
+				continue;
+			}
+			try {
+				$found                       = self::load_migration( $root, $name, $numbers, $known + $templates );
+				$numbers[ $found['number'] ] = true;
+				$templates                  += $found['templates'];
+			} catch ( Throwable $error ) {
+				$rejected[ $name ] = $error instanceof RuntimeException || $error instanceof InvalidArgumentException ? $error->getMessage() : 'no se pudo cargar la migración';
+			}
+		}
+		return array(
+			'templates' => $templates,
+			'rejected'  => $rejected,
+		);
+	}
+
+	/**
+	 * Lee y valida un archivo de migración completo.
+	 *
+	 * @param string               $root Raíz del módulo.
+	 * @param string               $name Nombre del archivo.
+	 * @param array<string,bool>   $numbers Números ya usados.
+	 * @param array<string,string> $known Plantillas ya definidas.
+	 * @return array{number:string,templates:array<string,string>}
+	 * @throws RuntimeException Si el archivo no cumple el formato.
+	 */
+	private static function load_migration( string $root, string $name, array $numbers, array $known ): array {
+		if ( ! preg_match( '/^(\d{3})_[a-z][a-z0-9_]*\.php$/D', $name, $match ) ) {
+			throw new RuntimeException( 'nombre de archivo no permitido' );
+		}
+		if ( (int) $match[1] < self::FIRST_DISCOVERED ) {
+			throw new RuntimeException( 'número de migración reservado a los archivos históricos' );
+		}
+		if ( isset( $numbers[ $match[1] ] ) ) {
+			throw new RuntimeException( 'número de migración repetido' );
+		}
+		$found = DescriptorFiles::load( $root, 'migrations', $name );
+		if ( ! is_array( $found ) || array() === $found ) {
+			throw new RuntimeException( 'el archivo debe devolver un array de plantillas' );
+		}
+		foreach ( $found as $logical => $ddl ) {
+			if ( ! is_string( $logical ) || ! preg_match( '/^[a-z][a-z0-9_]{0,40}$/D', $logical ) || isset( $known[ $logical ] ) ) {
+				throw new RuntimeException( 'nombre de tabla inválido o repetido' );
+			}
+			if ( ! is_string( $ddl ) || ! self::template_valid( $logical, $ddl ) ) {
+				throw new RuntimeException( 'plantilla de tabla fuera de formato' );
+			}
+		}
+		return array(
+			'number'    => $match[1],
+			'templates' => $found,
+		);
+	}
+
+	/**
+	 * Comprueba que verify() podrá comparar la plantilla con la base.
+	 *
+	 * Exige columnas únicas con tipo y longitud que verify() entiende, una sola
+	 * PRIMARY KEY sin nombre, índices con nombre único sobre columnas existentes
+	 * y sin columnas BLOB o de texto largo, y una cola de columna limitada a
+	 * NULL o NOT NULL, AUTO_INCREMENT, DEFAULT numérico y el juego ascii_bin.
+	 *
+	 * @param string $logical Nombre lógico de la tabla.
+	 * @param string $ddl Plantilla.
+	 */
+	private static function template_valid( string $logical, string $ddl ): bool {
+		$head = 'CREATE TABLE {prefix}bsc_chat_' . $logical . ' (';
+		$tail = ') ENGINE=InnoDB DEFAULT CHARSET={charset} COLLATE={collate}';
+		if ( ! str_starts_with( $ddl, $head ) || ! str_ends_with( $ddl, $tail ) || strlen( $ddl ) > 8000
+			|| preg_match( '/[{}]/', str_replace( array( '{prefix}', '{charset}', '{collate}' ), '', $ddl ) ) ) {
+			return false;
+		}
+		$body    = substr( $ddl, strlen( $head ), -strlen( $tail ) );
+		$lines   = array_filter( array_map( static fn( string $line ): string => trim( $line, " \t\r," ), explode( "\n", $body ) ), static fn( string $line ): bool => '' !== $line );
+		$columns = array();
+		$indexes = array();
+		$primary = false;
+		foreach ( $lines as $line ) {
+			if ( preg_match( self::INDEX_LINE, $line, $parts ) ) {
+				$name    = $parts[2] ?? '';
+				$cols    = explode( ',', $parts[3] );
+				$is_pk   = 'PRIMARY KEY' === $parts[1];
+				$invalid = count( $cols ) !== count( array_unique( $cols ) ) || count( $cols ) > 16;
+				if ( $invalid || ( $is_pk ? '' !== $name || $primary : '' === $name || 'primary' === strtolower( $name ) || isset( $indexes[ $name ] ) ) ) {
+					return false;
+				}
+				$primary                                     = $primary || $is_pk;
+				$indexes[ '' === $name ? 'PRIMARY' : $name ] = $cols;
+			} elseif ( preg_match( self::COLUMN_LINE, $line, $parts ) ) {
+				$type = self::column_type( $parts[2], $parts[3] );
+				if ( null === $type || isset( $columns[ $parts[1] ] ) ) {
+					return false;
+				}
+				$columns[ $parts[1] ] = $type;
+			} else {
+				return false;
+			}
+		}
+		if ( ! $primary || array() === $columns ) {
+			return false;
+		}
+		foreach ( $indexes as $cols ) {
+			foreach ( $cols as $col ) {
+				if ( ! isset( $columns[ $col ] ) || in_array( $columns[ $col ], array( 'BLOB', 'MEDIUMBLOB', 'MEDIUMTEXT' ), true ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Tipo base de una columna si su definición es comprobable por verify().
+	 *
+	 * @param string $type Tipo con longitud y UNSIGNED.
+	 * @param string $rest Resto de la definición.
+	 * @return string|null Tipo base en mayúsculas o null si no es válida.
+	 */
+	private static function column_type( string $type, string $rest ): ?string {
+		if ( ! preg_match( '/^([A-Z]+)(?:\(([0-9]+)\))?( UNSIGNED)?$/', $type, $parts ) ) {
+			return null;
+		}
+		$base   = $parts[1];
+		$length = isset( $parts[2] ) && '' !== $parts[2] ? (int) $parts[2] : null;
+		$char   = in_array( $base, array( 'CHAR', 'VARCHAR' ), true );
+		if ( in_array( $base, array( 'CHAR', 'VARCHAR', 'BINARY' ), true ) ? null === $length || $length < 1 || $length > ( 'VARCHAR' === $base ? 1024 : 255 )
+			: ( 'DATETIME' === $base ? null !== $length && $length > 6 : null !== $length ) ) {
+			return null;
+		}
+		if ( ! empty( $parts[3] ) && ! in_array( $base, array( 'BIGINT', 'SMALLINT', 'TINYINT' ), true ) ) {
+			return null;
+		}
+		$nullable = substr_count( $rest, ' NOT NULL' ) + preg_match_all( '/(?<!NOT) NULL/', $rest );
+		$clean    = preg_replace( '/ CHARACTER SET ascii COLLATE ascii_bin| NOT NULL| NULL| AUTO_INCREMENT| DEFAULT [0-9]+/', '', $rest );
+		if ( 1 !== $nullable || '' !== $clean || substr_count( $rest, 'CHARACTER SET' ) > ( $char ? 1 : 0 )
+			|| substr_count( $rest, 'AUTO_INCREMENT' ) > ( in_array( $base, array( 'BIGINT', 'SMALLINT', 'TINYINT' ), true ) ? 1 : 0 ) || substr_count( $rest, 'DEFAULT' ) > 1 ) {
+			return null;
+		}
+		return $base;
+	}
 
 	/** Check both the recorded version and the actual table definitions. */
 	public function ready(): bool {
@@ -163,11 +405,18 @@ final class Schema {
 	 * Prepare the complete, trusted versioned catalog.
 	 *
 	 * @return array<string,string>
-	 * @throws RuntimeException When a template or collation is unavailable.
+	 * @throws RuntimeException When a template or collation is unavailable, or a discovered migration was rejected.
 	 */
 	private function definitions(): array {
-		$charset = $this->db->charset;
-		$collate = $this->db->collate;
+		$templates = $this->core();
+		$found     = self::discover_migrations( $this->root ?? dirname( __DIR__, 3 ), $templates );
+		if ( array() !== $found['rejected'] ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Nombres de archivo del propio módulo; el mensaje no se imprime en HTML.
+			throw new RuntimeException( 'Chat migration rejected: ' . implode( ', ', array_keys( $found['rejected'] ) ) );
+		}
+		$templates += $found['templates'];
+		$charset    = $this->db->charset;
+		$collate    = $this->db->collate;
 		if ( '' === $collate ) {
 			// Resolve the server default for this WordPress charset.
 			$rows    = $this->db->get_results( $this->db->prepare( 'SHOW COLLATION WHERE Charset = %s AND `Default` = %s', $charset, 'Yes' ), ARRAY_A );
@@ -175,12 +424,6 @@ final class Schema {
 			if ( ! is_string( $collate ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $collate ) ) {
 				throw new RuntimeException( 'Chat database collation unavailable.' );
 			}
-		}
-		$templates  = require dirname( __DIR__, 3 ) . '/migrations/001_tables.php';
-		$templates += require dirname( __DIR__, 3 ) . '/migrations/004_preferences.php';
-		$templates += require dirname( __DIR__, 3 ) . '/migrations/005_restock.php';
-		if ( 15 !== count( $templates ) ) {
-			throw new RuntimeException( 'Incomplete chat schema.' );
 		}
 		foreach ( $templates as &$ddl ) {
 			$ddl = strtr(
@@ -232,10 +475,10 @@ final class Schema {
 		$expected_indexes = array();
 		foreach ( explode( "\n", $ddl ) as $line ) {
 			$line = trim( $line, " \t\r," );
-			if ( preg_match( '/^(PRIMARY KEY|UNIQUE KEY|KEY)(?: ([a-z_]+))? \(([a-z_,]+)\)$/', $line, $parts ) ) {
+			if ( preg_match( self::INDEX_LINE, $line, $parts ) ) {
 				$index_name                      = 'PRIMARY KEY' === $parts[1] ? 'PRIMARY' : $parts[2];
 				$expected_indexes[ $index_name ] = array( 'KEY' !== $parts[1], explode( ',', $parts[3] ) );
-			} elseif ( preg_match( '/^([a-z_]+) ((?:CHAR|VARCHAR|BINARY|BIGINT|SMALLINT|TINYINT|DATETIME|BLOB|MEDIUMBLOB|MEDIUMTEXT)(?:\([0-9]+\))?(?: UNSIGNED)?)(.*)$/', $line, $parts ) ) {
+			} elseif ( preg_match( self::COLUMN_LINE, $line, $parts ) ) {
 				$expected_columns[ $parts[1] ] = array(
 					strtolower( $parts[2] ),
 					! str_contains( $parts[3], 'NOT NULL' ),

@@ -77,6 +77,39 @@ final class Menu {
 			$hook                 = add_submenu_page( Capabilities::MENU_PARENT, 'Seguimiento BSC', 'Seguimiento', self::FOLLOWUP, self::FOLLOWUPS, array( self::class, 'followups' ) );
 			self::$followups_hook = is_string( $hook ) ? $hook : '';
 		}
+		// Pantallas declaradas con un descriptor en screens/. Cada una exige su propia capacidad.
+		foreach ( Screens::accepted() as $slug => $screen ) {
+			if ( 'off' !== Module::mode() && current_user_can( $screen['capability'] ) ) {
+				$hook = add_submenu_page(
+					Capabilities::MENU_PARENT,
+					$screen['title'],
+					$screen['label'],
+					$screen['capability'],
+					$slug,
+					static function () use ( $slug ): void {
+						self::screen( $slug );
+					}
+				);
+				Screens::set_hook( $slug, is_string( $hook ) ? $hook : '' );
+			}
+		}
+	}
+
+	/**
+	 * Renderiza una pantalla declarada por descriptor con los datos comunes.
+	 *
+	 * @param string $slug Slug del descriptor aceptado.
+	 */
+	public static function screen( string $slug ): void {
+		$screen = Screens::accepted()[ $slug ] ?? null;
+		if ( null === $screen || 'off' === Module::mode() || ! current_user_can( $screen['capability'] ) ) {
+			return;
+		}
+		$mode     = Module::mode();
+		$rest_url = rest_url( 'bsc-chat/v1/' );
+		$nonce    = wp_create_nonce( 'wp_rest' );
+		$back_url = admin_url( 'index.php' );
+		require Screens::root() . '/' . $screen['view'];
 	}
 
 	/** Renderiza la agenda y omite los controles sin permiso. */

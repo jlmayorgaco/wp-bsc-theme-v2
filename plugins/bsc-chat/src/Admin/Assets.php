@@ -29,7 +29,19 @@ final class Assets {
 		}
 		return ( '' !== Menu::hook() && Menu::hook() === $screen->id && current_user_can( Menu::READ ) )
 			|| ( '' !== Menu::followups_hook() && Menu::followups_hook() === $screen->id && current_user_can( Menu::FOLLOWUP ) )
-			|| ( '' !== Menu::assistant_hook() && Menu::assistant_hook() === $screen->id && current_user_can( Menu::CONFIGURE ) );
+			|| ( '' !== Menu::assistant_hook() && Menu::assistant_hook() === $screen->id && current_user_can( Menu::CONFIGURE ) )
+			|| self::declared( $screen->id ) !== null;
+	}
+
+	/**
+	 * Descriptor de la pantalla declarada que el usuario actual puede ver.
+	 *
+	 * @param string $screen_id Identificador de pantalla de WordPress.
+	 * @return array<string,mixed>|null
+	 */
+	private static function declared( string $screen_id ): ?array {
+		$screen = Screens::for_hook( $screen_id );
+		return null !== $screen && current_user_can( $screen['capability'] ) ? $screen : null;
 	}
 
 	/**
@@ -48,6 +60,11 @@ final class Assets {
 		}
 		$base = get_stylesheet_directory_uri() . '/plugins/bsc-chat/assets/';
 		wp_enqueue_style( 'bsc-chat-tokens', $base . 'css/tokens.css', array(), '1.0.0' );
+		$declared = self::declared( get_current_screen()->id );
+		if ( null !== $declared ) {
+			self::enqueue_declared( $declared );
+			return;
+		}
 		if ( get_current_screen()->id === Menu::followups_hook() ) {
 			wp_enqueue_style( 'bsc-chat-followups', $base . 'css/followups.css', array( 'bsc-chat-tokens' ), '1.0.0' );
 			wp_enqueue_script( 'bsc-chat-api', $base . 'js/api.js', array(), '1.0.0', true );
@@ -71,5 +88,44 @@ final class Assets {
 			$dependencies[] = $handle;
 		}
 		wp_enqueue_script( 'bsc-chat-app', $base . 'js/app.js', $dependencies, '1.1.0', true );
+	}
+
+	/**
+	 * Encola los recursos que declara el descriptor, en el orden indicado.
+	 *
+	 * @param array<string,mixed> $screen Descriptor aceptado.
+	 */
+	private static function enqueue_declared( array $screen ): void {
+		$root = Screens::root() . '/';
+		$uri  = get_stylesheet_directory_uri() . '/plugins/bsc-chat/';
+		foreach ( $screen['assets']['styles'] as $path ) {
+			wp_enqueue_style( self::handle( $screen['slug'], $path ), $uri . $path, array( 'bsc-chat-tokens' ), self::version( $root . $path ) );
+		}
+		$previous = array();
+		foreach ( $screen['assets']['scripts'] as $path ) {
+			$handle = self::handle( $screen['slug'], $path );
+			wp_enqueue_script( $handle, $uri . $path, $previous, self::version( $root . $path ), true );
+			$previous = array( $handle );
+		}
+	}
+
+	/**
+	 * Nombre estable y único del recurso: slug, archivo y huella de la ruta completa.
+	 *
+	 * @param string $slug Slug de la pantalla.
+	 * @param string $path Ruta relativa del recurso.
+	 */
+	private static function handle( string $slug, string $path ): string {
+		return $slug . '-' . pathinfo( $path, PATHINFO_FILENAME ) . '-' . substr( hash( 'sha256', $path ), 0, 8 );
+	}
+
+	/**
+	 * Versión por fecha de modificación para evitar cachés obsoletas.
+	 *
+	 * @param string $file Ruta absoluta.
+	 */
+	private static function version( string $file ): string {
+		$time = filemtime( $file );
+		return false === $time ? '1.0.0' : (string) $time;
 	}
 }

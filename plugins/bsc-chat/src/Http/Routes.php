@@ -12,11 +12,87 @@ namespace BSC\Chat\Http;
 use BSC\Chat\Application\Data\CommandInput;
 use Closure;
 use Throwable;
+use WeakMap;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
-/** Registra únicamente operaciones conocidas y conectadas por el módulo. */
+/**
+ * Registra únicamente operaciones conocidas y conectadas por el módulo.
+ *
+ * Las 35 operaciones del contrato inicial viven en OPERATIONS. Cada ticket nuevo
+ * agrega las suyas con un archivo `routes/<area>.php`, sin editar esta clase.
+ * El archivo solo hace `return array( ... )` (no declara funciones ni clases) y
+ * devuelve una lista de descriptores, uno por operación.
+ *
+ * Ruta privada, con manejador. Pasa por RequestGuard: sesión, nonce, capacidad y
+ * ámbito del objeto, y repetición de comandos con Idempotency-Key.
+ *
+ *     return array(
+ *         array(
+ *             'operation'  => 'Reports_summary',          // Área_acción, única en el módulo.
+ *             'method'     => 'POST',                      // GET, POST, PUT, PATCH o DELETE.
+ *             'path'       => '/reports/{report_id}/run',  // Bajo bsc-chat/v1. Sin '..' ni /webhooks.
+ *             'markers'    => array( 'report_id' => '[0-9]{1,10}' ), // Opcional. Patrón propio por marcador.
+ *             'capability' => 'bsc_chat_monitor',          // Una de Capabilities::ALL.
+ *             'body'       => array(                       // Campos propios, o 'schema' => 'TextInput' (uno inicial).
+ *                 'days'  => array( 'type' => 'int', 'min' => 1, 'max' => 90 ),
+ *                 'kind'  => array( 'type' => 'enum', 'values' => array( 'daily', 'weekly' ), 'required' => false ),
+ *             ),
+ *             'status'     => 202,                         // 200, 201 o 202.
+ *             'handler'    => array(
+ *                 'class'  => 'BSC\Chat\Http\ReportsController', // Existente, implementa RouteHandler.
+ *                 'method' => 'run',                       // ( int $actor, array $params, array $body, array $query ): array
+ *             ),
+ *         ),
+ *     );
+ *
+ * Ruta pública. Sin sesión de WordPress: la autorización la aporta una guardia
+ * propia que implementa PublicGuard (sesión firmada, límite de frecuencia). Nunca
+ * queda abierta por omisión: `access` => `public` exige `guard` y no admite
+ * `capability`. No hay recibos de repetición en rutas públicas; la guardia o el
+ * manejador deben tratar la idempotencia.
+ *
+ *     return array(
+ *         array(
+ *             'operation' => 'Widget_session',
+ *             'method'    => 'GET',
+ *             'path'      => '/widget/session',
+ *             'access'    => 'public',
+ *             'guard'     => 'BSC\Chat\Http\WidgetGuard',    // Existente, implementa PublicGuard.
+ *             'status'    => 200,
+ *             'query'     => array( 'cursor', 'tag' => array( 'type' => 'string', 'max' => 40 ) ),
+ *             'handler'   => array( 'class' => 'BSC\Chat\Http\WidgetController', 'method' => 'session' ),
+ *         ),
+ *     );
+ *
+ * Contrato cerrado. En lugar de editar CommandInput se declaran los campos:
+ * `int` y `string` con `min` y `max` (max obligatorio), `bool`, `enum` con `values`
+ * y `list` con `items` (`int` o `string`), `min` y `max`; `required` (por defecto
+ * verdadero) en el cuerpo. `schema` admite los 13 esquemas iniciales. `query` mezcla
+ * los 8 parámetros iniciales (cursor, limit, channel, state, query, mine, before,
+ * status, como texto) con propios (`int`, `string`, `bool`, `enum`) con tipo y
+ * límites; solo en GET. Los marcadores `{thread_id}`, `{job_id}` y `{version}` siguen
+ * siendo los del contrato; uno propio `{nombre}` usa `[A-Za-z0-9_-]{1,64}` salvo que
+ * `markers` declare una sola clase con repetición acotada, como `[0-9]{1,10}`.
+ *
+ * Manejador. Con `handler`, el módulo no necesita llamar a bind(): se pasa a
+ * `Routes` un resolvedor `callable(string $class): object` (OPS03 lo conecta al
+ * contenedor). Sin resolvedor, o con una clase que no está bajo `BSC\Chat\Http\`,
+ * que no existe o que no implementa RouteHandler (privada) o PublicGuard (guardia),
+ * el archivo se rechaza. Un descriptor sin `handler` se conecta con bind().
+ *
+ * Rechazos. El nombre del archivo es `[a-z][a-z0-9-]*.php`. Una clave desconocida,
+ * capacidad ajena, operación repetida, ruta duplicada o ambigua (mismo método y
+ * misma forma, o un literal que cabe en un marcador como `/settings/7/publish` frente
+ * a `/settings/{version}/publish`), ruta bajo `/webhooks`, enlace simbólico o un solo
+ * descriptor inválido rechazan el archivo completo con su nombre (ver rejected()).
+ * Los demás y las operaciones iniciales siguen funcionando. Los archivos se leen en
+ * orden alfabético: ante un conflicto gana el primero.
+ *
+ * Costo. El descubrimiento ocurre al construir Routes. Constrúyase solo en
+ * `rest_api_init`, nunca en cada petición de página ni en el arranque del tema.
+ */
 final class Routes {
 	private const OPERATIONS = array(
 		'Inbox_list'         => array( 'GET', '/threads', 'bsc_chat_read', '', 200 ),
@@ -56,6 +132,7 @@ final class Routes {
 		'Ops_pause'          => array( 'POST', '/pause', 'bsc_chat_configure', 'Pause', 200 ),
 	);
 
+
 	/**
 	 * Funciones de aplicación registradas por operación.
 	 *
@@ -64,11 +141,137 @@ final class Routes {
 	private array $bindings = array();
 
 	/**
+	 * Operaciones vigentes: las iniciales y las de los descriptores aceptados.
+	 *
+	 * @var array<string,array{0:string,1:string,2:string,3:string,4:int}>
+	 */
+	private array $operations = self::OPERATIONS;
+
+	/**
+	 * Datos de los descriptores aceptados, por operación.
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	private array $extra = array();
+
+	/**
+	 * Archivos de rutas rechazados y su motivo.
+	 *
+	 * @var array<string,string>
+	 */
+	private array $rejected = array();
+
+	/**
+	 * Guardias públicas ya resueltas por operación.
+	 *
+	 * @var array<string,PublicGuard>
+	 */
+	private array $public_guards = array();
+
+	/** @var WeakMap<WP_REST_Request,array<string,Throwable|null>>|null Decisión de la guardia pública por petición. */
+	private ?WeakMap $decisions = null;
+
+	/**
+	 * Resolvedor de manejadores y guardias.
+	 *
+	 * @var Closure|null
+	 */
+	private ?Closure $resolver;
+
+	/**
 	 * Recibe la protección de sesión y de repetición de comandos.
 	 *
-	 * @param RequestGuard $guard Frontera de sesión y comandos.
+	 * @param RequestGuard  $guard Frontera de sesión y comandos.
+	 * @param string|null   $root Raíz del módulo con la carpeta routes/. Por defecto, el módulo real.
+	 * @param callable|null $resolver `callable(string $class): object` para manejadores y guardias.
 	 */
-	public function __construct( private readonly RequestGuard $guard ) {}
+	public function __construct( private readonly RequestGuard $guard, ?string $root = null, ?callable $resolver = null ) {
+		self::support();
+		$this->resolver = null === $resolver ? null : Closure::fromCallable( $resolver );
+		$found          = self::discover( $root ?? dirname( __DIR__, 2 ), null !== $this->resolver );
+		$this->rejected = $found['rejected'];
+		foreach ( $found['accepted'] as $id => $descriptor ) {
+			$this->operations[ $id ] = array( $descriptor['method'], $descriptor['path'], $descriptor['capability'], $descriptor['schema'], $descriptor['status'] );
+			$this->extra[ $id ]      = $descriptor;
+		}
+	}
+
+	/** Carga las clases de apoyo mientras el módulo no tenga un cargador automático. */
+	private static function support(): void {
+		require_once dirname( __DIR__ ) . '/Infrastructure/DescriptorFiles.php';
+		require_once __DIR__ . '/RouteDescriptors.php';
+	}
+
+	/**
+	 * Descubre y valida los descriptores de `routes/` en una raíz de módulo.
+	 *
+	 * @param string $root Raíz del módulo.
+	 * @param bool   $resolvable Si hay resolvedor para manejadores y guardias.
+	 * @return array{accepted:array<string,array<string,mixed>>,rejected:array<string,string>}
+	 */
+	public static function discover( string $root, bool $resolvable = false ): array {
+		self::support();
+		return RouteDescriptors::discover( $root, self::OPERATIONS, $resolvable );
+	}
+
+	/**
+	 * Identificadores de todas las operaciones vigentes.
+	 *
+	 * @return list<string>
+	 */
+	public function operation_ids(): array {
+		return array_keys( $this->operations );
+	}
+
+	/**
+	 * Definición de una operación vigente.
+	 *
+	 * @param string $id ID de operación.
+	 * @return array<string,mixed>|null
+	 */
+	public function operation( string $id ): ?array {
+		if ( ! isset( $this->operations[ $id ] ) ) {
+			return null;
+		}
+		$tuple  = $this->operations[ $id ];
+		$result = array(
+			'method'     => $tuple[0],
+			'path'       => $tuple[1],
+			'capability' => $tuple[2],
+			'schema'     => $tuple[3],
+			'status'     => $tuple[4],
+		);
+		if ( ! isset( $this->extra[ $id ] ) ) {
+			return $result;
+		}
+		$extra            = $this->extra[ $id ];
+		$result['access'] = $extra['access'];
+		foreach ( array(
+			'guard'   => 'guard',
+			'body'    => 'body',
+			'handler' => 'handler',
+		) as $key => $field ) {
+			if ( null !== $extra[ $field ] ) {
+				$result[ $key ] = $extra[ $field ];
+			}
+		}
+		if ( array() !== $extra['markers'] ) {
+			$result['markers'] = $extra['markers'];
+		}
+		if ( array() !== $extra['query'] ) {
+			$result['query'] = $extra['query'];
+		}
+		return $result;
+	}
+
+	/**
+	 * Archivos de rutas rechazados al arrancar o al registrar.
+	 *
+	 * @return array<string,string> Motivo por nombre de archivo.
+	 */
+	public function rejected(): array {
+		return $this->rejected;
+	}
 
 	/**
 	 * Comprueba UUID en formato canónico.
@@ -84,17 +287,18 @@ final class Routes {
 	 *
 	 * El ámbito se obtiene del repositorio, nunca del cuerpo. El serializador
 	 * construye una lista explícita de campos públicos, también en objetos anidados.
-	 * El validador de consulta rechaza parámetros desconocidos.
+	 * El validador de consulta rechaza parámetros desconocidos. Una operación con
+	 * `handler` se conecta sola y no admite bind().
 	 *
 	 * @param string   $operation ID de OpenAPI.
 	 * @param callable $scope Resolutor de ámbito actual del objeto.
 	 * @param callable $handle Caso de uso local.
 	 * @param callable $serialize Proyección pública del resultado.
 	 * @param callable $query Validador de parámetros de consulta.
-	 * @throws Errors Si la operación no existe o ya está conectada.
+	 * @throws Errors Si la operación no existe, ya está conectada o declara manejador.
 	 */
 	public function bind( string $operation, callable $scope, callable $handle, callable $serialize, callable $query ): void {
-		if ( ! isset( self::OPERATIONS[ $operation ] ) || isset( $this->bindings[ $operation ] ) ) {
+		if ( ! isset( $this->operations[ $operation ] ) || isset( $this->bindings[ $operation ] ) || isset( $this->extra[ $operation ]['handler'] ) ) {
 			throw new Errors( 'invalid_request' );
 		}
 		$this->bindings[ $operation ] = array(
@@ -105,18 +309,73 @@ final class Routes {
 		);
 	}
 
+	/**
+	 * Conecta los manejadores y guardias declarados por descriptor.
+	 *
+	 * Una operación cuya clase no se resuelve, o no es del tipo esperado, queda sin
+	 * registrar y su archivo figura en rejected().
+	 *
+	 * @throws Errors Solo dentro de la protección que registra el rechazo.
+	 */
+	private function resolve_declared(): void {
+		foreach ( $this->extra as $id => $descriptor ) {
+			if ( null === $descriptor['handler'] && null === $descriptor['guard'] ) {
+				continue;
+			}
+			$public = 'public' === $descriptor['access'];
+			$bound  = isset( $this->bindings[ $id ] );
+			// Una ruta ya conectada con bind() solo necesita resolver su guardia, y solo si es pública.
+			if ( $bound && ( ! $public || isset( $this->public_guards[ $id ] ) ) ) {
+				continue;
+			}
+			try {
+				if ( null === $this->resolver ) {
+					throw new Errors( 'unavailable' );
+				}
+				if ( $public ) {
+					$guard = ( $this->resolver )( $descriptor['guard'] );
+					if ( ! $guard instanceof PublicGuard ) {
+						throw new Errors( 'unavailable' );
+					}
+					$this->public_guards[ $id ] = $guard;
+				}
+				if ( ! $bound && null !== $descriptor['handler'] ) {
+					$class  = $descriptor['handler']['class'];
+					$object = ( $this->resolver )( $class );
+					if ( ! $object instanceof $class || ( ! $public && ! $object instanceof RouteHandler ) ) {
+						throw new Errors( 'unavailable' );
+					}
+					$this->bindings[ $id ] = array(
+						'scope'     => $public ? static fn(): array => array() : Closure::fromCallable( array( $object, 'scope' ) ),
+						'handle'    => Closure::fromCallable( array( $object, $descriptor['handler']['method'] ) ),
+						'serialize' => static fn( mixed $raw ): mixed => $raw,
+						'query'     => static fn( array $query ): array => $query,
+					);
+				}
+			} catch ( Throwable $error ) {
+				unset( $this->public_guards[ $id ] );
+				$this->rejected[ $descriptor['file'] ] = 'manejador o guardia no resoluble';
+			}
+		}
+	}
+
 	/** Registra solo los casos conectados. Los webhooks requieren su controlador verificado. */
 	public function register(): void {
+		$this->resolve_declared();
 		foreach ( $this->bindings as $operation => $binding ) {
-			list( $method, $path ) = self::OPERATIONS[ $operation ];
-			$pattern               = str_replace(
-				array( '{thread_id}', '{job_id}', '{version}' ),
-				array( '(?P<thread_id>[0-9a-fA-F-]{36})', '(?P<job_id>[0-9a-fA-F-]{36})', '(?P<version>[1-9][0-9]*)' ),
+			if ( 'public' === ( $this->extra[ $operation ]['access'] ?? 'private' ) && ! isset( $this->public_guards[ $operation ] ) ) {
+				continue;
+			}
+			list( $method, $path ) = $this->operations[ $operation ];
+			$patterns              = RouteDescriptors::BUILTIN_MARKERS + ( $this->extra[ $operation ]['markers'] ?? array() );
+			$pattern               = preg_replace_callback(
+				'/\{([a-z][a-z0-9_]*)\}/',
+				static fn( array $found ): string => '(?P<' . $found[1] . '>' . $patterns[ $found[1] ] . ')',
 				$path
 			);
 			register_rest_route(
 				'bsc-chat/v1',
-				$pattern,
+				(string) $pattern,
 				array(
 					'methods'             => $method,
 					'permission_callback' => function ( WP_REST_Request $request ) use ( $operation ): bool|WP_Error {
@@ -140,6 +399,34 @@ final class Routes {
 	}
 
 	/**
+	 * Ejecuta la guardia pública una sola vez por petición.
+	 *
+	 * El permiso y el callback de WordPress reciben el mismo objeto de petición. La decisión,
+	 * sea permitir o rechazar, se guarda en una tabla débil ligada a ese objeto: no sobrevive
+	 * a la petición ni puede reutilizarse en otra.
+	 *
+	 * @param string          $operation ID registrado.
+	 * @param WP_REST_Request $request Petición REST.
+	 * @throws Errors Si la guardia rechaza la petición.
+	 * @throws Throwable Lo que lance la guardia, repetido en las llamadas siguientes.
+	 */
+	private function allow_public( string $operation, WP_REST_Request $request ): void {
+		$this->decisions ??= new WeakMap();
+		$stored            = isset( $this->decisions[ $request ] ) ? $this->decisions[ $request ] : array();
+		if ( ! array_key_exists( $operation, $stored ) ) {
+			try {
+				$stored[ $operation ] = true === $this->public_guards[ $operation ]->allow( $request ) ? null : new Errors( 'forbidden' );
+			} catch ( Throwable $error ) {
+				$stored[ $operation ] = $error;
+			}
+			$this->decisions[ $request ] = $stored;
+		}
+		if ( null !== $stored[ $operation ] ) {
+			throw $stored[ $operation ];
+		}
+	}
+
+	/**
 	 * Valida y autoriza cada petición antes de cualquier lectura de recibos.
 	 *
 	 * @param string          $operation ID registrado.
@@ -148,14 +435,27 @@ final class Routes {
 	 * @throws Errors Si la petición o autorización no son válidas.
 	 */
 	private function prepare( string $operation, WP_REST_Request $request ): array {
-		list( $method, $path, $capability, $schema ) = self::OPERATIONS[ $operation ];
+		list( $method, , $capability, $schema ) = $this->operations[ $operation ];
+		$declared                               = $this->extra[ $operation ] ?? null;
+		$public                                 = null !== $declared && 'public' === $declared['access'];
 		if ( $method !== $request->get_method() ) {
 			throw new Errors( 'invalid_request' );
 		}
-		$actor  = $this->guard->actor( (string) $request->get_header( 'X-WP-Nonce' ) );
+		if ( $public ) {
+			// La guardia propia de la ruta decide antes de leer cuerpo o consulta.
+			$actor = 0;
+			$this->allow_public( $operation, $request );
+		} else {
+			$actor = $this->guard->actor( (string) $request->get_header( 'X-WP-Nonce' ) );
+		}
 		$params = $request->get_url_params();
 		foreach ( array( 'thread_id', 'job_id' ) as $field ) {
 			if ( isset( $params[ $field ] ) && ( ! is_string( $params[ $field ] ) || ! self::uuid( $params[ $field ] ) ) ) {
+				throw new Errors( 'invalid_request' );
+			}
+		}
+		foreach ( $declared['markers'] ?? array() as $name => $marker ) {
+			if ( ! isset( $params[ $name ] ) || ! is_string( $params[ $name ] ) || ! preg_match( '/^(?:' . $marker . ')$/D', $params[ $name ] ) ) {
 				throw new Errors( 'invalid_request' );
 			}
 		}
@@ -171,7 +471,10 @@ final class Routes {
 			}
 			$object  = json_decode( $raw );
 			$decoded = json_decode( $raw, true );
-			if ( ! is_object( $object ) || ! is_array( $decoded ) || array_is_list( $decoded ) || ! self::valid_body( $schema, $decoded ) ) {
+			$valid   = is_array( $decoded ) && ( null !== ( $declared['body'] ?? null )
+				? RouteDescriptors::valid_body( $declared['body'], $decoded )
+				: self::valid_body( $schema, $decoded ) );
+			if ( ! is_object( $object ) || ! is_array( $decoded ) || array_is_list( $decoded ) || ! $valid ) {
 				throw new Errors( 'invalid_request' );
 			}
 			foreach ( array( 'lines', 'topics', 'channels' ) as $field ) {
@@ -185,14 +488,17 @@ final class Routes {
 		if ( isset( $input_query['rest_route'] ) && $request->get_route() === $input_query['rest_route'] ) {
 			unset( $input_query['rest_route'] );
 		}
-		if ( ! self::valid_query( $operation, $input_query ) ) {
+		if ( ! self::valid_query( $operation, $input_query, $declared['legacy_query'] ?? null, $declared['custom_query'] ?? array() ) ) {
 			throw new Errors( 'invalid_request' );
 		}
 		$query = ( $this->bindings[ $operation ]['query'] )( $input_query );
 		if ( ! is_array( $query ) || ( 'GET' !== $method && array() !== $query ) ) {
 			throw new Errors( 'invalid_request' );
 		}
-		$authorize = function () use ( $operation, $request, $actor, $capability, $params, $body ): void {
+		$authorize = function () use ( $operation, $request, $actor, $capability, $params, $body, $public ): void {
+			if ( $public ) {
+				return;
+			}
 			if ( $actor !== $this->guard->actor( (string) $request->get_header( 'X-WP-Nonce' ) ) ) {
 				throw new Errors( 'unauthenticated' );
 			}
@@ -223,9 +529,10 @@ final class Routes {
 	 * @throws Errors Si falla la validación.
 	 */
 	private function dispatch( string $operation, WP_REST_Request $request ): WP_REST_Response {
-		list( $method, , , , $status ) = self::OPERATIONS[ $operation ];
+		list( $method, , , , $status ) = $this->operations[ $operation ];
 		$prepared                      = $this->prepare( $operation, $request );
 		$binding                       = $this->bindings[ $operation ];
+		$public                        = 'public' === ( $this->extra[ $operation ]['access'] ?? 'private' );
 		$command                       = function () use ( $binding, $prepared, $status ): array {
 			$raw  = ( $binding['handle'] )( $prepared['actor'], $prepared['params'], $prepared['body'], $prepared['query'] );
 			$data = ( $binding['serialize'] )( $raw );
@@ -241,7 +548,8 @@ final class Routes {
 			throw new Errors( 'invalid_request' );
 		}
 		// La simulación es una consulta determinista. No escribe recibos en la tabla de eventos.
-		if ( 'GET' === $method || 'Assistant_simulate' === $operation ) {
+		// Las rutas públicas no tienen persona autenticada y no usan recibos.
+		if ( 'GET' === $method || 'Assistant_simulate' === $operation || $public ) {
 			$result = $command();
 		} else {
 			$result = $this->guard->command(
@@ -263,11 +571,13 @@ final class Routes {
 	/**
 	 * Rechaza parámetros desconocidos y valores fuera del contrato.
 	 *
-	 * @param string              $operation ID de operación.
-	 * @param array<string,mixed> $query Parámetros recibidos.
+	 * @param string                            $operation ID de operación.
+	 * @param array<string,mixed>               $query Parámetros recibidos.
+	 * @param list<string>|null                 $declared Parámetros iniciales declarados por descriptor. Null usa los de la operación inicial.
+	 * @param array<string,array<string,mixed>> $custom Parámetros propios con tipo y límites.
 	 */
-	public static function valid_query( string $operation, array $query ): bool {
-		$fields = match ( $operation ) {
+	public static function valid_query( string $operation, array $query, ?array $declared = null, array $custom = array() ): bool {
+		$fields = null !== $declared ? $declared : match ( $operation ) {
 			'Inbox_list' => array( 'cursor', 'limit', 'channel', 'state', 'query', 'mine' ),
 			'Inbox_changes', 'Sales_orders', 'Assistant_get' => array( 'cursor', 'limit' ),
 			'Inbox_history', 'Notes_list' => array( 'before', 'limit' ),
@@ -275,10 +585,16 @@ final class Routes {
 			'Followups_list' => array( 'cursor', 'limit', 'channel', 'status' ),
 			default => array(),
 		};
-		if ( array_diff( array_keys( $query ), $fields ) ) {
+		if ( array_diff( array_keys( $query ), $fields, array_keys( $custom ) ) ) {
 			return false;
 		}
 		foreach ( $query as $field => $value ) {
+			if ( isset( $custom[ $field ] ) ) {
+				if ( ! RouteDescriptors::valid_value( $custom[ $field ], $value, true ) ) {
+					return false;
+				}
+				continue;
+			}
 			switch ( $field ) {
 				case 'limit':
 				case 'before':
