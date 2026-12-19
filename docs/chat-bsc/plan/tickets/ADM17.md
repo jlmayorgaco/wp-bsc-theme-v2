@@ -1,0 +1,44 @@
+# ADM17 · Resultados de campaña
+
+P3 · Seguimiento · ola 15 · revisión estándar · trabajo local · hito H6
+
+## Resultado y alcance
+
+Por campaña: enviados, entregados, leídos, respuestas, ventas e ingresos frente al grupo de control, bajas, costo y retorno. Acciones de pausar y detener.
+
+Una métrica ausente no se dibuja como cero. Una muestra pequeña se indica como no concluyente.
+
+## Entradas
+
+- [ADM07](ADM07.md) Campañas: lista y ciclo de vida
+- [MKT10](MKT10.md) Convivencia, topes y grupo de control
+- [Roadmap](../ROADMAP.md), hito H6. [Panel de Chat BSC](../PANEL.md) y [contrato visual](../INTERFAZ.md).
+- [Reglas de ejecución](../AGENTES.md) y [calidad](../CALIDAD.md).
+
+## Archivos propios
+
+- `plugins/bsc-chat/views/campaign-results.php`
+- `plugins/bsc-chat/assets/js/campaign-results.js`
+- `sass/plugins/bsc-chat/assets/css/campaign-results.scss`
+- `plugins/bsc-chat/assets/css/campaign-results.css`
+- `plugins/bsc-chat/assets/css/campaign-results.css.map`
+- `plugins/bsc-chat/screens/campaign-results.php`
+- `tests/e2e/smoke/bsc-chat-adm17.spec.js`
+
+El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
+
+## Integración
+
+La pantalla se registra con su descriptor de F09 y aparece en la navegación de PANEL. No editar `Menu.php` ni `Assets.php`. Editar Sass y regenerar CSS y mapa solo de los archivos propios.
+
+## Criterios de aceptación
+
+- [ ] Una campaña con ventas en ambos grupos muestra la diferencia frente al control.
+- [ ] Con pocas personas el resultado se marca como no concluyente.
+- [ ] Cubrir carga, vacío, error recuperable, éxito y permiso retirado. Teclado y foco correctos. Adjuntar captura de escritorio y móvil sin datos reales.
+
+## Verificación y entrega
+
+`npx --no-install playwright test tests/e2e/smoke/bsc-chat-adm17.spec.js --workers=1` con datos locales de ensayo.
+
+Entregar al revisor el diff limitado, comandos y resultados, riesgo, reversión y cualquier prueba sin ejecutar. Un segundo responsable contrasta el comportamiento con los criterios.

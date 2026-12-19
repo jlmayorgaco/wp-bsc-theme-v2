@@ -50,7 +50,7 @@ interface Checkout {
 	/**
 	 * Devuelve el recibo público sin credenciales.
 	 *
-	 * @param Conversation $thread Updated thread.
+	 * @param Conversation $thread Hilo actualizado.
 	 * @return array<string,mixed>
 	 */
 	public function receipt( Conversation $thread ): array;

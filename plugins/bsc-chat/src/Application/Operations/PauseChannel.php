@@ -15,7 +15,7 @@ use BSC\Chat\Ports\OperationsStore;
 /** Reanuda únicamente después de conciliar el ámbito. */
 final readonly class PauseChannel {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Exige una conciliación antes de habilitar salidas.
 	 *
 	 * @param OperationsStore $store Estado persistente.
 	 * @param Reconcile       $reconcile Conciliación de incidencias.
@@ -32,7 +32,7 @@ final readonly class PauseChannel {
 	 * @param int    $version Versión esperada.
 	 * @param bool   $paused Pausa solicitada.
 	 * @return array{id:string,state:string}
-	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function handle( int $account, int $team, string $channel, int $actor, int $version, bool $paused ): array {
 		HealthQueries::validate( $account, $team, $channel );

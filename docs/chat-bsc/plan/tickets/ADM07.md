@@ -1,0 +1,44 @@
+# ADM07 · Campañas: lista y ciclo de vida
+
+P3 · Seguimiento · ola 14 · revisión estándar · trabajo local · hito H6
+
+## Resultado y alcance
+
+Lista de campañas con estado (borrador, en aprobación, programada, activa, pausada, terminada), canal, audiencia estimada y próxima salida. Acciones de duplicar, pausar, reanudar y archivar.
+
+Pausar detiene los envíos pendientes de inmediato. Una campaña activa no se edita, se duplica.
+
+## Entradas
+
+- [MKT01](MKT01.md) Segmentos y campaña programable
+- [ADM01](ADM01.md) Centro de control y navegación del módulo
+- [Roadmap](../ROADMAP.md), hito H6. [Panel de Chat BSC](../PANEL.md) y [contrato visual](../INTERFAZ.md).
+- [Reglas de ejecución](../AGENTES.md) y [calidad](../CALIDAD.md).
+
+## Archivos propios
+
+- `plugins/bsc-chat/views/campaigns.php`
+- `plugins/bsc-chat/assets/js/campaigns.js`
+- `sass/plugins/bsc-chat/assets/css/campaigns.scss`
+- `plugins/bsc-chat/assets/css/campaigns.css`
+- `plugins/bsc-chat/assets/css/campaigns.css.map`
+- `plugins/bsc-chat/screens/campaigns.php`
+- `tests/e2e/smoke/bsc-chat-adm07.spec.js`
+
+El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
+
+## Integración
+
+La pantalla se registra con su descriptor de F09 y aparece en la navegación de PANEL. No editar `Menu.php` ni `Assets.php`. Editar Sass y regenerar CSS y mapa solo de los archivos propios.
+
+## Criterios de aceptación
+
+- [ ] Pausar una campaña programada evita su salida y el estado persiste tras recargar.
+- [ ] Sin permiso de seguimiento la pantalla no se ofrece. Lista vacía con explicación y acceso al constructor.
+- [ ] Cubrir carga, vacío, error recuperable, éxito y permiso retirado. Teclado y foco correctos. Adjuntar captura de escritorio y móvil sin datos reales.
+
+## Verificación y entrega
+
+`npx --no-install playwright test tests/e2e/smoke/bsc-chat-adm07.spec.js --workers=1` con datos locales de ensayo.
+
+Entregar al revisor el diff limitado, comandos y resultados, riesgo, reversión y cualquier prueba sin ejecutar. Un segundo responsable contrasta el comportamiento con los criterios. Desbloquea [ADM15](ADM15.md), [ADM16](ADM16.md), [ADM17](ADM17.md).

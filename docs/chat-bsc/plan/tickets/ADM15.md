@@ -1,0 +1,44 @@
+# ADM15 · Calendario de campañas
+
+P3 · Seguimiento · ola 15 · revisión estándar · trabajo local · hito H6
+
+## Resultado y alcance
+
+Vista de mes con fechas comerciales, campañas programadas y automatizaciones activas. Cada fecha comercial avisa con la anticipación configurada y abre el constructor con su receta.
+
+Las fechas vienen del calendario de MKT06 y se pueden agregar propias. En móvil la vista es una lista por fecha.
+
+## Entradas
+
+- [ADM07](ADM07.md) Campañas: lista y ciclo de vida
+- [MKT06](MKT06.md) Calendario comercial y campañas de temporada
+- [Roadmap](../ROADMAP.md), hito H6. [Panel de Chat BSC](../PANEL.md) y [contrato visual](../INTERFAZ.md).
+- [Reglas de ejecución](../AGENTES.md) y [calidad](../CALIDAD.md).
+
+## Archivos propios
+
+- `plugins/bsc-chat/views/calendar.php`
+- `plugins/bsc-chat/assets/js/calendar.js`
+- `sass/plugins/bsc-chat/assets/css/calendar.scss`
+- `plugins/bsc-chat/assets/css/calendar.css`
+- `plugins/bsc-chat/assets/css/calendar.css.map`
+- `plugins/bsc-chat/screens/calendar.php`
+- `tests/e2e/smoke/bsc-chat-adm15.spec.js`
+
+El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
+
+## Integración
+
+La pantalla se registra con su descriptor de F09 y aparece en la navegación de PANEL. No editar `Menu.php` ni `Assets.php`. Editar Sass y regenerar CSS y mapa solo de los archivos propios.
+
+## Criterios de aceptación
+
+- [ ] Una fecha próxima sin campaña muestra el aviso y lleva al constructor con la receta de temporada.
+- [ ] Dos campañas el mismo día para la misma audiencia muestran advertencia de solapamiento.
+- [ ] Cubrir carga, vacío, error recuperable, éxito y permiso retirado. Teclado y foco correctos. Adjuntar captura de escritorio y móvil sin datos reales.
+
+## Verificación y entrega
+
+`npx --no-install playwright test tests/e2e/smoke/bsc-chat-adm15.spec.js --workers=1` con datos locales de ensayo.
+
+Entregar al revisor el diff limitado, comandos y resultados, riesgo, reversión y cualquier prueba sin ejecutar. Un segundo responsable contrasta el comportamiento con los criterios.

@@ -16,7 +16,7 @@ use DateTimeImmutable;
 /** Instantánea leída bajo bloqueo de la conversación y el carrito. */
 final readonly class LinkContext {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Relaciona el destinatario con la cotización y su vencimiento.
 	 *
 	 * @param Conversation      $thread Conversación actual.
 	 * @param Identity          $identity Destinatario actual.
@@ -31,9 +31,9 @@ final readonly class LinkContext {
 	) {}
 
 	/**
-	 * Bind the link to the recipient, owner and revision without storing their values.
+	 * Calcula la huella del destinatario, la persona responsable y la versión.
 	 *
-	 * @param int|null $thread_version Revision after appending the share message.
+	 * @param int|null $thread_version Versión tras encolar el mensaje.
 	 */
 	public function binding( ?int $thread_version = null ): string {
 		$parts = array(

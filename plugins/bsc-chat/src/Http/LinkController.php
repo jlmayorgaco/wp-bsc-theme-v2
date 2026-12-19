@@ -18,7 +18,7 @@ use InvalidArgumentException;
 /** Conecta las operaciones con el ámbito resuelto por el servidor. */
 final readonly class LinkController {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Separa el host público de la dirección privada de canje.
 	 *
 	 * @param PrepareLink $prepare Preparación privada.
 	 * @param ShareLink   $share Confirmación de salida.

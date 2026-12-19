@@ -16,7 +16,7 @@ use Closure;
 /** Evalúa reglas aprobadas sobre hechos del titular verificado. */
 final readonly class SegmentEligibility {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Evalúa únicamente las reglas vigentes para el perfil autorizado.
 	 *
 	 * @param Closure $authorize Verifica titular, equipo y finalidad.
 	 * @param Closure $facts Lee hechos verificados y reglas vigentes del servidor.

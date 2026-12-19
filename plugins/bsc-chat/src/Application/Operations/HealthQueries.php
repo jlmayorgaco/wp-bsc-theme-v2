@@ -15,7 +15,7 @@ use BSC\Chat\Ports\OperationsStore;
 /** Proyecta únicamente los campos públicos del contrato REST. */
 final readonly class HealthQueries {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Consulta el estado persistido sin enviar solicitudes al proveedor.
 	 *
 	 * @param OperationsStore $store Estado persistente.
 	 */
@@ -27,7 +27,7 @@ final readonly class HealthQueries {
 	 * @param int    $account Cuenta autorizada.
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
-	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public static function validate( int $account, int $team, string $channel ): void {
 		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
@@ -43,7 +43,7 @@ final readonly class HealthQueries {
 	 * @param string $channel Canal vinculado.
 	 * @param string $mode Modo de atención.
 	 * @return array{queue_lag_seconds:int,failed_jobs:int,outbound_paused:bool,mode:string}
-	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function status( int $account, int $team, string $channel, string $mode ): array {
 		self::validate( $account, $team, $channel );

@@ -21,7 +21,7 @@ use BSC\Chat\Ports\UnitOfWork;
 /** Confirma una única intención de entrega. */
 final readonly class ShareLink {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Coordina el mensaje y la salida en una misma transacción.
 	 *
 	 * @param Checkout          $checkout Persistencia.
 	 * @param UnitOfWork        $work Transacción compartida.

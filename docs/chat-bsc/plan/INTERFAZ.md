@@ -1,6 +1,6 @@
 # Contrato de diseño y comportamiento
 
-Fuente visual en [DESIGN](../DESIGN.md) y [galería](../README.md). Usar la identidad de Bubble Skin Care. El objetivo de la bandeja es localizar una espera, entender el motivo, tomarla y continuar con el historial intacto.
+Pantallas, navegación y permisos del módulo en [PANEL](PANEL.md). Fuente visual en [DESIGN](../DESIGN.md) y [galería](../README.md). Usar la identidad de Bubble Skin Care. El objetivo de la bandeja es localizar una espera, entender el motivo, tomarla y continuar con el historial intacto.
 
 ## Plantilla estable
 

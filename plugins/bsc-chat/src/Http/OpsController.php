@@ -15,7 +15,7 @@ use BSC\Chat\Application\Operations\PauseChannel;
 /** Conecta consultas y pausa al ámbito autorizado por el montaje. */
 final readonly class OpsController {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Fija el ámbito autorizado de las operaciones antes de registrar las rutas.
 	 *
 	 * @param HealthQueries $health Consultas operativas.
 	 * @param PauseChannel  $pause Control de salidas.
@@ -39,7 +39,7 @@ final readonly class OpsController {
 	 * Registra las rutas con su ámbito y permisos.
 	 *
 	 * @param Routes $routes Registro de rutas.
-	 * @throws Errors Si falla la validación o la operación no es segura.
+	 * @throws Errors Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function bind( Routes $routes ): void {
 		$scope    = fn(): array => array(

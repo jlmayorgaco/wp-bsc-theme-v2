@@ -16,12 +16,12 @@ use SensitiveParameter;
 /** Secreto efímero que solo se utiliza al persistir o entregar. */
 final readonly class SecureLink {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Valida la referencia pública y el secreto de compra.
 	 *
 	 * @param string            $id Identificador público.
 	 * @param DateTimeImmutable $expires_at Vencimiento UTC.
 	 * @param string            $token Secreto aleatorio codificado.
-	 * @throws InvalidArgumentException Si falla la validación o la operación no es segura.
+	 * @throws InvalidArgumentException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function __construct(
 		public string $id,
@@ -34,14 +34,14 @@ final readonly class SecureLink {
 	}
 
 	/**
-	 * Return the secret for protected storage or delivery only.
+	 * Entrega el secreto solo para almacenamiento cifrado o transporte.
 	 */
 	public function token(): string {
 		return $this->token;
 	}
 
 	/**
-	 * Valida los datos de la operación.
+	 * Oculta el secreto en los volcados de depuración.
 	 *
 	 * @return array<string,never>
 	 */
@@ -50,9 +50,9 @@ final readonly class SecureLink {
 	}
 
 	/**
-	 * Valida los datos de la operación.
+	 * Impide guardar el secreto por serialización accidental.
 	 *
-	 * @throws \RuntimeException Always, to prevent accidental disclosure.
+	 * @throws \RuntimeException Siempre, para evitar la exposición accidental del secreto.
 	 */
 	public function __serialize(): never {
 		throw new \RuntimeException( 'link_serialization_forbidden' );

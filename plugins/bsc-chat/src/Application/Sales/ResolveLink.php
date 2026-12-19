@@ -20,7 +20,7 @@ use InvalidArgumentException;
 /** Produce contenido privado únicamente para el transporte autorizado. */
 final readonly class ResolveLink {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Valida la base HTTPS configurada para el canje.
 	 *
 	 * @param Checkout   $checkout Persistencia.
 	 * @param UnitOfWork $work Transacción compartida.

@@ -36,3 +36,70 @@ Las pruebas externas se excluyen de la lista normal. Solo el coordinador que ya 
 > Revisa {ID} frente a sus criterios y al diff desde {SHA_BASE}. Verifica la lista de archivos y los cambios previos. Reproduce al menos un caso adverso y el principal. Comprueba permisos, estado, duplicados, privacidad, errores y efecto sobre el checkout cuando apliquen. En UI revisa teclado, móvil y capturas. En IA revisa qué campos salen y cómo se valida la respuesta. Devuelve APTO, CORREGIR o BLOQUEADO con hallazgo, archivo y evidencia. Solo tras una integración verificada registra el SHA.
 
 **Entrega pequeña.** Si una ficha requiere dividirse, el coordinador crea subtareas con alcance disjunto, deja la tarjeta madre sin cerrar y revisa las interfaces antes de mezclar cambios. Las integraciones OPS03, OPS04 y OPS05 modifican deliberadamente los mismos puntos de montaje en secuencia. Los demás agentes no agregan sus propias rutas ni scripts en esos archivos.
+
+## Ejecución con Claude Code y agentes Sonnet
+
+Esta sección aplica desde la ampliación del [roadmap](ROADMAP.md) y tiene precedencia sobre lo anterior cuando difieran. El tablero ahora reparte por hito.
+
+### Papeles
+
+| Papel | Quién | Qué hace |
+|---|---|---|
+| Coordinador | La sesión principal de Claude Code | Consulta el tablero, reserva, lanza agentes, corre las comprobaciones, integra y registra. Es el único que escribe en el tablero y en Git |
+| Ejecutor | Un agente Sonnet por ticket | Implementa una ficha dentro de sus archivos propios y entrega un informe |
+| Revisor | Otro agente, con contexto nuevo | Contrasta el diff con los criterios. Sonnet para `revisión estándar`. Para `revisión especializada` (dinero, concurrencia, identidad, privacidad, envíos a clientas) revisa el modelo más capaz disponible o el coordinador |
+
+Los tickets marcados como prueba externa no se asignan a un agente sin autorización expresa del usuario.
+
+### Antes de la primera tanda
+
+1. La base tiene que estar en un commit de `MVP2`. Un agente que parte de archivos sin integrar trabaja sobre una base que nadie puede reproducir.
+2. `php` en el PATH de la sesión (PHP 8.2 de Local con mbstring, mysqli y sodium) y el MySQL desechable configurado con las variables `BSC_CHAT_TEST_DB_*` de [calidad](CALIDAD.md). Las suites del módulo deben pasar antes de repartir.
+3. `node docs/chat-bsc/plan/tablero.cjs check` correcto.
+
+### Ciclo de una tanda
+
+```powershell
+node docs/chat-bsc/plan/tablero.cjs hitos     # avance por hito
+node docs/chat-bsc/plan/tablero.cjs next      # tanda libre, sin archivos compartidos, ordenada por hito
+```
+
+1. **Elegir.** Tomar de `next` solo tickets del hito abierto más bajo. Adelantar uno de un hito posterior únicamente si el hito actual no tiene nada libre. Máximo tres ejecutores a la vez.
+2. **Reservar.** `claim ID sonnet-ID` por cada ticket elegido.
+3. **Lanzar.** Un agente Sonnet por ticket con el prompt de ejecución de abajo. Los tickets de una misma tanda no comparten archivos, así que pueden trabajar sobre el mismo árbol. Si un ticket necesita aislamiento, usar `git worktree add --detach` sobre el commit base. No usar un aislamiento que cree ramas: `AGENTS.md` solo autoriza `main`, `MVP1` y `MVP2`.
+4. **Recibir.** El ejecutor deja su informe en `docs/chat-bsc/evidencia/ID.md`. El coordinador verifica que el diff toca solo los archivos propios de la ficha y registra `review ID sonnet-ID evidencia/ID.md`.
+5. **Revisar.** Lanzar el revisor con el prompt de revisión. Si devuelve CORREGIR, reenviar los hallazgos al mismo ejecutor. Tras dos rondas sin aprobar, detenerse y consultar al usuario. Si devuelve BLOQUEADO, `release` y registrar el motivo.
+6. **Integrar.** Con APTO, el coordinador corre la verificación de la ficha, `php -l`, PHPCS y PHPStan en el alcance tocado, y `git diff --check`. Si la ficha agregó textos, regenera `generated/copy.php` con `node tools/build-bsc-chat-copy.cjs`. Un commit por ticket en `MVP2` con el mensaje `chat(ID): título`, solo si el usuario autorizó los commits de la sesión.
+7. **Cerrar.** `done ID revisor-ID <sha>` y `node docs/chat-bsc/plan/tablero.cjs export > docs/chat-bsc/plan/estado.json` para que el avance viaje con el repositorio.
+
+Al terminar cada hito, el coordinador demuestra el criterio «Listo cuando» del roadmap antes de abrir el siguiente.
+
+### Archivos que el ejecutor no toca
+
+- `generated/copy.php`, `docs/chat-bsc/openapi.yaml`, `backlog.json`, `estado.json` y el tablero.
+- `src/Http/Routes.php`, `src/Admin/Menu.php` y `src/Admin/Assets.php`, salvo que la ficha los liste. Desde F09, rutas y pantallas se declaran con un descriptor propio.
+- Cualquier archivo fuera de la lista de la ficha. Si hace falta, se detiene y lo informa.
+
+### Prompt de ejecución
+
+> Eres el ejecutor del ticket {ID} del módulo BSC Chat, en el tema de WordPress de este repositorio. Trabaja únicamente en ese ticket.
+>
+> 1. Lee `AGENTS.md` en la raíz del tema y ejecuta `node docs/chat-bsc/plan/tablero.cjs show {ID}`. La ficha manda: resultado, límites, archivos propios, criterios y verificación.
+> 2. Lee `docs/chat-bsc/plan/CALIDAD.md` y solo las secciones de los documentos enlazados que la ficha necesite. Si el ticket tiene interfaz, lee también `docs/chat-bsc/plan/PANEL.md` e `INTERFAZ.md`.
+> 3. Comprueba que existe en el árbol lo que entregan las dependencias de la ficha. Lee el código vecino y sigue sus convenciones: capas Domain, Application, Ports, Infrastructure y Http, tipos estrictos, PHP 8.2, comentarios en español.
+> 4. Escribe primero la prueba de la ficha con un caso normal y uno adverso que fallen por la conducta que falta. Después implementa el cambio mínimo que los hace pasar.
+> 5. Modifica solo los archivos propios. No toques `generated/copy.php`, `openapi.yaml`, `backlog.json` ni el tablero. No edites `Routes.php`, `Menu.php` ni `Assets.php` salvo que la ficha los liste.
+> 6. No ejecutes comandos de Git que cambien estado: nada de commit, rama, stash, checkout ni reset. No uses red, credenciales ni configuración de producción. Las pruebas usan transporte simulado y la base desechable.
+> 7. Ejecuta la verificación de la ficha y `php -l` sobre cada PHP que tocaste. Si una prueba no se puede ejecutar en este entorno, dilo con el motivo exacto. No la des por aprobada.
+> 8. Si una dependencia falta o el contrato contradice el código, detente e informa archivo, función, impacto y ajuste mínimo. No lo resuelvas editando archivos ajenos.
+> 9. Escribe `docs/chat-bsc/evidencia/{ID}.md` con: resumen, archivos nuevos y modificados, comandos con su salida, cada criterio de aceptación con cómo quedó demostrado, lo que no se pudo probar, riesgos y reversión. No marques tu propia tarea como aprobada.
+>
+> Tu respuesta final es ese informe resumido en pocas líneas, con la lista de archivos y el resultado de las pruebas.
+
+### Prompt de revisión
+
+> Eres el revisor del ticket {ID} del módulo BSC Chat. No lo implementaste. Ejecuta `node docs/chat-bsc/plan/tablero.cjs show {ID}`, lee `docs/chat-bsc/evidencia/{ID}.md` y revisa con `git diff` y `git status --short` los archivos que la ficha lista como propios.
+>
+> Comprueba: que el diff toca solo archivos propios; que cada criterio de aceptación está demostrado por una prueba que tú mismo vuelves a ejecutar; al menos un caso adverso adicional que no esté en las pruebas; permisos, duplicados, estado concurrente, privacidad y manejo de errores cuando apliquen; que ningún precio, permiso o decisión de contacto depende del modelo; en interfaz, teclado, móvil y los estados obligatorios de PANEL.
+>
+> No corrijas el código. Devuelve APTO, CORREGIR o BLOQUEADO, y por cada hallazgo: archivo, línea, qué falla y cómo reproducirlo.

@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 
 const cards = require('./backlog.json');
 const byId = new Map(cards.map(t => [t.id, t]));
+// El orden de reparto sigue el hito del roadmap. El orden del archivo desempata.
+const queue = cards.map((t, i) => [t, i]).sort((a, b) => String(a[0].hito).localeCompare(String(b[0].hito)) || a[1] - b[1]).map(x => x[0]);
 const file = id => path.join(__dirname, 'tickets', id + '.md');
 const read = name => fs.readFileSync(name, 'utf8');
 const expect = (condition, message) => { if (!condition) throw new Error(message); };
@@ -24,6 +26,7 @@ function validate() {
   for (const t of cards) {
     const id = t.id;
     expect(/^[A-Z]+\d{2}$/.test(id) && t.files.length, 'Identificador o alcance incorrecto '+id);
+    expect(/^H[0-8]$/.test(t.hito), 'Hito incorrecto '+id);
     const text = read(file(id));
     expect(text.startsWith('# '+id+' · '+t.title) && index.includes('tickets/'+id+'.md'), 'Índice incoherente '+id);
     expect(text.includes('ola '+t.wave+' ·') && text.includes(t.phase+' ·') && text.includes(t.review), 'Metadatos '+id);
@@ -34,7 +37,7 @@ function validate() {
     assert.deepEqual(Array.from(paths.matchAll(/^- \x60([^\x60]+)\x60/gm),m=>m[1]),t.files,'Alcance '+id);
     expect(new Set(t.files).size === t.files.length && t.files.every(f => !f.includes('..') && /^[\w./-]+$/.test(f) && !f.startsWith('/')), 'Ruta inválida '+id);
     for (const op of t.operations) expect(text.includes(op), 'Falta '+op);
-    for (const d of t.depends) expect(byId.has(d) && byId.get(d).wave < t.wave && byId.get(d).phase <= t.phase,'Ciclo o dependencia inválida '+id+' '+d);
+    for (const d of t.depends) expect(byId.has(d) && byId.get(d).wave < t.wave && byId.get(d).phase <= t.phase && byId.get(d).hito <= t.hito,'Ciclo o dependencia inválida '+id+' '+d);
     expect(t.wave===1+Math.max(0,...t.depends.map(d=>byId.get(d).wave)), 'Ola incorrecta '+id);
   }
 }
@@ -48,7 +51,7 @@ function reason(t, state, external) {
 }
 function available(state, external=false) {
   const batch=[];
-  for (const t of cards) {
+  for (const t of queue) {
     if (!reason(t,state,external) && !batch.some(x=>owned(t,x))) batch.push(t);
   }
   return batch;
@@ -129,14 +132,23 @@ function main() {
     if (command==='next'||command==='json'){
       const batch=available(state,external);
       if(command==='json')return console.log(JSON.stringify(batch,null,2));
-      console.log(batch.map(t=>t.id+' · '+t.title+' · '+t.review).join('\n')||'Sin tareas locales libres. Consultar status.');
+      console.log(batch.map(t=>t.hito+' · '+t.id+' · '+t.title+' · '+t.review).join('\n')||'Sin tareas locales libres. Consultar status.');
       return;
     }
     if(command==='status'){
-      for (const t of cards) console.log(t.id,reason(t,state,external)||'libre',state[t.id]?.owner||'',state[t.id]?.updated||'');
+      for (const t of queue) console.log(t.hito,t.id,reason(t,state,external)||'libre',state[t.id]?.owner||'',state[t.id]?.updated||'');
       return;
     }
-    expect(write,'Usar check, plan, next, json, status, show, claim, review, done o release');
+    if(command==='hitos'){
+      for (const h of [...new Set(queue.map(t=>t.hito))]) {
+        const group=queue.filter(t=>t.hito===h), done=group.filter(t=>state[t.id]?.status==='done');
+        const open=group.filter(t=>state[t.id]?.status!=='done').map(t=>t.id+(active(state[t.id])?'*':''));
+        console.log(h+' · '+done.length+'/'+group.length+(open.length?' · '+open.join(' '):''));
+      }
+      return;
+    }
+    if(command==='export')return console.log(JSON.stringify(state,null,2));
+    expect(write,'Usar check, plan, next, json, status, hitos, export, show, claim, review, done o release');
     transition(state,command,id,user,evidence,external);
     const tmp=ledger+'.'+process.pid+'.tmp';
     fs.writeFileSync(tmp,JSON.stringify(state,null,2)+'\n',{flag:'wx'});

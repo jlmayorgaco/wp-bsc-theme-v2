@@ -21,7 +21,7 @@ use Closure;
 /** Prepara una vista previa sin transmitir al cliente. */
 final readonly class PrepareLink {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Prepara un enlace temporal contra la cotización bloqueada.
 	 *
 	 * @param Checkout   $checkout Persistencia.
 	 * @param UnitOfWork $work Transacción compartida.

@@ -37,7 +37,7 @@ final class OperationsStore implements OperationsStorePort {
 	private Closure $probe;
 
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Vincula la pausa, la auditoría y la salud observada a la misma cuenta.
 	 *
 	 * @param wpdb                        $db Conexión compartida.
 	 * @param UnitOfWork                  $work Transacción compartida.
@@ -46,7 +46,7 @@ final class OperationsStore implements OperationsStorePort {
 	 * @param callable(int,string):string $account_key Resuelve la huella de la cuenta del proveedor.
 	 * @param callable                    $probe Estado observado del canal.
 	 * @phpstan-param callable(int,string):array{connected:bool,inbound:bool,checked_at:string,review:bool} $probe
-	 * @throws InvalidArgumentException Si falla la validación o la operación no es segura.
+	 * @throws InvalidArgumentException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function __construct(
 		private readonly wpdb $db,
@@ -69,7 +69,7 @@ final class OperationsStore implements OperationsStorePort {
 	 * @param int    $account Cuenta autorizada.
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
-	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function key( int $account, int $team, string $channel ): string {
 		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
@@ -96,7 +96,7 @@ final class OperationsStore implements OperationsStorePort {
 	 *
 	 * @param string $raw Datos persistidos.
 	 * @return array{version:int,paused:bool,checked_at:string}
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function decode( string $raw ): array {
 		$data = json_decode( $raw, true, 8, JSON_THROW_ON_ERROR );
@@ -118,7 +118,7 @@ final class OperationsStore implements OperationsStorePort {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
 	 * @return array{version:int,paused:bool,checked_at:string}
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function state( int $account, int $team, string $channel ): array {
 		$key = $this->key( $account, $team, $channel );
@@ -136,7 +136,7 @@ final class OperationsStore implements OperationsStorePort {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
 	 * @return array{queue_lag_seconds:int,failed_jobs:int,review:bool,connected:bool,inbound:bool,checked_at:string,last_result:?string,last_version:?int}
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function metrics( int $account, int $team, string $channel ): array {
 		$this->key( $account, $team, $channel );

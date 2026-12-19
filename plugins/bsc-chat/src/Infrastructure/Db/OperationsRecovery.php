@@ -32,7 +32,7 @@ final class OperationsRecovery {
 	private Closure $orphan;
 
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Usa la conexión compartida para revisar reservas, pagos y trabajos vencidos.
 	 *
 	 * @param wpdb                        $db Conexión compartida.
 	 * @param UnitOfWork                  $work Transacción compartida.
@@ -40,7 +40,7 @@ final class OperationsRecovery {
 	 * @param Clock                       $clock Reloj UTC.
 	 * @param callable(int,string):string $account_key Huella de cuenta del proveedor.
 	 * @param callable(int):?bool         $orphan Consulta WooCommerce. Null indica estado desconocido.
-	 * @throws InvalidArgumentException Si falla la validación o la operación no es segura.
+	 * @throws InvalidArgumentException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function __construct(
 		private readonly wpdb $db,
@@ -64,8 +64,8 @@ final class OperationsRecovery {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
 	 * @param int    $limit Máximo por lote.
-	 * @throws InvalidArgumentException Si falla la validación o la operación no es segura.
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws InvalidArgumentException Si la operación no puede completarse en el ámbito indicado.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function key( int $account, int $team, string $channel, int $limit ): string {
 		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || $limit < 1 || $limit > 1000 ) {
@@ -83,7 +83,7 @@ final class OperationsRecovery {
 	 *
 	 * @param string $sql Consulta preparada.
 	 * @return list<array<string,mixed>>
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function rows( string $sql ): array {
 		$rows = $this->db->get_results( $sql, ARRAY_A );
@@ -97,7 +97,7 @@ final class OperationsRecovery {
 	 * Actualiza solo los registros seleccionados.
 	 *
 	 * @param string $sql Consulta preparada.
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function write( string $sql ): int {
 		$result = $this->db->query( $sql );
@@ -114,7 +114,7 @@ final class OperationsRecovery {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
 	 * @param int    $limit Máximo por lote.
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function reservations( int $account, int $team, string $channel, int $limit ): bool {
 		$key = $this->key( $account, $team, $channel, $limit );

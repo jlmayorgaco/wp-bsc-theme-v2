@@ -18,7 +18,7 @@ use Closure;
 /** Crea enlaces opacos mediante un almacén idempotente y revalida al abrir. */
 final readonly class GiftSelection {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Separa el acceso del titular de la consulta pública por token.
 	 *
 	 * @param Catalog $catalog Catálogo público vigente.
 	 * @param Closure $authorize Verifica titular, equipo y finalidad.

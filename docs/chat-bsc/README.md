@@ -1,6 +1,6 @@
 # BSC · Conversaciones y ventas
 
-**Comenzar por el [plan de ejecución](plan/README.md)**. Incluye [104 fichas por dependencia](plan/INDICE.md), [instrucciones para agentes](plan/AGENTES.md), [criterios de calidad](plan/CALIDAD.md) y [contrato visual](plan/INTERFAZ.md). El plan consolida las decisiones posteriores a los primeros bocetos.
+**Comenzar por el [plan de ejecución](plan/README.md)**. Incluye el [roadmap por hitos](plan/ROADMAP.md), el [panel de administración](plan/PANEL.md), [168 fichas por dependencia](plan/INDICE.md), [instrucciones para agentes](plan/AGENTES.md), [criterios de calidad](plan/CALIDAD.md) y [contrato visual](plan/INTERFAZ.md). El plan consolida las decisiones posteriores a los primeros bocetos.
 
 **Propuesta de diseño y arquitectura · Diciembre de 2026.** Diez vistas de ejemplo. Sin conexión con cuentas reales, pagos o mensajes externos. Los nombres, perfiles, tiempos, precios y pedidos son ilustrativos. Las miniaturas y retratos de muestra proceden de las imágenes comerciales disponibles localmente. No representan conversaciones de clientes.
 

@@ -27,7 +27,7 @@ use wpdb;
 /** Usa las tablas existentes y la conexión de la transacción del comando. */
 final readonly class CheckoutStore implements Checkout {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Comparte la conexión transaccional con los repositorios de hilos y carritos.
 	 *
 	 * @param wpdb              $db Conexión compartida.
 	 * @param UnitOfWork        $work Transacción compartida.
@@ -52,7 +52,7 @@ final readonly class CheckoutStore implements Checkout {
 	 * Bloquea el hilo, la identidad y la cotización actual.
 	 *
 	 * @param string $thread_id Identificador de la conversación.
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function context( string $thread_id ): ?LinkContext {
 		$p = $this->db->prefix . 'bsc_chat_';
@@ -168,7 +168,7 @@ final readonly class CheckoutStore implements Checkout {
 	 *
 	 * @param Conversation $thread Conversación.
 	 * @return array<string,mixed>
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function receipt( Conversation $thread ): array {
 		$p = $this->db->prefix . 'bsc_chat_';
@@ -200,14 +200,14 @@ final readonly class CheckoutStore implements Checkout {
 	 *
 	 * @param string      $id Referencia pública.
 	 * @param LinkContext $context Contexto validado.
-	 * @throws RuntimeException Si falla la validación o la operación no es segura.
+	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function reveal( string $id, LinkContext $context ): string {
 		$p = $this->db->prefix . 'bsc_chat_';
 		$c = $this->work->connection_id();
 		$r = $this->one(
 			$this->db->prepare(
-				"SELECT secret_cipher,HEX(session_key) AS binding FROM `{$p}links` WHERE id=%s AND thread_id=%s
+				"SELECT secret_cipher,HEX(token_digest) AS digest,HEX(session_key) AS binding FROM `{$p}links` WHERE id=%s AND thread_id=%s
 			AND cart_id=%s AND cart_version=%d AND purpose='checkout' AND state='shared'
 			AND expires_at>UTC_TIMESTAMP(6) AND CONNECTION_ID()={$c} FOR UPDATE",
 				$id,
@@ -219,13 +219,17 @@ final readonly class CheckoutStore implements Checkout {
 		if ( null === $r || ! is_string( $r['binding'] ) || ! hash_equals( $context->binding(), strtolower( $r['binding'] ) ) || ! is_string( $r['secret_cipher'] ) ) {
 			throw new RuntimeException( 'link_unavailable' );
 		}
-		return $this->crypto->decrypt( $r['secret_cipher'], 'checkout-link:' . $id );
+		$secret = $this->crypto->decrypt( $r['secret_cipher'], 'checkout-link:' . $id );
+		if ( ! is_string( $r['digest'] ) || ! hash_equals( strtolower( $r['digest'] ), hash( 'sha256', $secret ) ) ) {
+			throw new RuntimeException( 'link_unavailable' );
+		}
+		return $secret;
 	}
 
 	/**
-	 * Valida los datos de la operación.
+	 * Consulta una única fila dentro de la transacción.
 	 *
-	 * @param string $sql Prepared query.
+	 * @param string $sql Consulta preparada.
 	 * @return array<string,mixed>|null
 	 * @throws RuntimeException On read failure.
 	 */
@@ -238,9 +242,9 @@ final readonly class CheckoutStore implements Checkout {
 	}
 
 	/**
-	 * Valida los datos de la operación.
+	 * Comprueba que se haya escrito exactamente una fila.
 	 *
-	 * @param string $sql Prepared write.
+	 * @param string $sql Escritura preparada.
 	 * @throws RuntimeException On failed or conflicting write.
 	 */
 	private function write_one( string $sql ): void {
@@ -250,9 +254,9 @@ final readonly class CheckoutStore implements Checkout {
 	}
 
 	/**
-	 * Valida los datos de la operación.
+	 * Interpreta la fecha de la base de datos en UTC.
 	 *
-	 * @param string $value UTC timestamp.
+	 * @param string $value Fecha y hora UTC.
 	 */
 	private function date( string $value ): DateTimeImmutable {
 		return new DateTimeImmutable( $value, new DateTimeZone( 'UTC' ) );

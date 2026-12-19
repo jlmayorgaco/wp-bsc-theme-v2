@@ -14,7 +14,7 @@ use DateTimeImmutable;
 /** Metadatos sin el secreto de entrega. */
 final readonly class PreparedLink {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Conserva la referencia y el estado del enlace sin revelar su secreto.
 	 *
 	 * @param string            $id Identificador.
 	 * @param string            $binding Huella de contexto.

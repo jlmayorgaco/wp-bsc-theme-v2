@@ -16,7 +16,7 @@ use Closure;
 /** Registra únicamente un origen opaco verificado. */
 final readonly class Referral {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Exige autorización y evidencia verificada antes de atribuir el origen.
 	 *
 	 * @param Closure $authorize Verifica titular, equipo y finalidad.
 	 * @param Closure $verify Resuelve evidencia permitida en un identificador opaco ligado a la conversación.

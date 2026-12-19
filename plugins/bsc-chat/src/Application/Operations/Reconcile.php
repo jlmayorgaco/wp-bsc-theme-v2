@@ -22,7 +22,7 @@ final readonly class Reconcile {
 	private array $tasks;
 
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Agrupa los tres barridos acotados por cuenta y canal.
 	 *
 	 * @param callable(int,int,string,int):bool $reservations Recupera reservas vencidas.
 	 * @param callable(int,int,string,int):bool $payments Concilia pagos huérfanos.
@@ -43,7 +43,7 @@ final readonly class Reconcile {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal vinculado.
 	 * @param int    $limit Máximo por lote.
-	 * @throws OperationRejected Si falla la validación o la operación no es segura.
+	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function run( int $account, int $team, string $channel, int $limit = 100 ): bool {
 		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || $limit < 1 || $limit > 1000 ) {

@@ -23,7 +23,7 @@ final readonly class Watchdog {
 	private Closure $signal;
 
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Notifica al equipo las incidencias que requieren revisión.
 	 *
 	 * @param OperationsStore                      $store Estado persistente.
 	 * @param Reconcile                            $reconcile Conciliación de incidencias.

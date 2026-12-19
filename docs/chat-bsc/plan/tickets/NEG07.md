@@ -1,0 +1,40 @@
+# NEG07 · Modo regalo
+
+P3 · Venta consultiva · ola 11 · revisión estándar · trabajo local · hito H6
+
+## Resultado y alcance
+
+Con presupuesto y destinataria, proponer dos opciones de regalo disponibles.
+
+Sin suposiciones sobre la piel de la destinataria.
+
+## Entradas
+
+- [CRM03](CRM03.md) Regalos, fidelización y recomendaciones compartibles
+- [IA17](IA17.md) Asesoría de rutina guiada
+- [Roadmap](../ROADMAP.md), hito H6.
+- [Reglas de ejecución](../AGENTES.md) y [calidad](../CALIDAD.md).
+
+## Archivos propios
+
+- `plugins/bsc-chat/src/Application/Sales/GiftFinder.php`
+- `plugins/bsc-chat/messages/es_CO/gift.md`
+- `tests/integration/NEG07.php`
+
+El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
+
+## Integración
+
+Los textos nuevos son fuentes Markdown. El coordinador regenera `generated/copy.php` al integrar.
+
+## Criterios de aceptación
+
+- [ ] Un presupuesto y una ocasión devuelven dos opciones dentro del monto.
+- [ ] Sin opciones dentro del presupuesto lo dice y ofrece la más cercana.
+- [ ] Ejecutar el camino normal y el adverso con datos sintéticos. Repetir la suite sin residuos ni dependencia del orden.
+
+## Verificación y entrega
+
+`php plugins/bsc-chat/tests/run.php NEG07`. Si requiere integración, adjuntar además el resultado del entorno aislado. Ejecutar también `php -l` por cada PHP modificado.
+
+Entregar al revisor el diff limitado, comandos y resultados, riesgo, reversión y cualquier prueba sin ejecutar. Un segundo responsable contrasta el comportamiento con los criterios.

@@ -1,0 +1,498 @@
+{
+  "F01": {
+    "status": "done",
+    "owner": "luna-F01",
+    "updated": "2026-12-18T15:45:15.861Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F02": {
+    "status": "done",
+    "owner": "luna-F02",
+    "updated": "2026-12-18T15:45:16.030Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F03": {
+    "status": "done",
+    "owner": "luna-F03",
+    "updated": "2026-12-18T15:45:16.198Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F07": {
+    "status": "done",
+    "owner": "luna-F07",
+    "updated": "2026-12-18T15:45:16.367Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F08": {
+    "status": "done",
+    "owner": "luna-F08",
+    "updated": "2026-12-18T15:45:16.521Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "DB01": {
+    "status": "done",
+    "owner": "luna-DB01",
+    "updated": "2026-12-18T16:10:45.087Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F04": {
+    "status": "done",
+    "owner": "luna-F04",
+    "updated": "2026-12-18T16:10:45.201Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F05": {
+    "status": "done",
+    "owner": "luna-F05",
+    "updated": "2026-12-18T16:10:45.313Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F06": {
+    "status": "done",
+    "owner": "luna-F06",
+    "updated": "2026-12-18T16:10:45.425Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "CAT01": {
+    "status": "done",
+    "owner": "luna-CAT01",
+    "updated": "2026-12-18T16:10:45.567Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "IA01": {
+    "status": "done",
+    "owner": "luna-IA01",
+    "updated": "2026-12-18T16:10:45.700Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "IN01": {
+    "status": "done",
+    "owner": "luna-IN01",
+    "updated": "2026-12-18T16:10:45.811Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "BI01": {
+    "status": "done",
+    "owner": "luna-BI01",
+    "updated": "2026-12-18T16:10:45.923Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "DB02": {
+    "status": "done",
+    "owner": "luna-DB02",
+    "updated": "2026-12-18T17:22:34.659Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "BI02": {
+    "status": "done",
+    "owner": "luna-BI02",
+    "updated": "2026-12-18T17:22:35.705Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "UI01": {
+    "status": "done",
+    "owner": "luna-UI01",
+    "updated": "2026-12-18T17:22:35.357Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "CAT02": {
+    "status": "done",
+    "owner": "luna-CAT02",
+    "updated": "2026-12-18T17:22:34.776Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA02": {
+    "status": "done",
+    "owner": "luna-IA02",
+    "updated": "2026-12-18T17:22:34.890Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA03": {
+    "status": "done",
+    "owner": "luna-IA03",
+    "updated": "2026-12-18T17:22:35.006Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA06": {
+    "status": "done",
+    "owner": "luna-IA06",
+    "updated": "2026-12-18T17:22:35.123Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "TAL01": {
+    "status": "done",
+    "owner": "luna-TAL01",
+    "updated": "2026-12-18T17:22:35.581Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "META02": {
+    "status": "done",
+    "owner": "luna-META02",
+    "updated": "2026-12-18T17:22:35.240Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "DB03": {
+    "status": "done",
+    "owner": "luna-DB03",
+    "updated": "2026-12-18T17:49:17.400Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "HTTP01": {
+    "status": "done",
+    "owner": "luna-HTTP01",
+    "updated": "2026-12-18T17:49:17.507Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "DB04": {
+    "status": "done",
+    "owner": "luna-DB04",
+    "updated": "2026-12-18T17:49:17.833Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "IA04": {
+    "status": "done",
+    "owner": "luna-IA04",
+    "updated": "2026-12-18T17:49:17.941Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META03": {
+    "status": "done",
+    "owner": "luna-META03",
+    "updated": "2026-12-18T17:49:18.047Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META04": {
+    "status": "done",
+    "owner": "luna-META04",
+    "updated": "2026-12-18T17:49:18.154Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "BI06": {
+    "status": "done",
+    "owner": "luna-BI06",
+    "updated": "2026-12-18T17:49:18.373Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META06": {
+    "status": "done",
+    "owner": "luna-META06",
+    "updated": "2026-12-18T17:49:18.262Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "CAT03": {
+    "status": "done",
+    "owner": "luna-CAT03",
+    "updated": "2026-12-18T17:49:17.614Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "CAT04": {
+    "status": "done",
+    "owner": "luna-CAT04",
+    "updated": "2026-12-18T17:49:17.723Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "SALE01": {
+    "status": "done",
+    "owner": "luna-SALE01",
+    "updated": "2026-12-18T21:03:00.025Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IA07": {
+    "status": "done",
+    "owner": "luna-IA07",
+    "updated": "2026-12-18T21:02:59.156Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "OUT01": {
+    "status": "done",
+    "owner": "luna-OUT01",
+    "updated": "2026-12-18T21:02:59.757Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IN03": {
+    "status": "done",
+    "owner": "luna-IN03",
+    "updated": "2026-12-18T21:02:59.408Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IA05": {
+    "status": "done",
+    "owner": "luna-IA05",
+    "updated": "2026-12-18T21:02:59.019Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "CAT06": {
+    "status": "done",
+    "owner": "luna-CAT06",
+    "updated": "2026-12-18T21:02:58.854Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "META01": {
+    "status": "done",
+    "owner": "luna-META01",
+    "updated": "2026-12-18T21:02:59.582Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "UI02": {
+    "status": "done",
+    "owner": "luna-UI02",
+    "updated": "2026-12-18T21:02:59.894Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "CAT05": {
+    "status": "done",
+    "owner": "luna-CAT05",
+    "updated": "2026-12-18T21:02:58.699Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "BI07": {
+    "status": "done",
+    "owner": "luna-BI07",
+    "updated": "2026-12-18T21:03:00.189Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IN02": {
+    "status": "done",
+    "owner": "luna-IN02",
+    "updated": "2026-12-18T21:02:59.281Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "UI07": {
+    "status": "done",
+    "owner": "luna-UI07",
+    "updated": "2026-12-18T21:49:34.861Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "META05": {
+    "status": "done",
+    "owner": "luna-META05",
+    "updated": "2026-12-18T21:49:34.455Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "OUT02": {
+    "status": "done",
+    "owner": "luna-OUT02",
+    "updated": "2026-12-18T21:49:34.733Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "SALE06": {
+    "status": "done",
+    "owner": "luna-SALE06",
+    "updated": "2026-12-18T21:49:34.984Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "OPS02": {
+    "status": "done",
+    "owner": "luna-OPS02",
+    "updated": "2026-12-18T21:49:34.588Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "IN04": {
+    "status": "done",
+    "owner": "luna-IN04",
+    "updated": "2026-12-18T21:49:34.327Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "HTTP02": {
+    "status": "done",
+    "owner": "luna-HTTP02",
+    "updated": "2026-12-18T22:50:29.961Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "META07": {
+    "status": "done",
+    "owner": "luna-META07",
+    "updated": "2026-12-18T22:50:30.330Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "CRM01": {
+    "status": "done",
+    "owner": "luna-CRM01",
+    "updated": "2026-12-18T22:50:30.719Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "CRM02": {
+    "status": "done",
+    "owner": "luna-CRM02",
+    "updated": "2026-12-18T22:50:31.113Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "OUT05": {
+    "status": "done",
+    "owner": "luna-OUT05",
+    "updated": "2026-12-18T22:50:31.463Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "OUT08": {
+    "status": "done",
+    "owner": "luna-OUT08",
+    "updated": "2026-12-18T22:50:31.838Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "BI03": {
+    "status": "done",
+    "owner": "luna-BI03",
+    "updated": "2026-12-18T22:50:32.182Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "IA08": {
+    "status": "done",
+    "owner": "luna-IA08",
+    "updated": "2026-12-18T23:22:38.016Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "OPS01": {
+    "status": "done",
+    "owner": "luna-OPS01",
+    "updated": "2026-12-18T23:22:38.353Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "UI03": {
+    "status": "done",
+    "owner": "luna-UI03",
+    "updated": "2026-12-18T23:22:38.765Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "UI04": {
+    "status": "done",
+    "owner": "luna-UI04",
+    "updated": "2026-12-18T23:22:39.234Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "SALE02": {
+    "status": "done",
+    "owner": "luna-SALE02",
+    "updated": "2026-12-18T23:22:39.641Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "CRM03": {
+    "status": "done",
+    "owner": "luna-CRM03",
+    "updated": "2026-12-18T23:22:40.003Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  }
+}

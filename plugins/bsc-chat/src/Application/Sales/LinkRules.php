@@ -20,7 +20,7 @@ use Closure;
 /** Revalida permisos y ofertas sin reservar inventario. */
 final readonly class LinkRules {
 	/**
-	 * Recibe los datos y dependencias de la operación.
+	 * Exige catálogo, disponibilidad y autorización vigentes.
 	 *
 	 * @param Catalog $catalog Catálogo actual.
 	 * @param Clock   $clock Reloj UTC.
@@ -56,7 +56,7 @@ final readonly class LinkRules {
 			$new = $this->catalog->find( $old->product_id, $old->variation_id, $old->variant_key );
 			if ( null === $new || ! $new->available || $new->product_id !== $old->product_id
 				|| $new->variation_id !== $old->variation_id || $new->variant_key !== $old->variant_key
-				|| $new->price->cents !== $old->price->cents || ! ( $this->stock )( $new, $line->quantity ) ) {
+				|| $new->price->currency !== $old->price->currency || $new->price->cents !== $old->price->cents || ! ( $this->stock )( $new, $line->quantity ) ) {
 				throw new OperationRejected( 'conflict' );
 			}
 		}

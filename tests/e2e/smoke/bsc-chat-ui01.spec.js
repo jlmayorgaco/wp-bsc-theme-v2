@@ -163,3 +163,54 @@ test('cada hilo conserva sus borradores y una nota no sale como respuesta', asyn
 	await page.getByRole('button', { name: 'Nota privada' }).click();
 	await expect(page.getByRole('textbox', { name: 'Nota privada' })).toHaveValue('Revisar con el equipo');
 });
+
+test('la bandeja REST conserva filtros, lee solo lo visible y pagina el historial seleccionado', async ({ page }) => {
+	const shell = render('full').replace('data-mode="simulation"', 'data-mode="supervised"');
+	let thread = { id: 'a', state: 'waiting', display_name: 'Ángela Pérez', channel: 'instagram', version: 1 };
+	const read = [];
+	const before = [];
+	await page.route('https://example.invalid/wp-admin/', route => route.fulfill({ contentType: 'text/html', body: shell }));
+	await page.route('https://example.invalid/wp-json/**', route => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const reply = json => route.fulfill({ json });
+		if (url.pathname.endsWith('/changes')) return reply({ items: [], next_cursor: 'c1' });
+		if (url.pathname.endsWith('/threads')) return reply({ items: [thread] });
+		if (url.pathname.endsWith('/cart')) return reply({ lines: [] });
+		if (url.pathname.endsWith('/take')) {
+			thread = { ...thread, owner_id: 7, state: 'human', version: 2 };
+			return reply(thread);
+		}
+		if (url.pathname.endsWith('/read')) {
+			read.push(request.postDataJSON().sequence);
+			return reply({ state: 'completed' });
+		}
+		if (url.pathname.endsWith('/messages')) {
+			const cursor = url.searchParams.get('before');
+			before.push(cursor);
+			const items = Array.from({ length: 40 }, (_, i) => {
+				const sequence = (cursor ? 40 : 80) - i;
+				return { sequence, author: 'customer', body: 'Consulta ' + sequence, at: '2026-12-16T16:01:00Z' };
+			});
+			return reply(cursor ? { items } : { items, next_cursor: '41' });
+		}
+		return reply(thread);
+	});
+	await page.goto('https://example.invalid/wp-admin/');
+	await page.addStyleTag({ path: path.join(plugin, 'assets/css/tokens.css') });
+	await page.addStyleTag({ path: path.join(plugin, 'assets/css/inbox.css') });
+	await loadInbox(page);
+	const search = page.getByRole('searchbox');
+	await search.fill('angela');
+	await page.locator('[data-id="a"]').click();
+	await expect.poll(() => read.at(-1)).toBe(80);
+	await page.getByRole('button', { name: 'Tomar chat' }).click();
+	await expect(page.getByRole('textbox', { name: 'Respuesta al cliente' })).toBeVisible();
+	await expect(page.locator('[data-history] [data-message-index]').last()).toBeInViewport();
+	await expect(page.locator('[data-id="a"]')).toHaveAttribute('aria-current', 'true');
+	await expect(search).toHaveValue('angela');
+	await page.getByRole('button', { name: 'Cargar mensajes anteriores' }).click();
+	await expect(page.getByText('Consulta 1', { exact: true })).toBeAttached();
+	expect(before).toEqual([null, '41']);
+	expect(read).toEqual([80]);
+});

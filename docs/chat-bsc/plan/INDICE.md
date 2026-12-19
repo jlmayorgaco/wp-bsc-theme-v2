@@ -197,3 +197,74 @@ La ola indica la primera ronda teórica. Usar el tablero para comprobar la dispo
 | Ticket | Entrega | Fase | Requiere |
 |---|---|---|---|
 | [QA05](tickets/QA05.md) * | Auditoría de paquete y publicación gradual | P5 | QA04, QA01, IA11, QA02, QA06, QA07 |
+
+## Ampliación
+
+Tickets agregados por el [roadmap](ROADMAP.md). El hito indica el orden de entrega.
+
+| Ticket | Entrega | Hito | Fase | Ola | Requiere |
+|---|---|---|---|---:|---|
+| [F09](tickets/F09.md) | Puntos de extensión por descriptor | H1 | P1 | 5 | HTTP01, UI01, DB01 |
+| [WEB01](tickets/WEB01.md) | Adaptador del canal web y sesión firmada | H2 | P1 | 6 | META02, HTTP01, DB02, F05, F09 |
+| [WEB02](tickets/WEB02.md) | Widget de chat en la tienda | H2 | P1 | 7 | WEB01, UI02 |
+| [WEB03](tickets/WEB03.md) | Contexto de página, carrito y sesión | H2 | P2 | 8 | WEB02, SALE01, CAT02 |
+| [WEB04](tickets/WEB04.md) | Fuera de horario y continuidad a WhatsApp | H2 | P1 | 8 | WEB02, OUT01 |
+| [IA12](tickets/IA12.md) | Memoria del hilo y estado de la venta | H3 | P1 | 9 | IA08, IA03, DB04 |
+| [IA13](tickets/IA13.md) | Base de conocimiento con fuente | H3 | P1 | 6 | IA06, HTTP01, DB02, F09 |
+| [IA14](tickets/IA14.md) | Respuesta redactada con herramientas de lectura | H3 | P1 | 10 | IA12, IA13, CAT03, CAT04, IA05 |
+| [IA15](tickets/IA15.md) | Niveles de autonomía por intención | H3 | P1 | 9 | IA08, IA07, IN04 |
+| [IA16](tickets/IA16.md) | Mensajes que no son texto | H3 | P1 | 9 | IA08, META05 |
+| [IA17](tickets/IA17.md) | Asesoría de rutina guiada | H3 | P1 | 10 | IA12, CAT06 |
+| [IA18](tickets/IA18.md) | Perfil de piel persistente | H3 | P3 | 10 | CRM01, IA12, OUT01 |
+| [IA19](tickets/IA19.md) | Modo sombra | H4 | P1 | 11 | IA14, IA15 |
+| [IA20](tickets/IA20.md) | Compatibilidad y orden de uso | H3 | P1 | 7 | IA13, CAT02 |
+| [IA21](tickets/IA21.md) | Puerta de publicación con corpus | H3 | P1 | 10 | IA09, IA07 |
+| [IA22](tickets/IA22.md) * | Reconocer un producto por foto | H8 | P5 | 11 | IA16, IA10, CAT02 |
+| [ADM01](tickets/ADM01.md) | Centro de control y navegación del módulo | H1 | P1 | 9 | UI01, UI02, OPS01, IA05, F09 |
+| [ADM02](tickets/ADM02.md) | Autonomía por intención y canal | H3 | P1 | 10 | IA15, ADM01 |
+| [ADM03](tickets/ADM03.md) | Conocimiento y preguntas sin respuesta | H3 | P1 | 10 | IA13, ADM01 |
+| [ADM04](tickets/ADM04.md) | Ficha de producto para el bot | H3 | P1 | 7 | CAT02, IA13 |
+| [ADM05](tickets/ADM05.md) | Personalidad, horario y vista previa por canal | H3 | P1 | 10 | UI07, ADM01 |
+| [ADM06](tickets/ADM06.md) | Campo de pruebas con explicación | H3 | P1 | 11 | IA14, IA21, ADM01 |
+| [ADM07](tickets/ADM07.md) | Campañas: lista y ciclo de vida | H6 | P3 | 14 | MKT01, ADM01 |
+| [ADM08](tickets/ADM08.md) | Automatizaciones con interruptor y embudo | H6 | P3 | 15 | OUT08, MKT07, ADM01 |
+| [ADM09](tickets/ADM09.md) | Pestaña de chat en Clientes BSC | H6 | P3 | 11 | CRM01, IA18, IN03 |
+| [ADM10](tickets/ADM10.md) | Vínculo entre Pedidos BSC y el chat | H5 | P2 | 11 | SALE04, IN04 |
+| [ADM11](tickets/ADM11.md) | Equipo, horarios y asignación | H1 | P1 | 10 | IN02, F04, ADM01 |
+| [ADM12](tickets/ADM12.md) | Avisos al equipo y resumen diario | H1 | P1 | 10 | OPS01, IN02, ADM01 |
+| [ADM13](tickets/ADM13.md) | Auditoría y privacidad desde la interfaz | H7 | P1 | 10 | OPS02, ADM01 |
+| [ADM14](tickets/ADM14.md) | Activación guiada de canales | H4 | P1 | 10 | META01, OPS01, ADM01 |
+| [ADM15](tickets/ADM15.md) | Calendario de campañas | H6 | P3 | 15 | ADM07, MKT06 |
+| [ADM16](tickets/ADM16.md) | Constructor de campañas | H6 | P3 | 15 | ADM07, MKT10, MKT12 |
+| [ADM17](tickets/ADM17.md) | Resultados de campaña | H6 | P3 | 15 | ADM07, MKT10 |
+| [CX01](tickets/CX01.md) | Tarjetas de producto y respuestas rápidas | H2 | P1 | 8 | META02, CAT03, WEB02 |
+| [CX02](tickets/CX02.md) | Salida a asesora siempre disponible | H2 | P1 | 9 | IA08, WEB02 |
+| [CX03](tickets/CX03.md) | Proactividad con señal en la web | H2 | P2 | 9 | WEB03 |
+| [CX04](tickets/CX04.md) | Continuidad entre canales | H4 | P2 | 9 | WEB04, SALE06, META05 |
+| [CX05](tickets/CX05.md) | Resumen y sugerencia editable | H1 | P1 | 10 | UI05, IA08 |
+| [CX06](tickets/CX06.md) | Productividad de la bandeja | H1 | P1 | 10 | UI05, F09 |
+| [CX07](tickets/CX07.md) | Ventana de 24 horas visible | H1 | P1 | 10 | UI05, META06 |
+| [CX08](tickets/CX08.md) | Calificación al cerrar | H7 | P1 | 8 | IN02, META07 |
+| [MKT01](tickets/MKT01.md) | Segmentos y campaña programable | H6 | P3 | 13 | OUT02, OUT03, SALE06, F09 |
+| [MKT02](tickets/MKT02.md) | Recompra por duración del producto | H6 | P3 | 14 | OUT07, ADM04 |
+| [MKT03](tickets/MKT03.md) | Origen del chat por anuncio | H4 | P4 | 8 | META05, BI03 |
+| [MKT04](tickets/MKT04.md) | Reseña y referida tras la entrega | H6 | P3 | 15 | POS03, CRM03 |
+| [MKT05](tickets/MKT05.md) | Aviso a quien preguntó por un producto | H6 | P3 | 14 | OUT05, MKT01 |
+| [MKT06](tickets/MKT06.md) | Calendario comercial y campañas de temporada | H6 | P3 | 14 | MKT01 |
+| [MKT07](tickets/MKT07.md) | Disparadores por comportamiento | H6 | P3 | 14 | MKT01, OUT04, SALE05 |
+| [MKT08](tickets/MKT08.md) | Secuencias de dos pasos | H6 | P3 | 15 | MKT07 |
+| [MKT09](tickets/MKT09.md) | Redacción asistida y plantillas de Meta | H6 | P3 | 14 | MKT01, IA14, META06 |
+| [MKT10](tickets/MKT10.md) | Convivencia, topes y grupo de control | H6 | P3 | 14 | MKT01 |
+| [MKT11](tickets/MKT11.md) | Respaldo por correo | H6 | P3 | 15 | MKT10, OUT03 |
+| [MKT12](tickets/MKT12.md) | Oferta de campaña | H6 | P3 | 14 | MKT01, SALE05 |
+| [MKT13](tickets/MKT13.md) | Respuesta con contexto de campaña | H6 | P3 | 15 | MKT10, IA12 |
+| [NEG01](tickets/NEG01.md) | Sustituto para producto agotado | H3 | P1 | 8 | CAT03, ADM04 |
+| [NEG02](tickets/NEG02.md) | Completar rutina y umbral de envío gratis | H3 | P2 | 11 | CAT06, SALE01, IA17 |
+| [NEG03](tickets/NEG03.md) | Autoservicio del pedido | H5 | P3 | 13 | SALE06, SALE05, POS01, IA14 |
+| [NEG04](tickets/NEG04.md) | Confirmación de contraentrega | H5 | P2 | 11 | SALE04, OUT02, META06 |
+| [NEG05](tickets/NEG05.md) | Bubble Points en el chat | H5 | P3 | 11 | CRM02, SALE06, IA14 |
+| [NEG06](tickets/NEG06.md) | Encargos estructurados | H5 | P3 | 10 | CRM02, IA12 |
+| [NEG07](tickets/NEG07.md) | Modo regalo | H6 | P3 | 11 | CRM03, IA17 |
+| [NEG08](tickets/NEG08.md) | Cupón de recuperación por regla | H6 | P3 | 15 | MKT12, OUT04 |
+| [NEG09](tickets/NEG09.md) | Demanda perdida y objeciones | H7 | P4 | 15 | BI10, IA13 |
+| [NEG10](tickets/NEG10.md) | Showroom: existencia y apartado | H8 | P3 | 8 | CAT02, SALE06, CRM02 |
