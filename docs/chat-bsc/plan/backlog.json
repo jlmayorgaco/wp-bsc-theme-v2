@@ -3846,6 +3846,7 @@
    "plugins/bsc-chat/src/Application/Sales/CompleteRoutine.php",
    "plugins/bsc-chat/src/Application/Sales/FreeShippingGap.php",
    "plugins/bsc-chat/messages/es_CO/free-shipping-gap.md",
+   "plugins/bsc-chat/messages/es_CO/complete-routine.md",
    "plugins/bsc-chat/tests/integration/NEG02.php"
   ],
   "suite": "integration",

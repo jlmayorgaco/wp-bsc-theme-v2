@@ -52,6 +52,8 @@ const sources = Object.freeze({
   'messages/es_CO/wait-estimate.md': ['ahead', 'minutes', 'day', 'time'],
   'messages/es_CO/web-offline.md': ['code'],
   'messages/es_CO/nudge-free-shipping.md': ['amount'],
+  'messages/es_CO/free-shipping-gap.md': ['gap'],
+  'messages/es_CO/complete-routine.md': ['step', 'product'],
 });
 Object.values(sources).forEach(markers => Object.freeze(markers));
 

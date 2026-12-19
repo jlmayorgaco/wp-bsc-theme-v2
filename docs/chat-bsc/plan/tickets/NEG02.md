@@ -21,6 +21,7 @@ Una sugerencia por carrito. Se respeta un «no, gracias». El umbral sale de las
 - `plugins/bsc-chat/src/Application/Sales/CompleteRoutine.php`
 - `plugins/bsc-chat/src/Application/Sales/FreeShippingGap.php`
 - `plugins/bsc-chat/messages/es_CO/free-shipping-gap.md`
+- `plugins/bsc-chat/messages/es_CO/complete-routine.md`
 - `plugins/bsc-chat/tests/integration/NEG02.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

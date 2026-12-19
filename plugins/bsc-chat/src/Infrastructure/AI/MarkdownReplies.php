@@ -52,6 +52,8 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'wait-estimate'          => array( 'ahead', 'minutes', 'day', 'time' ),
 		'web-offline'            => array( 'code' ),
 		'nudge-free-shipping'    => array( 'amount' ),
+		'free-shipping-gap'      => array( 'gap' ),
+		'complete-routine'       => array( 'step', 'product' ),
 	);
 
 	/**
