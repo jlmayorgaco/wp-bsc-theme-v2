@@ -78,11 +78,11 @@ final class Assets {
 			return;
 		}
 		wp_enqueue_style( 'bsc-chat-inbox', $base . 'css/inbox.css', array( 'bsc-chat-tokens' ), '1.0.0' );
-		foreach ( array( 'list', 'thread' ) as $style ) {
+		foreach ( array( 'list', 'thread', 'responsive' ) as $style ) {
 			wp_enqueue_style( 'bsc-chat-' . $style, $base . 'css/' . $style . '.css', array( 'bsc-chat-inbox' ), '1.1.0' );
 		}
 		$dependencies = array();
-		foreach ( array( 'api', 'store', 'sync', 'inbox', 'thread' ) as $script ) {
+		foreach ( array( 'api', 'store', 'sync', 'inbox', 'thread', 'navigation' ) as $script ) {
 			$handle = 'bsc-chat-' . $script;
 			wp_enqueue_script( $handle, $base . 'js/' . $script . '.js', array(), '1.1.0', true );
 			$dependencies[] = $handle;

@@ -4,7 +4,7 @@
 	const root = document.querySelector('.bsc-chat');
 	if (!root) return;
 	const find = (selector) => root.querySelector(selector);
-	const caps = new Set(JSON.parse(root.dataset.capabilities || '[]'));
+	let caps = new Set(JSON.parse(root.dataset.capabilities || '[]'));
 	if (!caps.has('bsc_chat_read')) return;
 	const can = (cap) => caps.has('bsc_chat_' + cap);
 	const workspace = find('.bsc-chat__workspace');
@@ -62,7 +62,7 @@
 		}
 		return node;
 	};
-	const state = { threads: [], selected: null, revision: 0, cart: null, drafts: new Map(), mode: 'reply', busy: false, demo: false, controller: null, generation: 0 };
+	const state = { threads: [], selected: null, revision: 0, cart: null, drafts: new Map(), mode: 'reply', busy: false, demo: false, controller: null, generation: 0, expired: false, sessionLost: false, pending: new Map() };
 
 	// La simulación solo se crea después de una acción explícita en modo simulado.
 	function makeDemo() {
@@ -93,6 +93,8 @@
 					{ label: 'Centella Ampoule Foam', quantity: 1, unit_cents: 6990000, sku: 'SKIN1004', sample: 'foam', variant: '125 ml' }
 				] : [] };
 			},
+			prepare(id, action, body, key) { return { send: () => this.command(id, action, body) }; },
+			send(command) { return command.send(); },
 			async command(id, action, body) {
 				const thread = threads.find((item) => item.id === id);
 				if (action === 'take') {
@@ -113,13 +115,24 @@
 		};
 	}
 
-	const { InboxList, ThreadHistory, Client, Store, Sync } = window.BscChat;
+	const { InboxList, ThreadHistory, Client, Store, Sync, Navigation } = window.BscChat;
+	// Recorrido lista → chat → bolsa con historial del navegador (solo móvil y tableta; ver navigation.js).
+	// Sin navigation.js (pantallas que montan solo parte de los recursos) se cambia de vista sin historial.
+	const nav = Navigation ? new Navigation({ root, workspace }) : {
+		show: (view) => { workspace.dataset.view = view; },
+		back: () => {
+			const fromDetail = workspace.dataset.view === 'detail';
+			workspace.dataset.view = fromDetail ? 'chat' : 'list';
+			(fromDetail ? head.querySelector('.bsc-chat__bag') : rows.querySelector('[data-id="' + CSS.escape(state.selected?.id || '') + '"]'))?.focus();
+		},
+		destroy: () => {}
+	};
 	const list = new InboxList({
 		root, rows, search, channel, avatar, openThread,
 		userId: Number(root.dataset.user), canTeam: can('assign')
 	});
 	const timeline = new ThreadHistory({
-		root, history, sampleImage, onRevoke: revoke,
+		root, history, sampleImage, onRevoke: denied,
 		loadBefore: (id, cursor, signal) => {
 			const before = Number(cursor);
 			if (!Number.isSafeInteger(before) || before < 1) throw new Error('Secuencia inválida.');
@@ -131,23 +144,104 @@
 		}
 	});
 	const store = new Store();
-	let client, sync, adapter, unsubscribe;
+	let client, sync, adapter, unsubscribe, banner;
 	function start() {
 		client = new Client(root.dataset.rest, root.dataset.nonce);
+		// Distingue sesión caducada (401) de permiso retirado (403) antes de que Sync cierre la tienda como «denied».
+		const request = client.request.bind(client);
+		client.request = async (...args) => {
+			try { return await request(...args); } catch (error) {
+				if (error?.status === 401) state.expired = true;
+				else if (error?.status === 403) state.expired = false;
+				throw error;
+			}
+		};
 		sync = new Sync(client, store);
 		adapter = {
 			get: (id, signal) => client.get(id, signal),
 			messages: (id, signal) => client.messages(id, null, signal),
 			cart: (id, signal) => client.request('threads/' + encodeURIComponent(id) + '/cart', { signal }),
+			prepare: (id, action, body, key) => client.command(id, action, body, key),
+			send: (command) => sync.send(command),
 			command: (id, action, body) => sync.send(client.command(id, action, body))
 		};
 		unsubscribe = store.subscribe(refresh);
 		list.loading();
 		sync.start();
 	}
+	// 401: la sesión caducó y los borradores se conservan. 403: el permiso se retiró y se descartan.
+	function denied() { return state.expired ? expire() : revoke(); }
+	function loginUrl() {
+		const url = new URL('../wp-login.php', find('.bsc-chat__brand').href);
+		url.searchParams.set('redirect_to', location.href);
+		return url.href;
+	}
+	function expire() {
+		if (state.revoked || state.sessionLost) return;
+		state.sessionLost = true;
+		// Un hilo cuya apertura no terminó se relanza al reconectar.
+		state.reopen = state.opening || null;
+		state.opening = null;
+		unsubscribe?.();
+		sync?.stop();
+		client?.invalidate();
+		state.controller?.abort();
+		state.generation++;
+		banner = el('div', 'bsc-chat__session');
+		banner.append(el('p', '', 'Tu sesión caducó. Vuelve a iniciar sesión para continuar. Tus borradores siguen en esta pantalla.'));
+		const login = button('Iniciar sesión de nuevo', () => {
+			window.open(loginUrl(), '_blank', 'noopener,noreferrer');
+			if (!banner.querySelector('[data-session-check]')) {
+				const check = button('Ya inicié sesión', reconnect, true);
+				check.dataset.sessionCheck = '';
+				banner.append(check);
+				window.addEventListener('focus', reconnect, { once: true });
+			}
+		});
+		banner.append(login);
+		workspace.before(banner);
+		if (!state.reopen) drawComposer();
+		announce('Sesión caducada.');
+		login.focus();
+	}
+	// Tras iniciar sesión en otra pestaña se pide un nonce nuevo a la propia pantalla; los borradores no salen de la memoria.
+	async function reconnect() {
+		if (!state.sessionLost || state.reconnecting) return;
+		state.reconnecting = true;
+		try {
+			const response = await fetch(location.href, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } });
+			const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('.bsc-chat[data-nonce]');
+			if (!response.ok || !fresh || !fresh.dataset.nonce) { announce('Todavía no hay una sesión activa.'); return; }
+			if (fresh.dataset.user !== root.dataset.user) { announce('Esa sesión es de otra persona. Recarga la página para continuar con ella.'); return; }
+			// Las capacidades pueden haber cambiado mientras la sesión estuvo caducada.
+			const fresher = new Set(JSON.parse(fresh.dataset.capabilities || '[]'));
+			if (!fresher.has('bsc_chat_read')) { state.expired = false; revoke(); return; }
+			caps = fresher;
+			root.dataset.nonce = fresh.dataset.nonce;
+			state.sessionLost = false;
+			state.expired = false;
+			banner?.remove();
+			banner = null;
+			state.controller = new AbortController();
+			store.reset(null, 'idle');
+			state.restoring = true;
+			start();
+			// Los comandos pendientes se rehacen en el cliente nuevo con su misma clave de idempotencia (la respuesta pudo perderse tras llegar).
+			for (const entry of state.pending.values()) entry.command = adapter.prepare(entry.id, entry.action, entry.body, entry.idem);
+			const reopen = state.reopen;
+			state.reopen = null;
+			if (reopen && state.selected?.id === reopen) openThread(reopen, false);
+			else if (state.selected) { drawThread(); drawComposer(); drawDetail(); }
+			announce('Sesión restablecida.');
+		} catch { announce('No se pudo comprobar la sesión.'); } finally { state.reconnecting = false; }
+	}
 	function revoke() {
 		if (state.revoked) return;
 		state.revoked = true;
+		state.sessionLost = false;
+		banner?.remove();
+		nav.destroy();
+		state.pending.clear();
 		unsubscribe?.();
 		sync?.stop();
 		client?.invalidate();
@@ -173,7 +267,7 @@
 		state.generation++;
 		state.selected = null;
 		state.cart = null;
-		for (const mode of ['reply', 'note']) state.drafts.delete(id + ':' + mode);
+		for (const mode of ['reply', 'note']) { state.drafts.delete(id + ':' + mode); state.pending.delete(id + ':' + mode); }
 		timeline.clear();
 		head.replaceChildren();
 		composer.replaceChildren();
@@ -182,11 +276,21 @@
 		announce('Esta conversación ya no está disponible.');
 	}
 	function refresh() {
-		if (store.status === 'denied') return revoke();
+		if (store.status === 'denied') return denied();
 		if (store.status === 'error') return list.error(() => sync.poll());
 		if (store.status === 'loading') return list.loading();
 		if (store.status === 'conflict' && store.cursor) return;
 		const selected = state.selected;
+		// Tras reconectar la tienda empieza vacía: el hilo abierto puede no venir en la primera página y no debe cerrarse.
+		if (selected && state.restoring) {
+			state.restoring = false;
+			if (!store.threads.has(selected.id)) {
+				store.merge([selected]);
+				adapter.get(selected.id, state.controller.signal).then((thread) => { store.merge([thread]); refresh(); }).catch((error) => {
+					if (error.status === 404) { store.remove(selected.id); refresh(); }
+				});
+			}
+		}
 		state.threads = Array.from(store.threads.values());
 		if (selected) {
 			const latest = store.threads.get(selected.id);
@@ -210,7 +314,7 @@
 			const page = await adapter.messages(id, state.controller.signal);
 			if (generation === state.generation && revision === state.revision) timeline.update(id, page.items);
 		} catch (error) {
-			if ([401, 403].includes(error.status)) return revoke();
+			if ([401, 403].includes(error.status)) return denied();
 			if (generation === state.generation && error.name !== 'AbortError') announce('No se pudo actualizar el historial.');
 		}
 	}
@@ -222,16 +326,23 @@
 		setView('list');
 	}
 	function setView(view, focus) {
-		workspace.dataset.view = view;
+		nav.show(view, { focus: false });
 		if (focus) requestAnimationFrame(() => focus.focus());
 	}
 	async function openThread(id, focus = true) {
+		if (state.sessionLost) {
+			// Con la sesión caducada solo se vuelve al hilo ya abierto, sin recargarlo ni vaciar su compositor.
+			if (state.selected?.id === id) setView('chat');
+			else announce('Inicia sesión de nuevo para abrir conversaciones.');
+			return;
+		}
 		state.controller?.abort();
 		state.controller = new AbortController();
 		const signal = state.controller.signal;
 		const generation = ++state.generation;
 		state.selected = state.threads.find((thread) => thread.id === id);
 		if (!state.selected) return;
+		state.opening = id;
 		state.mode = 'reply';
 		state.cart = null;
 		composer.replaceChildren();
@@ -252,26 +363,24 @@
 			timeline.open(id, page);
 			if (state.selected.version > thread.version) refreshHistory(id);
 			drawDetail();
+			state.opening = null;
 			if (can('sell')) {
 				try {
 					const cart = await adapter.cart(id, signal);
 					if (generation === state.generation) { state.cart = cart; drawDetail(); }
 				} catch (error) {
 					if (generation !== state.generation || error.name === 'AbortError') return;
-					if (error.status === 401 || error.status === 403) { revoke(); return; }
+					if (error.status === 401 || error.status === 403) { denied(); return; }
 					detail.append(el('p', 'bsc-chat__empty', 'No se pudo consultar la bolsa.'));
 				}
 			}
-		} catch (error) { if ([401, 403].includes(error.status)) return revoke();
-			if (generation === state.generation && error.name !== 'AbortError') timeline.error(() => openThread(id)); }
+		} catch (error) { if ([401, 403].includes(error.status)) return denied();
+			if (generation === state.generation && error.name !== 'AbortError') { state.opening = null; timeline.error(() => openThread(id)); } }
 	}
 	function drawThread() {
 		const thread = state.selected;
 		head.replaceChildren();
-		const back = button('← Volver', () => {
-			setView('list');
-			rows.querySelector('[data-id="' + CSS.escape(thread.id) + '"]')?.focus();
-		}, true);
+		const back = button('← Volver', () => nav.back(), true);
 		back.classList.add('bsc-chat__back');
 		head.append(back, avatar(thread));
 		const label = el('div');
@@ -284,6 +393,7 @@
 				setView('detail', find('[data-detail-title]'));
 			}, true);
 			bag.classList.add('bsc-chat__bag');
+			bag.dataset.navControl = 'bag';
 			head.append(bag);
 		}
 	}
@@ -296,7 +406,11 @@
 			const reason = el('div', 'bsc-chat__reason');
 			reason.append(el('strong', '', thread.reason || 'Conversación con el bot'), el('p', 'bsc-chat__channel', thread.state === 'waiting' ? 'Bot en pausa · En espera' : 'Bot activo'));
 			composer.append(reason);
-			if (can('reply')) composer.append(button('Tomar chat', () => mutate('take', { version: state.selected.version })));
+			if (can('reply')) {
+				const take = button('Tomar chat', () => mutate('take', { version: state.selected.version }));
+				take.disabled = state.sessionLost;
+				composer.append(take);
+			}
 			return;
 		}
 		if (thread.state !== 'human' || thread.owner_id !== Number(root.dataset.user) || !can('reply')) {
@@ -322,6 +436,7 @@
 		input.addEventListener('input', () => state.drafts.set(key, input.value));
 		const submit = el('button', 'bsc-chat__button', state.mode === 'note' ? 'Guardar nota privada' : 'Enviar');
 		submit.type = 'submit';
+		submit.disabled = state.sessionLost;
 		form.append(input, submit);
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
@@ -330,12 +445,21 @@
 		composer.append(form);
 	}
 	async function mutate(action, body, key) {
-		if (state.busy) return;
+		if (state.busy || state.sessionLost) return;
 		state.busy = true;
 		const id = state.selected.id;
 		composer.querySelectorAll('button').forEach((control) => { control.disabled = true; });
 		try {
-			const result = await adapter.command(id, action, body);
+			// Notas y respuestas: el mismo texto reutiliza el comando y su clave de idempotencia (la respuesta pudo perderse tras llegar).
+			let command;
+			const pending = key ? state.pending.get(key) : null;
+			if (pending && pending.text === body.text) command = pending.command;
+			else {
+				command = adapter.prepare(id, action, body);
+				if (key) state.pending.set(key, { text: body.text, id, action, body, idem: command.key, command });
+			}
+			const result = await adapter.send(command);
+			if (key) state.pending.delete(key);
 			if (key && state.drafts.get(key)?.trim() === body.text) state.drafts.delete(key);
 			if (state.selected?.id !== id) return;
 			if (action === 'take') {
@@ -370,10 +494,12 @@
 		} catch (error) {
 			if (state.selected?.id !== id && ![401, 403].includes(error.status)) return;
 			if (error.status === 409) {
+				// Con la clave nueva el servidor no la conoce: la versión cambió de verdad y el siguiente intento debe partir de la actual.
+				if (key) state.pending.delete(key);
 				announce('El chat cambió de responsable. Se conserva el borrador.');
 				await openThread(id);
 			} else if (error.status === 401 || error.status === 403) {
-				revoke();
+				denied();
 			} else {
 				drawComposer();
 				composer.append(el('p', 'bsc-chat__channel', 'No se confirmó la operación. Revisa el historial antes de reintentar.'));
@@ -384,10 +510,7 @@
 	const money = (cents) => '$' + Math.round(cents / 100).toLocaleString('es-CO');
 	function drawDetail() {
 		detail.replaceChildren();
-		const back = button('← Volver al chat', () => {
-			setView('chat');
-			head.querySelector('.bsc-chat__bag')?.focus();
-		}, true);
+		const back = button('← Volver al chat', () => nav.back(), true);
 		back.classList.add('bsc-chat__back');
 		detail.append(back);
 		if (!can('sell')) {

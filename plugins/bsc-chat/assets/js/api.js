@@ -44,10 +44,10 @@
 		changes(cursor, signal) { return this.request('changes', { query: { cursor, limit: 50 }, signal }); }
 		get(id, signal) { return this.request('threads/' + encodeURIComponent(id), { signal }); }
 		messages(id, before, signal) { return this.request('threads/' + encodeURIComponent(id) + '/messages', { query: { before, limit: 50 }, signal }); }
-		command(id, action, body) {
+		// `key` permite reconstruir en un cliente nuevo un comando ya intentado, con la misma clave de idempotencia.
+		command(id, action, body, key = uuid()) {
 			if (!/^[a-z][a-z0-9_-]*$/.test(action)) throw new Error('Acción no permitida.');
 			const session = this.session;
-			const key = uuid();
 			const payload = JSON.stringify(body);
 			return { key, send: async (signal) => {
 				if (session !== this.session) throw new DOMException('Equipo cambiado.', 'AbortError');

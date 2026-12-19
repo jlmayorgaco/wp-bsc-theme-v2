@@ -17,8 +17,8 @@ const php = process.env.BSC_PHP || process.env.PHP_BINARY || 'php';
 const shots = process.env.BSC_QA01_SHOTS || '';
 const BASE = 'https://chat.test';
 const CAPS = ['bsc_chat_read', 'bsc_chat_reply', 'bsc_chat_notes', 'bsc_chat_assign', 'bsc_chat_sell'];
-const STYLES = ['tokens', 'inbox', 'list', 'thread'].map((name) => path.join(plugin, 'assets/css/' + name + '.css'));
-const SCRIPTS = ['api', 'store', 'sync', 'inbox', 'thread', 'app'].map((name) => path.join(plugin, 'assets/js/' + name + '.js'));
+const STYLES = ['tokens', 'inbox', 'list', 'thread', 'responsive'].map((name) => path.join(plugin, 'assets/css/' + name + '.css'));
+const SCRIPTS = ['api', 'store', 'sync', 'inbox', 'thread', 'navigation', 'app'].map((name) => path.join(plugin, 'assets/js/' + name + '.js'));
 const NOTE = 'SENTINELA-NOTA-PRIVADA-7731';
 const id = (n) => '00000000-0000-4000-8000-0000000000' + String(n).padStart(2, '0');
 
@@ -230,13 +230,6 @@ const WIDTHS = [320, 390, 412, 768, 1024, 1366, 1536];
 const PRIVATE = 'Nota interna sintética: confirmar existencias con bodega';
 const height = (width) => (width >= 768 ? 900 : 844);
 
-// Fallos reales conocidos: se ejecutan siempre como «expected to fail»; en rojo en cuanto se corrijan. BSC_QA01_PROBE=1 las ejecuta normales.
-const probe = process.env.BSC_QA01_PROBE === '1';
-const known = (title, reason, body) => test(title, async ({ context }) => {
-	test.fail(!probe, reason);
-	await body({ context });
-});
-
 test.beforeEach(({}, info) => {
 	pageErrors = [];
 	test.skip(info.project.name !== 'desktop', 'Las referencias visuales se generan solo en «desktop»; cada prueba fija su ancho.');
@@ -331,21 +324,19 @@ for (const width of [390, 1366]) {
 		await snap(page, 'estado-permiso-retirado-' + width);
 	});
 
-	known(`sesión caducada con borrador a ${width} px: invitación a reingresar y borrador conservado`,
-		'Fallo F1 (ver QA01.md): app.js trata el 401 como permiso retirado, descarta el borrador y no ofrece reingreso; la referencia visual se creará cuando se corrija. Hoy esta pantalla es idéntica a la de permiso retirado y por eso no se guarda como referencia.',
-		async ({ context }) => {
-			const s = makeServer();
-			const page = await open(context, s, { width, height: height(width) });
-			await openThread(page, 'Contacto Alfa');
-			await page.getByRole('button', { name: 'Tomar chat' }).click();
-			await expect(status(page)).toHaveText('Chat tomado.');
-			await area(page, 'Respuesta al cliente').fill('Respuesta pendiente de enviar');
-			s.deny = 401;
-			await page.getByRole('button', { name: 'Enviar', exact: true }).click();
-			await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
-			await expect(area(page, 'Respuesta al cliente')).toHaveValue('Respuesta pendiente de enviar');
-			await snap(page, 'estado-sesion-caducada-' + width);
-		});
+	test(`sesión caducada con borrador a ${width} px: invitación a reingresar y borrador conservado`, async ({ context }) => {
+		const s = makeServer();
+		const page = await open(context, s, { width, height: height(width) });
+		await openThread(page, 'Contacto Alfa');
+		await page.getByRole('button', { name: 'Tomar chat' }).click();
+		await expect(status(page)).toHaveText('Chat tomado.');
+		await area(page, 'Respuesta al cliente').fill('Respuesta pendiente de enviar');
+		s.deny = 401;
+		await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+		await expect(area(page, 'Respuesta al cliente')).toHaveValue('Respuesta pendiente de enviar');
+		await snap(page, 'estado-sesion-caducada-' + width);
+	});
 
 	test(`segunda pestaña ve el conflicto de la toma a ${width} px`, async ({ context }, info) => {
 		const s = makeServer();

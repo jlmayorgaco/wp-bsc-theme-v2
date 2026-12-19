@@ -19,8 +19,8 @@ const php = process.env.BSC_PHP || process.env.PHP_BINARY || 'php';
 const shots = process.env.BSC_QA01_SHOTS || '';
 const BASE = 'https://chat.test';
 const CAPS = ['bsc_chat_read', 'bsc_chat_reply', 'bsc_chat_notes', 'bsc_chat_assign', 'bsc_chat_sell'];
-const STYLES = ['tokens', 'inbox', 'list', 'thread'].map((name) => path.join(plugin, 'assets/css/' + name + '.css'));
-const SCRIPTS = ['api', 'store', 'sync', 'inbox', 'thread', 'app'].map((name) => path.join(plugin, 'assets/js/' + name + '.js'));
+const STYLES = ['tokens', 'inbox', 'list', 'thread', 'responsive'].map((name) => path.join(plugin, 'assets/css/' + name + '.css'));
+const SCRIPTS = ['api', 'store', 'sync', 'inbox', 'thread', 'navigation', 'app'].map((name) => path.join(plugin, 'assets/js/' + name + '.js'));
 const NOTE = 'SENTINELA-NOTA-PRIVADA-7731';
 const id = (n) => '00000000-0000-4000-8000-0000000000' + String(n).padStart(2, '0');
 
@@ -243,14 +243,6 @@ const unnamed = (page) => page.evaluate(() => {
 	return bad;
 });
 
-// Fallos reales conocidos (F1-F4): se ejecutan siempre como «expected to fail». Cuando el código se corrija la prueba pasará y
-// Playwright la marcará en rojo («expected to fail, but passed»): hay que quitar `known`. BSC_QA01_PROBE=1 las ejecuta como pruebas normales.
-const probe = process.env.BSC_QA01_PROBE === '1';
-const known = (title, reason, body) => test(title, async ({ context }) => {
-	test.fail(!probe, reason);
-	await body({ context });
-});
-
 test.beforeEach(({}, info) => {
 	pageErrors = [];
 	test.skip(info.project.name !== 'desktop', 'Cada prueba fija su viewport: correr en mobile y tablet triplicaría sin cobertura nueva.');
@@ -356,9 +348,7 @@ test('permiso retirado a mitad de una respuesta: se descarta el texto y se detie
 	expect(s.calls.length).toBe(before);
 });
 
-known('sesión caducada: invitación explícita a iniciar sesión de nuevo y borradores conservados en la bandeja real',
-	'Fallo de integración: app.js trata el 401 como permiso retirado (revoke) y descarta los borradores. Composer ya implementa la vista «expired» con «Iniciar sesión de nuevo», pero app.js no lo usa (pendiente de OPS03/UI05).',
-	async ({ context }) => {
+test('sesión caducada (401): invitación a iniciar sesión de nuevo y borradores conservados; no se confunde con permiso retirado', async ({ context }) => {
 	const s = makeServer();
 	const page = await open(context, s);
 	await take(page, 'Contacto Alfa');
@@ -368,8 +358,187 @@ known('sesión caducada: invitación explícita a iniciar sesión de nuevo y bor
 	// El 401 llega antes de guardar: el texto solo puede seguir en pantalla si la bandeja lo conserva.
 	expect(s.messages.get(id(1))).toHaveLength(3);
 	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+	await expect(page.locator('.bsc-chat__session')).toContainText('Tu sesión caducó');
+	await expect(page.locator('.bsc-chat__workspace')).not.toContainText('Tu sesión o permiso ya no está disponible');
 	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador que debe sobrevivir');
+	await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
+	await expect(status(page)).toHaveText('Sesión caducada.');
+	// Con la sesión caducada no se envía nada más: ni la bandeja ni el sondeo llaman al servidor.
+	const before = s.calls.length;
+	await page.waitForTimeout(400);
+	expect(s.calls.length).toBe(before);
+});
+
+test('sesión caducada: al volver con sesión nueva el borrador sigue y se envía una sola vez; con otra persona no se reanuda', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await take(page, 'Contacto Alfa');
+	await area(page, 'Respuesta al cliente').fill('Borrador tras reingresar');
+	s.deny = 401;
+	await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+	// La comprobación de sesión es un fetch de la propia pantalla: sin sesión devuelve el formulario de acceso; luego, la página de otra persona.
+	let who = 'nadie';
+	await context.route('**/wp-admin/admin.php**', (route) => {
+		if (route.request().resourceType() !== 'fetch') return route.fallback();
+		if (who === 'nadie') return route.fulfill({ contentType: 'text/html', body: '<html><body><form id="loginform"></form></body></html>' });
+		return route.fallback({ url: BASE + '/wp-admin/admin.php?page=bsc-chat-inbox&as=' + who });
 	});
+	const popup = context.waitForEvent('page');
+	await page.getByRole('button', { name: 'Iniciar sesión de nuevo' }).click();
+	expect((await popup).url()).toContain('/wp-login.php');
+	// Aún sin sesión: la pantalla sigue pidiendo reingreso y no pierde nada.
+	await page.getByRole('button', { name: 'Ya inicié sesión' }).click();
+	await expect(status(page)).toHaveText('Todavía no hay una sesión activa.');
+	await expect(page.locator('.bsc-chat__session')).toBeVisible();
+	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador tras reingresar');
+	// Si quien entró es otra persona, no se reanuda con sus borradores.
+	who = '8';
+	await page.getByRole('button', { name: 'Ya inicié sesión' }).click();
+	await expect(status(page)).toHaveText('Esa sesión es de otra persona. Recarga la página para continuar con ella.');
+	await expect(page.locator('.bsc-chat__session')).toBeVisible();
+	// La sesión vuelve: se obtiene un nonce nuevo y el borrador sigue ahí.
+	who = '7';
+	s.deny = 0;
+	await page.getByRole('button', { name: 'Ya inicié sesión' }).click();
+	await expect(page.locator('.bsc-chat__session')).toHaveCount(0);
+	await expect(status(page)).toHaveText('Sesión restablecida.');
+	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador tras reingresar');
+	await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+	await expect(status(page)).toHaveText('Respuesta registrada.');
+	expect(s.messages.get(id(1)).filter((m) => m.body === 'Borrador tras reingresar')).toHaveLength(1);
+});
+
+const posts = (s, re) => s.calls.filter((c) => re.test(c.path) && c.method === 'POST');
+// Reingreso con el flujo de la pantalla: abre el acceso en otra pestaña y comprueba la sesión.
+async function relogin(page) {
+	const popup = page.context().waitForEvent('page');
+	await page.getByRole('button', { name: 'Iniciar sesión de nuevo' }).click();
+	await (await popup).close();
+	await page.getByRole('button', { name: 'Ya inicié sesión' }).click();
+	await expect(status(page)).toHaveText('Sesión restablecida.');
+}
+
+for (const kind of ['respuesta', 'nota']) {
+	test(`respuesta perdida, 401 y reconexión: la ${kind} se guarda una sola vez con la misma clave`, async ({ context }) => {
+		const s = makeServer();
+		const page = await open(context, s);
+		const note = kind === 'nota';
+		const endpoint = note ? /\/notes$/ : /\/messages$/;
+		const text = 'Texto único de reintento ' + kind;
+		if (note) {
+			await openThread(page, 'Contacto Beta');
+			await page.getByRole('button', { name: 'Nota privada', exact: true }).click();
+		} else await take(page, 'Contacto Alfa');
+		const label = note ? 'Nota privada' : 'Respuesta al cliente';
+		const submit = note ? 'Guardar nota privada' : 'Enviar';
+		await area(page, label).fill(text);
+		s.fail(endpoint, 'abort-after', 1, 'POST');
+		await page.getByRole('button', { name: submit, exact: true }).click();
+		await expect(status(page)).toHaveText('Operación sin confirmar.');
+		s.deny = 401;
+		await page.getByRole('button', { name: submit, exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+		s.deny = 0;
+		await relogin(page);
+		await expect(area(page, label)).toHaveValue(text);
+		await page.getByRole('button', { name: submit, exact: true }).click();
+		await expect(status(page)).toHaveText(note ? 'Nota guardada.' : 'Respuesta registrada.');
+		expect(new Set(posts(s, endpoint).map((c) => c.key)).size).toBe(1);
+		if (note) expect(s.notes.filter((n) => n.body === text)).toHaveLength(1);
+		else expect(s.messages.get(id(1)).filter((m) => m.body === text)).toHaveLength(1);
+	});
+}
+
+test('reconexión con el hilo abierto fuera de la primera página de la lista: conserva el hilo y el borrador', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await take(page, 'Contacto Alfa');
+	await area(page, 'Respuesta al cliente').fill('Borrador fuera de la primera página');
+	s.deny = 401;
+	await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+	s.deny = 0;
+	const original = s.handler;
+	s.handler = async (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname.endsWith('/bsc-chat/v1/threads') && !url.searchParams.get('cursor')) {
+			return route.fulfill({ json: { items: Array.from(s.threads.values()).filter((t) => t.id !== id(1)), next_cursor: 'p2' } });
+		}
+		return original(route);
+	};
+	await relogin(page);
+	await expect(row(page, 'Contacto Beta')).toBeVisible();
+	await page.waitForTimeout(600);
+	await expect(status(page)).not.toHaveText('Esta conversación ya no está disponible.');
+	await expect(page.locator('[data-thread-head] h2')).toHaveText('Contacto Alfa');
+	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador fuera de la primera página');
+});
+
+test('401 al abrir un hilo: no se abre otro mientras la sesión esté caducada y al reconectar se carga el historial', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	s.deny = 401;
+	await row(page, 'Contacto Beta').click();
+	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+	// Sin sesión no hay compositor habilitado ni se abre otro hilo.
+	await expect(page.locator('[data-composer] textarea')).toHaveCount(0);
+	const before = s.calls.length;
+	await row(page, 'Contacto Gamma').click();
+	await page.waitForTimeout(300);
+	expect(s.calls.length).toBe(before);
+	await expect(page.locator('[data-thread-head] h2')).toHaveText('Contacto Beta');
+	s.deny = 0;
+	await relogin(page);
+	await expect(page.locator('[data-history]')).toContainText('Mensaje sintético 1 de Contacto Beta');
+	await expect(page.locator('[data-history]')).not.toContainText('Cargando historial');
+	await expect(area(page, 'Respuesta al cliente')).toBeVisible();
+});
+
+test('móvil: 401 en la bolsa, atrás y atrás: el borrador sigue al volver al mismo hilo y tras reconectar', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s, { width: 390, height: 844 });
+	await take(page, 'Contacto Alfa');
+	await area(page, 'Respuesta al cliente').fill('Borrador en móvil');
+	await page.getByRole('button', { name: 'Bolsa' }).click();
+	s.deny = 401;
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+	await page.goBack();
+	await page.goBack();
+	await expect(page.locator('.bsc-chat__workspace')).toHaveAttribute('data-view', 'list');
+	await row(page, 'Contacto Alfa').click();
+	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador en móvil');
+	s.deny = 0;
+	await relogin(page);
+	await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador en móvil');
+});
+
+test('reconexión refresca las capacidades: si se retira responder, ya no hay compositor', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await take(page, 'Contacto Alfa');
+	await area(page, 'Respuesta al cliente').fill('Borrador con permisos recortados');
+	s.deny = 401;
+	await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+	s.deny = 0;
+	s.caps = CAPS.filter((cap) => cap !== 'bsc_chat_reply');
+	await relogin(page);
+	await expect(page.locator('[data-composer] textarea')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toHaveCount(0);
+});
+
+test('permiso retirado (403) sigue siendo distinto: se descartan los borradores y no hay invitación a reingresar', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await take(page, 'Contacto Alfa');
+	await area(page, 'Respuesta al cliente').fill('Borrador que se descarta');
+	s.deny = 403;
+	await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+	await expect(page.locator('.bsc-chat__workspace')).toContainText('Tu sesión o permiso ya no está disponible');
+	await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toHaveCount(0);
+	await expect(page.locator('textarea')).toHaveCount(0);
+});
 
 // ---------------------------------------------------------------- dos pestañas
 
@@ -571,35 +740,33 @@ async function retryUntilSaved(page, s, { submit, mode, endpoint, ok }) {
 	}
 	return falseConflict;
 }
-const lostReason = (what) => 'Fallo real de app.js: mutate() pide una clave de idempotencia nueva en cada intento (Client.command). Si ' + what + ' llegó al servidor pero la respuesta se perdió, el primer reintento recibe un 409 y la pantalla dice «El chat cambió de responsable» (falso: solo subió la versión) y conserva el borrador; el siguiente intento, ya con la versión nueva, la guarda por segunda vez. Composer sí reutiliza la clave; app.js aún no lo usa (OPS03).';
 
-known('reintento tras una respuesta perdida no duplica la nota ni acusa un cambio de responsable falso',
-	lostReason('la nota'),
-	async ({ context }) => {
-		const s = makeServer();
-		const page = await open(context, s);
-		await openThread(page, 'Contacto Beta');
-		await page.getByRole('button', { name: 'Nota privada', exact: true }).click();
-		await area(page, 'Nota privada').fill(NOTE);
-		s.fail(/\/notes$/, 'abort-after', 1, 'POST');
-		const falseConflict = await retryUntilSaved(page, s, { submit: 'Guardar nota privada', mode: 'Nota privada', endpoint: /\/notes$/, ok: 'Nota guardada.' });
-		expect(s.notes).toHaveLength(1);
-		expect(falseConflict).toBe(false);
-	});
+test('reintento tras una respuesta perdida no duplica la nota ni acusa un cambio de responsable falso', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await openThread(page, 'Contacto Beta');
+	await page.getByRole('button', { name: 'Nota privada', exact: true }).click();
+	await area(page, 'Nota privada').fill(NOTE);
+	s.fail(/\/notes$/, 'abort-after', 1, 'POST');
+	const falseConflict = await retryUntilSaved(page, s, { submit: 'Guardar nota privada', mode: 'Nota privada', endpoint: /\/notes$/, ok: 'Nota guardada.' });
+	expect(s.notes).toHaveLength(1);
+	expect(falseConflict).toBe(false);
+	// El reintento reutiliza la clave de idempotencia del primer envío.
+	expect(new Set(s.calls.filter((c) => /\/notes$/.test(c.path) && c.method === 'POST').map((c) => c.key)).size).toBe(1);
+});
 
-known('reintento tras una respuesta perdida no duplica la respuesta a la clienta ni acusa un cambio de responsable falso',
-	lostReason('la respuesta a la clienta'),
-	async ({ context }) => {
-		const s = makeServer();
-		const page = await open(context, s);
-		await openThread(page, 'Contacto Beta');
-		const text = 'Respuesta sintética que debe llegar una sola vez';
-		await area(page, 'Respuesta al cliente').fill(text);
-		s.fail(/\/messages$/, 'abort-after', 1, 'POST');
-		const falseConflict = await retryUntilSaved(page, s, { submit: 'Enviar', endpoint: /\/messages$/, ok: 'Respuesta registrada.' });
-		expect(s.messages.get(id(2)).filter((m) => m.body === text)).toHaveLength(1);
-		expect(falseConflict).toBe(false);
-	});
+test('reintento tras una respuesta perdida no duplica la respuesta a la clienta ni acusa un cambio de responsable falso', async ({ context }) => {
+	const s = makeServer();
+	const page = await open(context, s);
+	await openThread(page, 'Contacto Beta');
+	const text = 'Respuesta sintética que debe llegar una sola vez';
+	await area(page, 'Respuesta al cliente').fill(text);
+	s.fail(/\/messages$/, 'abort-after', 1, 'POST');
+	const falseConflict = await retryUntilSaved(page, s, { submit: 'Enviar', endpoint: /\/messages$/, ok: 'Respuesta registrada.' });
+	expect(s.messages.get(id(2)).filter((m) => m.body === text)).toHaveLength(1);
+	expect(falseConflict).toBe(false);
+	expect(new Set(s.calls.filter((c) => /\/messages$/.test(c.path) && c.method === 'POST').map((c) => c.key)).size).toBe(1);
+});
 
 // ---------------------------------------------------------------- teclado, foco, nombres, scroll
 
@@ -717,34 +884,55 @@ for (const width of [320, 390, 412, 768, 1024, 1366, 1536]) {
 	});
 }
 
-known('objetivos táctiles de 44 × 44 px en móvil (lista, chat y bolsa)',
-	'Fallo real de estilos: el enlace «BSC, volver a WordPress» de la cabecera mide 97 × 32 px a 390 px (INTERFAZ.md exige objetivos de 44 × 44 px). Ver inbox.css, regla .bsc-chat__brand. No es archivo de QA01.',
-	async ({ context }) => {
+for (const width of [320, 390, 412]) {
+	test(`objetivos táctiles de 44 × 44 px a ${width} px (lista, chat, bolsa y sesión caducada)`, async ({ context }) => {
 		const s = makeServer();
-		const page = await open(context, s, { width: 390, height: 844 });
+		const page = await open(context, s, { width, height: 844 });
 		const small = () => page.evaluate(() => Array.from(document.querySelectorAll('.bsc-chat button, .bsc-chat a[href], .bsc-chat select, .bsc-chat input, .bsc-chat textarea')).filter((n) => {
 			const c = getComputedStyle(n); const r = n.getBoundingClientRect();
 			return c.display !== 'none' && c.visibility !== 'hidden' && r.width && (r.width < 44 || r.height < 44);
 		}).map((n) => (n.getAttribute('aria-label') || n.textContent || n.className).trim().slice(0, 30) + ' ' + Math.round(n.getBoundingClientRect().width) + '×' + Math.round(n.getBoundingClientRect().height)));
 		const found = new Set(await small());
+		const collect = async () => (await small()).forEach((item) => found.add(item));
 		await take(page, 'Contacto Alfa');
-		(await small()).forEach((item) => found.add(item));
+		await collect();
 		await page.getByRole('button', { name: 'Bolsa' }).click();
-		(await small()).forEach((item) => found.add(item));
+		await collect();
+		await page.getByRole('button', { name: '← Volver al chat' }).click();
+		await area(page, 'Respuesta al cliente').fill('Borrador');
+		s.deny = 401;
+		await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Iniciar sesión de nuevo' })).toBeVisible();
+		await collect();
 		expect([...found]).toEqual([]);
 	});
+}
 
-// ---------------------------------------------------------------- pendientes sin fixture
+// ---------------------------------------------------------------- navegación del navegador en móvil
 
-known('Volver del navegador en móvil regresa de chat a lista (navigation.js integrado en app.js)',
-	'Fallo de integración: app.js llama setView() directamente y no usa BscChat.Navigation (UI06 lo deja a OPS03); navigation.js y responsive.css ni se encolan en Assets.php. Reproducción: 390 px, abrir un chat y history.back() sale de la bandeja.',
-	async ({ context }) => {
+for (const width of [320, 390, 412]) {
+	test(`Volver del navegador a ${width} px recorre bolsa → chat → lista sin salir de la bandeja ni perder el borrador`, async ({ context }) => {
 		const s = makeServer();
-		const page = await open(context, s, { width: 390, height: 844 });
-		await openThread(page, 'Contacto Alfa');
+		const page = await open(context, s, { width, height: 844 });
+		const view = () => page.locator('.bsc-chat__workspace').getAttribute('data-view');
+		await take(page, 'Contacto Alfa');
+		await area(page, 'Respuesta al cliente').fill('Borrador que no se pierde al navegar');
+		await page.getByRole('button', { name: 'Bolsa' }).click();
+		await expect(page.getByRole('heading', { name: 'Carrito' })).toBeVisible();
+		expect(await view()).toBe('detail');
 		await page.goBack();
-		await expect(page.locator('.bsc-chat__workspace')).toHaveAttribute('data-view', 'list');
+		await expect.poll(view).toBe('chat');
+		await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador que no se pierde al navegar');
+		await page.goBack();
+		await expect.poll(view).toBe('list');
+		expect(page.url()).toContain('/wp-admin/admin.php?page=bsc-chat-inbox');
+		// De nuevo en el chat, el borrador sigue y el botón Volver de la pantalla hace lo mismo que el del navegador.
+		await row(page, 'Contacto Alfa').click();
+		await expect(area(page, 'Respuesta al cliente')).toHaveValue('Borrador que no se pierde al navegar');
+		await page.getByRole('button', { name: '← Volver', exact: true }).click();
+		await expect.poll(view).toBe('list');
 	});
+}
 
 test.fixme('teclado virtual real, zoom del navegador al 200 % y área segura con muesca', async () => {
 	// Sin fixture: requiere un dispositivo o emulador con teclado en pantalla; solo se simula visualViewport en UI06.

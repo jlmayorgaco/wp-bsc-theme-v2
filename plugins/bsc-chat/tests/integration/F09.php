@@ -822,7 +822,7 @@ try {
 	$GLOBALS['f09']['scripts'] = array();
 	$GLOBALS['f09']['screen']  = (object) array( 'id' => Menu::hook() );
 	Assets::enqueue();
-	check_f09( isset( $GLOBALS['f09']['scripts']['bsc-chat-app'] ) && 6 === count( $GLOBALS['f09']['scripts'] ), 'La bandeja conserva sus recursos.' );
+	check_f09( isset( $GLOBALS['f09']['scripts']['bsc-chat-app'] ) && 7 === count( $GLOBALS['f09']['scripts'] ), 'La bandeja conserva sus recursos.' );
 
 	// Con el módulo apagado nada se monta, se muestra ni se encola, aunque haya pantallas descubiertas.
 	putenv( 'BSC_CHAT_ENABLED=0' );
