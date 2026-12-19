@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 defined( 'ABSPATH' ) || exit;
 ?>
-<section class="bsc-chat bsc-assistant" data-bsc-assistant data-rest="<?php echo esc_url( $rest_url ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" aria-label="Asistente BSC">
+<section class="bsc-chat bsc-assistant" data-bsc-assistant data-rest="<?php echo esc_url( $rest_url ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" aria-label="Asistente BSC" data-personality-store="<?php echo ! empty( $personality_store ) ? '1' : '0'; ?>">
 	<header class="bsc-assistant__bar">
 		<a href="<?php echo esc_url( $back_url ); ?>" aria-label="BSC, volver al administrador" class="bsc-assistant__brand">
 			<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M1 7 Q5 1 10 7 T19 7 T28 7 T37 7 T46 7 M1 16 Q5 10 10 16 T19 16 T28 16 T37 16 T46 16 M1 25 Q5 19 10 25 T19 25 T28 25 T37 25 T46 25"/></svg>BSC
@@ -37,7 +37,8 @@ defined( 'ABSPATH' ) || exit;
 		<div data-editor hidden>
 			<nav class="bsc-assistant__tabs" aria-label="Secciones del asistente">
 				<button type="button" data-tab="instructions" aria-current="true">Instrucciones</button>
-				<button type="button" data-tab="sources">Fuentes</button>
+				<button type="button" data-tab="personality">Personalidad</button>
+					<button type="button" data-tab="sources">Fuentes</button>
 				<button type="button" data-tab="handoff">Atención humana</button>
 				<button type="button" data-tab="channels">Canales</button>
 				<button type="button" data-tab="versions">Versiones</button>
@@ -52,11 +53,82 @@ defined( 'ABSPATH' ) || exit;
 						<div data-topics></div>
 						<p class="bsc-assistant__note"><svg viewBox="0 0 20 20" aria-hidden="true" width="16" height="16"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V6a3 3 0 0 1 6 0v2M10 11v3"/></svg> El acceso a pedidos y pagos está protegido por el sistema.</p>
 					</section>
+					<section data-panel="personality" hidden>
+						<h2>Personalidad y horario</h2>
+						<p class="bsc-assistant__note" data-personality-note hidden>Tono, emojis y horario todavía no se guardan en el servidor. La vista previa funciona, pero el borrador solo conserva el resto de los campos.</p>
+						<label class="bsc-assistant__field">Tono<select data-personality="tone" aria-label="Tono"><option value="formal">Formal</option><option value="close">Cercano</option><option value="fun">Divertido</option></select></label>
+						<label class="bsc-assistant__field">Saludo<textarea data-field="greeting" maxlength="400" rows="3" required></textarea></label>
+						<label class="bsc-assistant__field">Emojis<select data-personality="emoji" aria-label="Emojis"><option value="none">Ninguno</option><option value="moderate">Moderado</option><option value="frequent">Frecuente</option></select></label>
+						<fieldset class="bsc-assistant__hours">
+							<legend>Horario de atención (America/Bogotá)</legend>
+							<div class="bsc-assistant__day" data-day="mon">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="mon">Lunes</label>
+								<label>Abre<input type="time" data-day-from="mon" aria-label="Lunes abre"></label>
+								<label>Cierra<input type="time" data-day-to="mon" aria-label="Lunes cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="tue">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="tue">Martes</label>
+								<label>Abre<input type="time" data-day-from="tue" aria-label="Martes abre"></label>
+								<label>Cierra<input type="time" data-day-to="tue" aria-label="Martes cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="wed">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="wed">Miércoles</label>
+								<label>Abre<input type="time" data-day-from="wed" aria-label="Miércoles abre"></label>
+								<label>Cierra<input type="time" data-day-to="wed" aria-label="Miércoles cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="thu">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="thu">Jueves</label>
+								<label>Abre<input type="time" data-day-from="thu" aria-label="Jueves abre"></label>
+								<label>Cierra<input type="time" data-day-to="thu" aria-label="Jueves cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="fri">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="fri">Viernes</label>
+								<label>Abre<input type="time" data-day-from="fri" aria-label="Viernes abre"></label>
+								<label>Cierra<input type="time" data-day-to="fri" aria-label="Viernes cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="sat">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="sat">Sábado</label>
+								<label>Abre<input type="time" data-day-from="sat" aria-label="Sábado abre"></label>
+								<label>Cierra<input type="time" data-day-to="sat" aria-label="Sábado cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<div class="bsc-assistant__day" data-day="sun">
+								<label class="bsc-assistant__day-name"><input type="checkbox" data-day-open="sun">Domingo</label>
+								<label>Abre<input type="time" data-day-from="sun" aria-label="Domingo abre"></label>
+								<label>Cierra<input type="time" data-day-to="sun" aria-label="Domingo cierra"></label>
+								<small data-day-note hidden>termina al día siguiente</small>
+							</div>
+							<p role="alert" data-hours-error hidden></p>
+						</fieldset>
+						<label class="bsc-assistant__field">Mensaje fuera de horario<textarea data-personality="after_hours" maxlength="400" rows="3" required></textarea></label>
+						<div class="bsc-assistant__check">
+							<h3>Comprobar el horario</h3>
+							<p aria-live="polite" data-testid="hours-now" data-hours-now></p>
+							<label>Comprobar día<select data-check-day aria-label="Comprobar día"><option value="mon">Lunes</option><option value="tue">Martes</option><option value="wed">Miércoles</option><option value="thu">Jueves</option><option value="fri">Viernes</option><option value="sat">Sábado</option><option value="sun">Domingo</option></select></label>
+							<label>Comprobar hora<input type="time" data-check-time value="12:00"></label>
+							<p aria-live="polite" data-testid="hours-result" data-hours-result></p>
+						</div>
+						<section class="bsc-assistant__channels-preview" aria-label="Vista previa por canal" data-channel-preview>
+							<h3>Vista previa por canal</h3>
+							<p data-preview-meta></p>
+							<label class="bsc-assistant__field">Mensaje a mostrar<select data-preview-kind aria-label="Mensaje a mostrar"><option value="greeting">Saludo</option><option value="after_hours">Fuera de horario</option></select></label>
+							<div class="bsc-assistant__previews">
+								<article class="bsc-assistant__chan bsc-assistant__chan--whatsapp" aria-label="Vista previa en WhatsApp"><h4>WhatsApp</h4><p data-bubble></p></article>
+								<article class="bsc-assistant__chan bsc-assistant__chan--instagram" aria-label="Vista previa en Instagram"><h4>Instagram</h4><p data-bubble></p></article>
+								<article class="bsc-assistant__chan bsc-assistant__chan--web" aria-label="Vista previa en Chat web"><h4>Chat web</h4><p data-bubble></p></article>
+							</div>
+							<p class="bsc-assistant__note">Vista previa del borrador. La versión activa no cambia hasta publicar.</p>
+						</section>
+					</section>
 					<section data-panel="sources" hidden>
 						<h2>Fuentes y privacidad</h2>
 						<p>El servidor verifica los productos, precios y disponibilidad en WooCommerce. Las instrucciones no cambian precios ni autorizan pagos.</p>
 						<p>La simulación utiliza ejemplos sintéticos. No incluyas datos personales, claves ni conversaciones reales.</p>
-						<label class="bsc-assistant__field">Saludo<textarea data-field="greeting" maxlength="400" rows="3" required></textarea></label>
 					</section>
 					<section data-panel="handoff" hidden>
 						<h2>Atención humana</h2>

@@ -177,3 +177,41 @@ html.wp-toolbar:has(.bsc-chat-screen) {
 	.bsc-assistant__inner:has([data-pane="preview"]) [data-show-preview] { display: none; }
 	.bsc-assistant__inner:has([data-pane="preview"]) .bsc-assistant__tabs { display: none; }
 }
+
+// ADM05 · Personalidad, horario y vista previa por canal.
+.bsc-assistant__hours { border: 1px solid var(--bsc-line); margin: 0 0 16px; padding: 12px 16px 16px; min-width: 0; }
+.bsc-assistant__hours legend { font-weight: 700; padding: 0 6px; }
+.bsc-assistant__day {
+	display: grid;
+	grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: 8px 12px;
+	align-items: center;
+	border-bottom: 1px solid var(--bsc-line);
+	padding: 6px 0;
+}
+.bsc-assistant__day label { display: block; font-size: 13px; min-width: 0; }
+.bsc-assistant__day .bsc-assistant__day-name { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; min-height: 44px; }
+.bsc-assistant__day-name input { width: 24px; height: 24px; margin: 0; }
+.bsc-assistant__day input[type=time] { display: block; width: 100%; min-height: 44px; margin-top: 2px; padding: 8px 10px; font: inherit; color: var(--bsc-ink); background: var(--bsc-surface); border: 1px solid var(--bsc-muted); border-radius: 0; }
+.bsc-assistant__day input:focus-visible, .bsc-assistant__check input:focus-visible, .bsc-assistant__check select:focus-visible { outline: 2px solid var(--bsc-focus); outline-offset: 2px; }
+.bsc-assistant__day small { grid-column: 2 / -1; color: var(--bsc-muted); font-size: 12px; }
+.bsc-assistant [data-hours-error] { background: var(--bsc-wait); border-left: 4px solid var(--bsc-focus); padding: 8px 12px; margin: 12px 0 0; font-weight: 700; }
+.bsc-assistant__check { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; background: var(--bsc-panel); padding: 4px 16px 16px; margin-bottom: 16px; }
+.bsc-assistant__check h3, .bsc-assistant__check p { grid-column: 1 / -1; }
+.bsc-assistant__check label { display: block; font-size: 13px; font-weight: 700; min-width: 0; }
+.bsc-assistant__check select, .bsc-assistant__check input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--bsc-ink); background: var(--bsc-surface); border: 1px solid var(--bsc-muted); border-radius: 0; }
+.bsc-assistant__previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
+.bsc-assistant__chan { border: 1px solid var(--bsc-line); background: var(--bsc-surface); padding: 12px; min-width: 0; }
+.bsc-assistant__chan h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+.bsc-assistant__chan [data-bubble] { margin: 0; padding: 10px 14px; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 44px; }
+.bsc-assistant__chan--whatsapp { background: var(--bsc-incoming); }
+.bsc-assistant__chan--whatsapp [data-bubble] { background: var(--bsc-surface); border-radius: 0 12px 12px 12px; }
+.bsc-assistant__chan--instagram [data-bubble] { background: var(--bsc-outgoing); border-radius: 22px; }
+.bsc-assistant__chan--web { border-top: 4px solid var(--bsc-pink); }
+.bsc-assistant__chan--web [data-bubble] { background: var(--bsc-selected); border: 1px solid var(--bsc-pink); border-radius: 4px; }
+@media (max-width: 820px) {
+	.bsc-assistant__day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	.bsc-assistant__day .bsc-assistant__day-name { grid-column: 1 / -1; }
+	.bsc-assistant__day small { grid-column: 1 / -1; }
+	.bsc-assistant__check { grid-template-columns: minmax(0, 1fr); }
+}

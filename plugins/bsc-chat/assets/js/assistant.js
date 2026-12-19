@@ -7,6 +7,69 @@
 		['promotions', 'Promociones', 'Descuentos vigentes en WooCommerce.']
 	];
 	const fields = ['instructions', 'greeting', 'handoff', 'mode'];
+	const days = [['mon', 'Lunes'], ['tue', 'Martes'], ['wed', 'Miércoles'], ['thu', 'Jueves'], ['fri', 'Viernes'], ['sat', 'Sábado'], ['sun', 'Domingo']];
+	const tones = { formal: 'Formal', close: 'Cercano', fun: 'Divertido' };
+	const emojiLevels = { none: 'Ninguno', moderate: 'Moderado', frequent: 'Frecuente' };
+	const zone = 'America/Bogota';
+	const week = 10080;
+	const dayMinutes = 1440;
+	const unsafeText = /https?:\/\/|www\.|[<>]|\{\{/i;
+	function defaultPersonality() {
+		const weekly = {};
+		days.forEach(([key]) => { weekly[key] = []; });
+		['mon', 'tue', 'wed', 'thu', 'fri'].forEach(key => { weekly[key] = [['09:00', '18:00']]; });
+		weekly.sat = [['09:00', '13:00']];
+		return { tone: 'close', emoji: 'moderate', after_hours: 'Gracias por escribirnos. Ahora estamos fuera de horario; te respondemos en cuanto abramos.', hours: { timezone: zone, weekly } };
+	}
+	function personalityOf(v) {
+		const base = defaultPersonality();
+		const p = (v && v.personality) || {};
+		const hours = p.hours && p.hours.weekly ? { timezone: zone, weekly: { ...base.hours.weekly, ...p.hours.weekly } } : base.hours;
+		return { tone: tones[p.tone] ? p.tone : base.tone, emoji: emojiLevels[p.emoji] ? p.emoji : base.emoji, after_hours: typeof p.after_hours === 'string' ? p.after_hours : base.after_hours, hours };
+	}
+	// Mismo criterio que BusinessHours.php: el cierre igual o menor que la apertura termina al día siguiente.
+	function toMinutes(text, end) {
+		if (end && text === '24:00') return dayMinutes;
+		const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text || '');
+		return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+	}
+	function segmentsOf(weekly) {
+		const out = [];
+		days.forEach(([key], index) => {
+			(weekly[key] || []).forEach(([from, to]) => {
+				const a = toMinutes(from, false), b = toMinutes(to, true);
+				const start = index * dayMinutes + a;
+				const stop = start + (b > a ? b - a : b + dayMinutes - a);
+				if (stop > week) { out.push([start, week, index], [0, stop - week, index]); } else out.push([start, stop, index]);
+			});
+		});
+		return out.sort((x, y) => x[0] - y[0]);
+	}
+	function hoursProblem(weekly) {
+		for (const [key, name] of days) {
+			for (const [from, to] of weekly[key] || []) {
+				if (toMinutes(from, false) < 0 || toMinutes(to, true) < 0) return name + ': indica la hora de apertura y de cierre.';
+				if (from === to) return name + ': la apertura y el cierre no pueden ser la misma hora.';
+			}
+		}
+		const segments = segmentsOf(weekly);
+		for (let i = 1; i < segments.length; i += 1) {
+			if (segments[i][0] < segments[i - 1][1]) return 'El horario del ' + days[segments[i - 1][2]][1].toLowerCase() + ' se solapa con el del ' + days[segments[i][2]][1].toLowerCase() + '.';
+		}
+		return '';
+	}
+	function isOpenAt(weekly, dayIndex, minute) {
+		const t = dayIndex * dayMinutes + minute;
+		return segmentsOf(weekly).some(s => t >= s[0] && t < s[1]);
+	}
+	function withEmojis(text, level) {
+		const plain = text.replace(/[\p{Emoji_Presentation}\p{Emoji_Modifier}]|\p{Extended_Pictographic}\uFE0F|\u200D/gu, '').replace(/ {2,}/g, ' ').trim();
+		if (level === 'none') return plain;
+		return level === 'frequent' ? '😊 ' + plain + ' ✨💗' : plain + ' 😊';
+	}
+	function describeHours(weekly) {
+		return days.map(([key, name]) => name + ' · ' + ((weekly[key] || []).map(r => r.join('–')).join(', ') || 'cerrado')).join('\n');
+	}
 	function element(tag, text) {
 		const node = document.createElement(tag);
 		if (text !== undefined) node.textContent = text;
@@ -76,10 +139,70 @@
 			label.append(copy, input);
 			topicBox.append(label);
 		});
+		const persist = rootNode.dataset.personalityStore === '1';
+		const extra = {};
+		$('[data-personality-note]').hidden = persist;
+		function readHours() {
+			const weekly = {};
+			days.forEach(([key]) => {
+				const row = $('[data-day="' + key + '"]');
+				const open = row.querySelector('[data-day-open]').checked;
+				const from = row.querySelector('[data-day-from]').value, to = row.querySelector('[data-day-to]').value;
+				weekly[key] = open ? [[from, to]].concat(extra[key] || []) : [];
+			});
+			return weekly;
+		}
+		function renderPersonality() {
+			const weekly = readHours();
+			days.forEach(([key]) => {
+				const row = $('[data-day="' + key + '"]');
+				const open = row.querySelector('[data-day-open]').checked;
+				row.querySelectorAll('label:not(.bsc-assistant__day-name)').forEach(l => { l.hidden = !open; });
+				const from = toMinutes(row.querySelector('[data-day-from]').value, false), to = toMinutes(row.querySelector('[data-day-to]').value, true);
+				row.querySelector('[data-day-note]').hidden = !(open && from >= 0 && to >= 0 && to <= from);
+			});
+			const problem = hoursProblem(weekly);
+			const alert = $('[data-hours-error]');
+			alert.textContent = problem;
+			alert.hidden = !problem;
+			const level = $('[data-personality="emoji"]').value;
+			const kind = $('[data-preview-kind]').value;
+			const source = kind === 'after_hours' ? $('[data-personality="after_hours"]').value : $('[data-field="greeting"]').value;
+			const text = source.trim() ? withEmojis(source, level) : 'Escribe un mensaje para ver la vista previa.';
+			all('[data-bubble]').forEach(b => { b.textContent = text; });
+			$('[data-preview-meta]').textContent = 'Tono: ' + tones[$('[data-personality="tone"]').value] + ' · Emojis: ' + emojiLevels[level];
+			const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+			const part = type => parts.find(p => p.type === type).value;
+			const index = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday'));
+			$('[data-hours-now]').textContent = problem ? 'Corrige el horario para ver el estado actual.' : 'Ahora en Bogotá: ' + (isOpenAt(weekly, index, Number(part('hour')) * 60 + Number(part('minute'))) ? 'Abierto' : 'Cerrado') + '.';
+			const when = toMinutes($('[data-check-time]').value, false);
+			const dayIndex = days.findIndex(([key]) => key === $('[data-check-day]').value);
+			$('[data-hours-result]').textContent = problem || when < 0 ? '' : isOpenAt(weekly, dayIndex, when) ? 'Abierto · se usa el saludo.' : 'Cerrado · se envía el mensaje fuera de horario.';
+			return problem;
+		}
+		// Registro de secciones editables. Una pestaña nueva (p. ej. ADM18) solo añade su entrada:
+		// `inputs` (selectores), `key` y `read` (campo del borrador), `persisted` (si el almacén lo guarda),
+		// `label` (para avisar) y `render` (vista previa o validación propia).
+		const sections = [
+			{ key: null, label: '', inputs: ['[data-field]', '[data-topic]', '[data-channel]'], persisted: () => true },
+			{
+				key: 'personality', label: 'personalidad', persisted: () => persist, render: () => renderPersonality(),
+				inputs: ['[data-personality]', '[data-day-open]', '[data-day-from]', '[data-day-to]'],
+				read: () => ({
+					tone: $('[data-personality="tone"]').value,
+					emoji: $('[data-personality="emoji"]').value,
+					after_hours: $('[data-personality="after_hours"]').value.trim(),
+					hours: { timezone: zone, weekly: readHours() }
+				})
+			}
+		];
+		const unsaved = new Set();
+		const inputSelector = () => sections.flatMap(section => section.inputs).join(', ');
+		const lostNote = () => unsaved.size ? 'Los ajustes de ' + Array.from(unsaved).join(' y ') + ' no se guardaron: el servidor todavía no los admite.' : '';
 		function controls() {
 			$('[data-hint]').hidden = !dirty;
-			all('[data-field], [data-topic], [data-channel]').forEach(i => { i.disabled = busy || blocked; });
-			$('[data-save]').disabled = blocked || busy || !active || !dirty;
+			all(inputSelector()).forEach(i => { i.disabled = busy || blocked; });
+			$('[data-save]').disabled = blocked || busy || !active || !dirty || (persist && !!$('[data-hours-error]').textContent);
 			$('[data-publish]').disabled = busy || dirty || !saved || saved.status !== 'draft';
 			$('[data-test] button[type="submit"]').disabled = busy || dirty || !saved;
 			all('[data-example]').forEach(b => { b.disabled = busy || dirty || !saved; });
@@ -92,9 +215,24 @@
 			all('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
 		}
 		function fill(v) {
+			unsaved.clear();
 			fields.forEach(f => { $('[data-field="' + f + '"]').value = v[f]; });
 			all('[data-topic]').forEach(i => { i.checked = v.topics.includes(i.value); });
 			all('[data-channel]').forEach(i => { i.checked = v.channels.includes(i.value); });
+			const p = personalityOf(v);
+			$('[data-personality="tone"]').value = p.tone;
+			$('[data-personality="emoji"]').value = p.emoji;
+			$('[data-personality="after_hours"]').value = p.after_hours;
+			days.forEach(([key]) => {
+				const row = $('[data-day="' + key + '"]');
+				const first = (p.hours.weekly[key] || [])[0];
+				extra[key] = (p.hours.weekly[key] || []).slice(1);
+				row.querySelector('[data-day-open]').checked = !!first;
+				row.querySelector('[data-day-from]').value = first ? first[0] : '';
+				row.querySelector('[data-day-to]').value = first ? first[1] : '';
+			});
+			renderPersonality();
+
 			$('[data-limit]').textContent = 'Límite diario · ' + new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' }).format(v.daily_limit_cents / 100);
 		}
 		function read() {
@@ -102,6 +240,13 @@
 			fields.forEach(f => { v[f] = $('[data-field="' + f + '"]').value.trim(); });
 			v.topics = all('[data-topic]').filter(i => i.checked).map(i => i.value);
 			v.channels = all('[data-channel]').filter(i => i.checked).map(i => i.value);
+			sections.forEach(section => { if (section.read) v[section.key] = section.read(); });
+			return v;
+		}
+		// El contrato de IA07 aún no acepta `personality`: sin soporte del almacén no sale del navegador.
+		function payload() {
+			const v = read();
+			sections.forEach(section => { if (section.read && !section.persisted()) delete v[section.key]; });
 			return v;
 		}
 		function changed() {
@@ -109,18 +254,20 @@
 			$('[data-reason]').textContent = '';
 			dirty = true;
 			pending = null; retry = null; $('[data-retry]').hidden = true;
-			status('Cambios sin guardar · Base v' + active);
+			status('Cambios sin guardar · Base v' + active + (unsaved.size ? '. ' + lostNote() : ''));
 			controls();
 		}
 		function compare(v) {
 			selected = v;
-			const a = baseline;
-			const current = read();
-			const labels = { instructions: 'Instrucciones', greeting: 'Saludo', handoff: 'Atención humana', mode: 'Modo', topics: 'Temas', channels: 'Canales' };
-			const keys = Object.keys(labels).filter(k => [v, current].some(item => JSON.stringify(a[k]) !== JSON.stringify(item[k])));
+			const flat = item => { const p = personalityOf(item); return { ...item, tone: tones[p.tone], emoji: emojiLevels[p.emoji], after_hours: p.after_hours, hours: describeHours(p.hours.weekly) }; };
+			const a = flat(baseline);
+			const current = flat(read());
+			const labels = { instructions: 'Instrucciones', greeting: 'Saludo', tone: 'Tono', emoji: 'Emojis', hours: 'Horario', after_hours: 'Mensaje fuera de horario', handoff: 'Atención humana', mode: 'Modo', topics: 'Temas', channels: 'Canales' };
+			const chosen = flat(v);
+			const keys = Object.keys(labels).filter(k => [chosen, current].some(item => JSON.stringify(a[k]) !== JSON.stringify(item[k])));
 			const describe = value => Array.isArray(value) ? value.map(v => topics.find(t => t[0] === v)?.[1] || v).join(', ') : value;
 
-			$('[data-diff]').textContent = keys.map(k => labels[k] + '\nActiva · ' + describe(a[k]) + '\nSelección · ' + describe(v[k]) + '\nEditor · ' + describe(current[k])).join('\n\n') || 'El contenido coincide con la versión activa.';
+			$('[data-diff]').textContent = keys.map(k => labels[k] + '\nActiva · ' + describe(a[k]) + '\nSelección · ' + describe(chosen[k]) + '\nEditor · ' + describe(current[k])).join('\n\n') || 'El contenido coincide con la versión activa.';
 			$('[data-comparison]').hidden = false;
 			tab('versions');
 		}
@@ -216,16 +363,35 @@
 		$('[data-show-editor]').onclick = () => { $('[data-pane]').dataset.pane = 'editor'; $('[data-show-preview]').focus(); };
 		all('[data-tab]').forEach(b => { b.onclick = () => tab(b.dataset.tab); });
 		$('[data-editor]').addEventListener('input', e => {
-			if (e.target.matches('[data-field], [data-topic], [data-channel]')) changed();
+			const section = sections.find(item => e.target.matches(item.inputs.join(', ')));
+			if (section) {
+				if (e.target.matches('[data-day-open]') && e.target.checked) {
+					const row = e.target.closest('[data-day]');
+					if (!row.querySelector('[data-day-from]').value) row.querySelector('[data-day-from]').value = '09:00';
+					if (!row.querySelector('[data-day-to]').value) row.querySelector('[data-day-to]').value = '18:00';
+				}
+				if (section.render) section.render();
+				if (section.persisted()) changed();
+				else {
+					// Sin soporte del almacén no es un cambio guardable: ni dirty ni Guardar, pero el aviso se ve en cualquier pestaña.
+					unsaved.add(section.label);
+					status((dirty ? 'Cambios sin guardar · Base v' + active + '. ' : 'Ajustes de ' + section.label + ' sin guardar. ') + lostNote());
+					controls();
+				}
+			}
+			if (e.target.matches('[data-preview-kind], [data-check-day], [data-check-time]')) renderPersonality();
 		});
 		$('[data-save]').onclick = () => {
 			if (busy || !dirty) return;
-			const v = read();
+			if (renderPersonality() && persist) { status('Corrige el horario antes de guardar.'); return; }
+			const v = payload();
 			if (!v.instructions || !v.greeting || !v.handoff) { status('Completa las instrucciones, el saludo y el traspaso.'); return; }
+			const after = v.personality && v.personality.after_hours;
+			if (v.personality && (!after || unsafeText.test(after))) { status('El mensaje fuera de horario es obligatorio y no admite enlaces ni etiquetas.'); return; }
 			run(post('settings/drafts', v, async result => {
 				saved = result; dirty = false;
 				versions.unshift(result); renderVersions();
-				status('Borrador v' + result.version + ' guardado · Base v' + active);
+				status(('Borrador v' + result.version + ' guardado · Base v' + active + '. ' + lostNote()).trim());
 			}));
 		};
 		$('[data-publish]').onclick = () => {
@@ -234,7 +400,7 @@
 				versions.forEach(v => { if (v.status === 'active') v.status = 'archived'; });
 				versions = versions.filter(v => v.version !== result.version);
 				versions.unshift(result); active = result.version; baseline = result; saved = result;
-				renderVersions(); status('Versión v' + active + ' publicada.');
+				renderVersions(); status(('Versión v' + active + ' publicada. ' + lostNote()).trim());
 			}));
 		};
 		function simulate() {
