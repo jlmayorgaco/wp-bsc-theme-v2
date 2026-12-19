@@ -177,6 +177,45 @@ function bsc_abandoned_cart_recover_url( array $row ): string {
 	);
 }
 
+/**
+ * Lee de nuevo una fila del carrito: el barrido trabaja con una foto y una compra o un cambio pueden llegar mientras tanto.
+ *
+ * @param string $cart_hash Hash del carrito.
+ * @return array<string,mixed>|null
+ */
+function bsc_abandoned_cart_find_row( string $cart_hash ): ?array {
+	// Otro proceso (el pago, otra ejecución) pudo escribir la opción: la caché de objetos de este proceso quedaría desactualizada.
+	wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+
+	foreach ( bsc_abandoned_cart_get_rows() as $row ) {
+		if ( is_array( $row ) && (string) ( $row['cart_hash'] ?? '' ) === $cart_hash ) {
+			return $row;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * Cambia campos de una sola fila sobre la lectura más reciente, sin pisar lo que otro proceso escribió.
+ *
+ * @param string              $cart_hash Hash del carrito.
+ * @param array<string,mixed> $fields Campos a cambiar.
+ */
+function bsc_abandoned_cart_patch_row( string $cart_hash, array $fields ): void {
+	wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+
+	$rows = bsc_abandoned_cart_get_rows();
+	foreach ( $rows as &$row ) {
+		if ( is_array( $row ) && (string) ( $row['cart_hash'] ?? '' ) === $cart_hash ) {
+			$row = array_merge( $row, $fields );
+		}
+	}
+	unset( $row );
+
+	bsc_abandoned_cart_save_rows( $rows );
+}
+
 function bsc_process_abandoned_carts(): int {
 	if ( ! bsc_abandoned_cart_is_enabled() || ! function_exists( 'wc_get_checkout_url' ) ) {
 		return 0;
@@ -187,8 +226,14 @@ function bsc_process_abandoned_carts(): int {
 	$now_timestamp = current_time( 'timestamp' );
 	$sent_count    = 0;
 
-	foreach ( $rows as &$row ) {
+	foreach ( $rows as $row ) {
 		if ( ! is_array( $row ) || ! empty( $row['reminded_at'] ) || ! empty( $row['converted_at'] ) ) {
+			continue;
+		}
+
+		// Una fila que el chat u otra regla ya cubrió no se reintenta después de un día: evita un recordatorio viejo por correo.
+		$suppressed_at = strtotime( (string) ( $row['suppressed_at'] ?? '' ) );
+		if ( false !== $suppressed_at && ( $suppressed_at + DAY_IN_SECONDS ) < $now_timestamp ) {
 			continue;
 		}
 
@@ -202,30 +247,52 @@ function bsc_process_abandoned_carts(): int {
 			continue;
 		}
 
-		$sent = bsc_send_email_from_template(
-			$email,
-			'Tu carrito BSC te esta esperando',
-			'bsc-abandoned-cart.php',
-			array(
-				'customer_name' => (string) ( $row['name'] ?? '' ),
-				'items'         => is_array( $row['items'] ?? null ) ? $row['items'] : array(),
-				'total_html'    => (string) ( $row['total_html'] ?? '' ),
-				'recover_url'   => bsc_abandoned_cart_recover_url( $row ),
-				'shop_url'      => function_exists( 'bsc_get_email_shop_url' ) ? bsc_get_email_shop_url() : wc_get_page_permalink( 'shop' ),
-			)
+		// Justo antes de enviar: la compra o el recordatorio de otra ejecución pudieron llegar después de la foto inicial.
+		$cart_hash = (string) ( $row['cart_hash'] ?? '' );
+		$fresh     = bsc_abandoned_cart_find_row( $cart_hash );
+		if ( null === $fresh || ! empty( $fresh['reminded_at'] ) || ! empty( $fresh['converted_at'] ) ) {
+			continue;
+		}
+
+		$origin  = new DateTimeImmutable( (string) ( $row['updated_at'] ?? $row['created_at'] ?? '' ), function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' ) );
+		$subject = bsc_marketing_reminder_context( $email, $origin->getTimestamp() );
+		$result  = bsc_marketing_reminder_send(
+			'cart',
+			$subject,
+			static function () use ( $email, $row ): bool {
+				return bsc_send_email_from_template(
+					$email,
+					'Tu carrito BSC te esta esperando',
+					'bsc-abandoned-cart.php',
+					array(
+						'customer_name' => (string) ( $row['name'] ?? '' ),
+						'items'         => is_array( $row['items'] ?? null ) ? $row['items'] : array(),
+						'total_html'    => (string) ( $row['total_html'] ?? '' ),
+						'recover_url'   => bsc_abandoned_cart_recover_url( $row ),
+						'shop_url'      => function_exists( 'bsc_get_email_shop_url' ) ? bsc_get_email_shop_url() : wc_get_page_permalink( 'shop' ),
+					)
+				);
+			}
 		);
 
-		if ( $sent ) {
-			$row['reminded_at'] = current_time( 'mysql' );
+		if ( 'suppressed' === $result || 'blocked' === $result ) {
+			if ( empty( $row['suppressed_at'] ) ) {
+				bsc_abandoned_cart_patch_row( $cart_hash, array( 'suppressed_at' => current_time( 'mysql' ) ) );
+			}
+			continue;
+		}
+
+		if ( 'sent' === $result ) {
+			bsc_abandoned_cart_patch_row( $cart_hash, array( 'reminded_at' => current_time( 'mysql' ) ) );
 			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
 				bsc_metrics_record_counter( 'abandoned_cart_email' );
 			}
 			++$sent_count;
 		}
 	}
-	unset( $row );
 
-	bsc_abandoned_cart_save_rows( bsc_abandoned_cart_prune_rows( $rows ) );
+	wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+	bsc_abandoned_cart_save_rows( bsc_abandoned_cart_prune_rows( bsc_abandoned_cart_get_rows() ) );
 	update_option( 'bsc_abandoned_cart_last_run', current_time( 'mysql' ), false );
 
 	return $sent_count;

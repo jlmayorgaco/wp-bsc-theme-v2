@@ -20,6 +20,9 @@ Ausencia de autorización efectiva implica bloqueo comercial. Antes de salir rev
 - `inc/abandoned-cart.php`
 - `emails/bsc-followup-emails.php`
 - `plugins/bsc-chat/src/Application/Outreach/ReserveContact.php`
+- `plugins/bsc-chat/src/Ports/ContactReservations.php`
+- `plugins/bsc-chat/src/Ports/ContactFacts.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/ContactReservations.php`
 - `plugins/bsc-chat/tests/integration/OUT03.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
