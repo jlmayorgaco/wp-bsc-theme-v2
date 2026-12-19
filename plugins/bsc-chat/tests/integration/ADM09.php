@@ -609,7 +609,16 @@ try {
 	}
 
 
-	// ----------------------------------------------------------------- Derivación de claves: igual que Module::crypto()
+	// ----------------------------------------------------------------- Derivación de claves: la de Module::encryption()
+	if ( ! function_exists( 'get_option' ) ) {
+		function get_option( string $name, mixed $default = false ): mixed {
+			return $GLOBALS['options'][ $name ] ?? $default;
+		}
+		function update_option( string $name, mixed $value, mixed $autoload = null ): bool {
+			$GLOBALS['options'][ $name ] = $value;
+			return true;
+		}
+	}
 	$master = base64_encode( random_bytes( 48 ) );
 	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . $master );
 	$GLOBALS['wpdb'] = $db;
@@ -620,11 +629,24 @@ try {
 	};
 	$mine = ( new ReflectionMethod( CustomerTab::class, 'wordpress' ) )->invoke( null );
 	adm09_check( $mine instanceof CustomerTab, 'la pestaña real se construye con la clave maestra' );
-	$theirs = ( new ReflectionMethod( \BSC\Chat\Module::class, 'crypto' ) )->invoke( null );
-	adm09_check( $theirs instanceof Encryption, 'Module::crypto() se construye' );
+	$reset = static function (): void {
+		( new ReflectionProperty( \BSC\Chat\Module::class, 'services' ) )->setValue( null, array() );
+	};
+	$reset();
+	$theirs = \BSC\Chat\Module::encryption();
+	adm09_check( $theirs instanceof Encryption, 'Module::encryption() se construye' );
 	$mine_crypto = $crypt_of( $mine );
 	adm09_check( $mine_crypto->fingerprint( 'cuenta', 'account:whatsapp' ) === $theirs->fingerprint( 'cuenta', 'account:whatsapp' ), 'huella idéntica' );
 	adm09_check( $theirs->decrypt( $mine_crypto->encrypt( 'dato', 'skin:1:1' ), 'skin:1:1' ) === 'dato' && $mine_crypto->decrypt( $theirs->encrypt( 'dato', 'skin:1:1' ), 'skin:1:1' ) === 'dato', 'cifrado intercambiable' );
+	adm09_check( str_contains( (string) file_get_contents( $root . '/src/Admin/CustomerTab.php' ), 'Module::encryption()' ) && ! str_contains( (string) file_get_contents( $root . '/src/Admin/CustomerTab.php' ), 'hash_hkdf' ), 'CustomerTab usa Module::encryption() y no deriva la clave por su cuenta' );
+	// Testigo de la clave A con la clave B: la pestaña no aparece y no se escribe nada.
+	$GLOBALS['options']['bsc_chat_key_witness'] = \BSC\Chat\Infrastructure\Security\Secrets::witness( $master );
+	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . base64_encode( random_bytes( 48 ) ) );
+	$reset();
+	adm09_check( null === ( new ReflectionMethod( CustomerTab::class, 'wordpress' ) )->invoke( null ), 'con una clave que no coincide no hay pestaña' );
+	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . $master );
+	$reset();
+	unset( $GLOBALS['options']['bsc_chat_key_witness'] );
 	// La pertenencia real es la de Module::member(): lectura del chat en el equipo y cuenta del módulo.
 	$GLOBALS['wp_caps'] = array( 'bsc_chat_read' );
 	$member = ( new ReflectionProperty( CustomerTab::class, 'member' ) )->getValue( $mine );

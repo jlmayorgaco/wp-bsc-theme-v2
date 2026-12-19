@@ -12,8 +12,6 @@ namespace BSC\Chat\Admin;
 use BSC\Chat\Application\Loyalty\PointsValue;
 use BSC\Chat\Infrastructure\Db\SkinProfileStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
-use BSC\Chat\Infrastructure\Security\Encryption;
-use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\ProductFacts;
 use BSC\Chat\Module;
 use BSC\Chat\Ports\SkinProfileStore as SkinProfileStorePort;
@@ -217,22 +215,15 @@ final class CustomerTab {
 
 	/** Construye la pestaña con WordPress, la base del sitio y la clave del módulo. */
 	private static function wordpress(): ?self {
-		$db     = $GLOBALS['wpdb'] ?? null;
-		$master = Secrets::get( 'encryption' );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- La clave maestra va en base64, igual que en Module::crypto().
-		$raw = null === $master ? false : base64_decode( $master, true );
-		if ( ! $db instanceof wpdb || false === $raw || strlen( $raw ) < 32 || ! function_exists( 'get_current_user_id' ) ) {
+		$db = $GLOBALS['wpdb'] ?? null;
+		// El cifrado ya validado contra el testigo de la instalación: sin clave o con otra, la pestaña no aparece.
+		$crypto = Module::encryption();
+		if ( ! $db instanceof wpdb || null === $crypto || ! function_exists( 'get_current_user_id' ) ) {
 			return null;
 		}
 		try {
-			// Misma derivación que `Module::crypto()`: la clave del módulo no se guarda ni se expone en otro lugar.
-			$crypto = new Encryption(
-				'v1',
-				array( 'v1' => hash_hkdf( 'sha256', $raw, 32, 'bsc-chat/encrypt/v1' ) ),
-				hash_hkdf( 'sha256', $raw, 32, 'bsc-chat/fingerprint/v1' )
-			);
-			$work   = new UnitOfWork( $db );
-			$skin   = new SkinProfileStore( $db, $work, $crypto );
+			$work = new UnitOfWork( $db );
+			$skin = new SkinProfileStore( $db, $work, $crypto );
 		} catch ( Throwable ) {
 			return null;
 		}

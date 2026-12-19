@@ -364,8 +364,9 @@ try {
 	ops03_check( array( 'bsc_chat_watchdog' => 60 ) === $GLOBALS['scheduled'], 'barrido programado una sola vez' );
 
 	ops03_do( 'rest_api_init' );
-	// 40 de los tickets anteriores, 8 de conocimiento (IA13), 3 de autonomía (ADM02) y 6 de guías (ADM18) conectadas por ADM19.
-	ops03_check( 57 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
+	// 40 de los tickets anteriores, 8 de conocimiento (IA13), 3 de autonomía (ADM02) y 6 de guías (ADM18) conectadas por ADM19,
+	// y 4 de claves de proveedores (ADM20): estado, guardar, borrar y generar la clave de cifrado.
+	ops03_check( 61 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
 	foreach ( array_keys( $GLOBALS['routes'] ) as $route ) {
 		ops03_check( ! str_contains( $route, 'webhooks' ), 'ningún webhook público al arrancar' );
 	}
@@ -455,7 +456,7 @@ try {
 	}
 	$GLOBALS['routes'] = array();
 	ops03_do( 'rest_api_init' );
-	ops03_check( 57 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
+	ops03_check( 61 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
 	Module::receive( array( ops03_event( 'cuenta-real-1', 'evt-real', 'Hola', 'cliente-2' ) ) );
 	ops03_drain();
 	ops03_check( $before_threads + 1 === ops03_count( 'threads' ), 'el canal real crea su hilo' );
@@ -514,11 +515,14 @@ try {
 	ops03_do( 'rest_api_init' );
 	ops03_do( 'bsc_chat_job', wp_generate_uuid4() );
 	ops03_do( 'bsc_chat_watchdog' );
-	ops03_check( array() === $GLOBALS['routes'] && null !== Module::failure(), 'sin clave no hay rutas y el fallo queda contenido' );
+	// Sin clave de cifrado no hay panel. Solo quedan las 4 rutas de proveedores (ADM20), para generar la clave desde la pantalla.
+	$only_providers = array() === array_filter( array_keys( $GLOBALS['routes'] ), static fn( string $route ): bool => ! str_contains( $route, ' /providers' ) );
+	ops03_check( 4 === count( $GLOBALS['routes'] ) && $only_providers && null !== Module::failure(), 'sin clave no hay rutas del panel, solo las de proveedores, y el fallo queda contenido' );
 	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . base64_encode( random_bytes( 48 ) ) );
 	$GLOBALS['wpdb'] = new Ops03Db( $connection, $empty );
 	$connection->query( "CREATE TABLE {$empty}options (option_id BIGINT AUTO_INCREMENT PRIMARY KEY, option_name VARCHAR(191) NOT NULL UNIQUE, option_value LONGTEXT NOT NULL, autoload VARCHAR(20) NOT NULL DEFAULT 'yes') ENGINE=InnoDB" );
 	ops03_do( 'after_setup_theme' );
+	$GLOBALS['routes'] = array();
 	ops03_do( 'rest_api_init' );
 	ops03_check( array() === $GLOBALS['routes'] && 'rest_unavailable' === Module::failure(), 'sin esquema no hay rutas' );
 	try {

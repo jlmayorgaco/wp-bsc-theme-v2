@@ -704,18 +704,40 @@ try {
 	$run( array_reverse( $names ) );
 	$run( $names );
 
-	// ----------------------------------------------------------------- Paridad con Module (por reflexión)
+	// ----------------------------------------------------------------- Paridad con Module
+	if ( ! function_exists( 'get_option' ) ) {
+		function get_option( string $name, mixed $default = false ): mixed {
+			return $GLOBALS['options'][ $name ] ?? $default;
+		}
+		function update_option( string $name, mixed $value, mixed $autoload = null ): bool {
+			$GLOBALS['options'][ $name ] = $value;
+			return true;
+		}
+	}
 	$master = base64_encode( random_bytes( 48 ) );
 	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . $master );
 	$GLOBALS['wpdb'] = $db;
-	$mine = ( new ReflectionMethod( OrderLink::class, 'derive' ) )->invoke( null, (string) base64_decode( $master, true ) );
-	adm10_check( $mine instanceof Encryption, 'OrderLink deriva la clave del módulo' );
-	$theirs = ( new ReflectionMethod( \BSC\Chat\Module::class, 'crypto' ) )->invoke( null );
-	adm10_check( $theirs instanceof Encryption, 'Module::crypto() se construye' );
-	adm10_check( $mine->fingerprint( 'cuenta', 'account:whatsapp' ) === $theirs->fingerprint( 'cuenta', 'account:whatsapp' ), 'huella idéntica' );
-	adm10_check( $theirs->decrypt( $mine->encrypt( 'dato', 'identity:1' ), 'identity:1' ) === 'dato' && $mine->decrypt( $theirs->encrypt( 'dato', 'identity:1' ), 'identity:1' ) === 'dato', 'cifrado intercambiable en los dos sentidos' );
+	$reset = static function (): void {
+		( new ReflectionProperty( \BSC\Chat\Module::class, 'services' ) )->setValue( null, array() );
+	};
+	$reset();
+	$theirs = \BSC\Chat\Module::encryption();
+	adm10_check( $theirs instanceof Encryption, 'Module::encryption() se construye' );
 	$real = ( new ReflectionMethod( OrderLink::class, 'wordpress' ) )->invoke( null );
 	adm10_check( $real instanceof OrderLink, 'el vínculo real se construye con la clave maestra' );
+	adm10_check( str_contains( (string) file_get_contents( $root . '/src/Admin/OrderLink.php' ), 'Module::encryption()' ) && ! str_contains( (string) file_get_contents( $root . '/src/Admin/OrderLink.php' ), 'hash_hkdf' ), 'OrderLink usa Module::encryption() y no deriva la clave por su cuenta' );
+	// Testigo de la clave A con la clave B: no hay vínculo, no se muestra el chat y no se escribe nada.
+	$GLOBALS['options']['bsc_chat_key_witness'] = \BSC\Chat\Infrastructure\Security\Secrets::witness( $master );
+	$other = base64_encode( random_bytes( 48 ) );
+	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . $other );
+	$reset();
+	adm10_check( null === \BSC\Chat\Module::encryption(), 'con una clave que no coincide con el testigo no hay cifrado' );
+	adm10_check( null === ( new ReflectionMethod( OrderLink::class, 'wordpress' ) )->invoke( null ), 'Pedidos BSC no construye el vínculo: ni chat ni envío' );
+	putenv( 'BSC_CHAT_ENCRYPTION_KEY=' . $master );
+	$reset();
+	adm10_check( \BSC\Chat\Module::encryption() instanceof Encryption, 'con la clave del testigo vuelve' );
+	unset( $GLOBALS['options']['bsc_chat_key_witness'] );
+	$reset();
 	putenv( 'BSC_CHAT_ENCRYPTION_KEY' );
 	foreach ( array( 'TEAM' => array( OrderLink::TEAM, StartFromOrder::TEAM ), 'ACCOUNT' => array( StartFromOrder::ACCOUNT ) ) as $constant => $values ) {
 		foreach ( $values as $value ) {

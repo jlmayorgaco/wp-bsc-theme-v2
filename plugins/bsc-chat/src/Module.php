@@ -28,6 +28,7 @@ use BSC\Chat\Application\Assistant\RunCorpus;
 use BSC\Chat\Application\Assistant\SaveDraft;
 use BSC\Chat\Application\Assistant\Simulate;
 use BSC\Chat\Application\Data\Actor;
+use BSC\Chat\Application\Data\Change;
 use BSC\Chat\Application\Data\ChannelEvent;
 use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\InboundEvent;
@@ -51,6 +52,7 @@ use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
 use BSC\Chat\Application\Operations\NotifyTeam;
 use BSC\Chat\Application\Operations\PauseChannel;
+use BSC\Chat\Application\Operations\ProviderKeys;
 use BSC\Chat\Application\Operations\Reconcile;
 use BSC\Chat\Application\Operations\Retention;
 use BSC\Chat\Application\OperationRejected;
@@ -73,6 +75,7 @@ use BSC\Chat\Http\KnowledgeController;
 use BSC\Chat\Http\NotifyController;
 use BSC\Chat\Http\NotesController;
 use BSC\Chat\Http\OpsController;
+use BSC\Chat\Http\ProviderKeysController;
 use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\Routes;
 use BSC\Chat\Http\TeamController;
@@ -126,6 +129,7 @@ use DateTimeZone;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
+use SensitiveParameter;
 use Throwable;
 use wpdb;
 
@@ -143,6 +147,27 @@ final class Module {
 	/** Equipo y cuenta del lanzamiento: un único equipo atiende una única cuenta. */
 	private const TEAM    = 1;
 	private const ACCOUNT = 1;
+
+	/**
+	 * Columnas con datos cifrados con la clave maestra, por tabla `bsc_chat_<nombre>`. Lista explícita: una columna nueva
+	 * cifrada debe añadirse aquí (la prueba ADM20 la compara con las migraciones).
+	 *
+	 * @var array<string,list<string>>
+	 */
+	private const ENCRYPTED_COLUMNS = array(
+		'identities'   => array( 'profile_cipher' ),
+		'events'       => array( 'payload_cipher' ),
+		'messages'     => array( 'body_cipher' ),
+		'links'        => array( 'secret_cipher' ),
+		'consents'     => array( 'evidence_cipher' ),
+		'prefs'        => array( 'profile_cipher' ),
+		'restock'      => array( 'payload' ),
+		'web_outbox'   => array( 'body_cipher' ),
+		'skin_profile' => array( 'profile_cipher' ),
+	);
+
+	/** Opción con el testigo (HMAC) de la clave de cifrado de esta instalación. Nunca guarda la clave. */
+	private const KEY_WITNESS = 'bsc_chat_key_witness';
 	/** Canal de los controles de operación y configuración del lanzamiento. */
 	private const CHANNEL = 'whatsapp';
 	/** Grupo de Action Scheduler y ganchos propios. */
@@ -510,6 +535,29 @@ final class Module {
 			$routes->register();
 		} catch ( Throwable $error ) {
 			self::contain( 'rest_unavailable' );
+			self::rest_bootstrap();
+		}
+	}
+
+	/**
+	 * Sin clave de cifrado, o con una que no es la de esta instalación, deja solo las rutas de proveedores.
+	 *
+	 * Los comandos del panel guardan recibos cifrados con esa clave, así que sin ella no hay panel. Esta superficie
+	 * mínima usa una clave efímera de la petición para sus propios recibos: son ilegibles después y no se reutilizan, y
+	 * generar la clave es de una sola vez. Con la clave presente y correcta, o con cualquier otro fallo, no registra nada.
+	 */
+	private static function rest_bootstrap(): void {
+		try {
+			if ( null !== Secrets::get( 'encryption' ) && false !== ( self::key_install()['match'] ?? null ) ) {
+				return;
+			}
+			self::schema_guard();
+			$crypto = new Encryption( 'v1', array( 'v1' => random_bytes( 32 ) ), random_bytes( 32 ) );
+			$routes = new Routes( new RequestGuard( self::policy(), self::db(), self::work(), $crypto ), null, array( self::class, 'resolve' ) );
+			self::providers_controller()->bind( $routes );
+			$routes->register();
+		} catch ( Throwable $error ) {
+			self::contain( 'rest_unavailable' );
 		}
 	}
 
@@ -836,6 +884,20 @@ final class Module {
 	}
 
 	/**
+	 * Cifrado del módulo para quien lo necesite fuera de `Module` (Pedidos BSC, ficha de la clienta).
+	 *
+	 * Es el mismo de `crypto()`, ya validado contra el testigo de la instalación: nulo si la clave falta, no es válida o no
+	 * coincide con la de esta instalación. Quien lo recibe nulo no muestra el chat ni escribe nada.
+	 */
+	public static function encryption(): ?Encryption {
+		try {
+			return self::crypto();
+		} catch ( Throwable ) {
+			return null;
+		}
+	}
+
+	/**
 	 * Cifrado derivado de una clave maestra en base64 de al menos 32 bytes.
 	 *
 	 * @throws RuntimeException Si la clave falta o no es válida.
@@ -849,6 +911,7 @@ final class Module {
 				if ( false === $raw || strlen( $raw ) < 32 ) {
 					throw new RuntimeException( 'encryption_unavailable' );
 				}
+				self::bind_key_to_installation( (string) $master );
 				return new Encryption(
 					'v1',
 					array( 'v1' => hash_hkdf( 'sha256', $raw, 32, 'bsc-chat/encrypt/v1' ) ),
@@ -857,6 +920,81 @@ final class Module {
 			}
 		);
 		return $crypto instanceof Encryption ? $crypto : throw new RuntimeException( 'encryption_unavailable' );
+	}
+
+	/**
+	 * Asocia la clave de cifrado con esta instalación guardando su testigo (nunca la clave).
+	 *
+	 * La primera clave válida que se lee deja el testigo. Una distinta después no arranca el módulo: abrir los datos con
+	 * otra clave los dejaría ilegibles o, peor, se escribirían datos nuevos con una clave que no es la de los viejos.
+	 *
+	 * @param string $master Clave maestra en base64, ya validada.
+	 * @throws RuntimeException `encryption_mismatch` si no coincide con el testigo guardado.
+	 */
+	private static function bind_key_to_installation( #[SensitiveParameter] string $master ): void {
+		if ( ! function_exists( 'get_option' ) || ! function_exists( 'update_option' ) ) {
+			return;
+		}
+		$stored = get_option( self::KEY_WITNESS, '' );
+		$mine   = Secrets::witness( $master );
+		if ( ! is_string( $stored ) || '' === $stored ) {
+			update_option( self::KEY_WITNESS, $mine, false );
+			return;
+		}
+		if ( ! hash_equals( $stored, $mine ) ) {
+			throw new RuntimeException( 'encryption_mismatch' );
+		}
+	}
+
+	/**
+	 * Lo que se sabe de la clave de cifrado de esta instalación, para la pantalla de proveedores.
+	 *
+	 * @return array{witness:bool,data:bool,match:?bool}
+	 */
+	private static function key_install(): array {
+		$stored  = function_exists( 'get_option' ) ? get_option( self::KEY_WITNESS, '' ) : '';
+		$witness = is_string( $stored ) && '' !== $stored;
+		$master  = Secrets::get( 'encryption' );
+		$match   = null;
+		if ( $witness && null !== $master && Secrets::status( 'encryption' )['usable'] ) {
+			$match = hash_equals( (string) $stored, Secrets::witness( $master ) );
+		}
+		return array(
+			'witness' => $witness,
+			'data'    => null === $master && self::has_encrypted_rows(),
+			'match'   => $match,
+		);
+	}
+
+	/**
+	 * Si alguna columna cifrada (`*_cipher`) de las tablas del módulo tiene datos.
+	 *
+	 * Los recibos de órdenes de la interfaz (`http_command`) no cuentan: sin clave se cifran con una efímera y no guardan
+	 * nada que haya que poder leer. Ante cualquier fallo de la consulta responde que sí hay datos: es lo que impide generar.
+	 */
+	private static function has_encrypted_rows(): bool {
+		try {
+			$db = self::db();
+			if ( 1 !== preg_match( '/^[A-Za-z0-9_$]{0,60}$/D', (string) $db->prefix ) ) {
+				return true;
+			}
+			foreach ( self::ENCRYPTED_COLUMNS as $logical => $columns ) {
+				foreach ( $columns as $name ) {
+					$table = $db->prefix . 'bsc_chat_' . $logical;
+					$extra = 'events' === $logical ? " AND kind<>'http_command'" : '';
+					$found = $db->get_var( "SELECT 1 FROM `{$table}` WHERE `{$name}` IS NOT NULL AND `{$name}`<>''{$extra} LIMIT 1" );
+					if ( '' !== (string) $db->last_error ) {
+						return true;
+					}
+					if ( null !== $found && '' !== $found ) {
+						return true;
+					}
+				}
+			}
+			return false;
+		} catch ( Throwable ) {
+			return true;
+		}
 	}
 
 	/** Clave privada para autenticar cursores, derivada de la misma clave maestra. */
@@ -1442,6 +1580,9 @@ final class Module {
 			'playbook_unavailable'  => static function () use ( $routes, $actor ): void {
 				self::bind_playbook( $routes, $actor );
 			},
+			'providers_unavailable' => static function () use ( $routes ): void {
+				self::providers_controller()->bind( $routes );
+			},
 			'tools_unavailable'     => static function () use ( $routes, $actor ): void {
 				( new InboxToolsController(
 					self::quick_replies(),
@@ -1462,6 +1603,36 @@ final class Module {
 				self::contain( $code );
 			}
 		}
+	}
+
+	/** Rutas de las claves de proveedores (ADM20) con el ámbito de configuración. */
+	private static function providers_controller(): ProviderKeysController {
+		return new ProviderKeysController( self::provider_keys(), self::ACCOUNT, self::TEAM, self::CHANNEL );
+	}
+
+	/**
+	 * Claves de proveedores: el archivo de entorno de `Secrets` y la auditoría del módulo, sin el valor en ninguna.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function provider_keys(): ProviderKeys {
+		$keys = self::once(
+			'provider_keys',
+			static fn(): ProviderKeys => new ProviderKeys(
+				static fn( string $id ): array => Secrets::status( $id ),
+				static fn(): array => Secrets::location(),
+				static fn( string $id, ?string $value, bool $create_only, ?Closure $before ): bool => Secrets::store( $id, $value, $create_only, $before, self::clock()->now() ),
+				static fn( int $actor, string $reason ) => self::audit()->append( new Change( self::TEAM, 'provider_key', 1, self::clock()->now(), null, null, $actor, $reason ) ),
+				null,
+				static fn(): array => self::key_install(),
+				static function ( string $key ): void {
+					if ( function_exists( 'update_option' ) ) {
+						update_option( self::KEY_WITNESS, Secrets::witness( $key ), false );
+					}
+				}
+			)
+		);
+		return $keys instanceof ProviderKeys ? $keys : throw new RuntimeException( 'provider_keys_unavailable' );
 	}
 
 	/**

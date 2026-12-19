@@ -23,7 +23,6 @@ use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
 use BSC\Chat\Infrastructure\Security\Encryption;
-use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Module;
 use BSC\Chat\Ports\Clock;
 use Closure;
@@ -538,15 +537,13 @@ final class OrderLink {
 
 	/** Construye el vínculo con WordPress, WooCommerce, la base del sitio y la clave del módulo. */
 	private static function wordpress(): ?self {
-		$db     = $GLOBALS['wpdb'] ?? null;
-		$master = Secrets::get( 'encryption' );
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- La clave maestra va en base64, igual que en Module::crypto().
-		$raw = null === $master ? false : base64_decode( $master, true );
-		if ( ! $db instanceof wpdb || false === $raw || strlen( $raw ) < 32 || ! function_exists( 'get_current_user_id' ) || ! function_exists( 'wc_get_order' ) ) {
+		$db = $GLOBALS['wpdb'] ?? null;
+		// Sin clave, o con una que no es la de esta instalación, no hay chat en Pedidos BSC y no se escribe nada.
+		$crypto = Module::encryption();
+		if ( ! $db instanceof wpdb || null === $crypto || ! function_exists( 'get_current_user_id' ) || ! function_exists( 'wc_get_order' ) ) {
 			return null;
 		}
 		try {
-			$crypto = self::derive( $raw );
 			$work   = new UnitOfWork( $db );
 			$chat   = new ChatStore( $db, $work, $crypto, new AuditStore( $db, $work ) );
 			$queue  = new ReplyQueue( $db, $work );
@@ -621,21 +618,6 @@ final class OrderLink {
 			static fn(): string => wp_generate_uuid4(),
 			static fn( int $actor, string $route, string $key, array $body, callable $authorize, callable $command ): array => $guard->command( $actor, $route, 'POST', $key, $body, $authorize, $command ),
 			true
-		);
-	}
-
-	/**
-	 * Claves del módulo a partir de la clave maestra: la derivación de `Module::crypto()`, sin copiar su estado.
-	 *
-	 * Una prueba de paridad la compara con `Module::crypto()` por reflexión (huella y cifrado cruzado).
-	 *
-	 * @param string $raw Clave maestra ya decodificada.
-	 */
-	private static function derive( #[\SensitiveParameter] string $raw ): Encryption {
-		return new Encryption(
-			'v1',
-			array( 'v1' => hash_hkdf( 'sha256', $raw, 32, 'bsc-chat/encrypt/v1' ) ),
-			hash_hkdf( 'sha256', $raw, 32, 'bsc-chat/fingerprint/v1' )
 		);
 	}
 

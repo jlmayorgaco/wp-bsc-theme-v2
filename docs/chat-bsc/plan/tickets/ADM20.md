@@ -47,6 +47,11 @@ Nada se activa solo. Cada proveedor sigue apagado hasta su configuración y su f
 - `plugins/bsc-chat/assets/css/providers.css.map`
 - `plugins/bsc-chat/src/Module.php`
 - `plugins/bsc-chat/tests/integration/OPS03.php`
+- `plugins/bsc-chat/src/Admin/OrderLink.php`
+- `plugins/bsc-chat/src/Admin/CustomerTab.php`
+- `plugins/bsc-chat/tests/integration/ADM09.php`
+- `plugins/bsc-chat/tests/integration/ADM10.php`
+- `plugins/bsc-chat/tests/integration/ADM19.php`
 - `plugins/bsc-chat/tests/integration/ADM20.php`
 - `tests/e2e/smoke/bsc-chat-adm20.spec.js`
 - `docs/chat-bsc/contratos/ADM20.yaml`
