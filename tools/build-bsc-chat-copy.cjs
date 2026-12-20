@@ -13,6 +13,7 @@ const sources = Object.freeze({
   'prompts/extract-cart.md': [],
   'prompts/reply.md': [],
   'prompts/report-intent.md': [],
+  'prompts/campaign-copy.md': [],
   'messages/es_CO/greeting.md': ['name'],
   'messages/es_CO/available.md': ['product', 'price'],
   'messages/es_CO/sold-out.md': ['product'],

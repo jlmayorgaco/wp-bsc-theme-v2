@@ -3793,7 +3793,9 @@
       "plugins/bsc-chat/src/Application/Outreach/SubmitTemplate.php",
       "plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php",
       "plugins/bsc-chat/prompts/campaign-copy.md",
-      "plugins/bsc-chat/tests/integration/MKT09.php"
+      "plugins/bsc-chat/tests/integration/MKT09.php",
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/generated/copy.php"
     ],
     "suite": "integration",
     "operations": [],
