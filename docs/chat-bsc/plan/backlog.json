@@ -4443,12 +4443,12 @@
       "plugins/bsc-chat/src/Admin/App.php",
       "plugins/bsc-chat/src/Admin/Menu.php",
       "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
       "tools/build-bsc-chat-app.cjs",
       "tools/check-app-build-sync.js",
       "package.json",
       "plugins/bsc-chat/tests/integration/APP01.php",
-      "tests/e2e/smoke/bsc-chat-app01.spec.js",
-      "plugins/bsc-chat/src/Http/Routes.php"
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
     ]
   },
   {
