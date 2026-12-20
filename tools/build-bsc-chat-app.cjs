@@ -10,8 +10,12 @@
  *   plugins/bsc-chat/assets/app/app.asset.php   dependencias de WordPress y versión por hash del contenido
  *
  * `@wordpress/*` no se empaqueta: se resuelve a `window.wp.*` y cada paquete usado pasa a `dependencies`.
- * La salida es determinista: mismas fuentes, mismos bytes. `build()` no escribe nada; lo usa también
- * tools/check-app-build-sync.js para recompilar en memoria.
+ * La salida es determinista: mismas fuentes, mismos bytes, desde cualquier ruta del árbol (un worktree
+ * limpio produce lo mismo que el árbol principal). `build()` no escribe nada; lo usan también
+ * tools/check-app-build-sync.js y tools/check-chat-assets.cjs para recompilar en memoria.
+ *
+ * Requiere `esbuild` resoluble. En un worktree sin node_modules: NODE_PATH=<ruta del tema>/node_modules
+ * (con barras `C:/...`; la forma `/c/...` no la entiende Node en Windows).
  *
  *   node tools/build-bsc-chat-app.cjs
  */
@@ -22,7 +26,7 @@ const zlib = require('node:zlib');
 const { createHash } = require('node:crypto');
 const esbuild = require('esbuild');
 
-const root = path.resolve(__dirname, '..');
+const defaultRoot = path.resolve(__dirname, '..');
 const entry = 'plugins/bsc-chat/app/src/index.jsx';
 const outDir = 'plugins/bsc-chat/assets/app';
 
@@ -60,15 +64,26 @@ function wordpressGlobals(used) {
   };
 }
 
+/** Devuelve el primer indicio de ruta absoluta de la máquina en `text`, o ''. */
+function findAbsolutePath(text, root) {
+  const posixRoot = root.replace(/\\/g, '/');
+  if (text.includes(posixRoot) || text.includes(root)) return 'raíz del tema';
+  const match = /(?:file:\/\/|\b[A-Za-z]:[\\/](?:Users|Windows|Program|temp)|\/(?:Users|home)\/[A-Za-z0-9_.-]+\/)/i.exec(text);
+  return match ? match[0] : '';
+}
+
 function lf(text) {
   return String(text).replace(/\r\n/g, '\n');
 }
 
 /**
  * Compila en memoria.
+ * Falla si la salida filtra rutas absolutas de la máquina (rompería la reproducibilidad entre copias).
+ * @param {string} [root] Raíz del tema; por defecto la del script.
  * @returns {Promise<Record<string, string>>} Ruta relativa a la raíz del tema -> contenido.
  */
-async function build() {
+async function build(root = defaultRoot) {
+  root = path.resolve(root);
   const used = new Set();
   const result = await esbuild.build({
     absWorkingDir: root,
@@ -94,6 +109,10 @@ async function build() {
   for (const file of result.outputFiles) {
     files[path.relative(root, file.path).replace(/\\/g, '/')] = lf(file.text);
   }
+  for (const [relative, content] of Object.entries(files)) {
+    const leak = findAbsolutePath(content, root);
+    if (leak) throw new Error(`${relative} contiene una ruta absoluta (${leak}); la compilación no sería reproducible.`);
+  }
   const js = files[`${outDir}/app.js`];
   const dependencies = [...used].map((name) => `wp-${name}`).sort();
   const version = createHash('sha256').update(js).digest('hex').slice(0, 20);
@@ -103,7 +122,8 @@ async function build() {
 }
 
 async function main() {
-  const files = await build();
+  const root = defaultRoot;
+  const files = await build(root);
   fs.mkdirSync(path.join(root, outDir), { recursive: true });
   for (const [relative, content] of Object.entries(files)) {
     fs.writeFileSync(path.join(root, relative), content);
@@ -114,7 +134,7 @@ async function main() {
   process.stdout.write(`app.js ${bytes} B, ${gzip} B comprimido (gzip); ${files[`${outDir}/app.asset.php`].match(/'wp-[a-z-]+'/g).join(', ')}\n`);
 }
 
-module.exports = { build, outDir };
+module.exports = { build, outDir, entry, findAbsolutePath };
 
 if (require.main === module) {
   main().catch((error) => {

@@ -45,6 +45,7 @@
     "lint:css-build": "node tools/check-css-build-sync.js",
     "build:app": "node tools/build-bsc-chat-app.cjs",
     "lint:app-build": "node tools/check-app-build-sync.js",
+    "check:chat-assets": "node tools/check-chat-assets.cjs",
     "build:chat-copy": "node tools/build-bsc-chat-copy.cjs",
     "lint:chat-copy": "node tools/build-bsc-chat-copy.cjs --check",
     "lint:scss": "node tools/check-scss-entrypoints.js",
