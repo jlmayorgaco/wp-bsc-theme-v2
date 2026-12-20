@@ -59,6 +59,12 @@ function bsc_deliver_order_email( int $order_id, string $status, array $extra = 
 		return false;
 	}
 
+	// Never announce delivery without proof, not even on a forced resend (see bsc_get_order_delivery_state()).
+	if ( 'completed' === $status && ! bsc_order_may_send_delivered_email( $order ) ) {
+		bsc_note_delivered_email_held( $order );
+		return true;
+	}
+
 	$template_path = get_template_directory() . '/emails/' . $template;
 	if ( ! file_exists( $template_path ) ) {
 		error_log( "BSC email template not found: $template_path" );
@@ -125,6 +131,20 @@ function bsc_deliver_order_email( int $order_id, string $status, array $extra = 
 	return $sent;
 }
 
+/**
+ * Leave one internal note (never repeated) saying the delivered email is held for lack of proof.
+ *
+ * @param WC_Order $order Order.
+ */
+function bsc_note_delivered_email_held( WC_Order $order ): void {
+	if ( '1' === (string) $order->get_meta( '_bsc_delivered_email_held', true ) ) {
+		return;
+	}
+	$order->update_meta_data( '_bsc_delivered_email_held', '1' );
+	$order->save_meta_data();
+	$order->add_order_note( 'Correo de entregado retenido: no hay confirmación de entrega o hay un caso abierto. Revisar antes de reenviar.' );
+}
+
 // ── Hook: fire BSC email on every order status change ─────────────────────
 add_action( 'woocommerce_order_status_changed', 'bsc_handle_order_status_email', 10, 3 );
 
@@ -147,6 +167,14 @@ function bsc_handle_order_status_email( int $order_id, string $old_status, strin
 	if ( 'completed' === $new_status && in_array( $old_status, array( 'pending', 'on-hold', 'failed' ), true ) ) {
 		bsc_queue_order_email( $order_id, 'processing' );
 		return;
+	}
+
+	if ( 'completed' === $new_status ) {
+		$order = wc_get_order( $order_id );
+		if ( $order && ! bsc_order_may_send_delivered_email( $order ) ) {
+			bsc_note_delivered_email_held( $order );
+			return;
+		}
 	}
 
 	bsc_queue_order_email( $order_id, $new_status );
