@@ -1810,8 +1810,10 @@ function n3_wompi_flow( array $env ): void {
 	bsc_wompi_reconcile_transaction( $tx( $o->id, 'tx-p2', 'PENDING' ) );
 	n3_check( 0 === $paid->payment_in_progress( $o->id ) && 'processing' === $o->status, 'Pagado: un PENDING tardío no deja marca.' );
 	// El resto de las marcas del pedido son las de siempre.
-	$extra = array_diff( array_keys( $o->meta ), array( '_tx', '_bsc_wompi_events', '_bsc_wompi_approved_id' ) );
+	// CON04: el tema guarda además el monto aprobado, para que el chat lo compare con el total del pedido (SALE05).
+	$extra = array_diff( array_keys( $o->meta ), array( '_tx', '_bsc_wompi_events', '_bsc_wompi_approved_id', '_bsc_wompi_approved_cents' ) );
 	n3_check( array() === $extra, 'Ninguna marca extra tras un cobro aprobado: ' . implode( ',', $extra ) );
+	n3_check( '10000000' === (string) ( $o->meta['_bsc_wompi_approved_cents'] ?? '' ), 'El monto aprobado queda guardado en centavos.' );
 	// Marcas malformadas en el libro.
 	foreach ( array( array( '', '99' ), array( 'tx', '' ), array( 'tx', '0' ), array( 'tx', '-3' ), array( 'tx', 'abc' ) ) as [ $i, $t ] ) {
 		$m = $new();

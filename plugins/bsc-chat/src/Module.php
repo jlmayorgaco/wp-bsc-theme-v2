@@ -34,6 +34,22 @@ use BSC\Chat\Infrastructure\AI\GroundingGuard;
 use BSC\Chat\Infrastructure\AI\SimulatedAssistant;
 use BSC\Chat\Infrastructure\Db\UsageStore;
 use BSC\Chat\Infrastructure\Store\Tracking;
+use BSC\Chat\Infrastructure\Store\AddressRequests;
+use BSC\Chat\Infrastructure\Store\ContactReservations;
+use BSC\Chat\Infrastructure\Store\Delivery as DeliveryStore;
+use BSC\Chat\Infrastructure\Store\ThreadLinks;
+use BSC\Chat\Infrastructure\Store\WooPaid;
+use BSC\Chat\Application\AfterSales\AskAboutDelivery;
+use BSC\Chat\Application\AfterSales\OpenIssue;
+use BSC\Chat\Application\AfterSales\RecordDeliveryReply;
+use BSC\Chat\Application\Inbox\LinkThreads;
+use BSC\Chat\Application\Outreach\ReserveContact;
+use BSC\Chat\Application\Sales\ChangeAddress;
+use BSC\Chat\Application\Sales\OnPaid;
+use BSC\Chat\Application\Sales\OnTracking;
+use BSC\Chat\Application\Sales\ResendPayLink;
+use BSC\Chat\Application\Web\ContinueOnWhatsApp;
+use BSC\Chat\Ports\ContactFacts;
 use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
 use BSC\Chat\Application\Assistant\EscapeHatch;
@@ -207,6 +223,8 @@ final class Module {
 		'restock'      => array( 'payload' ),
 		'web_outbox'   => array( 'body_cipher' ),
 		'skin_profile' => array( 'profile_cipher' ),
+		'address_requests' => array( 'cipher' ),
+		'special_orders'   => array( 'cipher' ),
 	);
 
 	/** Opción con el testigo (HMAC) de la clave de cifrado de esta instalación. Nunca guarda la clave. */
@@ -295,6 +313,13 @@ final class Module {
 	 * @var string|null
 	 */
 	private static ?string $turn_event = null;
+
+	/**
+	 * Hilo del turno del asistente en curso: de él depende la clienta verificada que lee la herramienta de pedidos (CON04).
+	 *
+	 * @var string|null
+	 */
+	private static ?string $turn_thread = null;
 
 	/**
 	 * Hay trabajos nuevos por planificar al terminar la petición.
@@ -406,6 +431,7 @@ final class Module {
 			// Pantallas y recursos del administrador. Cada una vuelve a comprobar el modo al ejecutarse.
 			Menu::register();
 			self::connect_checkout();
+			self::connect_postsale();
 			if ( function_exists( 'add_filter' ) ) {
 				Assets::register();
 				add_filter( 'wp_privacy_personal_data_exporters', array( self::class, 'privacy_exporters' ) );
@@ -806,11 +832,13 @@ final class Module {
 			}
 			$text = self::turn_text( $row['ref_id'], $row['thread_id'] );
 			if ( null !== $text ) {
-				self::$turn_event = $row['ref_id'];
+				self::$turn_event  = $row['ref_id'];
+				self::$turn_thread = $row['thread_id'];
 				try {
 					self::process_turn()->handle( $row['thread_id'], self::TEAM, $row['generation'], $row['version'], $text );
 				} finally {
-					self::$turn_event = null;
+					self::$turn_event  = null;
+					self::$turn_thread = null;
 				}
 			}
 			self::$dirty = true;
@@ -1297,7 +1325,8 @@ final class Module {
 					null,
 					$sales['checkout'],
 					$sales['live'],
-					$sales['proposal']
+					$sales['proposal'],
+					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::delivery_reply( $thread, $text ) : null
 				);
 			}
 		);
@@ -1397,15 +1426,15 @@ final class Module {
 		$shipping = new ExplainShipping( $copy, self::shipping_policy( $today ), $today );
 		$orders   = new OrderTool(
 			static fn(): bool => true,
-			// Falta el adaptador de identidad (`LinkThreads::recognise`): sin él toda visitante es «no verificada» y recibe el acceso.
-			static fn(): ?int => null,
+			// Con la posventa encendida la clienta sale de `LinkThreads::recognise` (CON04); sin ella toda visitante es «no verificada».
+			static fn(): ?int => self::turn_customer(),
 			static fn( int $customer ): array => function_exists( 'wc_get_orders' ) ? array_values( array_map( 'intval', (array) wc_get_orders( self::orders_query( $customer ) ) ) ) : array(),
 			new Tracking( self::db(), self::work() ),
 			static fn(): ?string => function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : null,
 			$copy
 		);
 		$points   = new PointsTool(
-			static fn(): ?int => null,
+			static fn(): ?int => self::turn_customer(),
 			static fn( int $customer ): int => function_exists( 'bsc_bp_get_balance' ) ? max( 0, (int) bsc_bp_get_balance( $customer ) ) : throw new RuntimeException( 'balance_unavailable' ),
 			static fn( int $customer ): array => array(),
 			static fn(): array => array(),
@@ -2414,6 +2443,38 @@ final class Module {
 				// Carritos con un intento de pedido vencido y sin pedido vuelven a cotizado (SALE04). Solo con el interruptor encendido.
 				if ( self::checkout_link_on() ) {
 					self::bind_order()->recover_stale();
+				}
+			},
+			'retention_unavailable' => static function (): void {
+				// Retención de la posventa (CON04): solicitudes de dirección vencidas e intentos de canje viejos. No depende de la bandera.
+				self::change_address()->purge();
+				self::link_threads()->purge();
+			},
+			'paid_unavailable'   => static function (): void {
+				// Red de los avisos de pago que `bsc_wompi_payment_verified` no pudo completar (SALE05).
+				if ( self::postsale_on() ) {
+					self::on_paid()->sweep( 50 );
+					self::$dirty = true;
+				}
+			},
+			'tracking_unavailable' => static function (): void {
+				// Guías guardadas cuyo aviso no salió (POS01).
+				if ( self::postsale_on() ) {
+					self::on_tracking()->sweep();
+					self::$dirty = true;
+				}
+			},
+			'delivery_unavailable' => static function (): void {
+				// Pregunta de entrega de los pedidos cuyo plazo ya venció (POS02).
+				if ( self::postsale_on() ) {
+					self::ask_delivery()->sweep();
+					self::$dirty = true;
+				}
+			},
+			'reserve_unavailable' => static function (): void {
+				// Reservas de contacto que un proceso caído dejó abiertas (OUT03).
+				if ( self::postsale_on() ) {
+					self::contact_reserve()->reconcile_stale( 900 );
 				}
 			},
 			'web_unavailable'    => static function (): void {
@@ -3606,19 +3667,7 @@ final class Module {
 				$clock    = self::clock();
 				$sessions = self::web_sessions();
 				$crypto   = self::crypto();
-				$context  = new PageContext(
-					static fn( int $id ): ?array => $woo->product_page( $id ),
-					static fn( int $id ): ?array => $woo->category_page( $id ),
-					static function ( string $sid ): ?array {
-						$value = get_transient( 'bsc_chat_web_ctx_' . $sid );
-						return is_array( $value ) ? $value : null;
-					},
-					static function ( string $sid, array $data, int $ttl ): void {
-						set_transient( 'bsc_chat_web_ctx_' . $sid, $data, $ttl );
-					},
-					static fn(): array => $woo->lines(),
-					$clock
-				);
+				$context  = self::page_context();
 				$add      = new AddToCart(
 					$woo,
 					new BscCatalog(),
@@ -3640,6 +3689,528 @@ final class Module {
 			}
 		);
 		return $controller instanceof WebCartController ? $controller : throw new RuntimeException( 'web_cart_controller_unavailable' );
+	}
+
+	/**
+	 * Interruptor de la posventa conectada (CON04): aviso de pago, guía, pregunta de entrega, cambio de dirección, reenvío del enlace
+	 * y reconocimiento de la clienta verificada.
+	 *
+	 * Apagado por defecto (`BSC_CHAT_POSTSALE`). Apagado, o con el chat apagado, no se cuelga ningún gancho del tema ni se hace
+	 * ningún barrido: Wompi, los pedidos y los correos son los de siempre.
+	 */
+	private static function postsale_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_POSTSALE', $invalid );
+	}
+
+	/**
+	 * Cuelga los ganchos del tema de la posventa, una sola vez y solo con el interruptor encendido.
+	 *
+	 * También fija `bsc_chat_tracking_activated_at` la primera vez: sin esa marca el barrido de guías no avisa a nadie, y con ella
+	 * encender el aviso no despierta pedidos antiguos (POS01).
+	 */
+	private static function connect_postsale(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::postsale_on() ) {
+			return;
+		}
+		try {
+			$once = self::once(
+				'postsale_connected',
+				static function (): bool {
+					if ( function_exists( 'get_option' ) && function_exists( 'add_option' ) && false === get_option( 'bsc_chat_tracking_activated_at' ) ) {
+						add_option( 'bsc_chat_tracking_activated_at', (string) time(), '', false );
+					}
+					add_action( 'bsc_wompi_payment_verified', array( self::class, 'on_payment_verified' ), 20, 1 );
+					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_tracking_saved' ), 10, 2 );
+					add_action( 'bsc_address_change_validated', array( self::class, 'on_address_validated' ), 10, 2 );
+					return true;
+				}
+			);
+			unset( $once );
+		} catch ( Throwable $error ) {
+			self::contain( 'postsale_unavailable' );
+		}
+	}
+
+	/**
+	 * Gancho `bsc_wompi_payment_verified` (prioridad 20): confirma el pago a la clienta una sola vez (SALE05).
+	 *
+	 * Atrapa todo: una falla del chat nunca rompe la conciliación del pago. El barrido de `periodic()` reintenta lo que falte.
+	 *
+	 * @param mixed $order_id Pedido que Wompi acaba de verificar.
+	 */
+	public static function on_payment_verified( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::postsale_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::on_paid()->handle( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'paid_unavailable' );
+		}
+	}
+
+	/**
+	 * Gancho `bsc_order_tracking_saved`: avisa la guía guardada en Pedidos BSC (POS01).
+	 *
+	 * @param mixed $order_id Pedido.
+	 * @param mixed $digest Huella del código y el enlace guardados.
+	 */
+	public static function on_tracking_saved( mixed $order_id, mixed $digest = '' ): void {
+		if ( ! is_numeric( $order_id ) || ! self::postsale_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::on_tracking()->handle( (int) $order_id, is_string( $digest ) ? $digest : '' );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'tracking_unavailable' );
+		}
+	}
+
+	/**
+	 * Gancho `bsc_address_change_validated`: bodega validó la dirección, así que la solicitud queda atendida (NEG03).
+	 *
+	 * @param mixed $order_id Pedido.
+	 * @param mixed $request_id Solicitud que bodega validó.
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	public static function on_address_validated( mixed $order_id, mixed $request_id = 0 ): void {
+		if ( ! is_numeric( $order_id ) || ! is_numeric( $request_id ) || (int) $request_id < 1 || ! self::postsale_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			$thread = self::address_requests()->thread_of( (int) $request_id );
+			if ( null !== $thread ) {
+				self::change_address()->resolve_request( $thread, self::TEAM, (int) $request_id );
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'address_unavailable' );
+		}
+	}
+
+	/**
+	 * Lectura de pedidos de la posventa (guía, titularidad y marcas privadas).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function tracking_ledger(): Tracking {
+		$ledger = self::once( 'tracking_ledger', static fn(): Tracking => new Tracking( self::db(), self::work() ) );
+		return $ledger instanceof Tracking ? $ledger : throw new RuntimeException( 'tracking_unavailable' );
+	}
+
+	/**
+	 * Lectura del cobro del pedido (SALE05).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function paid_ledger(): WooPaid {
+		$ledger = self::once( 'paid_ledger', static fn(): WooPaid => new WooPaid( self::db(), self::work() ) );
+		return $ledger instanceof WooPaid ? $ledger : throw new RuntimeException( 'paid_unavailable' );
+	}
+
+	/**
+	 * Vínculo entre el pedido de la tienda y la cotización del chat, para el aviso de pago y el reenvío del enlace.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function order_store(): WooOrders {
+		$orders = self::once( 'order_store', static fn(): WooOrders => new WooOrders( self::db(), self::work() ) );
+		return $orders instanceof WooOrders ? $orders : throw new RuntimeException( 'orders_unavailable' );
+	}
+
+	/**
+	 * Cierre que persiste el mensaje del bot de la posventa. Si el hilo quedó en espera dentro de un turno de la clienta (un caso
+	 * recién abierto), el texto sale como cortesía de ese evento; fuera de un turno es un mensaje normal del bot.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function say(): Closure {
+		return static function ( Conversation $thread ): void {
+			if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
+				self::replies()->enqueue_courtesy( $thread, self::$turn_event );
+			} else {
+				self::replies()->enqueue_bot( $thread );
+			}
+			self::$dirty = true;
+		};
+	}
+
+	/**
+	 * Aviso de pago confirmado (SALE05).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function on_paid(): OnPaid {
+		$paid = self::once(
+			'on_paid',
+			static fn(): OnPaid => new OnPaid(
+				self::paid_ledger(),
+				self::order_store(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::say(),
+				static fn(): bool => self::postsale_on(),
+				static fn(): string => wp_generate_uuid4(),
+				'COP'
+			)
+		);
+		return $paid instanceof OnPaid ? $paid : throw new RuntimeException( 'paid_unavailable' );
+	}
+
+	/**
+	 * Aviso de la guía (POS01). Sale sin asesora solo en la demostración local con la autonomía simulada; en el resto queda como
+	 * borrador interno hasta que el negocio decida la autonomía de la guía.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function on_tracking(): OnTracking {
+		$tracking = self::once(
+			'on_tracking',
+			static fn(): OnTracking => new OnTracking(
+				self::tracking_ledger(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::audit(),
+				self::clock(),
+				self::say(),
+				static fn(): bool => self::postsale_on(),
+				static fn( string $channel ): bool => 'simulation' === self::$mode && self::simulated_drafted(),
+				static fn(): int => function_exists( 'get_option' ) ? max( 0, (int) get_option( 'bsc_chat_tracking_activated_at', 0 ) ) : 0
+			)
+		);
+		return $tracking instanceof OnTracking ? $tracking : throw new RuntimeException( 'tracking_unavailable' );
+	}
+
+	/**
+	 * Libro de entregas (POS02).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function delivery(): DeliveryStore {
+		$delivery = self::once( 'delivery', static fn(): DeliveryStore => new DeliveryStore( self::db(), self::work(), self::tracking_ledger() ) );
+		return $delivery instanceof DeliveryStore ? $delivery : throw new RuntimeException( 'delivery_unavailable' );
+	}
+
+	/**
+	 * Tiempo estimado de tránsito de una transportadora, en días, de la opción `bsc_chat_delivery_transit_days`.
+	 *
+	 * La opción es un mapa `clave de transportadora => días` (arreglo o JSON). Sin ella, o sin esa transportadora, no hay plazo y
+	 * la pregunta de entrega no sale (falla cerrada). En producción no se fija sola: la edita Operaciones.
+	 *
+	 * @param string $carrier Clave de `OnTracking::CARRIERS`.
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function transit_days( string $carrier ): ?int {
+		$map = function_exists( 'get_option' ) ? get_option( 'bsc_chat_delivery_transit_days', array() ) : array();
+		if ( is_string( $map ) ) {
+			$decoded = json_decode( $map, true );
+			$map     = is_array( $decoded ) ? $decoded : array();
+		}
+		$days = is_array( $map ) ? ( $map[ $carrier ] ?? null ) : null;
+		return is_int( $days ) || ( is_string( $days ) && ctype_digit( $days ) ) ? (int) $days : null;
+	}
+
+	/**
+	 * Apertura de casos de entrega (POS02).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function open_issue(): OpenIssue {
+		$issue = self::once(
+			'open_issue',
+			static fn(): OpenIssue => new OpenIssue(
+				self::delivery(),
+				self::transfer(),
+				self::chat(),
+				self::work(),
+				self::audit(),
+				self::clock(),
+				static fn(): bool => self::postsale_on(),
+				static function ( int $order_id ): string {
+					$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+					return is_object( $order ) && method_exists( $order, 'get_edit_order_url' ) ? (string) $order->get_edit_order_url() : '';
+				}
+			)
+		);
+		return $issue instanceof OpenIssue ? $issue : throw new RuntimeException( 'issue_unavailable' );
+	}
+
+	/**
+	 * Pregunta por la entrega cuando vence el plazo de la guía (POS02). En el chat web basta con que haya hilo; por WhatsApp no sale
+	 * hasta que haya un adaptador de ventana y consentimiento.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function ask_delivery(): AskAboutDelivery {
+		$ask = self::once(
+			'ask_delivery',
+			static fn(): AskAboutDelivery => new AskAboutDelivery(
+				self::delivery(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::clock(),
+				static function ( Conversation $thread, $question ): void {
+					unset( $question );
+					self::replies()->enqueue_bot( $thread );
+					self::$dirty = true;
+				},
+				static fn(): bool => self::postsale_on(),
+				static fn( string $channel, string $thread_id, int $team ): bool => 'web' === $channel,
+				static fn( string $carrier ): ?int => self::transit_days( $carrier )
+			)
+		);
+		return $ask instanceof AskAboutDelivery ? $ask : throw new RuntimeException( 'delivery_unavailable' );
+	}
+
+	/**
+	 * Respuesta a la pregunta de entrega (POS02). La transportadora aún no es una fuente: manda la clienta.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function record_delivery(): RecordDeliveryReply {
+		$reply = self::once(
+			'record_delivery',
+			static fn(): RecordDeliveryReply => new RecordDeliveryReply(
+				self::delivery(),
+				self::open_issue(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::clock(),
+				self::say(),
+				static fn(): bool => self::postsale_on(),
+				static fn( array $order ): ?string => null
+			)
+		);
+		return $reply instanceof RecordDeliveryReply ? $reply : throw new RuntimeException( 'delivery_unavailable' );
+	}
+
+	/**
+	 * Paso del turno de la clienta, antes del bot: si el hilo tiene una pregunta de entrega abierta, «1», «2», «3» o una expresión
+	 * clara la contestan (POS02). Lo que no se entiende pasa a una asesora y nunca confirma la entrega.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function delivery_reply( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		$order = self::delivery()->asked_order( $thread->id );
+		if ( null === $order ) {
+			return null;
+		}
+		$result = self::record_delivery()->reply_text( $order, $text, $thread->id );
+		self::$dirty = true;
+		return match ( $result ) {
+			RecordDeliveryReply::HANDOFF => 'handoff',
+			RecordDeliveryReply::OFF, RecordDeliveryReply::IGNORED, RecordDeliveryReply::INVALID, RecordDeliveryReply::INACTIVE,
+			RecordDeliveryReply::UNOWNED, RecordDeliveryReply::NOT_ASKED, RecordDeliveryReply::STALE => null,
+			default => 'pending',
+		};
+	}
+
+	/**
+	 * Solicitudes de cambio de dirección (NEG03).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function address_requests(): AddressRequests {
+		$store = self::once( 'address_requests', static fn(): AddressRequests => new AddressRequests( self::db(), self::work(), self::crypto() ) );
+		return $store instanceof AddressRequests ? $store : throw new RuntimeException( 'address_unavailable' );
+	}
+
+	/** Destino de verificación de la clienta: su cuenta, en HTTPS. */
+	private static function access_url(): ?string {
+		if ( ! function_exists( 'wc_get_page_permalink' ) ) {
+			return null;
+		}
+		$url = (string) wc_get_page_permalink( 'myaccount' );
+		return str_starts_with( $url, 'https://' ) ? $url : ( str_starts_with( $url, 'http://' ) ? 'https://' . substr( $url, 7 ) : null );
+	}
+
+	/**
+	 * Cambio de dirección de un pedido: solicitud para el equipo, nunca aplicada sola (NEG03).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function change_address(): ChangeAddress {
+		$change = self::once(
+			'change_address',
+			static fn(): ChangeAddress => new ChangeAddress(
+				self::chat(),
+				self::work(),
+				self::clock(),
+				self::copy(),
+				self::tracking_ledger(),
+				self::address_requests()->ops(),
+				static fn( string $thread ): ?int => self::link_threads()->recognise( $thread ),
+				static fn(): bool => self::postsale_on(),
+				static fn(): ?string => self::access_url()
+			)
+		);
+		return $change instanceof ChangeAddress ? $change : throw new RuntimeException( 'address_unavailable' );
+	}
+
+	/**
+	 * Reenvío del enlace de pago de un pedido pendiente (NEG03).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function resend_pay_link(): ResendPayLink {
+		$resend = self::once(
+			'resend_pay_link',
+			static fn(): ResendPayLink => new ResendPayLink(
+				self::chat(),
+				self::work(),
+				self::clock(),
+				self::copy(),
+				self::tracking_ledger(),
+				self::paid_ledger(),
+				static fn(): bool => self::postsale_on(),
+				static fn( string $thread ): ?int => self::link_threads()->recognise( $thread ),
+				static fn( int $order_id ): bool => self::order_store()->payable( $order_id ),
+				static function ( int $order_id ): ?string {
+					$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+					return is_object( $order ) && method_exists( $order, 'get_checkout_payment_url' ) ? (string) $order->get_checkout_payment_url() : null;
+				},
+				static fn(): ?string => self::access_url()
+			)
+		);
+		return $resend instanceof ResendPayLink ? $resend : throw new RuntimeException( 'resend_unavailable' );
+	}
+
+	/**
+	 * Contexto de página y carrito de la visitante (WEB03). Lo comparten la ruta pública de contexto y el reconocimiento de la
+	 * clienta: `customer_signed_in` solo es verdadero si esa ruta recibió la cookie con un nonce válido.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function page_context(): PageContext {
+		$context = self::once(
+			'page_context',
+			static function (): PageContext {
+				$woo = new WooSessionCart();
+				return new PageContext(
+					static fn( int $id ): ?array => $woo->product_page( $id ),
+					static fn( int $id ): ?array => $woo->category_page( $id ),
+					static function ( string $sid ): ?array {
+						$value = get_transient( 'bsc_chat_web_ctx_' . $sid );
+						return is_array( $value ) ? $value : null;
+					},
+					static function ( string $sid, array $data, int $ttl ): void {
+						set_transient( 'bsc_chat_web_ctx_' . $sid, $data, $ttl );
+					},
+					static fn(): array => $woo->lines(),
+					self::clock()
+				);
+			}
+		);
+		return $context instanceof PageContext ? $context : throw new RuntimeException( 'page_context_unavailable' );
+	}
+
+	/**
+	 * Continuidad entre hilos y reconocimiento de la clienta (CX04). Solo `recognise()` está conectado al turno: dice quién es la
+	 * clienta del hilo solo si su identidad está verificada contra una cuenta o su sesión trae un nonce válido. El código de
+	 * WhatsApp aún no está conectado: el canje del código es siempre nulo.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function link_threads(): LinkThreads {
+		$links = self::once(
+			'link_threads',
+			static function (): LinkThreads {
+				$store = new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $sid ): ?array => self::page_context()->current( $sid ), self::TEAM );
+				$codes = new ContinueOnWhatsApp(
+					self::clock(),
+					self::copy(),
+					array(
+						'issue'         => static function (): void {
+							throw new RuntimeException( 'handoff_unavailable' );
+						},
+						'redeem'        => static fn(): ?string => null,
+						'erase_session' => static fn(): int => 0,
+						'purge'         => static fn(): int => 0,
+					),
+					static fn(): bool => false,
+					static fn(): ?string => null,
+					static fn(): bool => false,
+					static fn(): bool => false
+				);
+				return new LinkThreads(
+					self::clock(),
+					$codes,
+					$store->ops(),
+					$store->thread_of_session( ... ),
+					$store->identity_of( ... ),
+					$store->session_of( ... ),
+					$store->threads_of_customer( ... ),
+					static fn(): ?string => null,
+					$store->audit( ... )
+				);
+			}
+		);
+		return $links instanceof LinkThreads ? $links : throw new RuntimeException( 'link_threads_unavailable' );
+	}
+
+	/**
+	 * Clienta verificada del turno en curso, o nulo. Con la posventa apagada nadie está verificada y el asistente trata a toda
+	 * visitante como no verificada, como siempre.
+	 */
+	private static function turn_customer(): ?int {
+		if ( null === self::$turn_thread || ! self::postsale_on() ) {
+			return null;
+		}
+		try {
+			return self::link_threads()->recognise( self::$turn_thread );
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Reservas de contacto (OUT03). Solo se usa `reconcile_stale()`: el filtro del correo del tema sigue sin engancharse mientras
+	 * no exista el adaptador real de `ContactFacts`; este, hasta entonces, bloquea todo.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function contact_reserve(): ReserveContact {
+		$reserve = self::once(
+			'contact_reserve',
+			static fn(): ReserveContact => new ReserveContact(
+				new ContactReservations( self::db() ),
+				new class() implements ContactFacts {
+					/**
+					 * Sin evidencia real: nadie está autorizado.
+					 *
+					 * @param string              $purpose Motivo.
+					 * @param string              $person Persona.
+					 * @param string              $channel Canal.
+					 * @param array<string,mixed> $subject Sujeto.
+					 * @return array<string,bool>
+					 */
+					public function facts( string $purpose, string $person, string $channel, array $subject ): array {
+						return array(
+							'authorized' => false,
+							'withdrawn'  => true,
+							'purchased'  => false,
+							'issue_open' => false,
+						);
+					}
+				}
+			)
+		);
+		return $reserve instanceof ReserveContact ? $reserve : throw new RuntimeException( 'reserve_unavailable' );
 	}
 
 	/**

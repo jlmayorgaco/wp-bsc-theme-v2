@@ -139,6 +139,35 @@ final class Delivery implements DeliveryLedger {
 	}
 
 	/**
+	 * Pedido con una pregunta de entrega abierta (`asked`) en el hilo, para dirigir un texto libre de la clienta.
+	 *
+	 * La fila solo guarda la huella del pedido, así que se cruza con los pedidos del hilo (`bsc_chat_orders`). Con más de uno abierto
+	 * toma el de la pregunta más reciente.
+	 *
+	 * @param string $thread_id Hilo.
+	 * @return int|null Pedido, o nulo si el hilo no tiene una pregunta abierta.
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function asked_order( string $thread_id ): ?int {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{36}$/D', $thread_id ) ) {
+			return null;
+		}
+		$id = $this->db->get_var(
+			$this->db->prepare(
+				"SELECT o.order_id FROM `{$this->p}orders` o JOIN `{$this->events}` e ON e.dedupe_key=UNHEX(SHA2(CONCAT('bsc-chat-delivery-order|',o.order_id),256)) AND e.kind=%s AND e.state=%s WHERE e.thread_id=%s AND o.thread_id=%s ORDER BY e.occurred_at DESC,o.order_id DESC LIMIT 1",
+				self::KIND,
+				self::ASKED,
+				$thread_id,
+				$thread_id
+			)
+		);
+		if ( '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'delivery_read_failed' );
+		}
+		return null === $id ? null : (int) $id;
+	}
+
+	/**
 	 * Escribe la fila `asked`, una sola por pedido.
 	 *
 	 * @param int    $order_id Pedido.

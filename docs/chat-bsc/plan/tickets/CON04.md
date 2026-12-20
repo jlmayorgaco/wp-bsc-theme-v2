@@ -26,8 +26,13 @@ Prioridad vigente: [ROADMAP §2.1](../ROADMAP.md). Inventario de conexión pendi
 - `inc/payments/wompi-security.php`
 - `plugins/bsc-chat/src/Infrastructure/Store/AddressRequests.php`
 - `plugins/bsc-chat/migrations/018_postsale.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/ThreadLinks.php`
+- `plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/Delivery.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/Tracking.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php`
+- `plugins/bsc-chat/tests/integration/NEG03.php`
 - `plugins/bsc-chat/tests/integration/CON04.php`
-- `tests/e2e/smoke/bsc-chat-con04.spec.js`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

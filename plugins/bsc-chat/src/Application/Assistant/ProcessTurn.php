@@ -104,6 +104,12 @@ final class ProcessTurn {
 	 * @var (Closure(Conversation,string):mixed)|null
 	 */
 	private ?Closure $proposal;
+	/**
+	 * Respuesta de la posventa (CON04): recibe el hilo y el texto y devuelve el resultado del turno, o nulo si no es de la posventa.
+	 *
+	 * @var (Closure(Conversation,string):?string)|null
+	 */
+	private ?Closure $after_sales;
 
 	/**
 	 * Recibe políticas y escrituras locales compartidas.
@@ -130,6 +136,7 @@ final class ProcessTurn {
 	 * @param AssistCheckout|null                       $sales Aprobación de la selección (SALE08). Solo se consulta con una cotización viva.
 	 * @param callable(string):bool|null                $live Verdadero si el hilo tiene una cotización viva.
 	 * @param callable(Conversation,string):mixed|null  $proposal Propuesta del turno para `AssistCheckout`, o nulo si solo hay texto.
+	 * @param callable(Conversation,string):?string|null $after_sales Respuesta a la pregunta de entrega (POS02), antes del bot. Devuelve el resultado del turno, o nulo si el texto no es de la posventa.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -153,8 +160,10 @@ final class ProcessTurn {
 		?callable $style = null,
 		private readonly ?AssistCheckout $sales = null,
 		?callable $live = null,
-		?callable $proposal = null
+		?callable $proposal = null,
+		?callable $after_sales = null
 	) {
+		$this->after_sales = null === $after_sales ? null : Closure::fromCallable( $after_sales );
 		$this->live       = null === $live ? null : Closure::fromCallable( $live );
 		$this->proposal   = null === $proposal ? null : Closure::fromCallable( $proposal );
 		$this->style      = null === $style ? null : Closure::fromCallable( $style );
@@ -207,6 +216,17 @@ final class ProcessTurn {
 			try {
 				$done = $this->escape( $thread, $generation, $version, $text );
 				if ( null !== $done ) {
+					return $done;
+				}
+			} catch ( Throwable $error ) {
+				unset( $error );
+			}
+		}
+		// La respuesta a la pregunta de entrega (POS02) va antes del bot: «1», «2» o «3» no es una pregunta para el asistente (CON04).
+		if ( null !== $this->after_sales && ! $injected ) {
+			try {
+				$done = ( $this->after_sales )( $thread, $text );
+				if ( is_string( $done ) ) {
 					return $done;
 				}
 			} catch ( Throwable $error ) {

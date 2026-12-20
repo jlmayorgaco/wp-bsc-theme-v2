@@ -240,6 +240,10 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 			}
 			if ( in_array( $action, array( 'approve', 'record' ), true ) ) {
 				$order->update_meta_data( '_bsc_wompi_approved_id', $id );
+				// Solo lectura para el chat: el monto que Wompi aprobó (ya coincide con el pedido en `bsc_wompi_transaction_matches_order`).
+				if ( is_numeric( $transaction->amount_in_cents ?? null ) ) {
+					$order->update_meta_data( '_bsc_wompi_approved_cents', (string) max( 0, (int) $transaction->amount_in_cents ) );
+				}
 				if ( $accepted !== $id ) {
 					$note = 'Pago Wompi verificado. Transacción: ' . $id;
 				}

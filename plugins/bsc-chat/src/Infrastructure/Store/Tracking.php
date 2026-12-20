@@ -78,6 +78,23 @@ final class Tracking implements TrackingLedger {
 	}
 
 	/**
+	 * Marca que escribe el tema.
+	 *
+	 * Pedidos BSC guarda la guía y las marcas del correo de despacho con `update_post_meta`, que con HPOS sin sincronía no llega al
+	 * pedido: se lee primero la marca del pedido y, si no está, la de la tabla de entradas.
+	 *
+	 * @param object $order Pedido.
+	 * @param string $key Clave de la marca.
+	 */
+	private function theme_meta( object $order, string $key ): mixed {
+		$value = $order->get_meta( $key, true );
+		if ( ( '' === $value || null === $value ) && function_exists( 'get_post_meta' ) && method_exists( $order, 'get_id' ) ) {
+			return get_post_meta( (int) $order->get_id(), $key, true );
+		}
+		return $value;
+	}
+
+	/**
 	 * Relee el pedido sin escribir. Null si no existe.
 	 *
 	 * `kind`: `ship` (con envío por transportadora), `pickup` (recogida en tienda o venta de showroom) o `none` (sin línea de envío,
@@ -97,8 +114,8 @@ final class Tracking implements TrackingLedger {
 		}
 		$order->read_meta_data( true );
 		$status = (string) $order->get_status();
-		$code   = (string) $order->get_meta( '_bsc_tracking_code', true );
-		$link   = (string) $order->get_meta( '_bsc_tracking_link', true );
+		$code   = (string) $this->theme_meta( $order, '_bsc_tracking_code' );
+		$link   = (string) $this->theme_meta( $order, '_bsc_tracking_link' );
 		$kind   = 'ship';
 		if ( 'abono-pendiente' === $status || '1' === (string) $order->get_meta( '_bsc_is_showroom_sale', true ) ) {
 			$kind = 'pickup';
@@ -122,10 +139,10 @@ final class Tracking implements TrackingLedger {
 			'kind'               => $kind,
 			'code'               => $code,
 			'link'               => $link,
-			'saved_at'           => max( 0, (int) $order->get_meta( '_bsc_tracking_saved_at', true ) ),
-			'mail'               => '' !== (string) $order->get_meta( '_bsc_shipping_email_sent_at', true )
-				&& $code === (string) $order->get_meta( '_bsc_shipping_email_tracking_code', true )
-				&& $link === (string) $order->get_meta( '_bsc_shipping_email_tracking_link', true ),
+			'saved_at'           => max( 0, (int) $this->theme_meta( $order, '_bsc_tracking_saved_at' ) ),
+			'mail'               => '' !== (string) $this->theme_meta( $order, '_bsc_shipping_email_sent_at' )
+				&& $code === (string) $this->theme_meta( $order, '_bsc_shipping_email_tracking_code' )
+				&& $link === (string) $this->theme_meta( $order, '_bsc_shipping_email_tracking_link' ),
 			'case_open'          => '' !== (string) $order->get_meta( self::CASE_META, true ),
 			'delivery_confirmed' => '' !== (string) $order->get_meta( self::DELIVERY_META, true ),
 			'thread_mark'        => (string) $order->get_meta( '_bsc_chat_thread_id', true ),

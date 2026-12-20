@@ -140,8 +140,12 @@ final class PrivacyStore implements PrivacyStorePort {
 				// El perfil de piel es de la titular, no de una identidad: se borra una vez por solicitud, fuera del bucle y aunque
 				// ya no queden identidades verificadas. Se une a esta transacción.
 				$this->skin?->erase_customer( $customer );
+				// Posventa (CON04): las solicitudes de dirección y los encargos de la titular se borran con ella.
+				$this->write( $this->db->prepare( "DELETE FROM `{$p}address_requests` WHERE customer_id=%d", $customer ) );
+				$this->write( $this->db->prepare( "DELETE FROM `{$p}special_orders` WHERE customer_id=%d", $customer ) );
 				foreach ( $ids as $id ) {
 					$this->shadow?->erase_identity( (string) $id );
+					$this->write( $this->db->prepare( "DELETE l FROM `{$p}thread_links` l INNER JOIN `{$p}threads` t ON t.id IN (l.thread_a,l.thread_b) WHERE t.identity_id=%s", $id ) );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}restock` WHERE identity_id=%s", $id ) );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}prefs` WHERE identity_id=%s AND customer_id=%d", $id, $customer ) );
 					$this->write(
