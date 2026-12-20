@@ -372,14 +372,15 @@ try {
 	}
 	$GLOBALS['user'] = 7;
 	ops03_do( 'admin_menu' );
-	ops03_check( isset( $GLOBALS['menu']['bsc-chat-inbox'], $GLOBALS['menu']['bsc-chat-assistant'] ), 'menú de la asesora' );
-	$GLOBALS['screen'] = 'hook_bsc-chat-inbox';
+	// APP05: las pantallas PHP de la bandeja y el asistente se retiraron; la única entrada es la aplicación.
+	ops03_check( array( 'bsc-chat' ) === array_keys( $GLOBALS['menu'] ), 'menú de la asesora: solo la aplicación' );
+	$GLOBALS['screen'] = 'hook_bsc-chat';
 	ops03_do( 'admin_enqueue_scripts' );
-	ops03_check( isset( $GLOBALS['scripts']['bsc-chat-app'] ), 'recursos solo en la bandeja' );
+	ops03_check( isset( $GLOBALS['scripts']['bsc-chat-spa'] ), 'recursos solo en la aplicación' );
 	$GLOBALS['scripts'] = array();
 	$GLOBALS['screen']  = 'dashboard';
 	ops03_do( 'admin_enqueue_scripts' );
-	ops03_check( array() === $GLOBALS['scripts'], 'ningún recurso fuera de la bandeja' );
+	ops03_check( array() === $GLOBALS['scripts'], 'ningún recurso fuera de la aplicación' );
 
 	$transport = new Ops03Transport();
 	Module::override( 'transport', $transport );
@@ -483,7 +484,7 @@ try {
 	$GLOBALS['styles'] = array();
 	$GLOBALS['scripts'] = array();
 	$GLOBALS['queue']  = array();
-	$GLOBALS['screen'] = 'hook_bsc-chat-inbox';
+	$GLOBALS['screen'] = 'hook_bsc-chat';
 	ops03_do( 'rest_api_init' );
 	ops03_do( 'admin_menu' );
 	ops03_do( 'admin_enqueue_scripts' );

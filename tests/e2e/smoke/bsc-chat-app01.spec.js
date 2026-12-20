@@ -22,7 +22,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 test.skip(!fs.existsSync(path.join(wpRoot, 'wp-admin/css/common.min.css')), 'No se encontró la instalación de WordPress (BSC_WP_ROOT).');
 
-// Dibuja con PHP la página de la aplicación o la vista PHP anterior de Inicio, con una persona que tiene `caps`.
+// Dibuja con PHP la página de la aplicación, con una persona que tiene `caps`. Las vistas PHP anteriores se retiraron (APP05).
 function render(kind, caps) {
   const stub = `
     define('ABSPATH', __DIR__ . '/');
@@ -42,10 +42,7 @@ function render(kind, caps) {
     foreach (['Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/App', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module'] as $f) require_once $root . '/src/' . $f . '.php';
     BSC\\Chat\\Module::boot();
     BSC\\Chat\\Admin\\Screens::load();
-    if ($argv[2] === 'app') { BSC\\Chat\\Admin\\App::render(); return; }
-    $rest_url = rest_url('bsc-chat/v1/'); $nonce = 'fixture-nonce'; $mode = 'supervised'; $back_url = admin_url('index.php');
-    $nav = BSC\\Chat\\Admin\\Screens::navigation();
-    require $root . '/views/home.php';
+    BSC\\Chat\\Admin\\App::render();
   `;
   const result = spawnSync(php, ['-r', stub, plugin, kind, JSON.stringify(caps)], { encoding: 'utf8', env: process.env });
   if (result.status !== 0) throw new Error(result.stderr || String(result.error));
@@ -105,9 +102,6 @@ async function serve(context, state = {}) {
           styles: ['app.css'],
           scripts: [...CORE_SCRIPTS.map(f => `<script src="/wp-includes/js/dist/${f}"></script>`), '<script src="/theme/assets/app/app.js"></script>']
         }));
-      }
-      if (slug === 'bsc-chat-home') {
-        return send(200, adminPage(render('home', state.caps), { legacy: true, styles: ['home.css'], scripts: ['<script src="/theme/assets/js/api.js"></script>', '<script src="/theme/assets/js/home.js"></script>'] }));
       }
       return send(200, adminPage(`<div class="wrap"><h1 data-legacy="${slug}">Vista PHP anterior</h1></div>`, { legacy: true }));
     }
@@ -243,20 +237,19 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     expect(new URL(second.url()).hash).toBe('#/inicio');
   });
 
-  test('las pestañas aún no migradas enlazan a su URL PHP y abren su vista anterior', async ({ context, page }, info) => {
+  test('las pestañas del Asistente se quedan dentro de la aplicación (ya no hay vistas PHP)', async ({ context, page }, info) => {
     const state = await serve(context);
     await open(page, state, { hash: '#/asistente/conocimiento' });
     const tabs = page.getByRole('navigation', { name: 'Pestañas de Asistente' });
     await expect(tabs.getByRole('link')).toHaveCount(5);
-    await expect(tabs.getByRole('link', { name: 'Autonomía' })).toHaveAttribute('href', ORIGIN + '/wp-admin/admin.php?page=bsc-chat-autonomy');
-    await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toHaveAttribute('href', '#/conversaciones'); // Conversaciones ya está migrada (APP02): se queda dentro de la aplicación.
+    await expect(tabs.getByRole('link', { name: 'Autonomía' })).toHaveAttribute('href', '#/asistente/autonomia');
+    await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toHaveAttribute('href', '#/conversaciones');
     await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('href', '#/inicio');
-    // La ruta de una sección no migrada avisa y ofrece su vista anterior.
-    await expect(page.getByRole('link', { name: 'Abrir Conocimiento' })).toHaveAttribute('href', ORIGIN + '/wp-admin/admin.php?page=bsc-chat-knowledge');
+    await expect(page.getByRole('link', { name: /^Abrir / })).toHaveCount(0);
     await shot(page, info, 'app-1440-asistente');
     await tabs.getByRole('link', { name: 'Autonomía' }).click();
-    await expect(page.locator('[data-legacy="bsc-chat-autonomy"]')).toBeVisible();
-    await expect(page.locator('#bsc-chat-app')).toHaveCount(0);
+    await expect(page).toHaveURL(/#\/asistente\/autonomia$/);
+    await expect(page.locator('#bsc-chat-app')).toHaveCount(1);
   });
 
   test('teclado: orden lógico, foco de 2 px, objetivos de 44 px y diálogo de pausa con retorno de foco', async ({ context, page }) => {
@@ -489,7 +482,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     expect((await page.getByRole('combobox', { name: 'Pestaña' }).locator('option').allInnerTexts())).toEqual(['Personalidad', 'Conocimiento', 'Guías de venta', 'Autonomía', 'Campo de pruebas']);
     await shot(page, info, 'app-390-asistente');
     await page.getByRole('combobox', { name: 'Pestaña' }).selectOption('bsc-chat-autonomy');
-    await expect(page.locator('[data-legacy="bsc-chat-autonomy"]')).toBeVisible();
+    await expect(page).toHaveURL(/#\/asistente\/autonomia$/);
     await page.goBack();
     await expect(page.getByRole('combobox', { name: 'Sección' })).toBeVisible();
     for (const [width, folded] of [[390, false], [768, false], [820, false], [1024, false], [1024, true], [1440, false], [1440, true], [1920, false], [1920, true]]) {
@@ -504,20 +497,18 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     }
   });
 
-  test('capturas de Inicio: aplicación y vista PHP actual, a 1440 y 390 px', async ({ context, page }, info) => {
+  test('capturas de Inicio de la aplicación, a 1440 y 390 px', async ({ context, page }, info) => {
     const state = await serve(context, { summary: summary({ alerts: [{ code: 'queue_lagging', severity: 'warning', channel: 'whatsapp', target: 'inbox' }, { code: 'budget_near', severity: 'critical', channel: 'whatsapp', target: 'assistant' }] }) });
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width, height });
       await page.goto(APP_URL + '#/inicio');
       await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
       await shot(page, info, `app-${width}-inicio`);
-      await page.goto(ORIGIN + '/wp-admin/admin.php?page=bsc-chat-home');
-      await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
-      await shot(page, info, `php-${width}-inicio`);
     }
     // Reduce el movimiento: el giro de «cargando» no se anima.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     state.delay = 800;
+    await page.goto('about:blank');
     await page.goto(APP_URL + '#/inicio');
     await expect(page.locator('.bsc-app__spinner')).toBeVisible();
     expect(await page.locator('.bsc-app__spinner').evaluate(el => getComputedStyle(el).animationName)).toBe('none');

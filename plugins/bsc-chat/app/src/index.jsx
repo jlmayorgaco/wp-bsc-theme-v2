@@ -15,8 +15,10 @@ import { Channels } from './sections/settings/Channels.jsx';
 import { Providers } from './sections/settings/Providers.jsx';
 import { Privacy } from './sections/settings/Privacy.jsx';
 import { Team } from './sections/team/Team.jsx';
+import { Followups } from './sections/automations/Followups.jsx';
+import { Extensions } from './sections/automations/Extensions.jsx';
 
-// Secciones ya migradas, por ruta. Cada ficha APP agrega la suya; las demás abren su URL PHP.
+// Secciones de la aplicación, por ruta. Cada ficha APP agrega la suya. Desde APP05 no queda ninguna vista PHP anterior.
 const VIEWS = {
   '/inicio': Home,
   '/conversaciones': Inbox,
@@ -28,6 +30,8 @@ const VIEWS = {
   '/ajustes/canales': Channels,
   '/ajustes/proveedores': Providers,
   '/ajustes/privacidad': Privacy,
+  '/automatizaciones/seguimiento': Followups,
+  '/automatizaciones/acciones': Extensions,
   '/equipo/horarios': Team,
 };
 

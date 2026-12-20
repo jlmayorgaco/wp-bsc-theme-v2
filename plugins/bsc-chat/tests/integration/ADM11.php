@@ -588,10 +588,10 @@ function adm11_wiring(): void {
 		adm11_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 	}
 
-	$screens = BSC\Chat\Admin\Screens::discover( $module );
-	adm11_check( ! isset( $screens['rejected']['team.php'] ), 'La pantalla se acepta: ' . ( $screens['rejected']['team.php'] ?? '' ) );
-	$screen = $screens['accepted']['bsc-chat-team'] ?? null;
+	// APP05: la vista PHP se retiró. La pantalla vive en la aplicación (Equipo) y la navegación exige asignar.
+	$screen = BSC\Chat\Admin\Screens::by_section( 'equipo', false )['bsc-chat-team'] ?? null;
 	adm11_check( null !== $screen && 'equipo' === $screen['section'] && 'bsc_chat_assign' === $screen['capability'], 'La pantalla vive en Equipo y exige asignar.' );
+	adm11_check( ! is_file( $module . '/views/team.php' ) && ! is_file( $module . '/screens/team.php' ), 'La vista PHP retirada no debe existir.' );
 
 	$core = array();
 	foreach ( array( '001_tables', '004_preferences', '005_restock' ) as $file ) {

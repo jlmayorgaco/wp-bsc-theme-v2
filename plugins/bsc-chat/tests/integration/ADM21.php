@@ -1,11 +1,10 @@
 <?php
 /**
- * Sección única «Chat BSC» en BSC Admin (ADM21).
+ * Sección única «Chat BSC» en BSC Admin (ADM21), con las vistas PHP retiradas (APP05).
  *
  * Emula lo que importa del menú de WordPress (`$submenu`, páginas ocultas con padre vacío, comprobación de acceso por
- * capacidad y filtros de resaltado) y arranca el módulo real con sus descriptores reales. Comprueba que el lateral muestra
- * una sola entrada, que todas las pantallas siguen registradas con su slug, su capacidad y su función de salida, que cada
- * persona ve solo lo suyo, que el lateral resalta Chat BSC en cualquier pantalla y que con el módulo apagado no existe nada.
+ * capacidad y filtros de resaltado) y arranca el módulo real. Comprueba que el lateral muestra una sola entrada, que las
+ * trece pantallas PHP retiradas no se registran, encolan ni abren, que cada persona ve solo lo suyo, que el lateral resalta Chat BSC en cualquier pantalla y que con el módulo apagado no existe nada.
  * Cada escenario parte de cero y la suite corre en orden directo, inverso y otra vez directo.
  *
  * @package BSC\Chat
@@ -25,7 +24,7 @@ if ( 'cli' !== PHP_SAPI || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 
 $module = dirname( __DIR__, 2 );
 define( 'ABSPATH', __DIR__ . '/' );
-foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
+foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/App', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
 	require_once $module . '/src/' . $file . '.php';
 }
 
@@ -130,18 +129,9 @@ function adm21_boot( array $caps, bool $on = true ): void {
 	Menu::add_menu();
 }
 
-/** Slugs de todas las pantallas del módulo, propias y declaradas. */
-function adm21_all_slugs(): array {
-	return array_merge( array( Menu::SLUG, Menu::ASSISTANT, Menu::FOLLOWUPS ), array_keys( Screens::accepted() ) );
-}
-
-/** Capacidad que exige cada pantalla. */
-function adm21_cap( string $slug ): string {
-	return array(
-		Menu::SLUG      => Menu::READ,
-		Menu::ASSISTANT => Menu::CONFIGURE,
-		Menu::FOLLOWUPS => Menu::FOLLOWUP,
-	)[ $slug ] ?? Screens::accepted()[ $slug ]['capability'];
+/** Slugs de las pantallas PHP que se retiraron: viven solo en la aplicación (APP05). */
+function adm21_retired(): array {
+	return array( Menu::SLUG, Menu::ASSISTANT, Menu::FOLLOWUPS, 'bsc-chat-home', 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground', 'bsc-chat-extensions', 'bsc-chat-channels', 'bsc-chat-providers', 'bsc-chat-privacy', 'bsc-chat-team' );
 }
 
 function adm21_scenarios(): array {
@@ -150,66 +140,62 @@ function adm21_scenarios(): array {
 			adm21_boot( Capabilities::ALL );
 			$visible = $GLOBALS['adm21']['submenu'][ Capabilities::MENU_PARENT ] ?? array();
 			adm21_check( 1 === count( $visible ), 'Debe haber una sola entrada bajo BSC y hay ' . count( $visible ) . '.' );
-			adm21_check( 'Chat BSC' === $visible[0][0] && 'bsc-chat-home' === $visible[0][2], 'La entrada se llama «Chat BSC» y abre Inicio.' );
-			adm21_check( 'bsc-chat-home' === Menu::entry(), 'Menu::entry() informa la pantalla de la entrada.' );
-			adm21_check( count( adm21_all_slugs() ) - 1 === count( $GLOBALS['adm21']['submenu'][''] ), 'Las demás pantallas quedan ocultas, con padre vacío.' );
+			adm21_check( 'Chat BSC' === $visible[0][0] && 'bsc-chat' === $visible[0][2], 'La entrada se llama «Chat BSC» y abre la aplicación.' );
+			adm21_check( 'bsc-chat' === Menu::entry(), 'Menu::entry() informa la página de la entrada.' );
+			adm21_check( array( 'bsc-chat' ) === array_keys( $GLOBALS['adm21']['pages'] ) && ! isset( $GLOBALS['adm21']['submenu'][''] ), 'No queda ninguna página oculta: las vistas PHP se retiraron.' );
 		},
-		'todas las pantallas siguen registradas con su slug, permiso y salida' => static function (): void {
+		'las pantallas PHP retiradas no se registran, no se encolan y no abren' => static function (): void {
 			adm21_boot( Capabilities::ALL );
-			adm21_check( 13 === count( adm21_all_slugs() ), 'El módulo declara trece pantallas (tres propias y diez descriptores).' );
-			foreach ( adm21_all_slugs() as $slug ) {
-				adm21_check( isset( $GLOBALS['adm21']['pages'][ $slug ] ), $slug . ' sigue registrada.' );
-				adm21_check( adm21_cap( $slug ) === $GLOBALS['adm21']['pages'][ $slug ][1], $slug . ' conserva su capacidad.' );
-				adm21_check( is_callable( $GLOBALS['adm21']['pages'][ $slug ][2] ), $slug . ' conserva su función de salida.' );
-				adm21_check( '' !== get_plugin_page_hook( $slug, Capabilities::MENU_PARENT ), $slug . ' se resuelve con get_plugin_page_hook().' );
-				adm21_check( adm21_can_access( $slug ), $slug . ' abre por admin.php?page= con su permiso.' );
+			adm21_check( 13 === count( adm21_retired() ) && 13 === count( array_unique( adm21_retired() ) ), 'Son trece las pantallas retiradas (tres propias y diez descriptores).' );
+			$module = dirname( __DIR__, 2 );
+			foreach ( adm21_retired() as $slug ) {
+				adm21_check( ! isset( $GLOBALS['adm21']['pages'][ $slug ] ), $slug . ' no está registrada.' );
+				adm21_check( ! adm21_can_access( $slug ), $slug . ' no abre por admin.php?page=.' );
+				adm21_check( '' === get_plugin_page_hook( $slug, Capabilities::MENU_PARENT ), $slug . ' no se resuelve con get_plugin_page_hook().' );
+				$GLOBALS['adm21']['screen'] = (object) array( 'id' => 'admin_page_' . $slug );
+				Assets::enqueue();
+				adm21_check( array() === $GLOBALS['adm21']['styles'] && array() === $GLOBALS['adm21']['scripts'], $slug . ' no encola nada.' );
+				adm21_check( '' === trim( Assets::body_class( '' ) ), $slug . ' no pone la clase de aislamiento.' );
+				adm21_check( ! is_file( $module . '/screens/' . substr( $slug, 9 ) . '.php' ) && ! is_file( $module . '/views/' . substr( $slug, 9 ) . '.php' ), $slug . ' no conserva descriptor ni vista.' );
+				adm21_check( ! isset( Screens::accepted()[ $slug ] ), $slug . ' no es un descriptor aceptado.' );
 			}
-			adm21_check( 'bsc-chat-inbox' === Menu::SLUG && 'bsc-chat-assistant' === Menu::ASSISTANT && 'bsc-chat-followups' === Menu::FOLLOWUPS, 'Los slugs históricos no cambian.' );
-			// Una pantalla oculta se encola igual: el hook que devolvió WordPress resuelve su descriptor.
-			$GLOBALS['adm21']['screen'] = (object) array( 'id' => $GLOBALS['adm21']['pages']['bsc-chat-knowledge'][0] );
-			Assets::enqueue();
-			adm21_check( count( array_filter( array_keys( $GLOBALS['adm21']['styles'] ), static fn( string $h ): bool => str_starts_with( $h, 'bsc-chat-knowledge-' ) ) ) === 2, 'Los estilos de una pantalla oculta se encolan igual.' );
-			adm21_check( '' !== trim( Assets::body_class( '' ) ), 'La clase de aislamiento sigue en las pantallas ocultas.' );
+			adm21_check( 'bsc-chat-inbox' === Menu::SLUG && 'bsc-chat-assistant' === Menu::ASSISTANT && 'bsc-chat-followups' === Menu::FOLLOWUPS, 'Los slugs históricos no cambian: la redirección los usa.' );
+			adm21_check( array() === glob( $module . '/views/*.php' ) || array( 'cart-review.php', 'verify.php' ) === array_map( 'basename', glob( $module . '/views/*.php' ) ), 'Solo quedan las vistas públicas (carrito y verificación).' );
 		},
 		'la asesora con solo lectura ve únicamente lo suyo' => static function (): void {
 			adm21_boot( array( 'bsc_chat_read' ) );
 			$visible = $GLOBALS['adm21']['submenu'][ Capabilities::MENU_PARENT ] ?? array();
-			adm21_check( 1 === count( $visible ) && 'bsc-chat-home' === $visible[0][2], 'Una entrada que abre Inicio.' );
-			$expected = array_values( array_filter( adm21_all_slugs(), static fn( string $slug ): bool => Menu::READ === adm21_cap( $slug ) ) );
-			sort( $expected );
-			$registered = array_keys( $GLOBALS['adm21']['pages'] );
-			sort( $registered );
-			adm21_check( $expected === $registered, 'Solo se registran las pantallas con su permiso: ' . implode( ',', $registered ) );
-			foreach ( array( Menu::ASSISTANT, Menu::FOLLOWUPS, 'bsc-chat-knowledge', 'bsc-chat-providers', 'bsc-chat-channels', 'bsc-chat-privacy', 'bsc-chat-team' ) as $slug ) {
-				adm21_check( ! adm21_can_access( $slug ), $slug . ' no abre sin su permiso.' );
-			}
+			adm21_check( 1 === count( $visible ) && 'bsc-chat' === $visible[0][2] && 'bsc_chat_read' === $visible[0][1], 'Una entrada que abre la aplicación con su permiso.' );
 			adm21_check( array( 'inicio', 'conversaciones', 'automatizaciones' ) === array_keys( Screens::navigation() ), 'Su navegación solo tiene sus secciones.' );
+			adm21_check( array( 'Acciones internas' ) === array_values( array_map( static fn( array $s ): string => $s['label'], Screens::by_section( 'automatizaciones' ) ) ), 'Solo ve Acciones internas en Automatizaciones (no Seguimiento).' );
 			ob_start();
 			Menu::screen( 'bsc-chat-knowledge' );
-			adm21_check( '' === ob_get_clean(), 'Aun con la URL directa, la salida sin permiso es vacía.' );
+			adm21_check( '' === ob_get_clean(), 'Aun con la URL directa, la salida sin pantalla es vacía.' );
 		},
-		'sin Inicio la entrada abre la primera pantalla permitida' => static function (): void {
+		'sin Inicio la entrada sigue siendo la aplicación y exige el permiso de la primera pantalla' => static function (): void {
 			adm21_boot( array( 'bsc_chat_configure' ) );
 			$visible = $GLOBALS['adm21']['submenu'][ Capabilities::MENU_PARENT ] ?? array();
-			adm21_check( 1 === count( $visible ) && Menu::ASSISTANT === $visible[0][2] && 'Chat BSC' === $visible[0][0], 'Con solo configurar, la entrada abre Personalidad.' );
-			adm21_check( Menu::ASSISTANT === Menu::entry(), 'Menu::entry() coincide.' );
+			adm21_check( 1 === count( $visible ) && 'bsc-chat' === $visible[0][2] && 'Chat BSC' === $visible[0][0] && 'bsc_chat_configure' === $visible[0][1], 'Con solo configurar, la entrada abre la aplicación.' );
+			adm21_check( 'bsc-chat' === Menu::entry(), 'Menu::entry() coincide.' );
 			adm21_boot( array( 'bsc_chat_followup' ) );
-			adm21_check( Menu::FOLLOWUPS === ( $GLOBALS['adm21']['submenu'][ Capabilities::MENU_PARENT ][0][2] ?? '' ), 'Con solo seguimiento, abre Seguimiento.' );
+			adm21_check( 'bsc_chat_followup' === ( $GLOBALS['adm21']['submenu'][ Capabilities::MENU_PARENT ][0][1] ?? '' ), 'Con solo seguimiento, la aplicación exige seguimiento.' );
 		},
 		'sin ninguna pantalla permitida no aparece nada' => static function (): void {
 			adm21_boot( array( 'bsc_chat_notes' ) );
 			adm21_check( array() === $GLOBALS['adm21']['submenu'] && array() === $GLOBALS['adm21']['pages'], 'Sin permisos del módulo no hay entrada ni páginas.' );
 			adm21_check( '' === Menu::entry() && array() === $GLOBALS['adm21']['filters'], 'Ni entrada ni filtros de resaltado.' );
-			$GLOBALS['plugin_page'] = 'bsc-chat-inbox';
+			$GLOBALS['plugin_page'] = 'bsc-chat';
 			adm21_check( 'woocommerce' === Menu::parent_file( 'woocommerce' ) && 'x' === Menu::submenu_file( 'x' ), 'Sin entrada el resaltado no toca nada.' );
 		},
-		'el lateral resalta Chat BSC en cualquier pantalla del módulo' => static function (): void {
+		'el lateral resalta Chat BSC en la aplicación y no en las páginas retiradas' => static function (): void {
 			adm21_boot( Capabilities::ALL );
 			adm21_check( isset( $GLOBALS['adm21']['filters']['parent_file'], $GLOBALS['adm21']['filters']['submenu_file'] ), 'Se filtran parent_file y submenu_file.' );
-			foreach ( adm21_all_slugs() as $slug ) {
+			$GLOBALS['plugin_page'] = 'bsc-chat';
+			adm21_check( Capabilities::MENU_PARENT === adm21_filter( 'parent_file', '' ), 'La aplicación: parent_file resalta BSC.' );
+			adm21_check( 'bsc-chat' === adm21_filter( 'submenu_file', 'bsc-chat' ), 'La aplicación: submenu_file resalta Chat BSC.' );
+			foreach ( adm21_retired() as $slug ) {
 				$GLOBALS['plugin_page'] = $slug;
-				adm21_check( Capabilities::MENU_PARENT === adm21_filter( 'parent_file', '' ), $slug . ': parent_file resalta BSC.' );
-				adm21_check( 'bsc-chat-home' === adm21_filter( 'submenu_file', $slug ), $slug . ': submenu_file resalta Chat BSC.' );
+				adm21_check( $slug === adm21_filter( 'submenu_file', $slug ), $slug . ': ya no es una pantalla del módulo.' );
 			}
 			$GLOBALS['plugin_page'] = 'bsc-orders';
 			adm21_check( 'bsc-orders' === adm21_filter( 'parent_file', 'bsc-orders' ) && 'bsc-orders' === adm21_filter( 'submenu_file', 'bsc-orders' ), 'Una pantalla ajena conserva su resaltado.' );
@@ -221,7 +207,7 @@ function adm21_scenarios(): array {
 			adm21_check( 'off' === Module::mode(), 'El módulo está apagado.' );
 			adm21_check( 0 === $GLOBALS['adm21']['calls'] && array() === $GLOBALS['adm21']['submenu'] && array() === $GLOBALS['adm21']['pages'], 'No se llamó a add_submenu_page.' );
 			adm21_check( '' === Menu::entry() && array() === $GLOBALS['adm21']['filters'], 'Sin entrada ni filtros.' );
-			$GLOBALS['adm21']['screen'] = (object) array( 'id' => 'admin_page_bsc-chat-home' );
+			$GLOBALS['adm21']['screen'] = (object) array( 'id' => 'bsc-dashboard_page_bsc-chat' );
 			Assets::enqueue();
 			adm21_check( array() === $GLOBALS['adm21']['styles'] && array() === $GLOBALS['adm21']['scripts'], 'Apagado no se encola ningún recurso.' );
 			adm21_boot( Capabilities::ALL );

@@ -20,6 +20,8 @@ Contrato común: [APP.md](../APP.md). Diseño: [DESIGN.md](../../DESIGN.md), [PA
 
 - `plugins/bsc-chat/app/src/sections/automations/Followups.jsx`
 - `plugins/bsc-chat/app/src/sections/automations/Extensions.jsx`
+- `plugins/bsc-chat/src/Admin/App.php`
+- `plugins/bsc-chat/app/src/index.jsx`
 - `plugins/bsc-chat/assets/app/app.js`
 - `plugins/bsc-chat/assets/app/app.js.map`
 - `plugins/bsc-chat/assets/app/app.asset.php`

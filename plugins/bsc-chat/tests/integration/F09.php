@@ -30,7 +30,7 @@ if ( 'cli' !== PHP_SAPI || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 $module = dirname( __DIR__, 2 );
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'ARRAY_A', 'ARRAY_A' );
-foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
+foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/App', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
 	require_once $module . '/src/' . $file . '.php';
 }
 
@@ -781,15 +781,16 @@ try {
 	Screens::load( $root );
 	$GLOBALS['f09']['caps'] = array( 'bsc_chat_read', 'bsc_chat_configure', 'bsc_chat_followup' );
 	Menu::add_menu();
-	check_f09( array( Menu::SLUG, Menu::ASSISTANT, Menu::FOLLOWUPS ) === array_keys( $GLOBALS['f09']['menu'] ), 'Sin la capacidad la pantalla nueva no aparece y las tres existentes sí.' );
+	// APP05: las tres pantallas PHP históricas se retiraron; la entrada es la aplicación y las declaradas por descriptor se registran ocultas.
+	check_f09( array( 'bsc-chat' ) === array_keys( $GLOBALS['f09']['menu'] ), 'Sin la capacidad la pantalla nueva no aparece; solo la aplicación.' );
 	$GLOBALS['f09']['menu'] = array();
 	$GLOBALS['f09']['caps'] = array_merge( $GLOBALS['f09']['caps'], array( 'bsc_chat_monitor' ) );
 	Menu::add_menu();
-	check_f09( array( Menu::SLUG, Menu::ASSISTANT, Menu::FOLLOWUPS, 'bsc-chat-demo' ) === array_keys( $GLOBALS['f09']['menu'] ), 'La pantalla nueva aparece tras las existentes.' );
+	check_f09( array( 'bsc-chat', 'bsc-chat-demo' ) === array_keys( $GLOBALS['f09']['menu'] ), 'La pantalla nueva aparece tras la aplicación.' );
 	$entry = $GLOBALS['f09']['menu']['bsc-chat-demo'];
 	check_f09( '' === $entry[0] && 'bsc_chat_monitor' === $entry[3] && 'Informe de ensayo' === $entry[1], 'Se registra oculta (sin menú padre) y con su capacidad (ADM21).' );
-	check_f09( Capabilities::MENU_PARENT === $GLOBALS['f09']['menu'][ Menu::SLUG ][0] && 'Chat BSC' === $GLOBALS['f09']['menu'][ Menu::SLUG ][2] && Menu::SLUG === Menu::entry(), 'La primera pantalla permitida es la única entrada visible bajo BSC.' );
-	check_f09( 'Conversaciones' === $GLOBALS['f09']['menu'][ Menu::SLUG ][1] && Menu::READ === $GLOBALS['f09']['menu'][ Menu::SLUG ][3] && Menu::FOLLOWUP === $GLOBALS['f09']['menu'][ Menu::FOLLOWUPS ][3], 'Las pantallas existentes conservan título y permiso.' );
+	check_f09( Capabilities::MENU_PARENT === $GLOBALS['f09']['menu']['bsc-chat'][0] && 'Chat BSC' === $GLOBALS['f09']['menu']['bsc-chat'][2] && 'bsc-chat' === Menu::entry(), 'La aplicación es la única entrada visible bajo BSC.' );
+	check_f09( ! isset( $GLOBALS['f09']['menu'][ Menu::SLUG ], $GLOBALS['f09']['menu'][ Menu::ASSISTANT ], $GLOBALS['f09']['menu'][ Menu::FOLLOWUPS ] ), 'Las tres pantallas PHP históricas ya no se registran.' );
 	ob_start();
 	$entry[4]();
 	check_f09( 'vista-demo:simulation' === ob_get_clean(), 'Renderiza la vista declarada.' );
@@ -815,15 +816,15 @@ try {
 	$GLOBALS['f09']['caps']   = array( 'bsc_chat_monitor', 'bsc_chat_read' );
 	Assets::enqueue();
 	check_f09( array() === $GLOBALS['f09']['styles'], 'Otras pantallas no cargan recursos.' );
-	$GLOBALS['f09']['caps']   = array( 'bsc_chat_followup', 'bsc_chat_configure', 'bsc_chat_read' );
-	$GLOBALS['f09']['screen'] = (object) array( 'id' => Menu::followups_hook() );
-	Assets::enqueue();
-	check_f09( isset( $GLOBALS['f09']['scripts']['bsc-chat-followups'], $GLOBALS['f09']['styles']['bsc-chat-followups'] ) && 2 === count( $GLOBALS['f09']['scripts'] ), 'Seguimiento conserva sus recursos.' );
-	$GLOBALS['f09']['styles']  = array();
-	$GLOBALS['f09']['scripts'] = array();
-	$GLOBALS['f09']['screen']  = (object) array( 'id' => Menu::hook() );
-	Assets::enqueue();
-	check_f09( isset( $GLOBALS['f09']['scripts']['bsc-chat-app'] ) && 7 === count( $GLOBALS['f09']['scripts'] ), 'La bandeja conserva sus recursos.' );
+	// Las pantallas PHP históricas (Seguimiento y bandeja) se retiraron: ni su identificador de pantalla ni uno cualquiera encola recursos.
+	$GLOBALS['f09']['caps'] = array( 'bsc_chat_followup', 'bsc_chat_configure', 'bsc_chat_read' );
+	foreach ( array( 'hook_bsc-chat-followups', 'hook_bsc-chat-inbox', 'hook_bsc-chat-assistant' ) as $retired ) {
+		$GLOBALS['f09']['styles']  = array();
+		$GLOBALS['f09']['scripts'] = array();
+		$GLOBALS['f09']['screen']  = (object) array( 'id' => $retired );
+		Assets::enqueue();
+		check_f09( array() === $GLOBALS['f09']['styles'] && array() === $GLOBALS['f09']['scripts'], 'Una pantalla retirada no encola nada: ' . $retired );
+	}
 
 	// Con el módulo apagado nada se monta, se muestra ni se encola, aunque haya pantallas descubiertas.
 	putenv( 'BSC_CHAT_ENABLED=0' );
@@ -846,11 +847,11 @@ try {
 
 	// Orden, secciones y filtro por capacidad, con las tres históricas.
 	foreach ( array(
-		'home'      => array( 'inicio', 'bsc_chat_monitor', 1 ),
+		'panel'     => array( 'inicio', 'bsc_chat_monitor', 1 ),
 		'early'     => array( 'conversaciones', 'bsc_chat_read', 5 ),
 		'late'      => array( 'conversaciones', 'bsc_chat_read', 50 ),
 		'campaigns' => array( 'campanas', 'bsc_chat_followup', 100 ),
-		'team'      => array( 'equipo', 'bsc_chat_assign', 100 ),
+		'cuadrilla' => array( 'equipo', 'bsc_chat_assign', 100 ),
 	) as $name => $data ) {
 		f09_write(
 			$root,
@@ -872,11 +873,11 @@ try {
 		);
 	}
 	Screens::load( $root );
-	check_f09( array() === Screens::rejected(), 'Los nombres home, team y campaigns no llevan prefijo: ' . wp_json_encode_f09( Screens::rejected() ) );
+	check_f09( array() === Screens::rejected(), 'Los nombres panel, cuadrilla y campaigns no llevan prefijo: ' . wp_json_encode_f09( Screens::rejected() ) );
 	$GLOBALS['f09']['caps'] = array( 'bsc_chat_read', 'bsc_chat_followup', 'bsc_chat_monitor', 'bsc_chat_assign' );
 	check_f09( array( 'bsc-chat-early', Menu::SLUG, 'bsc-chat-late' ) === array_keys( Screens::by_section( 'conversaciones' ) ), 'Orden por `order` e históricas incluidas.' );
-	check_f09( array( Menu::FOLLOWUPS ) === array_keys( Screens::by_section( 'automatizaciones' ) ), 'Seguimiento pertenece a Automatizaciones.' );
-	check_f09( array() === Screens::by_section( 'asistente' ) && array( Menu::ASSISTANT ) === array_keys( Screens::by_section( 'asistente', false ) ), 'Se filtra por la capacidad de la persona.' );
+	check_f09( array( Menu::FOLLOWUPS, 'bsc-chat-extensions' ) === array_keys( Screens::by_section( 'automatizaciones' ) ), 'Seguimiento y Acciones internas pertenecen a Automatizaciones.' );
+	check_f09( array() === Screens::by_section( 'asistente' ) && array( Menu::ASSISTANT, 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground' ) === array_keys( Screens::by_section( 'asistente', false ) ), 'Se filtra por la capacidad de la persona.' );
 	check_f09( array( 'inicio', 'conversaciones', 'campanas', 'automatizaciones', 'informes', 'equipo' ) === array_keys( Screens::navigation() ), 'La navegación va en el orden de PANEL con «inicio» primero y sin secciones vacías.' );
 	check_f09( array( 'bsc-chat-demo' ) === array_keys( Screens::by_section( 'informes' ) ), 'Agrupa por sección.' );
 
@@ -890,7 +891,7 @@ try {
 	Assets::enqueue();
 	check_f09( 3 === count( $GLOBALS['f09']['styles'] ), 'Dos hojas homónimas en carpetas distintas conservan nombres distintos.' );
 	unlink( $root . '/screens/dup.php' );
-	foreach ( array( 'home', 'early', 'late', 'campaigns', 'team' ) as $name ) {
+	foreach ( array( 'panel', 'early', 'late', 'campaigns', 'cuadrilla' ) as $name ) {
 		unlink( $root . '/screens/' . $name . '.php' );
 	}
 
@@ -901,7 +902,7 @@ try {
 	$GLOBALS['f09']['menu'] = array();
 	$GLOBALS['f09']['caps'] = array( 'bsc_chat_read', 'bsc_chat_monitor' );
 	Menu::add_menu();
-	check_f09( array( Menu::SLUG ) === array_keys( $GLOBALS['f09']['menu'] ), 'El menú ya no la ofrece.' );
+	check_f09( array( 'bsc-chat' ) === array_keys( $GLOBALS['f09']['menu'] ), 'El menú ya no la ofrece.' );
 
 	// Casos adversos de pantallas.
 	$variants = array(

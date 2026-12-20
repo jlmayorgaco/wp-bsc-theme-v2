@@ -4,7 +4,7 @@
  *
  * Una sola página, `admin.php?page=bsc-chat`, que monta una aplicación de React de WordPress en `#bsc-chat-app`
  * dentro del área normal de wp-admin (`.wrap`), con el lateral y la barra superior visibles. Es la entrada
- * «Chat BSC» del lateral (ver Menu::add_menu): las pantallas PHP siguen registradas, ocultas, con su slug y su permiso.
+ * «Chat BSC» del lateral (ver Menu::add_menu). Las vistas PHP anteriores se retiraron (APP05): su URL redirige a la ruta de la aplicación.
  *
  * La configuración inicial viaja en `data-config` y no lleva secretos: modo, URL REST, nonce de la sesión (el mismo
  * que WordPress entrega a cualquier script del administrador), permisos de la persona y las secciones que puede ver.
@@ -152,6 +152,35 @@ final class App {
 	 */
 	public static function legacy_settings_target( string $page ): string {
 		return isset( self::LEGACY_SETTINGS[ $page ] ) ? self::url() . '#' . self::ROUTES[ $page ] : '';
+	}
+
+	/** Pantallas PHP de Inicio y Automatizaciones que ya viven en la aplicación (APP05), con el permiso que exige cada una. */
+	private const LEGACY_AUTOMATIONS = array(
+		'bsc-chat-home'       => 'bsc_chat_read',
+		'bsc-chat-followups'  => 'bsc_chat_followup',
+		'bsc-chat-extensions' => 'bsc_chat_read',
+	);
+
+	/**
+	 * Destino de una pantalla PHP anterior de Inicio o Automatizaciones (`page=bsc-chat-followups`, etc.) dentro de la aplicación (APP05).
+	 *
+	 * @param string $page Valor de `page`.
+	 * @return string Dirección de la aplicación con la ruta, o vacío si la página pedida es otra.
+	 */
+	public static function legacy_automations_target( string $page ): string {
+		return isset( self::LEGACY_AUTOMATIONS[ $page ] ) ? self::url() . '#' . self::ROUTES[ $page ] : '';
+	}
+
+	/** Redirige las pantallas PHP anteriores de Inicio y Automatizaciones a la aplicación. Solo con el permiso de esa pantalla y el de abrir la aplicación. */
+	public static function redirect_legacy_automations(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
+		$page   = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$target = self::legacy_automations_target( $page );
+		if ( '' === $target || 'off' === Module::mode() || ! current_user_can( self::LEGACY_AUTOMATIONS[ $page ] ) || ! current_user_can( self::capability() ) ) {
+			return;
+		}
+		wp_safe_redirect( $target );
+		exit;
 	}
 
 	/** Redirige las pantallas PHP anteriores de Ajustes y Equipo a la aplicación. Solo con el permiso de esa pantalla y el de abrir la aplicación. */

@@ -73,12 +73,34 @@ final class Screens {
 		Menu::FOLLOWUPS => array( 'Seguimiento', 'automatizaciones', Menu::FOLLOWUP ),
 	);
 
+	/**
+	 * Pantallas que ya viven solo en la aplicación (APP05): título, etiqueta, sección, capacidad y orden.
+	 *
+	 * Su vista PHP, su JS y su CSS se retiraron: no se registran como página de WordPress ni se encolan. Siguen aquí para que
+	 * la navegación de la aplicación las liste con su permiso; `App::redirect_legacy_*` lleva su URL antigua a la ruta nueva.
+	 * Un descriptor en `screens/` no puede reutilizar estos slugs (ver RESERVED).
+	 *
+	 * @var array<string,array{0:string,1:string,2:string,3:string,4:int}>
+	 */
+	private const APP_ONLY = array(
+		'bsc-chat-home'       => array( 'Centro de control', 'Inicio', 'inicio', 'bsc_chat_read', 0 ),
+		'bsc-chat-knowledge'  => array( 'Conocimiento del asistente', 'Conocimiento', 'asistente', 'bsc_chat_configure', 20 ),
+		'bsc-chat-playbook'   => array( 'Guías de venta del asistente', 'Guías de venta', 'asistente', 'bsc_chat_configure', 30 ),
+		'bsc-chat-autonomy'   => array( 'Autonomía del asistente', 'Autonomía', 'asistente', 'bsc_chat_configure', 40 ),
+		'bsc-chat-playground' => array( 'Campo de pruebas del asistente', 'Campo de pruebas', 'asistente', 'bsc_chat_configure', 50 ),
+		'bsc-chat-extensions' => array( 'Acciones internas', 'Acciones internas', 'automatizaciones', 'bsc_chat_read', 50 ),
+		'bsc-chat-channels'   => array( 'Activación de canales', 'Canales', 'ajustes', 'bsc_chat_configure', 10 ),
+		'bsc-chat-providers'  => array( 'Proveedores', 'Proveedores', 'ajustes', 'bsc_chat_configure', 20 ),
+		'bsc-chat-privacy'    => array( 'Auditoría y privacidad', 'Auditoría y privacidad', 'ajustes', 'bsc_chat_configure', 30 ),
+		'bsc-chat-team'       => array( 'Equipo', 'Horarios y asignación', 'equipo', 'bsc_chat_assign', 10 ),
+	);
+
 	/** Orden por defecto de una pantalla declarada. */
 	private const DEFAULT_ORDER = 100;
 
 	private const KEYS      = array( 'slug', 'title', 'label', 'section', 'capability', 'view', 'assets', 'order' );
 	private const REQUIRED  = array( 'title', 'section', 'capability', 'view', 'assets' );
-	private const RESERVED  = array( Menu::SLUG, Menu::FOLLOWUPS, Menu::ASSISTANT );
+	private const RESERVED  = array( Menu::SLUG, Menu::FOLLOWUPS, Menu::ASSISTANT, 'bsc-chat-home', 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground', 'bsc-chat-extensions', 'bsc-chat-channels', 'bsc-chat-providers', 'bsc-chat-privacy', 'bsc-chat-team' );
 	private const MAX_ASSET = 10;
 
 	/**
@@ -169,6 +191,17 @@ final class Screens {
 				'historic'   => true,
 			);
 		}
+		foreach ( self::APP_ONLY as $slug => $screen ) {
+			$entries[ $slug ] = array(
+				'slug'       => $slug,
+				'title'      => $screen[0],
+				'label'      => $screen[1],
+				'section'    => $screen[2],
+				'capability' => $screen[3],
+				'order'      => $screen[4],
+				'historic'   => true,
+			);
+		}
 		foreach ( self::accepted() as $slug => $screen ) {
 			$entries[ $slug ] = array(
 				'slug'       => $slug,
@@ -230,6 +263,9 @@ final class Screens {
 	public static function section_of( string $slug ): string {
 		if ( isset( self::HISTORIC[ $slug ] ) ) {
 			return self::HISTORIC[ $slug ][1];
+		}
+		if ( isset( self::APP_ONLY[ $slug ] ) ) {
+			return self::APP_ONLY[ $slug ][2];
 		}
 		return (string) ( self::accepted()[ $slug ]['section'] ?? '' );
 	}

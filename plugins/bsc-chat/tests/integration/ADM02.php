@@ -400,7 +400,6 @@ function adm02_memory_suite(): void {
 
 	// Los descriptores nuevos declaran lo esperado y no traen manejador.
 	$routes = require __DIR__ . '/../../routes/autonomy.php';
-	$screen = require __DIR__ . '/../../screens/autonomy.php';
 	adm02_same(
 		array_map( static fn( array $route ): array => array( $route['operation'], $route['method'], $route['path'], $route['capability'] ), $routes ),
 		array(
@@ -411,8 +410,10 @@ function adm02_memory_suite(): void {
 		'rutas'
 	);
 	adm02_same( count( array_filter( $routes, static fn( array $route ): bool => isset( $route['handler'] ) ) ), 0, 'rutas sin manejador' );
-	adm02_same( array( $screen['section'], $screen['capability'], $screen['view'] ), array( 'asistente', 'bsc_chat_configure', 'views/autonomy.php' ), 'pantalla' );
-	adm02_check( is_file( __DIR__ . '/../../' . $screen['view'] ), 'falta la vista' );
+	// APP05: la vista PHP se retiró. La pantalla vive en la aplicación y la navegación la conserva con su sección y permiso.
+	$screen = \BSC\Chat\Admin\Screens::by_section( 'asistente', false )['bsc-chat-autonomy'] ?? array();
+	adm02_same( array( $screen['section'] ?? '', $screen['capability'] ?? '' ), array( 'asistente', 'bsc_chat_configure' ), 'pantalla' );
+	adm02_check( ! is_file( __DIR__ . '/../../views/autonomy.php' ) && ! is_file( __DIR__ . '/../../screens/autonomy.php' ), 'la vista PHP retirada no debe existir' );
 }
 
 $host = getenv( 'BSC_CHAT_TEST_DB_HOST' ) ?: '';

@@ -1073,8 +1073,10 @@ try {
 			ia25_check( 'invalid_event_payload' === $error->getMessage(), 'motivo del rechazo' );
 		}
 		$root = dirname( __DIR__, 4 );
-		$view = (string) file_get_contents( dirname( __DIR__, 2 ) . '/views/assistant.php' );
-		ia25_check( str_contains( $view, '$personality_store = true;' ), 'la vista debe recibir $personality_store = true' );
+		// APP05: la vista PHP del Asistente se retiró; la personalidad vive en la aplicación y usa la ruta `personality`.
+		ia25_check( ! is_file( dirname( __DIR__, 2 ) . '/views/assistant.php' ), 'la vista PHP retirada no debe existir' );
+		$section = (string) file_get_contents( dirname( __DIR__, 2 ) . '/app/src/sections/assistant/Assistant.jsx' );
+		ia25_check( str_contains( $section, 'personality' ), 'la aplicación debe tener la sección de personalidad' );
 		$api = (string) file_get_contents( $root . '/docs/chat-bsc/openapi.yaml' );
 		ia25_check( substr_count( $api, 'personality:' ) >= 2 && str_contains( $api, 'Personality:' ), 'openapi debe describir personality en ConfigDraft y BotConfig' );
 		$arch = (string) file_get_contents( $root . '/docs/chat-bsc/ARQUITECTURA.md' );

@@ -159,13 +159,15 @@ function app01_scenarios(): array {
 			app01_check( 'Chat BSC' === $visible[0][0] && 'bsc-chat' === $visible[0][2] && 'bsc_chat_read' === $visible[0][1], 'La entrada «Chat BSC» abre la aplicación y exige bsc_chat_read.' );
 			app01_check( 'bsc-chat' === Menu::entry() && 'bsc-dashboard_page_bsc-chat' === App::hook(), 'Menu::entry() y App::hook() informan la aplicación.' );
 			app01_check( is_callable( $GLOBALS['app01']['pages']['bsc-chat'][2] ), 'La página tiene función de salida.' );
-			app01_check( 13 === count( $GLOBALS['app01']['submenu'][''] ), 'Las trece pantallas PHP siguen registradas, ocultas, con padre vacío.' );
+			// APP05: las trece pantallas PHP se retiraron; solo queda la aplicación y las pantallas declaradas por descriptor (ninguna hoy).
+			app01_check( array( 'bsc-chat' ) === array_keys( $GLOBALS['app01']['pages'] ) && ! isset( $GLOBALS['app01']['submenu'][''] ), 'Ninguna pantalla PHP retirada sigue registrada.' );
 			foreach ( array_keys( Screens::accepted() ) as $slug ) {
 				app01_check( isset( $GLOBALS['app01']['pages'][ $slug ] ), $slug . ' sigue registrada y accesible por su URL.' );
 			}
 			app01_check( 'x' === app01_filter( 'submenu_file', 'x' ), 'Fuera de admin.php?page= no se resalta nada.' );
+			// Una página retirada ya no está registrada: no resalta nada.
 			$GLOBALS['plugin_page'] = 'bsc-chat-knowledge';
-			app01_check( Capabilities::MENU_PARENT === app01_filter( 'parent_file', '' ) && 'bsc-chat' === app01_filter( 'submenu_file', 'x' ), 'Una pantalla PHP oculta resalta Chat BSC.' );
+			app01_check( 'x' === app01_filter( 'submenu_file', 'x' ), 'Una página PHP retirada no resalta Chat BSC.' );
 			$GLOBALS['plugin_page'] = 'bsc-chat';
 			app01_check( Capabilities::MENU_PARENT === app01_filter( 'parent_file', '' ) && 'bsc-chat' === app01_filter( 'submenu_file', 'x' ), 'La aplicación resalta Chat BSC.' );
 		},
@@ -257,12 +259,12 @@ function app01_scenarios(): array {
 			app01_check( null !== $script && 'https://example.test/theme/plugins/bsc-chat/assets/app/app.js' === $script[0] && $asset['dependencies'] === $script[1] && $asset['version'] === $script[2] && true === $script[3], 'El paquete se encola en el pie con las dependencias y la versión.' );
 			app01_check( null !== $style && str_ends_with( $style[0], '/assets/css/app.css' ) && array( 'bsc-chat-tokens' ) === $style[1], 'La hoja se encola después de los tokens.' );
 			app01_check( ! str_contains( Assets::body_class( 'wp-admin' ), 'bsc-chat-screen' ), 'La aplicación no oculta el lateral ni la barra de WordPress.' );
-			// Una pantalla PHP oculta sigue como antes y no lleva el paquete.
+			// Una pantalla PHP retirada no se encola ni lleva el paquete.
 			$GLOBALS['app01']['styles']  = array();
 			$GLOBALS['app01']['scripts'] = array();
-			$GLOBALS['app01']['screen']  = (object) array( 'id' => $GLOBALS['app01']['pages']['bsc-chat-knowledge'][0] );
+			$GLOBALS['app01']['screen']  = (object) array( 'id' => 'bsc-dashboard_page_bsc-chat-knowledge' );
 			Assets::enqueue();
-			app01_check( ! isset( $GLOBALS['app01']['scripts']['bsc-chat-spa'], $GLOBALS['app01']['styles']['bsc-chat-spa'] ), 'Las pantallas PHP no cargan la aplicación.' );
+			app01_check( array() === $GLOBALS['app01']['scripts'] && array() === $GLOBALS['app01']['styles'], 'Las pantallas PHP retiradas no cargan nada.' );
 			// Otra pantalla de wp-admin tampoco.
 			$GLOBALS['app01']['scripts'] = array();
 			$GLOBALS['app01']['screen']  = (object) array( 'id' => 'toplevel_page_bsc-orders' );

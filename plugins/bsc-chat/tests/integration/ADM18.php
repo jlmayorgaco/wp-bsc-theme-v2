@@ -986,12 +986,10 @@ $scenarios['descriptores: rutas y pantalla con permiso de configuración'] = sta
 	adm18_same( $body['situations']['items'], 'string', 'situaciones: lista de cadenas' );
 	adm18_same( $body['priorities']['items'], 'int', 'prioridades: lista de enteros' );
 	adm18_same( array_keys( $routes[3]['body'] ), $fields, 'campos de la vista previa' );
-	$screen = require $root . '/screens/playbook.php';
-	adm18_same( array( $screen['section'], $screen['capability'], $screen['view'] ), array( 'asistente', 'bsc_chat_configure', 'views/playbook.php' ), 'pantalla' );
-	adm18_check( is_file( $root . '/' . $screen['view'] ), 'falta la vista' );
-	foreach ( array_merge( $screen['assets']['styles'], $screen['assets']['scripts'] ) as $asset ) {
-		adm18_check( is_file( $root . '/' . $asset ), 'falta ' . $asset );
-	}
+	// APP05: la vista PHP se retiró. La pantalla vive en la aplicación y la navegación la conserva con su sección y permiso.
+	$screen = \BSC\Chat\Admin\Screens::by_section( 'asistente', false )['bsc-chat-playbook'] ?? array();
+	adm18_same( array( $screen['section'] ?? '', $screen['capability'] ?? '' ), array( 'asistente', 'bsc_chat_configure' ), 'pantalla' );
+	adm18_check( ! is_file( $root . '/views/playbook.php' ) && ! is_file( $root . '/screens/playbook.php' ), 'la vista PHP retirada no debe existir' );
 	$migration = require $root . '/migrations/013_playbook.php';
 	adm18_same( array_keys( $migration ), array( 'playbook_drafts', 'playbook_versions' ), 'tablas de la migración' );
 	adm18_check( str_contains( $migration['playbook_drafts'], 'content' ) && str_contains( $migration['playbook_versions'], 'content' ), 'la migración guarda el contenido estructurado' );
