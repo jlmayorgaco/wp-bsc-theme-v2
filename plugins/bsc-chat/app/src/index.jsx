@@ -5,9 +5,10 @@ import { createClient } from './api.js';
 import { createLive } from './live.js';
 import { Shell } from './shell/Shell.jsx';
 import { Home } from './sections/home/Home.jsx';
+import { Inbox } from './sections/conversations/Inbox.jsx';
 
 // Secciones ya migradas, por ruta. Cada ficha APP agrega la suya; las demás abren su URL PHP.
-const VIEWS = { '/inicio': Home };
+const VIEWS = { '/inicio': Home, '/conversaciones': Inbox };
 
 function boot() {
   const root = window.document.getElementById('bsc-chat-app');

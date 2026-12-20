@@ -107,6 +107,36 @@ final class App {
 		return self::$hook;
 	}
 
+	/**
+	 * Destino de la bandeja PHP anterior (`page=bsc-chat-inbox`) dentro de la aplicación (APP02).
+	 *
+	 * Conserva `thread` si viene con una forma segura. Devuelve vacío si la página pedida es otra.
+	 *
+	 * @param string $page Valor de `page`.
+	 * @param string $thread Valor de `thread`, o vacío.
+	 */
+	public static function legacy_inbox_target( string $page, string $thread = '' ): string {
+		if ( 'bsc-chat-inbox' !== $page ) {
+			return '';
+		}
+		$route = 1 === preg_match( '/^[A-Za-z0-9_-]{1,64}$/D', $thread ) ? '/conversaciones/' . $thread : '/conversaciones';
+		return self::url() . '#' . $route;
+	}
+
+	/** Redirige la bandeja PHP anterior a la aplicación. Solo si la persona puede ver la bandeja y abrir la aplicación. */
+	public static function redirect_legacy_inbox(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Idem.
+		$thread = isset( $_GET['thread'] ) && is_string( $_GET['thread'] ) ? sanitize_text_field( wp_unslash( $_GET['thread'] ) ) : '';
+		$target = self::legacy_inbox_target( $page, $thread );
+		if ( '' === $target || 'off' === Module::mode() || ! current_user_can( Menu::READ ) || ! current_user_can( self::capability() ) ) {
+			return;
+		}
+		wp_safe_redirect( $target );
+		exit;
+	}
+
 	/** Indica si la pantalla actual de wp-admin es la aplicación y la persona puede verla. */
 	public static function is_screen(): bool {
 		if ( '' === self::$hook || 'off' === Module::mode() || ! function_exists( 'get_current_screen' ) ) {
@@ -164,6 +194,7 @@ final class App {
 			'adminUrl'     => admin_url( 'index.php' ),
 			'loginUrl'     => wp_login_url( self::url() ),
 			'appUrl'       => self::url(),
+			'userId'       => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
 			'canConfigure' => current_user_can( Menu::CONFIGURE ),
 			'capabilities' => array_values( array_filter( Capabilities::ALL, 'current_user_can' ) ),
 			'sections'     => $sections,

@@ -50,10 +50,17 @@ $focus: var(--bsc-focus, #6b2340);
 	a:focus-visible,
 	button:focus-visible,
 	select:focus-visible,
-	input:focus-visible,
-	h1:focus-visible {
+	input:focus-visible {
 		outline: 2px solid $focus;
 		outline-offset: 2px;
+	}
+
+	// Foco que se mueve solo al navegar: contorno fino y discreto, no una caja gruesa.
+	h1:focus,
+	h1:focus-visible {
+		outline: 1px solid $focus;
+		outline-offset: 4px;
+		box-shadow: none;
 	}
 
 	h1,
@@ -575,6 +582,785 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-app__grid {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	// Conversaciones (APP02). Mismo diseño que la bandeja PHP (inbox.scss), con la distribución según el ancho del
+	// contenedor: tres paneles desde 1120 px útiles, dos hasta 760 px y uno por debajo.
+	.bsc-app__main:has(.bsc-conv) {
+		min-height: 0;
+		padding: 0;
+	}
+
+	.bsc-conv {
+		--bsc-conv-h: clamp(520px, calc(100dvh - 260px), 960px);
+
+		position: relative;
+	}
+
+	.bsc-conv__demo,
+	.bsc-conv__session {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 8px 12px;
+		padding: 4px 16px;
+		background: var(--bsc-wait, #fdf4c6);
+		font-size: 13px;
+	}
+
+	.bsc-conv__session {
+		justify-content: flex-start;
+		padding: 8px 16px;
+
+		.bsc-app__state {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			background: transparent;
+		}
+	}
+
+	.bsc-conv__workspace {
+		display: grid;
+		grid-template-columns: clamp(321px, 25%, 425px) minmax(0, 1fr) clamp(319px, 24%, 420px);
+		height: var(--bsc-conv-h);
+		min-height: 0;
+		border-top: 1px solid $line;
+	}
+
+	.bsc-conv__list,
+	.bsc-conv__thread,
+	.bsc-conv__detail {
+		min-width: 0;
+		min-height: 0;
+	}
+
+	.bsc-conv__list,
+	.bsc-conv__thread {
+		display: flex;
+		flex-direction: column;
+		border-right: 1px solid $line;
+	}
+
+	.bsc-conv__list,
+	.bsc-conv__detail {
+		background: var(--bsc-panel, #faf9f9);
+	}
+
+	.bsc-conv__rows,
+	.bsc-conv__history,
+	.bsc-conv__detail {
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+
+	.bsc-conv__rows {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	.bsc-conv__list-head {
+		padding: 24px 26px 8px;
+	}
+
+	.bsc-conv__filters {
+		display: flex;
+		align-items: center;
+		margin-top: 16px;
+		border-bottom: 1px solid $muted;
+
+		label:first-child {
+			flex: 1;
+			min-width: 0;
+		}
+
+		input,
+		select {
+			width: 100%;
+			min-height: 44px;
+			margin: 0;
+			padding: 4px 6px;
+			border: 0;
+			border-radius: 0;
+			background: transparent;
+			box-shadow: none;
+			font-size: 14px;
+		}
+
+		select {
+			width: auto;
+			max-width: none;
+			border-left: 1px solid $line;
+		}
+	}
+
+	.bsc-conv__group-title {
+		padding: 16px 0 8px;
+		font-size: 12px;
+		letter-spacing: 1.5px;
+		text-transform: uppercase;
+	}
+
+	.bsc-conv__group-toggle {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 36px;
+		padding: 0 26px;
+		border: 0;
+		background: transparent;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 1.5px;
+		text-align: left;
+		text-transform: uppercase;
+		cursor: pointer;
+	}
+
+	.bsc-conv__group-count {
+		color: $muted;
+		font-weight: 400;
+	}
+
+	.bsc-conv__chevron {
+		margin-left: auto;
+	}
+
+	.bsc-conv__row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		min-height: 76px;
+		padding: 10px 26px;
+		border: 0;
+		border-left: 4px solid transparent;
+		border-radius: 0;
+		background: transparent;
+		text-align: left;
+		cursor: pointer;
+
+		&[aria-current] {
+			background: var(--bsc-selected, #fdf1f5);
+			border-left-color: $pink;
+		}
+
+		&:hover {
+			background: var(--bsc-outgoing, #fce6ec);
+		}
+	}
+
+	.bsc-conv__avatar {
+		position: relative;
+		display: grid;
+		flex: 0 0 46px;
+		place-items: center;
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		background: #eae5e2;
+		font-size: 16px;
+		font-weight: 700;
+	}
+
+	.bsc-conv__badge {
+		position: absolute;
+		right: -5px;
+		bottom: -3px;
+		display: grid;
+		place-items: center;
+		width: 21px;
+		height: 21px;
+		border: 1.5px solid #fff;
+		border-radius: 50%;
+		background: #078351;
+		color: #fff;
+
+		&--instagram {
+			background: linear-gradient(40deg, #ec8d18, #cc2769 45%, #783ec4);
+		}
+
+		svg {
+			width: 17px;
+			height: 17px;
+		}
+	}
+
+	.bsc-conv__row-text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.bsc-conv__row-top {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 5px;
+
+		strong {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	.bsc-conv__row-preview {
+		display: block;
+		margin-top: 4px;
+		overflow: hidden;
+		color: $muted;
+		font-size: 14px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.bsc-conv__unread {
+		color: $ink;
+		font-weight: 700;
+	}
+
+	.bsc-conv__time,
+	.bsc-conv__channel {
+		color: $muted;
+		font-size: 12px;
+	}
+
+	.bsc-conv__time {
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bsc-conv__time--uncertain {
+		color: $ink;
+		font-weight: 700;
+	}
+
+	.bsc-conv__empty {
+		padding: 24px;
+		color: $muted;
+	}
+
+	.bsc-conv__list-action {
+		margin: 0 24px 16px;
+	}
+
+	.bsc-conv__button {
+		min-height: 44px;
+		padding: 8px 24px;
+		border: 1px solid $ink;
+		border-radius: 24px;
+		background: $ink;
+		color: #fff;
+		font-weight: 700;
+		cursor: pointer;
+
+		&:hover {
+			background: #4b3a40;
+			color: #fff;
+		}
+
+		&:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+
+		&--secondary {
+			background: transparent;
+			color: $ink;
+
+			&:hover {
+				background: var(--bsc-outgoing, #fce6ec);
+				color: $ink;
+			}
+		}
+	}
+
+	.bsc-conv__thread-head {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		min-height: 86px;
+		padding: 14px 28px;
+		border-bottom: 1px solid $line;
+
+		> div {
+			min-width: 0;
+		}
+
+		h2 {
+			overflow: hidden;
+			font-size: 20px;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+
+			&:focus {
+				outline: none;
+			}
+
+			&:focus-visible {
+				outline: 1px solid $focus;
+				outline-offset: 3px;
+			}
+		}
+
+		.bsc-conv__bag {
+			margin-left: auto;
+		}
+	}
+
+	.bsc-conv__back,
+	.bsc-conv__bag {
+		display: none;
+	}
+
+	.bsc-conv__history-wrap {
+		position: relative;
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	.bsc-conv__history {
+		flex: 1 1 auto;
+		min-height: 0;
+		padding: 28px 38px;
+	}
+
+	.bsc-conv__older {
+		display: block;
+		margin: 0 auto 16px;
+	}
+
+	.bsc-conv__new-messages {
+		position: absolute;
+		bottom: 12px;
+		left: 50%;
+		transform: translateX(-50%);
+		box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+	}
+
+	.bsc-conv__day {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin: 12px 0 20px;
+		color: $muted;
+		font-size: 13px;
+
+		&::before,
+		&::after {
+			content: "";
+			flex: 1;
+			height: 1px;
+			background: $line;
+		}
+	}
+
+	.bsc-conv__message {
+		width: fit-content;
+		max-width: 85%;
+		margin: 0 0 16px;
+
+		&--out {
+			margin-left: auto;
+
+			.bsc-conv__time {
+				text-align: right;
+			}
+
+			.bsc-conv__bubble {
+				border-radius: 18px 3px 18px 18px;
+				background: var(--bsc-outgoing, #fce6ec);
+			}
+		}
+
+		.bsc-conv__time {
+			display: block;
+			margin: 4px 2px 0;
+			white-space: normal;
+		}
+	}
+
+	.bsc-conv__bubble {
+		padding: 12px 16px;
+		border-radius: 3px 18px 18px 18px;
+		background: var(--bsc-incoming, #f4f4f3);
+		overflow-wrap: anywhere;
+	}
+
+	.bsc-conv__composer {
+		display: flex;
+		flex: 0 0 auto;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		max-height: 55dvh;
+		padding: 18px 28px;
+		overflow-y: auto;
+		border-top: 1px solid $line;
+
+		textarea {
+			width: 100%;
+			min-height: 76px;
+			padding: 10px;
+			border: 1px solid $line;
+			border-radius: 8px;
+			box-shadow: none;
+			font-size: 16px;
+			line-height: 1.4;
+			resize: vertical;
+		}
+
+		select,
+		input[type="number"] {
+			min-height: 44px;
+			padding: 6px 10px;
+			border: 1px solid $line;
+			border-radius: 8px;
+			background: #fff;
+			font-size: 16px;
+		}
+
+		textarea:focus-visible,
+		select:focus-visible,
+		input:focus-visible {
+			outline: 2px solid $focus;
+			outline-offset: 2px;
+		}
+	}
+
+	.bsc-conv__reason {
+		flex: 1;
+		padding-left: 12px;
+		border-left: 8px solid var(--bsc-wait, #fdf4c6);
+	}
+
+	// Tipo de mensaje y acciones comparten fila; el resto va debajo y en este orden.
+	.bsc-conv__modes,
+	.bsc-conv__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+
+		[aria-pressed="true"] {
+			background: var(--bsc-outgoing, #fce6ec);
+		}
+	}
+
+	.bsc-conv__modes {
+		order: 1;
+	}
+
+	.bsc-conv__actions {
+		order: 2;
+		margin-left: auto;
+	}
+
+	.bsc-conv__reason,
+	.bsc-conv__readonly {
+		order: 0;
+	}
+
+	.bsc-conv__note-warn,
+	.bsc-conv__window {
+		order: 3;
+	}
+
+	.bsc-conv__form {
+		order: 4;
+		display: grid;
+		flex-basis: 100%;
+		gap: 8px;
+		justify-items: end;
+		width: 100%;
+
+		&--note {
+			padding: 12px;
+			background: var(--bsc-wait, #fdf4c6);
+		}
+	}
+
+	.bsc-conv__readonly {
+		flex-basis: 100%;
+		margin: 0;
+	}
+
+	.bsc-conv__panel {
+		order: 5;
+		display: flex;
+		flex-basis: 100%;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 12px;
+		border: 1px solid $line;
+		border-radius: 8px;
+		background: var(--bsc-selected, #fdf1f5);
+	}
+
+	.bsc-conv__ask,
+	.bsc-conv__label {
+		display: grid;
+		flex-basis: 100%;
+		gap: 4px;
+		margin: 0;
+		font-size: 14px;
+	}
+
+	.bsc-conv__error {
+		order: 6;
+	}
+
+	.bsc-conv__error,
+	.bsc-conv__note-warn,
+	.bsc-conv__window {
+		flex-basis: 100%;
+		margin: 0;
+		padding: 8px 12px;
+		border-left: 8px solid var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-panel, #faf9f9);
+		font-size: 14px;
+	}
+
+	.bsc-conv__window {
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+	}
+
+	.bsc-conv__detail {
+		padding: 26px;
+
+		h2 {
+			padding-bottom: 20px;
+			border-bottom: 1px solid $line;
+			font-size: 20px;
+
+			&:focus {
+				outline: none;
+			}
+
+			&:focus-visible {
+				outline: 1px solid $focus;
+				outline-offset: 3px;
+			}
+		}
+
+		.bsc-conv__back {
+			margin-bottom: 12px;
+		}
+	}
+
+	.bsc-conv__detail-heading {
+		margin-top: 20px;
+		font-size: 20px;
+	}
+
+	.bsc-conv__product,
+	.bsc-conv__detail-line {
+		padding: 20px 0;
+		border-bottom: 1px solid $line;
+	}
+
+	.bsc-conv__product {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+
+		&--changed {
+			margin: 0 -10px;
+			padding-inline: 10px;
+			border-left: 8px solid var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-panel, #faf9f9);
+		}
+	}
+
+	.bsc-conv__product-info {
+		display: grid;
+		flex: 1;
+		gap: 4px;
+		min-width: 0;
+
+		.bsc-conv__detail-line {
+			padding: 10px 0 0;
+			border: 0;
+		}
+	}
+
+	.bsc-conv__product-art {
+		flex: 0 0 48px;
+		width: 48px;
+		height: 72px;
+		border: 1px solid #b58a42;
+		border-radius: 4px 4px 6px 6px;
+		background: linear-gradient(90deg, #bb8c3b, #f4d99a 24%, #fff3ce 55%, #caa04d);
+	}
+
+	.bsc-conv__detail-line {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.bsc-conv__mark {
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	.bsc-conv__warn {
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+		margin: 16px 0;
+		padding: 12px;
+		border-left: 8px solid var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-panel, #faf9f9);
+	}
+
+	.bsc-conv__gone {
+		margin: 0 24px;
+		align-self: flex-start;
+	}
+
+	// Dos paneles: la lista queda fija y la bolsa sustituye al chat.
+	@container bscapp (max-width: #{$tablet}) {
+		.bsc-conv__workspace {
+			grid-template-columns: 320px minmax(0, 1fr);
+		}
+
+		.bsc-conv__detail {
+			display: none;
+		}
+
+		.bsc-conv__workspace[data-view="detail"] {
+			.bsc-conv__thread {
+				display: none;
+			}
+
+			.bsc-conv__detail {
+				display: block;
+			}
+		}
+
+		.bsc-conv__bag,
+		.bsc-conv__detail .bsc-conv__back {
+			display: inline-flex;
+		}
+	}
+
+	// Un panel: lista → chat → carrito, y Atrás sube un nivel.
+	@container bscapp (max-width: #{$phone}) {
+		.bsc-conv {
+			--bsc-conv-h: clamp(480px, calc(100dvh - 220px), 960px);
+		}
+
+		.bsc-conv__workspace {
+			display: flex;
+		}
+
+		.bsc-conv__list,
+		.bsc-conv__thread,
+		.bsc-conv__detail {
+			width: 100%;
+			border: 0;
+		}
+
+		.bsc-conv__workspace[data-view="list"] :is(.bsc-conv__thread, .bsc-conv__detail),
+		.bsc-conv__workspace[data-view="chat"] :is(.bsc-conv__list, .bsc-conv__detail),
+		.bsc-conv__workspace[data-view="detail"] :is(.bsc-conv__list, .bsc-conv__thread) {
+			display: none;
+		}
+
+		.bsc-conv__workspace[data-view="detail"] .bsc-conv__detail {
+			display: block;
+		}
+
+		.bsc-conv__back {
+			display: inline-flex;
+		}
+
+		.bsc-conv__thread-head {
+			gap: 9px;
+			min-height: 72px;
+			padding: 10px 12px;
+
+			h2 {
+				font-size: 17px;
+			}
+
+			.bsc-conv__button {
+				padding: 5px;
+				border: 0;
+				border-radius: 0;
+				font-size: 14px;
+				white-space: nowrap;
+			}
+		}
+
+		.bsc-conv__history {
+			padding: 12px 16px 0;
+		}
+
+		.bsc-conv__composer,
+		.bsc-conv__detail {
+			padding: 16px;
+		}
+
+		.bsc-conv__composer {
+			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+
+			.bsc-conv__actions {
+				flex: 1 1 100%;
+				margin-left: 0;
+
+				.bsc-conv__button {
+					flex: 1 1 auto;
+					padding-inline: 8px;
+					font-size: 14px;
+				}
+			}
+
+			.bsc-conv__panel .bsc-conv__button {
+				flex: 1 1 140px;
+			}
+
+			textarea {
+				min-height: 56px;
+			}
+		}
+
+		.bsc-conv__bubble {
+			padding: 10px 13px;
+		}
+
+		.bsc-conv__message {
+			max-width: 92%;
+			margin-bottom: 10px;
+		}
+
+		.bsc-conv__list-head {
+			padding-inline: 16px;
+		}
+
+		.bsc-conv__group-toggle,
+		.bsc-conv__row {
+			padding-inline: 16px;
+		}
+	}
+
+	@container bscapp (max-width: 360px) {
+		.bsc-conv__thread-head .bsc-conv__avatar {
+			display: none;
+		}
+
+		.bsc-conv__composer .bsc-conv__button {
+			padding-inline: 12px;
 		}
 	}
 }

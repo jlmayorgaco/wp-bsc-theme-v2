@@ -79,6 +79,7 @@ export function Shell({ config, client, live, views }) {
   const main = useRef(null);
   const base = useRef(window.document.title);
   const first = useRef(true);
+  const lastTab = useRef('');
 
   // El primer rol se anuncia al suscribir el tema, antes de que este efecto escuche: se lee una vez.
   useEffect(() => {
@@ -91,8 +92,14 @@ export function Shell({ config, client, live, views }) {
     window.document.title = title + ' ‹ ' + base.current;
     if (first.current) {
       first.current = false;
+      lastTab.current = route.tab ? route.tab.route : path;
       return;
     }
+    // Dentro de una misma sección (p. ej. de un chat a otro) la vista decide su foco; aquí solo se cambia de sección.
+    const tabRoute = route.tab ? route.tab.route : path;
+    const sameTab = lastTab.current === tabRoute;
+    lastTab.current = tabRoute;
+    if (sameTab) return;
     setAnnouncement(title + (route.tab ? ', sección ' + route.tab.sectionLabel : ''));
     const heading = main.current ? main.current.querySelector('h1') : null;
     if (heading) heading.focus();

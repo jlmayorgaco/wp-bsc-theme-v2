@@ -1,0 +1,234 @@
+// Zona de respuesta: tomar el chat, responder, nota privada, devolver al bot, resolver y transferir.
+// Paridad con assets/js/composer.js y app.js. El borrador vive en `drafts` (un Map del padre, separado por hilo y modo)
+// y sobrevive a cambiar de chat. Nada se envía dos veces: la clave de idempotencia la decide quien ejecuta.
+import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { windowState } from './store.js';
+
+const MODES = {
+  reply: { action: 'messages', field: 'Respuesta al cliente', label: 'Respuesta', submit: 'Enviar respuesta', placeholder: 'Escribe una respuesta' },
+  note: { action: 'notes', field: 'Nota privada', label: 'Nota privada', submit: 'Guardar nota privada', placeholder: 'Escribe una nota privada' },
+};
+const PANELS = {
+  assign: { label: 'Transferir', title: 'Transferir conversación', ok: 'Confirmar traspaso' },
+  resume: { label: 'Devolver al bot', title: 'Devolver al bot', ask: '¿Devolver la conversación al bot?', ok: 'Confirmar' },
+  resolve: { label: 'Resolver', title: 'Resolver', ask: '¿Resolver la conversación?', ok: 'Confirmar' },
+};
+
+// El servidor manda un código; si no hay texto conocido para él, se muestra uno genérico y no el código.
+const REASONS = { asked_for_human: 'Pidió una asesora', address_change: 'Cambio de dirección' };
+function reasonText(reason) {
+  if (!reason) return 'Conversación con el bot';
+  if (REASONS[reason]) return REASONS[reason];
+  return /^[a-z0-9_]+$/.test(reason) ? 'Necesita atención de una asesora' : reason;
+}
+
+function minutes(since, now) {
+  const start = Date.parse(since);
+  if (Number.isNaN(start)) return '';
+  const total = Math.max(0, Math.floor((now - start) / 60000));
+  if (total < 1) return 'Menos de 1 min';
+  return total < 60 ? total + ' min' : Math.floor(total / 60) + ' h ' + (total % 60) + ' min';
+}
+
+function Waiting({ thread, canReply, busy, notice, onTake }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (thread.state !== 'waiting' || !thread.waiting_since) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [thread.state, thread.waiting_since]);
+  return (
+    <>
+      <div className="bsc-conv__reason">
+        <strong>{reasonText(thread.reason)}</strong>
+        <p className="bsc-conv__channel">{thread.state === 'waiting' ? 'Bot en pausa · En espera' : 'Bot activo'}</p>
+        {thread.state === 'waiting' && thread.waiting_since ? <p className="bsc-conv__channel">{'Esperando hace ' + minutes(thread.waiting_since, now)}</p> : null}
+      </div>
+      {canReply ? <button type="button" className="bsc-conv__button" disabled={busy} onClick={onTake}>Tomar chat</button> : null}
+      {notice ? <p className="bsc-conv__note-warn" role="status">{notice}</p> : null}
+    </>
+  );
+}
+
+function Panel({ action, assignees, busy, onCancel, onConfirm }) {
+  const spec = PANELS[action];
+  const [value, setValue] = useState('');
+  const field = useRef(null);
+  const ok = useRef(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => { (field.current || ok.current).focus(); }, []);
+  const submit = (event) => {
+    event.preventDefault();
+    if (action !== 'assign') { onConfirm({}); return; }
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id < 1) { setProblem('Indica la asesora que recibirá la conversación.'); return; }
+    onConfirm({ assignee_id: id });
+  };
+  return (
+    <form className="bsc-conv__panel" aria-label={spec.title} noValidate onSubmit={submit} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onCancel(); } }}>
+      {action === 'assign' ? (
+        <label className="bsc-conv__label">
+          Asesora responsable
+          {assignees.length ? (
+            <select ref={field} value={value} onChange={(event) => setValue(event.target.value)}>
+              <option value="">Elegir asesora</option>
+              {assignees.map((person) => <option key={person.user_id} value={String(person.user_id)}>{person.display_name}</option>)}
+            </select>
+          ) : <input ref={field} type="number" min="1" inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} />}
+        </label>
+      ) : <p className="bsc-conv__ask">{spec.ask}</p>}
+      {problem ? <p className="bsc-conv__error" role="alert">{problem}</p> : null}
+      <button type="submit" ref={ok} className="bsc-conv__button" disabled={busy}>{spec.ok}</button>
+      <button type="button" className="bsc-conv__button bsc-conv__button--secondary" onClick={onCancel}>Cancelar</button>
+    </form>
+  );
+}
+
+function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, online, onSubmit, failure, onNoteInstead }) {
+  const spec = MODES[mode];
+  const key = thread.id + ':' + mode;
+  const [text, setText] = useState(() => drafts.get(key) || '');
+  const area = useRef(null);
+  const closed = mode === 'reply' && !windowState(thread).open;
+  const change = (value) => { setText(value); if (value) drafts.set(key, value); else drafts.delete(key); };
+  const send = async (event) => {
+    if (event) event.preventDefault();
+    const clean = text.trim();
+    if (!clean) { onSubmit(mode, ''); return; }
+    const result = await onSubmit(mode, clean);
+    if (result && result.ok) {
+      setText('');
+      if (area.current) area.current.focus();
+    }
+  };
+  return (
+    <>
+      {canNotes ? (
+        <div className="bsc-conv__modes" role="group" aria-label="Tipo de mensaje">
+          {['reply', 'note'].map((item) => (
+            <button key={item} type="button" className="bsc-conv__button bsc-conv__button--secondary" aria-pressed={mode === item} onClick={() => setMode(item)}>{MODES[item].label}</button>
+          ))}
+        </div>
+      ) : null}
+      {uncertain && mode === 'reply' ? (
+        <p className="bsc-conv__note-warn" role="status" data-state="uncertain">
+          Hay un mensaje por confirmar. Revisa el historial antes de reenviar: no se vuelve a enviar solo.
+        </p>
+      ) : null}
+      {closed ? (
+        <div className="bsc-conv__window" role="status" data-state="window-closed">
+          <strong>La ventana de respuesta de este canal está cerrada.</strong>
+          <p>No se puede enviar texto libre hasta que la clienta escriba de nuevo.</p>
+          {canNotes ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" onClick={onNoteInstead}>Dejar una nota privada</button> : null}
+        </div>
+      ) : (
+        <form className={'bsc-conv__form' + (mode === 'note' ? ' bsc-conv__form--note' : '')} noValidate onSubmit={send}>
+          <textarea
+            ref={area}
+            maxLength="2000"
+            rows="3"
+            aria-label={spec.field}
+            placeholder={spec.placeholder}
+            value={text}
+            onChange={(event) => change(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
+            }}
+          />
+          <button type="submit" className="bsc-conv__button" disabled={busy}>{spec.submit}</button>
+        </form>
+      )}
+      {!online ? <p className="bsc-conv__note-warn" role="status">Sin conexión. Tu texto sigue aquí y se conserva mientras vuelve la red.</p> : null}
+      {failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
+    </>
+  );
+}
+
+/**
+ * @param {{thread:object, userId:number, can:Function, drafts:Map, busy:boolean, online:boolean, assignees:Array, ownerName:string,
+ *   uncertain:boolean, notice:string, run:Function}} props
+ *   `run(action, body, { text })` devuelve `{ ok, failure }`.
+ */
+export function Composer({ thread, userId, can, drafts, busy, online, assignees, ownerName, uncertain, notice, run }) {
+  const [mode, setModeState] = useState('reply');
+  const [panel, setPanel] = useState(null);
+  const [failure, setFailure] = useState('');
+  const own = thread.state === 'human' && String(thread.owner_id) === String(userId);
+  const waiting = thread.state === 'waiting' || thread.state === 'bot';
+  const canNotes = can('notes');
+  const current = mode === 'note' && !canNotes ? 'reply' : mode;
+
+  const exec = async (action, body, options) => {
+    setFailure('');
+    const result = await run(action, body, options);
+    if (!result.ok) setFailure(result.failure || '');
+    else setPanel(null);
+    return result;
+  };
+  const setMode = (value) => { setFailure(''); setModeState(value); };
+
+  let main;
+  if (waiting) {
+    main = <Waiting thread={thread} canReply={can('reply')} busy={busy} notice={notice} onTake={() => exec('take', {})} />;
+  } else if (own && can('reply')) {
+    main = (
+      <Editor
+        key={thread.id + current}
+        thread={thread}
+        mode={current}
+        setMode={setMode}
+        canNotes={canNotes}
+        drafts={drafts}
+        busy={busy}
+        uncertain={uncertain}
+        online={online}
+        failure={failure}
+        onNoteInstead={() => setMode('note')}
+        onSubmit={(which, text) => {
+          if (!text) { setFailure('Escribe un texto antes de continuar.'); return null; }
+          return exec(MODES[which].action, {}, { text, mode: which });
+        }}
+      />
+    );
+  } else if (thread.state === 'resolved') {
+    main = <p className="bsc-conv__channel bsc-conv__readonly">Conversación resuelta</p>;
+  } else {
+    const draft = drafts.get(thread.id + ':reply') || drafts.get(thread.id + ':note');
+    main = (
+      <div className="bsc-conv__readonly" data-state="taken">
+        <p className="bsc-conv__channel">{'Atiende ' + ownerName + '. Solo la persona asignada puede responder.'}</p>
+        {notice ? <p className="bsc-conv__note-warn" role="status">{notice}</p> : null}
+        {draft ? <p className="bsc-conv__channel">Tu borrador sigue guardado en este chat.</p> : null}
+      </div>
+    );
+  }
+
+  const actions = [];
+  if (thread.state === 'human' && can('assign')) actions.push('assign');
+  if (own && can('reply')) actions.push('resume', 'resolve');
+
+  return (
+    <div className="bsc-conv__composer" data-composer>
+      {main}
+      {!waiting && actions.length ? (
+        <div className="bsc-conv__actions" role="group" aria-label="Acciones de la conversación">
+          {actions.map((action) => (
+            <button key={action} type="button" className="bsc-conv__button bsc-conv__button--secondary" data-action={action} disabled={busy} onClick={() => { setFailure(''); setPanel(action); }}>{PANELS[action].label}</button>
+          ))}
+        </div>
+      ) : null}
+      {!waiting && panel ? (
+        <Panel
+          key={panel}
+          action={panel}
+          assignees={assignees}
+          busy={busy}
+          onCancel={() => setPanel(null)}
+          onConfirm={(body) => exec(panel, body, {})}
+        />
+      ) : null}
+      {waiting && failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
+      {!waiting && !own && failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
+    </div>
+  );
+}

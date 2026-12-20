@@ -22,6 +22,8 @@ import { ApiError, isFatal } from './api.js';
 
 export const TOPICS = Object.freeze({
   control: { path: 'control', interval: 3000 },
+  // Bandeja (APP02): primera página de conversaciones. Trae versión, última actividad y responsable de cada hilo.
+  inbox: { path: 'threads', query: { limit: 50 }, interval: 2000 },
 });
 
 const LEASE_KEY = 'bsc-chat-live-lease';
@@ -120,7 +122,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     st.controller = new win.AbortController();
     let event = null;
     try {
-      const result = await client.conditional(topics[topic].path, { etag: st.etag, signal: st.controller.signal });
+      const result = await client.conditional(topics[topic].path, { etag: st.etag, signal: st.controller.signal, query: topics[topic].query });
       const recovered = st.failures > 0;
       st.failures = 0;
       if (!result.notModified) {
@@ -230,7 +232,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       if (st.controller) st.controller.abort();
       let event;
       try {
-        const result = await client.conditional(topics[topic].path);
+        const result = await client.conditional(topics[topic].path, { query: topics[topic].query });
         st.etag = result.etag;
         event = { type: 'data', data: result.data, at: Date.now() };
         st.data = event;

@@ -217,6 +217,10 @@ final class Menu {
 			add_filter( 'submenu_file', array( self::class, 'submenu_file' ) );
 			add_filter( 'admin_title', array( self::class, 'admin_title' ), 10, 2 );
 		}
+		// APP02: la bandeja PHP anterior lleva a la aplicación. Va aquí y no en un gancho nuevo: la lista de ganchos del módulo es exacta (F01).
+		if ( '' !== $app ) {
+			App::redirect_legacy_inbox();
+		}
 	}
 
 	/**

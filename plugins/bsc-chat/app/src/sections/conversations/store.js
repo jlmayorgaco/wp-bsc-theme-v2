@@ -1,0 +1,138 @@
+// Datos puros de Conversaciones (APP02): agrupar, filtrar, mezclar y dar formato. Sin React ni red.
+// Reglas tomadas de assets/js/inbox.js, thread.js, store.js y app.js de la bandeja PHP.
+
+export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Web' };
+export const STATE_NAMES = { waiting: 'Por revisar', human: 'En atención', bot: 'Con el bot', resolved: 'Resuelta' };
+export const GROUPS = [['waiting', 'Por revisar'], ['mine', 'Mis chats'], ['team', 'Equipo'], ['bot', 'Con el bot'], ['resolved', 'Resueltas']];
+export const DELIVERY = {
+  pending: 'Pendiente', received: 'Recibido', in_flight: 'En proceso',
+  accepted: 'Aceptado', delivered: 'Entregado', read: 'Leído',
+  failed: 'Falló el envío', uncertain: 'Por confirmar · Revisa antes de reenviar',
+  cancelled: 'Cancelado', internal: 'Interno', queued: 'En cola',
+};
+
+export const channelName = (value) => CHANNELS[value] || 'Otro canal';
+
+export const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
+
+export function clock(value) {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
+    : '';
+}
+
+export const money = (cents) => '$' + Math.round(Number(cents || 0) / 100).toLocaleString('es-CO');
+
+export function initials(name) {
+  return String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0] || '').join('').toLocaleUpperCase('es');
+}
+
+/** `/conversaciones`, `/conversaciones/<id>` o `/conversaciones/<id>/carrito`. */
+export function parseRoute(path) {
+  const parts = String(path || '').split('/').filter(Boolean);
+  if (parts[0] !== 'conversaciones') return { id: '', cart: false };
+  let id = '';
+  try { id = parts[1] ? decodeURIComponent(parts[1]) : ''; } catch (error) { id = ''; }
+  return { id, cart: parts[2] === 'carrito' };
+}
+
+export const pathFor = (id, cart = false) => '/conversaciones' + (id ? '/' + encodeURIComponent(id) + (cart ? '/carrito' : '') : '');
+
+/** Mezcla hilos por id sin retroceder en versión. Devuelve un objeto nuevo solo si algo cambió. */
+export function mergeThreads(current, items) {
+  let next = current;
+  for (const thread of items || []) {
+    if (!thread || typeof thread.id !== 'string') continue;
+    const previous = next[thread.id];
+    if (!previous || thread.version >= previous.version) {
+      if (next === current) next = { ...current };
+      next[thread.id] = previous ? { ...previous, ...thread } : thread;
+    }
+  }
+  return next;
+}
+
+export function groupOf(thread, userId, canTeam) {
+  if (thread.state === 'human') {
+    if (userId && String(thread.owner_id) === String(userId)) return 'mine';
+    return canTeam ? 'team' : null;
+  }
+  return ['waiting', 'bot', 'resolved'].includes(thread.state) ? thread.state : null;
+}
+
+export function previewOf(thread) {
+  return thread.preview_visibility === 'private' || thread.preview_type === 'note' || thread.preview_internal === true ? '' : String(thread.preview || '');
+}
+
+/** Grupos visibles con búsqueda y canal. Mantiene el orden de la bandeja PHP. */
+export function buildGroups(threads, { term = '', channel = '', userId = 0, canTeam = false }) {
+  const needle = normalize(term);
+  const buckets = new Map(GROUPS.map(([key]) => [key, []]));
+  Object.values(threads).forEach((thread) => {
+    const key = groupOf(thread, userId, canTeam);
+    if (!key || !buckets.has(key) || (channel && channel !== thread.channel)) return;
+    if (needle && !normalize(thread.display_name + ' ' + previewOf(thread)).includes(needle)) return;
+    buckets.get(key).push(thread);
+  });
+  return GROUPS.map(([key, label]) => {
+    const items = buckets.get(key);
+    items.sort((a, b) => {
+      const order = key === 'waiting'
+        ? String(a.waiting_since || a.last_at || '').localeCompare(String(b.waiting_since || b.last_at || ''))
+        : String(b.last_at || '').localeCompare(String(a.last_at || ''));
+      return order || String(a.id).localeCompare(String(b.id));
+    });
+    return { key, label, items };
+  }).filter((group) => group.items.length > 0);
+}
+
+/** Mensajes por secuencia, sin notas (las notas van por otra ruta) y con los que no traen secuencia al final. */
+export function mergeMessages(first, second) {
+  const bySequence = new Map();
+  const loose = [];
+  for (const item of [...first, ...second]) {
+    if (!item || item.kind === 'note') continue;
+    if (Number.isInteger(item.sequence)) bySequence.set(item.sequence, item);
+    else loose.push(item);
+  }
+  return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence).concat(loose);
+}
+
+/**
+ * Ventana de respuesta libre. `window_until` es opcional: sin dato no se bloquea nada (el servidor decide).
+ * @returns {{open:boolean, known:boolean}}
+ */
+export function windowState(thread, now = Date.now()) {
+  const until = Date.parse(thread && thread.window_until);
+  if (!Number.isFinite(until) || thread.channel === 'web') return { open: true, known: false };
+  return { open: until > now, known: true };
+}
+
+/** Líneas cuyo precio o disponibilidad cambió desde la última lectura (clave: producto + variación). */
+export function lineKey(line) {
+  const product = line.product || line;
+  return String(product.product_id ?? product.label) + ':' + String(product.variation_id ?? '');
+}
+
+export function cartFacts(cart) {
+  const map = {};
+  (cart && cart.lines ? cart.lines : []).forEach((line) => {
+    const product = line.product || line;
+    map[lineKey(line)] = { unit: product.unit_cents, available: product.available !== false };
+  });
+  return map;
+}
+
+export function cartChanges(before, cart) {
+  if (!before) return {};
+  const changed = {};
+  (cart && cart.lines ? cart.lines : []).forEach((line) => {
+    const product = line.product || line;
+    const old = before[lineKey(line)];
+    if (!old) return;
+    if (old.unit !== product.unit_cents) changed[lineKey(line)] = 'price';
+    else if (old.available && product.available === false) changed[lineKey(line)] = 'stock';
+  });
+  return changed;
+}
