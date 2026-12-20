@@ -323,7 +323,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await page.getByRole('button', { name: 'Pausar bot' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Confirmar pausa' }).click();
-    await expect(page.locator('[data-banner="notice"]')).toHaveText('Bot en pausa en todos los canales.');
+    await expect(page.locator('[data-banner="notice"]')).toHaveText(/^Bot en pausa en WhatsApp e Instagram\./);
     const writes = state.calls.filter(c => c.endpoint === 'pause');
     expect(writes.map(w => w.body)).toEqual([
       { channel: 'whatsapp', version: 3, paused: true },
