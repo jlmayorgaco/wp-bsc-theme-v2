@@ -112,6 +112,8 @@ async function serve(context, state = {}) {
       return send(404, '');
     }
     if (url.pathname.startsWith('/wp-admin/')) return send(200, '<main></main>');
+    // BSC_APP01_BUNDLE apunta a un app.js compilado aparte (PERF04); sin ella se usa el de assets.
+    if (process.env.BSC_APP01_BUNDLE && url.pathname === '/theme/assets/app/app.js') return route.fulfill({ status: 200, body: fs.readFileSync(process.env.BSC_APP01_BUNDLE), contentType: 'text/javascript' });
     if (url.pathname.startsWith('/theme/assets/')) {
       const file = path.join(plugin, 'assets', url.pathname.slice('/theme/assets/'.length));
       if (fs.existsSync(file)) return route.fulfill({ status: 200, body: fs.readFileSync(file), contentType: MIME[path.extname(file)] || 'text/plain' });
@@ -471,16 +473,16 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     expect(controlCalls(state)).toHaveLength(stopped);
   });
 
-  test('live: sin cambios espacia 2, 4, 8 y 15 s, y vuelve a 2 s con actividad', async ({ context, page }) => {
+  test('live: sin cambios espacia 2 y 4 s (techo de PERF04), y vuelve a 2 s con actividad', async ({ context, page }) => {
     const state = await serve(context);
     await page.clock.install();
     await open(page, state, { wait: false });
     await page.clock.runFor(50);
     await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
     expect(controlCalls(state)).toHaveLength(1);
-    // Cada espera se cuenta desde la lectura anterior: 2 s, 4 s, 8 s, 15 s y 15 s (el techo). El margen absorbe el reloj simulado.
+    // Cada espera se cuenta desde la lectura anterior: 2 s, 4 s y 4 s (el techo de PERF04). El margen absorbe el reloj simulado.
     let expected = 1;
-    for (const wait of [2000, 4000, 8000, 15000, 15000]) {
+    for (const wait of [2000, 4000, 4000, 4000, 4000]) {
       await page.clock.runFor(wait - 400);
       expect(controlCalls(state)).toHaveLength(expected);
       await page.clock.runFor(800);

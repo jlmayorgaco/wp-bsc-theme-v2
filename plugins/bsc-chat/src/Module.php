@@ -126,6 +126,7 @@ use BSC\Chat\Infrastructure\Db\ConfigStore;
 use BSC\Chat\Infrastructure\Db\ConsentStore;
 use BSC\Chat\Infrastructure\Db\EventStore;
 use BSC\Chat\Infrastructure\Db\InboxReader;
+use BSC\Chat\Infrastructure\Db\InboxRevision;
 use BSC\Chat\Infrastructure\Db\InboxToolsStore;
 use BSC\Chat\Infrastructure\Db\KnowledgeStore;
 use BSC\Chat\Infrastructure\Db\MessageDeliveryStore;
@@ -865,7 +866,7 @@ final class Module {
 					self::$dirty = true;
 				}
 			);
-			( new InboxController( $routes, $queries, $read, $transfer, $reply, $actor, $scope ) )->bind();
+			( new InboxController( $routes, $queries, $read, $transfer, $reply, $actor, $scope, static fn( Actor $who, array $filters ): ?string => self::inbox_revision( $who, $filters ) ) )->bind();
 			( new NotesController( $routes, new AddNote( $chat, $work, $policy->allows( ... ) ), $queries, $actor, $scope ) )->bind();
 			$config = self::config();
 			( new AssistantController(
@@ -2259,6 +2260,32 @@ final class Module {
 			throw new Errors( 'not_found' );
 		}
 		return $channel;
+	}
+
+	/**
+	 * PERF04: huella barata de la lista para la persona y los filtros, con las mismas cuentas que el lector. Sin leer mensajes.
+	 *
+	 * @param Actor               $who Persona autenticada.
+	 * @param array<string,mixed> $filters Filtros validados de la lista.
+	 */
+	private static function inbox_revision( Actor $who, array $filters ): ?string {
+		$accounts = array();
+		foreach ( self::accounts() as $channel => $account ) {
+			$accounts[] = array(
+				'channel' => $channel,
+				'account' => $account,
+			);
+		}
+		if ( self::web_on() ) {
+			$accounts[] = array(
+				'channel' => 'web',
+				'account' => self::WEB_ACCOUNT,
+			);
+		}
+		if ( array() === $accounts ) {
+			return null;
+		}
+		return ( new InboxRevision( self::db(), self::crypto(), self::TEAM, $who->id, $accounts, in_array( 'bsc_chat_assign', $who->capabilities, true ), static fn(): int => self::now() ) )->tag( $filters );
 	}
 
 	/**

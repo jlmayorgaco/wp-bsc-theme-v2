@@ -139,7 +139,7 @@ final class Routes {
 	/**
 	 * Funciones de aplicación registradas por operación.
 	 *
-	 * @var array<string,array{scope:Closure,handle:Closure,serialize:Closure,query:Closure}>
+	 * @var array<string,array{scope:Closure,handle:Closure,serialize:Closure,query:Closure,revision?:?Closure}>
 	 */
 	private array $bindings = array();
 
@@ -298,9 +298,10 @@ final class Routes {
 	 * @param callable $handle Caso de uso local.
 	 * @param callable $serialize Proyección pública del resultado.
 	 * @param callable $query Validador de parámetros de consulta.
+	 * @param callable|null $revision PERF04: huella barata (actor, consulta) de una lectura. Si coincide con If-None-Match se responde 304 sin ejecutar el caso de uso; null la desactiva.
 	 * @throws Errors Si la operación no existe, ya está conectada o declara manejador.
 	 */
-	public function bind( string $operation, callable $scope, callable $handle, callable $serialize, callable $query ): void {
+	public function bind( string $operation, callable $scope, callable $handle, callable $serialize, callable $query, ?callable $revision = null ): void {
 		if ( ! isset( $this->operations[ $operation ] ) || isset( $this->bindings[ $operation ] ) || isset( $this->extra[ $operation ]['handler'] ) ) {
 			throw new Errors( 'invalid_request' );
 		}
@@ -309,6 +310,7 @@ final class Routes {
 			'handle'    => Closure::fromCallable( $handle ),
 			'serialize' => Closure::fromCallable( $serialize ),
 			'query'     => Closure::fromCallable( $query ),
+			'revision'  => null === $revision ? null : Closure::fromCallable( $revision ),
 		);
 	}
 
@@ -557,6 +559,21 @@ final class Routes {
 		$prepared                      = $this->prepare( $operation, $request );
 		$binding                       = $this->bindings[ $operation ];
 		$public                        = 'public' === ( $this->extra[ $operation ]['access'] ?? 'private' );
+		// PERF04: con huella barata, un If-None-Match vigente se contesta antes de leer, descifrar o proyectar la página.
+		$revision = null;
+		if ( 'GET' === $method && ! $public && ! empty( $binding['revision'] ) ) {
+			try {
+				$stamp = ( $binding['revision'] )( $prepared['actor'], $prepared['query'] );
+			} catch ( Throwable $error ) {
+				$stamp = null;
+			}
+			if ( is_string( $stamp ) && '' !== $stamp ) {
+				$revision = '"' . md5( $prepared['actor'] . ':rev:' . $stamp ) . '"';
+				if ( self::matches( (string) $request->get_header( 'If-None-Match' ), $revision ) ) {
+					return new WP_REST_Response( null, 304, array( 'Cache-Control' => 'no-store', 'ETag' => $revision ) );
+				}
+			}
+		}
 		$command                       = function () use ( $binding, $prepared, $status ): array {
 			$raw  = ( $binding['handle'] )( $prepared['actor'], $prepared['params'], $prepared['body'], $prepared['query'] );
 			$data = ( $binding['serialize'] )( $raw );
@@ -595,7 +612,7 @@ final class Routes {
 		}
 		$headers = array( 'Cache-Control' => 'no-store' );
 		if ( 'GET' === $method && ! $public && 200 === $result['status'] ) {
-			$tag             = self::etag( $prepared['actor'], $result['data'] );
+			$tag             = $revision ?? self::etag( $prepared['actor'], $result['data'] );
 			$headers['ETag'] = $tag;
 			if ( self::matches( (string) $request->get_header( 'If-None-Match' ), $tag ) ) {
 				return new WP_REST_Response( null, 304, $headers );

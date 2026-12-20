@@ -15,7 +15,9 @@
 //
 // Transporte por consultas:
 // - Solo consulta con la pestaña visible, con ETag / If-None-Match (el servidor responde 304 si nada cambió).
-// - Sondeo adaptativo (PERF02): empieza a 2 s y, mientras las respuestas son 304, espacia a 4, 8 y como máximo 15 s.
+// - Sondeo adaptativo (PERF02, ajustado en PERF04): empieza a 2 s y, mientras las respuestas son 304, espacia a 4 s como máximo.
+//   El techo es 4 s y no 15 s para que un aviso llegue en ≤5 s aun con la bandeja en calma. Cada 304 es barato: el servidor
+//   compara una huella de la lista (InboxRevision) antes de leer, descifrar o proyectar la página.
 //   Vuelve a 2 s al llegar datos nuevos, al recuperar el foco o la visibilidad y ante actividad de la persona (clic, tecla, toque).
 // - Una sola pestaña por navegador consulta (la líder, por concesión en localStorage) y reparte el resultado
 //   a las demás con BroadcastChannel. Sin BroadcastChannel no hay con quién compartir y cada pestaña consulta sola.
@@ -37,7 +39,7 @@ const BEAT = 2000;
 const LEASE_TTL = 6000;
 const INTEREST_TTL = 7000;
 const MAX_BACKOFF = 60000;
-const MAX_IDLE = 15000; // techo del espaciado cuando no hay cambios
+const MAX_IDLE = 4000; // techo del espaciado cuando no hay cambios (PERF04: ≤5 s hasta ver un aviso)
 
 function plainError(error) {
   return { status: error.status || 0, code: error.code || '', message: error.message || '', retryAt: error.retryAt || 0 };

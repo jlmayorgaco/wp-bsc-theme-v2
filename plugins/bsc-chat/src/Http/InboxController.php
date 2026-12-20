@@ -33,6 +33,12 @@ final class InboxController {
 	 * @var Closure
 	 */
 	private Closure $scope;
+	/**
+	 * PERF04: huella barata de la lista (Actor, filtros) o null para no usarla.
+	 *
+	 * @var Closure|null
+	 */
+	private ?Closure $revision;
 
 	/**
 	 * Recibe las dependencias de la operación.
@@ -44,6 +50,7 @@ final class InboxController {
 	 * @param SendReply    $reply Envío local.
 	 * @param callable     $actor Resuelve Actor vigente a partir del usuario.
 	 * @param callable     $scope Resuelve ámbito vigente por usuario, parámetros y cuerpo.
+	 * @param callable|null $revision Huella autorizada de la lista: recibe Actor y filtros y devuelve texto o null.
 	 */
 	public function __construct(
 		private readonly Routes $routes,
@@ -52,10 +59,12 @@ final class InboxController {
 		private readonly Transfer $transfer,
 		private readonly SendReply $reply,
 		callable $actor,
-		callable $scope
+		callable $scope,
+		?callable $revision = null
 	) {
 		$this->actor = Closure::fromCallable( $actor );
 		$this->scope = Closure::fromCallable( $scope );
+		$this->revision = null === $revision ? null : Closure::fromCallable( $revision );
 	}
 
 	/**
@@ -68,9 +77,35 @@ final class InboxController {
 				self::authorized_scope( $this->actor, $this->scope ),
 				fn( int $user, array $params, array $body, array $query ): array => self::validated( fn(): array => $this->handle( $operation, $user, $params, $body, $query ) ),
 				static fn( array $result ): array => self::project( $result ),
-				static fn( array $query ): array => $query
+				static fn( array $query ): array => $query,
+				'list' === $operation ? fn( int $user, array $query ): ?string => $this->revision( $user, $query ) : null
 			);
 		}
+	}
+
+	/**
+	 * PERF04: huella de la lista que verá esta persona, calculada sin leer ni descifrar mensajes.
+	 *
+	 * Solo para una persona con permiso de lectura vigente y con el mismo ámbito que la lista; ante cualquier fallo devuelve
+	 * null y la ruta arma la página completa como antes.
+	 *
+	 * @param int                 $user Usuario autenticado.
+	 * @param array<string,mixed> $query Filtros validados.
+	 */
+	private function revision( int $user, array $query ): ?string {
+		if ( null === $this->revision ) {
+			return null;
+		}
+		try {
+			$actor = self::resolve_actor( $this->actor, $user );
+			if ( ! in_array( 'bsc_chat_read', $actor->capabilities, true ) ) {
+				return null;
+			}
+			$stamp = ( $this->revision )( $actor, $query );
+		} catch ( Throwable $error ) {
+			return null;
+		}
+		return is_string( $stamp ) && '' !== $stamp ? $stamp : null;
 	}
 
 	/**

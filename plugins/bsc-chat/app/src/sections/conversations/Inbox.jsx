@@ -409,6 +409,19 @@ export function Inbox({ config, client, live, route, session }) {
     return () => window.clearInterval(timer);
   }, [id, demo, loadCart]);
 
+  // PERF04: los pedidos solo se piden con la columna de Venta a la vista (ancho > 0): cerrada, oculta por el ancho o sin hilo no hay solicitudes.
+  const [bagShown, setBagShown] = useState(false);
+  useLayoutEffect(() => {
+    const pane = id ? rowsRoot.current?.querySelector('.bsc-conv__detail') : null;
+    if (!pane) { setBagShown(false); return undefined; }
+    const measure = () => setBagShown(pane.clientWidth > 0);
+    measure();
+    if (typeof window.ResizeObserver !== 'function') return undefined;
+    const watcher = new window.ResizeObserver(measure);
+    watcher.observe(pane);
+    return () => watcher.disconnect();
+  }, [id, view, closedBag, epoch]);
+
   // Anuncia cambios de asignación y estado del hilo abierto; avisa si otra persona lo tomó.
   useEffect(() => {
     const before = previous.current;
@@ -758,7 +771,7 @@ export function Inbox({ config, client, live, route, session }) {
           changes={maskedCart.changes}
           confirmed={confirmed}
           canSell={can('sell')}
-          canOrders={can('orders')}
+          canOrders={can('orders') && bagShown}
           hasThread={Boolean(id)}
           thread={verifying ? null : selected}
           userId={userId}
