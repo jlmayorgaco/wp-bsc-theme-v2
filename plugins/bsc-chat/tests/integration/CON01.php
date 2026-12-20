@@ -92,6 +92,7 @@ function c1_examples(): array {
 		'workshop'      => 'ese taller',
 		'slot'          => 'ese horario',
 		'seats'         => 'esas personas',
+		'venue'         => 'esa sede',
 		'redeem_points' => 'esos',
 		'redeem_value'  => 'ese valor',
 		'rest'          => 'el resto',
@@ -365,7 +366,7 @@ function c1_render(): void {
 			c1_check( 'invalid_variable' === $e->getMessage(), $key . ': ' . $e->getMessage() );
 		}
 	}
-	foreach ( array( 'workshop', 'nope' ) as $unknown ) {
+	foreach ( array( 'nope' ) as $unknown ) {
 		try {
 			$copy->render( $unknown );
 			c1_check( false, $unknown . ': clave desconocida.' );
