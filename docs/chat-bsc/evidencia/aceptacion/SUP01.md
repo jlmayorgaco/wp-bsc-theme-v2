@@ -31,3 +31,7 @@ Observado frente a esperado: acuse perdido → «Comprobando» y luego «Activo�
 
 ## Reversión
 Revertir `PauseChannel.php`, `api.js` y `Header.jsx` a `1139530` y recompilar el bundle; no hay datos ni migraciones.
+
+## Integración del coordinador
+
+La suite completa detectó que OPS07 exige conflicto ante una versión inexistente. Se ajustó: pausar un canal ya en pausa es idempotente con una versión igual o anterior a la vigente; una versión posterior se rechaza como conflicto. SUP01 cubre ambos casos.

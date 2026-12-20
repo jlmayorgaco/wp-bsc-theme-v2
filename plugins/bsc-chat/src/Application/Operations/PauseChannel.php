@@ -42,7 +42,8 @@ final readonly class PauseChannel {
 		$state = $this->store->state( $account, $team, $channel );
 		// Pausar es idempotente: si el canal ya está en pausa se cumple lo pedido, aunque la versión sea otra
 		// (acuse perdido y reintento con otra clave). No escribe ni audita de nuevo, y nunca reanuda.
-		if ( $paused && $state['paused'] ) {
+		// Una versión posterior a la vigente no la pudo leer nadie: se rechaza como conflicto.
+		if ( $paused && $state['paused'] && $version <= $state['version'] ) {
 			return array(
 				'id'    => self::id(),
 				'state' => 'completed',

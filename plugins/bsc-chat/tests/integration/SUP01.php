@@ -97,8 +97,8 @@ $send( 'whatsapp', 1, true );
 sup01_check( 1 === count( $store->writes ) && $store->state( 1, 2, 'whatsapp' )['paused'], 'primera pausa aplicada' );
 $again = $send( 'whatsapp', 1, true );
 sup01_check( 'completed' === $again['state'] && 1 === count( $store->writes ), 'el reintento de pausar no escribe dos veces' );
-$stale = $send( 'whatsapp', 9, true );
-sup01_check( 'completed' === $stale['state'] && 1 === count( $store->writes ), 'pausar un canal ya en pausa es idempotente aunque la versión sea otra' );
+sup01_rejects( fn() => $send( 'whatsapp', 9, true ), 'conflict', 'una versión posterior a la vigente nadie la pudo leer' );
+sup01_check( 1 === count( $store->writes ), 'el conflicto no escribe' );
 sup01_check( 2 === $store->state( 1, 2, 'whatsapp' )['version'], 'la versión no avanza sin escritura' );
 
 // 2. Nunca reanuda a ciegas: con versión vieja el servidor rechaza y no cambia nada.
