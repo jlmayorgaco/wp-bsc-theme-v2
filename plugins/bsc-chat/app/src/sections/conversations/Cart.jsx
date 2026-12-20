@@ -1,20 +1,29 @@
-// Panel de compra: lo que la clienta tiene en la bolsa de este chat (lectura de `threads/{id}/cart`, igual que la
-// bandeja PHP). Marca la línea cuyo precio cambió o se quedó sin stock y pide confirmar el nuevo total.
-// El editor de SALE07 (`assets/js/cart.js`) todavía no está conectado en la vista PHP, así que tampoco aquí.
-import { Fragment, createElement } from '@wordpress/element';
-import { lineKey, money } from './store.js';
+// Bolsa de la conversación (APP06): lo que la clienta tiene en el chat, con edición para la titular del hilo y el paso
+// «Preparar enlace» → confirmación → «Enviar enlace». Rutas del contrato de CON03 (`threads/{id}/cart`, `/cart/link`,
+// `/cart/share`, `products`, `threads/{id}/orders`). El precio y el stock los decide el servidor: aquí nunca se envía un importe.
+//
+// Reglas: se edita solo con el hilo en `human`, de la usuaria y con permiso de vender; si no, solo lectura con el motivo.
+// Una acción a la vez (el doble clic no repite nada) y la misma clave de idempotencia mientras el resultado sea incierto.
+// Un conflicto de versión conserva lo editado, relee y pide guardar otra vez.
+import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { classify, uuid } from '../../api.js';
+import { LinkDialog, LinkStatus } from './Link.jsx';
+import { MAX_QUANTITY, draftLine, isOwner, lineKey, lockReason, money, sameLines, subtotalOf, wireLines } from './store.js';
 
 const MARKS = { price: 'Cambió el precio', stock: 'Sin stock' };
+const MAX_LINES = 20;
+const encode = (value) => encodeURIComponent(value);
 
-function Line({ line, mark, before }) {
+function Line({ line, mark, before, editable, busy, onStep, onRemove }) {
   const product = line.product || line;
   const total = line.total_cents ?? product.unit_cents * line.quantity;
+  const name = product.label || product.name || 'Producto';
   return (
     <div className={'bsc-conv__product' + (mark ? ' bsc-conv__product--changed' : '')} data-line={lineKey(line)}>
       <span className="bsc-conv__product-art" aria-hidden="true" />
       <div className="bsc-conv__product-info">
         <span className="bsc-conv__channel">{product.sku || 'Producto'}</span>
-        <strong>{product.label || product.name || 'Producto'}</strong>
+        <strong>{name}</strong>
         <span className="bsc-conv__channel">{product.variant_key || product.variant || ''}</span>
         {mark ? (
           <span className="bsc-conv__mark" role="status">
@@ -22,51 +31,385 @@ function Line({ line, mark, before }) {
             {mark === 'price' && before ? ' · antes ' + money(before.unit * line.quantity) : ''}
           </span>
         ) : null}
+        {product.available === false && !mark ? <span className="bsc-conv__mark" role="status">Sin stock</span> : null}
         <div className="bsc-conv__detail-line">
-          <span className="bsc-conv__channel">{'Cant. ' + line.quantity}</span>
+          {editable ? (
+            <span className="bsc-conv__qty" role="group" aria-label={'Cantidad de ' + name}>
+              <button type="button" className="bsc-conv__step" aria-label={'Quitar una unidad de ' + name} disabled={busy || line.quantity <= 1} onClick={() => onStep(-1)}>−</button>
+              <output data-qty>{line.quantity}</output>
+              <button type="button" className="bsc-conv__step" aria-label={'Agregar una unidad de ' + name} disabled={busy || line.quantity >= MAX_QUANTITY} onClick={() => onStep(1)}>+</button>
+            </span>
+          ) : <span className="bsc-conv__channel">{'Cant. ' + line.quantity}</span>}
           <strong>{money(total)}</strong>
         </div>
+        {editable ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__remove" disabled={busy} onClick={onRemove}>{'Quitar ' + name}</button> : null}
       </div>
     </div>
   );
 }
 
-/**
- * @param {{cart:{status:string, data:object|null, before:object|null}, changes:object, confirmed:boolean, canSell:boolean,
- *   titleRef:object, onBack:Function, onConfirm:Function}} props
- */
-export function Cart({ cart, changes, confirmed, canSell, hasThread, titleRef, onBack, onConfirm, onRetry }) {
+function Catalog({ api, enabled, editable, busy, lines, onAdd, onForbidden }) {
+  const [term, setTerm] = useState('');
+  const [search, setSearch] = useState({ status: 'idle', items: [] });
+  const generation = useRef(0);
+  const submit = async (event) => {
+    event.preventDefault();
+    const text = term.trim();
+    const mine = ++generation.current;
+    if (!text) { setSearch({ status: 'idle', items: [] }); return; }
+    setSearch({ status: 'loading', items: [] });
+    try {
+      const page = await api.get('products', { query: { query: text, limit: 20 } });
+      if (mine !== generation.current) return;
+      const items = (page.items || []).filter((item) => item && Number.isInteger(item.product_id) && typeof item.label === 'string' && Number.isInteger(item.unit_cents));
+      setSearch({ status: items.length ? 'ready' : 'empty', items });
+    } catch (error) {
+      if (mine !== generation.current) return;
+      if (classify(error) === 'forbidden') onForbidden();
+      setSearch({ status: classify(error) === 'forbidden' ? 'forbidden' : 'error', items: [] });
+    }
+  };
+  if (!enabled) return null;
+  return (
+    <section className="bsc-conv__catalog" aria-label="Catálogo" data-state="catalog">
+      <h3 className="bsc-conv__detail-heading">Agregar producto</h3>
+      <form className="bsc-conv__search" role="search" onSubmit={submit}>
+        <input type="search" aria-label="Buscar producto" placeholder="Nombre o referencia" value={term} onChange={(event) => setTerm(event.target.value)} />
+        <button type="submit" className="bsc-conv__button bsc-conv__button--secondary" disabled={search.status === 'loading'}>Buscar</button>
+      </form>
+      {search.status === 'loading' ? <p className="bsc-conv__channel" role="status">Buscando…</p> : null}
+      {search.status === 'empty' ? <p className="bsc-conv__channel" role="status">Sin resultados.</p> : null}
+      {search.status === 'error' ? <p className="bsc-conv__channel" role="alert">No se pudo consultar el catálogo.</p> : null}
+      {search.status === 'forbidden' ? <p className="bsc-conv__channel" role="alert">El servidor no autorizó la búsqueda de catálogo para este chat.</p> : null}
+      {search.items.map((item) => {
+        const inBag = lines.some((line) => line.key === lineKey(item));
+        return (
+          <div className="bsc-conv__offer" key={lineKey(item)} data-offer={lineKey(item)}>
+            <div>
+              <strong>{item.label}</strong>
+              <span className="bsc-conv__channel">{[item.variant_key, item.available === false ? 'Sin stock' : ''].filter(Boolean).join(' · ')}</span>
+            </div>
+            <strong>{money(item.unit_cents)}</strong>
+            {editable ? (
+              <button type="button" className="bsc-conv__button bsc-conv__button--secondary" disabled={busy || item.available === false || (!inBag && lines.length >= MAX_LINES)} onClick={() => onAdd(item)}>
+                {inBag ? 'Sumar uno' : 'Agregar'}
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function Body({ cart, changes, confirmed, canOrders, thread, userId, api, history, onConfirm, onReload, onThread, announce }) {
+  const threadId = thread.id;
+  const path = 'threads/' + encode(threadId);
+  const server = cart.data;
+  const serverLines = server && server.lines ? server.lines.map((line) => draftLine(line)) : [];
+  const serverVersion = server ? server.version : 0;
+  const owner = isOwner(thread, userId);
+  const [draft, setDraft] = useState(null);
+  const base = useRef(serverVersion);
+  const [busy, setBusy] = useState('');
+  const busyRef = useRef('');
+  const pending = useRef(new Map());
+  const alive = useRef(true);
+  const [alert, setAlert] = useState('');
+  const [notice, setNotice] = useState('');
+  const [link, setLink] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [sent, setSent] = useState(null);
+  const [orders, setOrders] = useState({ status: 'idle', items: [] });
+  const [now, setNow] = useState(() => Date.now());
+  const [denied, setDenied] = useState(-1);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Un 403 en una acción bloquea el hilo hasta que llegue otra versión (otra titular u otro estado).
+  const forbidden = denied === thread.version;
+  const reason = forbidden ? 'Ya no puedes actuar en este chat (cambió la titular o el estado): la bolsa es de solo lectura.' : lockReason(thread, userId, true);
+  const editable = owner && !reason;
+  const lines = draft || serverLines;
+  const dirty = draft !== null;
+  const stale = dirty && serverVersion !== base.current;
   const marked = Object.keys(changes).length > 0;
+  const priceBlock = marked && !confirmed;
+  const unavailable = lines.some((line) => line.available === false);
+  const diffs = Object.keys(changes).filter((key) => changes[key] === 'price').map((key) => {
+    const was = cart.before && cart.before[key];
+    const line = serverLines.find((item) => item.key === key);
+    return was && line ? { key, label: line.label, was: was.unit * line.quantity, now: line.unit_cents * line.quantity } : null;
+  }).filter(Boolean);
+
+  // Pedidos del hilo (cada 10 s con la pestaña visible).
+  const loadOrders = async () => {
+    if (!canOrders) return;
+    try {
+      const page = await api.get(path + '/orders', { query: { limit: 10 } });
+      if (!alive.current) return;
+      const items = (page.items || []).filter((order) => order && (typeof order.number === 'string' || Number.isInteger(order.number)));
+      setOrders({ status: items.length ? 'ready' : 'empty', items: items.map((order) => ({ ...order, number: String(order.number) })) });
+    } catch (error) {
+      if (alive.current) setOrders({ status: 'hidden', items: [] });
+    }
+  };
+  useEffect(() => {
+    loadOrders();
+    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') loadOrders(); }, 10000);
+    return () => window.clearInterval(timer);
+  }, [threadId, canOrders]);
+
+  // La orden de una acción (cuerpo y clave) se fija la primera vez y se repite tal cual mientras el resultado sea incierto:
+  // si el servidor ya la aplicó y solo se perdió la respuesta, la misma clave devuelve el mismo resultado y no se repite el efecto.
+  // `sig` identifica lo que se quiere hacer; si cambia (otro borrador, otro enlace), la orden pendiente se descarta.
+  const command = async (name, sig, build) => {
+    const known = pending.current.get(name);
+    if (known && known.sig === sig) return known;
+    const latest = await fresh();
+    const made = { sig, key: uuid(), body: build(latest) };
+    pending.current.set(name, made);
+    return made;
+  };
+  const fresh = async () => {
+    const latest = await api.get(path);
+    onThread(latest);
+    return latest;
+  };
+
+  // Una acción a la vez. `run` devuelve true si terminó bien.
+  const act = async (name, run) => {
+    if (busyRef.current) return;
+    busyRef.current = name;
+    setBusy(name);
+    setAlert('');
+    setLinkError('');
+    try {
+      await run();
+    } catch (error) {
+      if (!alive.current) return;
+      const kind = classify(error);
+      const say = name === 'share' ? setLinkError : setAlert;
+      // Solo una falla sin respuesta definitiva (red, 5xx) deja la orden pendiente para reintentarla con la misma clave.
+      if (!['offline', 'server', 'session'].includes(kind)) pending.current.delete(name);
+      if (kind === 'forbidden') {
+        setDenied(thread.version);
+        say('Ya no puedes actuar en este chat (cambió la titular o el estado).');
+        setOpen(false);
+        setLink(null);
+        try { await fresh(); } catch (inner) { /* la vista ya muestra el bloqueo */ }
+      } else if (kind === 'conflict') {
+        setLink(null);
+        setOpen(false);
+        say(name === 'save'
+          ? 'La bolsa o el chat cambió mientras editabas. Se conservó lo que escribiste; revisa y vuelve a guardar.'
+          : 'La bolsa o el chat cambió (precio, stock o caducidad). Revisa y prepara el enlace otra vez.');
+        try { await fresh(); } catch (inner) { /* se relee con el siguiente ciclo */ }
+        await onReload();
+        base.current = (await readVersion()) ?? base.current;
+        setNow(Date.now());
+      } else if (kind === 'session') {
+        say('Tu sesión caducó. Lo que editaste sigue aquí; vuelve a iniciar sesión y reintenta.');
+      } else {
+        say('No se confirmó la operación. Reintenta con el mismo botón: no se repetirá el efecto.');
+      }
+    } finally {
+      busyRef.current = '';
+      if (alive.current) setBusy('');
+    }
+  };
+  const readVersion = async () => {
+    try { return (await api.get(path + '/cart')).version; } catch (error) { return null; }
+  };
+
+  const edit = (change) => {
+    if (!editable || busyRef.current) return;
+    const current = draft || serverLines.map((line) => ({ ...line }));
+    if (!draft) base.current = serverVersion;
+    const next = change(current).filter((line) => line.quantity > 0);
+    setDraft(sameLines(next, serverLines) ? null : next);
+    setNotice('');
+  };
+  const step = (key, delta) => edit((current) => current.map((line) => (line.key === key ? { ...line, quantity: Math.min(MAX_QUANTITY, Math.max(1, line.quantity + delta)) } : line)));
+  const remove = (key) => {
+    edit((current) => current.filter((line) => line.key !== key));
+    announce('Producto quitado de la bolsa (sin guardar).');
+  };
+  const add = (item) => {
+    edit((current) => (current.some((line) => line.key === lineKey(item))
+      ? current.map((line) => (line.key === lineKey(item) ? { ...line, quantity: Math.min(MAX_QUANTITY, line.quantity + 1) } : line))
+      : [...current, draftLine(item, 1)]));
+    announce('Producto agregado a la bolsa (sin guardar).');
+  };
+
+  const save = () => act('save', async () => {
+    if (!draft || draft.length === 0) return;
+    const wire = wireLines(draft);
+    const { key, body } = await command('save', JSON.stringify([wire, base.current]), (latest) => ({ version: latest.version, cart_version: base.current, lines: wire }));
+    await api.put(path + '/cart', body, { key });
+    pending.current.delete('save');
+    if (!alive.current) return;
+    await onReload();
+    if (!alive.current) return;
+    setDraft(null);
+    setNotice('Bolsa guardada.');
+    announce('Bolsa guardada.');
+  });
+
+  const prepare = () => act('link', async () => {
+    const { key, body } = await command('link', String(serverVersion), (latest) => ({ version: latest.version, cart_version: serverVersion }));
+    const result = await api.post(path + '/cart/link', body, { key });
+    pending.current.delete('link');
+    if (!alive.current) return;
+    setLink(result);
+    setOpen(true);
+    setNotice('');
+    announce('Enlace preparado. Revisa y envíalo.');
+  });
+
+  const send = () => act('share', async () => {
+    const { key, body } = await command('share', link.link_id, (latest) => ({ version: latest.version, link_id: link.link_id, cart_version: link.cart_version }));
+    await api.post(path + '/cart/share', body, { key });
+    pending.current.delete('share');
+    if (!alive.current) return;
+    setSent({ expires_at: link.expires_at });
+    setLink(null);
+    setOpen(false);
+    setNotice('Enlace enviado a la clienta.');
+    announce('Enlace enviado.');
+    try { await fresh(); } catch (error) { /* la lista lo relee */ }
+    await onReload();
+    loadOrders();
+  });
+
+  const subtotal = dirty ? subtotalOf(lines) : (server ? server.subtotal_cents : 0);
+  const linkMessage = [...history.items].reverse().find((message) => message.kind === 'link') || null;
+  const canPrepare = editable && !dirty && server && lines.length > 0 && !priceBlock && !unavailable;
+  const prepareHint = !editable ? '' : dirty ? 'Guarda los cambios antes de preparar el enlace.' : priceBlock ? 'Confirma el nuevo total antes de preparar el enlace.' : unavailable ? 'Hay productos sin stock: quítalos o cámbialos.' : '';
+  const linkLive = link && Date.parse(link.expires_at) > now;
+
+  return (
+    <>
+      {reason ? <p className="bsc-conv__lock" role="status" data-state="locked">{reason}</p> : null}
+      {notice ? <p className="bsc-conv__ok" role="status" data-state="cart-notice">{notice}</p> : null}
+      {alert ? <p className="bsc-conv__note-warn" role="alert" data-state="cart-alert">{alert}</p> : null}
+      {stale ? <p className="bsc-conv__note-warn" role="status" data-state="cart-stale">La bolsa cambió en el servidor mientras editabas. Se conserva tu versión; guardar la reemplaza.</p> : null}
+      <h3 className="bsc-conv__detail-heading">Carrito</h3>
+      {lines.length === 0 ? <p className="bsc-conv__empty">No hay productos asociados.</p> : null}
+      {lines.map((line) => (
+        <Line
+          key={line.key}
+          line={line}
+          mark={dirty ? undefined : changes[line.key]}
+          before={cart.before ? cart.before[line.key] : null}
+          editable={editable}
+          busy={Boolean(busy)}
+          onStep={(delta) => step(line.key, delta)}
+          onRemove={() => remove(line.key)}
+        />
+      ))}
+      {marked && !confirmed ? (
+        <div className="bsc-conv__warn" role="alert" data-state="price-changed">
+          <p>El precio o el stock de una línea cambió. Revisa el total antes de compartir la compra.</p>
+          <button type="button" className="bsc-conv__button" onClick={onConfirm}>Confirmar nuevo total</button>
+        </div>
+      ) : null}
+      <div className="bsc-conv__detail-line">
+        <strong>Subtotal</strong>
+        <strong data-subtotal>{money(subtotal)}</strong>
+      </div>
+      {dirty ? <p className="bsc-conv__channel">Estimado, sin guardar.</p> : null}
+      <p className="bsc-conv__channel">Envío · Por calcular</p>
+      <Catalog api={api} enabled editable={editable} busy={Boolean(busy)} lines={lines} onAdd={add} onForbidden={() => {}} />
+      {editable ? (
+        <div className="bsc-conv__bag-actions">
+          {dirty ? (
+            <>
+              <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || lines.length === 0} onClick={save}>{busy === 'save' ? 'Guardando…' : 'Guardar cambios'}</button>
+              <button type="button" className="bsc-conv__button bsc-conv__button--secondary" disabled={Boolean(busy)} onClick={() => { setDraft(null); setNotice(''); }}>Descartar cambios</button>
+              {lines.length === 0 ? <p className="bsc-conv__channel">La bolsa necesita al menos un producto.</p> : null}
+            </>
+          ) : null}
+          {linkLive && !open ? (
+            <button type="button" className="bsc-conv__button" onClick={() => setOpen(true)}>Revisar y enviar enlace</button>
+          ) : (
+            <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || !canPrepare} onClick={prepare} data-action="prepare">{busy === 'link' ? 'Preparando…' : 'Preparar enlace de pago'}</button>
+          )}
+          {prepareHint ? <p className="bsc-conv__channel" data-state="prepare-hint">{prepareHint}</p> : null}
+        </div>
+      ) : null}
+      <LinkStatus message={linkMessage} link={sent} orders={orders} now={now} />
+      {open && link ? (
+        <LinkDialog
+          thread={thread}
+          link={link}
+          lines={lines}
+          subtotal={subtotal}
+          diffs={diffs}
+          blocked={priceBlock ? 'Confirma el nuevo total antes de enviar.' : dirty ? 'Hay cambios sin guardar.' : ''}
+          busy={busy === 'share'}
+          error={linkError}
+          now={now}
+          onSend={send}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * @param {{cart:{id:string,status:string,data:object|null,before:object|null}, changes:object, confirmed:boolean, canSell:boolean,
+ *   canOrders:boolean, hasThread:boolean, thread:object|null, userId:number, api:object, history:object, titleRef:object,
+ *   onBack:Function, onConfirm:Function, onRetry:Function, onReload:Function, onThread:Function, announce:Function}} props
+ */
+export function Cart({ cart, changes, confirmed, canSell, canOrders, hasThread, thread, userId, api, history, titleRef, onBack, onConfirm, onRetry, onReload, onThread, announce }) {
   let body;
+  const reason = thread ? lockReason(thread, userId, canSell) : '';
   if (!hasThread) body = <p className="bsc-conv__empty">Selecciona una conversación para ver su contexto.</p>;
-  else if (!canSell) body = <p className="bsc-conv__empty">Sin acceso al detalle de venta.</p>;
-  else if (cart.status === 'forbidden') body = <p className="bsc-conv__empty" role="status" data-state="cart-forbidden">No puedes ver la bolsa de este chat.</p>;
-  else if (cart.status === 'loading') body = <p className="bsc-conv__empty" role="status">Cargando la bolsa…</p>;
-  else if (cart.status === 'error') {
+  else if (!canSell) {
+    body = (
+      <>
+        <p className="bsc-conv__empty">Sin acceso al detalle de venta.</p>
+        <p className="bsc-conv__lock" role="status" data-state="locked">{reason}</p>
+      </>
+    );
+  } else if (cart.status === 'forbidden') {
+    body = (
+      <>
+        <p className="bsc-conv__empty" role="status" data-state="cart-forbidden">No puedes ver la bolsa de este chat.</p>
+        <p className="bsc-conv__lock" role="status" data-state="locked">{reason || 'El servidor no te deja consultarla en este momento.'}</p>
+      </>
+    );
+  } else if ((cart.status === 'loading' && !cart.data) || !thread) body = <p className="bsc-conv__empty" role="status">Cargando la bolsa…</p>;
+  else if (cart.status === 'error' && !cart.data) {
     body = (
       <div data-state="error">
         <p className="bsc-conv__empty" role="alert">No se pudo consultar la bolsa.</p>
         <button type="button" className="bsc-conv__button" onClick={onRetry}>Reintentar</button>
       </div>
     );
-  } else if (!cart.data || !cart.data.lines || cart.data.lines.length === 0) body = <p className="bsc-conv__empty">No hay productos asociados.</p>;
-  else {
+  } else {
     body = (
-      <>
-        <h3 className="bsc-conv__detail-heading">Carrito</h3>
-        {cart.data.lines.map((line) => <Line key={lineKey(line)} line={line} mark={changes[lineKey(line)]} before={cart.before ? cart.before[lineKey(line)] : null} />)}
-        {marked && !confirmed ? (
-          <div className="bsc-conv__warn" role="alert" data-state="price-changed">
-            <p>El precio o el stock de una línea cambió. Revisa el total antes de compartir la compra.</p>
-            <button type="button" className="bsc-conv__button" onClick={onConfirm}>Confirmar nuevo total</button>
-          </div>
-        ) : null}
-        <div className="bsc-conv__detail-line">
-          <strong>Subtotal</strong>
-          <strong>{money(cart.data.subtotal_cents)}</strong>
-        </div>
-        <p className="bsc-conv__channel">Envío · Por calcular</p>
-      </>
+      <Body
+        key={thread.id}
+        cart={cart}
+        changes={changes}
+        confirmed={confirmed}
+        canOrders={canOrders}
+        thread={thread}
+        userId={userId}
+        api={api}
+        history={history}
+        onConfirm={onConfirm}
+        onReload={onReload}
+        onThread={onThread}
+        announce={announce}
+      />
     );
   }
   return (

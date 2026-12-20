@@ -5,7 +5,8 @@
 // lista → chat → carrito. Atrás sube un nivel.
 //
 // Datos: las mismas rutas REST de la bandeja PHP (`threads`, `threads/{id}`, `/messages`, `/read`, `/take`, `/notes`,
-// `/resume`, `/resolve`, `/assign`, `/cart`, `agents`). La lista llega por la capa `live` (tema `inbox`, cada 2 s con la
+// `/resume`, `/resolve`, `/assign`, `/cart`, `agents`) y, en la bolsa (APP06), `PUT /cart`, `/cart/link`, `/cart/share`,
+// `products` y `/orders`. La lista llega por la capa `live` (tema `inbox`, cada 2 s con la
 // pestaña visible); el hilo abierto se vuelve a leer cuando su versión o su última actividad cambian.
 import { createElement, useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { classify, isFatal, uuid } from '../../api.js';
@@ -441,8 +442,16 @@ export function Inbox({ config, client, live, route }) {
           changes={cart.changes}
           confirmed={confirmed}
           canSell={can('sell')}
+          canOrders={can('orders')}
           hasThread={Boolean(id)}
+          thread={selected}
+          userId={userId}
+          api={api}
+          history={history}
           titleRef={detailRef}
+          announce={announce}
+          onReload={() => loadCart(id)}
+          onThread={(latest) => merge([latest])}
           onBack={() => up(pathFor(id))}
           onConfirm={() => { baselines.current[id] = cartFacts(cart.data); setCart((now) => ({ ...now, changes: {}, before: baselines.current[id] })); setConfirmed(true); }}
           onRetry={() => loadCart(id)}

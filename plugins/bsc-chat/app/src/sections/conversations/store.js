@@ -112,7 +112,7 @@ export function windowState(thread, now = Date.now()) {
 /** Líneas cuyo precio o disponibilidad cambió desde la última lectura (clave: producto + variación). */
 export function lineKey(line) {
   const product = line.product || line;
-  return String(product.product_id ?? product.label) + ':' + String(product.variation_id ?? '');
+  return String(product.product_id ?? product.label) + ':' + String(product.variation_id || '');
 }
 
 export function cartFacts(cart) {
@@ -136,3 +136,60 @@ export function cartChanges(before, cart) {
   });
   return changed;
 }
+
+export const MAX_QUANTITY = 20;
+
+/** Quién puede editar la bolsa: la titular del hilo en atención, con permiso de vender (APP06). */
+export const isOwner = (thread, userId) => Boolean(thread && thread.state === 'human' && userId && String(thread.owner_id) === String(userId));
+
+/** Motivo visible de la solo lectura, o '' si la bolsa se puede editar. */
+export function lockReason(thread, userId, canSell) {
+  if (!canSell) return 'Tu rol no tiene permiso de vender: la bolsa es de solo lectura.';
+  if (!thread) return '';
+  if (thread.state === 'resolved') return 'Este chat está resuelto: la bolsa es de solo lectura.';
+  if (thread.state === 'human' && !isOwner(thread, userId)) return 'Este chat lo atiende otra persona: la bolsa es de solo lectura.';
+  if (thread.state !== 'human') return 'Toma el chat para editar la bolsa y preparar el enlace.';
+  return '';
+}
+
+/** Línea de borrador a partir de una línea del servidor o de una oferta del catálogo. */
+export function draftLine(source, quantity) {
+  const product = source.product || source;
+  return {
+    key: lineKey(product), product_id: product.product_id, variation_id: product.variation_id || 0, variant_key: product.variant_key || '',
+    label: product.label || product.name || 'Producto', sku: product.sku || '', unit_cents: product.unit_cents, available: product.available !== false,
+    quantity: quantity ?? source.quantity ?? 1,
+  };
+}
+
+/** Cuerpo del PUT: solo identidad y cantidad; el precio lo decide el servidor. */
+export function wireLines(lines) {
+  return lines.map((line) => {
+    const out = { product_id: line.product_id, quantity: line.quantity };
+    if (line.variation_id) out.variation_id = line.variation_id;
+    else if (line.variant_key) out.variant_key = line.variant_key;
+    return out;
+  });
+}
+
+export const sameLines = (a, b) => JSON.stringify(wireLines(a)) === JSON.stringify(wireLines(b));
+
+export const subtotalOf = (lines) => lines.reduce((sum, line) => sum + (Number(line.unit_cents) || 0) * line.quantity, 0);
+
+/** Destino enmascarado: nunca se muestra completo. */
+export function maskDestination(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const digits = text.replace(/\D/g, '');
+  return digits.length >= 7 ? '••• ' + digits.slice(-4) : text.slice(0, 2) + '•••';
+}
+
+export function dateTime(value) {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
+    : '';
+}
+
+export const PAYMENT = { pending: 'Pago pendiente', paid: 'Pago acreditado', failed: 'Pago fallido', review: 'Pago en revisión', refunded: 'Pago reembolsado' };
+export const ORDER_STATE = { pending: 'Pendiente de pago', processing: 'En proceso', 'on-hold': 'En espera', completed: 'Completado', cancelled: 'Cancelado', refunded: 'Reembolsado', failed: 'Fallido' };

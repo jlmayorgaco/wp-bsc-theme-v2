@@ -1010,6 +1010,177 @@
   border-left: 8px solid var(--bsc-wait, #fdf4c6);
   background: var(--bsc-panel, #faf9f9);
 }
+#bsc-chat-app .bsc-conv__lock,
+#bsc-chat-app .bsc-conv__ok {
+  margin: 16px 0 0;
+  padding: 12px;
+  border-left: 8px solid var(--bsc-info, #c7e7f1);
+  background: #fff;
+  font-size: 14px;
+}
+#bsc-chat-app .bsc-conv__ok {
+  border-left-color: var(--bsc-info, #c7e7f1);
+}
+#bsc-chat-app .bsc-conv__qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#bsc-chat-app .bsc-conv__qty output {
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#bsc-chat-app .bsc-conv__step {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--bsc-line, #dedcdb);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--bsc-ink, #303030);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+#bsc-chat-app .bsc-conv__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+#bsc-chat-app .bsc-conv__remove {
+  justify-self: start;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 0;
+  font-size: 13px;
+  text-decoration: underline;
+}
+#bsc-chat-app .bsc-conv__catalog {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 4px;
+  border-top: 1px solid var(--bsc-ink, #303030);
+}
+#bsc-chat-app .bsc-conv__search {
+  display: flex;
+  gap: 8px;
+}
+#bsc-chat-app .bsc-conv__search .bsc-conv__button {
+  padding-inline: 16px;
+}
+#bsc-chat-app .bsc-conv__search input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--bsc-line, #dedcdb);
+  background: #fff;
+  color: var(--bsc-ink, #303030);
+}
+#bsc-chat-app .bsc-conv__offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--bsc-line, #dedcdb);
+}
+#bsc-chat-app .bsc-conv__offer > div {
+  display: grid;
+  min-width: 0;
+}
+#bsc-chat-app .bsc-conv__offer .bsc-conv__button {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+#bsc-chat-app .bsc-conv__bag-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+#bsc-chat-app .bsc-conv__bag-actions .bsc-conv__button {
+  width: 100%;
+}
+#bsc-chat-app .bsc-conv__status-block {
+  margin-top: 20px;
+  padding-top: 4px;
+  border-top: 1px solid var(--bsc-ink, #303030);
+}
+#bsc-chat-app .bsc-conv__status-block .bsc-conv__detail-heading {
+  margin-top: 12px;
+}
+#bsc-chat-app .bsc-conv__modal-box {
+  display: none;
+  width: min(520px, 100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  border: 1px solid var(--bsc-ink, #303030);
+  background: #fff;
+  color: var(--bsc-ink, #303030);
+}
+#bsc-chat-app .bsc-conv__modal-box[open] {
+  display: grid;
+  gap: 12px;
+}
+#bsc-chat-app .bsc-conv__modal-box::backdrop {
+  background: rgba(48, 48, 48, 0.45);
+}
+#bsc-chat-app .bsc-conv__modal-box h3 {
+  font-size: 20px;
+}
+#bsc-chat-app .bsc-conv__modal-box h3:focus {
+  outline: none;
+}
+@media (max-width: 599px) {
+  #bsc-chat-app .bsc-conv__modal-box {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+  }
+}
+#bsc-chat-app .bsc-conv__facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+#bsc-chat-app .bsc-conv__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#bsc-chat-app .bsc-conv__facts dt {
+  color: var(--bsc-muted, #666463);
+}
+#bsc-chat-app .bsc-conv__facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+#bsc-chat-app .bsc-conv__summary {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--bsc-line, #dedcdb);
+  list-style: none;
+}
+#bsc-chat-app .bsc-conv__summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#bsc-chat-app .bsc-conv__modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#bsc-chat-app .bsc-conv__modal-actions .bsc-conv__button {
+  flex: 1 1 150px;
+}
 #bsc-chat-app .bsc-conv__gone {
   margin: 0 24px;
   align-self: flex-start;

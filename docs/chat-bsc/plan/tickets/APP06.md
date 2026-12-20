@@ -18,6 +18,8 @@ CON03 conectó las rutas de venta (`Sales_*`, enlace y canje) pero la asesora so
 - `plugins/bsc-chat/app/src/sections/conversations/Link.jsx`
 - `plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx`
 - `plugins/bsc-chat/app/src/sections/conversations/store.js`
+- `plugins/bsc-chat/app/src/sections/conversations/demo.js`
+- `plugins/bsc-chat/app/src/api.js`
 - `plugins/bsc-chat/assets/app/app.js`
 - `plugins/bsc-chat/assets/app/app.js.map`
 - `plugins/bsc-chat/assets/app/app.asset.php`

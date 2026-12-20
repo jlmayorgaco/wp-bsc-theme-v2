@@ -31,7 +31,13 @@ export function createDemoClient(userId) {
     if (!thread) throw new ApiError(404);
     return thread;
   };
-  const cartOf = (id) => (id === 'demo-0' ? {
+  const carts = new Map();
+  const OFFERS = [
+    { product_id: 1, label: 'Centella Light Cleansing Oil', variant_key: '200 ml', unit_cents: 9990000, available: true },
+    { product_id: 2, label: 'Centella Ampoule Foam', variant_key: '125 ml', unit_cents: 6990000, available: true },
+    { product_id: 3, label: 'Super Cica Toner', variant_key: '', unit_cents: 8900000, available: true },
+  ];
+  const cartOf = (id) => carts.get(id) || (id === 'demo-0' ? {
     id: 'demo-cart', thread_id: id, version: 1, status: 'quoted', currency: 'COP', delivery_cost: 'checkout', subtotal_cents: 16980000,
     lines: [
       { product: { product_id: 1, label: 'Centella Light Cleansing Oil', variant_key: '200 ml', unit_cents: 9990000, available: true }, quantity: 1, total_cents: 9990000 },
@@ -41,8 +47,13 @@ export function createDemoClient(userId) {
 
   return {
     demo: true,
-    async get(path) {
+    async get(path, options = {}) {
       const parts = path.split('/');
+      if (path === 'products') {
+        const term = String((options.query && options.query.query) || '').toLowerCase();
+        return { items: OFFERS.filter((offer) => offer.label.toLowerCase().includes(term)) };
+      }
+      if (parts[2] === 'orders') return { items: [] };
       if (path === 'threads') return { items: threads.map((thread) => ({ ...thread })) };
       if (path === 'agents') return { items: [{ user_id: userId + 1, display_name: 'Asesora de ejemplo' }] };
       if (parts[0] === 'threads' && parts[2] === undefined) return { ...find(parts[1]) };
@@ -54,9 +65,31 @@ export function createDemoClient(userId) {
       }
       throw new ApiError(404);
     },
+    async put(path, data) {
+      const [, id] = path.split('/');
+      const current = cartOf(find(id).id);
+      const lines = data.lines.map((line) => {
+        const product = OFFERS.find((offer) => offer.product_id === line.product_id);
+        return { product: { ...product }, quantity: line.quantity, total_cents: product.unit_cents * line.quantity };
+      });
+      const next = {
+        id: 'demo-cart', thread_id: id, version: (current ? current.version : 0) + 1, status: 'quoted', currency: 'COP', delivery_cost: 'checkout',
+        subtotal_cents: lines.reduce((sum, line) => sum + line.total_cents, 0), lines,
+      };
+      carts.set(id, next);
+      return next;
+    },
     async post(path, data) {
-      const [, id, action] = path.split('/');
+      const [, id, action, step] = path.split('/');
       const thread = find(id);
+      if (action === 'cart') {
+        thread.version += 1;
+        if (step === 'link') return { link_id: 'demo-link', cart_version: data.cart_version, expires_at: new Date(Date.now() + 15 * 60000).toISOString(), display_host: 'tienda.demo' };
+        const list = messages.get(id);
+        const message = { id: id + '-m' + list.length, thread_id: id, sequence: list.length + 1, author: 'agent', actor_name: 'BSC', kind: 'link', body: '', at: new Date().toISOString(), delivery: 'pending' };
+        list.push(message);
+        return message;
+      }
       if (action === 'read') { thread.unread = 0; return { ...thread }; }
       if (action === 'take') {
         if (thread.state !== 'waiting' && thread.state !== 'bot') throw new ApiError(409);

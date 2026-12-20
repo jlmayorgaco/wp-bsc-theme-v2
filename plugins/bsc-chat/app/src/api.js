@@ -112,6 +112,10 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
     async post(path, data, options = {}) {
       return json(await send(path, { ...options, method: 'POST', data }));
     },
+    /** Reemplazo completo (PUT) con clave de idempotencia. */
+    async put(path, data, options = {}) {
+      return json(await send(path, { ...options, method: 'PUT', data }));
+    },
     /** Lectura condicional para la capa `live`: `{ notModified }` o `{ data, etag }`. */
     async conditional(path, { etag, signal, query } = {}) {
       const response = await send(path, { etag, signal, query });
