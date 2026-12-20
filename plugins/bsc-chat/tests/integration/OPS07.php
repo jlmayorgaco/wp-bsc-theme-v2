@@ -303,7 +303,7 @@ if ( isset( $argv[1] ) && '--child' === $argv[1] ) {
 	if ( null === $link || ! preg_match( '/^t[0-9a-f]{10}_$/D', (string) ( $argv[3] ?? '' ) ) ) {
 		exit( 1 );
 	}
-	$child = new NotifyStore( new Ops07Db( $link, $argv[3] ) );
+	$child = new NotifyStore( new Ops07Db( $link, $argv[3] ), new Encryption( 'v1', array( 'v1' => str_repeat( 'k', 32 ) ), str_repeat( 'h', 32 ) ) );
 	if ( 'subscribe' === ( $argv[2] ?? '' ) ) {
 		while ( microtime( true ) < (float) $argv[6] ) {
 			usleep( 200 );
@@ -488,7 +488,7 @@ try {
 	$tables = (int) $connection->query( "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE '{$prefix}bsc_chat_%'" )->fetch_row()[0];
 
 	// ---------------------------------------------------------- Avisos: reclamo atómico con caducidad (dos conexiones reales)
-	$store = new NotifyStore( $db );
+	$store = new NotifyStore( $db, new Encryption( 'v1', array( 'v1' => random_bytes( 32 ) ), random_bytes( 32 ) ) );
 	$now   = time();
 	ops07_check( true === $store->claim( 'adm12:caso-1', 3600, $now ), 'el primer reclamo gana' );
 	ops07_check( false === $store->claim( 'adm12:caso-1', 3600, $now + 10 ), 'el segundo, mientras vive, pierde' );
@@ -938,7 +938,7 @@ try {
 	// 6a. El tope de dispositivos es atómico: seis procesos a la vez con ocho ya guardados dejan exactamente diez.
 	$connection->query( "DELETE FROM `{$prefix}bsc_chat_notify_subs` WHERE user_id=9" );
 	for ( $i = 0; $i < 8; $i++ ) {
-		( new NotifyStore( $db ) )->subscribe( 9, 'https://fcm.googleapis.com/fcm/send/pre' . $i, 'k', 'a', time() );
+		( new NotifyStore( $db, new Encryption( 'v1', array( 'v1' => str_repeat( 'k', 32 ) ), str_repeat( 'h', 32 ) ) ) )->subscribe( 9, 'https://fcm.googleapis.com/fcm/send/pre' . $i, 'k', 'a', time() );
 	}
 	$start = microtime( true ) + 1.0;
 	$procs = array();

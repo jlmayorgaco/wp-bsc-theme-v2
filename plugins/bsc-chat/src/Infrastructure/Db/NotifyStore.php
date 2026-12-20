@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Db;
 
 use BSC\Chat\Infrastructure\Notify\WebPush;
+use BSC\Chat\Infrastructure\Security\Encryption;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -48,12 +49,20 @@ final class NotifyStore {
 	private array $held = array();
 
 	/**
+	 * Si la tabla ya tiene la columna `secret` (migración 023). Solo se recuerda el sí.
+	 *
+	 * @var bool
+	 */
+	private bool $sealed_column = false;
+
+	/**
 	 * Usa la conexión del sitio.
 	 *
-	 * @param wpdb $db Conexión del sitio.
+	 * @param wpdb            $db Conexión del sitio.
+	 * @param Encryption|null $crypto Cifrado de las suscripciones push (SEC05). Sin él no se guarda ninguna suscripción.
 	 * @throws InvalidArgumentException Si el prefijo no es válido.
 	 */
-	public function __construct( private readonly wpdb $db ) {
+	public function __construct( private readonly wpdb $db, private readonly ?Encryption $crypto = null ) {
 		if ( ! preg_match( '/^[A-Za-z0-9_]{1,43}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_notify_connection' );
 		}
@@ -126,7 +135,14 @@ final class NotifyStore {
 			throw new InvalidArgumentException( 'invalid_subscription' );
 		}
 		$table = $this->prefix . 'notify_subs';
-		$hash  = bin2hex( hash( 'sha256', $endpoint, true ) );
+		if ( null === $this->crypto ) {
+			throw new RuntimeException( 'notify_encryption_unavailable' );
+		}
+		if ( ! $this->has_secret_column() ) {
+			// Nunca en claro: sin la migración 023 no se registran dispositivos nuevos.
+			throw new RuntimeException( 'notify_schema_pending' );
+		}
+		$hash = bin2hex( hash( 'sha256', $endpoint, true ) );
 		// El tope por persona se comprueba y se escribe bajo un bloqueo con nombre propio de la persona: dos altas simultáneas no lo superan.
 		$name = self::lock_name( $this->prefix, (string) ( $this->db->dbname ?? '' ), $user );
 		if ( '1' !== (string) $this->db->get_var( $this->db->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) ) ) {
@@ -137,14 +153,14 @@ final class NotifyStore {
 			if ( 0 === $known && $this->subscriptions( $user ) >= self::MAX_SUBSCRIPTIONS ) {
 				return false;
 			}
+			// SEC05: el extremo y las claves se guardan juntos en un solo sobre cifrado y atado a la persona. Las columnas en claro quedan vacías.
+			$sealed = $this->seal( $user, $endpoint, $client_key, $auth );
 			$this->write(
 				$this->db->prepare(
-					"INSERT INTO `{$table}` (user_id,endpoint_hash,endpoint,client_key,auth_key,created_at) VALUES (%d,UNHEX(%s),%s,%s,%s,%d) ON DUPLICATE KEY UPDATE endpoint=VALUES(endpoint), client_key=VALUES(client_key), auth_key=VALUES(auth_key)",
+					"INSERT INTO `{$table}` (user_id,endpoint_hash,endpoint,client_key,auth_key,secret,created_at) VALUES (%d,UNHEX(%s),'','','',%s,%d) ON DUPLICATE KEY UPDATE endpoint='', client_key='', auth_key='', secret=VALUES(secret)",
 					$user,
 					$hash,
-					$endpoint,
-					$client_key,
-					$auth,
+					$sealed,
 					$now
 				)
 			);
@@ -180,15 +196,150 @@ final class NotifyStore {
 	}
 
 	/**
-	 * Direcciones de push de una persona.
+	 * Direcciones de push de una persona, descifradas solo para enviar.
+	 *
+	 * Un sobre que no se puede abrir (clave distinta o dato alterado) se omite: no hay aviso a una dirección dudosa. Una fila
+	 * anterior a SEC05 con el extremo en claro se devuelve y se cifra en el acto; si no se puede cifrar, sigue como estaba.
 	 *
 	 * @param int $user Persona del equipo.
 	 * @return list<string>
 	 */
 	public function endpoints( int $user ): array {
 		$table = $this->prefix . 'notify_subs';
-		$rows  = $this->db->get_results( $this->db->prepare( "SELECT endpoint FROM `{$table}` WHERE user_id=%d ORDER BY created_at,endpoint_hash", $user ), ARRAY_A );
-		return array_values( array_map( static fn( array $row ): string => (string) $row['endpoint'], $rows ) );
+		if ( ! $this->has_secret_column() ) {
+			$rows = $this->db->get_results( $this->db->prepare( "SELECT endpoint FROM `{$table}` WHERE user_id=%d AND endpoint<>'' ORDER BY created_at,endpoint_hash", $user ), ARRAY_A );
+			return array_values( array_map( static fn( array $row ): string => (string) $row['endpoint'], $rows ) );
+		}
+		$rows = $this->db->get_results( $this->db->prepare( "SELECT HEX(endpoint_hash) AS hash, endpoint, secret FROM `{$table}` WHERE user_id=%d ORDER BY created_at,endpoint_hash", $user ), ARRAY_A );
+		$out  = array();
+		foreach ( $rows as $row ) {
+			$secret = (string) ( $row['secret'] ?? '' );
+			if ( '' !== $secret ) {
+				$plain = $this->open( $user, $secret );
+				if ( null !== $plain ) {
+					$out[] = $plain['endpoint'];
+				}
+			} elseif ( '' !== (string) $row['endpoint'] ) {
+				$out[] = (string) $row['endpoint'];
+				$this->protect_row( $user, (string) $row['hash'] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Cifra las suscripciones guardadas en claro antes de SEC05. Es reanudable: cada fila se cifra y se limpia en una sola
+	 * escritura condicionada a que siga en claro, así que repetirlo no cambia nada ya protegido.
+	 *
+	 * @param int $limit Filas por llamada.
+	 * @return int Filas protegidas en esta llamada.
+	 */
+	public function protect_legacy( int $limit = 200 ): int {
+		if ( null === $this->crypto || ! $this->has_secret_column() ) {
+			return 0;
+		}
+		$table = $this->prefix . 'notify_subs';
+		$rows  = $this->db->get_results( $this->db->prepare( "SELECT user_id, HEX(endpoint_hash) AS hash FROM `{$table}` WHERE secret IS NULL AND endpoint<>'' ORDER BY user_id,endpoint_hash LIMIT %d", max( 1, min( 1000, $limit ) ) ), ARRAY_A );
+		$done  = 0;
+		foreach ( $rows as $row ) {
+			$done += $this->protect_row( (int) $row['user_id'], (string) $row['hash'] ) ? 1 : 0;
+		}
+		return $done;
+	}
+
+	/**
+	 * Personas con algún dispositivo registrado.
+	 *
+	 * @return list<int>
+	 */
+	public function subscribers(): array {
+		$table = $this->prefix . 'notify_subs';
+		$rows  = $this->db->get_results( "SELECT DISTINCT user_id FROM `{$table}` ORDER BY user_id LIMIT 5000", ARRAY_A );
+		return array_values( array_map( static fn( array $row ): int => (int) $row['user_id'], $rows ) );
+	}
+
+	/**
+	 * Borra todas las suscripciones de una persona (baja de la cuenta o retiro de sus permisos).
+	 *
+	 * @param int $user Persona del equipo.
+	 * @return int Dispositivos borrados.
+	 * @throws RuntimeException Si falla la escritura.
+	 */
+	public function delete_user( int $user ): int {
+		if ( $user < 1 ) {
+			return 0;
+		}
+		$table = $this->prefix . 'notify_subs';
+		return $this->write( $this->db->prepare( "DELETE FROM `{$table}` WHERE user_id=%d", $user ) );
+	}
+
+	/**
+	 * Cifra una fila en claro. Falla en silencio: la fila sigue funcionando y se reintenta en el siguiente mantenimiento.
+	 *
+	 * @param int    $user Persona.
+	 * @param string $hash Huella del extremo en hexadecimal.
+	 */
+	private function protect_row( int $user, string $hash ): bool {
+		if ( null === $this->crypto || 1 !== preg_match( '/^[0-9A-Fa-f]{64}$/D', $hash ) ) {
+			return false;
+		}
+		$table = $this->prefix . 'notify_subs';
+		try {
+			$row = $this->db->get_row( $this->db->prepare( "SELECT endpoint, client_key, auth_key FROM `{$table}` WHERE user_id=%d AND endpoint_hash=UNHEX(%s) AND secret IS NULL AND endpoint<>''", $user, $hash ), ARRAY_A );
+			if ( ! is_array( $row ) ) {
+				return false;
+			}
+			$sealed = $this->seal( $user, (string) $row['endpoint'], (string) $row['client_key'], (string) $row['auth_key'] );
+			return 1 === $this->write( $this->db->prepare( "UPDATE `{$table}` SET secret=%s, endpoint='', client_key='', auth_key='' WHERE user_id=%d AND endpoint_hash=UNHEX(%s) AND secret IS NULL", $sealed, $user, $hash ) );
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Sobre cifrado con el extremo y las dos claves, atado a la persona.
+	 *
+	 * @param int    $user Persona.
+	 * @param string $endpoint Dirección de push.
+	 * @param string $client_key Clave pública del navegador.
+	 * @param string $auth Secreto de autenticación.
+	 * @throws RuntimeException Si no hay cifrado.
+	 */
+	private function seal( int $user, string $endpoint, #[\SensitiveParameter] string $client_key, #[\SensitiveParameter] string $auth ): string {
+		if ( null === $this->crypto ) {
+			throw new RuntimeException( 'notify_encryption_unavailable' );
+		}
+		return $this->crypto->encrypt( (string) json_encode( array( 'e' => $endpoint, 'k' => $client_key, 'a' => $auth ), JSON_THROW_ON_ERROR ), 'notify:' . $user );
+	}
+
+	/**
+	 * Abre un sobre. Nulo si no se puede abrir o no tiene la forma esperada.
+	 *
+	 * @param int    $user Persona.
+	 * @param string $sealed Sobre guardado.
+	 * @return array{endpoint:string,client_key:string,auth:string}|null
+	 */
+	private function open( int $user, string $sealed ): ?array {
+		if ( null === $this->crypto ) {
+			return null;
+		}
+		try {
+			$data = json_decode( $this->crypto->decrypt( $sealed, 'notify:' . $user ), true, 8, JSON_THROW_ON_ERROR );
+		} catch ( Throwable ) {
+			return null;
+		}
+		return is_array( $data ) && is_string( $data['e'] ?? null ) && is_string( $data['k'] ?? null ) && is_string( $data['a'] ?? null )
+			? array( 'endpoint' => $data['e'], 'client_key' => $data['k'], 'auth' => $data['a'] )
+			: null;
+	}
+
+	/** Si la tabla ya tiene la columna del sobre cifrado (migración 023). */
+	private function has_secret_column(): bool {
+		if ( ! $this->sealed_column ) {
+			$table                = $this->prefix . 'notify_subs';
+			$this->sealed_column = null !== $this->db->get_var( $this->db->prepare( "SHOW COLUMNS FROM `{$table}` LIKE %s", 'secret' ) );
+		}
+		return $this->sealed_column;
 	}
 
 	/**

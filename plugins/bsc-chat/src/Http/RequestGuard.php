@@ -67,6 +67,21 @@ final class RequestGuard {
 	}
 
 	/**
+	 * Exige la capacidad de la ruta antes de mirar la petición o el objeto (SEC05, QA07-H02).
+	 *
+	 * Sin la capacidad la respuesta es siempre la misma: no depende de si el cuerpo es válido ni de si el objeto existe.
+	 *
+	 * @param int    $user Actor autenticado.
+	 * @param string $capability Capacidad de la operación.
+	 * @throws Errors Si la persona no tiene la capacidad.
+	 */
+	public function require_capability( int $user, string $capability ): void {
+		if ( ! $this->policy->holds( $user, $capability ) ) {
+			throw new Errors( 'forbidden' );
+		}
+	}
+
+	/**
 	 * Comprueba el ámbito obtenido del servidor.
 	 *
 	 * @param int      $user Actor autenticado.

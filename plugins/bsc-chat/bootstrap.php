@@ -38,3 +38,14 @@ require_once __DIR__ . '/src/Module.php';
 require_once __DIR__ . '/src/Infrastructure/Security/Secrets.php';
 
 Module::register();
+
+// OPS12: comando `wp bsc-chat`, aviso de migración y prueba de salud. Se registran aunque el módulo esté apagado
+// (instalar precede a encender) y solo bajo WP-CLI o en el administrador: la petición pública no los ve.
+// Un despliegue parcial (falta el archivo) no puede tumbar la tienda: se omite sin ruido.
+if ( ( defined( 'WP_CLI' ) && WP_CLI ) || ( function_exists( 'is_admin' ) && is_admin() ) ) {
+	try {
+		\BSC\Chat\Admin\InstallCommand::register();
+	} catch ( \Throwable $error ) {
+		unset( $error );
+	}
+}

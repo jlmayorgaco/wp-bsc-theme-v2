@@ -174,7 +174,7 @@ try {
 	db05_check( db05_has_index( $fresh, $fresh->prefix . $jobs, 'by_ref' ), 'La tabla nueva debe nacer con by_ref.' );
 	db05_check( 0 === $fresh->alters, 'Una base nueva no necesita ALTER.' );
 	$registry = db05_registry( $fresh );
-	db05_check( array( '022:jobs_ref_id_index' => '2026-01-02T03:04:05Z' ) === $registry['done'] && null === $registry['failed'], 'El registro debe anotar el paso con el reloj fijo.' );
+	db05_check( array( '022:jobs_ref_id_index' => '2026-01-02T03:04:05Z', '023:notify_subs_secret' => '2026-01-02T03:04:05Z' ) === $registry['done'] && null === $registry['failed'], 'El registro debe anotar el paso con el reloj fijo.' );
 
 	// 2. Tabla vieja poblada, sin el índice ni registro: el módulo sigue listo y la migración lo añade sin tocar filas ni claves.
 	$old = $site( 'b' );
@@ -187,9 +187,9 @@ try {
 	}
 	$before = $snapshot( $old );
 	db05_check( $b->ready(), 'Durante el despliegue la tabla vieja debe seguir lista (forma anterior).' );
-	db05_check( array( '022:jobs_ref_id_index' ) === $b->pending(), 'El paso debe figurar pendiente.' );
+	db05_check( array( '022:jobs_ref_id_index', '023:notify_subs_secret' ) === $b->pending(), 'El paso debe figurar pendiente.' );
 	db05_check( array() !== db05_registry( $fresh )['done'] && array() === db05_registry( $old ), 'El registro es por sitio.' );
-	db05_check( array( '022:jobs_ref_id_index' ) === ( new Schema( $old ) )->pending(), 'Otro sitio no debe ver como hecho lo del primero.' );
+	db05_check( array( '022:jobs_ref_id_index', '023:notify_subs_secret' ) === ( new Schema( $old ) )->pending(), 'Otro sitio no debe ver como hecho lo del primero.' );
 	$b->migrate();
 	db05_check( db05_has_index( $old, $old->prefix . $jobs, 'by_ref' ) && 1 === $old->alters, 'Debe añadirse by_ref con un solo ALTER.' );
 	db05_check( $b->ready() && array() === $b->pending() && $before === $snapshot( $old ), 'Filas y claves de deduplicación deben conservarse.' );

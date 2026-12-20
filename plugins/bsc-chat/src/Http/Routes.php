@@ -450,6 +450,13 @@ final class Routes {
 			$this->allow_public( $operation, $request );
 		} else {
 			$actor = $this->guard->actor( (string) $request->get_header( 'X-WP-Nonce' ) );
+			// SEC05: sin la capacidad de la ruta no se valida el cuerpo ni se busca el objeto: misma respuesta exista o no.
+			try {
+				$this->guard->require_capability( $actor, $capability );
+			} catch ( Errors $error ) {
+				// SEC01: la bolsa responde 404 uniforme también a quien no tiene ningún permiso.
+				throw in_array( $operation, self::CART_OPERATIONS, true ) ? new Errors( 'not_found' ) : $error;
+			}
 		}
 		$params = $request->get_url_params();
 		foreach ( array( 'thread_id', 'job_id' ) as $field ) {

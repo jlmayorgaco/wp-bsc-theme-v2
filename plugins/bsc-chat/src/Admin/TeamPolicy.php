@@ -85,6 +85,16 @@ final class TeamPolicy {
 	}
 
 	/**
+	 * Si la persona tiene la capacidad, sin mirar ningún objeto (SEC05: el permiso se decide antes de buscar el objeto).
+	 *
+	 * @param int    $user Usuario.
+	 * @param string $capability Permiso exigido.
+	 */
+	public function holds( int $user, string $capability ): bool {
+		return $user > 0 && Capabilities::known( $capability ) && $this->access->capable( $user, $capability );
+	}
+
+	/**
 	 * Evalúa el ámbito y responsable del objeto leído desde el servidor.
 	 *
 	 * @param int      $user Usuario activo.

@@ -145,6 +145,7 @@ use BSC\Chat\Infrastructure\Notify\Mail;
 use BSC\Chat\Infrastructure\Notify\WebPush;
 use BSC\Chat\Infrastructure\Queue\Watchdog;
 use BSC\Chat\Infrastructure\Queue\Worker;
+use BSC\Chat\Infrastructure\Configuration;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\BscCatalog;
@@ -237,6 +238,9 @@ use RuntimeException;
 use SensitiveParameter;
 use Throwable;
 use wpdb;
+
+// `flag()` la necesita antes de que exista el autoload (arneses que cargan Module.php a mano).
+require_once __DIR__ . '/Infrastructure/Configuration.php';
 
 /**
  * Registers the module once per WordPress request and composes its services.
@@ -559,15 +563,204 @@ final class Module {
 			throw new RuntimeException( 'install_forbidden' );
 		}
 		( new Schema( self::db() ) )->migrate();
+		try {
+			// SEC05: cifra las suscripciones push que quedaron en claro. Sin clave de cifrado no hace nada.
+			self::notify_store()->protect_legacy();
+		} catch ( Throwable ) {
+			// El mantenimiento periódico lo reintenta.
+		}
 		// Las seis tablas de analítica (003) tienen su propio instalador, idempotente y verificable (OPS05).
 		( new MySqlAnalyticsStore( self::db() ) )->migrate();
 		if ( function_exists( 'delete_transient' ) ) {
 			delete_transient( 'bsc_chat_schema_ok' );
+			delete_transient( 'bsc_chat_schema_notice' );
 		}
 		if ( array() !== $grants ) {
 			( require dirname( __DIR__ ) . '/migrations/002_capabilities.php' )( $grants );
 		}
 		self::$services = array();
+	}
+
+	/**
+	 * Estado del esquema sin modificarlo (OPS12): lo usan el aviso del administrador, WP-CLI y la salud.
+	 *
+	 * @param bool $fresh Ignora el resultado recordado y vuelve a comprobar.
+	 * @return array{ready:bool,pending:list<string>,error:?string,version:int} `error` es un código fijo, nunca un mensaje de la base.
+	 */
+	public static function schema_status( bool $fresh = false ): array {
+		$status = array(
+			'ready'   => false,
+			'pending' => array(),
+			'error'   => null,
+			'version' => Schema::VERSION,
+		);
+		try {
+			$cached = ! $fresh && function_exists( 'get_transient' ) ? get_transient( 'bsc_chat_schema_notice' ) : false;
+			if ( is_array( $cached ) && isset( $cached['ready'], $cached['pending'] ) ) {
+				$status['ready']   = true === $cached['ready'];
+				$status['pending'] = array_values( array_filter( (array) $cached['pending'], 'is_string' ) );
+				return $status;
+			}
+			$schema            = new Schema( self::db() );
+			$status['ready']   = $schema->ready();
+			$status['pending'] = $status['ready'] ? $schema->pending() : array();
+			if ( function_exists( 'set_transient' ) ) {
+				set_transient(
+					'bsc_chat_schema_notice',
+					array(
+						'ready'   => $status['ready'],
+						'pending' => $status['pending'],
+					),
+					300
+				);
+			}
+		} catch ( Throwable $error ) {
+			$status['error'] = 'schema_check_failed';
+		}
+		return $status;
+	}
+
+	/**
+	 * Diagnóstico de instalación y operación, sin valores de claves, tokens ni datos de clientas (OPS12).
+	 *
+	 * Nunca lanza: cada bloque contiene su propio fallo. Con el chat apagado o roto la tienda sigue sirviendo.
+	 *
+	 * @return array{mode:string,config:array{problems:list<string>,flags:list<array{name:string,state:string,source:string}>},schema:array{ready:bool,pending:list<string>,error:?string,version:int},key:array{state:string,roundtrip:bool},queue:array{scheduler:bool,watchdog:string,overdue_jobs:int,oldest_overdue_s:int,late:bool,wp_cron_disabled:bool},capabilities:array{state:string,unassigned:list<string>}}
+	 */
+	public static function health(): array {
+		$queue = array(
+			'scheduler'        => function_exists( 'as_enqueue_async_action' ),
+			'watchdog'         => 'unknown',
+			'overdue_jobs'     => 0,
+			'oldest_overdue_s' => 0,
+			'late'             => false,
+			'wp_cron_disabled' => defined( 'DISABLE_WP_CRON' ) && (bool) constant( 'DISABLE_WP_CRON' ),
+		);
+		try {
+			$next = function_exists( 'as_next_scheduled_action' ) ? as_next_scheduled_action( 'bsc_chat_watchdog', null, self::GROUP ) : null;
+			if ( true === $next ) {
+				$queue['watchdog'] = 'running';
+			} elseif ( is_int( $next ) || ( is_string( $next ) && ctype_digit( $next ) ) ) {
+				$queue['watchdog'] = (int) $next < time() - 300 ? 'overdue' : 'scheduled';
+			} elseif ( false === $next ) {
+				$queue['watchdog'] = 'missing';
+			}
+			$db       = self::db();
+			$previous = $db->suppress_errors( true );
+			try {
+				$row = $db->get_row(
+					"SELECT COUNT(*) AS n, COALESCE(TIMESTAMPDIFF(SECOND, MIN(due_at), UTC_TIMESTAMP(6)),0) AS age FROM `{$db->prefix}bsc_chat_jobs` WHERE state='pending' AND due_at<=UTC_TIMESTAMP(6) - INTERVAL 300 SECOND AND kind IN ('"
+					. implode( "','", self::JOB_KINDS ) . "')",
+					ARRAY_A
+				);
+			} finally {
+				$db->suppress_errors( $previous );
+			}
+			if ( is_array( $row ) && '' === (string) $db->last_error ) {
+				$queue['overdue_jobs']     = (int) ( $row['n'] ?? 0 );
+				$queue['oldest_overdue_s'] = max( 0, (int) ( $row['age'] ?? 0 ) );
+			}
+		} catch ( Throwable $error ) {
+			$queue['watchdog'] = 'unknown';
+		}
+		$queue['late'] = $queue['overdue_jobs'] > 0 || 'overdue' === $queue['watchdog'];
+		return array(
+			'mode'   => self::$mode,
+			'config' => array(
+				'problems' => Configuration::problems(),
+				'flags'    => Configuration::report(),
+			),
+			'schema' => self::schema_status(),
+			'key'    => self::key_health(),
+			'queue'  => $queue,
+			// SEC05: capacidades del chat que ningún rol tiene asignadas (el mapa recomendado está en docs/chat-bsc/operacion/capacidades.md).
+			'capabilities' => self::capability_health(),
+		);
+	}
+
+	/**
+	 * Qué capacidades del chat no tiene ningún rol de WordPress. Las capacidades se conceden fuera del código (`install` con
+	 * concesiones explícitas o el administrador de roles): sin esta comprobación una ruta puede quedar sin nadie que la use.
+	 * Solo lectura; no concede nada. `unknown` si WordPress no expone los roles.
+	 *
+	 * @return array{state:string,unassigned:list<string>}
+	 */
+	public static function capability_health(): array {
+		try {
+			$roles = function_exists( 'wp_roles' ) ? wp_roles() : null;
+			if ( ! is_object( $roles ) || ! isset( $roles->role_objects ) || ! is_array( $roles->role_objects ) ) {
+				return array(
+					'state'      => 'unknown',
+					'unassigned' => array(),
+				);
+			}
+			$missing = array();
+			foreach ( \BSC\Chat\Admin\Capabilities::ALL as $capability ) {
+				$held = false;
+				foreach ( $roles->role_objects as $role ) {
+					if ( is_object( $role ) && method_exists( $role, 'has_cap' ) && $role->has_cap( $capability ) ) {
+						$held = true;
+						break;
+					}
+				}
+				if ( ! $held ) {
+					$missing[] = $capability;
+				}
+			}
+			return array(
+				'state'      => array() === $missing ? 'ok' : 'missing',
+				'unassigned' => $missing,
+			);
+		} catch ( Throwable ) {
+			return array(
+				'state'      => 'unknown',
+				'unassigned' => array(),
+			);
+		}
+	}
+
+	/**
+	 * Estado de la clave de cifrado: `ok`, `missing`, `invalid`, `mismatch` o `lost` (falta con datos o testigo previos). Nunca se genera una.
+	 *
+	 * @return array{state:string,roundtrip:bool}
+	 */
+	private static function key_health(): array {
+		try {
+			$status = Secrets::status( 'encryption' );
+			if ( ! $status['configured'] ) {
+				// Sin esquema aún no hay datos que proteger: `key_install()` leería un error de tabla ausente como «hay datos».
+				$install = get_option( self::KEY_WITNESS, '' );
+				$lost    = ( is_string( $install ) && '' !== $install ) || ( self::schema_status()['ready'] && self::key_install()['data'] );
+				return array(
+					'state'     => $lost ? 'lost' : 'missing',
+					'roundtrip' => false,
+				);
+			}
+			if ( ! $status['usable'] ) {
+				return array(
+					'state'     => 'invalid',
+					'roundtrip' => false,
+				);
+			}
+			if ( false === self::key_install()['match'] ) {
+				return array(
+					'state'     => 'mismatch',
+					'roundtrip' => false,
+				);
+			}
+			$crypto = self::encryption();
+			$probe  = 'bsc-chat/ops12-selftest';
+			$round  = null !== $crypto && $probe === $crypto->decrypt( $crypto->encrypt( $probe, 'ops12' ), 'ops12' );
+			return array(
+				'state'     => $round ? 'ok' : 'invalid',
+				'roundtrip' => $round,
+			);
+		} catch ( Throwable $error ) {
+			return array(
+				'state'     => 'invalid',
+				'roundtrip' => false,
+			);
+		}
 	}
 
 	/**
@@ -1406,7 +1599,7 @@ final class Module {
 	 * Sin la bandera, la simulación conserva el nivel por defecto de ADM02 (sugerencia): así las pruebas de IA25 y ADM02 no cambian.
 	 */
 	private static function simulated_drafted(): bool {
-		return 'drafted' === strtolower( (string) getenv( 'BSC_CHAT_SIMULATE_AUTONOMY' ) );
+		return 'drafted' === strtolower( (string) Configuration::value( 'BSC_CHAT_SIMULATE_AUTONOMY' ) );
 	}
 
 	/**
@@ -1733,7 +1926,7 @@ final class Module {
 			'whatsapp'  => 'BSC_CHAT_WHATSAPP_ACCOUNT',
 			'instagram' => 'BSC_CHAT_INSTAGRAM_ACCOUNT',
 		) as $channel => $name ) {
-			$value = getenv( $name );
+			$value = Configuration::value( $name );
 			if ( is_string( $value ) && 1 === preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $value ) ) {
 				$result[ $channel ] = $value;
 			}
@@ -2037,8 +2230,7 @@ final class Module {
 				return new ChannelChecklist(
 					static function ( string $id ) use ( $env ): ?string {
 						if ( isset( $env[ $id ] ) ) {
-							$value = getenv( $env[ $id ] );
-							return is_string( $value ) ? $value : null;
+							return Configuration::value( $env[ $id ] );
 						}
 						return Secrets::get( $id );
 					},
@@ -2566,9 +2758,28 @@ final class Module {
 		return $store instanceof InboxToolsStore ? $store : throw new RuntimeException( 'tools_unavailable' );
 	}
 
+	/**
+	 * Borra los dispositivos de aviso de las cuentas de WordPress que ya no existen (mantenimiento periódico).
+	 *
+	 * @return int Dispositivos borrados.
+	 */
+	public static function forget_removed_accounts(): int {
+		if ( ! function_exists( 'get_userdata' ) ) {
+			return 0;
+		}
+		$store   = self::notify_store();
+		$removed = 0;
+		foreach ( $store->subscribers() as $user ) {
+			if ( false === get_userdata( $user ) ) {
+				$removed += $store->delete_user( $user );
+			}
+		}
+		return $removed;
+	}
+
 	/** Preferencias, suscripciones y reclamos de los avisos. */
 	private static function notify_store(): NotifyStore {
-		$store = self::once( 'notify_store', static fn(): NotifyStore => new NotifyStore( self::db() ) );
+		$store = self::once( 'notify_store', static fn(): NotifyStore => new NotifyStore( self::db(), self::encryption() ) );
 		return $store instanceof NotifyStore ? $store : throw new RuntimeException( 'notify_store_unavailable' );
 	}
 
@@ -2806,7 +3017,7 @@ final class Module {
 
 	/** Manejador REST de las preferencias y suscripciones de avisos. */
 	private static function notify_controller(): NotifyController {
-		$key    = getenv( 'BSC_CHAT_VAPID_PUBLIC_KEY' );
+		$key    = Configuration::value( 'BSC_CHAT_VAPID_PUBLIC_KEY' );
 		$public = is_string( $key ) && 1 === preg_match( '/^[A-Za-z0-9_-]{20,200}$/D', $key ) ? $key : null;
 		$base   = function_exists( 'get_stylesheet_directory_uri' ) ? get_stylesheet_directory_uri() : '';
 		$inbox  = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=bsc-chat-inbox' ) : '';
@@ -2941,7 +3152,7 @@ final class Module {
 			}
 			$total += $data['charge'];
 		}
-		$cap = getenv( 'BSC_CHAT_AI_DAILY_CAP_MICRO' );
+		$cap = Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' );
 		return array(
 			'spent_micro' => $total,
 			'cap_micro'   => is_string( $cap ) && 1 === preg_match( '/^[0-9]{1,15}$/D', $cap ) ? (int) $cap : 0,
@@ -3054,6 +3265,10 @@ final class Module {
 			},
 			'purge_unavailable'  => static function (): void {
 				self::notify_store()->purge( self::now() );
+				// SEC05: las suscripciones push anteriores al sobre cifrado se protegen poco a poco.
+				self::notify_store()->protect_legacy();
+				// SEC05: los dispositivos de una cuenta que ya no existe se borran.
+				self::forget_removed_accounts();
 			},
 			'sales_unavailable'  => static function (): void {
 				// Carritos con un intento de pedido vencido y sin pedido vuelven a cotizado (SALE04). Solo con el interruptor encendido.
@@ -5002,17 +5217,11 @@ final class Module {
 	 * @param bool     $fallback Value if the setting is absent.
 	 */
 	private static function flag( string $name, array &$missing, bool $fallback = false ): bool {
-		$value = getenv( $name );
-		if ( false === $value || '' === $value ) {
-			return $fallback;
+		// OPS12: entorno primero, constante de wp-config después; un valor inválido o en conflicto deja la bandera apagada.
+		$flag = Configuration::flag( $name, $fallback );
+		if ( in_array( $flag['state'], array( 'invalid', 'conflict' ), true ) ) {
+			$missing[] = $name;
 		}
-		if ( '0' === $value || 'false' === $value ) {
-			return false;
-		}
-		if ( '1' === $value || 'true' === $value ) {
-			return true;
-		}
-		$missing[] = $name;
-		return false;
+		return $flag['value'];
 	}
 }

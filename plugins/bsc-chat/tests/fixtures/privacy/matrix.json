@@ -9,7 +9,7 @@
         "requires": "Permisos adicionales exigidos además de la capacidad de la ruta.",
         "effective_capability": "Capacidad que de verdad se evalúa cuando difiere del contrato (hallazgo en finding).",
         "registered": "Si el arranque de simulación de la suite registra la ruta. false: la ruta no debe existir (404).",
-        "known_findings": "Defectos u observaciones reales. Mientras estén abiertos la suite exige que se sigan reproduciendo; al corregirse hay que retirarlos."
+        "known_findings": "Defectos u observaciones reales. Mientras estén abiertos la suite exige que se sigan reproduciendo; al corregirse hay que retirarlos. QA07-H01 y QA07-H02 se corrigieron en SEC05 y ya no figuran: la suite exige que no vuelvan."
     },
     "roles": {
         "cliente": [],
@@ -1879,22 +1879,6 @@
         }
     ],
     "known_findings": {
-        "QA07-H01": {
-            "status": "abierto",
-            "severity": "baja",
-            "title": "Las suscripciones push se guardan sin cifrar",
-            "where": "src/Infrastructure/Db/NotifyStore.php::subscribe() (columnas endpoint, client_key, auth_key de notify_subs); Module::ENCRYPTED_COLUMNS no las lista",
-            "repro": "POST /notify/subscriptions con endpoint https://fcm.googleapis.com/..., p256dh y auth válidos; SELECT endpoint,client_key,auth_key FROM {prefix}bsc_chat_notify_subs devuelve los tres valores en claro.",
-            "impact": "Quien lea la base (copia, inyección, exportación del sitio) obtiene el extremo de cada dispositivo y su secreto de autenticación. Sin la clave VAPID del servidor no puede enviar, por eso la severidad es baja."
-        },
-        "QA07-H02": {
-            "status": "abierto",
-            "severity": "informativa",
-            "title": "La existencia del objeto y la validez del cuerpo se comprueban antes que el permiso",
-            "where": "src/Http/Routes.php::prepare() (valida cuerpo y consulta, y llama al resolutor de ámbito, antes de RequestGuard::authorize)",
-            "repro": "Con la sesión y el nonce de una clienta sin permisos del chat: GET /threads/{uuid de un hilo que existe} devuelve 403 y GET /threads/{uuid inventado} devuelve 404. POST /knowledge con un cuerpo inválido devuelve 400 y con uno válido, 403.",
-            "impact": "Quien no tiene ningún permiso puede confirmar que un identificador de hilo existe y qué forma tiene el cuerpo de una ruta. Exige adivinar un UUID v4: no se aprovecha en la práctica. Los hilos de otro equipo sí devuelven el mismo 404 que uno inexistente (comprobado)."
-        },
         "QA07-H03": {
             "status": "abierto",
             "severity": "informativa",

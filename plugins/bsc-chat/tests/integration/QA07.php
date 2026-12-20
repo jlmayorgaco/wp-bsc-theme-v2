@@ -709,6 +709,7 @@ try {
 						// SEC01: la bolsa no distingue «sin permiso» de «no existe».
 						qa07_error( $result, 'not_found', 404, $label );
 					} else {
+						// Sin la capacidad de la ruta, 403 antes de buscar el hilo (SEC05); con ella pero sin ser la responsable, también 403.
 						qa07_error( $result, 'forbidden', 403, $label );
 					}
 				} catch ( RuntimeException $error ) {
@@ -736,7 +737,7 @@ try {
 		},
 
 		// ------------------------------------------------------ Un hilo del equipo B no existe para nadie del equipo A, ni siquiera con su identificador
-		'equipos'           => static function () use ( $by_scope ): void {
+		'equipos'           => static function () use ( $by_scope, $matrix ): void {
 			$team_b  = qa07_thread( 'equipo-b', 'Mensaje del equipo B', QA07_USER['asesora_equipo_b'], 2 );
 			$ghost   = qa07_uuid();
 			$bad     = array();
@@ -745,7 +746,9 @@ try {
 					$real = qa07_call( $row, QA07_USER[ $role ], 'valid', qa07_body( $row, array( '__version' => 1 ) ), array(), array( 'thread_id' => $team_b ) );
 					$none = qa07_call( $row, QA07_USER[ $role ], 'valid', qa07_body( $row, array( '__version' => 1 ) ), array(), array( 'thread_id' => $ghost ) );
 					try {
-						qa07_error( $real, 'not_found', 404, $row['operation'] . ' ' . $role . ' equipo B' );
+						// SEC05: sin la capacidad de la ruta el 403 llega antes de buscar el hilo (y es el mismo con un hilo inventado, se comprueba abajo); la bolsa responde 404 a todos.
+						$lacks = ! in_array( $row['capability'], qa07_users()[ QA07_USER[ $role ] ] ?? array(), true ) && ! str_contains( $row['path'], '/cart' );
+						$lacks ? qa07_error( $real, 'forbidden', 403, $row['operation'] . ' ' . $role . ' equipo B' ) : qa07_error( $real, 'not_found', 404, $row['operation'] . ' ' . $role . ' equipo B' );
 						// Misma respuesta que un identificador inventado: no se puede saber si el hilo existe en otro equipo.
 						qa07_check( $none instanceof WP_Error && $real->code === $none->code && $real->message === $none->message && array_diff_key( $real->data, array( 'request_id' => 1 ) ) === array_diff_key( $none->data, array( 'request_id' => 1 ) ), $row['operation'] . ' ' . $role . ': el hilo del equipo B se distingue de uno inexistente: ' . qa07_label( $real ) . ' frente a ' . qa07_label( $none ) . ' ' . json_encode( array( $real->data, $none->data ) ) );
 					} catch ( RuntimeException $error ) {
