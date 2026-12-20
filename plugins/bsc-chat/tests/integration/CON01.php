@@ -93,6 +93,7 @@ function c1_examples(): array {
 		'slot'          => 'ese horario',
 		'seats'         => 'esas personas',
 		'venue'         => 'esa sede',
+		'benefit'       => 'esa frase del programa',
 		'redeem_points' => 'esos',
 		'redeem_value'  => 'ese valor',
 		'rest'          => 'el resto',

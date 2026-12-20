@@ -523,6 +523,18 @@ Ya te dejé el carrito armado con lo mismo que llevaste la vez pasada. Hoy suma 
 		'text' => 'Si quieres ayuda con una devolución de tu pedido, el equipo puede revisar tu caso por aquí.
 ',
 	),
+	'messages/es_CO/review-ask.md' => array(
+		'sha256' => '9869c47afb288406324b764636e2bf76e08f1822bf7010c9f9cb557f098773b1',
+		'text' => '# Reseña y código de referida tras la entrega
+
+Cada sección `@@` es un texto aparte que eligen `AskReview` (`ask`) y `OfferReferral` (`referral`). Marcadores, todos se pasan siempre y los que una sección no usa van vacíos: `order` (número del pedido con almohadilla, por ejemplo `#1234`), `product` (nombre del producto del pedido al que quedará ligada la reseña), `code` (código de referida de la clienta, solo en `referral`) y `benefit` (frase del programa de referidas ya aprobada por la tienda, solo en `referral`; puede ir vacía). La reseña es voluntaria y no cambia nada en el pedido. El código se ofrece igual si la clienta escribe una reseña, una opinión privada o ninguna de las dos al abrir el enlace, y nunca se condiciona a lo que diga. No se piden contactos de otras personas ni se promete nada a cambio. Estas líneas no se envían.
+
+@@ ask
+Hola, ya pasaron unos días desde que recibiste tu pedido {{order}}. Si quieres, puedes contarnos cómo te fue con {{product}}. Es voluntario y no afecta tu pedido. Elige una opción.
+@@ referral
+Si quieres, puedes compartir tu código {{code}} con quien tú elijas. {{benefit}} Es solo una opción.
+',
+	),
 	'messages/es_CO/routine-proposal.md' => array(
 		'sha256' => '7ee547a64f1e48c476b1a26bdef204eba54cc0d16b4f7fa76bd67aec2113ecfa',
 		'text' => 'Con lo que me contaste armé estas opciones de rutina con productos disponibles hoy:

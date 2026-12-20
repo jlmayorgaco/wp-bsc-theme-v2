@@ -27,6 +27,7 @@ const sources = Object.freeze({
   'messages/es_CO/workshop-booking.md': ['workshop', 'slot', 'seats', 'order', 'expires'],
   'messages/es_CO/workshop.md': ['workshop', 'slot', 'seats', 'venue', 'url'],
   'messages/es_CO/replenish.md': ['items', 'total', 'date'],
+  'messages/es_CO/review-ask.md': ['order', 'product', 'code', 'benefit'],
   'messages/es_CO/scope.md': [],
   'messages/es_CO/handoff.md': [],
   'messages/es_CO/quote.md': ['product', 'price', 'quantity', 'total'],
