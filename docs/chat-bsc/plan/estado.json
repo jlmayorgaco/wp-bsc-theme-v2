@@ -1654,5 +1654,13 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/UX06.md",
     "reviewer": "revisor-ux06",
     "integrated": "58c7c60"
+  },
+  "SIM02": {
+    "status": "done",
+    "owner": "sonnet-sim02",
+    "updated": "2026-12-20T21:19:17.507Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM02.md",
+    "reviewer": "revisor-sim02",
+    "integrated": "62b5db9"
   }
 }
