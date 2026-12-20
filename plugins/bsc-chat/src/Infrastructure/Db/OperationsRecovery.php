@@ -233,7 +233,7 @@ final class OperationsRecovery {
 						$this->write( $this->db->prepare( "UPDATE `{$p}messages` SET delivery='uncertain' WHERE id=%s AND thread_id=%s AND delivery='in_flight'", $row['ref_id'], $row['thread_id'] ) );
 						$this->audit->append( new Change( $team, 'delivery', (int) $row['version'], $this->clock->now(), $row['thread_id'], $row['ref_id'], null, 'transport_abandoned' ) );
 					}
-					$this->write( $this->db->prepare( "UPDATE `{$p}jobs` SET state=%s,lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+1 WHERE id=%s", $state, $row['id'] ) );
+					$this->write( $this->db->prepare( "UPDATE `{$p}jobs` SET state=%s,lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+IF(kind='assistant.turn',0,1) WHERE id=%s", $state, $row['id'] ) );
 				}
 				$review = $this->rows(
 					$this->db->prepare(

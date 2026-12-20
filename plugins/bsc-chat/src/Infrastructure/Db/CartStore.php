@@ -26,6 +26,9 @@ use wpdb;
 
 /** Store quotes, invalidate dependent links and jobs atomically. */
 final class CartStore implements CartPort {
+	/** Intentos de una cotización ante un abrazo mortal o una espera de fila agotada. */
+	private const ATTEMPTS = 3;
+
 	/**
 	 * Initialize the service.
 	 *
@@ -96,7 +99,7 @@ final class CartStore implements CartPort {
 	 * @param int  $cart_version Expected previous quote version.
 	 */
 	public function replace( Cart $cart, int $thread_version, int $cart_version ): void {
-		$this->work->run_or_join(
+		$this->transact(
 			function () use ( $cart, $thread_version, $cart_version ): void {
 				$team = $this->lock_thread( $cart->thread_id, $thread_version );
 				$old  = $this->active_row( $cart->thread_id );
@@ -123,7 +126,7 @@ final class CartStore implements CartPort {
 						true
 					);
 				} else {
-					$this->invalidate( $cart->id );
+					$this->invalidate( $cart->id, $cart->thread_id );
 					$this->write(
 						$this->db->prepare(
 							"UPDATE `{$table}` SET version=%d,subtotal_cents=%d,quote_digest=UNHEX(%s),session_key=NULL,expires_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE),updated_at=UTC_TIMESTAMP(6) WHERE id=%s AND version=%d AND CONNECTION_ID()={$conn}",
@@ -167,7 +170,7 @@ final class CartStore implements CartPort {
 	 * @param int    $cart_version Expected quote version.
 	 */
 	public function cancel( string $thread_id, int $thread_version, int $cart_version ): Cart {
-		return $this->work->run_or_join(
+		return $this->transact(
 			function () use ( $thread_id, $thread_version, $cart_version ): Cart {
 				$team = $this->lock_thread( $thread_id, $thread_version );
 				$row  = $this->active_row( $thread_id );
@@ -175,7 +178,7 @@ final class CartStore implements CartPort {
 					throw new OperationRejected( 'conflict' );
 				}
 				$old = $this->hydrate( $row );
-				$this->invalidate( $old->id );
+				$this->invalidate( $old->id, $thread_id );
 				$table = $this->db->prefix . 'bsc_chat_carts';
 				$conn  = $this->work->connection_id();
 				$this->write(
@@ -236,7 +239,7 @@ final class CartStore implements CartPort {
 		);
 		$this->check_read();
 		if ( null !== $row && 'quoted' === $row['state'] && '1' !== (string) $row['valid'] ) {
-			$this->invalidate( (string) $row['id'] );
+			$this->invalidate( (string) $row['id'], $thread_id );
 			$this->write(
 				$this->db->prepare(
 					"UPDATE `{$table}` SET state='expired',active_thread_id=NULL,session_key=NULL,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=%s AND CONNECTION_ID()={$conn}",
@@ -254,9 +257,13 @@ final class CartStore implements CartPort {
 
 	/** Invalidate purchase links and queued or leased jobs for the quote.
 	 *
+	 * `jobs.ref_id` no tiene índice: buscar por él recorría y bloqueaba los trabajos pendientes de todos los hilos. Se busca por el
+	 * hilo (índice `cancel_thread`; los trabajos de un carrito llevan el hilo del carrito) y se escribe por clave primaria.
+	 *
 	 * @param string $id Cart identifier.
+	 * @param string $thread_id Conversation that owns the cart.
 	 */
-	private function invalidate( string $id ): void {
+	private function invalidate( string $id, string $thread_id ): void {
 		$links = $this->db->prefix . 'bsc_chat_links';
 		$jobs  = $this->db->prefix . 'bsc_chat_jobs';
 		$conn  = $this->work->connection_id();
@@ -266,10 +273,25 @@ final class CartStore implements CartPort {
 				$id
 			)
 		);
+		// Lectura sin bloqueo por el índice del hilo y escritura por clave primaria: así solo se bloquean los trabajos del carrito.
+		// Un UPDATE por rango sobre `cancel_thread` toma bloqueos de hueco que frenan los INSERT de trabajos de otros hilos mientras
+		// esta transacción espera el bloqueo de cambios del equipo (inversión de orden que terminaba en esperas de 3 s).
+		$ids = $this->db->get_col(
+			$this->db->prepare(
+				"SELECT id FROM `{$jobs}` WHERE thread_id=%s AND ref_id=%s AND state IN ('pending','queued','leased')",
+				$thread_id,
+				$id
+			)
+		);
+		$this->check_read();
+		if ( array() === $ids ) {
+			return;
+		}
+		$marks = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
 		$this->write(
 			$this->db->prepare(
-				"UPDATE `{$jobs}` SET state='cancelled',version=version+1,lease_id=NULL,lease_until=NULL,last_reason='cart_changed' WHERE ref_id=%s AND state IN ('pending','queued','leased') AND CONNECTION_ID()={$conn}",
-				$id
+				"UPDATE `{$jobs}` SET state='cancelled',version=version+1,lease_id=NULL,lease_until=NULL,last_reason='cart_changed' WHERE id IN ({$marks}) AND state IN ('pending','queued','leased') AND CONNECTION_ID()={$conn}", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Un %s por cada identificador leído.
+				...array_map( 'strval', $ids )
 			)
 		);
 	}
@@ -316,8 +338,52 @@ final class CartStore implements CartPort {
 	private function write( string $sql, bool $required = false ): void {
 		$result = $this->db->query( $sql );
 		if ( false === $result || ( $required && 1 !== $result ) ) {
-			throw new RuntimeException( 'cart_write_failed' );
+			throw new RuntimeException( 'cart_write_failed', false === $result ? $this->contention() : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Código numérico, no se imprime.
 		}
+	}
+
+	/**
+	 * Run a quote change, repeating it when MySQL aborts it for contention.
+	 *
+	 * Un abrazo mortal (1213) revierte toda la transacción, así que solo se repite la operación completa y solo si esta
+	 * llamada abrió la transacción. Dentro de la transacción de otro comando no se reintenta: el fallo sube intacto.
+	 * Un tiempo de espera de fila (1205) se trata igual. Tres intentos como máximo, con una pausa corta y distinta.
+	 *
+	 * @template T
+	 * @param callable(): T $operation Quote change.
+	 * @return T
+	 * @throws RuntimeException When the change fails or contention persists.
+	 */
+	private function transact( callable $operation ): mixed {
+		$owns = false;
+		try {
+			$this->work->connection_id();
+		} catch ( RuntimeException ) {
+			$owns = true;
+		}
+		for ( $attempt = 1; ; ++$attempt ) {
+			try {
+				return $this->work->run_or_join( $operation );
+			} catch ( RuntimeException $error ) {
+				if ( ! $owns || $attempt >= self::ATTEMPTS || ! in_array( $error->getCode(), array( 1213, 1205 ), true ) ) {
+					throw $error;
+				}
+				usleep( random_int( 10000, 40000 ) * $attempt );
+			}
+		}
+	}
+
+	/**
+	 * Classify the last statement error.
+	 *
+	 * @return int 1213 for a deadlock, 1205 for a row lock timeout, 0 otherwise.
+	 */
+	private function contention(): int {
+		$error = (string) $this->db->last_error;
+		if ( false !== stripos( $error, 'Deadlock found' ) ) {
+			return 1213;
+		}
+		return false !== stripos( $error, 'Lock wait timeout exceeded' ) ? 1205 : 0;
 	}
 
 	/**
@@ -327,7 +393,7 @@ final class CartStore implements CartPort {
 	 */
 	private function check_read(): void {
 		if ( '' !== $this->db->last_error ) {
-			throw new RuntimeException( 'cart_read_failed' );
+			throw new RuntimeException( 'cart_read_failed', $this->contention() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Código numérico, no se imprime.
 		}
 	}
 }

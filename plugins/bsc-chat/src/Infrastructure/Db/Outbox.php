@@ -17,7 +17,12 @@ use InvalidArgumentException;
 use RuntimeException;
 use wpdb;
 
-/** Las escrituras condicionales arbitran entre trabajadores. */
+/**
+ * Las escrituras condicionales arbitran entre trabajadores.
+ *
+ * `jobs.version` cuenta cambios de reserva, salvo en `assistant.turn`: ahí guarda la versión del hilo con la que se encoló
+ * el turno (`EventStore::turn`) y la cola no la toca. Las reservas se arbitran con `state`, `lease_id` y `lease_until`.
+ */
 final class Outbox implements JobQueue {
 	/**
 	 * Tabla de trabajos del sitio.
@@ -54,7 +59,7 @@ final class Outbox implements JobQueue {
 		$token = $this->token();
 		$now   = $this->clock->now();
 		$sql   = $this->db->prepare(
-			"UPDATE `{$this->table}` SET state='leased',lease_id=%s,lease_until=%s,attempts=attempts+1,version=version+1 WHERE id=%s AND state='pending' AND due_at<=%s",
+			"UPDATE `{$this->table}` SET state='leased',lease_id=%s,lease_until=%s,attempts=attempts+1,version=version+IF(kind='assistant.turn',0,1) WHERE id=%s AND state='pending' AND due_at<=%s",
 			$token,
 			$this->date( $now->modify( '+60 seconds' ) ),
 			$job_id,
@@ -75,7 +80,7 @@ final class Outbox implements JobQueue {
 		$this->validate_id( $job_id );
 		return 1 === $this->write(
 			$this->db->prepare(
-				"UPDATE `{$this->table}` SET state='in_flight',version=version+1 WHERE id=%s AND lease_id=%s AND state='leased' AND lease_until>%s",
+				"UPDATE `{$this->table}` SET state='in_flight',version=version+IF(kind='assistant.turn',0,1) WHERE id=%s AND lease_id=%s AND state='leased' AND lease_until>%s",
 				$job_id,
 				$token,
 				$this->date( $this->clock->now() )
@@ -121,7 +126,7 @@ final class Outbox implements JobQueue {
 		}
 		return 1 === $this->write(
 			$this->db->prepare(
-				"UPDATE `{$this->table}` SET state=%s,due_at=%s,lease_id=NULL,lease_until=NULL,last_reason=%s,version=version+1 WHERE id=%s AND lease_id=%s AND state IN ('leased','in_flight') AND lease_until>%s",
+				"UPDATE `{$this->table}` SET state=%s,due_at=%s,lease_id=NULL,lease_until=NULL,last_reason=%s,version=version+IF(kind='assistant.turn',0,1) WHERE id=%s AND lease_id=%s AND state IN ('leased','in_flight') AND lease_until>%s",
 				$state,
 				$this->date( $now->modify( '+' . $delay . ' seconds' ) ),
 				$outcome,
@@ -146,7 +151,7 @@ final class Outbox implements JobQueue {
 		) as $from => $state ) {
 			$count += $this->write(
 				$this->db->prepare(
-					"UPDATE `{$this->table}` SET state={$state},lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+1 WHERE state=%s AND lease_until<=%s",
+					"UPDATE `{$this->table}` SET state={$state},lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+IF(kind='assistant.turn',0,1) WHERE state=%s AND lease_until<=%s",
 					$from,
 					$stamp
 				)
