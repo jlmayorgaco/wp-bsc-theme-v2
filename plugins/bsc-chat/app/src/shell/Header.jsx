@@ -107,7 +107,7 @@ function PauseDialog({ client, control, intent, initialScope, attempts, onClose 
         <p role="status" aria-live="polite">{note}</p>
         <div className="bsc-app__actions">
           <button type="button" className="bsc-app__button" onClick={() => { if (!busy) onClose(); }}>Cancelar</button>
-          <button type="submit" className="bsc-app__button bsc-app__button--solid" disabled={busy}>{pausing ? 'Confirmar pausa' : 'Confirmar reanudación'}</button>
+          <button type="submit" className="bsc-app__button bsc-app__button--solid" disabled={busy} aria-busy={busy ? 'true' : undefined}>{pausing ? 'Confirmar pausa' : 'Confirmar reanudación'}</button>
         </div>
       </form>
     </dialog>
@@ -164,7 +164,8 @@ export function Header({ config, index, client, control }) {
           disabled={!summary}
           onClick={(event) => open(allPaused ? 'resume' : 'pause', 'all', event.currentTarget)}
         >
-          {allPaused ? 'Reanudar bot' : 'Pausar bot'}
+          {/* Hasta saber el estado real no se afirma «Pausar»: texto neutro y ancho reservado por CSS. */}
+          {summary ? (allPaused ? 'Reanudar bot' : 'Pausar bot') : 'Estado del bot'}
         </button>
       ) : null}
       <a className="bsc-app__wp" href={config.adminUrl}>↖ WordPress</a>

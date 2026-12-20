@@ -424,7 +424,23 @@ final class App {
 		<div class="wrap bsc-chat-app-wrap">
 			<hr class="wp-header-end">
 			<div id="bsc-chat-app" class="bsc-chat" data-config="<?php echo esc_attr( false === $json ? '{}' : $json ); ?>">
-				<p class="bsc-app__boot" role="status">Cargando Chat BSC…</p>
+				<?php // Carcasa de carga: misma cabecera, navegación y área que la aplicación (estilos en app.css), reemplazada al montar React. ?>
+				<div class="bsc-app__shell" aria-busy="true">
+					<div class="bsc-app__bar" aria-hidden="true">
+						<a class="bsc-app__brand" href="<?php echo esc_attr( admin_url( 'index.php' ) ); ?>" tabindex="-1">BSC</a>
+						<span class="bsc-app__name">Chat BSC</span>
+						<span class="bsc-app__ghost bsc-app__ghost--pill"></span>
+						<span class="bsc-app__ghost bsc-app__ghost--queue"></span>
+						<?php if ( current_user_can( Menu::CONFIGURE ) ) : ?>
+						<span class="bsc-app__ghost bsc-app__ghost--button"></span>
+						<?php endif; ?>
+						<a class="bsc-app__wp" href="<?php echo esc_attr( admin_url( 'index.php' ) ); ?>" tabindex="-1">↖ WordPress</a>
+					</div>
+					<div class="bsc-app__nav" aria-hidden="true"></div>
+					<div class="bsc-app__main">
+						<p class="bsc-app__boot" role="status">Cargando Chat BSC…</p>
+					</div>
+				</div>
 				<noscript><p class="bsc-app__boot">Chat BSC necesita JavaScript. Actívalo en el navegador para usar la aplicación.</p></noscript>
 			</div>
 		</div>

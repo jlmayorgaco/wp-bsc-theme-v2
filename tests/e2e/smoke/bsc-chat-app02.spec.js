@@ -603,7 +603,7 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     await shot(page, info, 'app02-760-carrito');
   });
 
-  test('el foco del h1 al navegar es un contorno fino y la lista no roba el foco entre chats', async ({ context, page }) => {
+  test('el foco del h1 al navegar con ratón no dibuja recuadro (con teclado sí) y la lista no roba el foco entre chats', async ({ context, page }) => {
     await serve(context);
     await open(page, '#/inicio', undefined, '#bsc-chat-app h1');
     await page.getByRole('link', { name: 'Conversaciones', exact: true }).first().click();
@@ -611,8 +611,17 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     await expect(h1).toHaveText('Conversaciones');
     await expect(h1).toBeFocused();
     const style = await h1.evaluate((node) => { const s = getComputedStyle(node); return { width: s.outlineWidth, style: s.outlineStyle, shadow: s.boxShadow }; });
-    expect(style.width).toBe('1px');
+    // UX01: el foco que se mueve solo no dibuja recuadro; el lector de pantalla lo sigue recibiendo.
+    expect(style.style).toBe('none');
     expect(style.shadow).toBe('none');
+    // Con teclado (Enter sobre el enlace) el foco visible se conserva.
+    await page.getByRole('link', { name: 'Inicio', exact: true }).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(h1).toHaveText('Centro de control');
+    await expect(h1).toBeFocused();
+    expect(await h1.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe('solid');
+    await page.getByRole('link', { name: 'Conversaciones', exact: true }).first().click();
+    await expect(h1).toHaveText('Conversaciones');
     await row(page, 'Daniela Torres').click();
     await expect(page.locator('.bsc-conv__thread h2')).toBeFocused();
     await row(page, 'Camila Vélez').click();

@@ -80,6 +80,19 @@ export function Shell({ config, client, live, views }) {
   const base = useRef(window.document.title);
   const first = useRef(true);
   const lastTab = useRef('');
+  // Última entrada del usuario: solo con teclado el título que recibe el foco dibuja contorno (UX01).
+  const keyboard = useRef(false);
+
+  useEffect(() => {
+    const onKey = () => { keyboard.current = true; };
+    const onPointer = () => { keyboard.current = false; };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
 
   // El primer rol se anuncia al suscribir el tema, antes de que este efecto escuche: se lee una vez.
   useEffect(() => {
@@ -102,7 +115,14 @@ export function Shell({ config, client, live, views }) {
     if (sameTab) return;
     setAnnouncement(title + (route.tab ? ', sección ' + route.tab.sectionLabel : ''));
     const heading = main.current ? main.current.querySelector('h1') : null;
-    if (heading) heading.focus();
+    if (heading) {
+      // El foco se mueve para el lector de pantalla; sin teclado de por medio (ratón, Atrás, enlace) no se dibuja recuadro.
+      if (!keyboard.current) {
+        heading.setAttribute('data-quiet', '');
+        heading.addEventListener('blur', () => heading.removeAttribute('data-quiet'), { once: true });
+      }
+      heading.focus();
+    }
   }, [path]);
 
   const View = route.kind === 'view' ? views[route.tab.route] : null;

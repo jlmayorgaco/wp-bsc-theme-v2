@@ -20,6 +20,11 @@ $focus: var(--bsc-focus, #6b2340);
 	color: $ink;
 	font: 15px/1.45 Helvetica, Arial, sans-serif;
 
+	// Medidas comunes de los controles (UX02): un alto de campo, un radio de campo y un radio de botón.
+	--bsc-control-h: 44px;
+	--bsc-radius: 4px;
+	--bsc-radius-button: 999px;
+
 	*,
 	*::before,
 	*::after {
@@ -55,12 +60,22 @@ $focus: var(--bsc-focus, #6b2340);
 		outline-offset: 2px;
 	}
 
-	// Foco que se mueve solo al navegar: contorno fino y discreto, no una caja gruesa.
-	h1:focus,
-	h1:focus-visible {
-		outline: 1px solid $focus;
+	// Foco que se mueve solo al navegar (Shell.jsx lo lleva al h1, que tiene tabindex="-1"): el lector de pantalla lo
+	// anuncia, pero no se dibuja recuadro. Quien navega con teclado sí ve el contorno (:focus-visible).
+	h1[tabindex="-1"]:focus {
+		outline: none;
+		box-shadow: none;
+	}
+
+	h1[tabindex="-1"]:focus-visible {
+		outline: 2px solid $focus;
 		outline-offset: 4px;
 		box-shadow: none;
+	}
+
+	// Shell.jsx marca el título cuando el foco llegó sin teclado (Chrome lo cuenta como :focus-visible si aún no hubo entrada).
+	h1[data-quiet]:focus-visible {
+		outline: none;
 	}
 
 	h1,
@@ -85,9 +100,44 @@ $focus: var(--bsc-focus, #6b2340);
 		list-style: none;
 	}
 
+	// Mensajes de arranque (sin JavaScript o error de montaje).
 	.bsc-app__boot {
 		padding: 24px 38px;
 		color: $muted;
+	}
+
+	// Carcasa de carga (App.php): misma cabecera, navegación y área que la aplicación, para que al montar React
+	// no se mueva nada. Usa las clases de la cabecera real y solo reserva el tamaño de lo que aún no llega.
+	.bsc-app__shell {
+		.bsc-app__ghost {
+			display: inline-block;
+			border-radius: 999px;
+			background: rgb(255 255 255 / 55%);
+		}
+
+		.bsc-app__ghost--pill {
+			inline-size: 8.5rem;
+			block-size: 32px;
+		}
+
+		.bsc-app__ghost--queue {
+			inline-size: var(--bsc-queue-w);
+			block-size: 12px;
+			margin-block: 16px;
+		}
+
+		.bsc-app__ghost--button {
+			inline-size: var(--bsc-pause-w);
+			block-size: 44px;
+		}
+
+		.bsc-app__nav {
+			min-block-size: 51px;
+		}
+
+		.bsc-app__boot {
+			padding: 0;
+		}
 	}
 
 	.bsc-app__sr {
@@ -102,42 +152,76 @@ $focus: var(--bsc-focus, #6b2340);
 		border: 0;
 	}
 
+	// Botones (UX02). Principal: negro, texto blanco, forma redonda (--solid, --pause y .bsc-conv__button).
+	// Secundario: contorno negro sobre fondo transparente (.bsc-app__button solo, .bsc-conv__button--secondary).
+	// Estados: hover, :focus-visible (contorno global), disabled y busy (aria-busy="true").
 	.bsc-app__button {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
-		padding: 8px 18px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		min-block-size: var(--bsc-control-h);
+		padding: 8px 24px;
+		border: 1px solid $ink;
+		border-radius: var(--bsc-radius-button);
 		background: transparent;
+		color: $ink;
+		font-weight: 600;
 		text-decoration: none;
 		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s;
 
-		&:disabled {
-			opacity: 0.6;
-			cursor: default;
+		&:hover:not(:disabled, [aria-disabled="true"]) {
+			background: var(--bsc-outgoing, #fce6ec);
 		}
 
-		&--solid {
+		&--solid,
+		&--pause {
 			color: #fff;
 			background: $ink;
 			border-color: $ink;
 			font-weight: 700;
+
+			&:hover:not(:disabled, [aria-disabled="true"]) {
+				background: #4b3a40;
+				color: #fff;
+			}
 		}
 
 		&--pause {
-			padding: 0 24px;
-			border-radius: 28px;
-			color: #fff;
-			background: $ink;
-			border-color: $ink;
-			font-weight: 700;
+			// Reserva el ancho de «Estado del bot», «Pausar bot» y «Reanudar bot»: no cambia al llegar el dato.
+			min-inline-size: var(--bsc-pause-w, 9.75rem);
+		}
+
+		&:disabled,
+		&[aria-disabled="true"] {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		&[aria-busy="true"] {
+			cursor: progress;
+
+			&::after {
+				content: "";
+				flex: none;
+				width: 14px;
+				height: 14px;
+				margin-left: 10px;
+				border: 2px solid currentcolor;
+				border-right-color: transparent;
+				border-radius: 50%;
+				animation: bsc-app-spin 0.9s linear infinite;
+			}
 		}
 	}
 
 	// Cabecera común: modo, cola y pausa siempre a la vista.
 	.bsc-app__bar {
+		// Anchos reservados para lo que llega después (cola y botón del bot): con el dato real no cambia el
+		// número de filas de la cabecera, que en móvil empujaba el contenido 48 px.
+		--bsc-queue-w: 12rem;
+		--bsc-pause-w: 9.75rem;
+
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -191,6 +275,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-app__queue {
+		min-inline-size: var(--bsc-queue-w);
 		font-size: 14px;
 	}
 
@@ -567,6 +652,11 @@ $focus: var(--bsc-focus, #6b2340);
 			display: none;
 		}
 
+		// La carcasa de carga reserva los dos selectores de navegación.
+		.bsc-app__shell .bsc-app__nav {
+			min-block-size: 87px;
+		}
+
 		.bsc-app__select {
 			display: block;
 		}
@@ -849,30 +939,35 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__button {
-		min-height: 44px;
+		min-block-size: var(--bsc-control-h);
 		padding: 8px 24px;
 		border: 1px solid $ink;
-		border-radius: 24px;
+		border-radius: var(--bsc-radius-button);
 		background: $ink;
 		color: #fff;
 		font-weight: 700;
 		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s;
 
-		&:hover {
+		&:hover:not(:disabled) {
 			background: #4b3a40;
 			color: #fff;
 		}
 
 		&:disabled {
-			opacity: 0.6;
+			opacity: 0.55;
 			cursor: not-allowed;
+		}
+
+		&[aria-busy="true"] {
+			cursor: progress;
 		}
 
 		&--secondary {
 			background: transparent;
 			color: $ink;
 
-			&:hover {
+			&:hover:not(:disabled) {
 				background: var(--bsc-outgoing, #fce6ec);
 				color: $ink;
 			}
@@ -1010,7 +1105,7 @@ $focus: var(--bsc-focus, #6b2340);
 			min-height: 76px;
 			padding: 10px;
 			border: 1px solid $line;
-			border-radius: 8px;
+			border-radius: var(--bsc-radius);
 			box-shadow: none;
 			font-size: 16px;
 			line-height: 1.4;
@@ -1022,7 +1117,7 @@ $focus: var(--bsc-focus, #6b2340);
 			min-height: 44px;
 			padding: 6px 10px;
 			border: 1px solid $line;
-			border-radius: 8px;
+			border-radius: var(--bsc-radius);
 			background: #fff;
 			font-size: 16px;
 		}
@@ -2052,27 +2147,6 @@ $focus: var(--bsc-focus, #6b2340);
 		h2 {
 			margin: 0 0 10px;
 			font-size: 19px;
-		}
-
-		.bsc-app__button {
-			min-height: 44px;
-			padding: 8px 18px;
-			border: 1px solid $line;
-			border-radius: 4px;
-			background: transparent;
-			cursor: pointer;
-
-			&--solid {
-				color: #fff;
-				background: $ink;
-				border-color: $ink;
-				font-weight: 700;
-			}
-
-			&:disabled {
-				opacity: 0.6;
-				cursor: default;
-			}
 		}
 
 		small {
@@ -3107,15 +3181,21 @@ $focus: var(--bsc-focus, #6b2340);
 			margin-right: auto;
 		}
 
+		// La etiqueta se ve: «Canal» y «Estado» ya no dependen del texto dentro del selector.
 		label {
-			font-size: 0;
+			display: grid;
+			gap: 4px;
+			color: $muted;
+			font-size: 12px;
+			font-weight: 700;
+			letter-spacing: 0.3px;
 		}
 
 		select {
-			border: 0;
-			background: transparent;
-			font-size: 14px;
 			max-width: 100%;
+			color: $ink;
+			font-size: 14px;
+			font-weight: 400;
 		}
 	}
 
@@ -4113,7 +4193,6 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		input[type="date"] {
-			min-height: 40px;
 			font: inherit;
 		}
 	}
@@ -4315,6 +4394,65 @@ $focus: var(--bsc-focus, #6b2340);
 		.bsc-aut [data-refresh] {
 			flex: 1 1 100%;
 			align-self: stretch;
+		}
+	}
+
+	// ---- Campos (UX02) ----
+	// Una sola regla para todos los campos de la app. El id repetido sube la especificidad por encima de los bloques
+	// de cada sección (que ponían borde 0, alto 40/48 px o su propio radio) y del reset de forms.css de WordPress,
+	// que dibuja la flecha del selector como imagen de fondo y el reset de arriba la borraba.
+	// Quedan fuera: casillas, radios y el buscador de Conversaciones, que es un solo control con una línea inferior.
+	&#bsc-chat-app {
+		select:not([multiple], [size], .bsc-conv__filters *),
+		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *),
+		textarea {
+			border: 1px solid $ink;
+			border-radius: var(--bsc-radius);
+			background-color: #fff;
+			color: $ink;
+		}
+
+		select:not([multiple], [size], .bsc-conv__filters *),
+		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *) {
+			min-block-size: var(--bsc-control-h);
+			padding-block: 0;
+			padding-inline: 10px;
+			line-height: 1.4;
+		}
+
+		textarea {
+			min-block-size: 76px;
+			padding: 10px;
+		}
+
+		select:not([multiple], [size]) {
+			padding-inline-end: 36px;
+			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23303030' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+			background-repeat: no-repeat;
+			background-position: right 12px center;
+			background-size: 12px 8px;
+			appearance: none;
+			text-overflow: ellipsis;
+			cursor: pointer;
+		}
+
+		.bsc-conv__filters select {
+			padding-inline-end: 28px;
+			background-color: transparent;
+			background-position: right 8px center;
+		}
+
+		select:disabled,
+		input:disabled,
+		textarea:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+
+		select:not(.bsc-conv__filters *):focus-visible,
+		input:not([type="checkbox"], [type="radio"], .bsc-conv__filters *):focus-visible,
+		textarea:focus-visible {
+			border-color: $focus;
 		}
 	}
 }
