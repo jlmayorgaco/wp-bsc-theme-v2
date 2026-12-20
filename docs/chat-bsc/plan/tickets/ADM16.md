@@ -18,12 +18,17 @@ Solo ofrece los canales que la receta admite según las reglas de Meta. No permi
 
 ## Archivos propios
 
-- `plugins/bsc-chat/views/campaign-builder.php`
-- `plugins/bsc-chat/assets/js/campaign-builder.js`
-- `sass/plugins/bsc-chat/assets/css/campaign-builder.scss`
-- `plugins/bsc-chat/assets/css/campaign-builder.css`
-- `plugins/bsc-chat/assets/css/campaign-builder.css.map`
-- `plugins/bsc-chat/screens/campaign-builder.php`
+Tras APP05 ya no hay vistas PHP. Esta pantalla es una sección de la aplicación (`#/…`), con el contrato de [APP.md](../APP.md): rutas REST existentes, estilos en `app.scss` y la redirección si había una `page=` antigua. Donde abajo se habla de descriptor de pantalla F09, `Menu.php` o `Assets.php`, aplica la navegación de la aplicación.
+
+
+- `plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx`
+- `plugins/bsc-chat/app/src/index.jsx`
+- `plugins/bsc-chat/assets/app/app.js`
+- `plugins/bsc-chat/assets/app/app.js.map`
+- `plugins/bsc-chat/assets/app/app.asset.php`
+- `sass/plugins/bsc-chat/assets/css/app.scss`
+- `plugins/bsc-chat/assets/css/app.css`
+- `plugins/bsc-chat/assets/css/app.css.map`
 - `tests/e2e/smoke/bsc-chat-adm16.spec.js`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

@@ -17,12 +17,17 @@ Una métrica ausente no se dibuja como cero. Una muestra pequeña se indica como
 
 ## Archivos propios
 
-- `plugins/bsc-chat/views/campaign-results.php`
-- `plugins/bsc-chat/assets/js/campaign-results.js`
-- `sass/plugins/bsc-chat/assets/css/campaign-results.scss`
-- `plugins/bsc-chat/assets/css/campaign-results.css`
-- `plugins/bsc-chat/assets/css/campaign-results.css.map`
-- `plugins/bsc-chat/screens/campaign-results.php`
+Tras APP05 ya no hay vistas PHP. Esta pantalla es una sección de la aplicación (`#/…`), con el contrato de [APP.md](../APP.md): rutas REST existentes, estilos en `app.scss` y la redirección si había una `page=` antigua. Donde abajo se habla de descriptor de pantalla F09, `Menu.php` o `Assets.php`, aplica la navegación de la aplicación.
+
+
+- `plugins/bsc-chat/app/src/sections/campaigns/Results.jsx`
+- `plugins/bsc-chat/app/src/index.jsx`
+- `plugins/bsc-chat/assets/app/app.js`
+- `plugins/bsc-chat/assets/app/app.js.map`
+- `plugins/bsc-chat/assets/app/app.asset.php`
+- `sass/plugins/bsc-chat/assets/css/app.scss`
+- `plugins/bsc-chat/assets/css/app.css`
+- `plugins/bsc-chat/assets/css/app.css.map`
 - `tests/e2e/smoke/bsc-chat-adm17.spec.js`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

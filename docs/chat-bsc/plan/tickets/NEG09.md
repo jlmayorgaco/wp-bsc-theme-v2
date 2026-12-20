@@ -17,10 +17,19 @@ Solo datos agregados, sin texto de clientes. Una muestra pequeña se indica.
 
 ## Archivos propios
 
+Tras APP05 ya no hay vistas PHP. Esta pantalla es una sección de la aplicación (`#/…`), con el contrato de [APP.md](../APP.md): rutas REST existentes, estilos en `app.scss` y la redirección si había una `page=` antigua. Donde abajo se habla de descriptor de pantalla F09, `Menu.php` o `Assets.php`, aplica la navegación de la aplicación.
+
+
 - `plugins/bsc-chat/src/Application/Analytics/LostDemand.php`
 - `plugins/bsc-chat/src/Application/Analytics/ObjectionReport.php`
-- `plugins/bsc-chat/views/demand.php`
-- `plugins/bsc-chat/screens/demand.php`
+- `plugins/bsc-chat/app/src/sections/reports/Demand.jsx`
+- `plugins/bsc-chat/app/src/index.jsx`
+- `plugins/bsc-chat/assets/app/app.js`
+- `plugins/bsc-chat/assets/app/app.js.map`
+- `plugins/bsc-chat/assets/app/app.asset.php`
+- `sass/plugins/bsc-chat/assets/css/app.scss`
+- `plugins/bsc-chat/assets/css/app.css`
+- `plugins/bsc-chat/assets/css/app.css.map`
 - `plugins/bsc-chat/tests/integration/NEG09.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
