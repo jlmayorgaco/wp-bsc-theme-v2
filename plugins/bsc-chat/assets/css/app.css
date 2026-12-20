@@ -2324,6 +2324,28 @@
   color: var(--bsc-app-ink);
   font-weight: 700;
 }
+#bsc-chat-app .bsc-app__state-next {
+  margin: var(--bsc-app-space-2) 0 0;
+  color: var(--bsc-app-muted);
+  font-size: var(--bsc-app-fs-sm);
+}
+#bsc-chat-app .bsc-set__support {
+  margin: var(--bsc-app-space-2) 0;
+  color: var(--bsc-app-muted);
+  font-size: var(--bsc-app-fs-sm);
+}
+#bsc-chat-app .bsc-set__support summary {
+  cursor: pointer;
+  width: fit-content;
+}
+#bsc-chat-app .bsc-set__support summary:focus-visible {
+  outline: 2px solid var(--bsc-app-focus);
+  outline-offset: 2px;
+}
+#bsc-chat-app .bsc-set__support p,
+#bsc-chat-app .bsc-set__support ul {
+  margin: var(--bsc-app-space-2) 0 0;
+}
 #bsc-chat-app .bsc-set__actions {
   display: flex;
   flex-wrap: wrap;
