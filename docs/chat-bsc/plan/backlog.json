@@ -3917,6 +3917,9 @@
       "plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php",
       "plugins/bsc-chat/src/Application/Sales/ConfirmCod.php",
       "plugins/bsc-chat/messages/es_CO/cod-confirm.md",
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "plugins/bsc-chat/generated/copy.php",
       "plugins/bsc-chat/tests/integration/NEG04.php"
     ],
     "suite": "integration",
