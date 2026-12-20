@@ -30,6 +30,9 @@ const EXAMPLES = [['Fuera de tema', '¿Cuánto da 2 + 2?'], ['Objeción', 'Me pa
 // Cambios sin guardar que sobreviven a un cambio de sección dentro de la aplicación (solo memoria, nunca disco).
 let kept = null;
 
+/** SEC04: otra persona, sesión cerrada o permiso retirado: el formulario sin guardar de la anterior no pasa a la siguiente. */
+export function clearAssistantDraft() { kept = null; }
+
 async function readVersions(client) {
   let page = await client.get('settings');
   let list = page.items;

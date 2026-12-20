@@ -20,6 +20,8 @@
 // - Una sola pestaña por navegador consulta (la líder, por concesión en localStorage) y reparte el resultado
 //   a las demás con BroadcastChannel. Sin BroadcastChannel no hay con quién compartir y cada pestaña consulta sola.
 // - Ante un error la espera se duplica hasta un minuto. Un 401 o un 403 detiene el tema hasta un `refresh`.
+// - SEC04: `purge()` olvida todo lo leído (último evento por tema, ETag, lectura vigente) y descarta las respuestas que
+//   estaban en vuelo; lo llaman un 403, el cambio de persona y el cierre de sesión. Un 401 no purga lo que ven las vistas.
 import { ApiError, isFatal } from './api.js';
 
 export const TOPICS = Object.freeze({
@@ -49,7 +51,7 @@ function unwire(event) {
   return event.type === 'error' ? { type: 'error', error: new ApiError(event.error.status, event.error) } : event;
 }
 
-export function createPollingTransport({ client, topics, deliver, onRole = () => {}, win = window }) {
+export function createPollingTransport({ client, topics, deliver, onRole = () => {}, onPurge = () => {}, win = window }) {
   const doc = win.document;
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const channel = typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel(CHANNEL) : null;
@@ -61,6 +63,8 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
   let beat = 0;
   let destroyed = false;
   let announced = '';
+  // SEC04: sube con cada purga. Una lectura que empezó antes de la purga no se entrega ni se guarda.
+  let generation = 0;
 
   const visible = () => doc.visibilityState !== 'hidden';
   const post = (message) => { if (channel) channel.postMessage({ ...message, from: id }); };
@@ -98,7 +102,24 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     }
   }
 
+  // Olvida lo leído. No toca `fatal`: un tema detenido por 401/403 sigue detenido hasta un `refresh` o una vista nueva.
+  function forget() {
+    generation += 1;
+    cache.clear();
+    polls.forEach((st) => {
+      st.etag = '';
+      st.data = null;
+      st.idle = 0;
+      if (st.controller) st.controller.abort();
+    });
+  }
+
   function publish(topic, event) {
+    // Un 403 retira lo leído antes de entregar el error: ni esta pestaña ni las que se abran después reciben datos viejos.
+    if (event.type === 'error' && event.error && event.error.status === 403) {
+      forget();
+      post({ t: 'purge' });
+    }
     cache.set(topic, event);
     deliver(topic, event);
     post({ t: 'data', topic, event: wire(event) });
@@ -125,9 +146,11 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     if (st.running || destroyed || !leader || st.fatal) return;
     st.running = true;
     st.controller = new win.AbortController();
+    const mine = generation;
     let event = null;
     try {
       const result = await client.conditional(topics[topic].path, { etag: st.etag, signal: st.controller.signal, query: topics[topic].query });
+      if (mine !== generation) { st.running = false; return; }
       const recovered = st.failures > 0;
       st.failures = 0;
       if (!result.notModified) {
@@ -143,6 +166,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     } catch (error) {
       st.running = false;
       if (error && error.name === 'AbortError') return;
+      if (mine !== generation) return;
       st.failures += 1;
       st.fatal = isFatal(error);
       event = { type: 'error', error };
@@ -202,6 +226,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     if (!message || message.from === id) return;
     if (message.t === 'data' && topics[message.topic]) {
       const event = unwire(message.event);
+      if (event.type === 'error' && event.error.status === 403) forget();
       cache.set(message.topic, event);
       deliver(message.topic, event);
       const st = state(message.topic);
@@ -209,6 +234,10 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     } else if (message.t === 'interest') {
       peers.set(message.from, { topics: new Set((message.topics || []).filter((topic) => topics[topic])), at: Date.now() });
       if (leader) applyPolling();
+    } else if (message.t === 'purge') {
+      // Otra pestaña perdió el permiso: aquí también se descarta lo leído y las vistas purgan lo suyo.
+      forget();
+      onPurge();
     } else if (message.t === 'wake') {
       wake();
     } else if (message.t === 'bye') {
@@ -265,13 +294,16 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       st.idle = 0;
       st.etag = '';
       if (st.controller) st.controller.abort();
+      const mine = generation;
       let event;
       try {
         const result = await client.conditional(topics[topic].path, { query: topics[topic].query });
+        if (mine !== generation) return { type: 'error', error: new ApiError(0, { code: 'purged', message: 'Lectura descartada.' }) };
         st.etag = result.etag;
         event = { type: 'data', data: result.data, at: Date.now() };
         st.data = event;
       } catch (error) {
+        if (mine !== generation) return { type: 'error', error: new ApiError(0, { code: 'purged', message: 'Lectura descartada.' }) };
         st.failures = 1;
         st.fatal = isFatal(error);
         event = { type: 'error', error };
@@ -283,6 +315,10 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       return event;
     },
     role,
+    purge() {
+      forget();
+      post({ t: 'purge' });
+    },
     destroy() {
       destroyed = true;
       win.clearTimeout(beat);
@@ -307,6 +343,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
 export function createLive({ client, topics = TOPICS, transport, win = window }) {
   const handlers = new Map();
   const roles = new Set();
+  const purged = new Set();
   let current = 'idle';
   const deliver = (topic, event) => {
     (handlers.get(topic) || new Set()).forEach((handler) => {
@@ -314,7 +351,8 @@ export function createLive({ client, topics = TOPICS, transport, win = window })
     });
   };
   const onRole = (role) => { current = role; roles.forEach((handler) => handler(role)); };
-  const link = (transport || createPollingTransport)({ client, topics, deliver, onRole, win });
+  const onPurge = () => purged.forEach((handler) => { try { handler(); } catch (error) { /* una vista que falla no corta a las demás */ } });
+  const link = (transport || createPollingTransport)({ client, topics, deliver, onRole, onPurge, win });
   const watching = () => new Set([...handlers].filter(([, set]) => set.size > 0).map(([topic]) => topic));
 
   return {
@@ -335,6 +373,13 @@ export function createLive({ client, topics = TOPICS, transport, win = window })
       return link.refresh(topic);
     },
     role: () => current,
+    /** SEC04: olvida lo leído y descarta lo que estaba en vuelo (también en las demás pestañas del navegador). */
+    purge: () => { if (typeof link.purge === 'function') link.purge(); },
+    /** Avisa cuando OTRA pestaña purga (una purga propia no llama). Devuelve la función que cancela. */
+    onPurge(handler) {
+      purged.add(handler);
+      return () => purged.delete(handler);
+    },
     onRole(handler) {
       roles.add(handler);
       return () => roles.delete(handler);

@@ -246,3 +246,24 @@ export function purgeSession(session) {
   session.drafts.clear();
   session.pending.clear();
 }
+
+/** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */
+export function purgeThreadDrafts(session, threadId) {
+  if (!session) return;
+  [session.drafts, session.pending].forEach((map) => {
+    [...map.keys()].filter((key) => String(key).startsWith(threadId + ':')).forEach((key) => map.delete(key));
+  });
+}
+
+// SEC04: lecturas vacías que sustituyen al historial y a la bolsa cuando se pierde el acceso (misma forma que las iniciales).
+export const emptyHistory = (id = '') => ({ id, status: 'idle', items: [], next: null, loadingOlder: false });
+export const emptyCart = (id = '') => ({ id, status: 'idle', data: null, changes: {}, before: null });
+
+/**
+ * Una pestaña que estuvo fuera de vista un rato no muestra texto hasta consultar permisos al volver (SEC04).
+ * `since` es el instante en que se fue; 0 o sin dato (regreso desde la caché de páginas) obliga a comprobar.
+ */
+export const RECHECK_AFTER_MS = 5000;
+/** Si la comprobación de permisos no termina en este tiempo se avisa y se ofrece reintentar, sin mostrar datos. */
+export const VERIFY_TIMEOUT_MS = 10000;
+export const needsRecheck = (since, now = Date.now()) => !since || now - since >= RECHECK_AFTER_MS;

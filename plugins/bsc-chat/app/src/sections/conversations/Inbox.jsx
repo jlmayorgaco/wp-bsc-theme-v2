@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { STATE_NAMES, buildGroups, cartChanges, cartFacts, dropThreads, mergeMessages, mergeThreads, parseRoute, pathFor, reconcileThreads, shouldPollCart } from './store.js';
+import { STATE_NAMES, buildGroups, cartChanges, cartFacts, dropThreads, emptyCart, emptyHistory, mergeMessages, mergeThreads, needsRecheck, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -48,13 +48,25 @@ export function Inbox({ config, client, live, route, session }) {
   apiRef.current = api;
   const [threads, setThreads] = useState({});
   const [status, setStatus] = useState('loading');
-  const [fatal, setFatal] = useState(null);
+  const [fatal, setFatalState] = useState(null);
+  // SEC04: el bloqueo por permiso retirado también se lee desde las funciones asíncronas, que no ven el estado de este render.
+  const fatalRef = useRef(null);
+  const setFatal = useCallback((kind) => { fatalRef.current = kind; setFatalState(kind); }, []);
+  const locked = fatal === 'forbidden';
+  // SEC04: sube cada vez que se purga. Una respuesta que empezó en una época anterior no pinta ni dispara nada.
+  const [epoch, setEpoch] = useState(0);
+  const epochRef = useRef(0);
+  // SEC04: la pestaña que vuelve a la vista tras un rato fuera consulta permisos antes de mostrar texto.
+  const [verifying, setVerifying] = useState(false);
+  const verifyRef = useRef(0);
+  const [stalled, setStalled] = useState(false);
+  const awaySince = useRef(-1);
   const [next, setNext] = useState(null);
   const [filters, setFilters] = useState({ term: '', channel: '' });
   const canTeam = can('assign');
   const groups = useMemo(() => buildGroups(threads, { ...filters, userId, canTeam }), [threads, filters, userId, canTeam]);
-  const [history, setHistory] = useState({ id: '', status: 'idle', items: [], next: null, loadingOlder: false });
-  const [cart, setCart] = useState({ id: '', status: 'idle', data: null, changes: {}, before: null });
+  const [history, setHistory] = useState(() => emptyHistory());
+  const [cart, setCart] = useState(() => emptyCart());
   const [confirmed, setConfirmed] = useState(false);
   const [closedBag, setClosedBag] = useState('');
   const [gone, setGone] = useState('');
@@ -116,25 +128,56 @@ export function Inbox({ config, client, live, route, session }) {
   // de la bolsa, y se borra solo lo escrito para ese hilo. La clave de los borradores es `hilo:modo`.
   const dropThread = useCallback((threadId) => {
     setThreads((current) => dropThreads(current, [threadId]));
-    [drafts.current, pending.current].forEach((map) => { [...map.keys()].filter((key) => String(key).startsWith(threadId + ':')).forEach((key) => map.delete(key)); });
+    purgeThreadDrafts({ drafts: drafts.current, pending: pending.current }, threadId);
     setDraftRev((now) => now + 1);
     if (baselines.current) delete baselines.current[threadId];
     if (idRef.current === threadId) {
       setGone(threadId);
-      setHistory({ id: threadId, status: 'idle', items: [], next: null, loadingOlder: false });
-      setCart({ id: threadId, status: 'idle', data: null, changes: {}, before: null });
+      setHistory(emptyHistory(threadId));
+      setCart(emptyCart(threadId));
     }
   }, []);
+  // SEC04: permiso retirado. Se olvida todo lo de esta vista (lista, hilos, historial, bolsa, pedidos, clienta, borradores,
+  // órdenes, filtros, avisos y la lectura en caché de `live`) y se descarta lo que estaba en vuelo.
+  const wipe = useCallback(() => {
+    epochRef.current += 1;
+    verifyRef.current += 1;
+    if (activeSale.current && activeSale.current.request) activeSale.current.request.abort();
+    purge();
+    baselines.current = {};
+    moreLoaded.current = false;
+    busyRef.current = {};
+    threadsRef.current = {};
+    previous.current = { ...previous.current, id: '', state: '', owner: null };
+    setBusyIds({});
+    setThreads({});
+    setNext(null);
+    setStatus('loading');
+    setHistory(emptyHistory());
+    setCart(emptyCart());
+    setConfirmed(false);
+    setClosedBag('');
+    setGone('');
+    setAssignees([]);
+    setNotices({});
+    setAnnouncement('');
+    setFilters({ term: '', channel: '' });
+    setDemo(null);
+    setVerifying(false);
+    setStalled(false);
+    setEpoch(epochRef.current);
+    live.purge();
+  }, [live, purge]);
   const fail = useCallback((error) => {
     const kind = classify(error);
     if (kind === 'forbidden' || kind === 'session') {
       // Sesión vencida: misma persona, misma pestaña, nada en disco; el borrador se conserva. Solo el permiso retirado purga.
-      if (kind === 'forbidden') purge();
+      if (kind === 'forbidden') wipe();
       setFatal(kind);
       return true;
     }
     return false;
-  }, []);
+  }, [wipe, setFatal]);
 
   // Lista por `live` (o local en la demostración).
   useEffect(() => {
@@ -166,32 +209,38 @@ export function Inbox({ config, client, live, route, session }) {
   };
 
   const more = next ? async () => {
+    const born = epochRef.current;
     try {
       const page = await apiRef.current.get('threads', { query: { cursor: next, limit: PAGE } });
+      if (born !== epochRef.current) return;
       moreLoaded.current = true;
       merge(page.items || []);
       setNext(page.next_cursor || null);
-    } catch (error) { if (!fail(error)) announce('No se pudieron cargar más conversaciones.'); }
+    } catch (error) { if (born === epochRef.current && !fail(error)) announce('No se pudieron cargar más conversaciones.'); }
   } : null;
 
   useEffect(() => {
-    if (!can('assign') || demo) return undefined;
+    if (!can('assign') || demo || locked) return undefined;
     let alive = true;
-    client.get('agents').then((page) => { if (alive) setAssignees(page.items || []); }).catch(() => {});
+    const born = epochRef.current;
+    client.get('agents').then((page) => { if (alive && born === epochRef.current) setAssignees(page.items || []); }).catch(() => {});
     return () => { alive = false; };
-  }, [client, demo]);
+  }, [client, demo, locked]);
 
   // Abrir una conversación: hilo, historial y bolsa.
   const loadHistory = useCallback(async (threadId, signal, refresh) => {
+    if (fatalRef.current === 'forbidden') return;
+    const born = epochRef.current;
     try {
       const page = await apiRef.current.get('threads/' + encodeURIComponent(threadId) + '/messages', { query: { limit: PAGE }, signal });
+      if (born !== epochRef.current) return;
       setHistory((now) => {
         if (now.id !== threadId) return now;
         const items = refresh ? mergeMessages(now.items, page.items || []) : mergeMessages([], page.items || []);
         return { ...now, status: 'ready', items, next: refresh ? now.next : (page.next_cursor || null) };
       });
     } catch (error) {
-      if (error && error.name === 'AbortError') return;
+      if (born !== epochRef.current || (error && error.name === 'AbortError')) return;
       if (error && error.status === 404) { dropThread(threadId); return; }
       if (fail(error)) return;
       if (!refresh) setHistory((now) => (now.id === threadId ? { ...now, status: 'error' } : now));
@@ -212,12 +261,13 @@ export function Inbox({ config, client, live, route, session }) {
   const loadCart = useCallback(async () => {
     const scope = activeSale.current;
     const threadId = sale.id;
-    if (!canSell || !threadId || scope?.sale !== sale) return;
+    if (!canSell || !threadId || scope?.sale !== sale || fatalRef.current === 'forbidden') return;
     scope.request?.abort();
     const request = new AbortController();
     scope.request = request;
-    // Una respuesta ya recibida (o un cliente simulado) puede ignorar la cancelación.
-    const current = () => activeSale.current === scope && scope.request === request;
+    const born = epochRef.current;
+    // Una respuesta ya recibida (o un cliente simulado) puede ignorar la cancelación; también se descarta la de una época anterior.
+    const current = () => activeSale.current === scope && scope.request === request && born === epochRef.current;
     try {
       const data = await sale.api.get('threads/' + encodeURIComponent(threadId) + '/cart', { signal: request.signal });
       if (!current()) return;
@@ -244,33 +294,36 @@ export function Inbox({ config, client, live, route, session }) {
   }, [sale, canSell, fail, dropThread]);
 
   useEffect(() => {
+    // Con el permiso retirado no se abre ni se sondea nada; al volver el acceso este efecto abre el hilo de nuevo.
+    if (locked) return undefined;
     if (!id) {
-      setHistory({ id: '', status: 'idle', items: [], next: null, loadingOlder: false });
-      setCart({ id: '', status: 'idle', data: null, changes: {}, before: null });
+      setHistory(emptyHistory());
+      setCart(emptyCart());
       setGone('');
       return undefined;
     }
     const controller = new AbortController();
+    const born = epochRef.current;
     setGone('');
-    setHistory({ id, status: 'loading', items: [], next: null, loadingOlder: false });
-    setCart({ id, status: can('sell') ? 'loading' : 'idle', data: null, changes: {}, before: null });
+    setHistory({ ...emptyHistory(id), status: 'loading' });
+    setCart({ ...emptyCart(id), status: can('sell') ? 'loading' : 'idle' });
     setConfirmed(false);
     (async () => {
       try {
         const thread = await apiRef.current.get('threads/' + encodeURIComponent(id), { signal: controller.signal });
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || born !== epochRef.current) return;
         merge([thread]);
       } catch (error) {
-        if (controller.signal.aborted || error?.name === 'AbortError') return;
+        if (controller.signal.aborted || born !== epochRef.current || error?.name === 'AbortError') return;
         if (error && error.status === 404) { dropThread(id); return; }
         if (fail(error)) return;
-        if (!threadsRef.current[id]) { setHistory({ id, status: 'error', items: [], next: null, loadingOlder: false }); return; }
+        if (!threadsRef.current[id]) { setHistory({ ...emptyHistory(id), status: 'error' }); return; }
       }
       loadHistory(id, controller.signal, false);
       loadCart();
     })();
     return () => controller.abort();
-  }, [id, demo, merge, fail, loadHistory, loadCart, dropThread]);
+  }, [id, demo, locked, merge, fail, loadHistory, loadCart, dropThread]);
 
   // La lista completa ya no trae el hilo abierto (se reasignó): se cierra su vista en vez de dejar su historial a la vista.
   useEffect(() => {
@@ -291,7 +344,7 @@ export function Inbox({ config, client, live, route, session }) {
     if (!id || demo || !can('sell')) return undefined;
     const timer = window.setInterval(() => {
       // Sin bolsa (vacía, negada o con error) no hay nada que releer: los cambios llegan con la versión del hilo.
-      if (shouldPollCart(cartRef.current, id) && document.visibilityState !== 'hidden' && rowsRoot.current?.querySelector('.bsc-conv__detail')?.clientWidth) loadCart();
+      if (fatalRef.current !== 'forbidden' && shouldPollCart(cartRef.current, id) && document.visibilityState !== 'hidden' && rowsRoot.current?.querySelector('.bsc-conv__detail')?.clientWidth) loadCart();
     }, 10000);
     return () => window.clearInterval(timer);
   }, [id, demo, loadCart]);
@@ -340,38 +393,110 @@ export function Inbox({ config, client, live, route, session }) {
   const open = (threadId) => navigate(pathFor(threadId));
 
   const markSeen = useCallback(async (threadId, sequence) => {
+    if (fatalRef.current === 'forbidden') return;
+    const born = epochRef.current;
     try {
       await apiRef.current.post('threads/' + encodeURIComponent(threadId) + '/read', { sequence });
+      if (born !== epochRef.current) return;
       setThreads((now) => (now[threadId] ? { ...now, [threadId]: { ...now[threadId], unread: 0 } } : now));
-    } catch (error) { fail(error); }
+    } catch (error) { if (born === epochRef.current) fail(error); }
   }, [fail]);
 
   const olderMessages = async () => {
     if (!history.next || history.loadingOlder) return;
     const threadId = id;
+    const born = epochRef.current;
     setHistory((now) => ({ ...now, loadingOlder: true }));
     try {
       const page = await apiRef.current.get('threads/' + encodeURIComponent(threadId) + '/messages', { query: { before: history.next, limit: PAGE } });
+      if (born !== epochRef.current) return;
       setHistory((now) => (now.id === threadId ? { ...now, loadingOlder: false, items: mergeMessages(page.items || [], now.items), next: page.next_cursor || null } : now));
     } catch (error) {
+      if (born !== epochRef.current) return;
       setHistory((now) => ({ ...now, loadingOlder: false }));
       fail(error);
     }
   };
 
   const refreshAfter = async (threadId) => {
+    const born = epochRef.current;
     try {
       const thread = await apiRef.current.get('threads/' + encodeURIComponent(threadId));
+      if (born !== epochRef.current) return;
       merge([thread]);
-    } catch (error) { fail(error); }
+    } catch (error) { if (born !== epochRef.current) return; fail(error); }
     if (demo) loadDemo(demo); else live.refresh('inbox');
   };
+
+  // SEC04: al volver a la vista tras un rato fuera se consultan permisos antes de mostrar texto. Mientras tanto la lista,
+  // el hilo y la bolsa se muestran sin contenido. Un 403 purga todo; un 404 retira el hilo; un 401 conserva y avisa
+  // (misma decisión que MSG01); una red caída no es una negativa y deja ver lo que ya estaba.
+  const verify = useCallback(async () => {
+    const born = epochRef.current;
+    const ticket = ++verifyRef.current;
+    const target = idRef.current;
+    const area = rowsRoot.current;
+    const typing = Boolean(area && document.activeElement && document.activeElement.tagName === 'TEXTAREA' && area.contains(document.activeElement));
+    setVerifying(true);
+    setStalled(false);
+    announce('Comprobando permisos…');
+    const timer = window.setTimeout(() => {
+      if (ticket === verifyRef.current) { setStalled(true); announce('No se pudo comprobar tu acceso.'); }
+    }, VERIFY_TIMEOUT_MS);
+    await Promise.allSettled([
+      live.refresh('inbox'),
+      target ? apiRef.current.get('threads/' + encodeURIComponent(target)).then(
+        (thread) => { if (born === epochRef.current) merge([thread]); },
+        (error) => {
+          if (born !== epochRef.current) return;
+          if (error && error.status === 404) dropThread(target); else fail(error);
+        },
+      ) : null,
+    ]);
+    window.clearTimeout(timer);
+    if (ticket !== verifyRef.current) return;
+    setVerifying(false);
+    setStalled(false);
+    announce('');
+    if (typing) {
+      window.requestAnimationFrame(() => {
+        const box = rowsRoot.current && rowsRoot.current.querySelector('.bsc-conv__form textarea');
+        if (box && !rowsRoot.current.contains(document.activeElement)) box.focus({ preventScroll: true });
+      });
+    }
+  }, [live, merge, dropThread, fail]);
+
+  useEffect(() => {
+    if (demo) return undefined;
+    const leave = () => { if (awaySince.current < 0) awaySince.current = Date.now(); };
+    const back = (force) => {
+      if (document.visibilityState === 'hidden' || (awaySince.current < 0 && force !== true)) return;
+      const since = force === true ? 0 : awaySince.current;
+      awaySince.current = -1;
+      if (needsRecheck(since)) verify();
+    };
+    const visibility = () => { if (document.visibilityState === 'hidden') leave(); else back(); };
+    const shown = (event) => { if (event.persisted) back(true); };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', leave);
+    window.addEventListener('focus', back);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', shown);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', leave);
+      window.removeEventListener('focus', back);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', shown);
+    };
+  }, [demo, verify]);
 
   // Una orden al servidor. Mismo texto tras una falla: misma clave de idempotencia y mismo cuerpo.
   const run = async (action, body, options = {}) => {
     const thread = threadsRef.current[id];
     if (!thread || busyRef.current[thread.id]) return { ok: false, failure: '' };
     const threadId = thread.id;
+    const born = epochRef.current;
     const textKey = options.text ? threadId + ':' + options.mode : '';
     let command = null;
     if (textKey) {
@@ -384,6 +509,8 @@ export function Inbox({ config, client, live, route, session }) {
     announce('Procesando…');
     try {
       const result = await apiRef.current.post('threads/' + encodeURIComponent(threadId) + '/' + action, data, command ? { key: command.key } : {});
+      // SEC04: el permiso se retiró mientras viajaba la orden. No se pinta nada de lo que responda.
+      if (born !== epochRef.current) return { ok: false, failure: '' };
       if (textKey) {
         pending.current.delete(textKey);
         const draftKey = threadId + ':' + options.mode;
@@ -399,13 +526,15 @@ export function Inbox({ config, client, live, route, session }) {
       const messages = { take: 'Chat tomado.', messages: 'Respuesta registrada.', notes: 'Nota guardada.', resume: 'Conversación devuelta al bot.', resolve: 'Conversación resuelta.', assign: 'Conversación transferida.' };
       announce(messages[action] || 'Listo.');
       await refreshAfter(threadId);
+      if (born !== epochRef.current) return { ok: false, failure: '' };
       setBusy(threadId, false);
       return { ok: true };
     } catch (error) {
+      if (born !== epochRef.current) return { ok: false, failure: '' };
       setBusy(threadId, false);
       const kind = classify(error);
       if (kind === 'forbidden' || kind === 'session') {
-        if (kind === 'forbidden') purge();
+        if (kind === 'forbidden') wipe();
         setFatal(kind);
         return { ok: false, failure: '' };
       }
@@ -442,7 +571,7 @@ export function Inbox({ config, client, live, route, session }) {
   };
 
   if (!can('read')) return <Forbidden heading="Conversaciones" text="No tienes permiso para ver las conversaciones." />;
-  if (fatal === 'forbidden') return <Forbidden heading="Conversaciones" />;
+  if (locked) return <Forbidden heading="Conversaciones" />;
 
   const ownerName = (() => {
     if (!selected || selected.owner_id === undefined || selected.owner_id === null) return 'otra persona';
@@ -462,10 +591,14 @@ export function Inbox({ config, client, live, route, session }) {
   const simulation = config.mode === 'simulation';
   const hideBag = view !== 'detail' && (!id || !can('sell') || id === closedBag);
 
+  // SEC04: mientras se comprueba el permiso al volver, nada con texto de clientas está en pantalla.
+  const checking = verifying && Boolean(id);
+  const maskedCart = verifying ? { ...emptyCart(id), status: can('sell') && id ? 'loading' : 'idle' } : cart;
   let thread;
-  if (selected) {
+  if (selected && !checking) {
     thread = (
       <Thread
+        key={'thread' + epoch}
         thread={selected}
         history={history}
         titleRef={titleRef}
@@ -495,7 +628,7 @@ export function Inbox({ config, client, live, route, session }) {
       </Thread>
     );
   } else if (!id) {
-    const waiting = status === 'ready' ? groups.find((group) => group.key === 'waiting')?.items[0] : null;
+    const waiting = status === 'ready' && !verifying ? groups.find((group) => group.key === 'waiting')?.items[0] : null;
     thread = (
       <section className="bsc-conv__thread bsc-conv__welcome" aria-label="Conversación">
         <svg width="62" height="48" viewBox="0 0 62 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
@@ -514,10 +647,10 @@ export function Inbox({ config, client, live, route, session }) {
       <section className="bsc-conv__thread" aria-label="Conversación">
         <div className="bsc-conv__thread-head">
           <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__back" onClick={() => up(pathFor(''))}>← Volver</button>
-          <h2 tabIndex="-1" ref={titleRef}>{gone ? 'Conversación no disponible' : 'Cargando conversación…'}</h2>
+          <h2 tabIndex="-1" ref={titleRef}>{checking ? 'Comprobando permisos…' : gone ? 'Conversación no disponible' : 'Cargando conversación…'}</h2>
         </div>
-        <p className="bsc-conv__empty" role="status" data-state={gone ? 'gone' : 'loading'}>
-          {gone ? 'Esta conversación ya no está disponible o no tienes acceso a ella.' : 'Cargando…'}
+        <p className="bsc-conv__empty" role="status" data-state={checking ? 'verifying' : gone ? 'gone' : 'loading'}>
+          {checking ? (stalled ? 'No se muestra nada hasta confirmar tu acceso.' : 'Se muestra el chat cuando se confirme tu acceso.') : gone ? 'Esta conversación ya no está disponible o no tienes acceso a ella.' : 'Cargando…'}
         </p>
         {gone ? <button type="button" className="bsc-conv__button bsc-conv__gone" onClick={() => navigate(pathFor(''), { replace: true })}>Volver a la lista</button> : null}
       </section>
@@ -532,6 +665,12 @@ export function Inbox({ config, client, live, route, session }) {
           {demo || id ? null : <button type="button" className="bsc-conv__button" data-demo-start onClick={startDemo}>Abrir demostración</button>}
         </div>
       ) : null}
+      {verifying && stalled ? (
+        <div className="bsc-conv__session" role="alert" data-state="verify-stalled">
+          <p>No se pudo comprobar tu acceso. No se muestra ningún dato hasta confirmarlo.</p>
+          <button type="button" className="bsc-conv__button" onClick={() => verify()}>Reintentar</button>
+        </div>
+      ) : null}
       {fatal === 'session' ? (
         <div className="bsc-conv__session" role="alert">
           <SessionExpired loginUrl={config.loginUrl} />
@@ -540,8 +679,9 @@ export function Inbox({ config, client, live, route, session }) {
       ) : null}
       <div className="bsc-conv__workspace" data-view={view} data-bag-hidden={hideBag || undefined} ref={rowsRoot}>
         <List
-          groups={groups}
-          status={status}
+          key={'list' + epoch}
+          groups={verifying ? [] : groups}
+          status={verifying ? 'loading' : status}
           selectedId={id}
           onOpen={open}
           onRetry={retryList}
@@ -551,16 +691,17 @@ export function Inbox({ config, client, live, route, session }) {
         />
         {thread}
         <Cart
-          cart={cart}
-          changes={cart.changes}
+          key={'cart' + epoch}
+          cart={maskedCart}
+          changes={maskedCart.changes}
           confirmed={confirmed}
           canSell={can('sell')}
           canOrders={can('orders')}
           hasThread={Boolean(id)}
-          thread={selected}
+          thread={verifying ? null : selected}
           userId={userId}
           api={api}
-          history={history}
+          history={verifying ? emptyHistory(id) : history}
           titleRef={detailRef}
           announce={announce}
           onReload={loadCart}

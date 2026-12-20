@@ -6,8 +6,9 @@ import { classify, isFatal } from '../api.js';
 import { buildIndex, defaultPath, hrefOf, resolve, useRoute } from '../router.js';
 import { Header } from './Header.jsx';
 import { Nav } from './Nav.jsx';
-import { RouteState } from './States.jsx';
+import { Empty, RouteState } from './States.jsx';
 import { createSession, purgeSession } from '../sections/conversations/store.js';
+import { clearAssistantDraft } from '../sections/assistant/Assistant.jsx';
 
 const NOTICE_MS = 10000;
 
@@ -39,6 +40,8 @@ function useControl(live) {
     refresh: () => live.refresh('control'),
     announce: setNotice,
     fail: (error) => setData({ summary: null, error }),
+    // SEC04: otra persona o sesión cerrada: se olvida el resumen y el aviso de la anterior.
+    reset: () => { setData({ summary: null, error: null }); setNotice(''); },
     resume: (channel, opener) => { if (resumeHandler.current) resumeHandler.current(channel, opener); },
     onResume: (handler) => {
       resumeHandler.current = handler;
@@ -132,24 +135,66 @@ export function Shell({ config, client, live, views }) {
   const inbox = Boolean(View && route.tab.route === '/conversaciones');
   const frame = useRef(null);
   // Los borradores viven aquí, solo en memoria, para sobrevivir a cambiar de hilo o de sección (MSG01). No sobreviven a
-  // recargar. Se purgan al cambiar de persona, al perder el acceso (403), al desmontar y al recargar. Con 401 se conservan.
+  // recargar. Se purgan al cambiar de persona, al perder el acceso (403), al cerrar la sesión, al desmontar y al recargar.
+  // Con 401 se conservan.
   const lastSession = useRef(null);
   const session = useMemo(() => {
     purgeSession(lastSession.current);
     lastSession.current = createSession(config.userId);
     return lastSession.current;
   }, [config.userId]);
+  // SEC04: la purga alcanza a toda la aplicación, no solo a los borradores. `wave` cambia la clave de las vistas: cada una
+  // se desmonta y la siguiente nace sin hilos, historial, bolsa, pedidos, clienta ni formularios de la anterior.
+  const [wave, setWave] = useState(0);
+  const [ended, setEnded] = useState(false);
+  const user = useRef(config.userId);
   useEffect(() => {
     // Solo el permiso retirado purga; con la sesión vencida la persona sigue siendo la misma y conserva lo escrito.
-    if (isFatal(control.error) && classify(control.error) === 'forbidden') purgeSession(session);
+    if (isFatal(control.error) && classify(control.error) === 'forbidden') {
+      purgeSession(session);
+      clearAssistantDraft();
+      live.purge();
+      setWave((now) => now + 1);
+    }
   }, [session, control.error]);
+  // Otra pestaña perdió el permiso: aquí se purga igual que con un 403 propio (el transporte ya olvidó lo suyo).
+  useEffect(() => live.onPurge(() => {
+    purgeSession(lastSession.current);
+    clearAssistantDraft();
+    control.reset();
+    setWave((now) => now + 1);
+  }), [live]);
+  useEffect(() => {
+    if (user.current === config.userId) return;
+    user.current = config.userId;
+    clearAssistantDraft();
+    live.purge();
+    control.reset();
+    setWave((now) => now + 1);
+  }, [config.userId]);
+  // Cerrar la sesión desde esta pantalla (el enlace de la barra de WordPress): se descarta todo antes de salir. El clic
+  // sigue su camino. Si la página vuelve de la caché del navegador, solo encuentra este aviso.
+  useEffect(() => {
+    const onClick = (event) => {
+      const link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+      if (!link || !/[?&]action=logout(?:&|$)/.test(link.getAttribute('href') || '')) return;
+      purgeSession(lastSession.current);
+      clearAssistantDraft();
+      live.purge();
+      live.destroy();
+      control.reset();
+      setEnded(true);
+    };
+    window.document.addEventListener('click', onClick, true);
+    return () => window.document.removeEventListener('click', onClick, true);
+  }, [live]);
   useEffect(() => () => purgeSession(lastSession.current), []);
 
   // Solo Inicio depende del resumen en vivo. Los pulsos de la barra no deben redibujar formularios ni informes.
   const homeControl = route.tab?.route === '/inicio' ? control : null;
-  const content = useMemo(() => View ? (
-    <View config={config} index={index} client={client} live={live} control={homeControl} route={route} session={inbox ? session : undefined} />
-  ) : null, [View, config, index, client, live, homeControl, route, session, inbox]);
+  const content = useMemo(() => View && !ended ? (
+    <View key={'u' + config.userId + ':' + wave} config={config} index={index} client={client} live={live} control={homeControl} route={route} session={inbox ? session : undefined} />
+  ) : null, [View, config, index, client, live, homeControl, route, session, inbox, wave, ended]);
 
   // La barra, los avisos y los márgenes de wp-admin pueden cambiar después del montaje.
   // Solo la bandeja ocupa el alto restante. El menú lateral conserva el control de su ancho.
@@ -185,7 +230,11 @@ export function Shell({ config, client, live, views }) {
       <div className="bsc-app__main" ref={main} id="bsc-app-main">
         {View ? <Nav index={index} tab={route.tab} /> : null}
         {/* wp-admin ya envuelve la página en role="main": un segundo <main> duplicaría el punto de referencia. */}
-        {content || <RouteState kind={route.kind} tab={route.tab} homeHref={home ? hrefOf(home) : ''} />}
+        {ended ? (
+          <Empty heading="Chat BSC" title="Sesión cerrada" text="Se descartó lo que estaba en pantalla. Recarga la página o inicia sesión de nuevo para volver a entrar.">
+            {config.loginUrl ? <a className="bsc-app__button" href={config.loginUrl}>Iniciar sesión</a> : null}
+          </Empty>
+        ) : content || <RouteState kind={route.kind} tab={route.tab} homeHref={home ? hrefOf(home) : ''} />}
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-announce>{announcement}</p>
     </div>
