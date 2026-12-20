@@ -3847,7 +3847,94 @@ $focus: var(--bsc-focus, #6b2340);
 		font-weight: 700;
 	}
 
+	// ---- Resultados de campaña (ADM17) ----
+	.bsc-res section {
+		margin: 20px 0;
+	}
+
+	.bsc-res h2 {
+		margin: 0 0 8px;
+	}
+
+	.bsc-res__metrics {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+		gap: 10px;
+		margin: 8px 0;
+	}
+
+	.bsc-res__metric {
+		min-width: 0;
+		padding: 10px 12px;
+		border: 1px solid $line;
+		border-radius: 4px;
+		overflow-wrap: anywhere;
+
+		dt {
+			color: $muted;
+			font-size: 13px;
+			font-weight: 700;
+		}
+
+		dd {
+			margin: 2px 0 0;
+		}
+
+		strong {
+			display: block;
+			font-size: 20px;
+		}
+
+		small {
+			display: block;
+			color: $muted;
+			font-size: 12px;
+		}
+
+		// Sin dato se dice con texto y con trazo discontinuo, no solo con color.
+		&[data-missing="true"] {
+			border-style: dashed;
+			color: $muted;
+
+			strong {
+				font-size: 16px;
+				font-weight: 600;
+			}
+		}
+	}
+
+	.bsc-res__verdict {
+		margin: 8px 0;
+		padding: 8px 12px;
+		border-left: 4px solid $ink;
+		font-weight: 600;
+
+		&[data-verdict="inconclusive"] {
+			border-left-style: dashed;
+			background: var(--bsc-wait, #fdf4c6);
+		}
+
+		&[data-verdict="significant"] {
+			background: var(--bsc-info, #c7e7f1);
+		}
+	}
+
+	.bsc-res .bsc-aut__list th[scope="row"] {
+		padding: 16px 10px 16px 0;
+		border-bottom: 1px solid $line;
+		font-size: 14px;
+		letter-spacing: 0;
+		text-transform: none;
+	}
+
 	@container bscapp (max-width: #{$phone}) {
+		.bsc-res .bsc-aut__list th[scope="row"] {
+			display: block;
+			padding: 0 0 8px;
+			border-bottom: 0;
+			font-size: 15px;
+		}
+
 		.bsc-cal__grid {
 			display: block;
 			border-left: 0;

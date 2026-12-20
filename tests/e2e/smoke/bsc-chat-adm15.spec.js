@@ -391,7 +391,7 @@ test.describe('Calendario de campañas en la aplicación de Chat BSC', () => {
     const mine = day(page, 5).locator('[data-campaign="' + uid(1) + '"]');
     await expect(mine).toContainText('San Valentín');
     await expect(mine).toContainText('Programada');
-    await expect(mine.locator('a')).toHaveAttribute('href', '#/campanas');
+    await expect(mine.locator('a')).toHaveAttribute('href', '#/campanas/' + uid(1));
   });
 
   test('el mes cambia con teclado y botones, Hoy regresa y los extremos se desactivan', async ({ context, page }) => {

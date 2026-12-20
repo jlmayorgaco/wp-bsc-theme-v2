@@ -7,6 +7,7 @@
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { Builder } from './Builder.jsx';
 import { Calendar } from './Calendar.jsx';
+import { Results } from './Results.jsx';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
 
 const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
@@ -237,6 +238,7 @@ function CampaignList({ config, client, focus }) {
                     <td data-label="Próxima salida">{UPCOMING.includes(item.state) ? when(item.send_at, 'Sin fecha') : '—'}</td>
                     <td data-label="Acciones">
                       <div className="bsc-cmp__actions">
+                        <a className="bsc-app__button" href={'#/campanas/' + encodeURIComponent(item.id)} data-results="" aria-label={'Resultados de ' + item.name}>Resultados</a>
                         <button type="button" className="bsc-app__button" data-detail="" aria-label={'Ver detalle de ' + item.name} onClick={() => open(item)}>Detalle</button>
                         {item.state === 'draft' || item.state === 'ready'
                           ? <button type="button" className="bsc-app__button" data-audience="" aria-label={(item.state === 'ready' ? 'Rearmar audiencia de ' : 'Armar audiencia de ') + item.name} disabled={busy} onClick={() => act('audience', item)}>{item.state === 'ready' ? 'Rearmar audiencia' : 'Armar audiencia'}</button>
@@ -303,7 +305,7 @@ function CampaignList({ config, client, focus }) {
   );
 }
 
-/** Lista, constructor y calendario comparten la ruta de la sección: `#/campanas`, `#/campanas/nueva` (ADM16) y `#/campanas/calendario` (ADM15). */
+/** La sección tiene cuatro vistas: `#/campanas` (lista), `#/campanas/nueva` (ADM16), `#/campanas/calendario` (ADM15) y `#/campanas/<id>` (resultados, ADM17). */
 export function Campaigns(props) {
   const path = (props.route && props.route.path) || '';
   const first = useRef(true);
@@ -311,5 +313,7 @@ export function Campaigns(props) {
   useEffect(() => { first.current = false; }, []);
   if (/\/nueva$/.test(path)) return <Builder config={props.config} client={props.client} focus={moved} />;
   if (/\/calendario$/.test(path)) return <Calendar config={props.config} client={props.client} />;
+  const one = path.match(/^\/campanas\/([A-Za-z0-9-]{8,64})$/);
+  if (one) return <Results config={props.config} client={props.client} id={one[1]} focus={moved} />;
   return <CampaignList config={props.config} client={props.client} focus={moved} />;
 }

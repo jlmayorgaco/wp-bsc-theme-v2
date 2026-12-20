@@ -249,7 +249,7 @@ export function Calendar({ config, client }) {
                 })}
                 {here.map((item) => (
                   <li key={item.id} className="bsc-cal__campaign" data-campaign={item.id} data-state={item.state} data-clash={clash && clash.list.includes(item) ? 'true' : undefined}>
-                    <a href="#/campanas">{item.name}</a>
+                    <a href={'#/campanas/' + encodeURIComponent(item.id)}>{item.name}</a>
                     <small>{STATES[item.state] || 'Desconocido'}</small>
                   </li>
                 ))}
