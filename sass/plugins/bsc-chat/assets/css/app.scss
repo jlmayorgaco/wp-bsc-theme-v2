@@ -1,31 +1,35 @@
 @use 'workspace';
+@use '_tokens' as tokens;
 
 // Aplicación de Chat BSC dentro de wp-admin (APP01).
 //
 // Todo está acotado a #bsc-chat-app: no toca el lateral, la barra superior ni nada más de WordPress.
-// Los colores salen de tokens.css (.bsc-chat); el valor de respaldo evita una página sin color si no cargara.
+// Los valores salen de _tokens.scss (UX03): variables `--bsc-app-*` declaradas en la raíz. El color de marca viene de tokens.css
+// (.bsc-chat) con el mismo valor de respaldo, para que no quede una página sin color si no cargara.
 // El ancho útil lo da el contenedor y no la ventana, porque el lateral de WordPress ocupa 160 px, 36 px o nada.
-$phone: 760px;
-$tablet: 1120px;
-$ink: var(--bsc-ink, #303030);
-$line: var(--bsc-line, #dedcdb);
-$pink: var(--bsc-pink, #f7c0cd);
-$muted: var(--bsc-muted, #666463);
-$focus: var(--bsc-focus, #6b2340);
+$phone: tokens.$phone;
+$tablet: tokens.$tablet;
+$ink: var(--bsc-app-ink);
+$line: var(--bsc-app-line);
+$pink: var(--bsc-app-pink);
+$muted: var(--bsc-app-muted);
+$focus: var(--bsc-app-focus);
 
 #bsc-chat-app {
+	@include tokens.root;
+
 	container-type: inline-size;
 	container-name: bscapp;
-	margin: 20px 0 0;
-	background: #fff;
-	border: 1px solid $line;
+	margin: var(--bsc-app-space-5) 0 0;
+	background: var(--bsc-app-surface);
+	border: var(--bsc-app-bw) solid $line;
 	color: $ink;
-	font: 15px/1.45 Helvetica, Arial, sans-serif;
+	font: var(--bsc-app-fs-md)/var(--bsc-app-lh) var(--bsc-app-font);
 
 	// Medidas comunes de los controles (UX02): un alto de campo, un radio de campo y un radio de botón.
-	--bsc-control-h: 44px;
-	--bsc-radius: 4px;
-	--bsc-radius-button: 999px;
+	--bsc-control-h: var(--bsc-app-touch);
+	--bsc-radius: var(--bsc-app-radius-sm);
+	--bsc-radius-button: var(--bsc-app-radius-pill);
 
 	*,
 	*::before,
@@ -58,8 +62,8 @@ $focus: var(--bsc-focus, #6b2340);
 	button:focus-visible,
 	select:focus-visible,
 	input:focus-visible {
-		outline: 2px solid $focus;
-		outline-offset: 2px;
+		outline: var(--bsc-app-focus-width) solid $focus;
+		outline-offset: var(--bsc-app-focus-offset);
 	}
 
 	// Foco que se mueve solo al navegar (Shell.jsx lo lleva al h1, que tiene tabindex="-1"): el lector de pantalla lo
@@ -70,7 +74,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	h1[tabindex="-1"]:focus-visible {
-		outline: 2px solid $focus;
+		outline: var(--bsc-app-focus-width) solid $focus;
 		outline-offset: 4px;
 		box-shadow: none;
 	}
@@ -104,7 +108,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// Mensajes de arranque (sin JavaScript o error de montaje).
 	.bsc-app__boot {
-		padding: 24px 38px;
+		padding: var(--bsc-app-space-6) var(--bsc-app-gutter);
 		color: $muted;
 	}
 
@@ -113,8 +117,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-app__shell {
 		.bsc-app__ghost {
 			display: inline-block;
-			border-radius: 999px;
-			background: rgb(255 255 255 / 55%);
+			border-radius: var(--bsc-app-radius-pill);
+			background: var(--bsc-app-veil);
 		}
 
 		.bsc-app__ghost--pill {
@@ -125,12 +129,12 @@ $focus: var(--bsc-focus, #6b2340);
 		.bsc-app__ghost--queue {
 			inline-size: var(--bsc-queue-w);
 			block-size: 12px;
-			margin-block: 16px;
+			margin-block: var(--bsc-app-space-4);
 		}
 
 		.bsc-app__ghost--button {
 			inline-size: var(--bsc-pause-w);
-			block-size: 44px;
+			block-size: var(--bsc-app-touch);
 		}
 
 		.bsc-app__ghost--menu {
@@ -164,8 +168,8 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		justify-content: center;
 		min-block-size: var(--bsc-control-h);
-		padding: 8px 24px;
-		border: 1px solid $ink;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-6);
+		border: var(--bsc-app-bw) solid $ink;
 		border-radius: var(--bsc-radius-button);
 		background: transparent;
 		color: $ink;
@@ -175,7 +179,7 @@ $focus: var(--bsc-focus, #6b2340);
 		transition: background-color 0.15s, color 0.15s;
 
 		&:hover:not(:disabled, [aria-disabled="true"]) {
-			background: var(--bsc-outgoing, #fce6ec);
+			background: var(--bsc-app-outgoing);
 		}
 
 		&--solid,
@@ -186,7 +190,7 @@ $focus: var(--bsc-focus, #6b2340);
 			font-weight: 700;
 
 			&:hover:not(:disabled, [aria-disabled="true"]) {
-				background: #4b3a40;
+				background: var(--bsc-app-ink-hover);
 				color: #fff;
 			}
 		}
@@ -211,7 +215,7 @@ $focus: var(--bsc-focus, #6b2340);
 				width: 14px;
 				height: 14px;
 				margin-left: 10px;
-				border: 2px solid currentcolor;
+				border: var(--bsc-app-bw-strong) solid currentcolor;
 				border-right-color: transparent;
 				border-radius: 50%;
 				animation: bsc-app-spin 0.9s linear infinite;
@@ -231,13 +235,13 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		gap: 10px 18px;
 		min-height: 70px;
-		padding: 8px 38px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-gutter);
 		background: $pink;
 
 		a {
 			display: inline-flex;
 			align-items: center;
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			text-decoration: none;
 		}
 	}
@@ -253,17 +257,17 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		min-height: 32px;
 		padding: 0 14px;
-		border: 1px solid currentcolor;
+		border: var(--bsc-app-bw) solid currentcolor;
 		border-radius: 16px;
-		background: #fff;
+		background: var(--bsc-app-surface);
 		font-weight: 700;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 
 		&::before {
 			content: "";
 			width: 8px;
 			height: 8px;
-			margin-right: 8px;
+			margin-right: var(--bsc-app-space-2);
 			border-radius: 50%;
 			background: currentcolor;
 		}
@@ -271,7 +275,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-app__queue {
 		min-inline-size: var(--bsc-queue-w);
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	// Avisos de la cabecera: sin red y resultado de la pausa.
@@ -281,54 +285,54 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-app__banner {
 		margin: 0;
-		padding: 10px 38px;
-		background: var(--bsc-info, #c7e7f1);
-		border-bottom: 1px solid $ink;
+		padding: 10px var(--bsc-app-gutter);
+		background: var(--bsc-app-info);
+		border-bottom: var(--bsc-app-bw) solid $ink;
 
 		&--warn {
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 	}
 
 	.bsc-app__main {
 		min-height: 360px;
-		padding: 32px 38px 56px;
+		padding: 32px var(--bsc-app-gutter) 56px;
 	}
 
 	.bsc-app__view {
-		max-width: 1140px;
+		max-width: var(--bsc-app-view-max);
 	}
 
 	.bsc-app__title {
-		font-size: 24px;
+		font-size: var(--bsc-app-fs-title);
 	}
 
 	.bsc-app__status {
 		min-height: 22px;
-		margin: 8px 0;
+		margin: var(--bsc-app-space-2) 0;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-app__manual {
-		margin: 0 0 16px;
-		padding: 12px 16px;
-		background: var(--bsc-wait, #fdf4c6);
+		margin: 0 0 var(--bsc-app-space-4);
+		padding: var(--bsc-app-space-3) var(--bsc-app-space-4);
+		background: var(--bsc-app-wait);
 		border-left: 4px solid $ink;
 	}
 
 	// Estados comunes.
 	.bsc-app__state {
-		max-width: 640px;
-		margin: 16px 0;
-		padding: 18px 20px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		max-width: var(--bsc-app-state-max);
+		margin: var(--bsc-app-space-4) 0;
+		padding: 18px var(--bsc-app-space-5);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 
 		p + .bsc-app__button,
 		p + a {
-			margin-top: 12px;
+			margin-top: var(--bsc-app-space-3);
 		}
 
 		&--error,
@@ -339,13 +343,13 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		> .bsc-app__title {
-			margin-bottom: 8px;
+			margin-bottom: var(--bsc-app-space-2);
 		}
 	}
 
 	.bsc-app__state-title {
 		margin-bottom: 6px;
-		font-size: 17px;
+		font-size: var(--bsc-app-fs-xl);
 	}
 
 	.bsc-app__spinner {
@@ -354,7 +358,7 @@ $focus: var(--bsc-focus, #6b2340);
 		height: 14px;
 		margin-right: 10px;
 		vertical-align: -2px;
-		border: 2px solid $line;
+		border: var(--bsc-app-bw-strong) solid $line;
 		border-top-color: $ink;
 		border-radius: 50%;
 		animation: bsc-app-spin 0.9s linear infinite;
@@ -364,19 +368,19 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-app__grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 20px;
+		gap: var(--bsc-app-space-5);
 	}
 
 	.bsc-app__card {
 		min-width: 0;
-		padding: 18px 20px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: 18px var(--bsc-app-space-5);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 
 		h2 {
-			margin-bottom: 12px;
-			font-size: 17px;
+			margin-bottom: var(--bsc-app-space-3);
+			font-size: var(--bsc-app-fs-xl);
 		}
 
 		&--wide {
@@ -388,9 +392,9 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px 12px;
-		padding: 8px 0;
-		border-bottom: 1px solid $line;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-2) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		&:last-child {
 			border-bottom: 0;
@@ -412,7 +416,7 @@ $focus: var(--bsc-focus, #6b2340);
 			width: 10px;
 			height: 10px;
 			margin-right: 6px;
-			border: 2px solid currentcolor;
+			border: var(--bsc-app-bw-strong) solid currentcolor;
 			border-radius: 50%;
 		}
 	}
@@ -428,13 +432,13 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-app__row-action {
-		min-width: 44px;
+		min-width: var(--bsc-app-touch);
 	}
 
 	.bsc-app__facts {
 		display: grid;
 		grid-template-columns: 1fr auto;
-		gap: 8px 12px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		margin: 0;
 
 		dt {
@@ -453,14 +457,14 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-app__fresh {
 		margin-top: 10px;
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-app__link,
 	.bsc-app__card a {
 		display: inline-flex;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--bsc-app-touch);
 		color: $focus;
 	}
 
@@ -480,9 +484,9 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 12px;
+		gap: 6px var(--bsc-app-space-3);
 		padding: 10px 0;
-		border-bottom: 1px solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		a {
 			margin-left: auto;
@@ -494,35 +498,35 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-app__badge {
-		padding: 2px 8px;
-		border: 1px solid currentcolor;
-		border-radius: 4px;
-		background: var(--bsc-wait, #fdf4c6);
-		font-size: 12px;
+		padding: 2px var(--bsc-app-space-2);
+		border: var(--bsc-app-bw) solid currentcolor;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-wait);
+		font-size: var(--bsc-app-fs-2xs);
 		text-transform: uppercase;
 		letter-spacing: 1px;
 	}
 
 	// Confirmación de pausa.
 	.bsc-app__dialog {
-		width: min(480px, calc(100% - 32px));
-		padding: 24px;
-		border: 1px solid $ink;
-		border-radius: 4px;
+		width: min(var(--bsc-app-dialog-w), calc(100% - 32px));
+		padding: var(--bsc-app-space-6);
+		border: var(--bsc-app-bw) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
 		color: $ink;
-		font: 15px/1.45 Helvetica, Arial, sans-serif;
+		font: var(--bsc-app-fs-md)/var(--bsc-app-lh) var(--bsc-app-font);
 
 		fieldset {
-			margin: 16px 0;
-			padding: 8px 12px;
-			border: 1px solid $line;
+			margin: var(--bsc-app-space-4) 0;
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+			border: var(--bsc-app-bw) solid $line;
 		}
 
 		label {
 			display: flex;
 			align-items: center;
-			gap: 8px;
-			min-height: 44px;
+			gap: var(--bsc-app-space-2);
+			min-height: var(--bsc-app-touch);
 		}
 
 		input[type="radio"] {
@@ -533,7 +537,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		&::backdrop {
-			background: rgb(48 48 48 / 45%);
+			background: var(--bsc-app-scrim);
 		}
 	}
 
@@ -541,7 +545,7 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	@container bscapp (max-width: #{$tablet}) {
@@ -554,21 +558,21 @@ $focus: var(--bsc-focus, #6b2340);
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-app__bar {
 			min-height: 57px;
-			padding: 8px 16px;
-			gap: 4px 12px;
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-4);
+			gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
 		}
 
 		.bsc-app__brand {
-			font-size: 24px;
+			font-size: var(--bsc-app-fs-title);
 		}
 
 		.bsc-app__banner {
-			padding: 10px 16px;
+			padding: 10px var(--bsc-app-space-4);
 		}
 
 		.bsc-app__main {
 			min-height: 240px;
-			padding: 20px 16px 40px;
+			padding: var(--bsc-app-space-5) var(--bsc-app-space-4) 40px;
 		}
 
 		.bsc-app__grid {
@@ -578,19 +582,19 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// Bandeja dentro de wp-admin. El ancho útil excluye la barra lateral de WordPress.
 	.bsc-app__frame {
-		--bsc-divider: #e9e5e7;
-		--bsc-accent: #943050;
+		--bsc-divider: var(--bsc-app-divider);
+		--bsc-accent: var(--bsc-app-accent);
 
 		display: flex;
 		flex-direction: column;
 
-		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-		color: #29262a;
+		font-family: var(--bsc-app-font-inbox);
+		color: var(--bsc-app-text);
 
 		.bsc-app__bar {
 			flex: none;
 			gap: 14px;
-			padding: 6px 20px;
+			padding: 6px var(--bsc-app-space-5);
 			min-height: 58px;
 		}
 
@@ -603,7 +607,7 @@ $focus: var(--bsc-focus, #6b2340);
 		.bsc-app__pill {
 			font-weight: 500;
 			border: 0;
-			background: rgb(255 255 255 / 55%);
+			background: var(--bsc-app-veil);
 			padding: 0 10px;
 		}
 
@@ -613,8 +617,8 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-app__button--pause {
 			min-inline-size: 0;
-			padding-inline: 12px;
-			font-size: 13px;
+			padding-inline: var(--bsc-app-space-3);
+			font-size: var(--bsc-app-fs-xs);
 		}
 
 		// UX01: pausar o reanudar es una acción secundaria de la cabecera. Contorno sobre la banda rosa, sin el relleno negro
@@ -627,7 +631,7 @@ $focus: var(--bsc-focus, #6b2340);
 			font-weight: 600;
 
 			&:hover:not(:disabled, [aria-disabled="true"]) {
-				background: rgb(255 255 255 / 55%);
+				background: var(--bsc-app-veil);
 				color: $ink;
 			}
 		}
@@ -652,9 +656,9 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__nav {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: var(--bsc-app-space-4);
 		margin-left: auto;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-conv__icon {
@@ -676,9 +680,9 @@ $focus: var(--bsc-focus, #6b2340);
 		background: transparent;
 		border: 0;
 		border-radius: 10px;
-		min-width: 44px;
-		min-height: 44px;
-		font-size: 14px;
+		min-width: var(--bsc-app-touch);
+		min-height: var(--bsc-app-touch);
+		font-size: var(--bsc-app-fs-sm);
 		font-weight: 600;
 		cursor: pointer;
 
@@ -698,8 +702,8 @@ $focus: var(--bsc-focus, #6b2340);
 		max-height: 60dvh;
 		padding: 6px;
 		overflow-y: auto;
-		background: white;
-		border: 1px solid var(--bsc-divider);
+		background: var(--bsc-app-surface);
+		border: var(--bsc-app-bw) solid var(--bsc-divider);
 		border-radius: 12px;
 		box-shadow: 0 5px 20px rgb(49 20 30 / 14%);
 
@@ -708,7 +712,7 @@ $focus: var(--bsc-focus, #6b2340);
 			display: flex;
 			align-items: center;
 			padding: 0 14px;
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			border-radius: 6px;
 			border: 0;
 			font: inherit;
@@ -732,8 +736,8 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-conv__demo {
 		.bsc-conv__button {
-			padding: 0 12px;
-			font-size: 13px;
+			padding: 0 var(--bsc-app-space-3);
+			font-size: var(--bsc-app-fs-xs);
 			background: transparent;
 			color: $ink;
 			border: 0;
@@ -747,15 +751,15 @@ $focus: var(--bsc-focus, #6b2340);
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
-		gap: 8px 12px;
-		padding: 4px 16px;
-		background: var(--bsc-wait, #fdf4c6);
-		font-size: 13px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-1) var(--bsc-app-space-4);
+		background: var(--bsc-app-wait);
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-conv__session {
 		justify-content: flex-start;
-		padding: 8px 16px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-4);
 
 		.bsc-app__state {
 			margin: 0;
@@ -772,7 +776,7 @@ $focus: var(--bsc-focus, #6b2340);
 		grid-template-columns: var(--bsc-list-width) minmax(0, 1fr) clamp(302px, 26%, 402px);
 		flex: 1;
 		min-height: 0;
-		border-top: 1px solid var(--bsc-divider);
+		border-top: var(--bsc-app-bw) solid var(--bsc-divider);
 
 		&[data-bag-hidden] {
 			grid-template-columns: var(--bsc-list-width) minmax(0, 1fr);
@@ -801,16 +805,16 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__list {
-		border-right: 1px solid var(--bsc-divider);
+		border-right: var(--bsc-app-bw) solid var(--bsc-divider);
 	}
 
 	.bsc-conv__welcome {
 		align-items: center;
 		justify-content: center;
-		gap: 16px;
+		gap: var(--bsc-app-space-4);
 		text-align: center;
-		padding: 24px;
-		background: #fdfbfc;
+		padding: var(--bsc-app-space-6);
+		background: var(--bsc-app-canvas);
 
 		h2 {
 			font-size: 20px;
@@ -841,7 +845,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__list-head {
-		padding: 12px 17px 8px;
+		padding: var(--bsc-app-space-3) 17px var(--bsc-app-space-2);
 	}
 
 	.bsc-conv__filters {
@@ -851,26 +855,26 @@ $focus: var(--bsc-focus, #6b2340);
 		row-gap: 10px;
 
 		.bsc-app__title {
-			font-size: 17px;
+			font-size: var(--bsc-app-fs-xl);
 			letter-spacing: -0.4px;
 		}
 
 		input,
 		select {
 			width: 100%;
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			margin: 0;
 			padding: 0;
 			border: 0;
-			border-radius: 8px;
+			border-radius: var(--bsc-app-radius-md);
 			background: transparent;
 			box-shadow: none;
-			font-size: 14px;
+			font-size: var(--bsc-app-fs-sm);
 		}
 
 		select {
 			width: auto;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			color: $muted;
 		}
 
@@ -885,27 +889,27 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		align-items: center;
 		gap: 9px;
-		padding: 0 12px;
+		padding: 0 var(--bsc-app-space-3);
 		background: #f6f4f5;
 		border-radius: 10px;
 		color: $muted;
 	}
 
 	.bsc-conv__group-title {
-		padding: 4px 0 0;
+		padding: var(--bsc-app-space-1) 0 0;
 	}
 
 	.bsc-conv__group-toggle {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 		width: 100%;
-		min-height: 44px;
+		min-height: var(--bsc-app-touch);
 		padding: 0 18px;
 		border: 0;
 		background: transparent;
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 		font-weight: 600;
 		text-align: left;
 		cursor: pointer;
@@ -923,7 +927,7 @@ $focus: var(--bsc-focus, #6b2340);
 		padding: 1px 7px;
 		background: #f0edef;
 		border-radius: 12px;
-		font-size: 12px;
+		font-size: var(--bsc-app-fs-2xs);
 	}
 
 	.bsc-conv__chevron {
@@ -936,7 +940,7 @@ $focus: var(--bsc-focus, #6b2340);
 		gap: 14px;
 		width: 100%;
 		min-height: 76px;
-		padding: 10px 16px;
+		padding: 10px var(--bsc-app-space-4);
 		border: 0;
 		border-left: 3px solid transparent;
 		border-radius: 0;
@@ -946,11 +950,11 @@ $focus: var(--bsc-focus, #6b2340);
 
 		&[aria-current] {
 			background: var(--bsc-selected, #fdf1f5);
-			border-left-color: #d0527e;
+			border-left-color: var(--bsc-app-rail);
 		}
 
 		&:hover {
-			background: var(--bsc-outgoing, #fce6ec);
+			background: var(--bsc-app-outgoing);
 		}
 	}
 
@@ -963,7 +967,7 @@ $focus: var(--bsc-focus, #6b2340);
 		height: 42px;
 		border-radius: 50%;
 		background: #eae5e2;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 		font-weight: 600;
 
 		&[data-channel="whatsapp"] {
@@ -1027,10 +1031,10 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-conv__row-preview {
 		display: block;
-		margin-top: 4px;
+		margin-top: var(--bsc-app-space-1);
 		overflow: hidden;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -1043,7 +1047,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__time,
 	.bsc-conv__channel {
 		color: $muted;
-		font-size: 12px;
+		font-size: var(--bsc-app-fs-2xs);
 	}
 
 	.bsc-conv__time {
@@ -1057,18 +1061,18 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__empty {
-		padding: 24px;
+		padding: var(--bsc-app-space-6);
 		color: $muted;
 	}
 
 	.bsc-conv__list-action {
-		margin: 0 24px 16px;
+		margin: 0 var(--bsc-app-space-6) var(--bsc-app-space-4);
 	}
 
 	.bsc-conv__button {
 		min-block-size: var(--bsc-control-h);
-		padding: 8px 24px;
-		border: 1px solid $ink;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-6);
+		border: var(--bsc-app-bw) solid $ink;
 		border-radius: var(--bsc-radius-button);
 		background: $ink;
 		color: #fff;
@@ -1077,7 +1081,7 @@ $focus: var(--bsc-focus, #6b2340);
 		transition: background-color 0.15s, color 0.15s;
 
 		&:hover:not(:disabled) {
-			background: #4b3a40;
+			background: var(--bsc-app-ink-hover);
 			color: #fff;
 		}
 
@@ -1095,7 +1099,7 @@ $focus: var(--bsc-focus, #6b2340);
 			color: $ink;
 
 			&:hover:not(:disabled) {
-				background: var(--bsc-outgoing, #fce6ec);
+				background: var(--bsc-app-outgoing);
 				color: $ink;
 			}
 		}
@@ -1106,8 +1110,8 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		gap: 14px;
 		min-height: 72px;
-		padding: 10px 20px;
-		border-bottom: 1px solid var(--bsc-divider);
+		padding: 10px var(--bsc-app-space-5);
+		border-bottom: var(--bsc-app-bw) solid var(--bsc-divider);
 
 		> div {
 			min-width: 0;
@@ -1115,7 +1119,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 		h2 {
 			overflow: hidden;
-			font-size: 17px;
+			font-size: var(--bsc-app-fs-xl);
 			text-overflow: ellipsis;
 			white-space: nowrap;
 
@@ -1135,8 +1139,8 @@ $focus: var(--bsc-focus, #6b2340);
 			align-items: center;
 			justify-content: center;
 			gap: 6px;
-			min-width: 44px;
-			font-size: 14px;
+			min-width: var(--bsc-app-touch);
+			font-size: var(--bsc-app-fs-sm);
 			border-color: $line;
 		}
 	}
@@ -1147,7 +1151,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__back {
-		min-width: 44px;
+		min-width: var(--bsc-app-touch);
 		padding: 0;
 		justify-content: center;
 		align-items: center;
@@ -1166,12 +1170,12 @@ $focus: var(--bsc-focus, #6b2340);
 		flex: 1 1 auto;
 		min-height: 0;
 		padding: 18px clamp(18px, 3cqi, 52px);
-		background: #fdfbfc;
+		background: var(--bsc-app-canvas);
 	}
 
 	.bsc-conv__older {
 		display: block;
-		margin: 0 auto 16px;
+		margin: 0 auto var(--bsc-app-space-4);
 	}
 
 	.bsc-conv__new-messages {
@@ -1185,10 +1189,10 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__day {
 		display: flex;
 		align-items: center;
-		gap: 16px;
-		margin: 0 0 20px;
+		gap: var(--bsc-app-space-4);
+		margin: 0 0 var(--bsc-app-space-5);
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 
 		&::before,
 		&::after {
@@ -1202,7 +1206,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__message {
 		width: fit-content;
 		max-width: 85%;
-		margin: 0 0 16px;
+		margin: 0 0 var(--bsc-app-space-4);
 
 		&--out {
 			margin-left: auto;
@@ -1220,16 +1224,16 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-conv__time {
 			display: block;
-			margin: 4px 2px 0;
+			margin: var(--bsc-app-space-1) 2px 0;
 			white-space: normal;
 		}
 	}
 
 	.bsc-conv__bubble {
-		padding: 12px 16px;
+		padding: var(--bsc-app-space-3) var(--bsc-app-space-4);
 		border-radius: 17px 17px 17px 4px;
-		border: 1px solid var(--bsc-divider);
-		background: white;
+		border: var(--bsc-app-bw) solid var(--bsc-divider);
+		background: var(--bsc-app-surface);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -1241,8 +1245,8 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		justify-content: space-between;
 		gap: 6px;
-		padding: 6px 18px 16px;
-		border-top: 1px solid var(--bsc-divider);
+		padding: 6px 18px var(--bsc-app-space-4);
+		border-top: var(--bsc-app-bw) solid var(--bsc-divider);
 
 		&:has(.bsc-conv__panel, .bsc-conv__window, .bsc-conv__error, .bsc-conv__note-warn, .bsc-conv__reason):not(:has(.bsc-conv__options)) {
 			max-height: 66%;
@@ -1259,15 +1263,15 @@ $focus: var(--bsc-focus, #6b2340);
 			outline: 0;
 			box-shadow: none;
 			background: transparent;
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 			line-height: 24px;
 			resize: none;
 		}
 
 		select,
 		input[type="number"] {
-			min-height: 44px;
-			font-size: 16px;
+			min-height: var(--bsc-app-touch);
+			font-size: var(--bsc-app-fs-lg);
 		}
 	}
 
@@ -1289,14 +1293,14 @@ $focus: var(--bsc-focus, #6b2340);
 			padding: 0 1px;
 			border: 0;
 			border-radius: 0;
-			font-size: 14px;
+			font-size: var(--bsc-app-fs-sm);
 			font-weight: 500;
 			color: $muted;
-			border-bottom: 2px solid transparent;
+			border-bottom: var(--bsc-app-bw-strong) solid transparent;
 
 			&[aria-pressed="true"] {
 				color: $ink;
-				border-bottom-color: #d0527e;
+				border-bottom-color: var(--bsc-app-rail);
 				font-weight: 600;
 			}
 		}
@@ -1329,7 +1333,7 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		gap: 10px;
 		padding: 6px 7px 6px 14px;
-		border: 1px solid #d7cfd3;
+		border: var(--bsc-app-bw) solid #d7cfd3;
 		border-radius: 16px;
 
 		&:focus-within {
@@ -1338,13 +1342,13 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		&--note {
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 
 		.bsc-conv__button {
 			display: grid;
 			place-items: center;
-			width: 44px;
+			width: var(--bsc-app-touch);
 			padding: 0;
 		}
 	}
@@ -1360,10 +1364,10 @@ $focus: var(--bsc-focus, #6b2340);
 		flex-basis: 100%;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
-		padding: 12px;
-		border: 1px solid $line;
-		border-radius: 8px;
+		gap: var(--bsc-app-space-2);
+		padding: var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-md);
 		background: var(--bsc-selected, #fdf1f5);
 	}
 
@@ -1371,9 +1375,9 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__label {
 		display: grid;
 		flex-basis: 100%;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-conv__error {
@@ -1385,21 +1389,21 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__window {
 		flex-basis: 100%;
 		margin: 0;
-		padding: 8px 12px;
-		border-left: 8px solid var(--bsc-wait, #fdf4c6);
-		background: var(--bsc-panel, #faf9f9);
-		font-size: 14px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		border-left: 8px solid var(--bsc-app-wait);
+		background: var(--bsc-app-panel);
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-conv__window {
 		display: grid;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 		justify-items: start;
 	}
 
 	.bsc-conv__detail {
 		padding: 0 18px 18px;
-		border-left: 1px solid var(--bsc-divider);
+		border-left: var(--bsc-app-bw) solid var(--bsc-divider);
 
 		.bsc-conv__back {
 			display: inline-flex;
@@ -1411,10 +1415,10 @@ $focus: var(--bsc-focus, #6b2340);
 		justify-content: space-between;
 		align-items: center;
 		min-height: 72px;
-		border-bottom: 1px solid var(--bsc-divider);
+		border-bottom: var(--bsc-app-bw) solid var(--bsc-divider);
 
 		h2 {
-			font-size: 17px;
+			font-size: var(--bsc-app-fs-xl);
 
 			&:focus {
 				outline: none;
@@ -1428,33 +1432,33 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__detail-heading {
-		margin-top: 16px;
-		font-size: 16px;
+		margin-top: var(--bsc-app-space-4);
+		font-size: var(--bsc-app-fs-lg);
 	}
 
 	.bsc-conv__product,
 	.bsc-conv__detail-line {
 		padding: 13px 0;
-		border-bottom: 1px solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 	}
 
 	.bsc-conv__product {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 
 		&--changed {
 			margin: 0 -10px;
 			padding-inline: 10px;
-			border-left: 8px solid var(--bsc-wait, #fdf4c6);
-			background: var(--bsc-panel, #faf9f9);
+			border-left: 8px solid var(--bsc-app-wait);
+			background: var(--bsc-app-panel);
 		}
 	}
 
 	.bsc-conv__product-info {
 		display: grid;
 		flex: 1;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		min-width: 0;
 
 		.bsc-conv__detail-line {
@@ -1469,49 +1473,49 @@ $focus: var(--bsc-focus, #6b2340);
 		flex: 0 0 40px;
 		height: 56px;
 		background: #faf6f5;
-		border-radius: 8px;
+		border-radius: var(--bsc-app-radius-md);
 		color: $muted;
 	}
 
 	.bsc-conv__detail-line {
 		display: flex;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	.bsc-conv__mark {
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 		font-weight: 700;
 	}
 
 	.bsc-conv__warn {
 		display: grid;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 		justify-items: start;
-		margin: 16px 0;
-		padding: 12px;
-		border-left: 8px solid var(--bsc-wait, #fdf4c6);
-		background: var(--bsc-panel, #faf9f9);
+		margin: var(--bsc-app-space-4) 0;
+		padding: var(--bsc-app-space-3);
+		border-left: 8px solid var(--bsc-app-wait);
+		background: var(--bsc-app-panel);
 	}
 
 	// Bolsa editable y enlace de pago (APP06).
 	.bsc-conv__lock,
 	.bsc-conv__ok {
-		margin: 16px 0 0;
-		padding: 12px;
-		border-left: 8px solid var(--bsc-info, #c7e7f1);
-		background: #fff;
-		font-size: 14px;
+		margin: var(--bsc-app-space-4) 0 0;
+		padding: var(--bsc-app-space-3);
+		border-left: 8px solid var(--bsc-app-info);
+		background: var(--bsc-app-surface);
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-conv__ok {
-		border-left-color: var(--bsc-info, #c7e7f1);
+		border-left-color: var(--bsc-app-info);
 	}
 
 	.bsc-conv__qty {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 
 		output {
 			min-width: 28px;
@@ -1521,11 +1525,11 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__step {
-		width: 44px;
-		height: 44px;
-		border: 1px solid $line;
+		width: var(--bsc-app-touch);
+		height: var(--bsc-app-touch);
+		border: var(--bsc-app-bw) solid $line;
 		border-radius: 50%;
-		background: #fff;
+		background: var(--bsc-app-surface);
 		color: $ink;
 		font-size: 20px;
 		line-height: 1;
@@ -1539,37 +1543,37 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-conv__remove {
 		justify-self: start;
-		min-height: 44px;
-		padding: 4px 12px;
+		min-height: var(--bsc-app-touch);
+		padding: var(--bsc-app-space-1) var(--bsc-app-space-3);
 		border: 0;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 		text-decoration: underline;
 	}
 
 	.bsc-conv__catalog {
 		display: grid;
-		gap: 8px;
-		margin-top: 20px;
-		padding-top: 4px;
-		border-top: 1px solid $ink;
+		gap: var(--bsc-app-space-2);
+		margin-top: var(--bsc-app-space-5);
+		padding-top: var(--bsc-app-space-1);
+		border-top: var(--bsc-app-bw) solid $ink;
 	}
 
 	.bsc-conv__search {
 		display: flex;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 
 		.bsc-conv__button {
-			padding-inline: 16px;
+			padding-inline: var(--bsc-app-space-4);
 		}
 
 		input {
 			flex: 1 1 0;
 			width: 0;
 			min-width: 0;
-			min-height: 44px;
-			padding: 8px 12px;
-			border: 1px solid $line;
-			background: #fff;
+			min-height: var(--bsc-app-touch);
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+			border: var(--bsc-app-bw) solid $line;
+			background: var(--bsc-app-surface);
 			color: $ink;
 		}
 	}
@@ -1578,9 +1582,9 @@ $focus: var(--bsc-focus, #6b2340);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 4px 12px;
-		padding: 12px 0;
-		border-bottom: 1px solid $line;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-3) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		> div {
 			display: grid;
@@ -1596,7 +1600,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__bag-actions {
 		display: grid;
 		gap: 10px;
-		margin-top: 20px;
+		margin-top: var(--bsc-app-space-5);
 
 		.bsc-conv__button {
 			width: 100%;
@@ -1604,12 +1608,12 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__status-block {
-		margin-top: 20px;
-		padding-top: 4px;
-		border-top: 1px solid $ink;
+		margin-top: var(--bsc-app-space-5);
+		padding-top: var(--bsc-app-space-1);
+		border-top: var(--bsc-app-bw) solid $ink;
 
 		.bsc-conv__detail-heading {
-			margin-top: 12px;
+			margin-top: var(--bsc-app-space-3);
 		}
 	}
 
@@ -1620,17 +1624,17 @@ $focus: var(--bsc-focus, #6b2340);
 		margin: auto;
 		padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px));
 		overflow: auto;
-		border: 1px solid $ink;
-		background: #fff;
+		border: var(--bsc-app-bw) solid $ink;
+		background: var(--bsc-app-surface);
 		color: $ink;
 
 		&[open] {
 			display: grid;
-			gap: 12px;
+			gap: var(--bsc-app-space-3);
 		}
 
 		&::backdrop {
-			background: rgba(48, 48, 48, 0.45);
+			background: var(--bsc-app-scrim);
 		}
 
 		h3 {
@@ -1656,11 +1660,11 @@ $focus: var(--bsc-focus, #6b2340);
 		div {
 			display: flex;
 			justify-content: space-between;
-			gap: 12px;
+			gap: var(--bsc-app-space-3);
 		}
 
 		dt {
-			color: var(--bsc-muted, #666463);
+			color: var(--bsc-app-muted);
 		}
 
 		dd {
@@ -1674,14 +1678,14 @@ $focus: var(--bsc-focus, #6b2340);
 		display: grid;
 		gap: 6px;
 		margin: 0;
-		padding: 12px 0;
-		border-block: 1px solid $line;
+		padding: var(--bsc-app-space-3) 0;
+		border-block: var(--bsc-app-bw) solid $line;
 		list-style: none;
 
 		li {
 			display: flex;
 			justify-content: space-between;
-			gap: 12px;
+			gap: var(--bsc-app-space-3);
 		}
 	}
 
@@ -1697,7 +1701,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__gone {
-		margin: 0 24px;
+		margin: 0 var(--bsc-app-space-6);
 		align-self: flex-start;
 	}
 
@@ -1736,8 +1740,8 @@ $focus: var(--bsc-focus, #6b2340);
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-app__frame {
 			.bsc-app__bar {
-				gap: 8px;
-				padding: 4px 12px;
+				gap: var(--bsc-app-space-2);
+				padding: var(--bsc-app-space-1) var(--bsc-app-space-3);
 				min-height: 52px;
 			}
 
@@ -1752,7 +1756,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 			.bsc-app__pill {
 				padding: 0 7px;
-				font-size: 12px;
+				font-size: var(--bsc-app-fs-2xs);
 			}
 		}
 
@@ -1782,12 +1786,12 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__thread-head {
-			gap: 8px;
+			gap: var(--bsc-app-space-2);
 			min-height: 66px;
 			padding: 6px 10px 6px 0;
 
 			h2 {
-				font-size: 16px;
+				font-size: var(--bsc-app-fs-lg);
 			}
 
 			.bsc-conv__bag {
@@ -1800,7 +1804,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__filters input {
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 		}
 
 		.bsc-conv__history {
@@ -1808,7 +1812,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__composer {
-			gap: 4px;
+			gap: var(--bsc-app-space-1);
 			padding: 3px 10px max(10px, env(safe-area-inset-bottom, 0px));
 
 			.bsc-conv__panel .bsc-conv__button {
@@ -1827,9 +1831,9 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-conv__demo {
 			gap: 2px;
-			padding: 4px 8px;
+			padding: var(--bsc-app-space-1) var(--bsc-app-space-2);
 			text-align: center;
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 		}
 	}
 
@@ -1838,8 +1842,8 @@ $focus: var(--bsc-focus, #6b2340);
 		// parecía un reproductor. El punto del modo se omite porque la etiqueta ya dice el modo; así cabe en una fila.
 		.bsc-app__frame .bsc-app__bar .bsc-app__button.bsc-app__button--pause {
 			padding-inline: 10px;
-			min-width: 44px;
-			font-size: 12px;
+			min-width: var(--bsc-app-touch);
+			font-size: var(--bsc-app-fs-2xs);
 
 			.bsc-app__label-long {
 				display: none;
@@ -1865,11 +1869,11 @@ $focus: var(--bsc-focus, #6b2340);
 	@container bscapp (max-width: 355px) {
 		.bsc-app__frame .bsc-app__bar {
 			padding-inline: 6px;
-			gap: 4px;
+			gap: var(--bsc-app-space-1);
 		}
 
 		.bsc-app__frame .bsc-app__bar .bsc-app__button.bsc-app__button--pause {
-			padding-inline: 8px;
+			padding-inline: var(--bsc-app-space-2);
 		}
 
 		.bsc-app__frame .bsc-app__pill {
@@ -1877,7 +1881,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__nav .bsc-conv__trigger {
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 			padding-inline: 2px;
 			gap: 2px;
 		}
@@ -1889,29 +1893,29 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__filters .bsc-app__title {
-			font-size: 15px;
+			font-size: var(--bsc-app-fs-md);
 		}
 
 		.bsc-conv__modes {
-			gap: 8px;
+			gap: var(--bsc-app-space-2);
 		}
 	}
 
 	// ---- Asistente (APP03): personalidad, conocimiento, guías, autonomía y campo de pruebas ----
 	.bsc-asst {
 		h2 {
-			margin: 18px 0 8px;
-			font-size: 18px;
+			margin: 18px 0 var(--bsc-app-space-2);
+			font-size: var(--bsc-app-fs-2xl);
 		}
 
 		h3 {
 			margin: 14px 0 6px;
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 		}
 
 		h4 {
-			margin: 0 0 4px;
-			font-size: 14px;
+			margin: 0 0 var(--bsc-app-space-1);
+			font-size: var(--bsc-app-fs-sm);
 		}
 
 		input:not([type]),
@@ -1921,11 +1925,11 @@ $focus: var(--bsc-focus, #6b2340);
 		textarea,
 		select {
 			width: 100%;
-			min-height: 44px;
-			padding: 8px 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background: #fff;
+			min-height: var(--bsc-app-touch);
+			padding: var(--bsc-app-space-2) 10px;
+			border: var(--bsc-app-bw) solid $ink;
+			border-radius: var(--bsc-app-radius-sm);
+			background: var(--bsc-app-surface);
 			line-height: 1.4;
 
 			&[aria-invalid="true"] {
@@ -1941,7 +1945,7 @@ $focus: var(--bsc-focus, #6b2340);
 		input[type="checkbox"] {
 			width: 20px;
 			height: 20px;
-			margin: 0 8px 0 0;
+			margin: 0 var(--bsc-app-space-2) 0 0;
 			accent-color: $ink;
 		}
 
@@ -1954,7 +1958,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__heading {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px 20px;
+		gap: 10px var(--bsc-app-space-5);
 		align-items: center;
 		justify-content: space-between;
 	}
@@ -1962,12 +1966,12 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 22px;
-		margin: 8px 0 16px;
-		border-bottom: 1px solid $line;
+		gap: var(--bsc-app-space-1) 22px;
+		margin: var(--bsc-app-space-2) 0 var(--bsc-app-space-4);
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		button {
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			padding: 0 2px;
 			border: 0;
 			background: transparent;
@@ -1993,7 +1997,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-asst__mobile {
 		display: none;
-		margin-bottom: 12px;
+		margin-bottom: var(--bsc-app-space-3);
 	}
 
 	.bsc-asst__fields,
@@ -2010,28 +2014,28 @@ $focus: var(--bsc-focus, #6b2340);
 		> textarea,
 		> select {
 			display: block;
-			margin-top: 4px;
+			margin-top: var(--bsc-app-space-1);
 			font-weight: 400;
 		}
 
 		> label {
 			display: block;
-			margin-bottom: 4px;
+			margin-bottom: var(--bsc-app-space-1);
 		}
 
 		small {
-			margin-top: 4px;
+			margin-top: var(--bsc-app-space-1);
 			font-weight: 400;
 		}
 	}
 
 	.bsc-asst__topic {
 		display: flex;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 		align-items: center;
 		justify-content: space-between;
 		padding: 10px 0;
-		border-bottom: 1px solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 	}
 
 	.bsc-asst__check-line {
@@ -2047,14 +2051,14 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		margin-top: 14px;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-asst__hours {
-		margin: 0 0 16px;
+		margin: 0 0 var(--bsc-app-space-4);
 		padding: 10px 14px 14px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 
 		legend {
 			padding: 0 6px;
@@ -2062,7 +2066,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		[data-hours-error] {
-			margin-top: 8px;
+			margin-top: var(--bsc-app-space-2);
 			color: $focus;
 			font-weight: 700;
 		}
@@ -2071,10 +2075,10 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__day {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 16px;
+		gap: 6px var(--bsc-app-space-4);
 		align-items: center;
 		padding: 6px 0;
-		border-bottom: 1px solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		&:last-of-type {
 			border-bottom: 0;
@@ -2097,22 +2101,22 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-asst__check {
-		margin: 0 0 16px;
-		padding: 12px 14px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		margin: 0 0 var(--bsc-app-space-4);
+		padding: var(--bsc-app-space-3) 14px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 
 		label {
 			display: block;
-			margin: 8px 0;
+			margin: var(--bsc-app-space-2) 0;
 			font-weight: 600;
 		}
 
 		select,
 		input {
 			max-width: 220px;
-			margin-top: 4px;
+			margin-top: var(--bsc-app-space-1);
 			font-weight: 400;
 		}
 	}
@@ -2120,36 +2124,36 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__previews {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 		margin: 10px 0;
 	}
 
 	.bsc-asst__chan {
-		padding: 10px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 
 		p {
 			margin-top: 6px;
-			padding: 8px 10px;
+			padding: var(--bsc-app-space-2) 10px;
 			border-radius: 10px;
-			background: var(--bsc-outgoing, #fce6ec);
+			background: var(--bsc-app-outgoing);
 			overflow-wrap: anywhere;
 		}
 
 		&--web p {
-			background: var(--bsc-incoming, #f4f4f3);
+			background: var(--bsc-app-incoming);
 		}
 	}
 
 	.bsc-asst__version {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 10px;
+		gap: var(--bsc-app-space-2) 10px;
 		align-items: center;
-		padding: 8px 0;
-		border-bottom: 1px solid $line;
+		padding: var(--bsc-app-space-2) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		strong {
 			min-width: 140px;
@@ -2157,9 +2161,9 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	[data-diff] {
-		padding: 12px;
-		border: 1px solid $line;
-		background: var(--bsc-panel, #faf9f9);
+		padding: var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		background: var(--bsc-app-panel);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -2169,10 +2173,10 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__card,
 	.bsc-asst__settings {
 		min-width: 0;
-		padding: 16px 18px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: var(--bsc-app-space-4) 18px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 	}
 
 	.bsc-asst__preview {
@@ -2182,7 +2186,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 		form,
 		.bsc-asst__examples {
-			margin-top: 12px;
+			margin-top: var(--bsc-app-space-3);
 		}
 
 		[data-publish] {
@@ -2197,13 +2201,13 @@ $focus: var(--bsc-focus, #6b2340);
 
 		p {
 			max-width: 92%;
-			padding: 8px 12px;
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 			border-radius: 10px;
-			background: var(--bsc-incoming, #f4f4f3);
+			background: var(--bsc-app-incoming);
 
 			+ p {
 				justify-self: end;
-				background: var(--bsc-outgoing, #fce6ec);
+				background: var(--bsc-app-outgoing);
 			}
 		}
 	}
@@ -2211,25 +2215,25 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__examples {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 	}
 
 	.bsc-asst__actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 10px;
-		margin-top: 12px;
+		gap: var(--bsc-app-space-2) 10px;
+		margin-top: var(--bsc-app-space-3);
 	}
 
 	.bsc-asst__notice {
-		margin-top: 12px;
+		margin-top: var(--bsc-app-space-3);
 	}
 
 	.bsc-asst__hint,
 	.bsc-asst__meta {
 		margin: 6px 0;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-asst__toolbar {
@@ -2247,7 +2251,7 @@ $focus: var(--bsc-focus, #6b2340);
 		select {
 			display: block;
 			min-width: 200px;
-			margin-top: 4px;
+			margin-top: var(--bsc-app-space-1);
 			font-weight: 400;
 		}
 	}
@@ -2262,22 +2266,22 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__item,
 	.bsc-asst__row {
 		min-width: 0;
-		padding: 12px 16px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: #fff;
+		padding: var(--bsc-app-space-3) var(--bsc-app-space-4);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
 	}
 
 	.bsc-asst__head {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 12px;
+		gap: 6px var(--bsc-app-space-3);
 		align-items: baseline;
 
 		h2,
 		h3 {
 			margin: 0;
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 		}
 	}
 
@@ -2286,21 +2290,21 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		min-height: 24px;
 		padding: 0 10px;
-		border: 1px solid currentcolor;
+		border: var(--bsc-app-bw) solid currentcolor;
 		border-radius: 12px;
-		background: #fff;
-		font-size: 12px;
+		background: var(--bsc-app-surface);
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 700;
 
 		&[data-kind="published"],
 		&[data-kind="resolved"] {
-			background: var(--bsc-info, #c7e7f1);
+			background: var(--bsc-app-info);
 		}
 
 		&[data-kind="warn"],
 		&[data-kind="draft"],
 		&[data-kind="open"] {
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 	}
 
@@ -2332,23 +2336,23 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-asst__answer {
-		padding: 8px 12px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-left: 3px solid $pink;
-		background: #fff;
+		background: var(--bsc-app-surface);
 	}
 
 	// Diálogos nativos.
 	.bsc-asst__dialog {
 		width: min(640px, calc(100vw - 32px));
 		max-height: calc(100vh - 32px);
-		padding: 20px 22px;
-		border: 1px solid $ink;
+		padding: var(--bsc-app-space-5) 22px;
+		border: var(--bsc-app-bw) solid $ink;
 		border-radius: 6px;
 		color: $ink;
-		font: 15px/1.45 Helvetica, Arial, sans-serif;
+		font: var(--bsc-app-fs-md)/var(--bsc-app-lh) var(--bsc-app-font);
 
 		&::backdrop {
-			background: rgb(48 48 48 / 45%);
+			background: var(--bsc-app-scrim);
 		}
 
 		* {
@@ -2361,11 +2365,11 @@ $focus: var(--bsc-focus, #6b2340);
 		textarea,
 		select {
 			width: 100%;
-			min-height: 44px;
-			padding: 8px 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background: #fff;
+			min-height: var(--bsc-app-touch);
+			padding: var(--bsc-app-space-2) 10px;
+			border: var(--bsc-app-bw) solid $ink;
+			border-radius: var(--bsc-app-radius-sm);
+			background: var(--bsc-app-surface);
 
 			&[aria-invalid="true"] {
 				border-width: 2px;
@@ -2376,7 +2380,7 @@ $focus: var(--bsc-focus, #6b2340);
 		input[type="checkbox"] {
 			width: 20px;
 			height: 20px;
-			margin: 0 8px 0 0;
+			margin: 0 var(--bsc-app-space-2) 0 0;
 			accent-color: $ink;
 		}
 
@@ -2398,14 +2402,14 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__dates {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	.bsc-asst__group {
 		margin: 0 0 14px;
-		padding: 8px 12px 10px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3) 10px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 
 		legend {
 			padding: 0 6px;
@@ -2425,7 +2429,7 @@ $focus: var(--bsc-focus, #6b2340);
 		[data-current-body] {
 			display: grid;
 			grid-template-columns: 160px minmax(0, 1fr);
-			gap: 4px 12px;
+			gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
 			margin: 6px 0 0;
 		}
 	}
@@ -2433,7 +2437,7 @@ $focus: var(--bsc-focus, #6b2340);
 	[data-current] dl {
 		display: grid;
 		grid-template-columns: 120px minmax(0, 1fr);
-		gap: 4px 12px;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
 		margin: 6px 0 0;
 		overflow-wrap: anywhere;
 	}
@@ -2449,10 +2453,10 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-asst__zone {
 		margin: 10px 0;
-		padding: 8px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: #fff;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
 	}
 
 	.bsc-asst__block {
@@ -2461,20 +2465,20 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-asst__warn {
 		margin: 6px 0;
-		padding: 8px 12px;
-		background: var(--bsc-wait, #fdf4c6);
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-asst__problems {
 		display: grid;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		padding-left: 18px;
 		list-style: disc;
 	}
 
 	.bsc-asst__bullets {
 		display: grid;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		margin: 6px 0;
 	}
 
@@ -2497,23 +2501,23 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__cells {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
-		margin-top: 8px;
+		gap: var(--bsc-app-space-3);
+		margin-top: var(--bsc-app-space-2);
 	}
 
 	.bsc-asst__cell {
-		padding: 10px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 
 		&[data-pending="yes"] {
 			border-color: $ink;
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 
 		select {
-			margin: 4px 0;
+			margin: var(--bsc-app-space-1) 0;
 		}
 	}
 
@@ -2524,8 +2528,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__stat,
 	.bsc-asst__why,
 	.bsc-asst__pending {
-		margin: 4px 0;
-		font-size: 13px;
+		margin: var(--bsc-app-space-1) 0;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-asst__why {
@@ -2535,19 +2539,19 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__history {
 		display: grid;
 		gap: 6px;
-		padding-left: 20px;
+		padding-left: var(--bsc-app-space-5);
 		list-style: decimal;
 	}
 
 	.bsc-asst__examples li {
 		padding: 6px 0;
-		border-bottom: 1px solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 	}
 
 	// Campo de pruebas.
 	.bsc-asst__settings {
 		display: grid;
-		gap: 4px 14px;
+		gap: var(--bsc-app-space-1) 14px;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		margin: 0 0 14px;
 
@@ -2564,36 +2568,36 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-asst__log {
 		min-height: 180px;
 		max-height: 460px;
-		padding: 12px;
+		padding: var(--bsc-app-space-3);
 		overflow: auto;
-		border: 1px solid $line;
-		border-radius: 4px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 	}
 
 	.bsc-asst__messages {
 		display: grid;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 		list-style: none;
 	}
 
 	.bsc-asst__turn {
 		display: grid;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 		list-style: none;
 	}
 
 	.bsc-asst__message {
 		max-width: 88%;
-		padding: 8px 12px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-radius: 10px;
 		overflow-wrap: anywhere;
-		background: var(--bsc-outgoing, #fce6ec);
+		background: var(--bsc-app-outgoing);
 
 		&[data-role="assistant"] {
-			background: var(--bsc-incoming, #f4f4f3);
+			background: var(--bsc-app-incoming);
 
 			&[data-selected="1"] {
-				outline: 2px solid $ink;
+				outline: var(--bsc-app-focus-width) solid $ink;
 			}
 		}
 
@@ -2611,7 +2615,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-asst__composer {
-		margin-top: 12px;
+		margin-top: var(--bsc-app-space-3);
 
 		label {
 			display: block;
@@ -2619,7 +2623,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		textarea {
-			margin: 4px 0;
+			margin: var(--bsc-app-space-1) 0;
 		}
 	}
 
@@ -2627,10 +2631,10 @@ $focus: var(--bsc-focus, #6b2340);
 		display: grid;
 		grid-template-columns: 1fr;
 		gap: 2px;
-		margin: 8px 0 12px;
+		margin: var(--bsc-app-space-2) 0 var(--bsc-app-space-3);
 
 		dt {
-			margin-top: 8px;
+			margin-top: var(--bsc-app-space-2);
 			font-weight: 700;
 		}
 
@@ -2642,16 +2646,16 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-asst__guard {
 		margin: 6px 0;
-		padding: 8px 10px;
+		padding: var(--bsc-app-space-2) 10px;
 		border-left: 3px solid $ink;
-		background: #fff;
+		background: var(--bsc-app-surface);
 	}
 
 	.bsc-asst__quote {
 		margin: 6px 0;
-		padding: 8px 12px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-left: 3px solid $pink;
-		background: #fff;
+		background: var(--bsc-app-surface);
 		overflow-wrap: anywhere;
 	}
 
@@ -2710,13 +2714,13 @@ $focus: var(--bsc-focus, #6b2340);
 	// ---- Ajustes y Equipo (APP04): canales, proveedores, auditoría y privacidad, horarios y asignación ----
 	.bsc-set {
 		h2 {
-			margin: 18px 0 8px;
-			font-size: 18px;
+			margin: 18px 0 var(--bsc-app-space-2);
+			font-size: var(--bsc-app-fs-2xl);
 		}
 
 		h3 {
 			margin: 14px 0 6px;
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 		}
 
 		input:not([type]),
@@ -2728,11 +2732,11 @@ $focus: var(--bsc-focus, #6b2340);
 		input[type="date"],
 		select {
 			width: 100%;
-			min-height: 44px;
-			padding: 8px 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background: #fff;
+			min-height: var(--bsc-app-touch);
+			padding: var(--bsc-app-space-2) 10px;
+			border: var(--bsc-app-bw) solid $ink;
+			border-radius: var(--bsc-app-radius-sm);
+			background: var(--bsc-app-surface);
 			line-height: 1.4;
 		}
 
@@ -2744,7 +2748,7 @@ $focus: var(--bsc-focus, #6b2340);
 		input[type="checkbox"] {
 			width: 22px;
 			height: 22px;
-			margin: 0 8px 0 0;
+			margin: 0 var(--bsc-app-space-2) 0 0;
 			accent-color: $ink;
 		}
 
@@ -2763,7 +2767,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__help {
 		margin: 6px 0;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-set__note--alert {
@@ -2774,23 +2778,23 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 10px;
-		margin: 12px 0;
+		gap: var(--bsc-app-space-2) 10px;
+		margin: var(--bsc-app-space-3) 0;
 	}
 
 	.bsc-set__load {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 12px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		align-items: center;
 		min-height: 22px;
-		margin: 0 0 12px;
+		margin: 0 0 var(--bsc-app-space-3);
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-set__empty {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 		color: $muted;
 	}
 
@@ -2798,15 +2802,15 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__channel,
 	.bsc-set__provider {
 		min-width: 0;
-		padding: 16px 18px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: var(--bsc-app-space-4) 18px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 		overflow-wrap: anywhere;
 	}
 
 	.bsc-set__card {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 	}
 
 	.bsc-set__grid {
@@ -2829,7 +2833,7 @@ $focus: var(--bsc-focus, #6b2340);
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 		gap: 18px;
-		margin: 16px 0 0;
+		margin: var(--bsc-app-space-4) 0 0;
 		padding: 0;
 		list-style: none;
 	}
@@ -2839,19 +2843,19 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-set__state {
-		margin: 0 0 8px;
+		margin: 0 0 var(--bsc-app-space-2);
 		font-weight: 700;
 	}
 
 	.bsc-set__next {
-		margin: 8px 0;
-		padding: 8px 12px;
+		margin: var(--bsc-app-space-2) 0;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-left: 4px solid $ink;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-set__activation {
-		margin: 8px 0 12px;
+		margin: var(--bsc-app-space-2) 0 var(--bsc-app-space-3);
 		font-weight: 700;
 	}
 
@@ -2868,27 +2872,27 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-set__settings {
-		gap: 4px;
-		margin-top: 8px;
-		font-size: 13px;
+		gap: var(--bsc-app-space-1);
+		margin-top: var(--bsc-app-space-2);
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-set__step {
 		min-width: 0;
-		padding: 8px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: #fff;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
 
 		&[data-state="not_applicable"] {
-			background: var(--bsc-incoming, #f4f4f3);
+			background: var(--bsc-app-incoming);
 		}
 	}
 
 	.bsc-set__step-head {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 10px;
+		gap: var(--bsc-app-space-1) 10px;
 		align-items: center;
 		justify-content: space-between;
 		margin: 0;
@@ -2900,11 +2904,11 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// El estado se dice con texto y con el trazo del borde, no solo con color.
 	.bsc-set__badge {
-		padding: 1px 8px;
-		border: 2px solid $ink;
-		border-radius: 4px;
-		background: #fff;
-		font-size: 12px;
+		padding: 1px var(--bsc-app-space-2);
+		border: var(--bsc-app-bw-strong) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 700;
 	}
 
@@ -2919,7 +2923,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-set__step[data-state="unchecked"] .bsc-set__badge {
 		border-style: dotted;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-set__step[data-state="not_applicable"] .bsc-set__badge {
@@ -2928,17 +2932,17 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-set__tag {
-		margin-top: 4px;
-		font-size: 13px;
+		margin-top: var(--bsc-app-space-1);
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-set__detail {
-		margin: 4px 0 0;
+		margin: var(--bsc-app-space-1) 0 0;
 	}
 
 	.bsc-set__setting {
 		min-width: 0;
-		padding: 4px 8px;
+		padding: var(--bsc-app-space-1) var(--bsc-app-space-2);
 		border-left: 3px solid $line;
 
 		code {
@@ -2954,10 +2958,10 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// Proveedores (ADM20).
 	.bsc-set__backup {
-		margin: 8px 0 14px;
+		margin: var(--bsc-app-space-2) 0 14px;
 		padding: 10px 14px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 
 		summary {
 			min-height: 32px;
@@ -2969,28 +2973,28 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__name {
 		display: inline-block;
 		margin: 0 0 6px;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-set__manual {
 		margin: 6px 0;
-		padding: 8px 10px;
+		padding: var(--bsc-app-space-2) 10px;
 		border-left: 4px solid $ink;
-		background: #fff;
+		background: var(--bsc-app-surface);
 	}
 
 	.bsc-set__form label {
 		display: block;
-		margin: 10px 0 4px;
+		margin: 10px 0 var(--bsc-app-space-1);
 		font-weight: 600;
 	}
 
 	.bsc-set__confirm {
-		margin: 12px 0;
-		padding: 10px 12px;
-		border: 2px solid $ink;
-		border-radius: 4px;
-		background: var(--bsc-wait, #fdf4c6);
+		margin: var(--bsc-app-space-3) 0;
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw-strong) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-wait);
 
 		p {
 			margin: 0 0 6px;
@@ -3016,7 +3020,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 			input,
 			select {
-				margin-top: 4px;
+				margin-top: var(--bsc-app-space-1);
 				font-weight: 400;
 			}
 		}
@@ -3029,7 +3033,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-set__filter-note {
 		min-height: 20px;
-		margin: 4px 0 8px;
+		margin: var(--bsc-app-space-1) 0 var(--bsc-app-space-2);
 		color: $focus;
 		font-weight: 700;
 	}
@@ -3043,36 +3047,36 @@ $focus: var(--bsc-focus, #6b2340);
 		border-collapse: collapse;
 
 		caption {
-			padding: 4px 0 8px;
+			padding: var(--bsc-app-space-1) 0 var(--bsc-app-space-2);
 			color: $muted;
-			font-size: 14px;
+			font-size: var(--bsc-app-fs-sm);
 			text-align: left;
 		}
 
 		th,
 		td {
-			padding: 8px 10px;
-			border-bottom: 1px solid $line;
+			padding: var(--bsc-app-space-2) 10px;
+			border-bottom: var(--bsc-app-bw) solid $line;
 			text-align: left;
 			vertical-align: top;
 			overflow-wrap: anywhere;
 		}
 
 		th {
-			background: var(--bsc-panel, #faf9f9);
-			font-size: 13px;
+			background: var(--bsc-app-panel);
+			font-size: var(--bsc-app-fs-xs);
 		}
 	}
 
 	.bsc-set__code {
-		font-family: Consolas, monospace;
-		font-size: 12px;
+		font-family: var(--bsc-app-font-mono);
+		font-size: var(--bsc-app-fs-2xs);
 	}
 
 	.bsc-set__review {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px 12px;
+		gap: 10px var(--bsc-app-space-3);
 		align-items: flex-end;
 
 		label {
@@ -3080,7 +3084,7 @@ $focus: var(--bsc-focus, #6b2340);
 			font-weight: 600;
 
 			input {
-				margin-top: 4px;
+				margin-top: var(--bsc-app-space-1);
 				font-weight: 400;
 			}
 		}
@@ -3088,15 +3092,15 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-set__result {
 		min-height: 22px;
-		margin: 8px 0;
+		margin: var(--bsc-app-space-2) 0;
 		font-weight: 600;
 	}
 
 	.bsc-set__counts {
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		margin: 6px 0;
 		list-style: disc;
-		padding-left: 20px;
+		padding-left: var(--bsc-app-space-5);
 		display: block;
 	}
 
@@ -3104,11 +3108,11 @@ $focus: var(--bsc-focus, #6b2340);
 		margin: 10px 0;
 		padding: 10px 14px;
 		border-left: 4px solid $ink;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-app__button.bsc-set__danger {
-		border: 2px solid $ink;
+		border: var(--bsc-app-bw-strong) solid $ink;
 		font-weight: 700;
 	}
 
@@ -3121,10 +3125,10 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-set__phrase {
 		display: block;
-		margin: 4px 0;
-		padding: 6px 8px;
-		background: var(--bsc-incoming, #f4f4f3);
-		font-family: Consolas, monospace;
+		margin: var(--bsc-app-space-1) 0;
+		padding: 6px var(--bsc-app-space-2);
+		background: var(--bsc-app-incoming);
+		font-family: var(--bsc-app-font-mono);
 		overflow-wrap: anywhere;
 	}
 
@@ -3139,7 +3143,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 			input,
 			select {
-				margin-top: 4px;
+				margin-top: var(--bsc-app-space-1);
 				font-weight: 400;
 			}
 		}
@@ -3151,7 +3155,7 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		gap: 10px;
 		align-items: center;
-		min-height: 44px;
+		min-height: var(--bsc-app-touch);
 		font-weight: 600;
 	}
 
@@ -3171,10 +3175,10 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__member {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 4px 16px;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-4);
 		align-items: center;
-		padding: 12px 0;
-		border-bottom: 1px solid $line;
+		padding: var(--bsc-app-space-3) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
 
 		&:last-child {
 			border-bottom: 0;
@@ -3189,7 +3193,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__member-head {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 12px;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
 		align-items: baseline;
 
 		small {
@@ -3208,7 +3212,7 @@ $focus: var(--bsc-focus, #6b2340);
 			width: 10px;
 			height: 10px;
 			margin-right: 6px;
-			border: 2px solid currentcolor;
+			border: var(--bsc-app-bw-strong) solid currentcolor;
 			border-radius: 50%;
 		}
 	}
@@ -3225,45 +3229,45 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-set__plan {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 8px;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-2);
 		margin: 0;
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-set__slot {
-		padding: 2px 8px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		padding: 2px var(--bsc-app-space-2);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 		font-variant-numeric: tabular-nums;
 	}
 
 	.bsc-set__windows {
-		margin: 16px 0;
-		padding: 8px 12px;
-		border: 1px solid $line;
+		margin: var(--bsc-app-space-4) 0;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
 	}
 
 	.bsc-set__window {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 12px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		align-items: flex-end;
-		padding: 8px 0;
+		padding: var(--bsc-app-space-2) 0;
 
 		label {
 			display: flex;
 			flex-direction: column;
 			gap: 2px;
 			margin: 0;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 		}
 	}
 
 	.bsc-set__error {
-		margin: 8px 0;
-		padding: 10px 12px;
-		background: var(--bsc-wait, #fdf4c6);
+		margin: var(--bsc-app-space-2) 0;
+		padding: 10px var(--bsc-app-space-3);
+		background: var(--bsc-app-wait);
 		border-left: 4px solid $ink;
 		font-weight: 600;
 	}
@@ -3322,20 +3326,20 @@ $focus: var(--bsc-focus, #6b2340);
 			tr {
 				display: block;
 				margin: 0 0 10px;
-				border: 1px solid $line;
-				border-radius: 4px;
+				border: var(--bsc-app-bw) solid $line;
+				border-radius: var(--bsc-app-radius-sm);
 			}
 
 			td {
 				display: grid;
 				grid-template-columns: 96px minmax(0, 1fr);
-				gap: 8px;
-				border-bottom: 1px solid $line;
+				gap: var(--bsc-app-space-2);
+				border-bottom: var(--bsc-app-bw) solid $line;
 
 				&::before {
 					content: attr(data-label);
 					color: $muted;
-					font-size: 13px;
+					font-size: var(--bsc-app-fs-xs);
 					font-weight: 700;
 				}
 			}
@@ -3347,12 +3351,12 @@ $focus: var(--bsc-focus, #6b2340);
 		small {
 			display: block;
 			color: $muted;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 		}
 
 		h2 {
 			margin: 0;
-			font-size: 18px;
+			font-size: var(--bsc-app-fs-2xl);
 		}
 
 		code {
@@ -3361,11 +3365,11 @@ $focus: var(--bsc-focus, #6b2340);
 
 		input:not([type="checkbox"]),
 		select {
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			padding: 6px 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background: #fff;
+			border: var(--bsc-app-bw) solid $ink;
+			border-radius: var(--bsc-app-radius-sm);
+			background: var(--bsc-app-surface);
 		}
 	}
 
@@ -3374,15 +3378,15 @@ $focus: var(--bsc-focus, #6b2340);
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	.bsc-aut__hint,
 	.bsc-aut__note,
 	.bsc-aut__perm {
-		margin: 4px 0;
+		margin: var(--bsc-app-space-1) 0;
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-aut__tabs {
@@ -3390,11 +3394,11 @@ $focus: var(--bsc-focus, #6b2340);
 		flex-wrap: wrap;
 		gap: 28px;
 		margin: 10px 0 18px;
-		border-bottom: 1px solid $ink;
+		border-bottom: var(--bsc-app-bw) solid $ink;
 
 		button {
-			min-height: 44px;
-			padding: 8px 0;
+			min-height: var(--bsc-app-touch);
+			padding: var(--bsc-app-space-2) 0;
 			border: 0;
 			border-radius: 0;
 			background: transparent;
@@ -3411,7 +3415,7 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 16px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-4);
 
 		h2 {
 			margin-right: auto;
@@ -3420,9 +3424,9 @@ $focus: var(--bsc-focus, #6b2340);
 		// La etiqueta se ve: «Canal» y «Estado» ya no dependen del texto dentro del selector.
 		label {
 			display: grid;
-			gap: 4px;
+			gap: var(--bsc-app-space-1);
 			color: $muted;
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 			font-weight: 700;
 			letter-spacing: 0.3px;
 		}
@@ -3430,13 +3434,13 @@ $focus: var(--bsc-focus, #6b2340);
 		select {
 			max-width: 100%;
 			color: $ink;
-			font-size: 14px;
+			font-size: var(--bsc-app-fs-sm);
 			font-weight: 400;
 		}
 	}
 
 	.bsc-aut__list {
-		margin: 8px 0;
+		margin: var(--bsc-app-space-2) 0;
 		overflow-x: auto;
 
 		table {
@@ -3446,9 +3450,9 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		th {
-			padding: 16px 10px 16px 0;
-			border-bottom: 1px solid $ink;
-			font-size: 12px;
+			padding: var(--bsc-app-space-4) 10px var(--bsc-app-space-4) 0;
+			border-bottom: var(--bsc-app-bw) solid $ink;
+			font-size: var(--bsc-app-fs-2xs);
 			font-weight: 600;
 			letter-spacing: 1.3px;
 			text-transform: uppercase;
@@ -3457,7 +3461,7 @@ $focus: var(--bsc-focus, #6b2340);
 		td {
 			height: 86px;
 			padding: 15px 10px 15px 0;
-			border-bottom: 1px solid $line;
+			border-bottom: var(--bsc-app-bw) solid $line;
 			vertical-align: middle;
 			overflow-wrap: anywhere;
 		}
@@ -3476,7 +3480,7 @@ $focus: var(--bsc-focus, #6b2340);
 		width: 46px;
 		height: 46px;
 		border-radius: 50%;
-		background: var(--bsc-incoming, #f4f4f3);
+		background: var(--bsc-app-incoming);
 
 		svg {
 			width: 23px;
@@ -3498,7 +3502,7 @@ $focus: var(--bsc-focus, #6b2340);
 		width: fit-content;
 		padding: 1px 5px;
 		border-radius: 3px;
-		background: var(--bsc-info, #c7e7f1);
+		background: var(--bsc-app-info);
 		color: $ink;
 	}
 
@@ -3513,16 +3517,16 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-aut__state[data-state="blocked"],
 	.bsc-aut__state[data-state="held"] {
-		padding: 4px;
+		padding: var(--bsc-app-space-1);
 		border-radius: 3px;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-aut__actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-		margin: 12px 0;
+		gap: var(--bsc-app-space-2);
+		margin: var(--bsc-app-space-3) 0;
 	}
 
 	.bsc-aut__dialog {
@@ -3541,7 +3545,7 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-aut__check input {
 		width: 20px;
 		height: 20px;
-		margin: 0 8px 0 0;
+		margin: 0 var(--bsc-app-space-2) 0 0;
 		accent-color: $ink;
 	}
 
@@ -3552,13 +3556,13 @@ $focus: var(--bsc-focus, #6b2340);
 
 		label {
 			margin: 0;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
 		input {
 			width: 100%;
-			background: var(--bsc-incoming, #f4f4f3);
+			background: var(--bsc-app-incoming);
 		}
 	}
 
@@ -3566,25 +3570,25 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px 12px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		min-height: 20px;
-		margin: 0 0 12px;
+		margin: 0 0 var(--bsc-app-space-3);
 		color: $muted;
-		font-size: 13px;
+		font-size: var(--bsc-app-fs-xs);
 	}
 
 	.bsc-aut__empty {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 		color: $muted;
 	}
 
 	.bsc-aut__off,
 	.bsc-aut__manual,
 	.bsc-aut__error {
-		margin: 8px 0;
-		padding: 8px 12px;
+		margin: var(--bsc-app-space-2) 0;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-left: 4px solid $ink;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 		font-weight: 600;
 		overflow-wrap: anywhere;
 	}
@@ -3592,48 +3596,48 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-aut__cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-		gap: 20px;
-		margin: 16px 0 0;
+		gap: var(--bsc-app-space-5);
+		margin: var(--bsc-app-space-4) 0 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.bsc-aut__action {
 		min-width: 0;
-		padding: 18px 20px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: var(--bsc-panel, #faf9f9);
+		padding: 18px var(--bsc-app-space-5);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
 		overflow-wrap: anywhere;
 
 		h3 {
-			margin: 0 0 4px;
-			font-size: 17px;
+			margin: 0 0 var(--bsc-app-space-1);
+			font-size: var(--bsc-app-fs-xl);
 		}
 	}
 
 	// El modo se dice con texto y con el trazo del borde, no solo con color.
 	.bsc-aut__badge {
 		display: inline-block;
-		margin: 0 0 8px;
-		padding: 1px 8px;
-		border: 2px solid $ink;
-		border-radius: 4px;
-		background: #fff;
-		font-size: 12px;
+		margin: 0 0 var(--bsc-app-space-2);
+		padding: 1px var(--bsc-app-space-2);
+		border: var(--bsc-app-bw-strong) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 700;
 	}
 
 	.bsc-aut__action[data-mode="manual"] .bsc-aut__badge {
 		border-style: dashed;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 	}
 
 	.bsc-aut__form {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		margin: 8px 0;
+		margin: var(--bsc-app-space-2) 0;
 
 		button {
 			align-self: flex-start;
@@ -3642,22 +3646,22 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-aut__preview,
 	.bsc-aut__result {
-		margin: 8px 0 0;
-		padding: 10px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
-		background: #fff;
+		margin: var(--bsc-app-space-2) 0 0;
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
 
 		h4 {
 			margin: 0 0 6px;
-			font-size: 15px;
+			font-size: var(--bsc-app-fs-md);
 		}
 
 		dl {
 			display: grid;
 			grid-template-columns: max-content 1fr;
-			gap: 2px 12px;
-			margin: 0 0 8px;
+			gap: 2px var(--bsc-app-space-3);
+			margin: 0 0 var(--bsc-app-space-2);
 		}
 
 		dt {
@@ -3675,7 +3679,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-aut__result-title {
-		margin: 0 0 4px;
+		margin: 0 0 var(--bsc-app-space-1);
 		font-weight: 700;
 	}
 
@@ -3684,12 +3688,12 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-aut__effect {
-		margin: 4px 0;
+		margin: var(--bsc-app-space-1) 0;
 		font-weight: 600;
 	}
 
 	.bsc-aut__recent {
-		margin-top: 24px;
+		margin-top: var(--bsc-app-space-6);
 
 		ul {
 			margin: 0;
@@ -3699,7 +3703,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-aut__row {
-		padding: 6px 8px;
+		padding: 6px var(--bsc-app-space-2);
 		border-left: 3px solid $line;
 		overflow-wrap: anywhere;
 
@@ -3717,13 +3721,13 @@ $focus: var(--bsc-focus, #6b2340);
 	// El estado se dice con texto y con el trazo, no solo con color.
 	.bsc-cmp__state[data-state="ready"],
 	.bsc-cmp__state[data-state="scheduled"] {
-		padding: 4px;
+		padding: var(--bsc-app-space-1);
 		border-radius: 3px;
-		background: var(--bsc-info, #c7e7f1);
+		background: var(--bsc-app-info);
 	}
 
 	.bsc-cmp__state[data-state="draft"] {
-		padding: 4px;
+		padding: var(--bsc-app-space-1);
 		border: 1px dashed $ink;
 		border-radius: 3px;
 	}
@@ -3740,17 +3744,17 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-cmp__actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 	}
 
 	.bsc-cmp__facts {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 
 		div {
 			display: grid;
 			grid-template-columns: 96px minmax(0, 1fr);
-			gap: 8px;
-			padding: 4px 0;
+			gap: var(--bsc-app-space-2);
+			padding: var(--bsc-app-space-1) 0;
 		}
 
 		dt {
@@ -3770,18 +3774,18 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-cmp__members {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-		gap: 8px;
-		margin: 8px 0;
+		gap: var(--bsc-app-space-2);
+		margin: var(--bsc-app-space-2) 0;
 		padding: 0;
 		list-style: none;
 
 		li {
 			display: flex;
 			justify-content: space-between;
-			gap: 8px;
+			gap: var(--bsc-app-space-2);
 			padding: 6px 10px;
-			border: 1px solid $line;
-			border-radius: 4px;
+			border: var(--bsc-app-bw) solid $line;
+			border-radius: var(--bsc-app-radius-sm);
 		}
 	}
 
@@ -3789,14 +3793,14 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-bld__steps {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 24px;
-		margin: 12px 0 20px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-6);
+		margin: var(--bsc-app-space-3) 0 var(--bsc-app-space-5);
 		padding: 0;
-		border-bottom: 1px solid $ink;
+		border-bottom: var(--bsc-app-bw) solid $ink;
 		list-style: none;
 
 		li {
-			padding: 8px 0;
+			padding: var(--bsc-app-space-2) 0;
 			color: $muted;
 		}
 
@@ -3815,9 +3819,9 @@ $focus: var(--bsc-focus, #6b2340);
 			place-items: center;
 			width: 24px;
 			height: 24px;
-			border: 2px solid currentcolor;
+			border: var(--bsc-app-bw-strong) solid currentcolor;
 			border-radius: 50%;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 		}
 	}
 
@@ -3828,19 +3832,19 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-bld__form h2,
 	.bsc-bld__panel h2 {
-		margin: 0 0 12px;
+		margin: 0 0 var(--bsc-app-space-3);
 	}
 
 	.bsc-bld__recipes {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 		gap: 10px;
-		margin: 0 0 16px;
+		margin: 0 0 var(--bsc-app-space-4);
 		padding: 0;
 		border: 0;
 
 		legend {
-			margin-bottom: 8px;
+			margin-bottom: var(--bsc-app-space-2);
 			font-weight: 700;
 		}
 	}
@@ -3848,11 +3852,11 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-bld__recipe {
 		display: flex;
 		align-items: flex-start;
-		gap: 8px;
-		min-height: 44px;
-		padding: 10px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		gap: var(--bsc-app-space-2);
+		min-height: var(--bsc-app-touch);
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 		cursor: pointer;
 
 		input[type="radio"] {
@@ -3868,23 +3872,23 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		&:has(input:checked) {
-			border: 2px solid $ink;
+			border: var(--bsc-app-bw-strong) solid $ink;
 		}
 
 		&:has(input:focus-visible) {
-			outline: 2px solid $ink;
-			outline-offset: 2px;
+			outline: var(--bsc-app-focus-width) solid $ink;
+			outline-offset: var(--bsc-app-focus-offset);
 		}
 	}
 
 	.bsc-cmp__field {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		margin: 0 0 14px;
 
 		label {
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
@@ -3892,11 +3896,11 @@ $focus: var(--bsc-focus, #6b2340);
 		select,
 		textarea {
 			width: 100%;
-			min-height: 44px;
+			min-height: var(--bsc-app-touch);
 			padding: 6px 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background: #fff;
+			border: var(--bsc-app-bw) solid $ink;
+			border-radius: var(--bsc-app-radius-sm);
+			background: var(--bsc-app-surface);
 			font: inherit;
 		}
 
@@ -3908,24 +3912,24 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-cmp__invalid {
 		margin: 0;
-		color: #8a1c1c;
-		font-size: 13px;
+		color: var(--bsc-app-danger);
+		font-size: var(--bsc-app-fs-xs);
 		font-weight: 700;
 	}
 
 	.bsc-bld__row {
 		display: grid;
 		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	.bsc-bld__channels {
-		margin: 0 0 12px;
+		margin: 0 0 var(--bsc-app-space-3);
 		padding: 0;
 		border: 0;
 
 		legend {
-			margin-bottom: 4px;
+			margin-bottom: var(--bsc-app-space-1);
 			font-weight: 700;
 		}
 	}
@@ -3944,8 +3948,8 @@ $focus: var(--bsc-focus, #6b2340);
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		min-height: 44px;
-		margin-right: 16px;
+		min-height: var(--bsc-app-touch);
+		margin-right: var(--bsc-app-space-4);
 
 		&[data-disabled="true"] {
 			color: $muted;
@@ -3954,11 +3958,11 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-bld__preview {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 
 		h3 {
 			margin: 0 0 6px;
-			font-size: 15px;
+			font-size: var(--bsc-app-fs-md);
 		}
 	}
 
@@ -3974,16 +3978,16 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-bld__limits {
-		margin: 8px 0 16px;
+		margin: var(--bsc-app-space-2) 0 var(--bsc-app-space-4);
 		padding: 0;
 		list-style: none;
 
 		li {
 			display: grid;
 			grid-template-columns: 190px minmax(0, 1fr);
-			gap: 8px;
-			padding: 8px 10px;
-			border-bottom: 1px solid $line;
+			gap: var(--bsc-app-space-2);
+			padding: var(--bsc-app-space-2) 10px;
+			border-bottom: var(--bsc-app-bw) solid $line;
 			border-left: 4px solid $ink;
 		}
 
@@ -3996,8 +4000,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-bld__progress {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 20px;
-		margin: 0 0 12px;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-5);
+		margin: 0 0 var(--bsc-app-space-3);
 		padding: 0;
 		list-style: none;
 
@@ -4016,19 +4020,19 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// ---- Calendario de campañas (ADM15) ----
 	.bsc-cal__alerts {
-		margin: 12px 0;
+		margin: var(--bsc-app-space-3) 0;
 		padding: 10px 14px;
 		border-left: 4px solid $ink;
-		background: var(--bsc-wait, #fdf4c6);
+		background: var(--bsc-app-wait);
 
 		h2 {
 			margin: 0 0 6px;
-			font-size: 16px;
+			font-size: var(--bsc-app-fs-lg);
 		}
 
 		ul {
 			display: grid;
-			gap: 8px;
+			gap: var(--bsc-app-space-2);
 			margin: 0;
 			padding: 0;
 			list-style: none;
@@ -4039,7 +4043,7 @@ $focus: var(--bsc-focus, #6b2340);
 			flex-wrap: wrap;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px 16px;
+			gap: var(--bsc-app-space-2) var(--bsc-app-space-4);
 			overflow-wrap: anywhere;
 		}
 	}
@@ -4048,13 +4052,13 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
-		margin: 16px 0 4px;
+		gap: var(--bsc-app-space-2);
+		margin: var(--bsc-app-space-4) 0 var(--bsc-app-space-1);
 	}
 
 	.bsc-cal__month {
 		min-width: 12ch;
-		margin: 0 8px;
+		margin: 0 var(--bsc-app-space-2);
 		font-size: 20px;
 		text-align: center;
 		text-transform: capitalize;
@@ -4063,18 +4067,18 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-cal__grid {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
-		margin: 8px 0 0;
+		margin: var(--bsc-app-space-2) 0 0;
 		padding: 0;
-		border-top: 1px solid $ink;
-		border-left: 1px solid $line;
+		border-top: var(--bsc-app-bw) solid $ink;
+		border-left: var(--bsc-app-bw) solid $line;
 		list-style: none;
 	}
 
 	.bsc-cal__head {
-		padding: 8px 6px;
-		border-right: 1px solid $line;
-		border-bottom: 1px solid $ink;
-		font-size: 12px;
+		padding: var(--bsc-app-space-2) 6px;
+		border-right: var(--bsc-app-bw) solid $line;
+		border-bottom: var(--bsc-app-bw) solid $ink;
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 600;
 		letter-spacing: 1.3px;
 		text-transform: uppercase;
@@ -4084,14 +4088,14 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-cal__day {
 		min-height: 104px;
 		padding: 6px;
-		border-right: 1px solid $line;
-		border-bottom: 1px solid $line;
+		border-right: var(--bsc-app-bw) solid $line;
+		border-bottom: var(--bsc-app-bw) solid $line;
 		overflow-wrap: anywhere;
 
 		ul {
 			display: grid;
-			gap: 4px;
-			margin: 4px 0 0;
+			gap: var(--bsc-app-space-1);
+			margin: var(--bsc-app-space-1) 0 0;
 			padding: 0;
 			list-style: none;
 		}
@@ -4100,13 +4104,13 @@ $focus: var(--bsc-focus, #6b2340);
 			display: block;
 			flex-basis: 100%;
 			color: $muted;
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 		}
 	}
 
 	.bsc-cal__day[data-is-today="true"] {
 		box-shadow: inset 0 3px $pink;
-		background: var(--bsc-panel, #faf9f9);
+		background: var(--bsc-app-panel);
 	}
 
 	.bsc-cal__num {
@@ -4124,18 +4128,18 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-cal__holiday {
 		color: $muted;
-		font-size: 12px;
+		font-size: var(--bsc-app-fs-2xs);
 	}
 
 	.bsc-cal__date {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 2px 8px;
-		padding: 4px 6px;
-		border: 2px solid $ink;
-		border-radius: 4px;
-		background: #fff;
+		gap: 2px var(--bsc-app-space-2);
+		padding: var(--bsc-app-space-1) 6px;
+		border: var(--bsc-app-bw-strong) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-surface);
 
 		a {
 			font-weight: 700;
@@ -4143,14 +4147,14 @@ $focus: var(--bsc-focus, #6b2340);
 
 		&[data-warn="true"] {
 			border-style: dashed;
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 	}
 
 	.bsc-cal__campaign {
-		padding: 4px 6px;
-		border-left: 4px solid var(--bsc-info, #c7e7f1);
-		background: var(--bsc-incoming, #f4f4f3);
+		padding: var(--bsc-app-space-1) 6px;
+		border-left: 4px solid var(--bsc-app-info);
+		background: var(--bsc-app-incoming);
 
 		&[data-clash="true"] {
 			border-left-color: $ink;
@@ -4159,36 +4163,36 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-cal__clash {
-		font-size: 12px;
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 700;
 	}
 
 	// ---- Resultados de campaña (ADM17) ----
 	.bsc-res section {
-		margin: 20px 0;
+		margin: var(--bsc-app-space-5) 0;
 	}
 
 	.bsc-res h2 {
-		margin: 0 0 8px;
+		margin: 0 0 var(--bsc-app-space-2);
 	}
 
 	.bsc-res__metrics {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 		gap: 10px;
-		margin: 8px 0;
+		margin: var(--bsc-app-space-2) 0;
 	}
 
 	.bsc-res__metric {
 		min-width: 0;
-		padding: 10px 12px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		padding: 10px var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 		overflow-wrap: anywhere;
 
 		dt {
 			color: $muted;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
@@ -4204,7 +4208,7 @@ $focus: var(--bsc-focus, #6b2340);
 		small {
 			display: block;
 			color: $muted;
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 		}
 
 		// Sin dato se dice con texto y con trazo discontinuo, no solo con color.
@@ -4213,32 +4217,32 @@ $focus: var(--bsc-focus, #6b2340);
 			color: $muted;
 
 			strong {
-				font-size: 16px;
+				font-size: var(--bsc-app-fs-lg);
 				font-weight: 600;
 			}
 		}
 	}
 
 	.bsc-res__verdict {
-		margin: 8px 0;
-		padding: 8px 12px;
+		margin: var(--bsc-app-space-2) 0;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
 		border-left: 4px solid $ink;
 		font-weight: 600;
 
 		&[data-verdict="inconclusive"] {
 			border-left-style: dashed;
-			background: var(--bsc-wait, #fdf4c6);
+			background: var(--bsc-app-wait);
 		}
 
 		&[data-verdict="significant"] {
-			background: var(--bsc-info, #c7e7f1);
+			background: var(--bsc-app-info);
 		}
 	}
 
 	.bsc-res .bsc-aut__list th[scope="row"] {
-		padding: 16px 10px 16px 0;
-		border-bottom: 1px solid $line;
-		font-size: 14px;
+		padding: var(--bsc-app-space-4) 10px var(--bsc-app-space-4) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
+		font-size: var(--bsc-app-fs-sm);
 		letter-spacing: 0;
 		text-transform: none;
 	}
@@ -4247,8 +4251,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-auto__grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-		gap: 16px;
-		margin: 16px 0;
+		gap: var(--bsc-app-space-4);
+		margin: var(--bsc-app-space-4) 0;
 		padding: 0;
 		list-style: none;
 	}
@@ -4256,20 +4260,20 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-auto__card {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 		min-width: 0;
-		padding: 16px;
-		border: 1px solid $line;
-		border-radius: 4px;
+		padding: var(--bsc-app-space-4);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
 
 		h2 {
 			margin: 0;
-			font-size: 18px;
+			font-size: var(--bsc-app-fs-2xl);
 		}
 
 		h3 {
 			margin: 0 0 6px;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			letter-spacing: 0.04em;
 			text-transform: uppercase;
 		}
@@ -4283,24 +4287,24 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 	}
 
 	.bsc-auto__trigger {
-		margin: 4px 0 0;
+		margin: var(--bsc-app-space-1) 0 0;
 		color: $muted;
-		font-size: 14px;
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	// El interruptor se dice con texto y con la posición del botón, no solo con color.
 	.bsc-auto__switch {
 		flex: none;
 		min-width: 104px;
-		min-height: 44px;
+		min-height: var(--bsc-app-touch);
 		padding: 0 14px;
-		border: 2px solid $ink;
+		border: var(--bsc-app-bw-strong) solid $ink;
 		border-radius: 22px;
-		background: #fff;
+		background: var(--bsc-app-surface);
 		color: $ink;
 		font: inherit;
 		font-weight: 700;
@@ -4322,20 +4326,20 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-auto__why {
 		margin: 0;
-		padding: 8px 12px 8px 28px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3) var(--bsc-app-space-2) 28px;
 		border-left: 4px dashed $ink;
-		background: var(--bsc-wait, #fdf4c6);
-		font-size: 14px;
+		background: var(--bsc-app-wait);
+		font-size: var(--bsc-app-fs-sm);
 	}
 
 	.bsc-auto__facts {
 		display: grid;
-		gap: 4px;
+		gap: var(--bsc-app-space-1);
 		margin: 0;
 
 		div {
 			display: flex;
-			gap: 8px;
+			gap: var(--bsc-app-space-2);
 		}
 
 		dt {
@@ -4354,12 +4358,12 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-auto__edit {
 		display: grid;
-		gap: 8px;
+		gap: var(--bsc-app-space-2);
 
 		label {
 			display: grid;
 			gap: 2px;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
@@ -4389,13 +4393,13 @@ $focus: var(--bsc-focus, #6b2340);
 		li {
 			display: grid;
 			gap: 2px;
-			padding: 6px 8px;
-			border: 1px solid $line;
-			border-radius: 4px;
-			font-size: 12px;
+			padding: 6px var(--bsc-app-space-2);
+			border: var(--bsc-app-bw) solid $line;
+			border-radius: var(--bsc-app-radius-sm);
+			font-size: var(--bsc-app-fs-2xs);
 
 			strong {
-				font-size: 16px;
+				font-size: var(--bsc-app-fs-lg);
 			}
 
 			&[data-missing="true"] {
@@ -4403,7 +4407,7 @@ $focus: var(--bsc-focus, #6b2340);
 				color: $muted;
 
 				strong {
-					font-size: 12px;
+					font-size: var(--bsc-app-fs-2xs);
 					font-weight: 600;
 				}
 			}
@@ -4412,19 +4416,19 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// ---- Reportes (BI11) ----
 	.bsc-rep h3 {
-		margin: 16px 0 6px;
+		margin: var(--bsc-app-space-4) 0 6px;
 	}
 
 	.bsc-rep__filters {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
-		gap: 12px;
+		gap: var(--bsc-app-space-3);
 
 		label {
 			display: grid;
 			gap: 2px;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
@@ -4441,14 +4445,14 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-rep__channels {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 14px;
+		gap: var(--bsc-app-space-1) 14px;
 		margin: 0;
 		padding: 0;
 		border: 0;
 
 		legend {
 			padding: 0;
-			font-size: 13px;
+			font-size: var(--bsc-app-fs-xs);
 			font-weight: 700;
 		}
 
@@ -4474,7 +4478,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-rep__table caption {
-		padding: 8px 0;
+		padding: var(--bsc-app-space-2) 0;
 		font-weight: 700;
 		text-align: left;
 	}
@@ -4486,7 +4490,7 @@ $focus: var(--bsc-focus, #6b2340);
 		small {
 			display: block;
 			color: $muted;
-			font-size: 12px;
+			font-size: var(--bsc-app-fs-2xs);
 		}
 
 		&[data-missing="true"] {
@@ -4497,27 +4501,27 @@ $focus: var(--bsc-focus, #6b2340);
 
 	// Demanda perdida y objeciones (NEG09).
 	.bsc-dem__block {
-		margin-top: 16px;
+		margin-top: var(--bsc-app-space-4);
 
 		h2 {
-			margin: 0 0 8px;
-			font-size: 18px;
+			margin: 0 0 var(--bsc-app-space-2);
+			font-size: var(--bsc-app-fs-2xl);
 		}
 	}
 
 	.bsc-dem__periods tr[aria-current="true"] {
-		background: var(--bsc-wait, #fdf4c6);
-		outline: 2px solid $ink;
+		background: var(--bsc-app-wait);
+		outline: var(--bsc-app-focus-width) solid $ink;
 		outline-offset: -2px;
 	}
 
 	.bsc-dem__small {
 		display: inline-block;
-		margin-left: 8px;
+		margin-left: var(--bsc-app-space-2);
 		padding: 0 6px;
 		border: 1px dashed $ink;
 		color: $ink;
-		font-size: 12px;
+		font-size: var(--bsc-app-fs-2xs);
 		font-weight: 600;
 	}
 
@@ -4532,9 +4536,9 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-res .bsc-aut__list th[scope="row"] {
 			display: block;
-			padding: 0 0 8px;
+			padding: 0 0 var(--bsc-app-space-2);
 			border-bottom: 0;
-			font-size: 15px;
+			font-size: var(--bsc-app-fs-md);
 		}
 
 		.bsc-cal__grid {
@@ -4569,7 +4573,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-aut__tabs {
-			gap: 12px;
+			gap: var(--bsc-app-space-3);
 		}
 
 		.bsc-aut__list {
@@ -4590,14 +4594,14 @@ $focus: var(--bsc-focus, #6b2340);
 			}
 
 			tr {
-				padding: 12px 0;
-				border-bottom: 1px solid $line;
+				padding: var(--bsc-app-space-3) 0;
+				border-bottom: var(--bsc-app-bw) solid $line;
 			}
 
 			td {
 				display: grid;
 				grid-template-columns: minmax(85px, 30%) 1fr;
-				gap: 8px;
+				gap: var(--bsc-app-space-2);
 				height: auto;
 				padding: 5px 0;
 				border: 0;
@@ -4605,7 +4609,7 @@ $focus: var(--bsc-focus, #6b2340);
 				&::before {
 					content: attr(data-label);
 					color: $muted;
-					font-size: 13px;
+					font-size: var(--bsc-app-fs-xs);
 				}
 			}
 		}
@@ -4636,9 +4640,9 @@ $focus: var(--bsc-focus, #6b2340);
 		select:not([multiple], [size], .bsc-conv__filters *),
 		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *),
 		textarea:not(.bsc-conv__form *) {
-			border: 1px solid var(--bsc-field-border, #303030);
+			border: var(--bsc-app-bw) solid var(--bsc-field-border, #303030);
 			border-radius: var(--bsc-radius);
-			background-color: #fff;
+			background-color: var(--bsc-app-surface);
 			color: $ink;
 		}
 
@@ -4687,6 +4691,7 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 }
 
+// (UX03: este bloque y los dos siguientes quedan FUERA de #bsc-chat-app: aquí no existen los tokens `--bsc-app-*`, por eso llevan valores literales.)
 // UX01: avisos nativos de WordPress sobre la aplicación. No se ocultan ni se mueven (son del núcleo y de otros plugins, y
 // pueden ser de seguridad): solo se compacta su espacio para que la aplicación empiece más arriba. Sin esta regla un aviso de
 // actualización dejaba la aplicación en y=128 (1366 px) o y=141 (390 px) y en la bandeja cabían unas cinco filas.
