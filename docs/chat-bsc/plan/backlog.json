@@ -1943,6 +1943,10 @@
     "files": [
       "plugins/bsc-chat/src/Application/Outreach/RecoverCart.php",
       "plugins/bsc-chat/messages/es_CO/reminder.md",
+      "plugins/bsc-chat/src/Ports/RecoverySource.php",
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "plugins/bsc-chat/generated/copy.php",
       "plugins/bsc-chat/tests/integration/OUT04.php"
     ],
     "suite": "integration",

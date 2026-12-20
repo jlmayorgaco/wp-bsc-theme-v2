@@ -20,6 +20,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'available'              => array( 'product', 'price' ),
 		'sold-out'               => array( 'product' ),
 		'clarify'                => array(),
+		'reminder'               => array( 'total', 'previous', 'url' ),
 		'scope'                  => array(),
 		'handoff'                => array(),
 		'quote'                  => array( 'product', 'price', 'quantity', 'total' ),
