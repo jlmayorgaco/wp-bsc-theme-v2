@@ -128,7 +128,7 @@ con04_check( str_contains( $source, 'self::on_paid()->sweep( 50 )' ) && str_cont
 con04_check( 1 === preg_match( '/if \( self::postsale_on\(\) \) \{\s*self::on_paid\(\)->sweep\( 50 \);/s', $source ), 'los barridos solo corren con la bandera encendida' );
 con04_check( 1 === preg_match( '/self::change_address\(\)->purge\(\);\s*self::link_threads\(\)->purge\(\);/s', $source ), 'la retención corre aunque la bandera esté apagada' );
 con04_check( str_contains( $source, "'address_requests' => array( 'cipher' )" ) && str_contains( $source, "'special_orders'   => array( 'cipher' )" ), 'las columnas cifradas nuevas están declaradas' );
-con04_check( 1 === preg_match( '/self::postsale_on\(\) \? static fn\( Conversation \$thread, string \$text \): \?string => self::delivery_reply/s', $source ), 'sin la bandera ProcessTurn no recibe el paso de entrega' );
+con04_check( 1 === preg_match( '/self::postsale_on\(\) \? static fn\( Conversation \$thread, string \$text \): \?string => self::postsale_turn/s', $source ) && 1 === preg_match( '/function postsale_turn\(.*?\$done = self::delivery_reply\( \$thread, \$text \);/s', $source ), 'sin la bandera ProcessTurn no recibe el paso de entrega (MVP01: pasa por postsale_turn, que llama primero a delivery_reply)' );
 con04_check( 2 === substr_count( $source, 'static fn(): ?int => self::turn_customer()' ), 'la clienta del turno sale de LinkThreads::recognise en pedidos y puntos' );
 con04_check( 1 === preg_match( '/function turn_customer\(\): \?int \{\s*if \( null === self::\$turn_thread \|\| ! self::postsale_on\(\) \) \{\s*return null;/s', $source ), 'sin la bandera toda visitante sigue sin verificar' );
 con04_check( str_contains( $source, 'self::$turn_thread = $row[\'thread_id\']' ), 'handle_job fija el hilo del turno' );

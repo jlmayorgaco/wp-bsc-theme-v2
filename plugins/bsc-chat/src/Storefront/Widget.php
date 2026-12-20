@@ -86,7 +86,34 @@ final class Widget {
 		if ( ! $this->visible() ) {
 			return;
 		}
-		printf( '<div class="bsc-web" data-bsc-web data-rest="%1$s" data-css="%2$s"></div>' . "\n", esc_url( rest_url( 'bsc-chat/v1' ) ), esc_url( $this->assets() . 'css/widget.css?ver=' . self::VERSION ) );
+		printf( '<div class="bsc-web" data-bsc-web data-rest="%1$s" data-css="%2$s"%3$s></div>' . "\n", esc_url( rest_url( 'bsc-chat/v1' ) ), esc_url( $this->assets() . 'css/widget.css?ver=' . self::VERSION ), $this->session_attributes() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Atributos armados con esc_attr().
+	}
+
+	/**
+	 * Atributos de la clienta con sesión de WordPress (MVP01); vacío para una visitante.
+	 *
+	 * `data-viewer` es una huella corta del usuario (no su identificador) para que el script descarte la conversación guardada si
+	 * en la pestaña cambió la persona. `data-nonce` es el nonce REST que `/web/context` exige junto con la cookie. `data-kind` y
+	 * `data-id` dicen en qué producto o categoría está, si la página es una de ellas.
+	 */
+	private function session_attributes(): string {
+		if ( ! function_exists( 'is_user_logged_in' ) || ! function_exists( 'wp_create_nonce' ) || ! is_user_logged_in() ) {
+			return '';
+		}
+		$user = (int) get_current_user_id();
+		if ( $user < 1 ) {
+			return '';
+		}
+		$out = sprintf( ' data-viewer="%1$s" data-nonce="%2$s"', esc_attr( substr( wp_hash( 'bsc-chat-viewer|' . $user ), 0, 16 ) ), esc_attr( wp_create_nonce( 'wp_rest' ) ) );
+		$id  = 0;
+		if ( function_exists( 'is_product' ) && is_product() ) {
+			$kind = 'product';
+			$id   = (int) get_queried_object_id();
+		} elseif ( function_exists( 'is_product_category' ) && is_product_category() ) {
+			$kind = 'category';
+			$id   = (int) get_queried_object_id();
+		}
+		return $id > 0 && isset( $kind ) ? $out . sprintf( ' data-kind="%1$s" data-id="%2$d"', esc_attr( $kind ), $id ) : $out;
 	}
 
 	/** Carpeta pública de recursos del módulo: viven en el tema padre, no en un tema hijo. */

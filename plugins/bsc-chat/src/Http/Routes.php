@@ -515,7 +515,10 @@ final class Routes {
 			if ( 'Inbox_take' === $operation ) {
 				$this->guard->authorize_take( $actor, $scope['account'], $scope['team'], $scope['channel'], (string) ( $scope['state'] ?? '' ), $scope['assignee'] );
 			} else {
-				$this->guard->authorize( $actor, $capability, $scope['account'], $scope['team'], $scope['channel'], $scope['assignee'] );
+				// MVP01: el catálogo no pertenece a un hilo (basta el permiso de vender) y la bolsa se ve en solo lectura con el permiso de lectura.
+				$needs    = 'Sales_quote' === $operation ? 'bsc_chat_read' : $capability;
+				$assignee = 'Sales_search' === $operation ? $actor : $scope['assignee'];
+				$this->guard->authorize( $actor, $needs, $scope['account'], $scope['team'], $scope['channel'], $assignee );
 			}
 			if ( 'Inbox_assign' === $operation ) {
 				$this->guard->authorize_assign( $actor, $body['assignee_id'], $scope['account'], $scope['team'], $scope['channel'] );

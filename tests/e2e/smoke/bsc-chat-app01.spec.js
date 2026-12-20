@@ -249,7 +249,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     const tabs = page.getByRole('navigation', { name: 'Pestañas de Asistente' });
     await expect(tabs.getByRole('link')).toHaveCount(5);
     await expect(tabs.getByRole('link', { name: 'Autonomía' })).toHaveAttribute('href', ORIGIN + '/wp-admin/admin.php?page=bsc-chat-autonomy');
-    await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toHaveAttribute('href', ORIGIN + '/wp-admin/admin.php?page=bsc-chat-inbox');
+    await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toHaveAttribute('href', '#/conversaciones'); // Conversaciones ya está migrada (APP02): se queda dentro de la aplicación.
     await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('href', '#/inicio');
     // La ruta de una sección no migrada avisa y ofrece su vista anterior.
     await expect(page.getByRole('link', { name: 'Abrir Conocimiento' })).toHaveAttribute('href', ORIGIN + '/wp-admin/admin.php?page=bsc-chat-knowledge');

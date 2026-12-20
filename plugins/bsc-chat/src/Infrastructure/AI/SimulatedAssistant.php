@@ -116,6 +116,49 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	}
 
 	/**
+	 * Intención de posventa del mensaje (MVP01, solo simulación): `address` («cambiar la dirección»), `paylink` («me reenvías el link
+	 * de pago») o vacío. Quien actúa es `Module`, que llama a `ChangeAddress` o `ResendPayLink`; ambos exigen una clienta verificada.
+	 *
+	 * @param string $message Mensaje de la clienta.
+	 * @return string `address`, `paylink` o cadena vacía.
+	 */
+	public static function postsale( #[\SensitiveParameter] string $message ): string {
+		$text = self::plain( $message );
+		if ( 1 === preg_match( self::HEALTH, $text ) || 1 === preg_match( self::CLAIM, $text ) ) {
+			return '';
+		}
+		if ( 1 === preg_match( '/\b(?:cambi\w*|modific\w*|actualiz\w*|corrig\w*|corregir)\b.*\bdireccion\b|\bdireccion\b.*\b(?:cambi\w*|modific\w*|actualiz\w*|corrig\w*)\b/u', $text ) ) {
+			return 'address';
+		}
+		if ( 1 === preg_match( '/\b(?:link|enlace)\b.*\bpago\b|\bpago\b.*\b(?:link|enlace)\b/u', $text )
+			&& 1 === preg_match( '/\b(?:reenv\w*|envi\w*|mand\w*|pas\w*|dame|damelo|necesito|otra vez|de nuevo|nuevamente)\b/u', $text ) ) {
+			return 'paylink';
+		}
+		return '';
+	}
+
+	/**
+	 * Número de pedido que la clienta nombra («pedido 123», «pedido #123»), o cero.
+	 *
+	 * @param string $message Mensaje de la clienta.
+	 */
+	public static function order_number( #[\SensitiveParameter] string $message ): int {
+		return 1 === preg_match( '/\b(?:pedido|orden)\s*(?:numero|no\.?|n[°º])?\s*#?\s*(\d{1,9})\b/iu', $message, $found ) ? (int) $found[1] : 0;
+	}
+
+	/**
+	 * Dirección nueva escrita tras «a», «por», «es» o dos puntos («cambiar la dirección a Calle 1 # 2-3, Bogotá»). Vacía si no hay.
+	 *
+	 * @param string $message Mensaje de la clienta.
+	 */
+	public static function new_address( #[\SensitiveParameter] string $message ): string {
+		if ( 1 === preg_match( '/direcci[oó]n(?:\s+d[eo]l?\s+(?:mi\s+)?(?:pedido|orden)\s*#?\s*\d+)?\s*(?::|\ba\b|\bpor\b|\bes\b|\bnueva\b:?)\s*(.{8,})$/iu', trim( $message ), $found ) ) {
+			return trim( $found[1] );
+		}
+		return '';
+	}
+
+	/**
 	 * Lo que la clienta nombra del producto, sin palabras de relleno. Vacío si no nombra nada.
 	 *
 	 * @param string $message Mensaje de la clienta.

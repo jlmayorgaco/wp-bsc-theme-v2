@@ -32,6 +32,9 @@ Cerrar los huecos que impiden recorrer el MVP simulado de punta a punta en el si
 - `plugins/bsc-chat/assets/app/app.asset.php`
 - `tests/e2e/smoke/bsc-chat-app01.spec.js`
 - `tests/e2e/smoke/bsc-chat-mvp.spec.js`
+- `plugins/bsc-chat/src/Http/Routes.php`
+- `plugins/bsc-chat/tests/integration/CON04.php`
+- `tools/bsc-chat-local-demo.php`
 - `plugins/bsc-chat/tests/integration/MVP01.php`
 - `docs/chat-bsc/PROBAR-LOCAL.md`
 

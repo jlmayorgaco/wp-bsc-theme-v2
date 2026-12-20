@@ -147,8 +147,9 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
   }).filter(Boolean);
 
   // Pedidos del hilo (cada 10 s con la pestaña visible).
+  // Solo la titular consulta los pedidos: antes de tomar el chat el servidor los niega (MVP01), y no hace falta pedirlos para recibir un 403.
   const loadOrders = async () => {
-    if (!canOrders) return;
+    if (!canOrders || !owner) return;
     try {
       const page = await api.get(path + '/orders', { query: { limit: 10 } });
       if (!alive.current) return;
@@ -162,7 +163,7 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
     loadOrders();
     const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') loadOrders(); }, 10000);
     return () => window.clearInterval(timer);
-  }, [threadId, canOrders]);
+  }, [threadId, canOrders, owner]);
 
   // La orden de una acción (cuerpo y clave) se fija la primera vez y se repite tal cual mientras el resultado sea incierto:
   // si el servidor ya la aplicó y solo se perdió la respuesta, la misma clave devuelve el mismo resultado y no se repite el efecto.

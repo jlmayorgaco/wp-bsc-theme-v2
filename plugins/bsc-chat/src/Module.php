@@ -1326,7 +1326,7 @@ final class Module {
 					$sales['checkout'],
 					$sales['live'],
 					$sales['proposal'],
-					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::delivery_reply( $thread, $text ) : null
+					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::postsale_turn( $thread, $text ) : null
 				);
 			}
 		);
@@ -4018,6 +4018,73 @@ final class Module {
 			RecordDeliveryReply::UNOWNED, RecordDeliveryReply::NOT_ASKED, RecordDeliveryReply::STALE => null,
 			default => 'pending',
 		};
+	}
+
+	/**
+	 * Paso de posventa del turno: primero la respuesta a la pregunta de entrega y, solo en simulación, las intenciones de cambiar la
+	 * dirección y reenviar el enlace de pago (MVP01).
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
+	 */
+	private static function postsale_turn( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		$done = self::delivery_reply( $thread, $text );
+		if ( null !== $done || 'simulation' !== self::$mode ) {
+			return $done;
+		}
+		return self::simulated_postsale( $thread, $text );
+	}
+
+	/**
+	 * «Cambiar la dirección» llama a `ChangeAddress` y «me reenvías el link de pago» a `ResendPayLink` (solo simulación). Ambos
+	 * exigen una clienta verificada: sin ella responden con el texto aprobado de verificación y el acceso de SALE06. El pedido es el
+	 * que ella nombra o, si no nombra uno, el más reciente (el más reciente por cobrar para el enlace). La dirección nunca se repite.
+	 *
+	 * @param Conversation $thread Hilo del turno, en bot.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null `pending` si respondió, o nulo si el texto no es de esta posventa.
+	 */
+	private static function simulated_postsale( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		$intent = SimulatedAssistant::postsale( $text );
+		if ( '' === $intent || ConversationState::Bot !== $thread->state ) {
+			return null;
+		}
+		$customer = self::turn_customer();
+		$order    = SimulatedAssistant::order_number( $text );
+		if ( 0 === $order && null !== $customer && function_exists( 'wc_get_orders' ) ) {
+			$ids = array_values( array_map( 'intval', (array) wc_get_orders( self::orders_query( $customer ) ) ) );
+			if ( 'paylink' === $intent ) {
+				foreach ( $ids as $candidate ) {
+					if ( self::order_store()->payable( $candidate ) ) {
+						$order = $candidate;
+						break;
+					}
+				}
+			}
+			$order = 0 === $order && array() !== $ids ? $ids[0] : $order;
+		}
+		$result = 'address' === $intent
+			? self::change_address()->handle( $thread->id, self::TEAM, $order, SimulatedAssistant::new_address( $text ) )
+			: self::resend_pay_link()->handle( $thread->id, self::TEAM, $order );
+		$reply  = (string) $result['message'];
+		if ( '' === $reply ) {
+			return null;
+		}
+		if ( is_string( $result['access'] ?? null ) && '' !== $result['access'] ) {
+			$reply .= "\n" . $result['access'];
+		}
+		self::work()->run(
+			static function () use ( $thread, $reply ): void {
+				$read = self::chat()->get( $thread->id, self::TEAM );
+				if ( null === $read || ConversationState::Human === $read->state ) {
+					return;
+				}
+				$next = self::chat()->append( $thread->id, self::TEAM, new Message( $read->sequence_no + 1, 'bot', 'text', $reply, Delivery::Pending ), $read->version );
+				( self::say() )( $next );
+			}
+		);
+		return 'pending';
 	}
 
 	/**

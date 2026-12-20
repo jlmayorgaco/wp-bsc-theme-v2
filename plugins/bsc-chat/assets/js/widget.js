@@ -104,6 +104,13 @@
 			this.rest = new URL(host.dataset.rest, root.location.href);
 			this.css = new URL(host.dataset.css, root.location.href);
 			if (this.rest.origin !== root.location.origin || this.css.origin !== root.location.origin) throw new Error('Origen no permitido.');
+			// MVP01: la clienta con sesión de WordPress trae una huella y el nonce REST; la visitante no trae nada.
+			this.viewer = String(host.dataset.viewer || '').slice(0, 40);
+			this.nonce = this.viewer ? String(host.dataset.nonce || '').slice(0, 40) : '';
+			this.kind = host.dataset.kind === 'product' || host.dataset.kind === 'category' ? host.dataset.kind : '';
+			this.pageId = this.kind && /^[1-9][0-9]{0,9}$/.test(String(host.dataset.id || '')) ? Number(host.dataset.id) : 0;
+			this.known = '';
+			this.knownAt = 0;
 			const saved = this.load();
 			this.session = saved.session;
 			this.after = saved.after;
@@ -141,6 +148,11 @@
 				const items = data.items.filter((m) => m && (m.from === 'me' || m.from === 'bsc') && typeof m.text === 'string').slice(-MAX_ITEMS).map((m) => ({
 					id: String(m.id), from: m.from, text: m.text, key: m.key, state: m.from === 'me' ? (m.state === 'sent' ? 'sent' : 'failed') : 'sent'
 				}));
+				// Si en esta pestaña cambió la persona (otra clienta, o salió de su sesión), la conversación guardada no se reutiliza.
+				if (String(data.viewer || '') !== this.viewer) {
+					root.sessionStorage.removeItem(STORE);
+					return empty;
+				}
 				return { session: data.session.slice(0, 200), after: Number(data.after) > 0 ? Number(data.after) : 0, items, activity: Number(data.activity) || 0 };
 			} catch (e) {
 				return empty;
@@ -152,7 +164,7 @@
 			if (this.denied) return;
 			try {
 				root.sessionStorage.setItem(STORE, JSON.stringify({
-					v: 1, session: this.session, after: this.after, activity: this.activity,
+					v: 1, viewer: this.viewer, session: this.session, after: this.after, activity: this.activity,
 					items: this.items.slice(-MAX_ITEMS).map((m) => ({ id: m.id, from: m.from, text: m.text, key: m.key, state: m.state }))
 				}));
 			} catch (e) {
@@ -415,12 +427,15 @@
 			return url;
 		}
 
-		async call(path, body) {
+		/** Solo `/web/context` lleva la cookie de WordPress y el nonce (`signed`); todo lo demás va sin credenciales. */
+		async call(path, body, signed) {
 			let response;
 			try {
+				const headers = { 'Content-Type': 'application/json' };
+				if (signed) headers['X-WP-Nonce'] = this.nonce;
 				response = await root.fetch(this.url(path), {
-					method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
-					headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+					method: 'POST', credentials: signed ? 'same-origin' : 'omit', cache: 'no-store', redirect: 'error',
+					headers, body: JSON.stringify(body)
 				});
 			} catch (e) {
 				return { status: 0, data: null };
@@ -456,6 +471,22 @@
 				});
 			}
 			return this.opening;
+		}
+
+		/**
+		 * Dice al servidor quién es la clienta con sesión (cookie y nonce) y en qué producto o categoría está.
+		 * Sin sesión de WordPress, sin página de producto o categoría, o si falla, la conversación sigue como visitante.
+		 */
+		async identify() {
+			if (!this.viewer || !this.nonce || !this.kind || !this.pageId || !this.session) return;
+			const stamp = this.session + '|' + this.kind + '|' + this.pageId;
+			if (this.known === stamp && Date.now() - this.knownAt < 900000) return;
+			const res = await this.call('context', { session: this.session, kind: this.kind, id: this.pageId }, true);
+			if (res.status === 200) {
+				this.take(res.data);
+				this.known = this.session + '|' + this.kind + '|' + this.pageId;
+				this.knownAt = Date.now();
+			}
 		}
 
 		deny() {
@@ -523,6 +554,7 @@
 					this.refresh();
 					return;
 				}
+				await this.identify();
 				const used = this.session;
 				const res = await this.call('messages', { session: used, key: item.key, text: item.text });
 				if (res.status === 202) {
