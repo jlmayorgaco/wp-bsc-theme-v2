@@ -23,6 +23,8 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'reminder'               => array( 'total', 'previous', 'url' ),
 		'cod-confirm'            => array( 'order' ),
 		'birthday'               => array( 'code', 'expires', 'date' ),
+		'reorder'                => array( 'items', 'total', 'skipped', 'date', 'product' ),
+		'reactivation'           => array(),
 		'scope'                  => array(),
 		'handoff'                => array(),
 		'quote'                  => array( 'product', 'price', 'quantity', 'total' ),

@@ -86,6 +86,8 @@ function c1_examples(): array {
 		'value'         => 'ese valor',
 		'date'          => 'esa fecha',
 		'expires'       => 'esa fecha de vencimiento',
+		'items'         => "• ese producto × 1 — ese valor\n• otro producto",
+		'skipped'       => 'ese producto',
 		'redeem_points' => 'esos',
 		'redeem_value'  => 'ese valor',
 		'rest'          => 'el resto',

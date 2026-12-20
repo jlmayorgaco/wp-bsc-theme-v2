@@ -428,6 +428,16 @@ Tienes un cupón de {{value}} que vence el {{date}}. Aplícalo al pagar antes de
 		'text' => 'Gracias por escribirnos a BSC. ¿Cómo te pareció la atención? Elige una opción de un toque, de 1 (mala) a 5 (excelente).
 ',
 	),
+	'messages/es_CO/reactivation.md' => array(
+		'sha256' => '737eafea189d1e800afc9dc0b8dca3f948b562bbbcba96b92995c633457f0e5a',
+		'text' => '# Reactivación por inactividad
+
+Cada sección `@@` es un texto aparte que elige `PlanReactivation`. No lleva marcadores. No habla de productos ni de fechas de reposición: la persona lleva tiempo sin comprar, y eso no significa que se le haya acabado nada. No ofrece descuentos ni cupones (los emite la tienda por correo, no el chat). Estas líneas no se envían.
+
+@@ notice
+Hola, hace un tiempo que no sabemos de ti. Si quieres retomar tu rutina o tienes alguna duda sobre tus productos, escríbeme y te ayudo. Si prefieres no recibir este tipo de mensajes, dímelo y lo respeto.
+',
+	),
 	'messages/es_CO/reminder.md' => array(
 		'sha256' => '356a294925c39220d693c34c3082e0a2985548d018e1d26a3a19abae85b3afbe',
 		'text' => '# Recordatorio de cotización o carrito
@@ -442,6 +452,32 @@ Hola, te escribo porque me pediste que te recordara tu cotización. Ojo: el valo
 Hola, dejaste productos en tu carrito. Hoy suman {{total}}, y el envío se calcula al finalizar la compra. Si quieres retomarlo, aquí lo tienes: {{url}}
 @@ cart_changed
 Hola, dejaste productos en tu carrito. Ojo: el valor cambió. Antes sumaban {{previous}} y hoy suman {{total}}; el envío se calcula al finalizar la compra. Revísalo antes de seguir: {{url}}
+',
+	),
+	'messages/es_CO/reorder.md' => array(
+		'sha256' => 'c5fcc03ad84116f9215c2f00c6ec12b819448c3b822087c5580b4441e52ff0b9',
+		'text' => '# Recompra parcial y aviso de reposición
+
+Cada sección `@@` es un texto aparte que elige `PlanReorder`. Marcadores: `items` (una línea por producto; en `repeat` y `repeat_partial` con cantidad y valor de hoy, en `notice` solo el nombre), `total` (suma de hoy de los productos elegidos, con el formato de la tienda), `skipped` (productos que hoy no se pueden repetir), `date` (día y mes estimados, por ejemplo `12 de enero`) y `product` (nombres de lo que la persona aplazó). La fecha es una estimación a partir de las compras anteriores: ninguna sección afirma que el producto ya se acabó. El envío se calcula al finalizar la compra. Ninguna sección promete descuentos, existencias ni plazos. Estas líneas no se envían.
+
+@@ repeat
+Esto es lo que te repetiría de tu pedido anterior:
+{{items}}
+Hoy suma {{total}} en productos; el envío se calcula al finalizar la compra. Los valores y las existencias se revisan hoy, por eso pueden ser distintos a los de la vez pasada.
+@@ repeat_partial
+Esto es lo que te puedo repetir de tu pedido anterior:
+{{items}}
+Hoy suma {{total}} en productos; el envío se calcula al finalizar la compra. Por ahora no puedo repetir: {{skipped}}.
+@@ nothing_left
+Sin esos productos no queda nada por repetir de ese pedido. Si quieres, dime qué te gustaría llevar.
+@@ unavailable
+Por ahora no puedo repetir ese pedido porque esos productos no están disponibles. Si quieres, te ayudo a buscar una alternativa.
+@@ deferred
+Listo, por ahora no te escribo sobre {{product}}. Te volveré a avisar alrededor del {{date}}; es una fecha estimada, porque no sé cuánto te dura.
+@@ notice
+Hola, según tus compras anteriores, desde alrededor del {{date}} podría ser buen momento para reponer:
+{{items}}
+Es solo una fecha estimada. Si todavía te queda, respóndeme «todavía me queda» y te aviso más adelante.
 ',
 	),
 	'messages/es_CO/returns.md' => array(
