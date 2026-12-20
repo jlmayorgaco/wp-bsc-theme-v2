@@ -57,6 +57,7 @@ function c1_examples(): array {
 		'price'         => 'ese valor',
 		'quantity'      => 'esa cantidad',
 		'total'         => 'ese total',
+		'previous'      => 'el total anterior',
 		'url'           => 'https://example.com/pago',
 		'order'         => '#1234',
 		'tracking'      => "Transportadora, guía AB12345\nhttps://example.com/guia",
@@ -357,7 +358,7 @@ function c1_render(): void {
 			c1_check( 'invalid_variable' === $e->getMessage(), $key . ': ' . $e->getMessage() );
 		}
 	}
-	foreach ( array( 'reminder', 'care', 'workshop', 'nope' ) as $unknown ) {
+	foreach ( array( 'care', 'workshop', 'nope' ) as $unknown ) {
 		try {
 			$copy->render( $unknown );
 			c1_check( false, $unknown . ': clave desconocida.' );

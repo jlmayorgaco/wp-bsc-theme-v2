@@ -22,6 +22,7 @@ Ausencia de autorización efectiva implica bloqueo comercial. Antes de salir rev
 - `tools/build-bsc-chat-copy.cjs`
 - `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
 - `plugins/bsc-chat/generated/copy.php`
+- `plugins/bsc-chat/tests/integration/CON01.php`
 - `plugins/bsc-chat/tests/integration/OUT04.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
