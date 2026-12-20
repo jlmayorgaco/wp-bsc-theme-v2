@@ -1267,8 +1267,8 @@ final class Module {
 				}
 				return $fresh;
 			},
-			static function ( Conversation $thread, Identity $identity ): void {
-				self::withdraw( $thread, $identity->account, $identity->channel );
+			static function ( Conversation $thread, Identity $identity, string $scope = 'all' ): void {
+				self::withdraw( $thread, $identity->account, $identity->channel, $scope );
 			},
 			// Los acuses quedan en el registro de eventos para la conciliación. Aún no actualizan el mensaje.
 			static function ( ChannelEvent $item ): void {},
@@ -1364,9 +1364,9 @@ final class Module {
 					static function ( Conversation $thread ): void {
 						self::queue_notice( $thread );
 					},
-					static function ( Conversation $thread, string $reason ): void {
+					static function ( Conversation $thread, string $reason, string $scope = 'all' ): void {
 						$channel = self::thread_channel( $thread->id );
-						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
+						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel, $scope );
 					},
 					// En simulación con la bandera de la demostración, las intenciones permitidas salen redactadas sin asesora.
 					$autonomy,
@@ -1761,8 +1761,9 @@ final class Module {
 	 * @param Conversation $thread Hilo.
 	 * @param string       $account Cuenta del proveedor.
 	 * @param string       $channel Canal.
+	 * @param string       $retire all o marketing (conserva los avisos del pedido).
 	 */
-	private static function withdraw( Conversation $thread, string $account, string $channel ): void {
+	private static function withdraw( Conversation $thread, string $account, string $channel, string $retire = 'all' ): void {
 		// La visitante web es anónima y no concede finalidades comerciales: no hay nada que retirar.
 		if ( 'web' === $channel ) {
 			return;
@@ -1775,9 +1776,7 @@ final class Module {
 			'channel'     => $channel,
 			'team'        => self::TEAM,
 		);
-		foreach ( array( 'marketing', 'order_updates' ) as $purpose ) {
-			$withdraw->handle( $scope, $purpose, $thread->version );
-		}
+		$withdraw->handle_scope( $scope, $retire, $thread->version );
 	}
 
 	/**

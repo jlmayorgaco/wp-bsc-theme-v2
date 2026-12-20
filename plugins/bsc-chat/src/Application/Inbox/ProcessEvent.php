@@ -172,9 +172,11 @@ final class ProcessEvent {
 						continue;
 					}
 					$text    = $item->text ?? '';
-					$opt_out = ( new AssistantPolicy() )->is_opt_out( $text );
+					$decision = ( new AssistantPolicy() )->opt_out_scope( $text );
+					$opt_out  = null !== $decision;
 					if ( $opt_out ) {
-						( $this->withdraw )( $thread, $identity );
+						// El tercer argumento acota la baja: `marketing` conserva los avisos del pedido.
+						( $this->withdraw )( $thread, $identity, $decision['scope'] );
 						$stop = true;
 					}
 					if ( strlen( $text ) > 8000 || 1 !== preg_match( '/^.{1,2000}$/usD', $text ) ) {
@@ -203,7 +205,9 @@ final class ProcessEvent {
 					} catch ( InvalidArgumentException $error ) {
 						$urgent = true;
 					}
-					if ( $urgent && $fresh && ! $opt_out && ConversationState::Bot === $thread->state ) {
+					// Una supresión de datos o revocación (Ley 1581) retira el permiso y además la revisa una persona (DAT01 cierra el trámite).
+					$privacy = $opt_out && $decision['privacy'];
+					if ( ( $privacy || ( $urgent && ! $opt_out ) ) && $fresh && ConversationState::Bot === $thread->state ) {
 						( $this->review )( $thread, $item );
 						$thread = $this->store->get( $thread->id, $team ) ?? throw new \RuntimeException( 'thread_not_found' );
 						$stop   = true;

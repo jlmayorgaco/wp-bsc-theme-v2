@@ -194,12 +194,17 @@ final class ProcessTurn {
 			return 'discarded';
 		}
 		// La baja se aplica aun cuando una persona controle el hilo.
-		if ( ( new AssistantPolicy() )->is_opt_out( $text ) ) {
+		$decision = ( new AssistantPolicy() )->opt_out_scope( $text );
+		if ( null !== $decision ) {
 			$this->work->run(
-				function () use ( $id, $team ): void {
+				function () use ( $id, $team, $decision ): void {
 					$current = $this->store->get( $id, $team );
 					if ( null !== $current ) {
-							( $this->withdraw )( $current, 'privacy_request' );
+						( $this->withdraw )( $current, 'privacy_request', $decision['scope'] );
+						// Supresión o revocación de datos: queda un aviso privado para que una persona la tramite (DAT01).
+						if ( $decision['privacy'] ) {
+							( $this->notify )( $current );
+						}
 					}
 				}
 			);
