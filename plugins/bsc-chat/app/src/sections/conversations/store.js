@@ -193,3 +193,25 @@ export function dateTime(value) {
 
 export const PAYMENT = { pending: 'Pago pendiente', paid: 'Pago acreditado', failed: 'Pago fallido', review: 'Pago en revisión', refunded: 'Pago reembolsado' };
 export const ORDER_STATE = { pending: 'Pendiente de pago', processing: 'En proceso', 'on-hold': 'En espera', completed: 'Completado', cancelled: 'Cancelado', refunded: 'Reembolsado', failed: 'Fallido' };
+
+/** Mapa que ignora toda escritura: sesión sin identidad válida, nada se retiene. */
+class NullMap extends Map {
+  set() { return this; }
+}
+
+/**
+ * Borradores y órdenes en curso de una persona (MSG01). Solo memoria de la pestaña: nada en sessionStorage,
+ * localStorage ni servidor, y no sobreviven a recargar. Dentro, la clave es `hilo:modo`.
+ * Sin una identidad válida (0, vacío, no numérica) no se retiene nada.
+ */
+export function createSession(userId) {
+  const id = Number(userId);
+  const valid = Number.isSafeInteger(id) && id > 0;
+  return valid ? { userId: id, drafts: new Map(), pending: new Map() } : { userId: 0, drafts: new NullMap(), pending: new NullMap() };
+}
+
+export function purgeSession(session) {
+  if (!session) return;
+  session.drafts.clear();
+  session.pending.clear();
+}

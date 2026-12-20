@@ -85,11 +85,13 @@ function Panel({ action, assignees, busy, onCancel, onConfirm }) {
   );
 }
 
-function Editor({ thread, mode, setMode, canNotes, drafts, busy, online, onSubmit, failure, onNoteInstead }) {
+function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, online, onSubmit, failure, onNoteInstead }) {
   const spec = MODES[mode];
   const key = thread.id + ':' + mode;
   const [text, setText] = useState(() => drafts.get(key) || '');
   const area = useRef(null);
+  // Un acuse tardío limpió el borrador enviado: se relee lo que quedó (lo escrito después se conserva).
+  useEffect(() => { setText(drafts.get(key) || ''); }, [draftRev]);
   const closed = mode === 'reply' && !windowState(thread).open;
   useEffect(() => {
     const node = area.current;
@@ -156,23 +158,28 @@ function Editor({ thread, mode, setMode, canNotes, drafts, busy, online, onSubmi
  *   notice:string, run:Function}} props
  *   `run(action, body, { text })` devuelve `{ ok, failure }`.
  */
-export function Composer({ thread, userId, can, drafts, busy, online, assignees, ownerName, notice, run }) {
+export function Composer({ thread, userId, can, drafts, draftRev, busy, online, assignees, ownerName, notice, run }) {
   const [mode, setModeState] = useState('reply');
   const [panel, setPanel] = useState(null);
-  const [failure, setFailure] = useState('');
+  const [failureState, setFailureState] = useState({ text: '', mode: '' });
+  // Un fallo de una respuesta no se pinta bajo la nota (ni al revés) si la persona cambió de modo mientras esperaba.
+  const setFailure = (text, mode = '') => setFailureState({ text, mode });
+  const failure = failureState.text;
   const own = thread.state === 'human' && String(thread.owner_id) === String(userId);
   const waiting = thread.state === 'waiting' || thread.state === 'bot';
   const canNotes = can('notes');
   const current = mode === 'note' && !canNotes ? 'reply' : mode;
 
   const exec = async (action, body, options) => {
-    setFailure('');
+    // Solo se borra el aviso de la misma clase de envío: el fallo de una respuesta sobrevive a guardar una nota.
+    const own = (options && options.mode) || '';
+    setFailureState((now) => (now.mode && now.mode !== own ? now : { text: '', mode: '' }));
     const result = await run(action, body, options);
-    if (!result.ok) setFailure(result.failure || '');
-    else setPanel(null);
+    if (!result.ok) setFailure(result.failure || '', (options && options.mode) || '');
+    else if (!(options && options.mode)) setPanel(null);
     return result;
   };
-  const setMode = (value) => { setFailure(''); setModeState(value); };
+  const setMode = (value) => { setFailureState((now) => (now.mode ? now : { text: '', mode: '' })); setModeState(value); };
 
   let main;
   if (waiting) {
@@ -186,9 +193,10 @@ export function Composer({ thread, userId, can, drafts, busy, online, assignees,
         setMode={setMode}
         canNotes={canNotes}
         drafts={drafts}
+        draftRev={draftRev}
         busy={busy}
         online={online}
-        failure={failure}
+        failure={failureState.mode && failureState.mode !== current ? '' : failure}
         onNoteInstead={() => setMode('note')}
         onSubmit={(which, text) => {
           if (!text) { setFailure('Escribe un texto antes de continuar.'); return null; }

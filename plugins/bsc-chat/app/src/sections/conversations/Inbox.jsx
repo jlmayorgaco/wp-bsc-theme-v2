@@ -58,7 +58,17 @@ export function Inbox({ config, client, live, route, session }) {
   const [confirmed, setConfirmed] = useState(false);
   const [closedBag, setClosedBag] = useState('');
   const [gone, setGone] = useState('');
-  const [busyId, setBusyId] = useState('');
+  // Cada hilo envía por su cuenta: un envío pendiente en A no frena a B.
+  const [busyIds, setBusyIds] = useState({});
+  const busyRef = useRef({});
+  const setBusy = (threadId, on) => {
+    const next = { ...busyRef.current };
+    if (on) next[threadId] = true; else delete next[threadId];
+    busyRef.current = next;
+    setBusyIds(next);
+  };
+  // Sube cuando un acuse limpia un borrador: un editor que se montó durante el envío vuelve a leerlo.
+  const [draftRev, setDraftRev] = useState(0);
   const [assignees, setAssignees] = useState([]);
   const [notices, setNotices] = useState({});
   const [announcement, setAnnouncement] = useState('');
@@ -66,6 +76,8 @@ export function Inbox({ config, client, live, route, session }) {
   threadsRef.current = threads;
   const drafts = useRef(session.drafts);
   const pending = useRef(session.pending);
+  // Otra persona (otra sesión de memoria): se deja de apuntar a los mapas de la anterior.
+  useEffect(() => { drafts.current = session.drafts; pending.current = session.pending; }, [session]);
   const baselines = useRef({});
   const moreLoaded = useRef(false);
   const canSell = can('sell');
@@ -90,12 +102,18 @@ export function Inbox({ config, client, live, route, session }) {
     else navigate(target, { replace: true });
   };
 
+  // Perder el acceso borra lo escrito, también lo que el editor muestra (draftRev lo hace releer).
+  const purge = useCallback(() => {
+    drafts.current.clear();
+    pending.current.clear();
+    setDraftRev((now) => now + 1);
+  }, []);
   const merge = useCallback((items) => setThreads((current) => mergeThreads(current, items)), []);
   const fail = useCallback((error) => {
     const kind = classify(error);
     if (kind === 'forbidden' || kind === 'session') {
-      drafts.current.clear();
-      pending.current.clear();
+      // Sesión vencida: misma persona, misma pestaña, nada en disco; el borrador se conserva. Solo el permiso retirado purga.
+      if (kind === 'forbidden') purge();
       setFatal(kind);
       return true;
     }
@@ -327,7 +345,7 @@ export function Inbox({ config, client, live, route, session }) {
   // Una orden al servidor. Mismo texto tras una falla: misma clave de idempotencia y mismo cuerpo.
   const run = async (action, body, options = {}) => {
     const thread = threadsRef.current[id];
-    if (!thread || busyId) return { ok: false, failure: '' };
+    if (!thread || busyRef.current[thread.id]) return { ok: false, failure: '' };
     const threadId = thread.id;
     const textKey = options.text ? threadId + ':' + options.mode : '';
     let command = null;
@@ -337,14 +355,16 @@ export function Inbox({ config, client, live, route, session }) {
       pending.current.set(textKey, command);
     }
     const data = command ? command.data : { ...body, version: thread.version };
-    setBusyId(threadId);
+    setBusy(threadId, true);
     announce('Procesando…');
     try {
       const result = await apiRef.current.post('threads/' + encodeURIComponent(threadId) + '/' + action, data, command ? { key: command.key } : {});
       if (textKey) {
         pending.current.delete(textKey);
         const draftKey = threadId + ':' + options.mode;
+        // El acuse es de lo que se envió: si la persona siguió escribiendo, lo nuevo se queda.
         if ((drafts.current.get(draftKey) || '').trim() === options.text) drafts.current.delete(draftKey);
+        setDraftRev((now) => now + 1);
       }
       if (action === 'messages') {
         setHistory((now) => (now.id === threadId ? { ...now, items: mergeMessages(now.items, [result]) } : now));
@@ -354,13 +374,13 @@ export function Inbox({ config, client, live, route, session }) {
       const messages = { take: 'Chat tomado.', messages: 'Respuesta registrada.', notes: 'Nota guardada.', resume: 'Conversación devuelta al bot.', resolve: 'Conversación resuelta.', assign: 'Conversación transferida.' };
       announce(messages[action] || 'Listo.');
       await refreshAfter(threadId);
-      setBusyId('');
+      setBusy(threadId, false);
       return { ok: true };
     } catch (error) {
-      setBusyId('');
+      setBusy(threadId, false);
       const kind = classify(error);
       if (kind === 'forbidden' || kind === 'session') {
-        if (kind === 'forbidden') { drafts.current.clear(); pending.current.clear(); }
+        if (kind === 'forbidden') purge();
         setFatal(kind);
         return { ok: false, failure: '' };
       }
@@ -432,7 +452,8 @@ export function Inbox({ config, client, live, route, session }) {
           userId={userId}
           can={can}
           drafts={drafts.current}
-          busy={busyId === selected.id}
+          busy={Boolean(busyIds[selected.id])}
+          draftRev={draftRev}
           online={online}
           assignees={assignees}
           ownerName={ownerName}
@@ -482,7 +503,7 @@ export function Inbox({ config, client, live, route, session }) {
       {fatal === 'session' ? (
         <div className="bsc-conv__session" role="alert">
           <SessionExpired loginUrl={config.loginUrl} />
-          <p>Tus borradores siguen en esta pantalla.</p>
+          <p>Tus borradores siguen en esta pantalla. Inicia sesión de nuevo para enviarlos.</p>
         </div>
       ) : null}
       <div className="bsc-conv__workspace" data-view={view} data-bag-hidden={hideBag || undefined} ref={rowsRoot}>

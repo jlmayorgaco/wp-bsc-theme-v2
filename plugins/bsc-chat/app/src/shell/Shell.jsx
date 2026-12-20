@@ -2,11 +2,12 @@
 // Al cambiar de vista actualiza `document.title`, mueve el foco al h1 de la vista y lo anuncia en una región `aria-live`.
 // El estado del centro de control (modo, cola, pausa) vive aquí porque la cabecera lo muestra en todas las secciones.
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { isFatal } from '../api.js';
+import { classify, isFatal } from '../api.js';
 import { buildIndex, defaultPath, hrefOf, resolve, useRoute } from '../router.js';
 import { Header } from './Header.jsx';
 import { Nav } from './Nav.jsx';
 import { RouteState } from './States.jsx';
+import { createSession, purgeSession } from '../sections/conversations/store.js';
 
 const NOTICE_MS = 10000;
 
@@ -130,14 +131,19 @@ export function Shell({ config, client, live, views }) {
   const home = index.tabs.find((tab) => tab.section === 'inicio');
   const inbox = Boolean(View && route.tab.route === '/conversaciones');
   const frame = useRef(null);
-  // Mantener los borradores mientras se navega, sin guardarlos en el navegador ni mantener el sondeo de la bandeja.
-  const session = useMemo(() => ({ drafts: new Map(), pending: new Map() }), [config]);
+  // Los borradores viven aquí, solo en memoria, para sobrevivir a cambiar de hilo o de sección (MSG01). No sobreviven a
+  // recargar. Se purgan al cambiar de persona, al perder el acceso (403), al desmontar y al recargar. Con 401 se conservan.
+  const lastSession = useRef(null);
+  const session = useMemo(() => {
+    purgeSession(lastSession.current);
+    lastSession.current = createSession(config.userId);
+    return lastSession.current;
+  }, [config.userId]);
   useEffect(() => {
-    if (isFatal(control.error)) {
-      session.drafts.clear();
-      session.pending.clear();
-    }
+    // Solo el permiso retirado purga; con la sesión vencida la persona sigue siendo la misma y conserva lo escrito.
+    if (isFatal(control.error) && classify(control.error) === 'forbidden') purgeSession(session);
   }, [session, control.error]);
+  useEffect(() => () => purgeSession(lastSession.current), []);
 
   // Solo Inicio depende del resumen en vivo. Los pulsos de la barra no deben redibujar formularios ni informes.
   const homeControl = route.tab?.route === '/inicio' ? control : null;
