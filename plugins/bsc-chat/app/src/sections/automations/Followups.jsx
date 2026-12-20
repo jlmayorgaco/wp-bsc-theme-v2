@@ -252,7 +252,10 @@ export function Followups({ config, client }) {
     <div className="bsc-app__view bsc-aut bsc-aut--followups" data-view="followups">
       <div className="bsc-aut__heading">
         <Heading>Seguimiento</Heading>
-        {config.canConfigure ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-rules="" onClick={openRules}>Reglas de envío</button> : null}
+        <div className="bsc-cmp__actions">
+          <a className="bsc-app__button" href="#/automatizaciones/seguimiento/automatizaciones" data-to-automations="">Automatizaciones</a>
+          {config.canConfigure ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-rules="" onClick={openRules}>Reglas de envío</button> : null}
+        </div>
       </div>
       <div className="bsc-aut__tabs" role="group" aria-label="Secciones de seguimiento">
         {TABS.map((entry) => (

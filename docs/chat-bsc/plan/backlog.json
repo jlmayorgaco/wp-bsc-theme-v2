@@ -3152,7 +3152,9 @@
       "tests/e2e/smoke/bsc-chat-adm08.spec.js",
       "plugins/bsc-chat/src/Application/Outreach/AutomationQueries.php",
       "plugins/bsc-chat/routes/automations.php",
-      "docs/chat-bsc/contratos/ADM08.yaml"
+      "docs/chat-bsc/contratos/ADM08.yaml",
+      "plugins/bsc-chat/app/src/sections/automations/Followups.jsx",
+      "plugins/bsc-chat/tests/integration/ADM08.php"
     ],
     "suite": "e2e",
     "operations": [],

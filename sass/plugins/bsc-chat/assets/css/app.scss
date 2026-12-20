@@ -3927,7 +3927,182 @@ $focus: var(--bsc-focus, #6b2340);
 		text-transform: none;
 	}
 
+	// ---- Automatizaciones (ADM08) ----
+	.bsc-auto__grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+		gap: 16px;
+		margin: 16px 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bsc-auto__card {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		padding: 16px;
+		border: 1px solid $line;
+		border-radius: 4px;
+
+		h2 {
+			margin: 0;
+			font-size: 18px;
+		}
+
+		h3 {
+			margin: 0 0 6px;
+			font-size: 13px;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+		}
+
+		&[data-enabled="true"] {
+			border-color: $ink;
+		}
+	}
+
+	.bsc-auto__head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.bsc-auto__trigger {
+		margin: 4px 0 0;
+		color: $muted;
+		font-size: 14px;
+	}
+
+	// El interruptor se dice con texto y con la posición del botón, no solo con color.
+	.bsc-auto__switch {
+		flex: none;
+		min-width: 104px;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 2px solid $ink;
+		border-radius: 22px;
+		background: #fff;
+		color: $ink;
+		font: inherit;
+		font-weight: 700;
+		text-align: left;
+		cursor: pointer;
+
+		&[aria-checked="true"] {
+			background: $ink;
+			color: #fff;
+			text-align: right;
+		}
+
+		&[aria-disabled="true"],
+		&:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+	}
+
+	.bsc-auto__why {
+		margin: 0;
+		padding: 8px 12px 8px 28px;
+		border-left: 4px dashed $ink;
+		background: var(--bsc-wait, #fdf4c6);
+		font-size: 14px;
+	}
+
+	.bsc-auto__facts {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+
+		div {
+			display: flex;
+			gap: 8px;
+		}
+
+		dt {
+			flex: none;
+			min-width: 76px;
+			color: $muted;
+			font-weight: 700;
+		}
+
+		dd {
+			min-width: 0;
+			margin: 0;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.bsc-auto__edit {
+		display: grid;
+		gap: 8px;
+
+		label {
+			display: grid;
+			gap: 2px;
+			font-size: 13px;
+			font-weight: 700;
+		}
+
+		select,
+		input {
+			min-height: 40px;
+			font: inherit;
+		}
+
+		.bsc-app__button {
+			justify-self: start;
+		}
+	}
+
+	.bsc-auto__funnel {
+		margin-top: auto;
+
+		ol {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 6px;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		li {
+			display: grid;
+			gap: 2px;
+			padding: 6px 8px;
+			border: 1px solid $line;
+			border-radius: 4px;
+			font-size: 12px;
+
+			strong {
+				font-size: 16px;
+			}
+
+			&[data-missing="true"] {
+				border-style: dashed;
+				color: $muted;
+
+				strong {
+					font-size: 12px;
+					font-weight: 600;
+				}
+			}
+		}
+	}
+
 	@container bscapp (max-width: #{$phone}) {
+		.bsc-auto__funnel ol {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.bsc-auto__head {
+			flex-wrap: wrap;
+		}
+
 		.bsc-res .bsc-aut__list th[scope="row"] {
 			display: block;
 			padding: 0 0 8px;

@@ -33,6 +33,8 @@ Tras APP05 ya no hay vistas PHP. Esta pantalla es una sección de la aplicación
 - `plugins/bsc-chat/src/Application/Outreach/AutomationQueries.php`
 - `plugins/bsc-chat/routes/automations.php`
 - `docs/chat-bsc/contratos/ADM08.yaml`
+- `plugins/bsc-chat/app/src/sections/automations/Followups.jsx`
+- `plugins/bsc-chat/tests/integration/ADM08.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
