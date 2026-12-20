@@ -3392,6 +3392,83 @@
   font-size: 12px;
   font-weight: 600;
 }
+#bsc-chat-app .bsc-rep h3 {
+  margin: 16px 0 6px;
+}
+#bsc-chat-app .bsc-rep__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+#bsc-chat-app .bsc-rep__filters label {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#bsc-chat-app .bsc-rep__filters input[type=date] {
+  min-height: 40px;
+  font: inherit;
+}
+#bsc-chat-app .bsc-rep__presets {
+  display: flex;
+  gap: 6px;
+}
+#bsc-chat-app .bsc-rep__channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#bsc-chat-app .bsc-rep__channels legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+#bsc-chat-app .bsc-rep__channels label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-weight: 400;
+}
+#bsc-chat-app .bsc-rep__channels input {
+  appearance: auto;
+  min-height: 0;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+}
+#bsc-chat-app .bsc-rep__channels:disabled {
+  opacity: 0.55;
+}
+#bsc-chat-app .bsc-rep__gap {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 4px dashed var(--bsc-ink, #303030);
+  background: var(--bsc-wait, #fdf4c6);
+  font-weight: 600;
+}
+#bsc-chat-app .bsc-rep__table caption {
+  padding: 8px 0;
+  font-weight: 700;
+  text-align: left;
+}
+#bsc-chat-app .bsc-rep__value {
+  overflow-wrap: anywhere;
+}
+#bsc-chat-app .bsc-rep__value small {
+  display: block;
+  color: var(--bsc-muted, #666463);
+  font-size: 12px;
+}
+#bsc-chat-app .bsc-rep__value[data-missing=true] {
+  color: var(--bsc-muted, #666463);
+  font-style: italic;
+}
 @container bscapp (max-width: 760px) {
   #bsc-chat-app .bsc-auto__funnel ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));

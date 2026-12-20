@@ -47,6 +47,7 @@ final class App {
 		'bsc-chat-playground' => '/asistente/pruebas',
 		'bsc-chat-followups'  => '/automatizaciones/seguimiento',
 		'bsc-chat-extensions' => '/automatizaciones/acciones',
+		'bsc-chat-reports'    => '/reportes',
 		'bsc-chat-channels'   => '/ajustes/canales',
 		'bsc-chat-providers'  => '/ajustes/proveedores',
 		'bsc-chat-privacy'    => '/ajustes/privacidad',

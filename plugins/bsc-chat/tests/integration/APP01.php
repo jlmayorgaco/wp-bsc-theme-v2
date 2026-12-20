@@ -215,7 +215,7 @@ function app01_scenarios(): array {
 				app01_check( true === $data['canConfigure'] && Capabilities::ALL === $data['capabilities'], 'Permisos de la persona.' );
 				app01_check( 'https://example.test/wp-admin/admin.php?page=bsc-chat' === $data['appUrl'] && str_contains( $data['loginUrl'], 'wp-login.php' ), 'Dirección de la aplicación y de inicio de sesión.' );
 				$keys = array_map( static fn( array $section ): string => $section['key'], $data['sections'] );
-				app01_check( array( 'inicio', 'conversaciones', 'campanas', 'automatizaciones', 'asistente', 'equipo', 'ajustes' ) === $keys, 'Secciones en el orden de PANEL.md: ' . implode( ',', $keys ) );
+				app01_check( array( 'inicio', 'conversaciones', 'campanas', 'automatizaciones', 'asistente', 'informes', 'equipo', 'ajustes' ) === $keys, 'Secciones en el orden de PANEL.md: ' . implode( ',', $keys ) );
 				$routes = array();
 				foreach ( $data['sections'] as $section ) {
 					foreach ( $section['tabs'] as $tab ) {
@@ -223,7 +223,7 @@ function app01_scenarios(): array {
 						$routes[] = $tab['route'];
 					}
 				}
-				app01_check( 14 === count( $routes ) && count( $routes ) === count( array_unique( $routes ) ), 'Catorce rutas, sin repetir.' );
+				app01_check( 15 === count( $routes ) && count( $routes ) === count( array_unique( $routes ) ), 'Quince rutas, sin repetir.' );
 				app01_check( in_array( '/inicio', $routes, true ) && in_array( '/asistente/conocimiento', $routes, true ), 'Rutas esperadas.' );
 				app01_check( 1 !== preg_match( '/\\sstyle\\s*=|<style/i', $html ), 'Sin estilos en línea.' );
 			} finally {

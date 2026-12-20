@@ -281,7 +281,7 @@ function app05_scenarios(): array {
 			foreach ( app05_retired() as $page => $data ) {
 				app05_check( ( $routes[ $page ] ?? '' ) === $data[0], 'La navegación trae ' . $page . ' en ' . $data[0] . '.' );
 			}
-			app05_check( 14 === count( $routes ) && 14 === count( $config['known'] ), 'Catorce pestañas y catorce rutas conocidas (con Campañas).' );
+			app05_check( 15 === count( $routes ) && 15 === count( $config['known'] ), 'Quince pestañas y quince rutas conocidas (con Campañas y Reportes).' );
 			$automations = array_values( array_filter( $config['sections'], static fn( array $s ): bool => 'automatizaciones' === $s['key'] ) )[0] ?? array();
 			app05_check( array( 'Seguimiento', 'Acciones internas' ) === array_column( $automations['tabs'] ?? array(), 'label' ), 'Automatizaciones: Seguimiento y Acciones internas.' );
 			app05_boot( array( 'bsc_chat_followup' ) );

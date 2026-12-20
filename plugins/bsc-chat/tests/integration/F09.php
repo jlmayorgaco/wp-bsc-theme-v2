@@ -879,7 +879,7 @@ try {
 	check_f09( array( Menu::FOLLOWUPS, 'bsc-chat-extensions' ) === array_keys( Screens::by_section( 'automatizaciones' ) ), 'Seguimiento y Acciones internas pertenecen a Automatizaciones.' );
 	check_f09( array() === Screens::by_section( 'asistente' ) && array( Menu::ASSISTANT, 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground' ) === array_keys( Screens::by_section( 'asistente', false ) ), 'Se filtra por la capacidad de la persona.' );
 	check_f09( array( 'inicio', 'conversaciones', 'campanas', 'automatizaciones', 'informes', 'equipo' ) === array_keys( Screens::navigation() ), 'La navegación va en el orden de PANEL con «inicio» primero y sin secciones vacías.' );
-	check_f09( array( 'bsc-chat-demo' ) === array_keys( Screens::by_section( 'informes' ) ), 'Agrupa por sección.' );
+	check_f09( array( 'bsc-chat-reports', 'bsc-chat-demo' ) === array_keys( Screens::by_section( 'informes' ) ), 'Agrupa por sección (Reportes va primero por su orden).' );
 
 	// Nombres de recursos únicos con archivos homónimos en carpetas distintas.
 	f09_write( $root, 'screens/dup.php', f09_php( array_merge( $screen, array( 'assets' => array( 'styles' => array( 'assets/css/a/x.css', 'assets/css/b/x.css' ), 'scripts' => array() ) ) ) ) );

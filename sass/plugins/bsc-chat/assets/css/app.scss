@@ -4094,6 +4094,100 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
+	// ---- Reportes (BI11) ----
+	.bsc-rep h3 {
+		margin: 16px 0 6px;
+	}
+
+	.bsc-rep__filters {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 12px;
+
+		label {
+			display: grid;
+			gap: 2px;
+			font-size: 13px;
+			font-weight: 700;
+		}
+
+		input[type="date"] {
+			min-height: 40px;
+			font: inherit;
+		}
+	}
+
+	.bsc-rep__presets {
+		display: flex;
+		gap: 6px;
+	}
+
+	.bsc-rep__channels {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+
+		legend {
+			padding: 0;
+			font-size: 13px;
+			font-weight: 700;
+		}
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			min-height: 40px;
+			font-weight: 400;
+		}
+
+		input {
+			appearance: auto;
+			min-height: 0;
+			border-radius: 50%;
+			width: 18px;
+			height: 18px;
+		}
+
+		&:disabled {
+			opacity: 0.55;
+		}
+	}
+
+	.bsc-rep__gap {
+		margin: 8px 0;
+		padding: 8px 12px;
+		border-left: 4px dashed $ink;
+		background: var(--bsc-wait, #fdf4c6);
+		font-weight: 600;
+	}
+
+	.bsc-rep__table caption {
+		padding: 8px 0;
+		font-weight: 700;
+		text-align: left;
+	}
+
+	// Sin dato y Oculto se dicen con texto y con trazo, no solo con color.
+	.bsc-rep__value {
+		overflow-wrap: anywhere;
+
+		small {
+			display: block;
+			color: $muted;
+			font-size: 12px;
+		}
+
+		&[data-missing="true"] {
+			color: $muted;
+			font-style: italic;
+		}
+	}
+
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-auto__funnel ol {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
