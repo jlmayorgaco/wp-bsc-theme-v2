@@ -1622,5 +1622,13 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/UX03.md",
     "reviewer": "revisor-ux03",
     "integrated": "7b07c48"
+  },
+  "SEC04": {
+    "status": "done",
+    "owner": "sonnet-sec04",
+    "updated": "2026-12-20T20:15:25.895Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC04.md",
+    "reviewer": "revisor-sec04",
+    "integrated": "f7050cb"
   }
 }
