@@ -15,6 +15,8 @@ use RuntimeException;
 use Throwable;
 use wpdb;
 
+require_once __DIR__ . '/Migrations.php';
+
 /**
  * Installs tables explicitly. Construction and readiness never install anything.
  *
@@ -80,7 +82,7 @@ final class Schema {
 	 * @param wpdb        $db Database connection for this site.
 	 * @param string|null $root Raíz del módulo con migraciones por descubrir. Por defecto, el módulo real.
 	 */
-	public function __construct( private readonly wpdb $db, private readonly ?string $root = null ) {}
+	public function __construct( private readonly wpdb $db, private readonly ?string $root = null, private readonly ?\Closure $clock = null ) {}
 
 	/**
 	 * Archivos de migración rechazados y su motivo.
@@ -116,27 +118,32 @@ final class Schema {
 	 *
 	 * @param string               $root Raíz del módulo.
 	 * @param array<string,string> $known Plantillas ya definidas, por nombre lógico.
-	 * @return array{templates:array<string,string>,rejected:array<string,string>}
+	 * @return array{templates:array<string,string>,steps:list<array>,rejected:array<string,string>}
 	 */
 	public static function discover_migrations( string $root, array $known ): array {
 		require_once dirname( __DIR__ ) . '/DescriptorFiles.php';
 		$templates = array();
+		$steps     = array();
 		$rejected  = array();
 		$numbers   = array();
+		$state     = $known;
 		foreach ( DescriptorFiles::names( $root, 'migrations' ) as $name ) {
 			if ( in_array( $name, self::HISTORIC, true ) ) {
 				continue;
 			}
 			try {
-				$found                       = self::load_migration( $root, $name, $numbers, $known + $templates );
+				$found                       = self::load_migration( $root, $name, $numbers, $state );
 				$numbers[ $found['number'] ] = true;
 				$templates                  += $found['templates'];
+				$steps                       = array_merge( $steps, $found['steps'] );
+				$state                       = $found['state'];
 			} catch ( Throwable $error ) {
 				$rejected[ $name ] = $error instanceof RuntimeException || $error instanceof InvalidArgumentException ? $error->getMessage() : 'no se pudo cargar la migración';
 			}
 		}
 		return array(
 			'templates' => $templates,
+			'steps'     => $steps,
 			'rejected'  => $rejected,
 		);
 	}
@@ -148,7 +155,7 @@ final class Schema {
 	 * @param string               $name Nombre del archivo.
 	 * @param array<string,bool>   $numbers Números ya usados.
 	 * @param array<string,string> $known Plantillas ya definidas.
-	 * @return array{number:string,templates:array<string,string>}
+	 * @return array{number:string,templates:array<string,string>,steps:list<array>,state:array<string,string>}
 	 * @throws RuntimeException Si el archivo no cumple el formato.
 	 */
 	private static function load_migration( string $root, string $name, array $numbers, array $known ): array {
@@ -162,7 +169,12 @@ final class Schema {
 			throw new RuntimeException( 'número de migración repetido' );
 		}
 		$found = DescriptorFiles::load( $root, 'migrations', $name );
-		if ( ! is_array( $found ) || array() === $found ) {
+		$steps = array();
+		if ( is_array( $found ) && array_key_exists( Migrations::KEY, $found ) ) {
+			$steps = Migrations::parse( $match[1], $found[ Migrations::KEY ] );
+			unset( $found[ Migrations::KEY ] );
+		}
+		if ( ! is_array( $found ) || ( array() === $found && array() === $steps ) ) {
 			throw new RuntimeException( 'el archivo debe devolver un array de plantillas' );
 		}
 		foreach ( $found as $logical => $ddl ) {
@@ -173,9 +185,19 @@ final class Schema {
 				throw new RuntimeException( 'plantilla de tabla fuera de formato' );
 			}
 		}
+		$state = $known + $found;
+		foreach ( $steps as $step ) {
+			$merged = isset( $state[ $step['table'] ] ) ? Migrations::merge( $state[ $step['table'] ], $step ) : null;
+			if ( null === $merged || ! self::template_valid( $step['table'], $merged ) ) {
+				throw new RuntimeException( 'paso de migración fuera de formato o sobre una tabla desconocida' );
+			}
+			$state[ $step['table'] ] = $merged;
+		}
 		return array(
 			'number'    => $match[1],
 			'templates' => $found,
+			'steps'     => $steps,
+			'state'     => $state,
 		);
 	}
 
@@ -274,12 +296,45 @@ final class Schema {
 			if ( (string) self::VERSION !== $this->version() ) {
 				return false;
 			}
-			foreach ( $this->definitions() as $name => $ddl ) {
-				$this->verify( $name, $ddl );
+			// Los pasos aún pendientes no se exigen: la tienda sigue funcionando con la forma anterior mientras se aplican.
+			$done    = ( new Migrations( $this->db ) )->state()['done'];
+			$catalog = $this->catalog();
+			foreach ( $catalog['base'] as $name => $ddl ) {
+				foreach ( $catalog['steps'][ $name ] ?? array() as $step ) {
+					if ( isset( $done[ $step['key'] ] ) ) {
+						$ddl = Migrations::merge( $ddl, $step ) ?? $ddl;
+					}
+				}
+				$this->verify( $name, $ddl, true );
 			}
 			return true;
 		} catch ( RuntimeException $error ) {
 			return false;
+		} finally {
+			$this->db->suppress_errors( $previous );
+		}
+	}
+
+	/**
+	 * Claves de los pasos de migración aún sin anotar en el registro del sitio.
+	 *
+	 * @return list<string>
+	 * @throws RuntimeException Si el catálogo o el registro no se pueden leer.
+	 */
+	public function pending(): array {
+		$previous = $this->db->suppress_errors( true );
+		try {
+			$this->settings();
+			$done    = ( new Migrations( $this->db ) )->state()['done'];
+			$pending = array();
+			foreach ( $this->catalog()['steps'] as $steps ) {
+				foreach ( $steps as $step ) {
+					if ( ! isset( $done[ $step['key'] ] ) ) {
+						$pending[] = $step['key'];
+					}
+				}
+			}
+			return $pending;
 		} finally {
 			$this->db->suppress_errors( $previous );
 		}
@@ -291,10 +346,14 @@ final class Schema {
 	 * DDL implicitly commits in MySQL. Existing tables are verified on each
 	 * attempt and the version is published only after all checks succeed.
 	 *
+	 * Las tablas nuevas se crean ya con su forma final; en las existentes cada paso de `@steps` se aplica,
+	 * se verifica y se anota por separado (ver Migrations), así que una interrupción se reanuda sin repetir.
+	 *
 	 * @param callable(string):void|null $after_table Optional progress callback.
+	 * @param callable(string):void|null $after_step Aviso tras anotar cada paso de migración (clave NNN:id).
 	 * @throws RuntimeException When configuration, locking or verification fails.
 	 */
-	public function migrate( ?callable $after_table = null ): void {
+	public function migrate( ?callable $after_table = null, ?callable $after_step = null ): void {
 		$previous = $this->db->suppress_errors( true );
 		$locked   = false;
 		$lock     = '';
@@ -314,6 +373,8 @@ final class Schema {
 			if ( null !== $version && ! in_array( $version, array( '1', (string) self::VERSION ), true ) ) {
 				throw new RuntimeException( 'Unsupported chat schema version.' );
 			}
+			$catalog    = $this->catalog();
+			$migrations = new Migrations( $this->db, $lock, null === $this->clock ? null : \Closure::fromCallable( $this->clock ) );
 			foreach ( $this->definitions() as $name => $ddl ) {
 				$this->assert_lock( $lock );
 				$table = $this->table( $name );
@@ -322,11 +383,31 @@ final class Schema {
 					throw new RuntimeException( 'Chat table creation failed.' );
 				}
 				$this->assert_lock( $lock );
+				if ( isset( $catalog['steps'][ $name ] ) ) {
+					$migrations->apply(
+						$name,
+						$catalog['steps'][ $name ],
+						function ( array $step ) use ( $name, $catalog ): void {
+							// Hasta este paso; lo posterior (tabla recién creada con la forma final) se tolera.
+							$partial = $catalog['base'][ $name ];
+							foreach ( $catalog['steps'][ $name ] as $candidate ) {
+								$partial = Migrations::merge( $partial, $candidate ) ?? $partial;
+								if ( $candidate['key'] === $step['key'] ) {
+									break;
+								}
+							}
+							$this->verify( $name, $partial, true );
+						},
+						null === $after_step ? null : \Closure::fromCallable( $after_step )
+					);
+					$this->assert_lock( $lock );
+				}
 				$this->verify( $name, $ddl );
 				if ( null !== $after_table ) {
 					$after_table( $table );
 				}
 			}
+			$migrations->settle();
 			$this->assert_lock( $lock );
 			$options = $this->options_table();
 			$sql     = $this->db->prepare(
@@ -408,6 +489,22 @@ final class Schema {
 	 * @throws RuntimeException When a template or collation is unavailable, or a discovered migration was rejected.
 	 */
 	private function definitions(): array {
+		$catalog = $this->catalog();
+		foreach ( $catalog['steps'] as $name => $steps ) {
+			foreach ( $steps as $step ) {
+				$catalog['base'][ $name ] = Migrations::merge( $catalog['base'][ $name ], $step ) ?? $catalog['base'][ $name ];
+			}
+		}
+		return $catalog['base'];
+	}
+
+	/**
+	 * Catálogo con la forma base de cada tabla y los pasos de migración por tabla, en orden.
+	 *
+	 * @return array{base:array<string,string>,steps:array<string,list<array>>}
+	 * @throws RuntimeException When a template or collation is unavailable, or a discovered migration was rejected.
+	 */
+	private function catalog(): array {
 		$templates = $this->core();
 		$found     = self::discover_migrations( $this->root ?? dirname( __DIR__, 3 ), $templates );
 		if ( array() !== $found['rejected'] ) {
@@ -415,7 +512,11 @@ final class Schema {
 			throw new RuntimeException( 'Chat migration rejected: ' . implode( ', ', array_keys( $found['rejected'] ) ) );
 		}
 		$templates += $found['templates'];
-		$charset    = $this->db->charset;
+		$by_table   = array();
+		foreach ( $found['steps'] as $step ) {
+			$by_table[ $step['table'] ][] = $step;
+		}
+		$charset = $this->db->charset;
 		$collate    = $this->db->collate;
 		if ( '' === $collate ) {
 			// Resolve the server default for this WordPress charset.
@@ -436,7 +537,10 @@ final class Schema {
 			);
 		}
 		unset( $ddl );
-		return $templates;
+		return array(
+			'base'  => $templates,
+			'steps' => $by_table,
+		);
 	}
 
 	/**
@@ -453,9 +557,11 @@ final class Schema {
 	 *
 	 * @param string $name Logical table name.
 	 * @param string $ddl Expected definition.
+	 * @param bool   $tolerant Admite columnas añadidas que admiten NULL o tienen DEFAULT, y KEY no únicos: es la forma que deja un despliegue
+	 *                         en curso o una versión posterior, y que el código previo sigue leyendo y escribiendo sin cambios.
 	 * @throws RuntimeException If the schema has drifted.
 	 */
-	private function verify( string $name, string $ddl ): void {
+	private function verify( string $name, string $ddl, bool $tolerant = false ): void {
 		$table  = $this->table( $name );
 		$status = $this->db->get_results(
 			$this->db->prepare(
@@ -508,6 +614,18 @@ final class Schema {
 			$actual_indexes[ $key ][1][ (int) $index['Seq_in_index'] - 1 ] = $index['Column_name'];
 			if ( null !== $index['Sub_part'] ) {
 				throw new RuntimeException( 'Chat index uses a prefix.' );
+			}
+		}
+		if ( $tolerant ) {
+			foreach ( $columns as $column ) {
+				if ( ! isset( $expected_columns[ $column['Field'] ] ) && ( 'YES' === $column['Null'] || null !== $column['Default'] ) ) {
+					unset( $actual_columns[ $column['Field'] ] );
+				}
+			}
+			foreach ( $actual_indexes as $key => $index ) {
+				if ( ! isset( $expected_indexes[ $key ] ) && 'PRIMARY' !== $key && ! $index[0] ) {
+					unset( $actual_indexes[ $key ] );
+				}
 			}
 		}
 		ksort( $expected_indexes );
