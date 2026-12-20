@@ -19,6 +19,11 @@ Ausencia de autorización efectiva implica bloqueo comercial. Antes de salir rev
 
 - `plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php`
 - `plugins/bsc-chat/src/Infrastructure/Store/BirthdayBenefit.php`
+- `plugins/bsc-chat/messages/es_CO/birthday.md`
+- `tools/build-bsc-chat-copy.cjs`
+- `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
+- `plugins/bsc-chat/generated/copy.php`
+- `plugins/bsc-chat/tests/integration/CON01.php`
 - `plugins/bsc-chat/tests/integration/OUT06.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

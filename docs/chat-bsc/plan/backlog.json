@@ -1969,6 +1969,11 @@
     "files": [
       "plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php",
       "plugins/bsc-chat/src/Infrastructure/Store/BirthdayBenefit.php",
+      "plugins/bsc-chat/messages/es_CO/birthday.md",
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/tests/integration/CON01.php",
       "plugins/bsc-chat/tests/integration/OUT06.php"
     ],
     "suite": "integration",

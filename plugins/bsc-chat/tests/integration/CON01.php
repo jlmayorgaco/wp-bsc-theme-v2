@@ -85,6 +85,7 @@ function c1_examples(): array {
 		'points'        => 'esos',
 		'value'         => 'ese valor',
 		'date'          => 'esa fecha',
+		'expires'       => 'esa fecha de vencimiento',
 		'redeem_points' => 'esos',
 		'redeem_value'  => 'ese valor',
 		'rest'          => 'el resto',

@@ -20,6 +20,7 @@ const sources = Object.freeze({
   'messages/es_CO/clarify.md': [],
   'messages/es_CO/reminder.md': ['total', 'previous', 'url'],
   'messages/es_CO/cod-confirm.md': ['order'],
+  'messages/es_CO/birthday.md': ['code', 'expires', 'date'],
   'messages/es_CO/scope.md': [],
   'messages/es_CO/handoff.md': [],
   'messages/es_CO/quote.md': ['product', 'price', 'quantity', 'total'],
