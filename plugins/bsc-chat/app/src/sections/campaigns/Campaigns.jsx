@@ -5,6 +5,7 @@
 // Todo texto del servidor entra como texto de React. Cada escritura lleva versión y una clave de idempotencia que se repite en
 // el reintento; un 4xx la libera. Un 401 o un 403 retira los datos y lo dice.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { Builder } from './Builder.jsx';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
 
 const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
@@ -41,7 +42,7 @@ function skippedText(skipped) {
   return parts.length ? ' Quedaron fuera: ' + parts.join(', ') + '.' : '';
 }
 
-export function Campaigns({ config, client, route }) {
+function CampaignList({ config, client, focus }) {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -96,6 +97,11 @@ export function Campaigns({ config, client, route }) {
 
   useEffect(() => {
     alive.current = true;
+    // Al volver del constructor la sección no cambia, así que la vista mueve el foco al título.
+    if (focus) {
+      const title = window.document.querySelector('[data-view="campaigns"] h1');
+      if (title) title.focus();
+    }
     load();
     return () => {
       alive.current = false;
@@ -169,16 +175,6 @@ export function Campaigns({ config, client, route }) {
       if (!alive.current || deny(failure)) return;
       setDetail((previous) => (previous && previous.item.id === item.id ? { ...previous, loading: false, failed: true } : previous));
     }
-  }
-
-  if (route && /\/nueva$/.test(route.path || '')) {
-    return (
-      <div className="bsc-app__view bsc-aut bsc-cmp" data-view="campaigns">
-        <Heading>Nueva campaña</Heading>
-        <p className="bsc-aut__empty" data-builder="">El constructor de campañas aún no está disponible en esta versión.</p>
-        <a className="bsc-app__button" href="#/campanas" data-back="">Volver a Campañas</a>
-      </div>
-    );
   }
 
   if (fatal) {
@@ -301,4 +297,13 @@ export function Campaigns({ config, client, route }) {
       </Modal>
     </div>
   );
+}
+
+/** Lista y constructor comparten la ruta de la sección: `#/campanas` es la lista y `#/campanas/nueva` el constructor (ADM16). */
+export function Campaigns(props) {
+  const building = /\/nueva$/.test((props.route && props.route.path) || '');
+  const first = useRef(true);
+  const moved = !first.current;
+  useEffect(() => { first.current = false; }, []);
+  return building ? <Builder config={props.config} client={props.client} focus={moved} /> : <CampaignList config={props.config} client={props.client} focus={moved} />;
 }

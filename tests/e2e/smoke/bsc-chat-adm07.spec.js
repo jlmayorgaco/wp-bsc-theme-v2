@@ -416,7 +416,7 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
     await page.locator('[data-builder-link]').click();
     expect(await hash(page)).toBe('#/campanas/nueva');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nueva campaña');
-    await expect(page.locator('[data-builder]')).toContainText('aún no está disponible');
+    await expect(page.locator('[data-form]')).toBeVisible();
     await shot(page, info, 'adm07-1440-vacio-constructor');
     await page.locator('[data-back]').click();
     expect(await hash(page)).toBe('#/campanas');
