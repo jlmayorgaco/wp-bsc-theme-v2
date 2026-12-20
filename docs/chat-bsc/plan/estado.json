@@ -1630,5 +1630,13 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC04.md",
     "reviewer": "revisor-sec04",
     "integrated": "f7050cb"
+  },
+  "MSG02": {
+    "status": "done",
+    "owner": "sonnet-msg02",
+    "updated": "2026-12-20T20:36:43.564Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG02.md",
+    "reviewer": "revisor-msg02",
+    "integrated": "191214a"
   }
 }
