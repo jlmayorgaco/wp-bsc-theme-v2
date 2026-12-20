@@ -147,6 +147,11 @@ final readonly class CartPage {
 		if ( 'cross-site' === $site || ( 'same-site' === $site && '' === $origin ) ) {
 			return false;
 		}
+		// La página pide Referrer-Policy: no-referrer, y con ella el navegador envía `Origin: null` en su propio formulario.
+		// Solo se acepta con Sec-Fetch-Site: same-origin; sin él `null` no prueba nada.
+		if ( 'null' === $origin ) {
+			return 'same-origin' === $site;
+		}
 		return '' === $origin || hash_equals( $this->expected_origin(), strtolower( $origin ) );
 	}
 

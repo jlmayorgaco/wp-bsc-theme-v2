@@ -550,12 +550,13 @@ try {
 	ob_start();
 	w5_do( 'wp_footer' );
 	$footer = (string) ob_get_clean();
-	w5_check( ( 3 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las tres rutas están conectadas' );
+	// CON03 conectó WebCartController: a las tres rutas del chat se suman las tres del carrito (contexto, oferta y agregar).
+	w5_check( ( 6 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las tres rutas están conectadas' );
 	w5_check(
-		3 === count( $web_routes ),
+		6 === count( $web_routes ),
 		'BLOQUEADO: con la bandera encendida no se registraron las tres rutas web (' . count( $web_routes ) . '). Falta que InboxReader, MessageDeliveryStore::provider_key y NotifyTeam admitan el canal web (ver «Dependencias» en docs/chat-bsc/evidencia/WEB05.md).'
 	);
-	w5_check( $off_routes + 3 === count( $GLOBALS['routes'] ), 'tres rutas más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
+	w5_check( $off_routes + 6 === count( $GLOBALS['routes'] ), 'seis rutas más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
 
 	// ---------------------------------------------------------- Equipo y avisos
 	$transport = new W5Transport();

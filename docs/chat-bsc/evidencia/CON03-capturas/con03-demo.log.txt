@@ -1,0 +1,22 @@
+clienta: Hola, ¿tienen super cica toner?
+asistente: BSC: Claro, mira lo que encontré. Super Cica Toner cuesta $89.000 y está disponible.
+clienta: Quiero comprar super cica toner
+asistente: BSC: Esto es lo que entendí: - 1 unidad de Super Cica Toner a $89.000 cada una ¿Lo confirmo así? Si estás de acuerdo, respóndeme que sí y una asesora te comparte el enlace de compra.
+clienta: sí
+asistente: BSC: Perfecto, dejo tu selección lista. Una asesora te comparte el enlace de compra por aquí.
+GET /threads -> 200
+hilo dec44046-0b98-171a-5f36-6daff35326c3 estado waiting versión 10
+POST take -> 200
+GET cart -> 200 {"id":"cbc0169f-e0b3-4315-a5fd-7f8bbace050c","thread_id":"dec44046-0b98-171a-5f36-6daff35326c3","version":1,"status":"quoted","lines":[{"product":{"product_id":69058,"label":"Super Cica Toner","unit_cents":8900000,"available":true,"url":"https://bsc.local/product/qa-visual-super-cica-toner/"},"quant
+POST link -> 201 {"link_id":"beeae2bd-9939-4f1a-a745-1a3038bf069c","cart_version":1,"expires_at":"2026-12-20T01:03:01+00:00","display_host":"bsc.local"}
+POST share -> 202 {"id":"5778c31d-3bfb-1991-02c1-322435a49b51","thread_id":"dec44046-0b98-171a-5f36-6daff35326c3","sequence":9,"author":"agent","kind":"link","body":"Enlace de compra BSC","delivery":"pending","at":"2026-12-20T00:48:01+00:00"}
+enlace recibido: https://bsc.local/bsc-compra/<token>
+revisión: Tu selección de BSC Productos de tu asesora Producto Cantidad Precio Super Cica Toner 1 $89.000 El envío, los impuestos y los descuentos se calculan en el pago. Agregar a mi carrito
+cookies tras la revisión: sbjs_migrations, sbjs_current_add, sbjs_first_add, sbjs_current, sbjs_first, sbjs_udata, sbjs_session, wp_woocommerce_session_<hash>
+POST https://bsc.local/bsc-compra/ -> 303 https://bsc.local/checkout/
+POST https://bsc.local/wp-admin/admin-ajax.php -> 200
+POST https://bsc.local/wp-admin/admin-ajax.php -> 200
+POST https://bsc.local/?wc-ajax=update_order_review -> 200
+tras aceptar: https://bsc.local/checkout/
+checkout contiene el producto: true
+errores de página: []

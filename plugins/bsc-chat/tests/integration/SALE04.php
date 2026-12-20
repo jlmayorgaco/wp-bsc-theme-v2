@@ -548,7 +548,20 @@ function s4_stock_hooks( array $env ): void {
 		5,
 		4
 	);
-	// Como el tema: libera las líneas actuales del pedido. No escucha `woocommerce_remove_order_items`.
+	// Como el tema (CON03): al borrar las líneas de un pedido reutilizado devuelve su reserva, una sola vez.
+	add_action(
+		'woocommerce_remove_order_items',
+		static function ( WC_Order $order ) use ( $conn, $prefix ): void {
+			$item = $order->item_uid;
+			$conn->query( "DELETE FROM `{$prefix}sale04_alloc` WHERE item_uid='{$item}'" );
+			if ( 1 === $conn->affected_rows ) {
+				$conn->query( "UPDATE `{$prefix}sale04_stock` SET qty=qty+1 WHERE product_id=1" );
+			}
+		},
+		5,
+		2
+	);
+	// Como el tema: libera las líneas actuales del pedido.
 	add_action(
 		'woocommerce_checkout_order_exception',
 		static function ( WC_Order $order ) use ( $conn, $prefix ): void {
@@ -600,7 +613,8 @@ function s4_checkout( array $env, int $awaiting = 0 ): array {
 	$order = new WC_Order( 0 );
 	$old   = $awaiting > 0 ? ( $GLOBALS['sale04_orders'][ $awaiting ] ?? null ) : null;
 	if ( $old instanceof WC_Order && $old->cart_hash === $hash && in_array( $old->status, array( 'pending', 'failed' ), true ) ) {
-		$order           = $old;
+		$order = $old;
+		sale04_do( 'woocommerce_remove_order_items', $order, null );
 		$order->item_uid = sale04_uuid(); // `remove_order_items()` y líneas nuevas, como WooCommerce.
 	}
 	$order->cart_hash = $hash;
@@ -697,10 +711,8 @@ function s4_retry( array $env ): void {
 	s4_check( $again['ok'] && $again['order']->get_id() === $id, 'El reintento reutiliza el pedido pendiente: ' . $again['message'] );
 	s4_check( 1 === s4_order_rows( $env ), 'Reintentar no duplica el vínculo.' );
 	s4_check( $marks === $again['order']->meta, 'Las marcas no cambian al reintentar.' );
-	// FALLO CONOCIDO DEL TEMA, no del módulo: `BSC_Order_Stock` no escucha `woocommerce_remove_order_items`. Al reutilizar el
-	// pedido WooCommerce borra y recrea las líneas, y la reserva de las líneas borradas no se devuelve. Ocurre también sin chat.
-	// Si el tema lo corrige, esta aserción debe pasar a exigir `stock - 1` y una sola reserva.
-	s4_check( 3 === s4_stock( $env ) && 2 === s4_moves( $env ), 'FALLO CONOCIDO DEL TEMA: el reintento descuenta dos veces (stock=' . s4_stock( $env ) . ', reservas=' . s4_moves( $env ) . ').' );
+	// CON03 corrigió el tema: `BSC_Order_Stock` escucha `woocommerce_remove_order_items` y devuelve la reserva de las líneas borradas.
+	s4_check( 4 === s4_stock( $env ) && 1 === s4_moves( $env ), 'El reintento descuenta una sola vez (stock=' . s4_stock( $env ) . ', reservas=' . s4_moves( $env ) . ').' );
 	$bind = $env['bind'];
 	s4_check( 'same' === $bind->link( $again['order'], $id ), 'Enlazar dos veces devuelve el mismo vínculo.' );
 	s4_check( true === $bind->pending( $again['order'], $id ), 'Suspender de nuevo es inocuo.' );

@@ -132,6 +132,32 @@ use BSC\Chat\Infrastructure\Queue\Worker;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\BscCatalog;
+use BSC\Chat\Infrastructure\Store\WooCheckout;
+use BSC\Chat\Infrastructure\Store\WooOrders;
+use BSC\Chat\Infrastructure\Db\CartStore;
+use BSC\Chat\Infrastructure\Db\CheckoutStore;
+use BSC\Chat\Infrastructure\Db\RedeemLinks;
+use BSC\Chat\Infrastructure\Web\WooSessionCart;
+use BSC\Chat\Application\Sales\AssistCheckout;
+use BSC\Chat\Application\Sales\BindOrder;
+use BSC\Chat\Application\Sales\CancelCart;
+use BSC\Chat\Application\Sales\ConfirmSelection;
+use BSC\Chat\Application\Sales\LinkRules;
+use BSC\Chat\Application\Sales\PrepareLink;
+use BSC\Chat\Application\Sales\QuoteCart;
+use BSC\Chat\Application\Sales\RedeemCart;
+use BSC\Chat\Application\Sales\ResolveLink;
+use BSC\Chat\Application\Sales\SalesQueries;
+use BSC\Chat\Application\Sales\ShareLink;
+use BSC\Chat\Application\Web\AddToCart;
+use BSC\Chat\Application\Web\PageContext;
+use BSC\Chat\Domain\Sales\LinkContext;
+use BSC\Chat\Domain\Sales\ProductOffer;
+use BSC\Chat\Http\CartPage;
+use BSC\Chat\Http\LinkController;
+use BSC\Chat\Http\SalesController;
+use BSC\Chat\Http\WebCartController;
+use BSC\Chat\Storefront\CartRoute;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Ports\ChannelAdapter;
@@ -379,6 +405,7 @@ final class Module {
 			}
 			// Pantallas y recursos del administrador. Cada una vuelve a comprobar el modo al ejecutarse.
 			Menu::register();
+			self::connect_checkout();
 			if ( function_exists( 'add_filter' ) ) {
 				Assets::register();
 				add_filter( 'wp_privacy_personal_data_exporters', array( self::class, 'privacy_exporters' ) );
@@ -549,6 +576,12 @@ final class Module {
 			( new ChannelsController( $health, self::ACCOUNT, self::TEAM, array( self::CHANNEL, 'instagram' ), $policy ) )->bind( $routes );
 			( new OpsController( $health, new PauseChannel( self::ops(), self::reconcile() ), self::ACCOUNT, self::TEAM, self::CHANNEL, 'suggest', self::CHANNELS ) )->bind( $routes );
 			self::extend( $routes );
+			try {
+				self::bind_sales( $routes, $scope, $actor );
+			} catch ( Throwable $error ) {
+				// La venta no puede tumbar el resto de rutas: sin ella el panel queda sin cotización, no sin bandeja.
+				self::contain( 'sales_unavailable' );
+			}
 			$routes->register();
 		} catch ( Throwable $error ) {
 			self::contain( 'rest_unavailable' );
@@ -591,6 +624,9 @@ final class Module {
 	public static function resolve( string $class ): object {
 		if ( WebChatController::class === $class && self::web_on() ) {
 			return self::web_controller();
+		}
+		if ( WebCartController::class === $class && self::web_on() ) {
+			return self::web_cart_controller();
 		}
 		throw new RuntimeException( 'handler_not_wired:' . substr( hash( 'sha256', $class ), 0, 8 ) );
 	}
@@ -1201,6 +1237,29 @@ final class Module {
 						Intent::Buy->value      => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'buy' ),
 					) + ( null === $sim ? array() : self::simulated_actions( $copy ) )
 				);
+				// Salida a una asesora (CX02). La misma instancia reconoce el «quiero una asesora» de la venta (SALE08).
+				$hatch = new EscapeHatch(
+					self::chat(),
+					self::work(),
+					self::clock(),
+					$copy,
+					static fn( Conversation $thread ): ?array => null,
+					static fn(): ?BusinessHours => null,
+					static function ( Conversation $thread ) use ( $replies ): void {
+						// Tras un traspaso el hilo ya está en espera: el aviso va como cortesía ligada al evento del turno.
+						if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
+							$replies->enqueue_courtesy( $thread, self::$turn_event );
+						} else {
+							$replies->enqueue_bot( $thread );
+						}
+						self::$dirty = true;
+					},
+					static function ( Conversation $thread ): void {
+						self::queue_notice( $thread );
+					}
+				);
+				$autonomy = null !== $sim && self::simulated_drafted() ? AutonomyPolicy::fixed( AutonomyLevel::Drafted ) : self::autonomy_policy();
+				$sales    = self::sales_turn( $hatch, $autonomy, $sim );
 				return new ProcessTurn(
 					self::chat(),
 					self::work(),
@@ -1225,34 +1284,20 @@ final class Module {
 						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
 					},
 					// En simulación con la bandera de la demostración, las intenciones permitidas salen redactadas sin asesora.
-					null !== $sim && self::simulated_drafted() ? AutonomyPolicy::fixed( AutonomyLevel::Drafted ) : self::autonomy_policy(),
+					$autonomy,
 					static fn( Conversation $thread ): string => self::thread_channel( $thread->id ),
 					// Salida a una asesora (CX02), en unión con las reglas locales. Sin datos de cola ni horario configurados
 					// responde con la plantilla sin estimación. El redactor, la asesoría y la guía solo se conectan al
 					// configurar un proveedor (IA14, IA17): sin ellos el turno es el de siempre.
-					new EscapeHatch(
-						self::chat(),
-						self::work(),
-						self::clock(),
-						$copy,
-						static fn( Conversation $thread ): ?array => null,
-						static fn(): ?BusinessHours => null,
-						static function ( Conversation $thread ) use ( $replies ): void {
-							// Tras un traspaso el hilo ya está en espera: el aviso va como cortesía ligada al evento del turno.
-							if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
-								$replies->enqueue_courtesy( $thread, self::$turn_event );
-							} else {
-								$replies->enqueue_bot( $thread );
-							}
-							self::$dirty = true;
-						},
-						static function ( Conversation $thread ): void {
-							self::queue_notice( $thread );
-						}
-					),
+					$hatch,
 					null,
 					null,
-					null === $sim ? null : self::simulated_compose( $sim, $copy )
+					null === $sim ? null : self::simulated_compose( $sim, $copy ),
+					null,
+					null,
+					$sales['checkout'],
+					$sales['live'],
+					$sales['proposal']
 				);
 			}
 		);
@@ -1484,7 +1529,8 @@ final class Module {
 							&& self::member( $actor, self::ACCOUNT, self::TEAM, $context->identity->channel );
 					},
 					static fn( string $channel, string $account ): ?ChannelAdapter => self::adapter( $channel, $account ),
-					null
+					// El texto del enlace de compra se revela solo bajo la reserva de la entrega (SALE02).
+					static fn( MessageDeliveryContext $context ): ?string => self::resolve_link()->for_delivery( $context )
 				);
 			}
 		);
@@ -2364,6 +2410,12 @@ final class Module {
 			'purge_unavailable'  => static function (): void {
 				self::notify_store()->purge( self::now() );
 			},
+			'sales_unavailable'  => static function (): void {
+				// Carritos con un intento de pedido vencido y sin pedido vuelven a cotizado (SALE04). Solo con el interruptor encendido.
+				if ( self::checkout_link_on() ) {
+					self::bind_order()->recover_stale();
+				}
+			},
 			'web_unavailable'    => static function (): void {
 				// Retención del canal web: sesiones caducadas, sus respuestas y los contadores viejos. Solo con el canal encendido.
 				if ( self::web_flag() ) {
@@ -3107,6 +3159,487 @@ final class Module {
 			throw new RuntimeException( 'event_not_web' );
 		}
 		self::process_event()->handle( array( $item ) );
+	}
+
+	/**
+	 * Interruptor del enlace de compra de la tienda: página de canje, vínculo del pedido, recuperación y venta en el turno.
+	 *
+	 * Apagado por defecto (`BSC_CHAT_CHECKOUT_LINK`): sin él el checkout, los pedidos y el inventario son los de siempre.
+	 */
+	private static function checkout_link_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_CHECKOUT_LINK', $invalid );
+	}
+
+	/**
+	 * Conecta la página de canje y el vínculo del pedido, una sola vez y solo con el interruptor encendido.
+	 *
+	 * `WooOrders::register()` cuelga sus ganchos del checkout clásico en las prioridades de ARQUITECTURA §5 (20 y 30), después
+	 * de los de `BSC_Order_Stock` (20 al crear, que ya está cargado por el tema).
+	 */
+	private static function connect_checkout(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::checkout_link_on() ) {
+			return;
+		}
+		try {
+			$once = self::once(
+				'checkout_connected',
+				static function (): bool {
+					$host = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+					( new CartRoute( static fn(): CartPage => self::cart_page(), get_template_directory_uri() . '/plugins/bsc-chat/assets/css/customer.css', '' === $host ? '/' : $host ) )->register();
+					( new WooOrders( self::db(), self::work() ) )->register( self::bind_order() );
+					return true;
+				}
+			);
+			unset( $once );
+		} catch ( Throwable $error ) {
+			self::contain( 'checkout_unavailable' );
+		}
+	}
+
+	/**
+	 * Vínculo entre el pedido de la tienda y la cotización del chat (SALE04).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function bind_order(): BindOrder {
+		$bind = self::once(
+			'bind_order',
+			static function (): BindOrder {
+				$orders = new WooOrders( self::db(), self::work() );
+				return new BindOrder(
+					$orders,
+					new WooCheckout(),
+					static fn(): bool => self::checkout_link_on(),
+					static fn(): bool => WooOrders::is_classic_request(),
+					static fn(): string => wp_generate_uuid4()
+				);
+			}
+		);
+		return $bind instanceof BindOrder ? $bind : throw new RuntimeException( 'bind_order_unavailable' );
+	}
+
+	/**
+	 * Cotizaciones del chat.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function carts(): CartStore {
+		$store = self::once(
+			'carts',
+			static fn(): CartStore => new CartStore( self::db(), self::work(), self::audit(), self::describe( ... ) )
+		);
+		return $store instanceof CartStore ? $store : throw new RuntimeException( 'carts_unavailable' );
+	}
+
+	/**
+	 * Enlaces de compra y su secreto cifrado.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function checkout_store(): CheckoutStore {
+		$store = self::once(
+			'checkout_store',
+			static fn(): CheckoutStore => new CheckoutStore( self::db(), self::work(), self::chat(), self::carts(), self::crypto() )
+		);
+		return $store instanceof CheckoutStore ? $store : throw new RuntimeException( 'checkout_store_unavailable' );
+	}
+
+	/**
+	 * Etiqueta y URL públicas de un producto, incluso si ya no se vende.
+	 *
+	 * @param int         $product Producto.
+	 * @param int|null    $variation Variación.
+	 * @param string|null $key Clave de la matriz de variantes.
+	 * @return array{label:string,url:string}
+	 */
+	private static function describe( int $product, ?int $variation, ?string $key ): array {
+		try {
+			$offer = ( new BscCatalog() )->find( $product, $variation, $key );
+		} catch ( Throwable $error ) {
+			$offer = null;
+		}
+		if ( null !== $offer ) {
+			return array(
+				'label' => $offer->label,
+				'url'   => $offer->url,
+			);
+		}
+		$title = trim( wp_strip_all_tags( (string) get_the_title( $product ) ) );
+		$url   = (string) get_permalink( $product );
+		return array(
+			'label' => '' === $title ? 'Producto' : mb_substr( $title, 0, 128 ),
+			'url'   => '' === $url ? home_url( '/shop/', 'https' ) : set_url_scheme( $url, 'https' ),
+		);
+	}
+
+	/**
+	 * Existencias que sí puede despachar la web: bodega, no la tienda física (Showroom).
+	 *
+	 * @param ProductOffer $offer Oferta vigente.
+	 * @param int          $quantity Cantidad total.
+	 */
+	private static function can_fulfill( ProductOffer $offer, int $quantity ): bool {
+		if ( ! $offer->available || ! ( new WooCheckout() )->can_buy( $offer, $quantity ) ) {
+			return false;
+		}
+		$id = $offer->variation_id ?? $offer->product_id;
+		if ( null === $offer->variant_key && class_exists( 'BSC_Stock' ) && \BSC_Stock::has_dual_stock( $id ) ) {
+			return (int) get_post_meta( $id, '_stock_bodega', true ) >= $quantity;
+		}
+		return true;
+	}
+
+	/**
+	 * Acción de cotizar, compartida por la asesora (REST) y el asistente (turno).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function quote_cart(): QuoteCart {
+		$quote = self::once(
+			'quote_cart',
+			static fn(): QuoteCart => new QuoteCart(
+				new BscCatalog(),
+				self::carts(),
+				static fn( ProductOffer $offer, int $quantity ): bool => self::can_fulfill( $offer, $quantity ),
+				static fn(): string => wp_generate_uuid4()
+			)
+		);
+		return $quote instanceof QuoteCart ? $quote : throw new RuntimeException( 'quote_unavailable' );
+	}
+
+	/**
+	 * Reglas que revalidan titular, versión, precio y existencias antes de preparar o enviar un enlace.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function link_rules(): LinkRules {
+		$rules = self::once(
+			'link_rules',
+			static fn(): LinkRules => new LinkRules(
+				new BscCatalog(),
+				self::clock(),
+				static fn( ProductOffer $offer, int $quantity ): bool => self::can_fulfill( $offer, $quantity ),
+				// La asesora que prepara el enlace tiene sesión viva y pasa la política completa. La entrega ocurre luego, en la
+				// cola y sin sesión: ahí se exige lo mismo salvo la sesión (pertenencia, permiso de vender y ser la titular).
+				static fn( int $actor, LinkContext $context ): bool => get_current_user_id() === $actor
+					? self::policy()->allows( $actor, 'bsc_chat_sell', self::ACCOUNT, self::TEAM, $context->identity->channel, $context->thread->owner_id )
+					: ( $context->thread->owner_id === $actor && self::member( $actor, self::ACCOUNT, self::TEAM, $context->identity->channel ) && user_can( $actor, 'bsc_chat_sell' ) )
+			)
+		);
+		return $rules instanceof LinkRules ? $rules : throw new RuntimeException( 'link_rules_unavailable' );
+	}
+
+	/** Dirección base del canje que se entrega a la clienta: `<tienda>/bsc-compra/<token>`. */
+	private static function redeem_base(): string {
+		return (string) home_url( '/' . CartRoute::SEGMENT . '/', 'https' );
+	}
+
+	/**
+	 * Revela el texto del enlace bajo la reserva de una entrega.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function resolve_link(): ResolveLink {
+		$resolve = self::once(
+			'resolve_link',
+			static fn(): ResolveLink => new ResolveLink( self::checkout_store(), self::work(), self::link_rules(), self::clock(), self::redeem_base() )
+		);
+		return $resolve instanceof ResolveLink ? $resolve : throw new RuntimeException( 'resolve_link_unavailable' );
+	}
+
+	/**
+	 * Registra las rutas de venta de la asesora: productos, cotización, cancelación, pedidos, enlace y envío.
+	 *
+	 * Las siete operaciones ya figuran en `Routes` con su capacidad `bsc_chat_sell` (u `orders`): aquí solo se conectan.
+	 *
+	 * @param Routes  $routes Router protegido.
+	 * @param Closure $scope Ámbito de hilo resuelto por el servidor.
+	 * @param Closure $actor Actor del equipo a partir del usuario.
+	 */
+	private static function bind_sales( Routes $routes, Closure $scope, Closure $actor ): void {
+		$catalog  = new BscCatalog();
+		$checkout = self::checkout_store();
+		// Las dos se construyen antes de registrar nada: o se conecta toda la venta o ninguna ruta.
+		$sales = new SalesController(
+			new SalesQueries(
+				self::carts(),
+				static fn( string $term ): array => '' === trim( $term ) ? array() : $catalog->search( $term ),
+				self::order_summary( ... )
+			),
+			self::quote_cart(),
+			new CancelCart( self::carts() ),
+			$scope,
+			self::sales_cursor( ... )
+		);
+		$links = new LinkController(
+			new PrepareLink( $checkout, self::work(), self::link_rules(), self::clock(), static fn(): string => wp_generate_uuid4() ),
+			new ShareLink( $checkout, self::work(), self::chat(), self::link_rules(), self::clock() ),
+			$scope,
+			static fn( int $user, string $thread ): Actor => $actor( $user ),
+			(string) wp_parse_url( home_url( '/' ), PHP_URL_HOST )
+		);
+		$sales->bind( $routes );
+		$links->bind( $routes );
+	}
+
+	/**
+	 * Cursor de páginas de productos y pedidos, autenticado y ligado a la persona y al ámbito.
+	 *
+	 * @param int        $actor Persona.
+	 * @param string     $scope Ámbito del cursor.
+	 * @param string|int $value Cursor recibido (decodifica) o posición (codifica).
+	 * @param bool       $encode Verdadero para producir el cursor del siguiente tramo.
+	 * @return int|string Posición, o cursor.
+	 * @throws Errors Si el cursor recibido no es válido.
+	 */
+	private static function sales_cursor( int $actor, string $scope, string|int $value, bool $encode ): int|string {
+		$sign = static fn( int $offset ): string => hash_hmac( 'sha256', $actor . '|' . $scope . '|' . $offset, self::cursor_key() );
+		if ( $encode ) {
+			$offset = (int) $value;
+			return $offset . '.' . substr( $sign( $offset ), 0, 32 );
+		}
+		if ( '' === $value ) {
+			return 0;
+		}
+		if ( 1 !== preg_match( '/^([0-9]{1,4})\.([a-f0-9]{32})$/D', (string) $value, $found ) || ! hash_equals( substr( $sign( (int) $found[1] ), 0, 32 ), $found[2] ) ) {
+			throw new Errors( 'invalid_request' );
+		}
+		return (int) $found[1];
+	}
+
+	/**
+	 * Resumen público de un pedido vinculado al hilo: sin datos de contacto ni dirección.
+	 *
+	 * @param int $order_id Pedido vinculado.
+	 * @return array<string,mixed>|null
+	 */
+	private static function order_summary( int $order_id ): ?array {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+		if ( ! $order instanceof \WC_Order ) {
+			return null;
+		}
+		$status  = $order->get_status();
+		$payment = match ( true ) {
+			'refunded' === $status => 'refunded',
+			in_array( $status, array( 'failed', 'cancelled' ), true ) => 'failed',
+			'on-hold' === $status => 'review',
+			$order->is_paid() => 'paid',
+			default => 'pending',
+		};
+		$total   = (float) $order->get_total();
+		return array(
+			'number'      => (string) $order->get_order_number(),
+			'state'       => (string) wc_get_order_status_name( $status ),
+			'payment'     => $payment,
+			'total_cents' => max( 0, (int) round( $total * 100 ) ),
+			'shipping'    => '' !== (string) $order->get_shipping_method() ? (string) $order->get_shipping_method() : 'Por definir',
+		);
+	}
+
+	/**
+	 * Piezas de la venta dentro del turno: aprobación, cotización viva y, en la demostración local, la cotización del asistente.
+	 *
+	 * Sin el interruptor del enlace de compra las tres son nulas y el turno es el de siempre.
+	 *
+	 * @param EscapeHatch             $hatch    Salida a una asesora, compartida con el turno.
+	 * @param AutonomyPolicy          $autonomy Política del turno.
+	 * @param SimulatedAssistant|null $sim Asistente simulado, solo en simulación.
+	 * @return array{checkout:?AssistCheckout,live:?Closure,proposal:?Closure}
+	 */
+	private static function sales_turn( EscapeHatch $hatch, AutonomyPolicy $autonomy, ?SimulatedAssistant $sim ): array {
+		$none = array(
+			'checkout' => null,
+			'live'     => null,
+			'proposal' => null,
+		);
+		if ( ! self::checkout_link_on() ) {
+			return $none;
+		}
+		$carts = self::carts();
+		$demo  = null !== $sim && self::simulated_drafted();
+		$guard = new GroundingGuard();
+		$pick  = new ConfirmSelection(
+			$carts,
+			new BscCatalog(),
+			self::chat(),
+			self::clock(),
+			static fn( ProductOffer $offer, int $quantity ): bool => self::can_fulfill( $offer, $quantity ),
+			static fn( string $text ): bool => $hatch->is_request( $text )
+		);
+		$checkout = new AssistCheckout(
+			$pick,
+			self::quote_cart(),
+			self::chat(),
+			self::work(),
+			self::copy(),
+			self::clock(),
+			// La demostración local deja que el cierre salga sin asesora; en el resto el nivel es el de la intención de compra.
+			static fn( Conversation $thread ): AutonomyLevel => $demo ? AutonomyLevel::Drafted : $autonomy->level( Intent::Buy->value, self::thread_channel( $thread->id ) ),
+			static fn( string $draft, array $results ): bool => $guard->check( $draft, $results )['ok'],
+			static function ( Conversation $thread ): void {
+				self::queue_notice( $thread );
+			},
+			static function ( Conversation $thread ): void {
+				// Tras pasar el hilo a una asesora (aprobación, existencias) el texto sale como cortesía ligada al evento del turno.
+				if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
+					self::replies()->enqueue_courtesy( $thread, self::$turn_event );
+				} else {
+					self::replies()->enqueue_bot( $thread );
+				}
+				self::$dirty = true;
+			}
+		);
+		return array(
+			'checkout' => $checkout,
+			'live'     => static fn( string $thread ): bool => null !== $carts->current( $thread ),
+			'proposal' => $demo ? static fn( Conversation $thread, string $text ): mixed => self::simulated_quote( $thread, $text ) : null,
+		);
+	}
+
+	/**
+	 * Demostración local: «quiero comprar X» abre la cotización con el primer producto con existencias que coincide.
+	 *
+	 * Devuelve la propuesta de una línea para `AssistCheckout`, que la ofrece a la clienta y espera su «sí». Sin producto
+	 * con existencias, o si ya hay una cotización viva, no hace nada y el turno sigue su flujo.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return array<string,mixed>|null
+	 */
+	private static function simulated_quote( Conversation $thread, #[\SensitiveParameter] string $text ): ?array {
+		if ( 'buy' !== SimulatedAssistant::topic( $text ) || null !== self::carts()->current( $thread->id ) ) {
+			return null;
+		}
+		$query = SimulatedAssistant::product_query( $text );
+		if ( '' === $query ) {
+			return null;
+		}
+		$catalog = new BscCatalog();
+		$offers  = $catalog->search( $query );
+		if ( array() === $offers ) {
+			$offers = $catalog->search( SimulatedAssistant::catalog_alias( $query ) );
+		}
+		foreach ( $offers as $offer ) {
+			if ( ! $offer->available || ! self::can_fulfill( $offer, 1 ) ) {
+				continue;
+			}
+			$line = array(
+				'product_id' => $offer->product_id,
+				'quantity'   => 1,
+			);
+			if ( null !== $offer->variation_id ) {
+				$line['variation_id'] = $offer->variation_id;
+			}
+			if ( null !== $offer->variant_key ) {
+				$line['variant_key'] = $offer->variant_key;
+			}
+			self::quote_cart()->handle( $thread->id, $thread->version, 0, array( $line ) );
+			return array(
+				'lines' => array(
+					array(
+						'ref'      => 'l1',
+						'quantity' => 1,
+					),
+				),
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * Página pública de revisión y canje del enlace de compra.
+	 *
+	 * @throws RuntimeException Si la tienda o la clave del módulo no están disponibles.
+	 */
+	private static function cart_page(): CartPage {
+		$page = self::once(
+			'cart_page',
+			static function (): CartPage {
+				$key = (string) Secrets::get( 'encryption' );
+				if ( '' === $key ) {
+					throw new RuntimeException( 'cart_page_unavailable' );
+				}
+				$redeem = new RedeemCart(
+					new RedeemLinks( self::db(), self::work(), self::describe( ... ) ),
+					new WooCheckout(),
+					new BscCatalog(),
+					self::clock()
+				);
+				return new CartPage(
+					$redeem,
+					static fn(): bool => self::checkout_link_on(),
+					new WooCheckout(),
+					static function ( string $session ): bool {
+						// Límite por sesión de tienda: 30 intentos cada 5 minutos.
+						$name = 'bsc_chat_redeem_' . substr( $session, 0, 32 );
+						$hits = (int) get_transient( $name );
+						if ( $hits >= 30 ) {
+							return false;
+						}
+						set_transient( $name, $hits + 1, 300 );
+						return true;
+					},
+					hash_hmac( 'sha256', 'cart-page', $key ),
+					self::redeem_base(),
+					(string) wc_get_checkout_url(),
+					dirname( __DIR__ ) . '/views/cart-review.php'
+				);
+			}
+		);
+		return $page instanceof CartPage ? $page : throw new RuntimeException( 'cart_page_unavailable' );
+	}
+
+	/**
+	 * Contexto de página y carrito del chat web (WEB03), con la sesión de tienda de la petición.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function web_cart_controller(): WebCartController {
+		$controller = self::once(
+			'web_cart_controller',
+			static function (): WebCartController {
+				$woo      = new WooSessionCart();
+				$clock    = self::clock();
+				$sessions = self::web_sessions();
+				$crypto   = self::crypto();
+				$context  = new PageContext(
+					static fn( int $id ): ?array => $woo->product_page( $id ),
+					static fn( int $id ): ?array => $woo->category_page( $id ),
+					static function ( string $sid ): ?array {
+						$value = get_transient( 'bsc_chat_web_ctx_' . $sid );
+						return is_array( $value ) ? $value : null;
+					},
+					static function ( string $sid, array $data, int $ttl ): void {
+						set_transient( 'bsc_chat_web_ctx_' . $sid, $data, $ttl );
+					},
+					static fn(): array => $woo->lines(),
+					$clock
+				);
+				$add      = new AddToCart(
+					$woo,
+					new BscCatalog(),
+					$clock,
+					static fn( string $data ): string => bin2hex( $crypto->fingerprint( $data, 'web_cart_ticket' ) ),
+					static fn( string $subject ): bool => $sessions->hit( 'cartkey', $subject, 1, 30 )
+				);
+				return new WebCartController(
+					$sessions,
+					$context,
+					$add,
+					static fn(): bool => self::web_on(),
+					static function (): ?string {
+						$ip = WebChatController::server_ip();
+						$ip = function_exists( 'apply_filters' ) ? apply_filters( 'bsc_chat_web_remote_ip', $ip ) : $ip;
+						return is_string( $ip ) ? $ip : null;
+					}
+				);
+			}
+		);
+		return $controller instanceof WebCartController ? $controller : throw new RuntimeException( 'web_cart_controller_unavailable' );
 	}
 
 	/**

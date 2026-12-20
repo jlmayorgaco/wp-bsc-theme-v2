@@ -29,6 +29,12 @@ Prioridad vigente: [ROADMAP §2.1](../ROADMAP.md). Inventario de conexión pendi
 - `plugins/bsc-chat/src/Admin/Assets.php`
 - `plugins/bsc-chat/views/inbox.php`
 - `includes/class-bsc-order-stock.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/RedeemLinks.php`
+- `plugins/bsc-chat/src/Storefront/CartRoute.php`
+- `plugins/bsc-chat/src/Http/CartPage.php`
+- `plugins/bsc-chat/tests/integration/SALE04.php`
+- `plugins/bsc-chat/tests/integration/WEB05.php`
+- `tests/order-stock-reuse.php`
 - `plugins/bsc-chat/tests/integration/CON03.php`
 - `tests/e2e/smoke/bsc-chat-con03.spec.js`
 

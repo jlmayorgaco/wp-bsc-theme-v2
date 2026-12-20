@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
+use BSC\Chat\Application\Sales\AssistCheckout;
 use BSC\Chat\Application\Sales\RoutineAdvisor;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Domain\Assistant\Intent;
@@ -91,6 +92,18 @@ final class ProcessTurn {
 	 * @var (Closure():string)|null
 	 */
 	private ?Closure $style;
+	/**
+	 * Indica si el hilo tiene una cotización viva (CON03).
+	 *
+	 * @var (Closure(string):bool)|null
+	 */
+	private ?Closure $live;
+	/**
+	 * Propuesta estructurada del turno, o nulo (CON03). Puede crear la cotización viva de una compra simulada.
+	 *
+	 * @var (Closure(Conversation,string):mixed)|null
+	 */
+	private ?Closure $proposal;
 
 	/**
 	 * Recibe políticas y escrituras locales compartidas.
@@ -114,6 +127,9 @@ final class ProcessTurn {
 	 * @param ComposeReply|null                         $compose Respuesta redactada con herramientas de lectura (IA14).
 	 * @param ApplyPlaybook|null                        $playbook Guías de venta (ADM18) del turno.
 	 * @param callable():string|null                    $style Bloque de estilo de la personalidad publicada (ADM05).
+	 * @param AssistCheckout|null                       $sales Aprobación de la selección (SALE08). Solo se consulta con una cotización viva.
+	 * @param callable(string):bool|null                $live Verdadero si el hilo tiene una cotización viva.
+	 * @param callable(Conversation,string):mixed|null  $proposal Propuesta del turno para `AssistCheckout`, o nulo si solo hay texto.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -134,8 +150,13 @@ final class ProcessTurn {
 		private readonly ?RoutineAdvisor $advisor = null,
 		private readonly ?ComposeReply $compose = null,
 		private readonly ?ApplyPlaybook $playbook = null,
-		?callable $style = null
+		?callable $style = null,
+		private readonly ?AssistCheckout $sales = null,
+		?callable $live = null,
+		?callable $proposal = null
 	) {
+		$this->live       = null === $live ? null : Closure::fromCallable( $live );
+		$this->proposal   = null === $proposal ? null : Closure::fromCallable( $proposal );
 		$this->style      = null === $style ? null : Closure::fromCallable( $style );
 		$this->autonomy   = $autonomy instanceof AutonomyPolicy ? $autonomy : AutonomyPolicy::fixed( $autonomy ? AutonomyLevel::Drafted : AutonomyLevel::Suggest );
 		$this->channel    = null === $channel ? static fn(): string => 'default' : Closure::fromCallable( $channel );
@@ -190,6 +211,13 @@ final class ProcessTurn {
 				}
 			} catch ( Throwable $error ) {
 				unset( $error );
+			}
+		}
+		// La aprobación de la selección va después de la salida a una asesora y solo con una cotización viva (CON03).
+		if ( null !== $this->sales && null !== $this->live && ! $injected ) {
+			$done = $this->sell( $thread, $generation, $version, $text );
+			if ( null !== $done ) {
+				return $done;
 			}
 		}
 		if ( ! $thread->accepts_bot_reply( $generation, $version ) ) {
@@ -263,6 +291,72 @@ final class ProcessTurn {
 				$next = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'bot', 'text', $reply, Delivery::Pending ), $current->version );
 				( $this->enqueue )( $next );
 				return 'pending';
+			}
+		);
+	}
+
+	/**
+	 * Cierre conversacional con una cotización viva: propuesta, aprobación o aclaración (`AssistCheckout`).
+	 *
+	 * No decide nada por su cuenta: con `not_applicable` o sin cotización viva devuelve nulo y el turno sigue su flujo. Un
+	 * conflicto o un fallo pasan el hilo a una asesora, como cualquier acción que no se pudo resolver.
+	 *
+	 * @param Conversation $thread Hilo leído.
+	 * @param int          $generation Generación al encolar.
+	 * @param int          $version Versión al encolar.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado, o nulo si el turno no es de la venta.
+	 */
+	private function sell( Conversation $thread, int $generation, int $version, #[\SensitiveParameter] string $text ): ?string {
+		$sales = $this->sales;
+		$live  = $this->live;
+		if ( null === $sales || null === $live ) {
+			return null;
+		}
+		try {
+			$proposal = null === $this->proposal ? null : ( $this->proposal )( $thread, $text );
+			if ( true !== $live( $thread->id ) ) {
+				return null;
+			}
+			$out = $sales->handle( $thread->id, $thread->team_id, $generation, $version, $text, $proposal );
+		} catch ( Throwable $error ) {
+			unset( $error );
+			return null;
+		}
+		switch ( $out['status'] ) {
+			case 'not_applicable':
+				return null;
+			case 'handoff':
+				return 'handoff';
+			case 'proposed':
+			case 'clarify':
+			case 'approved':
+				return 'sent' === $out['delivery'] ? 'pending' : 'suggested';
+			case 'conflict':
+			case 'failed':
+				return $this->hand_over( $thread->id, $thread->team_id );
+			default:
+				return 'discarded';
+		}
+	}
+
+	/**
+	 * Pasa el hilo a una asesora cuando la venta no pudo resolverse.
+	 *
+	 * @param string $id Hilo.
+	 * @param int    $team Equipo.
+	 */
+	private function hand_over( string $id, int $team ): string {
+		return $this->work->run(
+			function () use ( $id, $team ): string {
+				$current = $this->store->get( $id, $team );
+				if ( null === $current || ConversationState::Waiting === $current->state || ConversationState::Human === $current->state ) {
+					return 'discarded';
+				}
+				$next = $current->request_human( 'action_or_classification_unavailable', $this->clock->now() );
+				$this->store->save( $next, $current->version );
+				( $this->notify )( $next );
+				return 'handoff';
 			}
 		);
 	}
