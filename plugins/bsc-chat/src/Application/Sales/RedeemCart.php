@@ -76,6 +76,10 @@ final readonly class RedeemCart {
 		}
 		// Doble clic o segunda pestaña de la misma sesión: se devuelve el resultado, no se repite.
 		if ( $this->applied_here( $link, $me ) ) {
+			// Caída entre marcar el carrito y cerrar el registro: se cierra ahora, sin tocar el carrito.
+			if ( 'claimed' === $link->state ) {
+				$this->settle( $link, $me );
+			}
 			return new Redemption( Redemption::APPLIED );
 		}
 		if ( ! $this->usable( $link, $me ) ) {
@@ -141,8 +145,24 @@ final readonly class RedeemCart {
 		} catch ( Throwable $error ) {
 			return $this->roll_back( $link->id, $me, $baseline );
 		}
-		$this->links->complete( $link->id, $me, $now );
+		// El carrito ya quedó aplicado y marcado: si cerrar el registro falla, el resultado sigue siendo aplicado
+		// y la siguiente petición de esta sesión lo cierra sin sumar de nuevo.
+		$this->settle( $link, $me );
 		return new Redemption( Redemption::APPLIED );
+	}
+
+	/**
+	 * Cierra el registro del enlace sin propagar fallos: el marcador de la sesión impide repetir.
+	 *
+	 * @param RedeemableLink $link Enlace.
+	 * @param string         $me Huella de sesión.
+	 */
+	private function settle( RedeemableLink $link, string $me ): void {
+		try {
+			$this->links->complete( $link->id, $me, $this->clock->now() );
+		} catch ( Throwable $error ) {
+			return;
+		}
 	}
 
 	/**

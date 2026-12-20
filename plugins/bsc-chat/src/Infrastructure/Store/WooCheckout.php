@@ -74,6 +74,11 @@ final class WooCheckout implements StoreCart {
 		if ( ! $product || ! $product->is_purchasable() || ! $product->is_in_stock() ) {
 			return false;
 		}
+		// Reserva dual: la web solo despacha desde bodega; lo que está en la tienda física no cuenta.
+		$id = $offer->variation_id ?? $offer->product_id;
+		if ( null === $offer->variant_key && class_exists( 'BSC_Stock' ) && \BSC_Stock::has_dual_stock( $id ) && (int) get_post_meta( $id, '_stock_bodega', true ) < $quantity ) {
+			return false;
+		}
 		if ( null !== $offer->variant_key && function_exists( 'bsc_cart_item_has_enough_stock' ) ) {
 			return bsc_cart_item_has_enough_stock(
 				array(
@@ -168,9 +173,18 @@ final class WooCheckout implements StoreCart {
 				throw new RuntimeException( 'variant_rejected' );
 			}
 		}
-		$added = $this->cart()->add_to_cart( $offer->product_id, $quantity, $offer->variation_id ?? 0, array(), $data );
+		$cart  = $this->cart();
+		$added = $cart->add_to_cart( $offer->product_id, $quantity, $offer->variation_id ?? 0, array(), $data );
 		if ( false === $added ) {
 			throw new RuntimeException( 'add_rejected' );
+		}
+		// El precio que cobrará la tienda debe ser el que se mostró y aceptó; si difiere, se deshace por completo.
+		if ( null === $offer->variant_key ) {
+			$item = $cart->get_cart()[ $added ] ?? null;
+			$unit = is_array( $item ) && isset( $item['data'] ) && is_object( $item['data'] ) ? $item['data']->get_price() : null;
+			if ( null === $unit || (int) round( (float) $unit * 100 ) !== $offer->price->cents ) {
+				throw new RuntimeException( 'price_changed' );
+			}
 		}
 	}
 
