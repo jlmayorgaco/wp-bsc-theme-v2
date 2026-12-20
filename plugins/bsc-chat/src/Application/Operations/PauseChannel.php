@@ -40,6 +40,14 @@ final readonly class PauseChannel {
 			throw new OperationRejected( 'invalid_request' );
 		}
 		$state = $this->store->state( $account, $team, $channel );
+		// Pausar es idempotente: si el canal ya está en pausa se cumple lo pedido, aunque la versión sea otra
+		// (acuse perdido y reintento con otra clave). No escribe ni audita de nuevo, y nunca reanuda.
+		if ( $paused && $state['paused'] ) {
+			return array(
+				'id'    => self::id(),
+				'state' => 'completed',
+			);
+		}
 		if ( $state['version'] !== $version ) {
 			throw new OperationRejected( 'conflict' );
 		}
@@ -53,14 +61,18 @@ final readonly class PauseChannel {
 			}
 		}
 		$this->store->pause( $account, $team, $channel, $version, $paused, $actor );
+		return array(
+			'id'    => self::id(),
+			'state' => 'completed',
+		);
+	}
+
+	/** Identificador UUID v4 de la respuesta. */
+	private static function id(): string {
 		$bytes    = random_bytes( 16 );
 		$bytes[6] = chr( ( ord( $bytes[6] ) & 15 ) | 64 );
 		$bytes[8] = chr( ( ord( $bytes[8] ) & 63 ) | 128 );
 		$hex      = bin2hex( $bytes );
-		$id       = substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
-		return array(
-			'id'    => $id,
-			'state' => 'completed',
-		);
+		return substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-' . substr( $hex, 12, 4 ) . '-' . substr( $hex, 16, 4 ) . '-' . substr( $hex, 20 );
 	}
 }

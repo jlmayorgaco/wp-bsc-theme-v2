@@ -1,7 +1,7 @@
 // Cabecera común con modo, cola, pausa, menú de secciones y salida a WordPress.
 // La pausa pide confirmación y alcance (todo o un canal) y escribe canal por canal con clave de idempotencia.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
-import { uuid } from '../api.js';
+import { isFatal, uuid } from '../api.js';
 import { hrefOf } from '../router.js';
 import { Sections } from './Nav.jsx';
 
@@ -20,16 +20,36 @@ function eligible(channels, intent, scope) {
   return channels.filter((c) => (intent === 'pause' ? !c.paused : c.paused) && (scope === 'all' || c.channel === scope));
 }
 
-function PauseDialog({ client, control, intent, initialScope, attempts, onClose }) {
+/** Espera máxima por la respuesta de una pausa antes de dar el resultado por incierto. */
+const PAUSE_TIMEOUT = 15000;
+const REVOKED = 'Ya no tienes permiso para pausar o reanudar el bot.';
+
+/** Una respuesta del servidor (403, 409) es definitiva: no se aplicó. Cualquier otra falla deja el resultado incierto. */
+const definite = (error) => error.status === 403 || error.status === 409;
+
+function PauseDialog({ client, control, intent, initialScope, attempts, identity, pending, onClose }) {
   const ref = useRef(null);
+  const latest = useRef(control);
+  latest.current = control;
   const [scope, setScope] = useState(initialScope);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(pending.current ? uncertainNote(pending.current.channel) : '');
+  // Lo que la pantalla sabe del canal mientras se escribe o se comprueba; el resto sale del estado leído del servidor.
+  const [marks, setMarks] = useState({});
+  // Resultado incierto: mientras no se lea el estado real no se ofrece otro envío.
+  const [unsure, setUnsureState] = useState(pending.current);
   const pausing = intent === 'pause';
-  const channels = eligible(control.summary ? control.summary.channels : [], intent, 'all');
+  const summary = control.summary;
+  const all = summary ? summary.channels : [];
+  const channels = eligible(all, intent, 'all');
   const targets = scope === 'all' ? channels : channels.filter((c) => c.channel === scope);
-  const canSubmit = !busy && targets.length > 0 && control.summary?.can_pause !== false;
+  const canSubmit = !busy && !unsure && targets.length > 0 && Boolean(summary) && summary.can_pause !== false;
   const options = [['all', 'Todos los canales'], ...channels.map((c) => [c.channel, channelName(c.channel)])];
+
+  function setUnsure(value) {
+    pending.current = value;
+    setUnsureState(value);
+  }
 
   useEffect(() => {
     const dialog = ref.current;
@@ -38,6 +58,67 @@ function PauseDialog({ client, control, intent, initialScope, attempts, onClose 
     if (checked) checked.focus();
     return () => { if (dialog.open) dialog.close(); };
   }, []);
+
+  // Permiso retirado durante el diálogo (o sesión caída): se cierra sin pedir nada a la usuaria.
+  useEffect(() => {
+    if (!summary) {
+      onClose();
+    } else if (summary.can_pause === false) {
+      control.announce(REVOKED);
+      onClose();
+    }
+  }, [summary]);
+
+  /** Dice qué pasó con `current` a partir del estado leído del servidor. Nunca supone un resultado. */
+  function conclude(read, current, error, done, total) {
+    const updated = read.channels.find((c) => c.channel === current);
+    setMarks({});
+    setUnsure(null);
+    if (updated && updated.paused === pausing) {
+      const remaining = eligible(read.channels, intent, scope).length;
+      setNote(channelName(current) + (pausing ? ' ya está en pausa.' : ' ya está activo.') +
+        (remaining ? ' Quedan canales pendientes. Revisa el alcance antes de continuar.' : ' Puedes cerrar esta ventana.'));
+    } else if (error.status === 403 || error.status === 409) {
+      const base = error.status === 409
+        ? 'El canal cambió o tiene incidencias pendientes de revisión.'
+        : 'No se pudo cambiar ' + channelName(current) + ': sin permiso sobre ese canal.';
+      setNote(base + (done > 0 ? ' Se aplicó a ' + done + ' de ' + total + ' canales.' : ' No se aplicó ningún cambio.'));
+    } else {
+      setNote('El cambio no llegó a aplicarse: ' + channelName(current) + (updated && updated.paused ? ' sigue en pausa.' : ' sigue activo.') +
+        (done > 0 ? ' Se aplicó a ' + done + ' de ' + total + ' canales.' : '') + ' Puedes volver a intentarlo.');
+    }
+  }
+
+  /** Lee el estado real tras un fallo. Si la lectura también falla, bloquea el reenvío hasta poder leer. */
+  async function settle(current, error, done, total) {
+    setMarks({ [current]: 'Comprobando' });
+    setNote('Comprobando el estado del canal…');
+    const result = await control.refresh();
+    if (result.type === 'data') {
+      if (result.data.can_pause !== false) conclude(result.data, current, error, done, total);
+      return;
+    }
+    if (isFatal(result.error)) return; // sesión o permiso: el efecto de arriba cierra el diálogo
+    if (definite(error)) {
+      setMarks({});
+      setNote((error.status === 409 ? 'El canal cambió o tiene incidencias pendientes de revisión.' : 'No se pudo cambiar ' + channelName(current) + ': sin permiso sobre ese canal.') +
+        (done > 0 ? ' Se aplicó a ' + done + ' de ' + total + ' canales.' : ' No se aplicó ningún cambio.'));
+      return;
+    }
+    setMarks({ [current]: 'Sin confirmar' });
+    setUnsure({ channel: current, error, done, total });
+    setNote(uncertainNote(current));
+  }
+
+  async function recheck() {
+    if (!unsure || busy) return;
+    setBusy(true);
+    try {
+      await settle(unsure.channel, unsure.error, unsure.done, unsure.total);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -48,21 +129,25 @@ function PauseDialog({ client, control, intent, initialScope, attempts, onClose 
     let current = null;
     try {
       for (const c of targets) {
+        // Quien llega aquí con el permiso retirado a mitad de camino no escribe nada más.
+        if (!latest.current.summary || latest.current.summary.can_pause === false) return;
         current = c.channel;
-        const signature = c.channel + ':' + c.version + ':' + pausing;
+        setMarks({ [c.channel]: 'Aplicando' });
+        const signature = identity + ':' + c.channel + ':' + c.version + ':' + pausing;
         if (!attempts.has(signature)) attempts.set(signature, uuid());
-        await client.post('pause', { channel: c.channel, version: c.version, paused: pausing }, { key: attempts.get(signature) });
+        await client.post('pause', { channel: c.channel, version: c.version, paused: pausing }, { key: attempts.get(signature), timeout: PAUSE_TIMEOUT });
         attempts.delete(signature);
         done += 1;
       }
+      setMarks({});
       onClose();
       const result = await control.refresh();
       if (result.type === 'data') {
-        const all = scope === 'all';
-        const pending = ' Lo pendiente queda en revisión y no se reenvía solo.';
+        const everything = scope === 'all';
+        const left = ' Lo pendiente queda en revisión y no se reenvía solo.';
         control.announce(pausing
-          ? (all ? 'Bot en pausa en todos los canales.' : 'Canal ' + channelName(scope) + ' en pausa.')
-          : (all ? 'Bot reanudado.' + pending : 'Canal ' + channelName(scope) + ' reanudado.' + pending));
+          ? (everything ? 'Bot en pausa en todos los canales.' : 'Canal ' + channelName(scope) + ' en pausa.')
+          : (everything ? 'Bot reanudado.' + left : 'Canal ' + channelName(scope) + ' reanudado.' + left));
       }
     } catch (error) {
       // Un 403 de /pause es del canal (alcance); el permiso de lectura lo decide la recarga de abajo.
@@ -71,22 +156,7 @@ function PauseDialog({ client, control, intent, initialScope, attempts, onClose 
         onClose();
         return;
       }
-      // Una pérdida de conexión puede ocurrir después de la escritura. Comprobar antes de sugerir un reintento.
-      setNote('Comprobando el estado del canal…');
-      const result = await control.refresh();
-      const updated = result.type === 'data' && result.data.channels.find((c) => c.channel === current);
-      if (updated && updated.paused === pausing) {
-        const remaining = eligible(result.data.channels, intent, scope).length;
-        setNote(channelName(current) + (pausing ? ' ya está en pausa.' : ' ya está activo.') +
-          (remaining ? ' Quedan canales pendientes. Revisa el alcance antes de continuar.' : ' Puedes cerrar esta ventana.'));
-      } else if (error.status === 403 || error.status === 409) {
-        const base = error.status === 409
-          ? 'El canal cambió o tiene incidencias pendientes de revisión.'
-          : 'No se pudo cambiar ' + channelName(current) + ': sin permiso sobre ese canal.';
-        setNote(base + (done > 0 ? ' Se aplicó a ' + done + ' de ' + targets.length + ' canales.' : ' No se aplicó ningún cambio.'));
-      } else {
-        setNote('No se pudo confirmar el cambio en ' + channelName(current) + '. Revisa su estado antes de volver a intentar.');
-      }
+      await settle(current, error, done, targets.length);
     } finally {
       setBusy(false);
     }
@@ -110,24 +180,42 @@ function PauseDialog({ client, control, intent, initialScope, attempts, onClose 
           <legend>Alcance</legend>
           {options.map(([value, label]) => (
             <label key={value}>
-              <input type="radio" name="bsc-app-scope" value={value} checked={scope === value} onChange={() => setScope(value)} />
+              <input type="radio" name="bsc-app-scope" value={value} checked={scope === value} onChange={() => setScope(value)} disabled={busy} />
               {' ' + label}
             </label>
           ))}
         </fieldset>
-        <p role="status" aria-live="polite">{note}</p>
+        <ul className="bsc-app__scope" aria-label="Estado por canal" data-scope-list>
+          {all.map((c) => (
+            <li key={c.channel} data-scope-channel={c.channel}>
+              {channelName(c.channel) + ': ' + (marks[c.channel] || (c.paused ? 'En pausa' : 'Activo'))}
+            </li>
+          ))}
+          <li data-scope-channel="web">Chat web: esta pausa no lo cubre. Se atiende desde Conversaciones.</li>
+        </ul>
+        <p role="status" aria-live="polite" data-pause-note>{note}</p>
         <div className="bsc-app__actions">
           <button type="button" className="bsc-app__button" onClick={() => { if (!busy) onClose(); }}>Cancelar</button>
-          <button type="submit" className="bsc-app__button bsc-app__button--solid" disabled={!canSubmit} aria-busy={busy ? 'true' : undefined}>{pausing ? 'Confirmar pausa' : 'Confirmar reanudación'}</button>
+          {unsure ? (
+            <button type="button" className="bsc-app__button bsc-app__button--solid" disabled={busy} aria-busy={busy ? 'true' : undefined} onClick={recheck}>Comprobar de nuevo</button>
+          ) : (
+            <button type="submit" className="bsc-app__button bsc-app__button--solid" disabled={!canSubmit} aria-busy={busy ? 'true' : undefined}>{pausing ? 'Confirmar pausa' : 'Confirmar reanudación'}</button>
+          )}
         </div>
       </form>
     </dialog>
   );
 }
 
+function uncertainNote(channel) {
+  return 'No se pudo confirmar el cambio en ' + channelName(channel) + ' ni leer su estado. No se vuelve a enviar hasta comprobarlo.';
+}
+
 export function Header({ config, index, client, control, active }) {
   const { summary } = control;
   const attempts = useRef(new Map());
+  // Resultado incierto de una pausa: sobrevive al cierre del diálogo hasta leer el estado real.
+  const pending = useRef(null);
   const pauseButton = useRef(null);
   const [dialog, setDialog] = useState(null);
   const mode = summary?.mode || config.mode;
@@ -190,7 +278,7 @@ export function Header({ config, index, client, control, active }) {
         </button>
       ) : null}
       <Sections index={index} active={active} />
-      {dialog ? <PauseDialog client={client} control={control} intent={dialog.intent} initialScope={dialog.scope} attempts={attempts.current} onClose={close} /> : null}
+      {dialog ? <PauseDialog client={client} control={control} intent={dialog.intent} initialScope={dialog.scope} attempts={attempts.current} identity={config.userId} pending={pending} onClose={close} /> : null}
     </header>
   );
 }

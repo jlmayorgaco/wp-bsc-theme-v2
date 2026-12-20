@@ -73,15 +73,26 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
   }
 
   /** Devuelve la respuesta cruda (también 304) o lanza `ApiError`. Nunca lanza por un estado HTTP no exitoso sin traducirlo. */
-  async function send(path, { method = 'GET', query, data, signal, key, etag } = {}) {
+  async function send(path, { method = 'GET', query, data, signal, key, etag, timeout = 0 } = {}) {
     const headers = { 'X-WP-Nonce': nonce };
     // Toda escritura lleva una clave de idempotencia: un reintento con la misma clave no repite el efecto.
     if (method !== 'GET') headers['Idempotency-Key'] = key || uuid();
     if (etag) headers['If-None-Match'] = etag;
+    // Con `timeout` la espera se corta y el resultado queda incierto: el servidor pudo haber aplicado la escritura.
+    let timer = 0;
+    let timedOut = false;
+    if (timeout > 0 && typeof AbortController !== 'undefined') {
+      const controller = new AbortController();
+      if (signal) signal.addEventListener('abort', () => controller.abort());
+      signal = controller.signal;
+      timer = window.setTimeout(() => { timedOut = true; controller.abort(); }, timeout);
+    }
     let response;
     try {
       response = await fetcher({ url: endpoint(path, query), method, headers, data, signal, parse: false, cache: 'no-store', credentials: 'same-origin' });
     } catch (thrown) {
+      window.clearTimeout(timer);
+      if (timedOut) throw new ApiError(0, { code: 'timeout', message: 'La solicitud tardó demasiado.' });
       if (typeof Response !== 'undefined' && thrown instanceof Response) {
         response = thrown;
       } else if (thrown && thrown.name === 'AbortError') {
@@ -90,6 +101,7 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
         throw new ApiError(0, { code: 'offline', message: 'Sin conexión.' });
       }
     }
+    window.clearTimeout(timer);
     if (response.status === 304) return response;
     if (!response.ok) throw new ApiError(response.status, { retryAt: retryAt(response) });
     return response;
