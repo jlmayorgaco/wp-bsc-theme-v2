@@ -21,6 +21,12 @@ Contrato común: [APP.md](../APP.md). Diseño: [DESIGN.md](../../DESIGN.md), [PA
 - `plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx`
 - `plugins/bsc-chat/app/src/sections/assistant/Autonomy.jsx`
 - `plugins/bsc-chat/app/src/sections/assistant/Playground.jsx`
+- `plugins/bsc-chat/app/src/sections/assistant/common.jsx`
+- `plugins/bsc-chat/app/src/sections/assistant/personality.js`
+- `plugins/bsc-chat/app/src/api.js`
+- `plugins/bsc-chat/app/src/index.jsx`
+- `plugins/bsc-chat/src/Admin/App.php`
+- `plugins/bsc-chat/src/Admin/Menu.php`
 - `plugins/bsc-chat/assets/app/app.js`
 - `plugins/bsc-chat/assets/app/app.js.map`
 - `plugins/bsc-chat/assets/app/app.asset.php`

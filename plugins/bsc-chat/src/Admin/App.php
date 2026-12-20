@@ -123,6 +123,31 @@ final class App {
 		return self::url() . '#' . $route;
 	}
 
+	/** Pantallas PHP del Asistente que ya viven en la aplicación (APP03). */
+	private const LEGACY_ASSISTANT = array( 'bsc-chat-assistant', 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground' );
+
+	/**
+	 * Destino de una pantalla PHP anterior del Asistente (`page=bsc-chat-knowledge`, etc.) dentro de la aplicación (APP03).
+	 *
+	 * @param string $page Valor de `page`.
+	 * @return string Dirección de la aplicación con la ruta, o vacío si la página pedida es otra.
+	 */
+	public static function legacy_assistant_target( string $page ): string {
+		return in_array( $page, self::LEGACY_ASSISTANT, true ) ? self::url() . '#' . self::ROUTES[ $page ] : '';
+	}
+
+	/** Redirige las pantallas PHP anteriores del Asistente a la aplicación. Solo si la persona puede configurar y abrir la aplicación. */
+	public static function redirect_legacy_assistant(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
+		$page   = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$target = self::legacy_assistant_target( $page );
+		if ( '' === $target || 'off' === Module::mode() || ! current_user_can( Menu::CONFIGURE ) || ! current_user_can( self::capability() ) ) {
+			return;
+		}
+		wp_safe_redirect( $target );
+		exit;
+	}
+
 	/** Redirige la bandeja PHP anterior a la aplicación. Solo si la persona puede ver la bandeja y abrir la aplicación. */
 	public static function redirect_legacy_inbox(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
@@ -187,6 +212,7 @@ final class App {
 			);
 		}
 		return array(
+			'assistant'    => self::assistant_data(),
 			'version'      => 1,
 			'mode'         => Module::mode(),
 			'restUrl'      => rest_url( 'bsc-chat/v1/' ),
@@ -200,6 +226,42 @@ final class App {
 			'sections'     => $sections,
 			'known'        => array_values( array_unique( $known ) ),
 		);
+	}
+
+	/**
+	 * Datos de arranque del Asistente (APP03): el catálogo de preguntas de seguimiento y las categorías de la tienda que las guías
+	 * de venta pueden priorizar. Solo para quien puede configurar; sin secretos ni datos de clientas.
+	 *
+	 * @return array{asks:array<string,string>,terms:list<array{id:int,name:string}>}
+	 */
+	public static function assistant_data(): array {
+		$data = array(
+			'asks'  => array(),
+			'terms' => array(),
+		);
+		if ( ! current_user_can( Menu::CONFIGURE ) ) {
+			return $data;
+		}
+		if ( class_exists( '\\BSC\\Chat\\Domain\\Assistant\\Playbook' ) ) {
+			$data['asks'] = \BSC\Chat\Domain\Assistant\Playbook::ASKS;
+		}
+		if ( function_exists( 'get_terms' ) ) {
+			$found = get_terms(
+				array(
+					'taxonomy'   => 'product_cat',
+					'hide_empty' => false,
+					'number'     => 500,
+					'fields'     => 'id=>name',
+				)
+			);
+			foreach ( is_array( $found ) ? $found : array() as $id => $name ) {
+				$data['terms'][] = array(
+					'id'   => (int) $id,
+					'name' => (string) $name,
+				);
+			}
+		}
+		return $data;
 	}
 
 	/**

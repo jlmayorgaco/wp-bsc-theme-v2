@@ -6,9 +6,22 @@ import { createLive } from './live.js';
 import { Shell } from './shell/Shell.jsx';
 import { Home } from './sections/home/Home.jsx';
 import { Inbox } from './sections/conversations/Inbox.jsx';
+import { Assistant } from './sections/assistant/Assistant.jsx';
+import { Autonomy } from './sections/assistant/Autonomy.jsx';
+import { Knowledge } from './sections/assistant/Knowledge.jsx';
+import { Playbook } from './sections/assistant/Playbook.jsx';
+import { Playground } from './sections/assistant/Playground.jsx';
 
 // Secciones ya migradas, por ruta. Cada ficha APP agrega la suya; las demás abren su URL PHP.
-const VIEWS = { '/inicio': Home, '/conversaciones': Inbox };
+const VIEWS = {
+  '/inicio': Home,
+  '/conversaciones': Inbox,
+  '/asistente/personalidad': Assistant,
+  '/asistente/conocimiento': Knowledge,
+  '/asistente/guias': Playbook,
+  '/asistente/autonomia': Autonomy,
+  '/asistente/pruebas': Playground,
+};
 
 function boot() {
   const root = window.document.getElementById('bsc-chat-app');

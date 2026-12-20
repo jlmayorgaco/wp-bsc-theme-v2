@@ -116,6 +116,10 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
     async put(path, data, options = {}) {
       return json(await send(path, { ...options, method: 'PUT', data }));
     },
+    /** Borrado (DELETE) con clave de idempotencia y cuerpo (la versión que se borra). */
+    async del(path, data, options = {}) {
+      return json(await send(path, { ...options, method: 'DELETE', data }));
+    },
     /** Lectura condicional para la capa `live`: `{ notModified }` o `{ data, etag }`. */
     async conditional(path, { etag, signal, query } = {}) {
       const response = await send(path, { etag, signal, query });

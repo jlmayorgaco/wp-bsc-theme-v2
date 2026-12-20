@@ -220,6 +220,8 @@ final class Menu {
 		// APP02: la bandeja PHP anterior lleva a la aplicación. Va aquí y no en un gancho nuevo: la lista de ganchos del módulo es exacta (F01).
 		if ( '' !== $app ) {
 			App::redirect_legacy_inbox();
+			// APP03: las cinco pantallas PHP del Asistente llevan a su ruta de la aplicación.
+			App::redirect_legacy_assistant();
 		}
 	}
 
