@@ -583,7 +583,7 @@ try {
 	w5_drain();
 	$item = w5_thread( 'web' );
 	w5_check( null !== $item, 'el hilo web aparece en la bandeja' );
-	w5_check( 'waiting' === $item['state'] && false === $item['verified'] && str_starts_with( $item['display_name'], 'Contacto ' ) && ! str_contains( (string) json_encode( $item ), 'sid' ), 'hilo en espera, anónimo y sin identificador de la sesión' );
+	w5_check( 'waiting' === $item['state'] && false === $item['verified'] && str_starts_with( $item['display_name'], 'Clienta de Web · ' ) && ! str_contains( (string) json_encode( $item ), 'sid' ), 'hilo en espera, anónimo y sin identificador de la sesión' );
 	$thread = (string) $item['id'];
 	w5_check( 1 === w5_count( 'identities', "channel='web' AND customer_id IS NULL AND verified_at IS NULL" ), 'una identidad web, sin cuenta vinculada' );
 	w5_check( 1 === count( w5_ok( w5_call( 'GET', '/threads', array(), array( 'channel' => 'web' ) ) )['items'] ), 'el filtro por canal web funciona' );
