@@ -68,7 +68,7 @@ else
 fi
 
 if [ $# -eq 0 ]; then
-	set -- $(ls plugins/bsc-chat/tests/unit plugins/bsc-chat/tests/integration | grep '\.php$' | sed 's/\.php$//' | sort -u)
+	set -- $(ls plugins/bsc-chat/tests/unit plugins/bsc-chat/tests/integration | grep -E '^[A-Z]+[0-9]{2}\.php$' | sed 's/\.php$//' | sort -u)
 fi
 
 pass=0
