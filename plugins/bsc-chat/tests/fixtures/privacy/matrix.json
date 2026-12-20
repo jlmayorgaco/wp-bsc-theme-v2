@@ -360,8 +360,6 @@
             "method": "GET",
             "path": "/threads/{thread_id}/cart",
             "capability": "bsc_chat_sell",
-            "effective_capability": "bsc_chat_read",
-            "finding": "QA07-H04",
             "access": "private",
             "registered": true,
             "scope": "thread",
@@ -370,15 +368,8 @@
                 "supervisora",
                 "administradora"
             ],
-            "other": [
-                "supervisora",
-                "administradora"
-            ],
-            "free": [
-                "asesora",
-                "supervisora",
-                "administradora"
-            ]
+            "other": [],
+            "free": []
         },
         {
             "operation": "Sales_replace",
@@ -1911,14 +1902,6 @@
             "where": "src/Module.php::member() (solo exige bsc_chat_read y el equipo constante 1); Module::agents() lista a todas las que pueden responder",
             "repro": "La administradora asigna un hilo del equipo A a una usuaria sintética «del equipo B» con los mismos permisos: 200. Esa usuaria figura en GET /agents.",
             "impact": "Hoy hay un solo equipo (constante TEAM = 1), así que no hay fuga. Cuando se active un segundo equipo hará falta un mapa persona→equipo; sin él cualquier persona con permisos del chat entra al equipo 1. El aislamiento actual es por objeto (team_id del hilo), no por persona."
-        },
-        "QA07-H04": {
-            "status": "abierto",
-            "severity": "baja",
-            "title": "GET /threads/{thread_id}/cart se autoriza con lectura y el contrato dice venta",
-            "where": "src/Http/Routes.php::prepare() («MVP01»: $needs = Sales_quote ? bsc_chat_read : capacidad de la ruta) frente a docs/chat-bsc/openapi.yaml (x-wp-capability: bsc_chat_sell en Sales_quote)",
-            "repro": "Con una supervisora (read + assign, sin ser la responsable): GET /threads/{id de un hilo ajeno}/cart devuelve 200. El contrato exige bsc_chat_sell y la responsable del hilo; una usuaria con solo read + assign lo lee igualmente.",
-            "impact": "Quien puede leer un hilo ajeno (read + assign) también lee su bolsa de compra (productos y cantidades). La política del código lo hace a propósito (solo lectura de la bolsa) pero el contrato OpenAPI no lo dice. Corregir el contrato o el código; hoy el contrato miente."
         }
     }
 }

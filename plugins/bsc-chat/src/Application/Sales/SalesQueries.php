@@ -65,7 +65,8 @@ final readonly class SalesQueries {
 	public function cart( string $thread_id ): array {
 		$cart = $this->store->current( $thread_id );
 		if ( null === $cart ) {
-			throw new OperationRejected( 'not_found' );
+			// SEC01: un hilo sin bolsa activa es una bolsa vacía (200), no un 404 que se confunda con falta de acceso.
+			return self::empty_cart( $thread_id );
 		}
 		return self::cart_data( $cart );
 	}
@@ -148,6 +149,25 @@ final readonly class SalesQueries {
 			$data['variant_key'] = $offer->variant_key;
 		}
 		return $data;
+	}
+
+	/**
+	 * Project the bag of a thread that has no active quote: version 0, no lines, no amount.
+	 *
+	 * @param string $thread_id Authorized thread.
+	 * @return array<string,mixed>
+	 */
+	public static function empty_cart( string $thread_id ): array {
+		return array(
+			'id'             => '00000000-0000-0000-0000-000000000000',
+			'thread_id'      => $thread_id,
+			'version'        => 0,
+			'status'         => 'draft',
+			'lines'          => array(),
+			'subtotal_cents' => 0,
+			'currency'       => 'COP',
+			'delivery_cost'  => 'checkout',
+		);
 	}
 
 	/**

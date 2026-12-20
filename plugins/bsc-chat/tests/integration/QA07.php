@@ -164,6 +164,9 @@ function wp_remote_request(): never {
 final class WooCommerce {}
 final class WP_Error {
 	public function __construct( public string $code = '', public string $message = '', public array $data = array() ) {}
+	public function get_error_code(): string {
+		return $this->code;
+	}
 }
 final class WP_REST_Response {
 	public function __construct( public mixed $data, public int $status, public array $headers = array() ) {}
@@ -232,6 +235,12 @@ final class Qa07Db {
 	public function get_results( string $sql, string $format = ARRAY_A ): array {
 		$r                = $this->connection->query( $sql );
 		$this->last_error = $this->connection->error;
+		// SEC01: cambia permisos o titular justo después de leer la bolsa, para probar que la respuesta se descarta.
+		if ( isset( $GLOBALS['qa07_after_cart_read'] ) && str_contains( $sql, 'bsc_chat_carts' ) ) {
+			$hook = $GLOBALS['qa07_after_cart_read'];
+			unset( $GLOBALS['qa07_after_cart_read'] );
+			$hook();
+		}
 		return $r instanceof mysqli_result ? $r->fetch_all( MYSQLI_ASSOC ) : array();
 	}
 	/** @return list<string> */
@@ -696,6 +705,9 @@ try {
 				try {
 					if ( qa07_allows_thread( $row, $situation, $role ) ) {
 						qa07_check( true === $result, $label . ': debe poder y llegó ' . qa07_label( $result ) );
+					} elseif ( str_contains( $row['path'], '/cart' ) ) {
+						// SEC01: la bolsa no distingue «sin permiso» de «no existe».
+						qa07_error( $result, 'not_found', 404, $label );
 					} else {
 						qa07_error( $result, 'forbidden', 403, $label );
 					}
@@ -1337,17 +1349,20 @@ try {
 			// Quien «es del equipo B» tiene los mismos permisos de chat: el módulo no la distingue por equipo (solo existe el equipo 1).
 			$moved = qa07_call( $assign, QA07_USER['administradora'], 'valid', array( 'version' => qa07_version( $real ), 'assignee_id' => QA07_USER['asesora_equipo_b'] ), array(), array( 'thread_id' => $real ), true );
 			$listed = str_contains( json_encode( qa07_ok( qa07_call( $agents, QA07_USER['supervisora'], 'valid', null, array(), array(), true ), 200, 'agentes' ) ), '"user_id":' . QA07_USER['asesora_equipo_b'] ) || str_contains( json_encode( qa07_ok( qa07_call( $agents, QA07_USER['supervisora'], 'valid', null, array(), array(), true ), 200, 'agentes' ) ), '"id":' . QA07_USER['asesora_equipo_b'] );
-			// La bolsa de compra de un hilo ajeno: el contrato (Sales_quote) pide el permiso de venta y ser la responsable.
+			// La bolsa de compra de un hilo ajeno: el contrato (Sales_quote) pide el permiso de venta y ser la responsable (SEC01: 404 uniforme).
 			$quote   = array( 'operation' => 'Sales_quote', 'method' => 'GET', 'path' => '/threads/{thread_id}/cart' );
 			$reader  = qa07_user_with( array( 'bsc_chat_read', 'bsc_chat_assign' ) );
 			$other_t = qa07_thread( 'bolsa-ajena', 'Quiero comprar un protector', QA07_USER['asesora_b'] );
 			$cart    = qa07_call( $quote, $reader, 'valid', null, array(), array( 'thread_id' => $other_t ) );
 			qa07_finding( 'QA07-H04', true === $cart, 'quien solo puede leer y asignar no lee la bolsa de compra de un hilo ajeno' );
-			qa07_error( qa07_call( $quote, QA07_USER['asesora'], 'valid', null, array(), array( 'thread_id' => $other_t ) ), 'forbidden', 403, 'otra asesora sin asignar no lee la bolsa' );
+			qa07_error( $cart, 'not_found', 404, 'quien solo lee y asigna no lee la bolsa ajena' );
+			qa07_error( qa07_call( $quote, QA07_USER['asesora'], 'valid', null, array(), array( 'thread_id' => $other_t ) ), 'not_found', 404, 'otra asesora sin asignar no lee la bolsa' );
 			qa07_finding( 'QA07-H03', $moved instanceof WP_REST_Response && 200 === $moved->status && $listed, 'una asesora del equipo B no puede recibir ni figurar como candidata de hilos del equipo A' );
 		},
 	);
 
+	// SEC01 suma sus escenarios a los de esta matriz: se ejecutan en ambos órdenes y con la misma base desechable.
+	$scenarios += $GLOBALS['sec01_scenarios'] ?? array();
 	foreach ( array( 'directo' => $scenarios, 'inverso' => array_reverse( $scenarios, true ) ) as $order => $run ) {
 		foreach ( $run as $label => $scenario ) {
 			qa07_reset();

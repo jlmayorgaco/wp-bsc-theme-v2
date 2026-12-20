@@ -175,9 +175,9 @@ try {
 	mvp01_check( str_contains( $js, 'data.viewer' ) && str_contains( $js, 'removeItem(STORE)' ), 'la conversación guardada de otra persona se descarta' );
 	mvp01_check( ! str_contains( $js, 'localStorage' ), 'sin localStorage' );
 
-	// 4. Rutas: el catálogo exige vender pero no ser titular de un hilo; la bolsa se lee con el permiso de lectura.
+	// 4. Rutas: el catálogo exige vender pero no ser titular de un hilo; la bolsa (SEC01) exige vender y ser la responsable, también al leer.
 	$routes = (string) file_get_contents( dirname( __DIR__, 2 ) . '/src/Http/Routes.php' );
-	mvp01_check( str_contains( $routes, "'Sales_quote' === \$operation ? 'bsc_chat_read'" ), 'la bolsa se lee con bsc_chat_read' );
+	mvp01_check( ! str_contains( $routes, "'Sales_quote' === \$operation ? 'bsc_chat_read'" ) && 1 === preg_match( "/'Sales_quote'\s*=> array\( 'GET', '\/threads\/\{thread_id\}\/cart', 'bsc_chat_sell'/", $routes ), 'la bolsa se lee con bsc_chat_sell' );
 	mvp01_check( str_contains( $routes, "'Sales_search' === \$operation ? \$actor" ), 'el catálogo no exige titularidad' );
 	mvp01_check( 1 === preg_match( "/'Sales_replace'\s*=> array\( 'PUT', '\/threads\/\{thread_id\}\/cart', 'bsc_chat_sell'/", $routes ) && 1 === preg_match( "/'Sales_link'\s*=> array\( 'POST', '[^']+', 'bsc_chat_sell'/", $routes ), 'editar y enviar siguen exigiendo vender' );
 	mvp01_check( 1 === preg_match( "/'Sales_orders'\s*=> array\( 'GET', '[^']+', 'bsc_chat_orders'/", $routes ), 'los pedidos siguen exigiendo su permiso' );

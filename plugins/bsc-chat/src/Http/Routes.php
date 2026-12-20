@@ -94,6 +94,9 @@ use WP_REST_Response;
  * `rest_api_init`, nunca en cada petición de página ni en el arranque del tema.
  */
 final class Routes {
+	/** Operaciones de la bolsa: sin acceso responden siempre 404 (SEC01). */
+	private const CART_OPERATIONS = array( 'Sales_quote', 'Sales_replace', 'Sales_cancel', 'Sales_link', 'Sales_share' );
+
 	private const OPERATIONS = array(
 		'Inbox_list'         => array( 'GET', '/threads', 'bsc_chat_read', '', 200 ),
 		'Inbox_changes'      => array( 'GET', '/changes', 'bsc_chat_read', '', 200 ),
@@ -506,22 +509,29 @@ final class Routes {
 			if ( $actor !== $this->guard->actor( (string) $request->get_header( 'X-WP-Nonce' ) ) ) {
 				throw new Errors( 'unauthenticated' );
 			}
-			$scope = ( $this->bindings[ $operation ]['scope'] )( $actor, $params, $body );
-			if ( ! is_array( $scope ) || ! isset( $scope['account'], $scope['team'], $scope['channel'] )
-				|| ! is_int( $scope['account'] ) || ! is_int( $scope['team'] ) || ! is_string( $scope['channel'] )
-				|| ! array_key_exists( 'assignee', $scope ) || ( null !== $scope['assignee'] && ! is_int( $scope['assignee'] ) ) ) {
-				throw new Errors( 'forbidden' );
-			}
-			if ( 'Inbox_take' === $operation ) {
-				$this->guard->authorize_take( $actor, $scope['account'], $scope['team'], $scope['channel'], (string) ( $scope['state'] ?? '' ), $scope['assignee'] );
-			} else {
-				// MVP01: el catálogo no pertenece a un hilo (basta el permiso de vender) y la bolsa se ve en solo lectura con el permiso de lectura.
-				$needs    = 'Sales_quote' === $operation ? 'bsc_chat_read' : $capability;
-				$assignee = 'Sales_search' === $operation ? $actor : $scope['assignee'];
-				$this->guard->authorize( $actor, $needs, $scope['account'], $scope['team'], $scope['channel'], $assignee );
-			}
-			if ( 'Inbox_assign' === $operation ) {
-				$this->guard->authorize_assign( $actor, $body['assignee_id'], $scope['account'], $scope['team'], $scope['channel'] );
+			try {
+				$scope = ( $this->bindings[ $operation ]['scope'] )( $actor, $params, $body );
+				if ( ! is_array( $scope ) || ! isset( $scope['account'], $scope['team'], $scope['channel'] )
+					|| ! is_int( $scope['account'] ) || ! is_int( $scope['team'] ) || ! is_string( $scope['channel'] )
+					|| ! array_key_exists( 'assignee', $scope ) || ( null !== $scope['assignee'] && ! is_int( $scope['assignee'] ) ) ) {
+					throw new Errors( 'forbidden' );
+				}
+				if ( 'Inbox_take' === $operation ) {
+					$this->guard->authorize_take( $actor, $scope['account'], $scope['team'], $scope['channel'], (string) ( $scope['state'] ?? '' ), $scope['assignee'] );
+				} else {
+					// El catálogo no pertenece a un hilo: basta el permiso de vender. SEC01: la bolsa, al leer y al escribir, exige vender y ser la responsable vigente.
+					$assignee = 'Sales_search' === $operation ? $actor : $scope['assignee'];
+					$this->guard->authorize( $actor, $capability, $scope['account'], $scope['team'], $scope['channel'], $assignee );
+				}
+				if ( 'Inbox_assign' === $operation ) {
+					$this->guard->authorize_assign( $actor, $body['assignee_id'], $scope['account'], $scope['team'], $scope['channel'] );
+				}
+			} catch ( Errors $error ) {
+				// SEC01: con la bolsa, un hilo ajeno, uno inexistente y la falta de permiso dan la misma respuesta.
+				if ( in_array( $operation, self::CART_OPERATIONS, true ) && in_array( Errors::response( $error )->get_error_code(), array( 'bsc_chat_forbidden', 'bsc_chat_not_found' ), true ) ) {
+					throw new Errors( 'not_found' );
+				}
+				throw $error;
 			}
 		};
 		$authorize();
@@ -558,6 +568,10 @@ final class Routes {
 		// Las rutas públicas no tienen persona autenticada y no usan recibos.
 		if ( 'GET' === $method || 'Assistant_simulate' === $operation || $public ) {
 			$result = $command();
+			// SEC01: la bolsa se vuelve a autorizar al terminar la lectura. Si el permiso o la titularidad cambiaron durante la carga, la respuesta se descarta.
+			if ( ! $public && in_array( $operation, self::CART_OPERATIONS, true ) ) {
+				( $prepared['authorize'] )();
+			}
 		} else {
 			$result = $this->guard->command(
 				$prepared['actor'],

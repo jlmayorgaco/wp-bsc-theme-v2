@@ -2046,7 +2046,8 @@ components:
           format: uuid
         version:
           type: integer
-          minimum: 1
+          minimum: 0
+          description: 0 cuando el hilo aún no tiene bolsa.
         status:
           type: string
           enum:
