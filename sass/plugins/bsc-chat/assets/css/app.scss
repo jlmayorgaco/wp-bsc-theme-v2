@@ -4188,6 +4188,32 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
+	// Demanda perdida y objeciones (NEG09).
+	.bsc-dem__block {
+		margin-top: 16px;
+
+		h2 {
+			margin: 0 0 8px;
+			font-size: 18px;
+		}
+	}
+
+	.bsc-dem__periods tr[aria-current="true"] {
+		background: var(--bsc-wait, #fdf4c6);
+		outline: 2px solid $ink;
+		outline-offset: -2px;
+	}
+
+	.bsc-dem__small {
+		display: inline-block;
+		margin-left: 8px;
+		padding: 0 6px;
+		border: 1px dashed $ink;
+		color: $ink;
+		font-size: 12px;
+		font-weight: 600;
+	}
+
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-auto__funnel ol {
 			grid-template-columns: repeat(2, minmax(0, 1fr));

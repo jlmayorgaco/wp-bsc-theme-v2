@@ -3469,6 +3469,27 @@
   color: var(--bsc-muted, #666463);
   font-style: italic;
 }
+#bsc-chat-app .bsc-dem__block {
+  margin-top: 16px;
+}
+#bsc-chat-app .bsc-dem__block h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+#bsc-chat-app .bsc-dem__periods tr[aria-current=true] {
+  background: var(--bsc-wait, #fdf4c6);
+  outline: 2px solid var(--bsc-ink, #303030);
+  outline-offset: -2px;
+}
+#bsc-chat-app .bsc-dem__small {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px dashed var(--bsc-ink, #303030);
+  color: var(--bsc-ink, #303030);
+  font-size: 12px;
+  font-weight: 600;
+}
 @container bscapp (max-width: 760px) {
   #bsc-chat-app .bsc-auto__funnel ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));

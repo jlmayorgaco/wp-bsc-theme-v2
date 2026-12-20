@@ -489,6 +489,7 @@ export function Reports({ config, client }) {
     <div className="bsc-app__view bsc-aut bsc-rep" data-view="reports">
       <div className="bsc-aut__heading">
         <Heading>Reportes</Heading>
+        <a className="bsc-app__button" href="#/reportes/demanda" data-to-demand="">Demanda perdida y objeciones</a>
         {config.canConfigure ? <button type="button" className="bsc-app__button" data-export="" disabled={exporting || Boolean(invalid) || !report} aria-disabled={exporting || invalid || !report ? 'true' : undefined} onClick={exportCsv}>Exportar CSV</button> : null}
       </div>
 

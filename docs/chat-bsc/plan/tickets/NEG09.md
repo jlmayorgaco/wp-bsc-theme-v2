@@ -31,6 +31,9 @@ Tras APP05 ya no hay vistas PHP. Esta pantalla es una sección de la aplicación
 - `plugins/bsc-chat/assets/css/app.css`
 - `plugins/bsc-chat/assets/css/app.css.map`
 - `plugins/bsc-chat/tests/integration/NEG09.php`
+- `plugins/bsc-chat/routes/demand.php`
+- `plugins/bsc-chat/app/src/sections/reports/Reports.jsx`
+- `tests/e2e/smoke/bsc-chat-neg09.spec.js`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
