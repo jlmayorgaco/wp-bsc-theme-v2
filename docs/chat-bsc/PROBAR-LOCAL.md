@@ -82,3 +82,24 @@ Hace todo lo anterior y guarda capturas en `docs/chat-bsc/evidencia/MVP01-captur
 `demo apagar` renombra el archivo `wp-content/mu-plugins/bsc-chat-local.php` y el chat desaparece del sitio. Para volver: `demo encender`.
 
 El bloqueo de correos, GA4 y Meta vive aparte, en `wp-content/mu-plugins/bsc-local-safety.php`, y **no se apaga con la demo**. No lo borres: la base local es copia de producción y tiene correos reales de clientas.
+
+## Para desarrolladores: `npm run check`
+
+Un solo comando compila y valida todo el tema. Desde la carpeta del tema:
+
+`npm run check`
+
+Ejecuta estos pasos en orden y se detiene en el primero que falle, con un mensaje que dice cuál fue:
+
+1. `compile:css`: compila `sass/` a los CSS y mapas versionados.
+2. `build:app`: compila la app React del chat (`app.js`).
+3. `build:chat-copy`: regenera `plugins/bsc-chat/generated/copy.php` a partir de los textos.
+4. `lint`: todos los `lint:*` (codificación, URLs locales, estilos en línea, JS, SCSS, Stylelint, CSS, app y textos sincronizados, PHP).
+
+Tarda cerca de 80 s, casi todo en la revisión de sintaxis PHP. Como los pasos 1 a 3 reescriben archivos versionados, después de ejecutarlo revisa `git status` y guarda juntos el fuente y su salida.
+
+Reglas que conviene recordar:
+
+- **Nunca edites un `.css` a mano.** Cada CSS del tema nace de un `.scss` en `sass/` con la misma ruta (`sass/admin/bsc-products.scss` → `admin/bsc-products.css`). Si lo editas a mano, el siguiente `compile:css` borra el cambio y `lint:css-build` falla.
+- **Un CSS nuevo necesita su `.scss`.** Crea la entrada en `sass/` con la misma ruta. Las únicas excepciones están en `ignoredCssOutputs` de `tools/check-css-build-sync.js` (`style-rtl.css` y los dos archivos minificados de terceros en `vendor/`).
+- `compile:css` compila todas las entradas. Si solo trabajas en una, `npx sass sass/<ruta>.scss <ruta>.css --source-map --style=expanded` compila únicamente esa.

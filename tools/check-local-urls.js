@@ -14,6 +14,8 @@ const ignoredDirs = new Set([
   'Videos',
   'tests',
 ]);
+// Raíz del tema que no viaja en el paquete (ver tools/bundle-theme.js): documentación, herramientas de desarrollo y datos locales.
+const ignoredRootDirs = new Set(['docs', 'tools', '.Codex', '.claude']);
 const ignoredFiles = new Set([
   'ROADMAP_BSC.md',
   'composer.lock',
@@ -53,7 +55,9 @@ function toPosix(filePath) {
 function collectFiles(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!ignoredDirs.has(entry.name)) {
+      const isRootIgnored = dir === root && ignoredRootDirs.has(entry.name);
+
+      if (!ignoredDirs.has(entry.name) && !isRootIgnored) {
         collectFiles(path.join(dir, entry.name), files);
       }
       continue;
