@@ -60,6 +60,18 @@ Soy el asistente automático de BSC. Claro, te paso con una asesora del equipo. 
 		'text' => '¡Perfecto! Te paso con una asesora para verificar tu elección y continuar con la compra.
 ',
 	),
+	'messages/es_CO/campaign-mail.md' => array(
+		'sha256' => '5b97f929e508a338b168e2284a1503b0a1fcc369c2967c41bbede41e06716af4',
+		'text' => '# Correo de una campaña (respaldo de WhatsApp)
+
+Cada sección `@@` es un texto aparte que elige `CampaignMail`. Marcador: `url` (enlace HTTPS para darse de baja, ya validado; solo lo usa `footer`). `subject` es el asunto cuando la campaña no trae uno propio. `footer` va al final del texto de la campaña y dice por qué llega el correo y cómo dejar de recibirlo. El texto de la campaña es el que ya aprobó el equipo: aquí no se cambia ni se añaden ofertas, plazos ni promesas. Estas líneas no se envían.
+
+@@ subject
+Una novedad de BSC para ti
+@@ footer
+Recibes este correo porque autorizaste recibir novedades de BSC. Si ya no quieres recibirlas, puedes darte de baja aquí: {{url}}
+',
+	),
 	'messages/es_CO/care.md' => array(
 		'sha256' => '78c39600a1ba91974dad1c9ef84988865bc769446f7a26c4093df8dabbbfff2a',
 		'text' => '# Guía de uso y reseña voluntaria
@@ -284,6 +296,17 @@ Para esa ocasión prefiero que una asesora te ayude a elegir.
 		'text' => 'Voy a pedirle al equipo de BSC que te ayude por aquí.
 ',
 	),
+	'messages/es_CO/interest-available.md' => array(
+		'sha256' => '4c4d1ef07223481d8fe0beab73a3e7a6a3294aa4178f1955c2f72e71c608865a',
+		'text' => '# Aviso a quien preguntó por un producto
+
+La sección `@@ notice` la usa `NotifyInterested` cuando el producto por el que la persona preguntó ya está a la venta. Marcadores: `product` (nombre del producto) y `url` (enlace de la tienda al producto, armado por el servidor). Solo se envía si la persona pidió el aviso y su permiso sigue vigente. Llega una sola vez por producto. No promete cantidades, plazos de envío ni descuentos, y no presiona. Estas líneas no se envían.
+
+@@ notice
+Hola, hace unos días preguntaste por {{product}} y ya está disponible. Aquí lo puedes ver: {{url}}
+Si ya no te interesa, dímelo y no te vuelvo a escribir de este producto.
+',
+	),
 	'messages/es_CO/lower-spend.md' => array(
 		'sha256' => '2fb0b39e5a0a0b2fca3731f5fe7070cc6ca5e5d72755b6425b4b3dd36069ab7f',
 		'text' => 'Para gastar menos hoy elegiría {{best}} por {{price}}. {{other}} cuesta {{other_price}}. Falta calcular el envío. ¿Te sirve {{best}}?
@@ -464,6 +487,16 @@ Cada sección `@@` es un texto aparte que elige `PlanReactivation`. No lleva mar
 Hola, hace un tiempo que no sabemos de ti. Si quieres retomar tu rutina o tienes alguna duda sobre tus productos, escríbeme y te ayudo. Si prefieres no recibir este tipo de mensajes, dímelo y lo respeto.
 ',
 	),
+	'messages/es_CO/recovery-coupon.md' => array(
+		'sha256' => '2109bf090f5c6d0315887e2fb3e3d881bbd74945433a227de0ca76b3bcbcc823',
+		'text' => '# Cupón de recuperación en el segundo recordatorio del carrito
+
+Una sola sección, `coupon`: el texto que `OfferRecoveryCoupon` agrega al final del segundo recordatorio de carrito (el de `reminder.md`), solo cuando la regla de recuperación está encendida y la persona cumple las condiciones. Marcadores, todos obligatorios: `code` (código del cupón, uno por persona), `benefit` (qué da el cupón, con el formato de la tienda: por ejemplo «15 % de descuento en compras de hasta $200.000» o «$20.000 de descuento») y `expires` (fecha de vencimiento, día/mes/año). El cupón es de un solo uso, personal y fijo: el texto no ofrece cambiarlo ni negociarlo, no promete existencias ni plazos y no pide nada a cambio. Estas líneas no se envían.
+
+@@ coupon
+Además, te dejamos un cupón personal de un solo uso: {{code}}, con {{benefit}}. Vence el {{expires}}. No se combina con otros cupones y no se puede cambiar.
+',
+	),
 	'messages/es_CO/reminder.md' => array(
 		'sha256' => '356a294925c39220d693c34c3082e0a2985548d018e1d26a3a19abae85b3afbe',
 		'text' => '# Recordatorio de cotización o carrito
@@ -552,6 +585,16 @@ Es una guía de cuidado diario y cada piel responde distinto. El envío se calcu
 	'messages/es_CO/scope.md' => array(
 		'sha256' => '73c80ad133be117f5ac72e3c507787302864c230548b64f23b752a856398a393',
 		'text' => 'Puedo ayudarte con productos y compras de BSC. ¿Qué estás buscando?
+',
+	),
+	'messages/es_CO/sequence-second.md' => array(
+		'sha256' => '374d941346fc1c399a9e44f7c5fc6016527e48e7faaf6f2e794159be748e5693',
+		'text' => '# Segundo mensaje de una secuencia de dos pasos
+
+La sección `@@ notice` es el segundo y último intento de `AdvanceSequence`, que sale solo si la persona no respondió, no compró, no pidió la baja y no tiene un reclamo abierto. No lleva marcadores. No repite el primer mensaje ni presiona: da una salida clara. No ofrece descuentos ni cupones y no promete existencias. Estas líneas no se envían.
+
+@@ notice
+Hola, te escribí hace unos días y no quiero insistir. Si te sirve, respóndeme y con gusto te ayudo. Si prefieres que no te escriba más, dímelo y lo respeto.
 ',
 	),
 	'messages/es_CO/shipping.md' => array(

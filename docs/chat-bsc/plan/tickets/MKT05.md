@@ -20,6 +20,13 @@ Un aviso por persona y producto. Caduca a los días configurados.
 - `plugins/bsc-chat/src/Application/Outreach/InterestList.php`
 - `plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php`
 - `plugins/bsc-chat/tests/integration/MKT05.php`
+- `tools/build-bsc-chat-copy.cjs`
+- `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
+- `plugins/bsc-chat/generated/copy.php`
+- `plugins/bsc-chat/messages/es_CO/interest-available.md`
+- `plugins/bsc-chat/messages/es_CO/sequence-second.md`
+- `plugins/bsc-chat/messages/es_CO/campaign-mail.md`
+- `plugins/bsc-chat/messages/es_CO/recovery-coupon.md`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
