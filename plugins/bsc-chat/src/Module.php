@@ -67,6 +67,7 @@ use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
 use BSC\Chat\Application\Inbox\AddNote;
 use BSC\Chat\Application\Inbox\AutoAssign;
+use BSC\Chat\Application\Inbox\ConversationTurn;
 use BSC\Chat\Application\Inbox\DeliverMessage;
 use BSC\Chat\Application\Inbox\IngestBatch;
 use BSC\Chat\Application\Inbox\InboxQueries;
@@ -132,6 +133,7 @@ use BSC\Chat\Infrastructure\Db\NotifyStore;
 use BSC\Chat\Infrastructure\Db\OperationsRecovery;
 use BSC\Chat\Infrastructure\Db\OperationsStore;
 use BSC\Chat\Infrastructure\Db\Outbox;
+use BSC\Chat\Infrastructure\Db\TurnStore;
 use BSC\Chat\Infrastructure\Db\PlaybookStore;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
@@ -380,6 +382,20 @@ final class Module {
 	 * @var string|null
 	 */
 	private static ?string $turn_text = null;
+
+	/**
+	 * Mensajes que cubre el turno en curso y el trabajo que responde: la respuesta los marca en su misma transacción (MSG02).
+	 *
+	 * @var array{thread:string,ids:list<string>,token:string}|null
+	 */
+	private static ?array $turn_cover = null;
+
+	/**
+	 * Turnos con espera que se despiertan al terminar la petición (MSG02).
+	 *
+	 * @var list<array{job:string,due:int}>
+	 */
+	private static array $turn_later = array();
 
 	/**
 	 * Hay trabajos nuevos por planificar al terminar la petición.
@@ -1022,6 +1038,13 @@ final class Module {
 				// Encolado único: un trabajo pendiente que ya tiene su acción no se vuelve a encolar.
 				as_enqueue_async_action( 'bsc_chat_job', array( (string) $job_id ), self::GROUP, true );
 			}
+			// Un turno con espera se despierta cuando vence, sin esperar al barrido (MSG02).
+			foreach ( self::$turn_later as $later ) {
+				if ( function_exists( 'as_schedule_single_action' ) ) {
+					as_schedule_single_action( $later['due'] + 1, 'bsc_chat_job', array( $later['job'] ), self::GROUP, true );
+				}
+			}
+			self::$turn_later = array();
 		} catch ( Throwable $error ) {
 			self::contain( 'schedule_unavailable' );
 		}
@@ -1097,18 +1120,48 @@ final class Module {
 			if ( null === $row['thread_id'] || null === $row['generation'] || null === $row['version'] ) {
 				return 'done';
 			}
-			$text = self::turn_text( $row['ref_id'], $row['thread_id'] );
-			if ( null !== $text ) {
-				self::$turn_event  = $row['ref_id'];
-				self::$turn_thread = $row['thread_id'];
-				self::$turn_text   = $text;
-				try {
-					self::process_turn()->handle( $row['thread_id'], self::TEAM, $row['generation'], $row['version'], $text );
-				} finally {
-					self::$turn_event  = null;
-					self::$turn_thread = null;
-					self::$turn_text   = null;
+			// MSG02: el turno responde una vez a la ráfaga consolidada, no solo al último mensaje.
+			$turns = self::turns();
+			$burst = $turns->burst( $row['thread_id'] );
+			if ( null === $burst ) {
+				// Otro trabajador ya contestó estos mensajes, o no queda ninguno: nada que responder ni repetir.
+				return 'done';
+			}
+			$turns->release( $row['thread_id'], $burst['skipped'] );
+			$thread = self::chat()->get( $row['thread_id'], self::TEAM );
+			// Una toma humana, un traspaso o una baja durante la espera invalidan la salida. Lo que llegó mientras tanto ya está en la
+			// ráfaga: la versión vigente es la que se vuelve a validar al publicar.
+			if ( array() === $burst['ids'] || null === $thread || $thread->generation !== $row['generation'] || ! $thread->accepts_bot_reply( $thread->generation, $thread->version ) ) {
+				$turns->release( $row['thread_id'], $burst['ids'] );
+				return 'done';
+			}
+			self::$turn_event  = $burst['last'];
+			self::$turn_thread = $row['thread_id'];
+			self::$turn_text   = $burst['text'];
+			self::$turn_cover  = array(
+				'thread' => $row['thread_id'],
+				'ids'    => $burst['ids'],
+				'token'  => $job_id,
+			);
+			try {
+				$out = self::process_turn()->handle( $row['thread_id'], self::TEAM, $thread->generation, $thread->version, $burst['text'], 'text', $burst['risky'] );
+				if ( 'discarded' !== $out ) {
+					// Un camino con su propia transacción (venta, baja) también deja cubiertos los mensajes, sin pisar los ya marcados.
+					$turns->release( $row['thread_id'], $burst['ids'], $job_id );
+				} elseif ( self::chat()->get( $row['thread_id'], self::TEAM )?->version === $thread->version ) {
+					// Descartado sin que llegara nada nuevo (apagado, toma humana): no deben reaparecer en un turno posterior.
+					$turns->release( $row['thread_id'], $burst['ids'] );
 				}
+			} catch ( RuntimeException $error ) {
+				// Otro trabajador cubrió la ráfaga antes: la respuesta que escribió es la única.
+				if ( 'turn_already_covered' !== $error->getMessage() ) {
+					throw $error;
+				}
+			} finally {
+				self::$turn_event  = null;
+				self::$turn_thread = null;
+				self::$turn_text   = null;
+				self::$turn_cover  = null;
 			}
 			self::$dirty = true;
 			return 'done';
@@ -1141,24 +1194,6 @@ final class Module {
 			'generation' => isset( $row['generation'] ) ? (int) $row['generation'] : null,
 			'version'    => isset( $row['version'] ) ? (int) $row['version'] : null,
 		);
-	}
-
-	/**
-	 * Descifra el texto del hecho que abrió el turno.
-	 *
-	 * @param string $event_id Evento de referencia del trabajo.
-	 * @param string $thread_id Hilo del trabajo.
-	 */
-	private static function turn_text( string $event_id, string $thread_id ): ?string {
-		$db  = self::db();
-		$row = $db->get_row(
-			$db->prepare( "SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE id=%s AND thread_id=%s AND state='processed'", $event_id, $thread_id ),
-			ARRAY_A
-		);
-		if ( ! is_array( $row ) || ! isset( $row['payload_cipher'] ) ) {
-			return null;
-		}
-		return self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] )->text;
 	}
 
 	/**
@@ -1373,6 +1408,23 @@ final class Module {
 		return $events instanceof EventStore ? $events : throw new RuntimeException( 'events_unavailable' );
 	}
 
+	/** Ráfagas por hilo: espera, mensajes cubiertos y bloqueo (MSG02). */
+	private static function turns(): TurnStore {
+		$turns = self::once( 'turns', static fn(): TurnStore => new TurnStore( self::db(), self::work(), self::crypto(), self::clock(), static fn( string $plain, string $at ): string => self::event_item( $plain, $at )->text ?? '' ) );
+		return $turns instanceof TurnStore ? $turns : throw new RuntimeException( 'turns_unavailable' );
+	}
+
+	/**
+	 * Segundos de espera o de tope de la ráfaga (`BSC_CHAT_TURN_WAIT`, `BSC_CHAT_TURN_CAP`). Un valor ausente o inválido usa el de fábrica (en simulación, sin espera, para que la demostración conteste al instante).
+	 *
+	 * @param string $name Nombre de la opción.
+	 * @param int    $default Valor de fábrica.
+	 */
+	private static function turn_seconds( string $name, int $default ): int {
+		$value = Configuration::value( $name );
+		return is_string( $value ) && 1 === preg_match( '/^\d{1,3}$/D', $value ) ? (int) $value : $default;
+	}
+
 	/** Cola duradera. */
 	private static function outbox(): Outbox {
 		$outbox = self::once( 'outbox', static fn(): Outbox => new Outbox( self::db(), self::clock() ) );
@@ -1461,6 +1513,7 @@ final class Module {
 	 */
 	private static function build_process_event( Closure $claim ): ProcessEvent {
 		$events   = self::events();
+		$turns    = self::turns();
 		$transfer = self::transfer();
 		return new ProcessEvent(
 			self::chat(),
@@ -1472,8 +1525,13 @@ final class Module {
 				return self::TEAM;
 			},
 			$claim,
-			static function ( Conversation $thread, ChannelEvent $item ) use ( $events ): bool {
-				$fresh = $events->fresh( $thread, $item );
+			static function ( Conversation $thread, ChannelEvent $item ) use ( $events, $turns ): bool {
+				// Un mensaje fuera de orden dentro de la ráfaga también cuenta para el turno (MSG02).
+				$fresh = $events->fresh( $thread, $item ) || $turns->late( $thread, $item );
+				// Con el hilo en espera, con una asesora o resuelto, lo anterior sin responder no es de un turno futuro.
+				if ( ConversationState::Bot !== $thread->state ) {
+					$turns->close( $thread->id, ConversationState::Resolved === $thread->state && $fresh ? $item : null );
+				}
 				if ( $fresh ) {
 					self::wake_on_message( $thread );
 				}
@@ -1484,10 +1542,19 @@ final class Module {
 			},
 			// Los acuses quedan en el registro de eventos para la conciliación. Aún no actualizan el mensaje.
 			static function ( ChannelEvent $item ): void {},
-			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer ): void {
+			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer, $turns ): void {
 				$transfer->request_from_turn( $thread, 'needs_review' );
+				// El hilo pasa a una persona: nada de lo anterior se contesta después como turno del bot.
+				$turns->close( $thread->id );
 			},
-			$events->turn( ... ),
+			static function ( Conversation $thread, array $items ) use ( $turns ): void {
+				$plan = $turns->schedule( $thread, $items, self::turn_seconds( 'BSC_CHAT_TURN_WAIT', 'simulation' === self::$mode ? 0 : ConversationTurn::WAIT ), self::turn_seconds( 'BSC_CHAT_TURN_CAP', 'simulation' === self::$mode ? 0 : ConversationTurn::CAP ) );
+				self::$turn_later[] = array(
+					'job' => $plan['job'],
+					'due' => $plan['due']->getTimestamp(),
+				);
+				self::$dirty = true;
+			},
 			static fn( string $channel, string $account ): bool => self::channel_account( $channel ) === $account
 		);
 	}
@@ -1595,7 +1662,14 @@ final class Module {
 					$sales['checkout'],
 					$sales['live'],
 					$sales['proposal'],
-					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::postsale_turn( $thread, $text ) : null
+					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::postsale_turn( $thread, $text ) : null,
+					// La respuesta marca los mensajes que cubre en su misma transacción (MSG02).
+					static function ( Conversation $thread ): void {
+						$cover = self::$turn_cover;
+						if ( null !== $cover && $cover['thread'] === $thread->id ) {
+							self::turns()->cover( $cover['thread'], $cover['ids'], $cover['token'] );
+						}
+					}
 				);
 			}
 		);

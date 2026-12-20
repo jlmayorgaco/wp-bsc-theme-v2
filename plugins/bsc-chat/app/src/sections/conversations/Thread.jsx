@@ -1,7 +1,8 @@
 // Hilo: cabecera, mensajes con autor, hora y estado de entrega, y la lectura que no se mueve cuando llega algo nuevo.
 // Paridad con assets/js/thread.js. Mensaje nuevo con la persona leyendo más arriba: la posición se mantiene y se
-// ofrece «Saltar al último». Pegada al final, la vista sigue el último mensaje.
-import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+// ofrece «Saltar al último», que ancla al primero sin leer. Pegada al final, la vista sigue el último mensaje.
+// MSG02: los mensajes salen individuales, en orden estable de hilo y una vez cada uno; la respuesta indica a cuáles cubrió.
+import { Fragment, createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Avatar } from './List.jsx';
 import { Icon } from '../../shell/InboxControls.jsx';
 import { channelName } from './store.js';
@@ -14,7 +15,50 @@ function dayLabel(date) {
   return key === new Date().toLocaleDateString('es-CO') ? 'Hoy' : key;
 }
 
-function Message({ message }) {
+/** Orden estable por posición en el hilo, una vez cada mensaje. */
+export function ordered(items) {
+  const seen = new Set();
+  return items
+    .map((message, index) => ({ message, index }))
+    .filter(({ message }) => {
+      if (!Number.isInteger(message.sequence)) return true;
+      if (seen.has(message.sequence)) return false;
+      seen.add(message.sequence);
+      return true;
+    })
+    .sort((a, b) => (Number.isInteger(a.message.sequence) && Number.isInteger(b.message.sequence) ? a.message.sequence - b.message.sequence : a.index - b.index))
+    .map(({ message }) => message);
+}
+
+/** Una respuesta del asistente o de una asesora, o la sugerencia que dejó el asistente. Una nota o un evento interno no lo son. */
+function isReply(message) {
+  if (message.author === 'bot') return message.kind !== 'note' && message.kind !== 'event';
+  if (message.author === 'agent') return message.kind !== 'note' && message.delivery !== 'internal';
+  return message.author === 'system' && message.kind === 'event' && /^Sugerencia:/.test(message.body || '');
+}
+
+/**
+ * Qué mensajes de la clienta cubrió cada respuesta: los que llegaron desde la respuesta anterior. Un mensaje posterior a la última
+ * respuesta no está cubierto. Devuelve, por secuencia de respuesta, la lista de secuencias cubiertas, y por mensaje, quién lo cubrió.
+ */
+export function coverage(items) {
+  const covers = new Map();
+  const answered = new Map();
+  let open = [];
+  items.forEach((message) => {
+    if (message.author === 'customer') open.push(message.sequence);
+    else if (isReply(message)) {
+      if (open.length) {
+        covers.set(message.sequence, open);
+        open.forEach((sequence) => answered.set(sequence, message.sequence));
+      }
+      open = [];
+    }
+  });
+  return { covers, answered };
+}
+
+function Message({ message, covered, answeredBy, burst }) {
   const date = new Date(message.at);
   const valid = !Number.isNaN(date.getTime());
   const outgoing = message.author !== 'customer';
@@ -23,11 +67,13 @@ function Message({ message }) {
   const time = valid ? date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false }) : 'Hora no disponible';
   const label = outgoing ? deliveryLabel(message.delivery) : '';
   const status = label ? ' · ' + label : '';
+  const cover = covered && covered.length ? ' · Respondió a ' + covered.length + (covered.length === 1 ? ' mensaje' : ' mensajes') : '';
+  const included = !outgoing && answeredBy && burst > 1 ? ' · Incluido en la respuesta' : '';
   const queued = outgoing && ['pending', 'queued', 'in_flight'].includes(message.delivery);
   const failed = outgoing && message.delivery === 'failed';
   const uncertain = message.delivery === 'uncertain';
   return (
-    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence}>
+    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
       <div className="bsc-conv__bubble">
         {event ? <strong>Evento interno · </strong> : null}
         {message.kind === 'photo' ? <p className="bsc-conv__channel">Imagen no disponible.</p> : null}
@@ -35,7 +81,7 @@ function Message({ message }) {
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
         <span>{message.kind === 'link' ? 'Enlace de compra' : message.body || ''}</span>
       </div>
-      <span className={'bsc-conv__time' + (uncertain || failed ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
+      <span className={'bsc-conv__time' + (uncertain || failed ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status + cover + included}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
     </div>
   );
 }
@@ -50,7 +96,9 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
   const last = useRef({ id: '', first: 0, last: 0, height: 0 });
   const seen = useRef({ id: '', sequence: 0 });
   const [unseen, setUnseen] = useState(false);
-  const items = history.items;
+  const items = useMemo(() => ordered(history.items), [history.items]);
+  const cover = useMemo(() => coverage(items), [items]);
+  const firstNew = useRef(0);
 
   // El alto cambia al crecer el borrador o aparecer un aviso de WordPress.
   // Mantener el último mensaje a la vista solo si ya se estaba leyendo al final.
@@ -86,15 +134,28 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
     const first = items.length ? items[0].sequence : 0;
     const tail = items.length ? items[items.length - 1].sequence : 0;
     if (previous.id !== history.id) {
-      node.scrollTop = node.scrollHeight;
-      atEnd.current = true;
+      const unread = Number.isInteger(thread.unread) ? thread.unread : 0;
+      const anchor = unread > 1 && unread < items.length ? node.querySelector('[data-sequence="' + items[items.length - unread].sequence + '"]') : null;
+      if (anchor) {
+        // Abrir con varios mensajes sin leer: la lectura empieza en el primero, no al final.
+        node.scrollTop += anchor.getBoundingClientRect().top - node.getBoundingClientRect().top;
+        measure();
+      } else {
+        node.scrollTop = node.scrollHeight;
+        atEnd.current = true;
+      }
+      firstNew.current = 0;
       setUnseen(false);
     } else if (first && previous.first && first < previous.first) {
       // Se cargaron mensajes anteriores: se conserva lo que se estaba leyendo.
       node.scrollTop += node.scrollHeight - previous.height;
     } else if (tail > previous.last) {
       if (atEnd.current) node.scrollTop = node.scrollHeight;
-      else setUnseen(true);
+      else {
+        // El primer mensaje nuevo queda como ancla mientras haya otros llegando.
+        if (!firstNew.current) firstNew.current = (items.find((message) => message.sequence > previous.last) || {}).sequence || 0;
+        setUnseen(true);
+      }
     }
     last.current = { id: history.id, first, last: tail, height: node.scrollHeight };
     markRead();
@@ -108,8 +169,11 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
 
   const jump = () => {
     const node = scroller.current;
-    if (node) node.scrollTop = node.scrollHeight;
-    atEnd.current = true;
+    const anchor = node && firstNew.current ? node.querySelector('[data-sequence="' + firstNew.current + '"]') : null;
+    if (node && anchor) node.scrollTop += anchor.getBoundingClientRect().top - node.getBoundingClientRect().top;
+    else if (node) node.scrollTop = node.scrollHeight;
+    firstNew.current = 0;
+    if (node) measure();
     setUnseen(false);
     markRead();
   };
@@ -122,7 +186,10 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
       const label = dayLabel(date);
       if (label !== day) { rows.push(<div className="bsc-conv__day" key={'d' + message.sequence + label}>{label}</div>); day = label; }
     }
-    rows.push(<Message message={message} key={message.sequence ?? message.id} />);
+    const covered = cover.covers.get(message.sequence);
+    const answeredBy = cover.answered.get(message.sequence);
+    const burst = answeredBy ? (cover.covers.get(answeredBy) || []).length : 0;
+    rows.push(<Message message={message} covered={covered} answeredBy={answeredBy} burst={burst} key={message.sequence ?? message.id} />);
   });
 
   return (
@@ -137,7 +204,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
         {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag} aria-label="Bolsa"><Icon name="bag" /><span>Bolsa</span>{quantity > 0 ? <b>{quantity}</b> : null}</button> : null}
       </div>
       <div className="bsc-conv__history-wrap">
-        <div className="bsc-conv__history" ref={scroller} onScroll={() => { measure(); if (atEnd.current) { setUnseen(false); markRead(); } }} data-history>
+        <div className="bsc-conv__history" ref={scroller} onScroll={() => { measure(); if (atEnd.current) { firstNew.current = 0; setUnseen(false); markRead(); } }} data-history>
           {history.status === 'loading' ? <p className="bsc-conv__empty" role="status">Cargando historial…</p> : null}
           {history.status === 'error' ? (
             <div data-state="error">

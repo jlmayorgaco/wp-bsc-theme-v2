@@ -111,6 +111,12 @@ final class ProcessTurn {
 	 * @var (Closure(Conversation,string):?string)|null
 	 */
 	private ?Closure $after_sales;
+	/**
+	 * Marca los mensajes que cubre la respuesta, dentro de la misma transacción que la escribe (MSG02). Lanza si otro trabajador ya los cubrió.
+	 *
+	 * @var (Closure(Conversation):void)|null
+	 */
+	private ?Closure $cover;
 
 	/**
 	 * Recibe políticas y escrituras locales compartidas.
@@ -138,6 +144,7 @@ final class ProcessTurn {
 	 * @param callable(string):bool|null                $live Verdadero si el hilo tiene una cotización viva.
 	 * @param callable(Conversation,string):mixed|null  $proposal Propuesta del turno para `AssistCheckout`, o nulo si solo hay texto.
 	 * @param callable(Conversation,string):?string|null $after_sales Respuesta a la pregunta de entrega (POS02), antes del bot. Devuelve el resultado del turno, o nulo si el texto no es de la posventa.
+	 * @param callable(Conversation):void|null          $cover Marca los mensajes cubiertos por la respuesta, en su misma transacción (MSG02).
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -162,8 +169,10 @@ final class ProcessTurn {
 		private readonly ?AssistCheckout $sales = null,
 		?callable $live = null,
 		?callable $proposal = null,
-		?callable $after_sales = null
+		?callable $after_sales = null,
+		?callable $cover = null
 	) {
+		$this->cover      = null === $cover ? null : Closure::fromCallable( $cover );
 		$this->after_sales = null === $after_sales ? null : Closure::fromCallable( $after_sales );
 		$this->live       = null === $live ? null : Closure::fromCallable( $live );
 		$this->proposal   = null === $proposal ? null : Closure::fromCallable( $proposal );
@@ -186,10 +195,11 @@ final class ProcessTurn {
 	 * @param int    $generation Generación al encolar.
 	 * @param int    $version Versión al encolar.
 	 * @param string $text Entrada agrupada del evento verificado.
+	 * @param bool   $risk Riesgo de salud hallado en alguna línea cubierta, aunque no esté en el texto consolidado (MSG02).
 	 * @param string $origin `text` si la clienta lo escribió, `voice` si es la transcripción automática de una nota de voz.
 	 * @return string Resultado descartado, retirado, derivado, sugerido, pendiente o identidad.
 	 */
-	public function handle( string $id, int $team, int $generation, int $version, #[\SensitiveParameter] string $text, string $origin = 'text' ): string {
+	public function handle( string $id, int $team, int $generation, int $version, #[\SensitiveParameter] string $text, string $origin = 'text', bool $risk = false ): string {
 		$thread = $this->store->get( $id, $team );
 		if ( null === $thread ) {
 			return 'discarded';
@@ -230,7 +240,7 @@ final class ProcessTurn {
 		}
 		// Salud y riesgo (VENTA02): medicación, embarazo, menores, reacción adversa o enfermedad pasan a una asesora antes de cualquier
 		// cotización, cambio o respuesta. Un solo léxico en `AssistantPolicy`, igual para las reglas locales, el simulador y la IA.
-		$risky  = ! $injected && null !== AssistantPolicy::health_risk( $text );
+		$risky  = ! $injected && ( $risk || null !== AssistantPolicy::health_risk( $text ) );
 		$denies = AssistantPolicy::denies_action( $text );
 		// La respuesta a la pregunta de entrega (POS02) va antes del bot: «1», «2» o «3» no es una pregunta para el asistente (CON04).
 		if ( null !== $this->after_sales && ! $injected && ! $risky ) {
@@ -303,6 +313,7 @@ final class ProcessTurn {
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
 				}
+				$this->mark( $current );
 				if ( null !== $reply && ( '' === trim( $reply ) || strlen( $reply ) > 7900 || 1 !== preg_match( '/^.{1,1988}$/usD', $reply ) || preg_match( '/[<>\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $reply ) ) ) {
 					$reply = null;
 				}
@@ -345,6 +356,17 @@ final class ProcessTurn {
 				return 'pending';
 			}
 		);
+	}
+
+	/**
+	 * Marca los mensajes cubiertos antes de escribir la respuesta: si otro trabajador ya los cubrió, la transacción se revierte.
+	 *
+	 * @param Conversation $current Hilo leído dentro de la transacción.
+	 */
+	private function mark( Conversation $current ): void {
+		if ( null !== $this->cover ) {
+			( $this->cover )( $current );
+		}
 	}
 
 	/**
@@ -411,6 +433,7 @@ final class ProcessTurn {
 				if ( null === $current || ConversationState::Waiting === $current->state || ConversationState::Human === $current->state ) {
 					return 'discarded';
 				}
+				$this->mark( $current );
 				$next = $current->request_human( 'action_or_classification_unavailable', $this->clock->now() );
 				$this->store->save( $next, $current->version );
 				( $this->notify )( $next );
@@ -468,6 +491,7 @@ final class ProcessTurn {
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) ) {
 					return 'discarded';
 				}
+				$this->mark( $current );
 				if ( '' !== $reply && 1 === preg_match( '/^.{1,1988}$/usD', $reply ) ) {
 					$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
 				}
