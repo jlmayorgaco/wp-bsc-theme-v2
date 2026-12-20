@@ -37,6 +37,8 @@ paths:
       x-wp-capability: bsc_chat_read
       x-descriptor: plugins/bsc-chat/routes/notify.php
       summary: Silencia, reactiva o elige el medio de aviso
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -59,12 +61,15 @@ paths:
         '400': { description: Cuerpo inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin acceso al equipo. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
   /notify/subscriptions:
     post:
       operationId: Notify_subscribe
       x-wp-capability: bsc_chat_read
       x-descriptor: plugins/bsc-chat/routes/notify.php
       summary: Guarda el dispositivo de la persona (idempotente por endpoint)
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -94,6 +99,8 @@ paths:
       x-wp-capability: bsc_chat_read
       x-descriptor: plugins/bsc-chat/routes/notify.php
       summary: Retira el dispositivo de la persona
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -117,6 +124,7 @@ paths:
         '400': { description: Cuerpo inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin acceso al equipo. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
 components:
   schemas:
     NotifyState:

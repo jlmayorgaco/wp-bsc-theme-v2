@@ -47,6 +47,8 @@ paths:
       x-wp-capability: bsc_chat_assign
       x-descriptor: plugins/bsc-chat/routes/team.php
       x-application: BSC\Chat\Application\Inbox\AutoAssign
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -66,6 +68,7 @@ paths:
           description: Sesión vencida.
         '403':
           description: Sin permiso de asignación.
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
   /team/settings:
     post:
       operationId: Team_settings
@@ -75,6 +78,8 @@ paths:
       x-wp-capability: bsc_chat_assign
       x-descriptor: plugins/bsc-chat/routes/team.php
       x-application: BSC\Chat\Application\Inbox\AutoAssign
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -94,6 +99,7 @@ paths:
           description: Sesión vencida.
         '403':
           description: Sin permiso de asignación.
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
 components:
   securitySchemes:
     WordPressCookie:
@@ -173,8 +179,8 @@ components:
       additionalProperties: false
       required: [user_id, timezone, available, windows]
       properties:
-        user_id: { type: integer, minimum: 1 }
-        timezone: { type: string, maxLength: 48 }
+        user_id: { type: integer, maximum: 4294967295, minimum: 1 }
+        timezone: { type: string, minLength: 1, maxLength: 48 }
         available: { type: boolean }
         windows:
           type: array

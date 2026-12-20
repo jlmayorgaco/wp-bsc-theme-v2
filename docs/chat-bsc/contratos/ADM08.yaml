@@ -40,6 +40,7 @@ paths:
       summary: Enciende, apaga o ajusta una automatización
       parameters:
         - { name: automation_key, in: path, required: true, schema: { $ref: '#/components/schemas/AutomationKey' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -49,10 +50,10 @@ paths:
               additionalProperties: false
               required: [version]
               properties:
-                version: { type: integer, minimum: 1, description: Versión del conjunto que vio quien edita. }
+                version: { type: integer, minimum: 1, maximum: 4294967295, description: Versión del conjunto que vio quien edita. }
                 enabled: { type: boolean }
                 delay_minutes: { type: integer, minimum: 15, maximum: 129600 }
-                template_name: { type: string, pattern: '^[a-z0-9_]{1,128}$', description: Nombre de una plantilla registrada. }
+                template_name: { type: string, minLength: 1, maxLength: 128, pattern: '^[a-z0-9_]{1,128}$', description: Nombre de una plantilla registrada. }
               description: Al menos uno de enabled, delay_minutes o template_name.
       responses:
         '200':

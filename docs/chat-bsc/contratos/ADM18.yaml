@@ -3,6 +3,10 @@ info:
   title: BSC Conversaciones · ADM18 Guías de venta por tipo de pregunta
   version: 0.5.0
   description: >-
+    Topes de las listas (`priorities`, `situations`, `avoid`, `ask`): `maxItems` es lo que valida la ruta al recibir (un elemento más que el
+    límite de negocio, a propósito, para que el servidor conteste `too_long` con el campo en lugar de un 400 genérico). El límite que
+    aplica el dominio y que bloquea publicar va en `x-publish-max-items` (5, 7 y 10; `ask`, 3).
+
     Ampliación versionada del contrato base (openapi.yaml, que no se modifica). El equipo escribe, por tipo de pregunta,
     una guía estructurada que orienta la redacción de IA14: tono, emojis, largo, qué destacar, categorías a priorizar, cuándo derivar, restricciones, frases a evitar, preguntas y un contexto breve. Hay un
     borrador por equipo e intención con una versión que protege contra dos personas editando a la vez, una vista previa
@@ -110,6 +114,7 @@ paths:
       x-application: BSC\Chat\Application\Assistant\ApplyPlaybook
       parameters:
         - $ref: '#/components/parameters/Intent'
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -126,6 +131,7 @@ paths:
         '400': { description: Intención no permitida, forma inválida o valor fuera de vocabulario. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
   /playbook/{intent}/publish:
     post:
       operationId: Playbook_publish
@@ -149,7 +155,7 @@ paths:
               additionalProperties: false
               required: [version]
               properties:
-                version: { type: integer, minimum: 1, description: Versión del borrador que la persona vio y revisó. }
+                version: { type: integer, minimum: 0, maximum: 4294967295, description: Versión del borrador que la persona vio y revisó. El servidor responde 409 si no es la vigente. }
       responses:
         '200':
           description: Estado tras publicar.
@@ -176,6 +182,7 @@ paths:
       x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
       parameters:
         - $ref: '#/components/parameters/Intent'
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -185,7 +192,7 @@ paths:
               additionalProperties: false
               required: [number]
               properties:
-                number: { type: integer, minimum: 1 }
+                number: { type: integer, minimum: 0, maximum: 4294967295, description: El servidor responde 409 si no es la versión vigente. }
       responses:
         '200':
           description: Estado tras despublicar.
@@ -231,7 +238,8 @@ components:
           items: { type: string, enum: [texture, size_yield, routine_step, shipping, authenticity, ingredients, usage] }
         priorities:
           type: array
-          maxItems: 5
+          maxItems: 6
+          x-publish-max-items: 5
           uniqueItems: true
           description: IDs de término de `product_cat` (categorías o marcas). Nunca texto; un ID inexistente se rechaza con `term_invalid`.
           items: { type: integer, minimum: 1 }
@@ -249,13 +257,15 @@ components:
           items: { type: string, enum: [no_discounts, no_promises, spanish_only, no_pushing, no_caps, no_diagnose, no_personal_data, no_price_change, no_invent_promos, one_question, no_exclamations] }
         situations:
           type: array
-          maxItems: 7
+          maxItems: 8
+          x-publish-max-items: 7
           uniqueItems: true
           description: Situaciones frecuentes. Cada casilla se vuelve una frase fija de plantilla.
           items: { type: string, enum: [size_doubt, first_purchase, gift, sensitive_skin, compares_prices, asks_original, full_routine] }
         avoid:
           type: array
-          maxItems: 10
+          maxItems: 11
+          x-publish-max-items: 10
           description: >-
             Frases a evitar: filtro de salida, no instrucción. No se envían al modelo. IA25 llama a
             `ApplyPlaybook::contains_avoided(respuesta, intención)`, que normaliza igual la respuesta y las frases
@@ -285,7 +295,7 @@ components:
         - type: object
           required: [version]
           properties:
-            version: { type: integer, minimum: 0 }
+            version: { type: integer, maximum: 4294967295, minimum: 0 }
     Draft:
       allOf:
         - $ref: '#/components/schemas/GuideBody'

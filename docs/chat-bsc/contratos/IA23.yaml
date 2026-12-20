@@ -94,15 +94,15 @@ x-configuration:
       válido, redirecciones revalidadas a mano (máximo 3). El token de Meta solo viaja al host del primer salto.
 x-ports:
   Transcriber:
-    method: transcribe(AudioClip): TranscriptionResult
+    method: "transcribe(AudioClip): TranscriptionResult"
     throws: never
   AudioSource:
-    method: fetch(channel, ref): AudioClip|TranscriptionFailure
+    method: "fetch(channel, ref): AudioClip|TranscriptionFailure"
     throws: never
     ref: 'WhatsApp: id de medio de Graph (solo dígitos). Instagram: URL directa del adjunto en el evento (payload.url).'
 x-use-case:
   TranscribeVoice:
-    handle: handle(thread, request, channel, ref, duration_hint?): VoiceOutcome
+    handle: "handle(thread, request, channel, ref, duration_hint?): VoiceOutcome"
     order: [interruptor, duración declarada, presupuesto IA05 (reserva), descarga, transcripción, conciliación, validación del texto]
     reservation: >-
       Siempre max_seconds × micro_per_second, con el id `voice:{request}`. La duración declarada por el canal solo

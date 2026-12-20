@@ -290,7 +290,14 @@ paths:
         '409':
           $ref: '#/components/responses/Err409'
         '422':
-          $ref: '#/components/responses/Err422'
+          description: >-
+            Regla de canal incumplida. `window_closed` (código `bsc_chat_window_closed`, SEC03): en WhatsApp o Instagram
+            la ventana de respuesta está cerrada o no se pudo verificar, y el texto libre no sale. Hace falta una plantilla
+            aprobada o esperar a que la clienta escriba; una nota privada sigue permitida. El hilo web no tiene ventana.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/Err429'
         '503':
@@ -772,8 +779,6 @@ paths:
           $ref: '#/components/responses/Err400'
         '401':
           $ref: '#/components/responses/Err401'
-        '403':
-          $ref: '#/components/responses/Err403'
         '404':
           $ref: '#/components/responses/Err404'
         '409':
@@ -814,8 +819,6 @@ paths:
           $ref: '#/components/responses/Err400'
         '401':
           $ref: '#/components/responses/Err401'
-        '403':
-          $ref: '#/components/responses/Err403'
         '404':
           $ref: '#/components/responses/Err404'
         '409':
@@ -863,8 +866,6 @@ paths:
           $ref: '#/components/responses/Err400'
         '401':
           $ref: '#/components/responses/Err401'
-        '403':
-          $ref: '#/components/responses/Err403'
         '404':
           $ref: '#/components/responses/Err404'
         '409':
@@ -912,8 +913,6 @@ paths:
           $ref: '#/components/responses/Err400'
         '401':
           $ref: '#/components/responses/Err401'
-        '403':
-          $ref: '#/components/responses/Err403'
         '404':
           $ref: '#/components/responses/Err404'
         '409':
@@ -961,8 +960,6 @@ paths:
           $ref: '#/components/responses/Err400'
         '401':
           $ref: '#/components/responses/Err401'
-        '403':
-          $ref: '#/components/responses/Err403'
         '404':
           $ref: '#/components/responses/Err404'
         '409':
@@ -2915,7 +2912,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Err404:
-      description: Recurso fuera del ámbito o inexistente
+      description: Recurso fuera del ámbito o inexistente. En la bolsa de compra (cart, cancel, link y share) también responde a quien no tiene permiso ni titularidad (SEC01), sin distinguir los casos.
       content:
         application/json:
           schema:

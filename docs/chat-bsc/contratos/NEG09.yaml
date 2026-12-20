@@ -1,0 +1,124 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · NEG09 Demanda perdida y objeciones
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Dos lecturas de solo agregados bajo
+    `/demand`, derivadas de `DemandController`. Ambas devuelven `{ periods: [...] }` con uno a trece períodos
+    consecutivos de `days` días (el último puede ser más corto) entre `from` (inclusivo) y `until` (exclusivo), en días
+    de America/Bogota. Piden la capacidad `bsc_chat_monitor` y, además, acceso de lectura a cada canal que cubre la
+    respuesta: sin acceso a alguno responden 403 y nunca una cifra parcial. Ninguna respuesta lleva textos de clientes,
+    hilos, pedidos ni personas. Un período sin hechos no es cero: devuelve `no_data` y totales nulos. Los grupos con pocos
+    casos llegan suprimidos y solo se cuentan. Son lecturas: no llevan `Idempotency-Key`.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /demand/lost:
+    get:
+      operationId: Demand_lost
+      x-wp-capability: bsc_chat_monitor
+      x-descriptor: plugins/bsc-chat/routes/demand.php
+      x-application: BSC\Chat\Http\DemandController
+      summary: Demanda perdida por período, agrupada por producto
+      description: >-
+        Lo que se pide y no hay, ordenado por lo más buscado sin existencias. Sin `channel` cubre WhatsApp e Instagram y
+        exige acceso a ambos.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date, minLength: 10, maxLength: 10 } }
+        - { name: until, in: query, required: true, schema: { type: string, format: date, minLength: 10, maxLength: 10, description: Exclusivo; posterior a from. } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 92, default: 7 } }
+        - { name: channel, in: query, required: false, schema: { type: string, enum: [whatsapp, instagram] } }
+      responses:
+        '200':
+          description: Períodos consecutivos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [periods]
+                properties:
+                  periods: { type: array, minItems: 1, maxItems: 13, items: { $ref: '#/components/schemas/LostDemandPeriod' } }
+        '400': { description: "Rango o `days` inválidos, `until` no posterior a `from`, más de trece períodos, canal desconocido o parámetro no admitido." }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad o sin acceso de lectura a algún canal cubierto. }
+        '503': { description: La lectura de reportes no está disponible. }
+  /demand/objections:
+    get:
+      operationId: Demand_objections
+      x-wp-capability: bsc_chat_monitor
+      x-descriptor: plugins/bsc-chat/routes/demand.php
+      x-application: BSC\Chat\Http\DemandController
+      summary: Objeciones por período y tema
+      description: Cubre siempre WhatsApp e Instagram y exige acceso a ambos. No admite `channel`.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date, minLength: 10, maxLength: 10 } }
+        - { name: until, in: query, required: true, schema: { type: string, format: date, minLength: 10, maxLength: 10, description: Exclusivo; posterior a from. } }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 92, default: 7 } }
+      responses:
+        '200':
+          description: Períodos consecutivos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [periods]
+                properties:
+                  periods: { type: array, minItems: 1, maxItems: 13, items: { $ref: '#/components/schemas/ObjectionPeriod' } }
+        '400': { description: "Rango o `days` inválidos, `until` no posterior a `from`, más de trece períodos o parámetro no admitido." }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad o sin acceso de lectura a algún canal. }
+        '503': { description: La lectura de reportes no está disponible. }
+components:
+  schemas:
+    LostDemandPeriod:
+      type: object
+      required: [period, channels, freshness, status, total, lower_bound, hidden, small, items]
+      properties:
+        period: { type: object, description: "Período del reporte `products` de BI10 (from, until, timezone, days, partial, complete_until)." }
+        channels: { type: array, items: { type: string, enum: [whatsapp, instagram] } }
+        freshness: { type: object, description: "Frescura del reporte de BI10 (as_of, newest_fact_at, lag_seconds, stale)." }
+        status: { type: string, enum: [ok, none_missed, suppressed, no_data] }
+        total: { type: [integer, 'null'], minimum: 0, description: null salvo en ok y none_missed. }
+        lower_bound: { type: boolean, description: Verdadero si hay productos ocultos y el total es un mínimo. }
+        hidden: { type: integer, minimum: 0, description: Productos suprimidos por pocos casos. }
+        small: { type: boolean, description: Muestra pequeña (menos de 30 casos); lectura orientativa. }
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku, missed, asked, share_milli]
+            properties:
+              sku: { type: string }
+              missed: { type: integer, minimum: 1 }
+              asked: { type: integer, minimum: 0 }
+              share_milli: { type: integer, minimum: 0, maximum: 1000, description: Milésimas del total perdido. }
+    ObjectionPeriod:
+      type: object
+      required: [period, status, episodes, immature, rejected, small, topics]
+      properties:
+        period:
+          type: object
+          required: [from, until, timezone]
+          properties:
+            from: { type: string, format: date }
+            until: { type: string, format: date }
+            timezone: { type: string, const: America/Bogota }
+        status: { type: string, enum: [ok, no_data, no_labels, suppressed] }
+        episodes: { type: integer, minimum: 0 }
+        immature: { type: [integer, 'null'], minimum: 0 }
+        rejected: { type: [integer, 'null'], minimum: 0 }
+        small: { type: boolean }
+        topics:
+          type: array
+          items:
+            type: object
+            required: [topic, episodes, converted, converted_milli, hidden_versions]
+            properties:
+              topic: { type: string }
+              episodes: { type: [integer, 'null'], minimum: 0, description: null si alguna versión está suprimida. }
+              converted: { type: [integer, 'null'], minimum: 0 }
+              converted_milli: { type: [integer, 'null'], minimum: 0, maximum: 1000 }
+              hidden_versions: { type: integer, minimum: 0 }

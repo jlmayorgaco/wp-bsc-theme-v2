@@ -47,6 +47,8 @@ paths:
       responses:
         '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
         '400': { description: Proveedor o valor no admitidos (controles, espacios, comillas, barra invertida, longitud). }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
         '409': { description: La clave la define el servidor, o la misma Idempotency-Key llegó con otro cuerpo. }
         '503': { description: El archivo no se puede escribir o su ruta está dentro de la raíz web. }
     delete:
@@ -59,6 +61,8 @@ paths:
       responses:
         '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
         '400': { description: Proveedor no admitido o sin `confirm` verdadero. }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
         '409': { description: La clave la define el servidor. }
         '503': { description: El archivo no se puede escribir. }
   /providers/encryption/generate:
@@ -72,6 +76,8 @@ paths:
       responses:
         '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
         '400': { description: Sin `confirm` verdadero. }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
         '409': { description: Ya existe una clave de cifrado (servidor o archivo). }
         '503': { description: El archivo no se puede escribir. }
 components:

@@ -115,7 +115,7 @@ paths:
         '400': { description: Cursor o identificador inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin la capacidad de simular o equipo ajeno. }
-        '404': { description: La ejecución no existe, ya se borró, caducó o es de otra persona o sitio. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
     delete:
       operationId: Simulation_delete
       tags: [Simulation]
@@ -175,11 +175,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Applied'
-        '400': { description: Rol no permitido para el tipo, hilo o guion fuera de la tienda ficticia, o forma inválida. }
+        '400': { description: "Rol no permitido para el tipo, hilo o guion fuera de la tienda ficticia, o forma inválida." }
         '401': { description: Sesión vencida. }
         '403': { description: Sin la capacidad de simular o equipo ajeno. }
-        '404': { description: La ejecución no existe, ya se borró, caducó o es de otra persona o sitio. }
-        '409': { description: Versión atrasada, `event_id` con otro cuerpo, o misma clave HTTP con otro cuerpo. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+        '409': { description: "Versión atrasada, `event_id` con otro cuerpo, o misma clave HTTP con otro cuerpo." }
         '503': { description: Fallo del efecto o del aislamiento. }
   /simulation/runs/{run_id}/advance:
     parameters:
@@ -212,8 +212,8 @@ paths:
         '400': { description: Forma inválida o adelanto fuera de rango. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin la capacidad de simular o equipo ajeno. }
-        '404': { description: La ejecución no existe, ya se borró, caducó o es de otra persona o sitio. }
-        '409': { description: Versión atrasada o `event_id` con otro cuerpo. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+        '409': { description: "Versión atrasada o `event_id` con otro cuerpo." }
 components:
   securitySchemes:
     WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
@@ -257,7 +257,7 @@ components:
         role: { $ref: '#/components/schemas/Role' }
         kind: { $ref: '#/components/schemas/Kind' }
         thread: { type: string, minLength: 1, maxLength: 16, description: Identificador de hilo de la tienda ficticia (por ejemplo `t001`). }
-        script: { type: string, minLength: 1, maxLength: 40, description: Clave de guion de la tienda ficticia. Obligatoria en `customer_message`, `agent_reply` y `agent_note`; prohibida en los demás. }
+        script: { type: string, minLength: 1, maxLength: 40, description: "Clave de guion de la tienda ficticia. Obligatoria en `customer_message`, `agent_reply` y `agent_note`; prohibida en los demás." }
     AdvanceBody:
       type: object
       additionalProperties: false
@@ -361,7 +361,7 @@ components:
         run: { $ref: '#/components/schemas/Run' }
         scenario: { $ref: '#/components/schemas/Scenario' }
         content_hash: { type: string, description: Huella del contenido comercial ficticio; igual con la misma semilla. }
-        world: { type: object, description: Totales cargados en los adaptadores falsos (pedidos, cobros, devoluciones, neto en COP). }
+        world: { type: object, description: "Totales cargados en los adaptadores falsos (pedidos, cobros, devoluciones, neto en COP)." }
         events: { type: array, items: { $ref: '#/components/schemas/Event' } }
         cursor: { type: integer }
     Read:

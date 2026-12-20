@@ -106,6 +106,7 @@ paths:
         '400': { description: Forma inválida (`invalid_case`). }
         '401': { description: Sesión vencida. }
         '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
         '503': { description: El corpus no está disponible. La pantalla conserva la selección y reintenta con la misma clave. }
 components:
   securitySchemes:

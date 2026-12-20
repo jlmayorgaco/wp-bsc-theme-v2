@@ -80,6 +80,7 @@ paths:
         '401': { description: Sesión vencida. }
         '403': { description: La persona no tiene la capacidad de esa acción. }
         '404': { description: Clave fuera de la lista cerrada o referencia inexistente. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
         '503': { description: Función apagada o fuente no disponible. }
   /extensions/{action}/confirm:
     post:

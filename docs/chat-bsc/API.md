@@ -2,7 +2,7 @@
 
 > Referencia de diseño. El registro efectivo se contrasta con [Routes.php](../../plugins/bsc-chat/src/Http/Routes.php), [descriptores](../../plugins/bsc-chat/routes/) y [Module.php](../../plugins/bsc-chat/src/Module.php). Consultar [CONTR01](plan/tickets/CONTR01.md) y [la guía de canales](plan/CANALES.md) antes de configurar un callback. La lista inicial no certifica una conexión activa.
 
-**Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 39 operaciones, 33 rutas y 42 esquemas. El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
+**Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 39 operaciones, 33 rutas y 44 esquemas: las 35 del panel de la tabla siguiente y los 4 retos y entregas de Meta. Las ampliaciones por ficha viven en `contratos/` y se inventarían al final, en [Contratos activos](#contratos-activos). El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
 
 [Ver la separación entre Domain y Application](CAPAS.md). La última columna identifica el método propuesto que recibe el caso ya validado. Los dos retos GET de Meta se resuelven en el adaptador HTTP.
 
@@ -54,7 +54,7 @@ Cada fila mapea directamente a un `operationId` del contrato. Por ejemplo, `Inbo
 - Una asesora ve la cola del equipo, sus casos y los chats del bot permitidos. Un supervisor puede abrir todos los casos dentro de su ámbito. Al cambiar de equipo, vaciar datos locales y descartar respuestas antiguas. Para `notes` devolver solo notas autorizadas. Excluirlas de `messages`, búsqueda general, IA, exportación de conversación ordinaria y transporte.
 - Los cambios del panel usan `Idempotency-Key` UUID. Guardar de forma atómica un HMAC de actor, método, ruta y clave, un resumen del cuerpo normalizado y la referencia al resultado. Repetir la misma solicitud con permisos aún vigentes recupera el resultado sin nuevos efectos. Otra carga con la misma clave produce 409. Verificar duplicados antes de validar la versión del reintento. No guardar cuerpos de respuesta con datos personales en claro.
 - `version` protege el hilo o el recurso editado. En el carrito, `version` pertenece al hilo y `cart_version` al carrito, con 0 solo para crearlo. Publicar usa la versión del borrador en la URL y la versión activa esperada en el cuerpo. La instalación crea una configuración manual inicial. `read` aplica un máximo monotónico por actor sin invalidar la composición de mensajes.
-- `202` significa trabajo aceptado localmente. Solo los eventos del proveedor cambian la entrega a `delivered` o `read`. Un `409` obliga a recargar el recurso sin perder el texto escrito. Un `422` incluye el motivo de negocio. Un `429` indica la próxima hora permitida mediante `Retry-After`. No repetir envíos con resultado incierto.
+- `202` significa trabajo aceptado localmente. Solo los eventos del proveedor cambian la entrega a `delivered` o `read`. Un `409` obliga a recargar el recurso sin perder el texto escrito. Un `422` incluye el motivo de negocio: `Inbox_send` responde `422 window_closed` cuando la ventana del canal está cerrada o no se pudo verificar (SEC03), y el texto libre no sale. Las cinco operaciones de la bolsa (`Sales_quote`, `Sales_replace`, `Sales_cancel`, `Sales_link`, `Sales_share`) responden siempre `404` a quien no tenga acceso, también sin permiso o con un hilo ajeno o inexistente (SEC01), y nunca `403`. Un `429` indica la próxima hora permitida mediante `Retry-After`. No repetir envíos con resultado incierto.
 - Las páginas se leen mediante cursores opacos ligados al ámbito, máximo 50. `before` usa la secuencia local del hilo. `changes` expone referencias a refrescar, nunca el contenido. Si caduca el cursor, devolver 409 `resync_required` y obtener una instantánea nueva. Capturar el cursor inicial antes de pedir la lista y reproducir los cambios posteriores. Evitar búsquedas sobre texto cifrado, limitar la consulta por nombre a contactos visibles y un conjunto acotado o índice de coincidencias por HMAC.
 - En `LineInput` una variante nativa y una clave de matriz son mutuamente excluyentes salvo una correspondencia explícita validada por BSC. Rechazar importes del navegador. Multiplicar en unidades monetarias menores. `16980000` centavos de COP se muestran como **$169.800**.
 
@@ -108,3 +108,41 @@ Limitar longitud antes de decodificar, rechazar método o esquema inválido y se
 | Transportadora | Puerto futuro `CarrierGateway` para cotizar, emitir y consultar guías. Sin URL inventada. Habilitar por proveedor solo tras validar contrato, entorno de pruebas, cancelaciones y duplicados |
 
 Las vistas HTML de cliente y las API externas quedan fuera del contrato REST del panel. Las páginas propias usan HTTPS, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, sesión de WooCommerce, desafío CSRF único por sesión, validación de origen y limitación de intentos. Sin rastreadores ni scripts externos en el intercambio. Mantener la versión de Graph fijada y probada por canal. Tratar el identificador del usuario como opaco aunque en algunos eventos tenga forma de teléfono.
+
+## Contratos activos
+
+<!-- contratos:inicio -->
+Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta con las rutas reales `node tools/check-chat-contracts.cjs`, de solo lectura y determinista. Falla ante una ruta montada sin contrato, un contrato sin ruta, una operación o ruta duplicada o solapada, y cualquier diferencia de método, ruta, capacidad, estado de éxito, parámetros, cuerpo, `Idempotency-Key` y códigos de error. Las diferencias entre el código y un contrato que no se corrigen en el documento van en `exceptions` del registro, con motivo, dueño y cómo cerrarlas; el verificador las imprime siempre y `--strict` las cuenta como fallo.
+
+| Contrato | Ficha | Tipo | Operaciones | Rutas |
+|---|---|---|---|---|
+| [`openapi.yaml`](openapi.yaml) | HTTP02 | base | `Assistant_get`, `Assistant_publish`, `Assistant_save`, `Assistant_simulate`, `Channels_status`, `Followups_cancel`, `Followups_list`, `Followups_rules`, `Followups_update`, `Identity_request`, `Inbox_agents`, `Inbox_assign`, `Inbox_changes`, `Inbox_get`, `Inbox_handoff`, `Inbox_history`, `Inbox_list`, `Inbox_resolve`, `Inbox_resume`, `Inbox_seen`, `Inbox_send`, `Inbox_take`, `Meta_ingest_instagram`, `Meta_ingest_whatsapp`, `Meta_verify_instagram`, `Meta_verify_whatsapp`, `Notes_create`, `Notes_list`, `Ops_pause`, `Ops_status`, `Privacy_list`, `Privacy_withdraw`, `Sales_cancel`, `Sales_link`, `Sales_orders`, `Sales_quote`, `Sales_replace`, `Sales_search`, `Sales_share` | `Routes.php`, `WebhookController` |
+| [`extensiones.openapi.yaml`](extensiones.openapi.yaml) | OPS06 | extension | `Extensions_confirm`, `Extensions_list`, `Extensions_preview` | `routes/extensions.php` |
+| [`reportes.openapi.yaml`](reportes.openapi.yaml) | BI10 | extension | `Reports_export`, `Reports_get` | `routes/reports.php` |
+| [`ADM01.yaml`](contratos/ADM01.yaml) | ADM01 | extension | `Control_summary` | `routes/control.php` |
+| [`ADM02.yaml`](contratos/ADM02.yaml) | ADM02 | extension | `Autonomy_change`, `Autonomy_examples`, `Autonomy_matrix` | `routes/autonomy.php` |
+| [`ADM06.yaml`](contratos/ADM06.yaml) | ADM06 | extension | `Playground_save`, `Playground_state`, `Playground_turn` | `routes/playground.php` |
+| [`ADM08.yaml`](contratos/ADM08.yaml) | ADM08 | extension | `Automations_list`, `Automations_update` | `routes/automations.php` |
+| [`ADM11.yaml`](contratos/ADM11.yaml) | ADM11 | extension | `Team_roster`, `Team_settings`, `Team_shift` | `routes/team.php` |
+| [`ADM13.yaml`](contratos/ADM13.yaml) | ADM13 | extension | `Audit_download`, `Audit_erase`, `Audit_export`, `Audit_list`, `Audit_review` | `routes/audit.php` |
+| [`ADM14.yaml`](contratos/ADM14.yaml) | ADM14 | extension | `ChannelSetup_checklist` | `routes/channel-setup.php` |
+| [`ADM18.yaml`](contratos/ADM18.yaml) | ADM18 | extension | `Playbook_draft`, `Playbook_get`, `Playbook_list`, `Playbook_preview`, `Playbook_publish`, `Playbook_unpublish` | `routes/playbook.php` |
+| [`ADM20.yaml`](contratos/ADM20.yaml) | ADM20 | extension | `Providers_delete`, `Providers_generate`, `Providers_save`, `Providers_status` | `routes/providers.php` |
+| [`CX06.yaml`](contratos/CX06.yaml) | CX06 | extension | `Attachments_coupon`, `Attachments_product`, `Filters_delete`, `Filters_list`, `Filters_save`, `Inbox_snooze`, `Inbox_tag`, `Inbox_unsnooze`, `QuickReplies_delete`, `QuickReplies_list`, `QuickReplies_save` | `routes/inbox-tools.php` |
+| [`IA13.yaml`](contratos/IA13.yaml) | IA13 | extension | `Knowledge_answer`, `Knowledge_close`, `Knowledge_create`, `Knowledge_delete`, `Knowledge_gaps`, `Knowledge_get`, `Knowledge_list`, `Knowledge_update` | `routes/knowledge.php` |
+| [`IA23.yaml`](contratos/IA23.yaml) | IA23 | internal | — | — |
+| [`InboxPage.yaml`](contratos/InboxPage.yaml) | PERF03 | schema | — | — |
+| [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |
+| [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
+| [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
+| [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios` | `routes/simulation.php` |
+| [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
+| [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
+<!-- contratos:fin -->
+
+Cobertura. La base cubre las 39 operaciones de [openapi.yaml](openapi.yaml): 35 de `Routes::OPERATIONS` y 4 de `WebhookController`. Las rutas montadas por `routes/*.php` son aparte: cada archivo de rutas debe tener su contrato en la tabla anterior. Un archivo de rutas sin contrato, o con operaciones que su contrato no declara, es una ruta huérfana.
+
+- **Públicas sin sesión de WordPress.** Los 4 webhooks (firma HMAC de Meta, `security` propia) y las rutas `/web/*` (guardia `WebChatController` y `WebCartController`, límite de frecuencia). Nunca llevan capacidad.
+- **Condicionales.** `routes/simulation.php` solo se monta con `BSC_CHAT_SIMULATION_RUNS` encendida y exige la capacidad propia `bsc_chat_simulate`; apagada, responde 404. Las rutas `/web/*` solo se montan con el canal Web encendido.
+- **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción) e `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03).
+- **Retiradas.** Ninguna operación está retirada. Si se retira una, va en `retired` del registro y el verificador exige que ya no esté montada ni documentada.

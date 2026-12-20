@@ -321,10 +321,13 @@ components:
           $ref: '#/components/schemas/Session'
         key:
           type: string
+          minLength: 36
+          maxLength: 36
           format: uuid
           description: Clave de idempotencia del clic, generada por el cliente y reutilizada al reintentar.
         ticket:
           type: string
+          minLength: 1
           maxLength: 100
           description: El `ticket` de la oferta que se mostró.
         confirm:
@@ -344,6 +347,7 @@ components:
           maximum: 5
         price_cents:
           type: integer
+          maximum: 100000000000
           minimum: 1
           description: Precio unitario que la visitante vio (el de la oferta).
     AddResult:

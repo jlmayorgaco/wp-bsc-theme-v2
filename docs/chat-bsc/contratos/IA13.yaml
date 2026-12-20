@@ -122,7 +122,7 @@ paths:
               required: [state]
               properties:
                 state: { type: string, enum: [open, resolved, dismissed] }
-                entry_id: { type: integer, minimum: 0, description: Solo con state=resolved. 0 o ausente si no hay entrada. }
+                entry_id: { type: integer, minimum: 0, maximum: 4294967295, description: Solo con state=resolved. 0 o ausente si no hay entrada. }
       responses:
         '200':
           description: Grupo actualizado.
@@ -133,6 +133,7 @@ paths:
         '401': { description: Sesión vencida. }
         '403': { description: Sin bsc_chat_configure. }
         '404': { description: El grupo no existe en el equipo. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
   /knowledge/{entry_id}:
     get:
       operationId: Knowledge_get
@@ -147,6 +148,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/KnowledgeEntry' }
+        '400': { description: Marcador de ruta o consulta no válidos. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin bsc_chat_read. }
         '404': { description: No existe en el equipo. }
@@ -169,7 +171,7 @@ paths:
               additionalProperties: false
               required: [version]
               properties:
-                version: { type: integer, minimum: 1 }
+                version: { type: integer, minimum: 1, maximum: 4294967295 }
       responses:
         '200':
           description: Borrador borrado.
@@ -182,6 +184,7 @@ paths:
                 properties:
                   id: { type: integer }
                   deleted: { type: boolean }
+        '400': { description: Marcador de ruta o consulta no válidos. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin bsc_chat_configure. }
         '404': { description: No existe en el equipo. }
@@ -206,7 +209,7 @@ paths:
                 - type: object
                   required: [version]
                   properties:
-                    version: { type: integer, minimum: 1 }
+                    version: { type: integer, minimum: 1, maximum: 4294967295 }
       responses:
         '200':
           description: Entrada guardada, con la versión siguiente.
@@ -235,7 +238,7 @@ components:
         status: { type: string, enum: [draft, published] }
         valid_from: { type: string, maxLength: 10, description: 'AAAA-MM-DD en America/Bogota o vacío (desde ya).' }
         valid_until: { type: string, maxLength: 10, description: 'AAAA-MM-DD en America/Bogota, último día incluido, o vacío (sin vencimiento).' }
-        gap: { type: integer, minimum: 0, description: 'Opcional. Grupo de preguntas sin respuesta que esta entrada cubre (del mismo equipo). Con status published el grupo pasa a resolved y queda enlazado a la entrada en la misma transacción; con draft queda abierto y enlazado. Un grupo inexistente rechaza todo con 404.' }
+        gap: { type: integer, maximum: 4294967295, minimum: 0, description: 'Opcional. Grupo de preguntas sin respuesta que esta entrada cubre (del mismo equipo). Con status published el grupo pasa a resolved y queda enlazado a la entrada en la misma transacción; con draft queda abierto y enlazado. Un grupo inexistente rechaza todo con 404.' }
     KnowledgeEntry:
       type: object
       additionalProperties: false
@@ -250,7 +253,7 @@ components:
         status: { type: string, enum: [draft, published] }
         valid_from: { type: [string, 'null'] }
         valid_until: { type: [string, 'null'] }
-        version: { type: integer, minimum: 1 }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
         updated_at: { type: string, format: date-time }
     KnowledgePage:
       type: object

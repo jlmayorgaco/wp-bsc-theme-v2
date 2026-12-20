@@ -182,8 +182,8 @@ components:
       additionalProperties: false
       required: [intent, channel, level, version, confirmed]
       properties:
-        intent: { type: string, maxLength: 32 }
-        channel: { type: string, maxLength: 12 }
+        intent: { type: string, minLength: 1, maxLength: 32 }
+        channel: { type: string, minLength: 1, maxLength: 12 }
         level: { $ref: '#/components/schemas/Level' }
         version: { type: integer, minimum: 0, maximum: 4294967295 }
         confirmed: { type: boolean, description: Debe ser verdadero al subir. }

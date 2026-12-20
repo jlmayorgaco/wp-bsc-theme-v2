@@ -485,6 +485,8 @@ components:
       properties:
         until:
           type: integer
+          minimum: 1
+          maximum: 4102444800
           description: Hora de regreso. Entre 1 minuto y 30 días desde ahora.
     Snoozed:
       type: object
@@ -511,10 +513,14 @@ components:
           maxLength: 1000
         id:
           type: string
+          minLength: 36
+          maxLength: 36
           format: uuid
           description: Respuesta que se edita. Sin id se crea.
         version:
           type: integer
+          minimum: 1
+          maximum: 1000000
           description: Versión vista al editar. Si cambió, 409 version_conflict.
     QuickReply:
       type: object
@@ -624,11 +630,13 @@ components:
           enum: [bot, waiting, human, resolved]
         tag:
           type: string
+          minLength: 1
           maxLength: 40
         mine:
           type: boolean
         query:
           type: string
+          minLength: 1
           maxLength: 80
     FilterName:
       type: object

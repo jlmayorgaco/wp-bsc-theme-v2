@@ -1,0 +1,458 @@
+{
+  "version": 1,
+  "descripcion": "Inventario de contratos HTTP activos de BSC Chat. Lo valida tools/check-chat-contracts.cjs contra las rutas reales.",
+  "baseline": {
+    "openapi": {
+      "operations": 39,
+      "paths": 33,
+      "schemas": 44
+    },
+    "operations": 39
+  },
+  "contracts": [
+    {
+      "file": "docs/chat-bsc/openapi.yaml",
+      "ticket": "HTTP02",
+      "kind": "base",
+      "operations": [
+        "Assistant_get",
+        "Assistant_publish",
+        "Assistant_save",
+        "Assistant_simulate",
+        "Channels_status",
+        "Followups_cancel",
+        "Followups_list",
+        "Followups_rules",
+        "Followups_update",
+        "Identity_request",
+        "Inbox_agents",
+        "Inbox_assign",
+        "Inbox_changes",
+        "Inbox_get",
+        "Inbox_handoff",
+        "Inbox_history",
+        "Inbox_list",
+        "Inbox_resolve",
+        "Inbox_resume",
+        "Inbox_seen",
+        "Inbox_send",
+        "Inbox_take",
+        "Meta_ingest_instagram",
+        "Meta_ingest_whatsapp",
+        "Meta_verify_instagram",
+        "Meta_verify_whatsapp",
+        "Notes_create",
+        "Notes_list",
+        "Ops_pause",
+        "Ops_status",
+        "Privacy_list",
+        "Privacy_withdraw",
+        "Sales_cancel",
+        "Sales_link",
+        "Sales_orders",
+        "Sales_quote",
+        "Sales_replace",
+        "Sales_search",
+        "Sales_share"
+      ],
+      "note": "Base: 35 operaciones del panel (Routes::OPERATIONS) y 4 retos y entregas de webhooks (WebhookController)."
+    },
+    {
+      "file": "docs/chat-bsc/extensiones.openapi.yaml",
+      "ticket": "OPS06",
+      "kind": "extension",
+      "operations": [
+        "Extensions_confirm",
+        "Extensions_list",
+        "Extensions_preview"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/reportes.openapi.yaml",
+      "ticket": "BI10",
+      "kind": "extension",
+      "operations": [
+        "Reports_export",
+        "Reports_get"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM01.yaml",
+      "ticket": "ADM01",
+      "kind": "extension",
+      "operations": [
+        "Control_summary"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM02.yaml",
+      "ticket": "ADM02",
+      "kind": "extension",
+      "operations": [
+        "Autonomy_change",
+        "Autonomy_examples",
+        "Autonomy_matrix"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM06.yaml",
+      "ticket": "ADM06",
+      "kind": "extension",
+      "operations": [
+        "Playground_save",
+        "Playground_state",
+        "Playground_turn"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM08.yaml",
+      "ticket": "ADM08",
+      "kind": "extension",
+      "operations": [
+        "Automations_list",
+        "Automations_update"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM11.yaml",
+      "ticket": "ADM11",
+      "kind": "extension",
+      "operations": [
+        "Team_roster",
+        "Team_settings",
+        "Team_shift"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM13.yaml",
+      "ticket": "ADM13",
+      "kind": "extension",
+      "operations": [
+        "Audit_download",
+        "Audit_erase",
+        "Audit_export",
+        "Audit_list",
+        "Audit_review"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM14.yaml",
+      "ticket": "ADM14",
+      "kind": "extension",
+      "operations": [
+        "ChannelSetup_checklist"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM18.yaml",
+      "ticket": "ADM18",
+      "kind": "extension",
+      "operations": [
+        "Playbook_draft",
+        "Playbook_get",
+        "Playbook_list",
+        "Playbook_preview",
+        "Playbook_publish",
+        "Playbook_unpublish"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/ADM20.yaml",
+      "ticket": "ADM20",
+      "kind": "extension",
+      "operations": [
+        "Providers_delete",
+        "Providers_generate",
+        "Providers_save",
+        "Providers_status"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/CX06.yaml",
+      "ticket": "CX06",
+      "kind": "extension",
+      "operations": [
+        "Attachments_coupon",
+        "Attachments_product",
+        "Filters_delete",
+        "Filters_list",
+        "Filters_save",
+        "Inbox_snooze",
+        "Inbox_tag",
+        "Inbox_unsnooze",
+        "QuickReplies_delete",
+        "QuickReplies_list",
+        "QuickReplies_save"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/IA13.yaml",
+      "ticket": "IA13",
+      "kind": "extension",
+      "operations": [
+        "Knowledge_answer",
+        "Knowledge_close",
+        "Knowledge_create",
+        "Knowledge_delete",
+        "Knowledge_gaps",
+        "Knowledge_get",
+        "Knowledge_list",
+        "Knowledge_update"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/IA23.yaml",
+      "ticket": "IA23",
+      "kind": "internal",
+      "operations": [],
+      "note": "Sin rutas HTTP (paths vacío): puertos y configuración de transcripción."
+    },
+    {
+      "file": "docs/chat-bsc/contratos/InboxPage.yaml",
+      "ticket": "PERF03",
+      "kind": "schema",
+      "operations": [],
+      "extends": "Inbox_list",
+      "note": "Sin rutas nuevas: fija cómo se resuelve GET /threads por dentro."
+    },
+    {
+      "file": "docs/chat-bsc/contratos/NEG09.yaml",
+      "ticket": "NEG09",
+      "kind": "extension",
+      "operations": [
+        "Demand_lost",
+        "Demand_objections"
+      ],
+      "note": "Lecturas agregadas de demanda perdida y objeciones (DemandController)."
+    },
+    {
+      "file": "docs/chat-bsc/contratos/MKT01.yaml",
+      "ticket": "MKT01",
+      "kind": "extension",
+      "operations": [
+        "Campaigns_audience",
+        "Campaigns_cancel",
+        "Campaigns_create",
+        "Campaigns_get",
+        "Campaigns_list",
+        "Campaigns_results",
+        "Campaigns_schedule"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/OPS07.yaml",
+      "ticket": "OPS07",
+      "kind": "extension",
+      "operations": [
+        "Notify_preferences",
+        "Notify_status",
+        "Notify_subscribe",
+        "Notify_unsubscribe"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/Simulacion.yaml",
+      "ticket": "SIM02",
+      "kind": "extension",
+      "operations": [
+        "Simulation_advance",
+        "Simulation_create",
+        "Simulation_delete",
+        "Simulation_event",
+        "Simulation_read",
+        "Simulation_scenarios"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/WEB01.yaml",
+      "ticket": "WEB01",
+      "kind": "extension",
+      "operations": [
+        "Web_open",
+        "Web_poll",
+        "Web_send"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/WEB03.yaml",
+      "ticket": "WEB03",
+      "kind": "extension",
+      "operations": [
+        "Web_cartAdd",
+        "Web_cartOffer",
+        "Web_context"
+      ]
+    }
+  ],
+  "routeFiles": {
+    "routes/audit.php": {
+      "operations": [
+        "Audit_download",
+        "Audit_erase",
+        "Audit_export",
+        "Audit_list",
+        "Audit_review"
+      ]
+    },
+    "routes/automations.php": {
+      "operations": [
+        "Automations_list",
+        "Automations_update"
+      ]
+    },
+    "routes/autonomy.php": {
+      "operations": [
+        "Autonomy_change",
+        "Autonomy_examples",
+        "Autonomy_matrix"
+      ]
+    },
+    "routes/campaigns.php": {
+      "operations": [
+        "Campaigns_audience",
+        "Campaigns_cancel",
+        "Campaigns_create",
+        "Campaigns_get",
+        "Campaigns_list",
+        "Campaigns_results",
+        "Campaigns_schedule"
+      ]
+    },
+    "routes/channel-setup.php": {
+      "operations": [
+        "ChannelSetup_checklist"
+      ]
+    },
+    "routes/control.php": {
+      "operations": [
+        "Control_summary"
+      ]
+    },
+    "routes/demand.php": {
+      "operations": [
+        "Demand_lost",
+        "Demand_objections"
+      ]
+    },
+    "routes/extensions.php": {
+      "operations": [
+        "Extensions_confirm",
+        "Extensions_list",
+        "Extensions_preview"
+      ]
+    },
+    "routes/inbox-tools.php": {
+      "operations": [
+        "Attachments_coupon",
+        "Attachments_product",
+        "Filters_delete",
+        "Filters_list",
+        "Filters_save",
+        "Inbox_snooze",
+        "Inbox_tag",
+        "Inbox_unsnooze",
+        "QuickReplies_delete",
+        "QuickReplies_list",
+        "QuickReplies_save"
+      ]
+    },
+    "routes/knowledge.php": {
+      "operations": [
+        "Knowledge_answer",
+        "Knowledge_close",
+        "Knowledge_create",
+        "Knowledge_delete",
+        "Knowledge_gaps",
+        "Knowledge_get",
+        "Knowledge_list",
+        "Knowledge_update"
+      ]
+    },
+    "routes/notify.php": {
+      "operations": [
+        "Notify_preferences",
+        "Notify_status",
+        "Notify_subscribe",
+        "Notify_unsubscribe"
+      ]
+    },
+    "routes/playbook.php": {
+      "operations": [
+        "Playbook_draft",
+        "Playbook_get",
+        "Playbook_list",
+        "Playbook_preview",
+        "Playbook_publish",
+        "Playbook_unpublish"
+      ]
+    },
+    "routes/playground.php": {
+      "operations": [
+        "Playground_save",
+        "Playground_state",
+        "Playground_turn"
+      ]
+    },
+    "routes/providers.php": {
+      "operations": [
+        "Providers_delete",
+        "Providers_generate",
+        "Providers_save",
+        "Providers_status"
+      ]
+    },
+    "routes/reports.php": {
+      "operations": [
+        "Reports_export",
+        "Reports_get"
+      ]
+    },
+    "routes/simulation.php": {
+      "operations": [
+        "Simulation_advance",
+        "Simulation_create",
+        "Simulation_delete",
+        "Simulation_event",
+        "Simulation_read",
+        "Simulation_scenarios"
+      ],
+      "condition": "BSC_CHAT_SIMULATION_RUNS"
+    },
+    "routes/team.php": {
+      "operations": [
+        "Team_roster",
+        "Team_settings",
+        "Team_shift"
+      ]
+    },
+    "routes/web-cart.php": {
+      "operations": [
+        "Web_cartAdd",
+        "Web_cartOffer",
+        "Web_context"
+      ]
+    },
+    "routes/web.php": {
+      "operations": [
+        "Web_open",
+        "Web_poll",
+        "Web_send"
+      ]
+    }
+  },
+  "internal": [],
+  "retired": [],
+  "errors": {
+    "not_found_uniform": [
+      "Sales_cancel",
+      "Sales_link",
+      "Sales_quote",
+      "Sales_replace",
+      "Sales_share"
+    ],
+    "window_closed": [
+      "Inbox_send"
+    ]
+  },
+  "exceptions": []
+}

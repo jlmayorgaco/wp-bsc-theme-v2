@@ -101,7 +101,7 @@ return array(
 				'type'     => 'string',
 				'min'      => 1,
 				'max'      => 16,
-				'required' => false,
+				'required' => true,
 			),
 			'script'           => array(
 				'type'     => 'string',

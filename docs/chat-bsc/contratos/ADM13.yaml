@@ -126,6 +126,7 @@ paths:
         '400': { description: Correo inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
         '503': { description: Fuente no disponible. }
   /audit/privacy/export:
     post:
@@ -152,6 +153,7 @@ paths:
         '400': { description: Correo inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
         '422': { description: Demasiados datos para exportar desde la pantalla. Usar la herramienta de privacidad de WordPress. }
         '503': { description: Fuente o auditoría no disponible. No se leyó ni se guardó nada. }
   /audit/privacy/exports/{export_id}/download:
@@ -190,6 +192,7 @@ paths:
         '400': { description: Identificador inválido. }
         '401': { description: Sesión vencida. }
         '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
         '410': { description: La exportación venció, ya se descargó o no es de esta persona. }
         '503': { description: Auditoría no disponible. No se entregó nada. }
   /audit/privacy/erase:
@@ -244,18 +247,19 @@ components:
       additionalProperties: false
       required: [email]
       properties:
-        email: { type: string, format: email, maxLength: 254 }
+        email: { type: string, minLength: 3, format: email, maxLength: 254 }
     EraseBody:
       type: object
       additionalProperties: false
       required: [email, confirmation, version]
       properties:
-        email: { type: string, format: email, maxLength: 254 }
+        email: { type: string, minLength: 3, format: email, maxLength: 254 }
         confirmation:
           type: string
+          minLength: 8
           maxLength: 300
           description: 'El texto `BORRAR` (en mayúsculas), un espacio y el mismo correo. El correo no distingue mayúsculas.'
-        version: { type: string, pattern: '^[a-f0-9]{16}$', description: La que devolvió `Audit_review`. }
+        version: { type: string, minLength: 16, maxLength: 16, pattern: '^[a-f0-9]{16}$', description: La que devolvió `Audit_review`. }
     AuditItem:
       type: object
       additionalProperties: false
