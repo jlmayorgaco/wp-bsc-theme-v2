@@ -725,7 +725,8 @@ try {
 	w5_ok( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $version, 'text' => 'Sigo aquí si necesitas algo más.' ), array(), array( 'thread_id' => $thread ), 5 ), 202 );
 	$wa_version = (int) $db->get_var( "SELECT version FROM `{$prefix}bsc_chat_threads` WHERE id='{$wa_thread}'" );
 	$sent_before = count( $transport->sent );
-	w5_ok( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $wa_version, 'text' => 'Respuesta tardía' ), array(), array( 'thread_id' => $wa_thread ), 5 ), 202 );
+	// SEC03: fuera de la ventana el servidor rechaza el texto libre antes de guardarlo; antes se aceptaba y la entrega lo descartaba.
+	w5_error( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $wa_version, 'text' => 'Respuesta tardía' ), array(), array( 'thread_id' => $wa_thread ), 5 ), 422, 'window_closed' );
 	w5_drain();
 	$late = w5_ok( w5_poll( (string) $rotated['session'], 1 ) );
 	w5_check( 1 === count( $late['messages'] ) && 'Sigo aquí si necesitas algo más.' === $late['messages'][0]['text'], 'web a las 25 horas: la respuesta llega porque la sesión sigue viva' );

@@ -1777,20 +1777,30 @@ final class Module {
 		return is_array( $override ) ? new MarkdownReplies( $override ) : MarkdownReplies::bundled();
 	}
 
+	/**
+	 * Política de ventana por canal y cuenta: la misma para la entrega y para lo que ve la bandeja (SEC03).
+	 *
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	private static function window_policies(): array {
+		$policies = array();
+		foreach ( self::accounts() as $channel => $account ) {
+			$policies[ $channel ][ $account ] = array(
+				'version'        => 'v1',
+				'window_seconds' => 86400,
+				'templates'      => array(),
+			);
+		}
+		return $policies;
+	}
+
 	/** Entrega protegida con el transporte del modo. */
 	private static function deliver(): DeliverMessage {
 		$deliver = self::once(
 			'deliver',
 			static function (): DeliverMessage {
 				$ops      = self::ops();
-				$policies = array();
-				foreach ( self::accounts() as $channel => $account ) {
-					$policies[ $channel ][ $account ] = array(
-						'version'        => 'v1',
-						'window_seconds' => 86400,
-						'templates'      => array(),
-					);
-				}
+				$policies = self::window_policies();
 				$store = new MessageDeliveryStore(
 					self::db(),
 					self::work(),
@@ -1915,15 +1925,7 @@ final class Module {
 				$last[ (string) $row['thread_id'] ] = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
 			}
 		}
-		$policies = array();
-		foreach ( self::accounts() as $channel => $account ) {
-			$policies[ $channel ][ $account ] = array(
-				'version'        => 'v1',
-				'window_seconds' => 86400,
-				'templates'      => array(),
-			);
-		}
-		$status = new WindowStatus( self::delivery_policy( new ChannelPolicy( self::clock(), $policies ) ), self::clock() );
+		$status = new WindowStatus( self::delivery_policy( new ChannelPolicy( self::clock(), self::window_policies() ) ), self::clock() );
 		$result = array();
 		foreach ( $channels as $thread => $channel ) {
 			$account = self::channel_account( (string) $channel );
