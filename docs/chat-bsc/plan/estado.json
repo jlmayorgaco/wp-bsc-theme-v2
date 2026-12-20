@@ -1510,5 +1510,21 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC02.md",
     "reviewer": "revisor-sec02",
     "integrated": "ca1a34c"
+  },
+  "BLD01": {
+    "status": "done",
+    "owner": "haiku-bld01",
+    "updated": "2026-12-20T17:53:46.486Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BLD01.md",
+    "reviewer": "revisor-bld01",
+    "integrated": "9054c1d"
+  },
+  "SIM08": {
+    "status": "done",
+    "owner": "sonnet-sim08",
+    "updated": "2026-12-20T17:53:46.743Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM08.md",
+    "reviewer": "revisor-sim08",
+    "integrated": "9054c1d"
   }
 }
