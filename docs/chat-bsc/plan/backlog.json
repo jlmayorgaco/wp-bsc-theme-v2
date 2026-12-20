@@ -4713,5 +4713,37 @@
       "plugins/bsc-chat/tests/integration/NEG03.php",
       "plugins/bsc-chat/tests/integration/CON04.php"
     ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
+    "group": "Integración",
+    "suite": "integration",
+    "review": "revisión estándar",
+    "hito": "H5",
+    "id": "MVP01",
+    "title": "Cierre del MVP simulado en local",
+    "wave": 21,
+    "depends": [
+      "CON04",
+      "APP06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/assets/js/widget.js",
+      "plugins/bsc-chat/src/Storefront/Widget.php",
+      "plugins/bsc-chat/src/Http/WebChatController.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js",
+      "tests/e2e/smoke/bsc-chat-mvp.spec.js",
+      "plugins/bsc-chat/tests/integration/MVP01.php",
+      "docs/chat-bsc/PROBAR-LOCAL.md"
+    ]
   }
 ]

@@ -246,6 +246,7 @@ Tickets agregados por el [roadmap](ROADMAP.md). El hito indica el orden de entre
 | [CON03](tickets/CON03.md) | Venta conectada: carrito, aprobación, enlace y pedido | H5 | P3 | 16 | CON02 |
 | [APP06](tickets/APP06.md) | Bolsa y enlace de pago en Conversaciones | H5 | P3 | 20 | APP02, CON03 |
 | [CON04](tickets/CON04.md) | Pago, guía, entrega y pedido conectados | H5 | P3 | 17 | CON03 |
+| [MVP01](tickets/MVP01.md) | Cierre del MVP simulado en local | H5 | P3 | 21 | CON04, APP06 |
 | [ADM07](tickets/ADM07.md) | Campañas: lista y ciclo de vida | H6 | P3 | 14 | MKT01, ADM01 |
 | [ADM08](tickets/ADM08.md) | Automatizaciones con interruptor y embudo | H6 | P3 | 15 | OUT08, MKT07, ADM01 |
 | [ADM09](tickets/ADM09.md) | Pestaña de chat en Clientes BSC | H6 | P3 | 11 | CRM01, IA18, IN03 |
