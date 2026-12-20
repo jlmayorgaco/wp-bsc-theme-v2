@@ -62,7 +62,10 @@ export function Inbox({ config, client, live, route, session }) {
   const [stalled, setStalled] = useState(false);
   const awaySince = useRef(-1);
   const [next, setNext] = useState(null);
-  const [filters, setFilters] = useState({ term: '', channel: '', state: '' });
+  // UX08: los filtros y la búsqueda viven en la sesión de la aplicación (en memoria): sobreviven a abrir un hilo, volver con
+  // «Atrás» o pasar por Inicio, y se borran con la purga de SEC04 (`purgeSession`).
+  const [filters, setFilters] = useState(() => ({ ...session.filters }));
+  useEffect(() => { if (session.userId > 0) Object.assign(session.filters, filters); }, [session, filters]);
   const canTeam = can('assign');
   // UX12: con texto o canal, la lista sale de una búsqueda en el servidor (solo nombre del contacto), aparte de `threads`.
   // En la demostración no hay servidor: se filtra lo local como antes.

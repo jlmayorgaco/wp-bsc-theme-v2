@@ -1,11 +1,12 @@
 // Inicio · Centro de control (ADM01), migrado con paridad desde views/home.php y assets/js/home.js.
 // Mismas rutas REST (`control`), mismos textos y mismas reglas. Todo dato del servidor entra como texto de React:
 // nada se interpreta como HTML.
-import { createElement } from '@wordpress/element';
+import { createElement, useEffect, useState } from '@wordpress/element';
 import { classify } from '../../api.js';
 import { ApiState, Loading } from '../../shell/States.jsx';
 import { CHANNELS, channelName, duration } from '../../shell/Header.jsx';
 import { sectionHref } from '../../router.js';
+import { pathFor } from '../conversations/store.js';
 
 const STATES = { active: 'Activo', paused: 'En pausa', down: 'Caído' };
 const ACTIONS = { inbox: 'Ver conversaciones', channels: 'Ver qué hacer', assistant: 'Revisar el tope' };
@@ -68,7 +69,103 @@ function Channels({ channels, config, index, control }) {
   );
 }
 
-export function Home({ config, index, control }) {
+/**
+ * UX08: el siguiente chat es el primero de la bandeja en espera (más antiguo; a igual hora, por identificador estable).
+ * Sale de la misma ruta `threads` que la lista, con su filtro de visibilidad. Abrirlo no lo toma.
+ * Se vuelve a pedir cada vez que llega una lectura nueva del control, así el enlace se reconcilia tras otra toma.
+ */
+function useNextChat(client, summary, enabled) {
+  const [next, setNext] = useState({ status: 'idle', id: '' });
+  const [tick, setTick] = useState(0);
+  const waiting = enabled && summary && summary.attention ? summary.attention.waiting : 0;
+  useEffect(() => {
+    if (!client || waiting < 1) { setNext({ status: 'idle', id: '' }); return undefined; }
+    const controller = new AbortController();
+    setNext((previous) => ({ status: previous.id ? 'ready' : 'loading', id: previous.id }));
+    client.get('threads', { query: { state: 'waiting', limit: 1 }, signal: controller.signal }).then((page) => {
+      const first = page && Array.isArray(page.items) ? page.items[0] : null;
+      if (first && typeof first.id === 'string' && first.id !== '' && first.state === 'waiting') setNext({ status: 'ready', id: first.id });
+      else setNext({ status: 'empty', id: '' });
+    }).catch((failure) => {
+      if (controller.signal.aborted) return;
+      setNext({ status: 'error', id: '', failure });
+    });
+    return () => controller.abort();
+  }, [client, summary, waiting, tick]);
+  return { next, retry: () => setTick((now) => now + 1) };
+}
+
+function Pending({ config, index, control, client, summary, stale }) {
+  const attention = summary.attention;
+  const inbox = sectionHref(index, 'conversaciones');
+  const canOpen = Boolean(inbox) && inbox.startsWith('#');
+  const { next, retry } = useNextChat(client, summary, canOpen && !stale);
+  const waiting = attention ? attention.waiting : 0;
+  const mode = summary.mode || config.mode;
+  let body;
+  if (!attention) {
+    // Sin lectura confirmada de la cola: nunca se dice «nada pendiente».
+    body = (
+      <div>
+        <p><strong data-queue="unknown">Sin datos de la cola</strong></p>
+        <p>No se pudo confirmar cuántos chats esperan. Puede haber chats sin atender.</p>
+        <button type="button" className="bsc-app__button" onClick={control.refresh}>Reintentar</button>
+        {inbox ? <p><a className="bsc-app__link" href={inbox}>Revisar la bandeja</a></p> : null}
+      </div>
+    );
+  } else if (waiting > 0) {
+    body = (
+      <div>
+        <p><strong data-queue="waiting">
+          {waiting === 1 ? '1 chat en espera' : waiting + ' chats en espera'}
+          {attention.oldest_seconds === null ? '' : ' · el más antiguo, ' + duration(attention.oldest_seconds)}
+        </strong></p>
+        {stale ? <p>Es la última lectura; no se pudo actualizar.</p> : null}
+        {canOpen && !stale && next.id ? (
+          <a className="bsc-app__button bsc-app__button--solid" data-next-chat href={'#' + pathFor(next.id)}>Ver el siguiente chat</a>
+        ) : null}
+        {canOpen && !stale && !next.id && next.status === 'error' ? (
+          <p role="alert" data-next-state="error">
+            No se pudo buscar el siguiente chat.{' '}
+            <button type="button" className="bsc-app__button" onClick={retry}>Reintentar</button>
+          </p>
+        ) : null}
+        {canOpen && !stale && !next.id && next.status === 'empty' ? (
+          <p role="status" data-next-state="empty">El siguiente chat ya no está disponible. <a className="bsc-app__link" href={inbox}>Revisar la bandeja</a></p>
+        ) : null}
+        {canOpen && !stale && !next.id && (next.status === 'loading' || next.status === 'idle') ? (
+          <p role="status" data-next-state="loading">Buscando el siguiente chat…</p>
+        ) : null}
+        {inbox && !canOpen ? <a className="bsc-app__link" href={inbox}>Ver en la bandeja</a> : null}
+        <p className="bsc-app__fresh">Verlo no lo toma: tomarlo es un paso aparte dentro del chat.</p>
+      </div>
+    );
+  } else if (stale) {
+    body = (
+      <div>
+        <p><strong data-queue="unconfirmed">Sin confirmar</strong></p>
+        <p>La última lectura no mostraba chats en espera, pero no se pudo actualizar.</p>
+      </div>
+    );
+  } else {
+    body = (
+      <div>
+        <p><strong data-queue="zero">No hay chats en espera</strong></p>
+        {mode === 'simulation' && inbox ? (
+          <p data-practice>Puedes practicar con datos ficticios: abre <a className="bsc-app__link" href={inbox}>Conversaciones</a> y pulsa «Abrir demostración».</p>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <section className="bsc-app__card bsc-app__card--wide" aria-labelledby="bsc-app-pending" data-pending>
+      <h2 id="bsc-app-pending">Para atender ahora</h2>
+      {body}
+    </section>
+  );
+}
+
+export function Home({ config, index, control, client }) {
   const { summary, error } = control;
   const heading = <h1 className="bsc-app__title" tabIndex="-1">Centro de control</h1>;
 
@@ -86,8 +183,9 @@ export function Home({ config, index, control }) {
 
   const attention = summary.attention;
   const spend = summary.spend;
-  const alerts = summary.alerts.filter((alert) => CAUSES[alert.code]);
-  const stale = error && classify(error) !== 'session' && classify(error) !== 'forbidden';
+  const alerts = summary.alerts.filter((alert) => CAUSES[alert.code]).sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
+  const stale = Boolean(error) && classify(error) !== 'session' && classify(error) !== 'forbidden';
+  const confirmed = !stale && Boolean(attention) && !summary.alerts.some((alert) => alert.code === 'attention_unavailable');
 
   return (
     <div className="bsc-app__view" data-view="home">
@@ -100,6 +198,27 @@ export function Home({ config, index, control }) {
         <p className="bsc-app__manual">La atención pasó a manual mientras haya una falla activa. Las asesoras deben responder desde Conversaciones.</p>
       ) : null}
       <div className="bsc-app__grid">
+        <Pending config={config} index={index} control={control} client={client} summary={summary} stale={stale} />
+        <section className="bsc-app__card bsc-app__card--wide" aria-labelledby="bsc-app-alerts">
+          <h2 id="bsc-app-alerts">Requiere atención</h2>
+          {alerts.length === 0 ? (
+            <p data-alerts-empty>
+              {!confirmed ? 'Sin avisos, pero la lectura no está confirmada.' : attention.waiting > 0 ? 'Sin avisos de canales ni de gasto.' : 'Nada pendiente.'}
+            </p>
+          ) : null}
+          <ul className="bsc-app__alerts" aria-label="Requiere atención">
+            {alerts.map((alert, position) => {
+              const url = alert.target && TARGETS[alert.target] ? sectionHref(index, TARGETS[alert.target]) : '';
+              return (
+                <li className="bsc-app__alert" data-severity={alert.severity} key={alert.code + ':' + (alert.channel || '') + ':' + position}>
+                  <span className="bsc-app__badge">{alert.severity === 'critical' ? 'Urgente' : 'Aviso'}</span>
+                  <span>{CAUSES[alert.code](channelName(alert.channel))}</span>
+                  {url ? <a href={url}>{ACTIONS[alert.target] || 'Ver'}</a> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
         <section className="bsc-app__card" aria-labelledby="bsc-app-channels">
           <h2 id="bsc-app-channels">Canales</h2>
           <Channels channels={summary.channels} config={config} index={index} control={control} />
@@ -126,22 +245,6 @@ export function Home({ config, index, control }) {
           {spend && spend.percent !== null
             ? <progress className="bsc-app__meter" max="100" value={Math.min(100, spend.percent)} aria-label="Gasto frente al tope diario" />
             : null}
-        </section>
-        <section className="bsc-app__card bsc-app__card--wide" aria-labelledby="bsc-app-alerts">
-          <h2 id="bsc-app-alerts">Requiere atención</h2>
-          {alerts.length === 0 ? <p>Nada pendiente.</p> : null}
-          <ul className="bsc-app__alerts" aria-label="Requiere atención">
-            {alerts.map((alert, position) => {
-              const url = alert.target && TARGETS[alert.target] ? sectionHref(index, TARGETS[alert.target]) : '';
-              return (
-                <li className="bsc-app__alert" data-severity={alert.severity} key={alert.code + ':' + (alert.channel || '') + ':' + position}>
-                  <span className="bsc-app__badge">{alert.severity === 'critical' ? 'Urgente' : 'Aviso'}</span>
-                  <span>{CAUSES[alert.code](channelName(alert.channel))}</span>
-                  {url ? <a href={url}>{ACTIONS[alert.target] || 'Ver'}</a> : null}
-                </li>
-              );
-            })}
-          </ul>
         </section>
       </div>
     </div>

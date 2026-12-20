@@ -84,16 +84,12 @@ final readonly class InboxRevision {
 		}
 		$p     = $this->prefix;
 		$clock = null === $this->now ? time() : (int) ( $this->now )();
-		$where = $this->db->prepare( 't.team_id=%d AND ', $this->team ) . $this->accounts
-			. $this->db->prepare( " AND NOT EXISTS (SELECT 1 FROM {$p}snoozes z WHERE z.thread_id=t.id AND z.woken_at IS NULL AND z.until_at>%d)", $clock );
+		$where = $this->scope( $clock );
 		if ( is_string( $channel ) ) {
 			$where .= $this->db->prepare( ' AND i.channel=%s', $channel );
 		}
 		if ( is_string( $state ) ) {
 			$where .= $this->db->prepare( ' AND t.state=%s', $state );
-		}
-		if ( ! $this->assign ) {
-			$where .= $this->db->prepare( ' AND (t.owner_id IS NULL OR t.owner_id=%d)', $this->actor );
 		}
 		if ( in_array( $query['mine'] ?? false, array( true, 'true', '1' ), true ) ) {
 			$where .= $this->db->prepare( ' AND t.owner_id=%d', $this->actor );
@@ -118,5 +114,47 @@ final readonly class InboxRevision {
 		$minute = intdiv( $clock, 60 );
 		$page   = array( $query['cursor'] ?? '', (int) ( $query['limit'] ?? 0 ), is_string( $text ) ? $text : '' );
 		return hash( 'sha256', implode( '|', array( $row['n'], $row['h'], $row['c'], $minute, $this->team, $this->actor, (int) $this->assign, (string) json_encode( $page, JSON_PARTIAL_OUTPUT_ON_ERROR ) ) ) );
+	}
+
+	/**
+	 * Ámbito común de la lista: equipo, cuentas concedidas, sin pospuestos y, sin permiso de asignar, solo hilos sin dueño o propios.
+	 *
+	 * @param int $clock Segundos Unix del reloj del módulo.
+	 */
+	private function scope( int $clock ): string {
+		$p     = $this->prefix;
+		$where = $this->db->prepare( 't.team_id=%d AND ', $this->team ) . $this->accounts
+			. $this->db->prepare( " AND NOT EXISTS (SELECT 1 FROM {$p}snoozes z WHERE z.thread_id=t.id AND z.woken_at IS NULL AND z.until_at>%d)", $clock );
+		if ( ! $this->assign ) {
+			$where .= $this->db->prepare( ' AND (t.owner_id IS NULL OR t.owner_id=%d)', $this->actor );
+		}
+		return $where;
+	}
+
+	/**
+	 * UX08: cola de atención con el ámbito de la lista, en una sola consulta agregada (COUNT y MIN), sin leer mensajes.
+	 *
+	 * @return array{waiting:int,oldest_seconds:int|null,with_agent:int}|null Null si la lectura falla: nunca se informa cero sin leerlo.
+	 */
+	public function attention(): ?array {
+		$p     = $this->prefix;
+		$clock = null === $this->now ? time() : (int) ( $this->now )();
+		$row   = $this->db->get_row(
+			"SELECT COALESCE(SUM(t.state='waiting'),0) AS waiting,
+				TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',MIN(CASE WHEN t.state='waiting' THEN t.waiting_since END)) AS since,
+				COALESCE(SUM(t.state='human' AND t.owner_id IS NOT NULL),0) AS with_agent
+			FROM {$p}threads t JOIN {$p}identities i ON i.id=t.identity_id
+			WHERE t.state IN ('waiting','human') AND " . $this->scope( $clock ),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || ! isset( $row['waiting'], $row['with_agent'] ) || '' !== $this->db->last_error ) {
+			return null;
+		}
+		$waiting = (int) $row['waiting'];
+		return array(
+			'waiting'        => $waiting,
+			'oldest_seconds' => 0 === $waiting || null === ( $row['since'] ?? null ) ? null : max( 0, $clock - (int) $row['since'] ),
+			'with_agent'     => (int) $row['with_agent'],
+		);
 	}
 }

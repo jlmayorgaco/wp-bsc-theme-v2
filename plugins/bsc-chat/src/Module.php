@@ -2269,6 +2269,15 @@ final class Module {
 	 * @param array<string,mixed> $filters Filtros validados de la lista.
 	 */
 	private static function inbox_revision( Actor $who, array $filters ): ?string {
+		return self::revision_reader( $who )?->tag( $filters );
+	}
+
+	/**
+	 * Lector de huella y cola de atención con las cuentas del lector de la bandeja (PERF04, UX08).
+	 *
+	 * @param Actor $who Persona autenticada.
+	 */
+	private static function revision_reader( Actor $who ): ?InboxRevision {
 		$accounts = array();
 		foreach ( self::accounts() as $channel => $account ) {
 			$accounts[] = array(
@@ -2282,10 +2291,10 @@ final class Module {
 				'account' => self::WEB_ACCOUNT,
 			);
 		}
-		if ( array() === $accounts ) {
+		if ( array() === $accounts || ! in_array( 'bsc_chat_read', $who->capabilities, true ) ) {
 			return null;
 		}
-		return ( new InboxRevision( self::db(), self::crypto(), self::TEAM, $who->id, $accounts, in_array( 'bsc_chat_assign', $who->capabilities, true ), static fn(): int => self::now() ) )->tag( $filters );
+		return new InboxRevision( self::db(), self::crypto(), self::TEAM, $who->id, $accounts, in_array( 'bsc_chat_assign', $who->capabilities, true ), static fn(): int => self::now() );
 	}
 
 	/**
@@ -2324,7 +2333,8 @@ final class Module {
 				( new ControlController(
 					new ControlSummary(
 						self::ops(),
-						static fn( int $account, int $team ): array => self::tools()->attention( $team, self::now() ),
+						// UX08: la cola se cuenta con el filtro de visibilidad de la bandeja para quien consulta.
+						static fn( int $account, int $team ): ?array => self::revision_reader( self::actor( self::current_user() ) )?->attention(),
 						static fn( int $account, int $team ): array => self::spend()
 					),
 					self::ACCOUNT,

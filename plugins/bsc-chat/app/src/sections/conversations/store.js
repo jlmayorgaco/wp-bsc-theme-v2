@@ -287,13 +287,15 @@ class NullMap extends Map {
 export function createSession(userId) {
   const id = Number(userId);
   const valid = Number.isSafeInteger(id) && id > 0;
-  return valid ? { userId: id, drafts: new Map(), pending: new Map() } : { userId: 0, drafts: new NullMap(), pending: new NullMap() };
+  const filters = { term: '', channel: '', state: '' };
+  return valid ? { userId: id, drafts: new Map(), pending: new Map(), filters } : { userId: 0, drafts: new NullMap(), pending: new NullMap(), filters };
 }
 
 export function purgeSession(session) {
   if (!session) return;
   session.drafts.clear();
   session.pending.clear();
+  if (session.filters) Object.assign(session.filters, { term: '', channel: '', state: '' });
 }
 
 /** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */
