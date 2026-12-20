@@ -75,7 +75,13 @@ pass=0
 failed=()
 for id in "$@"; do
 	out="$("$PHP_BIN" "${PHP_ARGS[@]}" plugins/bsc-chat/tests/run.php "$id" 2>&1)"
-	if [ $? -eq 0 ]; then
+	code=$?
+	# Una suite que sale en 0 sin imprimir nada no probó nada (por ejemplo, un `exit` de un descriptor sin ABSPATH).
+	if [ $code -eq 0 ] && [ -z "$(printf %s "$out" | tr -d "[:space:]")" ]; then
+		out="La suite terminó sin imprimir nada: no se ejecutó."
+		code=1
+	fi
+	if [ $code -eq 0 ]; then
 		pass=$((pass + 1))
 	else
 		failed+=("$id")

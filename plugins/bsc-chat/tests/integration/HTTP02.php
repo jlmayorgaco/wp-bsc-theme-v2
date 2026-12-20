@@ -34,6 +34,9 @@ use BSC\Chat\Ports\UnitOfWork;
 if ( PHP_SAPI !== 'cli' || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 	exit( 1 );
 }
+
+// Los descriptores de `routes/` terminan con `exit` sin ABSPATH: sin esta línea la suite salía en verde sin probar nada.
+defined( 'ABSPATH' ) || define( 'ABSPATH', sys_get_temp_dir() . '/' );
 $src = dirname( __DIR__, 2 ) . '/src/';
 spl_autoload_register( static function ( string $class ) use ( $src ): void {
 	$prefix = 'BSC\\Chat\\';

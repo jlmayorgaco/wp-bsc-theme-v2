@@ -20,6 +20,9 @@ if ( 'cli' !== PHP_SAPI || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 	exit( 1 );
 }
 
+// Los descriptores de `routes/` terminan con `exit` sin ABSPATH: sin esta línea la suite salía en verde sin probar nada.
+defined( 'ABSPATH' ) || define( 'ABSPATH', sys_get_temp_dir() . '/' );
+
 foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Ports/UnitOfWork', 'Infrastructure/Db/UnitOfWork', 'Infrastructure/Security/Encryption', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/Routes' ) as $file ) {
 	require_once __DIR__ . '/../../src/' . $file . '.php';
 }
