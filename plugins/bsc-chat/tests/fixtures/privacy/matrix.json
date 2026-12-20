@@ -42,6 +42,7 @@
             "bsc_chat_configure",
             "bsc_chat_followup",
             "bsc_chat_monitor",
+            "bsc_chat_simulate",
             "manage_options"
         ]
     },
@@ -1598,6 +1599,96 @@
             "capability": "bsc_chat_configure",
             "access": "private",
             "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_scenarios",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "GET",
+            "path": "/simulation/scenarios",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_create",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "POST",
+            "path": "/simulation/runs",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_read",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "GET",
+            "path": "/simulation/runs/{run_id}",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_event",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "POST",
+            "path": "/simulation/runs/{run_id}/events",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_advance",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "POST",
+            "path": "/simulation/runs/{run_id}/advance",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_delete",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "DELETE",
+            "path": "/simulation/runs/{run_id}",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
             "scope": "global",
             "allow": [
                 "administradora"

@@ -28,6 +28,7 @@ final class Capabilities {
 		'bsc_chat_configure',
 		'bsc_chat_followup',
 		'bsc_chat_monitor',
+		'bsc_chat_simulate',
 	);
 
 	/**

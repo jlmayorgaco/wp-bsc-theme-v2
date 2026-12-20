@@ -190,6 +190,9 @@ use BSC\Chat\Http\ChannelSetupController;
 use BSC\Chat\Http\ExtensionsController;
 use BSC\Chat\Http\FollowupsController;
 use BSC\Chat\Http\PlaygroundController;
+use BSC\Chat\Http\SimulationController;
+use BSC\Chat\Infrastructure\Simulation\PersistentStore as SimulationPersistentStore;
+use BSC\Chat\Infrastructure\Simulation\World as SimulationWorld;
 use BSC\Chat\Infrastructure\Db\CorpusCases;
 use BSC\Chat\Infrastructure\Db\FollowupStore;
 use BSC\Chat\Application\Analytics\AssignOrderCredit;
@@ -937,7 +940,49 @@ final class Module {
 		if ( DemandController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
 			return self::demand_controller();
 		}
+		// SIM02: ejecuciones de ensayo aisladas. Solo con la bandera propia y el módulo activo; apagada, el archivo se rechaza y no hay rutas.
+		if ( SimulationController::class === $class && 'off' !== self::$mode && self::simulation_runs_flag() ) {
+			return self::simulation_controller();
+		}
 		throw new RuntimeException( 'handler_not_wired:' . substr( hash( 'sha256', $class ), 0, 8 ) );
+	}
+
+	/** Bandera de las rutas de simulación aislada: apagada por defecto, y un valor inválido cuenta como apagado. */
+	private static function simulation_runs_flag(): bool {
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_SIMULATION_RUNS', $invalid );
+	}
+
+	/**
+	 * SIM02: controlador de las ejecuciones de ensayo.
+	 *
+	 * Solo recibe el almacén propio (filas `bsc_chat_sim_*`), la fábrica de adaptadores falsos y el reloj: ni el catálogo, ni los
+	 * pedidos, ni los transportes ni las claves del sitio.
+	 */
+	private static function simulation_controller(): SimulationController {
+		$controller = self::once(
+			'simulation_controller',
+			static function (): SimulationController {
+				$store = new SimulationPersistentStore( self::db(), self::clock() );
+				$zone  = function_exists( 'wp_timezone_string' ) ? (string) wp_timezone_string() : '';
+				$zone  = in_array( $zone, \DateTimeZone::listIdentifiers(), true ) ? $zone : 'America/Bogota';
+				return new SimulationController(
+					$store,
+					SimulationWorld::factory(),
+					self::clock(),
+					static fn( int $actor ): array => $store->runs_of( 'site-' . ( function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 1 ), $actor ),
+					static function ( int $actor, string $operation, string $run_id, int $version, string $outcome ) use ( $store ): void {
+						$store->audit( $actor, $operation, $run_id, $version, $outcome );
+					},
+					'site-' . ( function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 1 ),
+					$zone,
+					self::ACCOUNT,
+					self::TEAM,
+					self::CHANNEL
+				);
+			}
+		);
+		return $controller instanceof SimulationController ? $controller : throw new RuntimeException( 'simulation_unavailable' );
 	}
 
 	/** Programa el barrido periódico una sola vez y solo si hay cola disponible. */

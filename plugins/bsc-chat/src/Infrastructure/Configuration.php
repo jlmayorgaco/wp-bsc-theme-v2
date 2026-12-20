@@ -37,6 +37,7 @@ final class Configuration {
 		'BSC_CHAT_EXTENSIONS',
 		'BSC_CHAT_CAMPAIGNS',
 		'BSC_CHAT_ANALYTICS',
+		'BSC_CHAT_SIMULATION_RUNS',
 	);
 
 	/**

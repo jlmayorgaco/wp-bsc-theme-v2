@@ -21,6 +21,7 @@ con cada ruta del módulo, así que un cambio de permisos exige cambiar el mapa 
 | `bsc_chat_monitor` | Monitoreo y analítica | no | sí | sí |
 | `bsc_chat_privacy` | Exportar y borrar datos de una titular | no | sí | sí |
 | `bsc_chat_configure` | Asistente, automatizaciones y claves de proveedores | no | no | sí (y `manage_options` para las claves) |
+| `bsc_chat_simulate` | Ejecuciones de simulación aisladas con datos ficticios (SIM02). Exige además `BSC_CHAT_SIMULATION_RUNS`. No concede nada sobre pedidos, clientas ni proveedores reales | no | no | sí |
 
 Una persona sin ninguna de estas capacidades (una clienta con cuenta) no recibe datos del chat: toda ruta responde 403 antes de
 validar el cuerpo o buscar el objeto, igual con un identificador existente que inexistente. Las rutas de la bolsa de compra

@@ -86,7 +86,7 @@ try {
 	check_f04( ! $wp->allows( 7, 'bsc_chat_read', 1, 2, 'unknown', null ), 'Canal desconocido' );
 	WP_Session_Tokens::$valid = false;
 	check_f04( ! $wp->allows( 7, 'bsc_chat_read', 1, 2, 'whatsapp', null ), 'Token retirado en servidor' );
-	check_f04( 10 === count( Capabilities::ALL ) && count( array_unique( Capabilities::ALL ) ) === 10, 'Capacidades únicas' );
+	check_f04( 11 === count( Capabilities::ALL ) && count( array_unique( Capabilities::ALL ) ) === 11, 'Capacidades únicas' );
 	$GLOBALS['f04_role'] = new class {
 		public array $caps = array( 'read' => true );
 		public int $writes = 0;
