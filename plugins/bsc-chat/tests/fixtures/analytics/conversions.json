@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "note": "Datos sintéticos de BI09. Importes en pesos colombianos enteros (el libro de BI04 los guarda en centavos, por 100). Nada de esto es de una persona real.",
+  "currency": "COP",
+  "pixel_id": "2354676272039459",
+  "measurement_id": "G-BI09FIXTURE",
+  "shopper": {
+    "meta_receipt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ga4_receipt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "client_id": "123456.1710000000",
+    "session_age_seconds": 240,
+    "fbp": "fb.1.1700000000000.123456789",
+    "fbc": "fb.1.1700000000000.AbCdEfGhIj"
+  },
+  "orders": {
+    "web_wompi": {
+      "id": 5101,
+      "number": "5101",
+      "gateway": "wompi",
+      "created_via": "checkout",
+      "paid_hours_ago": 0.2,
+      "items": [
+        { "product_id": 88, "variation_id": 0, "sku": "BSC-88", "name": "Serum de centella", "qty": 2, "total": 50000 },
+        { "product_id": 91, "variation_id": 0, "sku": "BSC-91", "name": "Protector solar", "qty": 1, "total": 30000 }
+      ],
+      "shipping": 12000,
+      "tax": 0,
+      "total": 92000
+    },
+    "web_other_gateway": {
+      "id": 5102,
+      "number": "5102",
+      "gateway": "cod",
+      "created_via": "checkout",
+      "paid_hours_ago": 0.2,
+      "items": [
+        { "product_id": 88, "variation_id": 0, "sku": "BSC-88", "name": "Serum de centella", "qty": 1, "total": 25000 }
+      ],
+      "shipping": 0,
+      "tax": 0,
+      "total": 25000
+    },
+    "web_chat_link": {
+      "id": 5103,
+      "number": "5103",
+      "gateway": "wompi",
+      "created_via": "checkout",
+      "paid_hours_ago": 0.1,
+      "items": [
+        { "product_id": 91, "variation_id": 0, "sku": "BSC-91", "name": "Protector solar", "qty": 3, "total": 90000 }
+      ],
+      "shipping": 0,
+      "tax": 0,
+      "total": 90000
+    },
+    "chat_created": {
+      "id": 5104,
+      "number": "5104",
+      "gateway": "wompi",
+      "created_via": "bsc-chat",
+      "paid_hours_ago": 0.1,
+      "items": [
+        { "product_id": 88, "variation_id": 0, "sku": "BSC-88", "name": "Serum de centella", "qty": 1, "total": 25000 }
+      ],
+      "shipping": 0,
+      "tax": 0,
+      "total": 25000
+    },
+    "old_paid": {
+      "id": 5105,
+      "number": "5105",
+      "gateway": "wompi",
+      "created_via": "checkout",
+      "paid_hours_ago": 120,
+      "items": [
+        { "product_id": 88, "variation_id": 0, "sku": "BSC-88", "name": "Serum de centella", "qty": 1, "total": 25000 }
+      ],
+      "shipping": 0,
+      "tax": 0,
+      "total": 25000
+    },
+    "mid_paid": {
+      "id": 5106,
+      "number": "5106",
+      "gateway": "wompi",
+      "created_via": "checkout",
+      "paid_hours_ago": 60,
+      "items": [
+        { "product_id": 88, "variation_id": 0, "sku": "BSC-88", "name": "Serum de centella", "qty": 1, "total": 25000 }
+      ],
+      "shipping": 0,
+      "tax": 0,
+      "total": 25000
+    }
+  },
+  "personal_sentinels": [
+    "ana.sentinela@example.invalid",
+    "3000000000",
+    "Alergia sentinela",
+    "Calle Falsa 123 sentinela",
+    "Texto de chat sentinela",
+    "Nota de cliente sentinela"
+  ],
+  "allowed_paths": {
+    "meta_server": {
+      "event_name": "constante `Purchase`",
+      "event_id": "meta `_meta_event_id` o HMAC de `wp_salt` y el pedido (bsc_meta_purchase_event_id)",
+      "event_time": "fecha de pago del pedido",
+      "event_source_url": "URL de checkout de WooCommerce",
+      "custom_data.content_ids[]": "ID de catálogo de Meta para WooCommerce por producto",
+      "custom_data.contents[].id": "ID de catálogo por línea",
+      "custom_data.contents[].quantity": "cantidad de la línea",
+      "custom_data.content_type": "constante `product`",
+      "custom_data.value": "total del pedido (productos, envío e impuestos)",
+      "custom_data.currency": "moneda del pedido",
+      "user_data.client_ip_address": "IP guardada por WooCommerce en el pedido",
+      "user_data.client_user_agent": "agente guardado por WooCommerce en el pedido",
+      "user_data.browser_id": "cookie `_fbp`, solo con permiso vigente",
+      "user_data.click_id": "cookie `_fbc`, solo con permiso vigente"
+    },
+    "meta_browser": {
+      "pixel": "ID del Pixel conectado",
+      "event_id": "el mismo de servidor",
+      "data.content_ids[]": "igual que servidor",
+      "data.contents[].id": "igual que servidor",
+      "data.contents[].quantity": "igual que servidor",
+      "data.content_type": "igual que servidor",
+      "data.value": "igual que servidor",
+      "data.currency": "igual que servidor"
+    },
+    "ga4_server": {
+      "client_id": "contexto guardado en el pedido (campo del formulario o cookie `_ga`)",
+      "timestamp_micros": "fecha de pago",
+      "consent.ad_user_data": "constante `DENIED`",
+      "consent.ad_personalization": "constante `DENIED`",
+      "events[].name": "constante `purchase`",
+      "events[].params.transaction_id": "número de pedido",
+      "events[].params.value": "suma de líneas pagadas, sin envío ni impuestos",
+      "events[].params.tax": "impuestos del pedido",
+      "events[].params.shipping": "envío del pedido",
+      "events[].params.currency": "moneda del pedido",
+      "events[].params.coupon": "códigos de cupón",
+      "events[].params.session_id": "sesión guardada, solo si tiene menos de un día",
+      "events[].params.items[].item_id": "SKU de la línea o su ID",
+      "events[].params.items[].item_name": "nombre del producto",
+      "events[].params.items[].price": "total de la línea entre unidades",
+      "events[].params.items[].quantity": "unidades",
+      "events[].params.items[].index": "posición de la línea"
+    }
+  },
+  "forbidden_fragments": [
+    "email",
+    "phone",
+    "address",
+    "note",
+    "thread",
+    "episode",
+    "message",
+    "health",
+    "refund",
+    "spend",
+    "ad_id",
+    "credit"
+  ]
+}
