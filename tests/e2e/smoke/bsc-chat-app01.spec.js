@@ -231,10 +231,12 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await second.goto(APP_URL + '#/asistente/conocimiento');
     await expect(second.getByRole('heading', { level: 1 })).toHaveText('Conocimiento del asistente');
 
-    // Sin hash entra en la primera sección permitida, sin dejar una entrada de historial de más.
+    // Sin hash, quien tiene acceso entra directamente a su bandeja.
     await second.goto(APP_URL);
-    await expect(second.getByRole('heading', { level: 1 })).toHaveText('Centro de control');
-    expect(new URL(second.url()).hash).toBe('#/inicio');
+    await expect(second.getByRole('heading', { level: 1 })).toHaveText('Conversaciones');
+    expect(new URL(second.url()).hash).toBe('#/conversaciones');
+    await expect(second.locator('#adminmenuwrap')).toBeVisible();
+    await expect(second.locator('#wpadminbar')).toBeVisible();
   });
 
   test('las pestañas del Asistente se quedan dentro de la aplicación (ya no hay vistas PHP)', async ({ context, page }, info) => {
@@ -384,7 +386,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await shot(page, info, 'app-1440-asesora');
   });
 
-  test('live: consulta cada 3 s con ETag, retrocede ante errores y se detiene con 401/403', async ({ context, page }) => {
+  test('live: consulta cada 2 s con ETag, retrocede ante errores y se detiene con 401/403', async ({ context, page }) => {
     const state = await serve(context);
     await page.clock.install();
     await open(page, state, { wait: false });
@@ -393,22 +395,27 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     expect(controlCalls(state)).toHaveLength(1);
     expect(controlCalls(state)[0].ifNoneMatch).toBeUndefined();
     await expect(page.locator('.bsc-app__frame')).toHaveAttribute('data-live', 'leader');
-    for (let i = 0; i < 2; i += 1) { await page.clock.runFor(3000); await expect.poll(() => controlCalls(state).length).toBe(i + 2); }
+    await page.clock.runFor(2100);
+    await expect.poll(() => controlCalls(state).length).toBe(2);
+    await page.clock.runFor(4100);
+    await expect.poll(() => controlCalls(state).length).toBe(3);
     // Las lecturas siguientes son condicionales y el servidor responde 304 sin cambiar la pantalla.
     expect(controlCalls(state).slice(1).every(c => c.ifNoneMatch === '"v1"')).toBe(true);
     await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
-    // Error 500: la espera se duplica (6 s, 12 s) y se conservan los últimos datos con aviso.
+    // Tras dos 304 pasan 8 s. El primer error cambia a la espera por fallos (4 s, 8 s).
     state.control = 500;
-    await page.clock.runFor(3000);
+    await page.clock.runFor(8200);
     await expect.poll(() => controlCalls(state).length).toBe(4);
     await expect(page.locator('.bsc-app__status')).toHaveText('No se pudo actualizar. Se muestran los últimos datos.');
-    await page.clock.runFor(5900);
+    await page.clock.runFor(3400);
     expect(controlCalls(state)).toHaveLength(4);
-    await page.clock.runFor(200);
+    await page.clock.runFor(800);
     await expect.poll(() => controlCalls(state).length).toBe(5);
     // Al volver el servicio se recupera sin intervención.
     state.control = null;
-    await page.clock.runFor(12100);
+    await page.clock.runFor(7400);
+    expect(controlCalls(state)).toHaveLength(5);
+    await page.clock.runFor(800);
     await expect.poll(() => controlCalls(state).length).toBe(6);
     await expect(page.locator('.bsc-app__status')).toHaveText('');
     // Un 403 detiene las consultas hasta que la persona reintente.
@@ -418,6 +425,34 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     const stopped = controlCalls(state).length;
     await page.clock.runFor(60000);
     expect(controlCalls(state)).toHaveLength(stopped);
+  });
+
+  test('live: sin cambios espacia 2, 4, 8 y 15 s, y vuelve a 2 s con actividad', async ({ context, page }) => {
+    const state = await serve(context);
+    await page.clock.install();
+    await open(page, state, { wait: false });
+    await page.clock.runFor(50);
+    await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
+    expect(controlCalls(state)).toHaveLength(1);
+    // Cada espera se cuenta desde la lectura anterior: 2 s, 4 s, 8 s, 15 s y 15 s (el techo). El margen absorbe el reloj simulado.
+    let expected = 1;
+    for (const wait of [2000, 4000, 8000, 15000, 15000]) {
+      await page.clock.runFor(wait - 400);
+      expect(controlCalls(state)).toHaveLength(expected);
+      await page.clock.runFor(800);
+      expected += 1;
+      await expect.poll(() => controlCalls(state).length).toBe(expected);
+    }
+    // Una tecla de la persona devuelve la cadencia a 2 s sin esperar el techo.
+    await page.keyboard.press('Shift');
+    await page.clock.runFor(2100);
+    await expect.poll(() => controlCalls(state).length).toBe(expected + 1);
+    // Los cambios del servidor también reinician la escalera.
+    state.etag = '"v2"';
+    await page.clock.runFor(2100);
+    await expect.poll(() => controlCalls(state).length).toBe(expected + 2);
+    await page.clock.runFor(2100);
+    await expect.poll(() => controlCalls(state).length).toBe(expected + 3);
   });
 
   test('live: pausada con la pestaña oculta y vuelve a consultar al mostrarse', async ({ context, page }) => {

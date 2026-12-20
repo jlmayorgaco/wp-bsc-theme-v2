@@ -572,7 +572,64 @@ final class Routes {
 				$command
 			);
 		}
-		return new WP_REST_Response( $result['data'], $result['status'], array( 'Cache-Control' => 'no-store' ) );
+		$headers = array( 'Cache-Control' => 'no-store' );
+		if ( 'GET' === $method && ! $public && 200 === $result['status'] ) {
+			$tag             = self::etag( $prepared['actor'], $result['data'] );
+			$headers['ETag'] = $tag;
+			if ( self::matches( (string) $request->get_header( 'If-None-Match' ), $tag ) ) {
+				return new WP_REST_Response( null, 304, $headers );
+			}
+		}
+		return new WP_REST_Response( $result['data'], $result['status'], $headers );
+	}
+
+	/**
+	 * Huella de una lectura privada: la misma persona y el mismo cuerpo dan la misma etiqueta.
+	 *
+	 * @param int                 $actor Persona autenticada.
+	 * @param array<string,mixed> $data Cuerpo ya proyectado.
+	 */
+	private static function etag( int $actor, array $data ): string {
+		return '"' . md5( $actor . ':' . (string) json_encode( self::steady( $data ), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR ) ) . '"';
+	}
+
+	/**
+	 * Aplana los campos que cambian con el reloj, no con los datos, para que no invaliden la etiqueta en cada lectura.
+	 *
+	 * `checked_at` se corta al minuto y las edades en segundos (`oldest_seconds`, `queue_lag_seconds`) se agrupan de 60 en 60.
+	 * El cuerpo que se envía no se toca: solo cambia lo que entra en la huella. Una pantalla que muestra la edad de una espera
+	 * se retrasa como mucho un minuto respecto del servidor.
+	 *
+	 * @param array<mixed> $data Cuerpo proyectado.
+	 * @return array<mixed>
+	 */
+	private static function steady( array $data ): array {
+		foreach ( $data as $key => $value ) {
+			if ( is_array( $value ) ) {
+				$data[ $key ] = self::steady( $value );
+			} elseif ( 'checked_at' === $key && is_string( $value ) ) {
+				$data[ $key ] = substr( $value, 0, 16 );
+			} elseif ( in_array( $key, array( 'oldest_seconds', 'queue_lag_seconds' ), true ) && is_int( $value ) ) {
+				$data[ $key ] = intdiv( $value, 60 );
+			}
+		}
+		return $data;
+	}
+
+	/**
+	 * Indica si `If-None-Match` ya trae la etiqueta vigente (admite lista y prefijo débil `W/`).
+	 *
+	 * @param string $header Valor recibido.
+	 * @param string $tag Etiqueta vigente.
+	 */
+	private static function matches( string $header, string $tag ): bool {
+		foreach ( explode( ',', $header ) as $candidate ) {
+			$candidate = trim( $candidate );
+			if ( '*' === $candidate || ( str_starts_with( $candidate, 'W/' ) ? substr( $candidate, 2 ) : $candidate ) === $tag ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

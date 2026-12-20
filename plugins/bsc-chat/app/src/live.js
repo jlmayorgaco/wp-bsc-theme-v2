@@ -14,14 +14,17 @@
 // o `{ type: 'error', error }`.
 //
 // Transporte por consultas:
-// - Solo consulta con la pestaña visible, cada 2-3 s por tema, con ETag / If-None-Match si la ruta lo admite.
+// - Solo consulta con la pestaña visible, con ETag / If-None-Match (el servidor responde 304 si nada cambió).
+// - Sondeo adaptativo (PERF02): empieza a 2 s y, mientras las respuestas son 304, espacia a 4, 8 y como máximo 15 s.
+//   Vuelve a 2 s al llegar datos nuevos, al recuperar el foco o la visibilidad y ante actividad de la persona (clic, tecla, toque).
 // - Una sola pestaña por navegador consulta (la líder, por concesión en localStorage) y reparte el resultado
 //   a las demás con BroadcastChannel. Sin BroadcastChannel no hay con quién compartir y cada pestaña consulta sola.
 // - Ante un error la espera se duplica hasta un minuto. Un 401 o un 403 detiene el tema hasta un `refresh`.
 import { ApiError, isFatal } from './api.js';
 
 export const TOPICS = Object.freeze({
-  control: { path: 'control', interval: 3000 },
+  // Los dos temas comparten cadencia (2 s y escalera de espera), así que en la práctica salen juntos: un solo pulso.
+  control: { path: 'control', interval: 2000 },
   // Bandeja (APP02): primera página de conversaciones. Trae versión, última actividad y responsable de cada hilo.
   inbox: { path: 'threads', query: { limit: 50 }, interval: 2000 },
 });
@@ -32,6 +35,7 @@ const BEAT = 2000;
 const LEASE_TTL = 6000;
 const INTEREST_TTL = 7000;
 const MAX_BACKOFF = 60000;
+const MAX_IDLE = 15000; // techo del espaciado cuando no hay cambios
 
 function plainError(error) {
   return { status: error.status || 0, code: error.code || '', message: error.message || '', retryAt: error.retryAt || 0 };
@@ -61,7 +65,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
   const visible = () => doc.visibilityState !== 'hidden';
   const post = (message) => { if (channel) channel.postMessage({ ...message, from: id }); };
   const state = (topic) => {
-    if (!polls.has(topic)) polls.set(topic, { timer: 0, controller: null, etag: '', failures: 0, fatal: false, running: false, at: 0, data: null });
+    if (!polls.has(topic)) polls.set(topic, { timer: 0, controller: null, etag: '', failures: 0, idle: 0, fatal: false, running: false, at: 0, data: null });
     return polls.get(topic);
   };
 
@@ -102,7 +106,8 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
 
   function delay(topic, st) {
     const base = topics[topic].interval;
-    return st.failures > 0 ? Math.min(base * 2 ** st.failures, MAX_BACKOFF) : base;
+    if (st.failures > 0) return Math.min(base * 2 ** st.failures, MAX_BACKOFF);
+    return Math.min(base * 2 ** st.idle, MAX_IDLE);
   }
   function schedule(topic, wait) {
     const st = state(topic);
@@ -126,10 +131,12 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       const recovered = st.failures > 0;
       st.failures = 0;
       if (!result.notModified) {
+        st.idle = 0;
         st.etag = result.etag;
         event = { type: 'data', data: result.data, at: Date.now() };
         st.data = event;
       } else if (recovered && st.data) {
+        st.idle = 0;
         // Sin cambios, pero la última lectura que vieron las vistas fue una falla: se reenvía el dato vigente.
         event = { ...st.data, at: Date.now() };
       }
@@ -140,6 +147,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       st.fatal = isFatal(error);
       event = { type: 'error', error };
     }
+    if (event === null) st.idle = Math.min(st.idle + 1, 4);
     st.running = false;
     st.at = Date.now();
     if (event) publish(topic, event);
@@ -163,6 +171,15 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       if (!st.timer && !st.running && !st.fatal) schedule(topic, Math.max(0, topics[topic].interval - (Date.now() - st.at)));
     });
     polls.forEach((st, topic) => { if (!union.has(topic)) halt(st); });
+  }
+
+  // Actividad: vuelve a la cadencia base y adelanta la próxima consulta si estaba espaciada.
+  function wake() {
+    polls.forEach((st, topic) => {
+      if (st.idle === 0) return;
+      st.idle = 0;
+      if (leader && st.timer && !st.running) schedule(topic, Math.max(0, topics[topic].interval - (Date.now() - st.at)));
+    });
   }
 
   function stopPolling() {
@@ -192,6 +209,8 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     } else if (message.t === 'interest') {
       peers.set(message.from, { topics: new Set((message.topics || []).filter((topic) => topics[topic])), at: Date.now() });
       if (leader) applyPolling();
+    } else if (message.t === 'wake') {
+      wake();
     } else if (message.t === 'bye') {
       peers.delete(message.from);
       if (leader) applyPolling();
@@ -200,7 +219,15 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     }
   }
 
-  const onVisibility = () => { if (!visible()) { stopPolling(); drop(); post({ t: 'bye' }); } sync(); };
+  const onVisibility = () => {
+    if (!visible()) { stopPolling(); drop(); post({ t: 'bye' }); } else polls.forEach((st) => { st.idle = 0; });
+    sync();
+  };
+  // La actividad solo cuenta si hay algo espaciado que adelantar; una pestaña que no lidera avisa a la líder.
+  const onActivity = () => {
+    if (!visible()) return;
+    if (leader) wake(); else if (wanted.size > 0) post({ t: 'wake' });
+  };
   const onOnline = () => {
     polls.forEach((st) => { st.failures = 0; });
     sync();
@@ -212,6 +239,8 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
 
   if (channel) channel.onmessage = (event) => receive(event.data);
   doc.addEventListener('visibilitychange', onVisibility);
+  ['pointerdown', 'keydown'].forEach((name) => doc.addEventListener(name, onActivity, true));
+  win.addEventListener('focus', onActivity);
   win.addEventListener('online', onOnline);
   win.addEventListener('storage', onStorage);
   win.addEventListener('pagehide', onHide);
@@ -228,6 +257,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       const st = state(topic);
       st.fatal = false;
       st.failures = 0;
+      st.idle = 0;
       st.etag = '';
       if (st.controller) st.controller.abort();
       let event;
@@ -255,6 +285,8 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       drop();
       post({ t: 'bye' });
       doc.removeEventListener('visibilitychange', onVisibility);
+      ['pointerdown', 'keydown'].forEach((name) => doc.removeEventListener(name, onActivity, true));
+      win.removeEventListener('focus', onActivity);
       win.removeEventListener('online', onOnline);
       win.removeEventListener('storage', onStorage);
       win.removeEventListener('pagehide', onHide);

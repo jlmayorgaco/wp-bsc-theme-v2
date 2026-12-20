@@ -64,9 +64,83 @@ final class Assets {
 	private static function enqueue_app(): void {
 		$base  = get_stylesheet_directory_uri() . '/plugins/bsc-chat/assets/';
 		$asset = App::asset();
-		wp_enqueue_style( 'bsc-chat-tokens', $base . 'css/tokens.css', array(), '1.0.0' );
-		wp_enqueue_style( 'bsc-chat-spa', $base . 'css/app.css', array( 'bsc-chat-tokens' ), $asset['version'] );
+		$css   = Screens::root() . '/assets/css/';
+		wp_enqueue_style( 'bsc-chat-tokens', $base . 'css/tokens.css', array(), self::version( $css . 'tokens.css' ) );
+		wp_enqueue_style( 'bsc-chat-spa', $base . 'css/app.css', array( 'bsc-chat-tokens' ), self::version( $css . 'app.css' ) );
 		wp_enqueue_script( 'bsc-chat-spa', $base . 'app/app.js', $asset['dependencies'], $asset['version'], true );
+		// PERF01: lo que WordPress y WooCommerce encolan para sus propias pantallas se retira al final, cuando ya todos encolaron.
+		if ( function_exists( 'add_action' ) ) {
+			add_action( 'admin_enqueue_scripts', array( self::class, 'trim_app' ), PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * Scripts de WordPress y WooCommerce que la aplicación no usa, por handle.
+	 *
+	 * La paleta de comandos de WordPress (`wp-commands`, `wp-core-commands`) y la de WooCommerce arrastran el editor de
+	 * bloques, `core-data`, `components` y `rich-text`: unos 980 KB de los 1.277 KB que cargaba la pantalla. La aplicación
+	 * solo depende de `wp-element` y `wp-api-fetch` (assets/app/app.asset.php). La barra de administración sigue entera:
+	 * el botón de la paleta solo se dibuja si `wp-core-commands` está encolado, así que desaparece con ella.
+	 *
+	 * @var list<string>
+	 */
+	public const APP_UNUSED = array(
+		'wp-commands',
+		'wp-core-commands',
+		'wp-abilities',
+		'wc-admin-command-palette',
+		'wc-admin-command-palette-analytics',
+		'wc-entities',
+	);
+
+	/**
+	 * Desencola y desregistra los scripts sobrantes, solo en la pantalla de la aplicación.
+	 *
+	 * Se desregistra solo lo que ningún script que se conserva necesita: si alguno lo pidiera, WordPress lo dejaría fuera
+	 * en silencio. Por eso se comprueba contra las dependencias de lo que sigue encolado.
+	 */
+	public static function trim_app(): void {
+		if ( ! self::app() || ! function_exists( 'wp_scripts' ) ) {
+			return;
+		}
+		foreach ( self::APP_UNUSED as $handle ) {
+			wp_dequeue_script( $handle );
+		}
+		$scripts = wp_scripts();
+		$needed  = array();
+		foreach ( $scripts->queue as $handle ) {
+			$needed[] = $handle;
+			foreach ( self::dependencies( $scripts, $handle ) as $dependency ) {
+				$needed[] = $dependency;
+			}
+		}
+		foreach ( self::APP_UNUSED as $handle ) {
+			if ( ! in_array( $handle, $needed, true ) ) {
+				wp_deregister_script( $handle );
+			}
+		}
+	}
+
+	/**
+	 * Dependencias directas e indirectas de un script registrado.
+	 *
+	 * @param \WP_Scripts $scripts Registro de scripts.
+	 * @param string      $handle Handle de partida.
+	 * @return list<string>
+	 */
+	private static function dependencies( \WP_Scripts $scripts, string $handle ): array {
+		$found = array();
+		$todo  = array( $handle );
+		while ( array() !== $todo ) {
+			$current = array_pop( $todo );
+			foreach ( $scripts->registered[ $current ]->deps ?? array() as $dependency ) {
+				if ( ! in_array( $dependency, $found, true ) ) {
+					$found[] = $dependency;
+					$todo[]  = $dependency;
+				}
+			}
+		}
+		return $found;
 	}
 
 	/** Carga la aplicación o, en una pantalla declarada, sus hojas y scripts. */
