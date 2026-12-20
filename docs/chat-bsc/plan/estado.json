@@ -1638,5 +1638,21 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG02.md",
     "reviewer": "revisor-msg02",
     "integrated": "191214a"
+  },
+  "UX12": {
+    "status": "done",
+    "owner": "luna-ux12",
+    "updated": "2026-12-20T21:12:38.097Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX12.md",
+    "reviewer": "revisor-ux12",
+    "integrated": "58c7c60"
+  },
+  "UX06": {
+    "status": "done",
+    "owner": "luna-ux06",
+    "updated": "2026-12-20T21:12:37.953Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX06.md",
+    "reviewer": "revisor-ux06",
+    "integrated": "58c7c60"
   }
 }
