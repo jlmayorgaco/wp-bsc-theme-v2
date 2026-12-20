@@ -18,6 +18,22 @@ use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
 use BSC\Chat\Application\Assistant\ApplyPlaybook;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
+use BSC\Chat\Application\Assistant\ComposeReply;
+use BSC\Chat\Application\Assistant\GuardBudget;
+use BSC\Chat\Application\Assistant\Tools\CatalogTool;
+use BSC\Chat\Application\Assistant\Tools\KnowledgeTool;
+use BSC\Chat\Application\Assistant\Tools\OrderTool;
+use BSC\Chat\Application\Assistant\Tools\PointsTool;
+use BSC\Chat\Application\Assistant\Tools\ShippingTool;
+use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
+use BSC\Chat\Application\Actions\CheckStock;
+use BSC\Chat\Application\Actions\ExplainShipping;
+use BSC\Chat\Application\Loyalty\PointsValue;
+use BSC\Chat\Domain\Assistant\AutonomyLevel;
+use BSC\Chat\Infrastructure\AI\GroundingGuard;
+use BSC\Chat\Infrastructure\AI\SimulatedAssistant;
+use BSC\Chat\Infrastructure\Db\UsageStore;
+use BSC\Chat\Infrastructure\Store\Tracking;
 use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
 use BSC\Chat\Application\Assistant\EscapeHatch;
@@ -63,6 +79,7 @@ use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
+use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Http\AssistantController;
 use BSC\Chat\Http\AutonomyController;
@@ -741,6 +758,9 @@ final class Module {
 				return 'retry';
 			}
 			self::ingest_web( $row['ref_id'] );
+			if ( 'simulation' === self::$mode && self::simulated_drafted() ) {
+				self::simulated_courtesy( $row['ref_id'] );
+			}
 			self::$dirty = true;
 			return 'done';
 		}
@@ -1169,6 +1189,8 @@ final class Module {
 				$replies = self::replies();
 				$copy    = self::copy();
 				$rules   = new LocalRules();
+				// Solo en simulación hay asistente simulado (CON02). Supervisado y automático siguen sin proveedor.
+				$sim     = 'simulation' === self::$mode ? new SimulatedAssistant() : null;
 				$actions = new ActionRegistry(
 					array(
 						Intent::Greet->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'greeting' ),
@@ -1177,17 +1199,18 @@ final class Module {
 						Intent::Pause->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'pause' ),
 						Intent::Decline->value  => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'decline-offer' ),
 						Intent::Buy->value      => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'buy' ),
-					)
+					) + ( null === $sim ? array() : self::simulated_actions( $copy ) )
 				);
 				return new ProcessTurn(
 					self::chat(),
 					self::work(),
 					self::clock(),
-					new ContextBuilder(),
+					null === $sim ? new ContextBuilder() : new HistoryContext(),
 					$actions,
 					static fn( SafeContext $context ): ?Intent => $rules->classify( $context ),
 					// Sin proveedor de IA conectado: lo que las reglas locales no resuelven pasa a una persona.
-					static fn( string $thread, string $request ) => null,
+					// En simulación lo clasifica el asistente simulado, por reglas y sin red.
+					static fn( string $thread, string $request ) => $sim,
 					static fn( Conversation $thread ): bool => true,
 					static function ( Conversation $thread ) use ( $replies ): void {
 						$replies->enqueue_bot( $thread );
@@ -1201,7 +1224,8 @@ final class Module {
 						$channel = self::thread_channel( $thread->id );
 						self::withdraw( $thread, self::accounts()[ $channel ] ?? '', $channel );
 					},
-					self::autonomy_policy(),
+					// En simulación con la bandera de la demostración, las intenciones permitidas salen redactadas sin asesora.
+					null !== $sim && self::simulated_drafted() ? AutonomyPolicy::fixed( AutonomyLevel::Drafted ) : self::autonomy_policy(),
 					static fn( Conversation $thread ): string => self::thread_channel( $thread->id ),
 					// Salida a una asesora (CX02), en unión con las reglas locales. Sin datos de cola ni horario configurados
 					// responde con la plantilla sin estimación. El redactor, la asesoría y la guía solo se conectan al
@@ -1225,11 +1249,180 @@ final class Module {
 						static function ( Conversation $thread ): void {
 							self::queue_notice( $thread );
 						}
-					)
+					),
+					null,
+					null,
+					null === $sim ? null : self::simulated_compose( $sim, $copy )
 				);
 			}
 		);
 		return $turn instanceof ProcessTurn ? $turn : throw new RuntimeException( 'process_turn_unavailable' );
+	}
+
+	/**
+	 * Indica si la demostración local pide que el asistente simulado conteste sin asesora (`BSC_CHAT_SIMULATE_AUTONOMY=drafted`).
+	 *
+	 * Sin la bandera, la simulación conserva el nivel por defecto de ADM02 (sugerencia): así las pruebas de IA25 y ADM02 no cambian.
+	 */
+	private static function simulated_drafted(): bool {
+		return 'drafted' === strtolower( (string) getenv( 'BSC_CHAT_SIMULATE_AUTONOMY' ) );
+	}
+
+	/**
+	 * Aviso de traspaso para una petición urgente (asesora, salud, reclamo) que `ProcessEvent` ya derivó sin pasar por el turno.
+	 *
+	 * Solo simulación con la bandera de la demostración. Sin él la clienta ve «Esperando respuesta» sin ningún texto. Se
+	 * ejecuta cuando el evento ya está procesado: la cortesía exige un evento procesado del mismo hilo. Idempotente: no repite
+	 * si la clienta ya tiene una respuesta posterior a su mensaje.
+	 *
+	 * @param string $event_id Evento web recién procesado.
+	 */
+	private static function simulated_courtesy( string $event_id ): void {
+		$db        = self::db();
+		$thread_id = $db->get_var( $db->prepare( "SELECT thread_id FROM `{$db->prefix}bsc_chat_events` WHERE id=%s AND state='processed'", $event_id ) );
+		if ( ! is_string( $thread_id ) || '' === $thread_id ) {
+			return;
+		}
+		$text = self::copy()->render( 'handoff' );
+		self::work()->run(
+			static function () use ( $thread_id, $event_id, $text ): void {
+				$current = self::chat()->get( $thread_id, self::TEAM );
+				if ( null === $current || ConversationState::Waiting !== $current->state || 'needs_review' !== $current->reason ) {
+					return;
+				}
+				$last = array_slice( self::chat()->messages( $thread_id, self::TEAM, max( 0, $current->sequence_no - 1 ) ), -1 );
+				if ( array() === $last || 'customer' !== $last[0]->author ) {
+					return;
+				}
+				$next = self::chat()->append( $thread_id, self::TEAM, new Message( $current->sequence_no + 1, 'bot', 'text', $text, Delivery::Pending ), $current->version );
+				self::replies()->enqueue_courtesy( $next, $event_id );
+			}
+		);
+	}
+
+	/**
+	 * Acciones de plantilla del asistente simulado para las intenciones que `LocalRules` deja sin acción (solo simulación).
+	 *
+	 * @param ReplyComposer $copy Textos aprobados.
+	 * @return array<string,callable(SafeContext,Conversation):?string>
+	 */
+	private static function simulated_actions( ReplyComposer $copy ): array {
+		$search = static function ( SafeContext $context ): array {
+			$query = SimulatedAssistant::product_query( $context->text );
+			return '' === $query ? array() : ( new BscCatalog() )->search_with_availability( $query );
+		};
+		return array(
+			Intent::Stock->value        => static fn( SafeContext $context, Conversation $thread ): ?string => '' === SimulatedAssistant::product_query( $context->text ) ? null : ( new CheckStock( static fn( string $query ): array => ( new BscCatalog() )->search_with_availability( $query ), $copy ) )->handle( SimulatedAssistant::product_query( $context->text ) ),
+			Intent::PriceConcern->value => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'price-concern' ),
+			// Menor precio entre las ofertas con existencias. Con menos de dos ofertas no hay comparación honesta: pasa a una asesora.
+			Intent::LowerSpend->value   => static function ( SafeContext $context, Conversation $thread ) use ( $search, $copy ): ?string {
+				$offers = array_values( array_filter( $search( $context ), static fn( $offer ): bool => $offer->available ) );
+				usort( $offers, static fn( $first, $second ): int => $first->price->cents <=> $second->price->cents );
+				if ( count( $offers ) < 2 ) {
+					return null;
+				}
+				$money = static fn( int $cents ): string => '$' . number_format( intdiv( $cents, 100 ), 0, ',', '.' );
+				return $copy->render(
+					'lower-spend',
+					array(
+						'best'        => $offers[0]->label,
+						'price'       => $money( $offers[0]->price->cents ),
+						'other'       => $offers[1]->label,
+						'other_price' => $money( $offers[1]->price->cents ),
+					)
+				);
+			},
+			// El precio por ml exige el volumen de cada oferta, que el catálogo aún no entrega: pasa a una asesora.
+			Intent::CompareSizes->value => static fn( SafeContext $context, Conversation $thread ): ?string => null,
+		);
+	}
+
+	/**
+	 * Respuesta redactada del asistente simulado: herramientas de lectura reales, guardia real y redactor determinista (solo simulación).
+	 *
+	 * @param SimulatedAssistant $sim Clasificador y redactor simulado.
+	 * @param ReplyComposer      $copy Textos aprobados.
+	 * @throws RuntimeException Si falta un servicio base del módulo.
+	 */
+	private static function simulated_compose( SimulatedAssistant $sim, ReplyComposer $copy ): ComposeReply {
+		$clock    = self::clock();
+		$offset   = new DateTimeZone( 'America/Bogota' );
+		$today    = $clock->now()->setTimezone( $offset );
+		$stock    = new CheckStock( static fn( string $query ): array => ( new BscCatalog() )->search_with_availability( $query ), $copy );
+		$shipping = new ExplainShipping( $copy, self::shipping_policy( $today ), $today );
+		$orders   = new OrderTool(
+			static fn(): bool => true,
+			// Falta el adaptador de identidad (`LinkThreads::recognise`): sin él toda visitante es «no verificada» y recibe el acceso.
+			static fn(): ?int => null,
+			static fn( int $customer ): array => function_exists( 'wc_get_orders' ) ? array_values( array_map( 'intval', (array) wc_get_orders( self::orders_query( $customer ) ) ) ) : array(),
+			new Tracking( self::db(), self::work() ),
+			static fn(): ?string => function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : null,
+			$copy
+		);
+		$points   = new PointsTool(
+			static fn(): ?int => null,
+			static fn( int $customer ): int => function_exists( 'bsc_bp_get_balance' ) ? max( 0, (int) bsc_bp_get_balance( $customer ) ) : throw new RuntimeException( 'balance_unavailable' ),
+			static fn( int $customer ): array => array(),
+			static fn(): array => array(),
+			static fn( int $customer ): string => function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : '',
+			new PointsValue( function_exists( 'points_to_currency' ) ? 'points_to_currency' : null ),
+			$clock,
+			$copy
+		);
+		$registry = new ToolRegistry(
+			new CatalogTool( $stock ),
+			new KnowledgeTool( self::knowledge_read(), self::TEAM ),
+			new ShippingTool( $shipping, $copy ),
+			$orders,
+			$points
+		);
+		return new ComposeReply(
+			$sim,
+			$registry,
+			static fn( string $text, array $results, string $context ): array => ( new GroundingGuard() )->check( $text, $results, $context ),
+			$copy,
+			new UsageStore( self::db(), self::work(), self::crypto() ),
+			$clock,
+			new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
+			new HistoryContext(),
+			'simulated',
+			'sim-1'
+		);
+	}
+
+	/**
+	 * Consulta de los pedidos de una clienta para WooCommerce: los diez más recientes, solo identificadores.
+	 *
+	 * @param int $customer Clienta verificada.
+	 * @return array<string,mixed>
+	 */
+	private static function orders_query( int $customer ): array {
+		return array(
+			'customer_id' => $customer,
+			'limit'       => 10,
+			'return'      => 'ids',
+		);
+	}
+
+	/**
+	 * Política de envío vigente a partir de las tarifas del tema. Sin ellas, sin política: la herramienta se abstiene.
+	 *
+	 * @param DateTimeImmutable $today Hoy en la zona del negocio.
+	 * @return array<string,string>
+	 */
+	private static function shipping_policy( DateTimeImmutable $today ): array {
+		if ( ! function_exists( 'bsc_get_bogota_shipping_price' ) || ! function_exists( 'bsc_get_other_shipping_price' ) || ! function_exists( 'bsc_get_san_andres_shipping_price' ) || ! function_exists( 'bsc_format_cop_shipping_price' ) || ! function_exists( 'bsc_free_shipping_copy' ) || ! function_exists( 'home_url' ) ) {
+			return array();
+		}
+		$day = $today->format( 'Y-m-d' );
+		return array(
+			'source'      => (string) home_url( '/shipping-returns/', 'https' ),
+			'reviewed_by' => 'tarifas del tema',
+			'reviewed_at' => $day,
+			'starts_on'   => $day,
+			'ends_on'     => $today->modify( '+1 day' )->format( 'Y-m-d' ),
+			'text'        => 'Envío a Bogotá y Cundinamarca: ' . bsc_format_cop_shipping_price( bsc_get_bogota_shipping_price() ) . '. Al resto del país: ' . bsc_format_cop_shipping_price( bsc_get_other_shipping_price() ) . '. A San Andrés: ' . bsc_format_cop_shipping_price( bsc_get_san_andres_shipping_price() ) . '. Envío gratis: ' . bsc_free_shipping_copy() . '.',
+		);
 	}
 
 	/** Textos compilados del módulo o el sustituto de ensayo. */

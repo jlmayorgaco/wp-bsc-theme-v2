@@ -13,7 +13,7 @@ use BSC\Chat\Domain\Sales\RoutineQuestion;
 use InvalidArgumentException;
 
 /**
- * Las únicas herramientas que el redactor puede pedir: catálogo, conocimiento y envío.
+ * Las únicas herramientas que el redactor puede pedir: catálogo, conocimiento, envío, pedido y puntos.
  *
  * El conjunto es fijo en el constructor: ni la clienta, ni un resultado, ni un bloque de guía pueden agregar otra.
  * Un nombre fuera de la lista, un argumento ajeno o un valor con aspecto de marcado se rechazan antes de ejecutar.
@@ -24,19 +24,24 @@ final readonly class ToolRegistry {
 		CatalogTool::NAME   => array( 'query' ),
 		KnowledgeTool::NAME => array( 'query' ),
 		ShippingTool::NAME  => array( 'destination' ),
+		// Pedido y puntos no admiten argumentos: la clienta se resuelve en el servidor, nunca por lo que se escribe.
+		OrderTool::NAME     => array(),
+		PointsTool::NAME    => array(),
 	);
 
 	/** Largo máximo de un argumento, en caracteres. */
 	private const MAX_ARG = 120;
 
 	/**
-	 * Recibe las tres herramientas.
+	 * Recibe las herramientas. Pedido y puntos son opcionales: sin ellas el conjunto es el de siempre.
 	 *
-	 * @param CatalogTool   $catalog Precio y stock.
-	 * @param KnowledgeTool $knowledge Conocimiento con fuente.
-	 * @param ShippingTool  $shipping Política de envío.
+	 * @param CatalogTool     $catalog Precio y stock.
+	 * @param KnowledgeTool   $knowledge Conocimiento con fuente.
+	 * @param ShippingTool    $shipping Política de envío.
+	 * @param OrderTool|null  $order Estado de los pedidos de la clienta verificada (NEG03).
+	 * @param PointsTool|null $points Bubble Points de la clienta verificada (NEG05).
 	 */
-	public function __construct( private CatalogTool $catalog, private KnowledgeTool $knowledge, private ShippingTool $shipping ) {}
+	public function __construct( private CatalogTool $catalog, private KnowledgeTool $knowledge, private ShippingTool $shipping, private ?OrderTool $order = null, private ?PointsTool $points = null ) {}
 
 	/**
 	 * Nombres disponibles, siempre los mismos.
@@ -44,7 +49,20 @@ final readonly class ToolRegistry {
 	 * @return list<string>
 	 */
 	public function names(): array {
-		return array_keys( self::ARGS );
+		return array_keys( array_filter( self::ARGS, fn( string $name ): bool => $this->has( $name ), ARRAY_FILTER_USE_KEY ) );
+	}
+
+	/**
+	 * Indica si la herramienta está conectada en este registro.
+	 *
+	 * @param string $name Nombre.
+	 */
+	private function has( string $name ): bool {
+		return match ( $name ) {
+			OrderTool::NAME  => null !== $this->order,
+			PointsTool::NAME => null !== $this->points,
+			default          => isset( self::ARGS[ $name ] ),
+		};
 	}
 
 	/**
@@ -57,7 +75,7 @@ final readonly class ToolRegistry {
 	 * @throws InvalidArgumentException `tool_not_allowed` o `tool_args`.
 	 */
 	public function run( string $name, array $args, int $call ): array {
-		if ( ! isset( self::ARGS[ $name ] ) || $call < 1 ) {
+		if ( ! isset( self::ARGS[ $name ] ) || ! $this->has( $name ) || $call < 1 ) {
 			throw new InvalidArgumentException( 'tool_not_allowed' );
 		}
 		$clean = array();
@@ -75,6 +93,8 @@ final readonly class ToolRegistry {
 		$result = match ( $name ) {
 			CatalogTool::NAME   => $this->catalog->run( $clean ),
 			KnowledgeTool::NAME => $this->knowledge->run( $clean ),
+			OrderTool::NAME     => $this->order?->run( $clean ) ?? throw new InvalidArgumentException( 'tool_not_allowed' ),
+			PointsTool::NAME    => $this->points?->run( $clean ) ?? throw new InvalidArgumentException( 'tool_not_allowed' ),
 			default             => $this->shipping->run( $clean ),
 		};
 		foreach ( $result['items'] as $index => $item ) {

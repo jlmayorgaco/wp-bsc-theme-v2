@@ -205,8 +205,8 @@ final class GroundingGuard {
 		return match ( $type ) {
 			'price' => 'product' === $kind && is_int( $item['price_cents'] ?? null ),
 			'name'  => 'product' === $kind && is_string( $item['label'] ?? null ) && '' !== $item['label'],
-			'kb'    => ( 'knowledge' === $kind || 'shipping' === $kind ) && is_string( $item['text'] ?? null ) && '' !== $item['text'],
-			default => 'product' === $kind && is_string( $item['url'] ?? null ) && '' !== $item['url'],
+			'kb'    => in_array( $kind, array( 'knowledge', 'shipping', 'order', 'points' ), true ) && is_string( $item['text'] ?? null ) && '' !== $item['text'],
+			default => in_array( $kind, array( 'product', 'order', 'points' ), true ) && is_string( $item['url'] ?? null ) && '' !== $item['url'],
 		};
 	}
 

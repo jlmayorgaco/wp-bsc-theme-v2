@@ -34,6 +34,7 @@ use Throwable;
  * - Si se consultó y ningún resultado trae algo, o la confianza no alcanza, el asistente se abstiene.
  * - El modelo no escribe hechos, los referencia: importes, nombres, enlaces y textos de política se sustituyen
  *   desde los resultados con marcadores `[[price:REF]]`, `[[name:REF]]`, `[[kb:REF]]` y `[[url:REF]]`.
+ *   `[[kb:]]` acepta conocimiento, envío, pedido y puntos; `[[url:]]`, además del producto, el enlace de cuenta de pedido y puntos.
  * - El guardia revisa el texto ya sustituido. Si rechaza, la respuesta nunca sale: traspaso con la plantilla.
  *
  * La guía de estilo (ADM05 y ADM18) entra solo por `$guidance`, saneada y acotada, y no puede alterar nada de lo anterior.
@@ -441,11 +442,13 @@ final class ComposeReply {
 			function ( array $marker ) use ( $items, &$valid ): string {
 				$item  = $items[ $marker[2] ] ?? null;
 				$kind  = $item['kind'] ?? null;
+				$link  = in_array( $kind, array( 'product', 'order', 'points' ), true );
+				$fact  = in_array( $kind, array( 'knowledge', 'shipping', 'order', 'points' ), true );
 				$value = null === $item ? null : match ( $marker[1] ) {
 					'price' => 'product' === $kind && is_int( $item['price_cents'] ) ? $this->money( $item['price_cents'] ) : null,
 					'name'  => 'product' === $kind ? $item['label'] : null,
-					'url'   => 'product' === $kind ? $item['url'] : null,
-					default => 'knowledge' === $kind || 'shipping' === $kind ? $item['text'] : null,
+					'url'   => $link ? $item['url'] : null,
+					default => $fact ? $item['text'] : null,
 				};
 				if ( ! is_string( $value ) || '' === $value ) {
 					$valid = false;

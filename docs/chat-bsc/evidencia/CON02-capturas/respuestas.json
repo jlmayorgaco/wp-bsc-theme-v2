@@ -1,0 +1,27 @@
+[
+  {
+    "pregunta": "hola",
+    "respuesta": "¡Hola! Soy la asistente virtual de BSC 💗 ¿Ya tienes algo en mente o te ayudo a elegir?",
+    "segundos": 3.1
+  },
+  {
+    "pregunta": "tienen protector solar?",
+    "respuesta": "Claro, mira lo que encontré.\nBlack Rice Moisture Airyfit Sunscreen HARUHARU WONDER está agotado por ahora.\nUltra UV Shield Sun Essence FRUDIA está agotado por ahora.\nHyaluronic Acid Natural Sun Cream ISNTREE está agotado por ahora.",
+    "segundos": 3
+  },
+  {
+    "pregunta": "cuánto cuesta el envío a Cali?",
+    "respuesta": "Envío a Bogotá y Cundinamarca: $10.000 COP. Al resto del país: $18.000 COP. A San Andrés: $38.000 COP. Envío gratis: En compras desde $300.000 COP.",
+    "segundos": 3.1
+  },
+  {
+    "pregunta": "cuántos puntos tengo?",
+    "respuesta": "Bubble Points es el programa de puntos de BSC: sumas puntos con tus compras y los cambias por un cupón de descuento para una próxima compra. Para ver tu saldo, inicia sesión en tu cuenta de BSC. Cuando lo hagas, te cuento todo por aquí.",
+    "segundos": 3.1
+  },
+  {
+    "pregunta": "quiero hablar con una asesora",
+    "respuesta": "Voy a pedirle al equipo de BSC que te ayude por aquí.",
+    "segundos": 3.1
+  }
+]
