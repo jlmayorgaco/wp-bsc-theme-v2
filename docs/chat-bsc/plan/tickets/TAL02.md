@@ -20,6 +20,12 @@ La autoridad de cupos sigue en plugins/talleres. Usar funciones de store, checko
 - `plugins/bsc-chat/src/Application/Workshops/PrepareBookingLink.php`
 - `plugins/bsc-chat/src/Application/Workshops/OnBookingConfirmed.php`
 - `plugins/bsc-chat/src/Infrastructure/Store/WorkshopCheckout.php`
+- `plugins/bsc-chat/src/Ports/WorkshopBookings.php`
+- `plugins/bsc-chat/messages/es_CO/workshop-booking.md`
+- `tools/build-bsc-chat-copy.cjs`
+- `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
+- `plugins/bsc-chat/generated/copy.php`
+- `plugins/bsc-chat/tests/integration/CON01.php`
 - `plugins/bsc-chat/tests/integration/TAL02.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

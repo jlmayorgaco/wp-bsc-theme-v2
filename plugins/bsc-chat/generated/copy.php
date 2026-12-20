@@ -741,6 +741,26 @@ Hola, vengo del chat de la tienda de Bubble Skin Care y quiero seguir mi convers
 Por ahora no tenemos un número de WhatsApp disponible. Puedes dejarnos tu contacto o escribirnos más tarde.
 ',
 	),
+	'messages/es_CO/workshop-booking.md' => array(
+		'sha256' => 'd2091038bfbd2ce96db372b62da109fcfe8640efacaf94ff5d5028734a27e770',
+		'text' => '# Reserva de taller
+
+Cada sección `@@` es un texto aparte que elige `OnBookingConfirmed` según el estado de la reserva en Talleres: `pending` (pedido creado, pago sin acreditar, sin vencimiento), `pending_until` (igual, con vencimiento), `confirmed` (Talleres confirmó el cupo y el pago está acreditado), `expired` (el cupo se liberó antes del pago) y `late` (borrador interno cuando el pago llega sin cupo vigente: no se envía a la clienta; `suggestion` es el rótulo que lo antecede). Marcadores, todos siempre presentes: `workshop` (nombre del taller), `slot` (horario tal como lo publica Talleres), `seats` (por ejemplo `2 personas`), `order` (número del pedido con almohadilla, por ejemplo `#1234`) y `expires` (fecha y hora de vencimiento, solo en `pending_until`; las demás secciones no lo usan). `pending_until` solo se elige cuando Talleres tiene un vencimiento real. Ninguna sección promete reembolso, cambio de fecha ni cupo mientras el pago no esté acreditado. Estas líneas no se envían.
+
+@@ pending
+Tu cupo en {{workshop}} ({{slot}}, {{seats}}) está pendiente de pago, pedido {{order}}. Queda confirmado cuando se acredite el pago.
+@@ pending_until
+Tu cupo en {{workshop}} ({{slot}}, {{seats}}) está pendiente de pago, pedido {{order}}. Lo guardamos hasta {{expires}}. Si el pago no se acredita antes, el cupo se libera para otras personas.
+@@ confirmed
+Tu cupo en {{workshop}} quedó confirmado: {{slot}}, {{seats}}. Pedido {{order}}.
+@@ expired
+El tiempo para pagar tu cupo en {{workshop}} ({{slot}}, pedido {{order}}) terminó y el cupo se liberó. Si quieres, te ayudo a buscar otro horario disponible.
+@@ late
+Pago recibido del pedido {{order}} sin cupo vigente en {{workshop}} ({{slot}}, {{seats}}): el cupo se liberó antes de acreditarse el pago. No confirmar ni prometer reembolso o cambio de fecha. Revisar con la clienta.
+@@ suggestion
+Pago tardío de taller, para la asesora:
+',
+	),
 	'prompts/classify.md' => array(
 		'sha256' => 'a4768cb2f6bbd18b2ec04cf357744ba4addd5bc7a2ea7fb277d7e5db202ee970',
 		'text' => 'Clasifica solo la intención del último texto recibido por la tienda Bubble Skin Care.
