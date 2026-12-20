@@ -30,7 +30,7 @@ final readonly class HealthQueries {
 	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public static function validate( int $account, int $team, string $channel ): void {
-		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
+		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
 	}
@@ -80,6 +80,7 @@ final readonly class HealthQueries {
 				'connected'  => $metrics['connected'],
 				'inbound'    => $metrics['inbound'],
 				'outbound'   => ! $state['paused'] && $metrics['connected'],
+				'paused'     => $state['paused'],
 				'checked_at' => $metrics['checked_at'],
 				'version'    => $state['version'],
 			);

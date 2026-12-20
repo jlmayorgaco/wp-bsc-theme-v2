@@ -49,9 +49,33 @@ final readonly class ChannelsController {
 					'assignee' => null,
 				);
 			},
-			fn(): array => $this->health->channels( $this->account, $this->team, $this->channels ),
+			fn(): array => $this->health->channels( $this->account, $this->team, $this->channels ) + array( 'web' => $this->web() ),
 			static fn( array $data ): array => $data,
 			static fn( array $data ): array => $data
 		);
+	}
+
+	/**
+	 * Destino web: se pausa por separado de Meta. Si no se puede leer, queda desconocido (`paused` nulo), nunca «activo».
+	 *
+	 * @return array{channel:string,pausable:bool,paused:bool|null,version:int}
+	 */
+	private function web(): array {
+		try {
+			$item = $this->health->channels( $this->account, $this->team, array( 'web' ) )['items'][0];
+			return array(
+				'channel'  => 'web',
+				'pausable' => true,
+				'paused'   => $item['paused'],
+				'version'  => $item['version'],
+			);
+		} catch ( \Throwable ) {
+			return array(
+				'channel'  => 'web',
+				'pausable' => true,
+				'paused'   => null,
+				'version'  => 0,
+			);
+		}
 	}
 }

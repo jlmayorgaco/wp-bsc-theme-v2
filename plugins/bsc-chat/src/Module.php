@@ -859,7 +859,7 @@ final class Module {
 			) )->bind( $routes );
 			$health = new HealthQueries( self::ops() );
 			( new ChannelsController( $health, self::ACCOUNT, self::TEAM, array( self::CHANNEL, 'instagram' ), $policy ) )->bind( $routes );
-			( new OpsController( $health, new PauseChannel( self::ops(), self::reconcile() ), self::ACCOUNT, self::TEAM, self::CHANNEL, 'suggest', self::CHANNELS ) )->bind( $routes );
+			( new OpsController( $health, new PauseChannel( self::ops(), self::reconcile() ), self::ACCOUNT, self::TEAM, self::CHANNEL, 'suggest', array_merge( self::CHANNELS, array( 'web' ) ) ) )->bind( $routes );
 			self::extend( $routes );
 			try {
 				self::bind_sales( $routes, $scope, $actor );
@@ -1812,8 +1812,8 @@ final class Module {
 						// La cortesía tras un traspaso es servicio dentro de la ventana: lleva el mismo permiso que una respuesta de servicio.
 						$purpose = 'courtesy' === $purpose ? 'service' : $purpose;
 						return array(
-							// La pausa del Centro de control es de WhatsApp e Instagram: el canal web no tiene estado de operación propio.
-							'paused' => 'web' === $identity->channel ? false : $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],
+							// La pausa de Meta frena toda salida del canal. La de Web (SUP02) frena solo al bot: la persona sigue respondiendo.
+							'paused' => 'web' === $identity->channel ? ( 'bot' === $message->author && self::web_bot_paused() ) : $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],
 							'grant'  => array(
 								'channel' => $identity->channel,
 								'account' => $identity->account,
@@ -2182,7 +2182,7 @@ final class Module {
 					),
 					self::ACCOUNT,
 					self::TEAM,
-					self::CHANNELS,
+					self::web_on() ? array_merge( self::CHANNELS, array( 'web' ) ) : self::CHANNELS,
 					static fn(): string => self::$mode,
 					static fn( int $user ): bool => function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_configure' )
 				) )->bind( $routes );
@@ -2343,7 +2343,7 @@ final class Module {
 						return Secrets::get( $id );
 					},
 					static fn( string $id ): ?string => $env[ $id ] ?? Secrets::setting_name( $id ),
-					static fn( string $channel ): array => 'web' === $channel ? array( 'pause_covers' => false ) : array()
+					static fn( string $channel ): array => 'web' === $channel ? array( 'pause_covers' => true ) : array()
 				);
 			}
 		);
@@ -3910,6 +3910,18 @@ final class Module {
 			}
 		);
 		return true === $on;
+	}
+
+	/**
+	 * Si el bot web debe callar: pausa web vigente o estado que no se puede leer (desconocido es seguro).
+	 * Es independiente de Meta y no afecta a las respuestas de una persona.
+	 */
+	private static function web_bot_paused(): bool {
+		try {
+			return true === self::ops()->state( self::ACCOUNT, self::TEAM, 'web' )['paused'];
+		} catch ( Throwable ) {
+			return true;
+		}
 	}
 
 	/**

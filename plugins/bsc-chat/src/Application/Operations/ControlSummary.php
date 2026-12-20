@@ -60,6 +60,10 @@ final readonly class ControlSummary {
 		$alerts = array();
 		foreach ( array_values( array_unique( $channels ) ) as $channel ) {
 			HealthQueries::validate( $account, $team, $channel );
+			if ( 'web' === $channel ) {
+				$items[] = $this->web( $account, $team );
+				continue;
+			}
 			$state   = $this->store->state( $account, $team, $channel );
 			$metrics = $this->store->metrics( $account, $team, $channel );
 			$connected = $metrics['connected'];
@@ -111,6 +115,45 @@ final readonly class ControlSummary {
 			'spend'     => $spend,
 			'alerts'    => $alerts,
 			'can_pause' => $can_pause,
+		);
+	}
+
+	/**
+	 * Estado de la pausa web. Si no se puede leer queda «desconocido»: `paused` nulo y versión 0, sin ofrecer reanudar.
+	 * El servidor trata ese estado como pausado para el bot (ver `Module::web_bot_paused`); la persona sigue respondiendo.
+	 *
+	 * @param int $account Cuenta autorizada.
+	 * @param int $team Equipo autorizado.
+	 * @return array<string,mixed>
+	 */
+	private function web( int $account, int $team ): array {
+		try {
+			$state = $this->store->state( $account, $team, 'web' );
+		} catch ( Throwable ) {
+			return array(
+				'channel'           => 'web',
+				'state'             => 'unknown',
+				'connected'         => true,
+				'inbound'           => true,
+				'outbound'          => false,
+				'paused'            => null,
+				'version'           => 0,
+				'checked_at'        => null,
+				'queue_lag_seconds' => 0,
+				'failed_jobs'       => 0,
+			);
+		}
+		return array(
+			'channel'           => 'web',
+			'state'             => $state['paused'] ? 'paused' : 'active',
+			'connected'         => true,
+			'inbound'           => true,
+			'outbound'          => ! $state['paused'],
+			'paused'            => $state['paused'],
+			'version'           => $state['version'],
+			'checked_at'        => $state['checked_at'],
+			'queue_lag_seconds' => 0,
+			'failed_jobs'       => 0,
 		);
 	}
 

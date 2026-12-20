@@ -72,21 +72,22 @@ final class OperationsStore implements OperationsStorePort {
 	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function key( int $account, int $team, string $channel ): string {
-		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) ) {
+		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
 		return 'bsc_chat_ops_' . hash( 'sha256', $account . ':' . $team . ':' . $channel );
 	}
 
 	/**
-	 * Inicia cada canal con salidas pausadas.
+	 * Inicia cada canal de Meta con salidas pausadas. Web arranca activo: ya respondía antes de existir su pausa.
 	 *
+	 * @param string $channel Canal vinculado.
 	 * @return array{version:int,paused:bool,checked_at:string}
 	 */
-	private function initial(): array {
+	private function initial( string $channel ): array {
 		return array(
 			'version'    => 1,
-			'paused'     => true,
+			'paused'     => 'web' !== $channel,
 			'checked_at' => '1970-01-01T00:00:00Z',
 		);
 	}
@@ -126,7 +127,7 @@ final class OperationsStore implements OperationsStorePort {
 		if ( $this->read_failed() ) {
 			throw new RuntimeException( 'ops_read_failed' );
 		}
-		return null === $raw ? $this->initial() : $this->decode( (string) $raw );
+		return null === $raw ? $this->initial( $channel ) : $this->decode( (string) $raw );
 	}
 
 	/**
@@ -210,7 +211,7 @@ final class OperationsStore implements OperationsStorePort {
 		}
 		return $this->work->run_or_join(
 			function () use ( $key, $account, $team, $channel, $version, $paused, $actor ): int {
-				$initial = wp_json_encode( $this->initial(), JSON_THROW_ON_ERROR );
+				$initial = wp_json_encode( $this->initial( $channel ), JSON_THROW_ON_ERROR );
 				$result  = $this->db->query(
 					$this->db->prepare( "INSERT IGNORE INTO {$this->db->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')", $key, $initial )
 				);

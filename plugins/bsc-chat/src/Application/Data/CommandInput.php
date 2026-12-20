@@ -97,8 +97,8 @@ final class CommandInput {
 					}
 					break;
 				case 'channel':
-					// La pausa es de Meta: el canal web no se pausa desde ahí. La prueba del asistente sí lo admite.
-					if ( ! in_array( $value, 'Pause' === $schema ? array( 'whatsapp', 'instagram' ) : array( 'whatsapp', 'instagram', 'web' ), true ) ) {
+					// La pausa y la prueba del asistente admiten los tres canales; Web se pausa aparte de Meta (SUP02).
+					if ( ! in_array( $value, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 						return false;
 					}
 					break;

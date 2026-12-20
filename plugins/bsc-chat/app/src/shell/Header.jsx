@@ -5,7 +5,7 @@ import { isFatal, uuid } from '../api.js';
 import { hrefOf } from '../router.js';
 import { Sections } from './Nav.jsx';
 
-export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram' };
+export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Web' };
 export const MODES = { off: 'Apagado', simulation: 'Simulación', supervised: 'Supervisado', auto: 'Automático' };
 export const channelName = (channel) => CHANNELS[channel] || 'Canal';
 
@@ -15,9 +15,29 @@ export function duration(seconds) {
   return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
 }
 
+/** «WhatsApp», «WhatsApp e Instagram». */
+export function names(list) {
+  const items = list.map((c) => channelName(c.channel));
+  if (items.length < 2) return items.join('');
+  const last = items[items.length - 1];
+  return items.slice(0, -1).join(', ') + (/^[iI]/.test(last) ? ' e ' : ' y ') + last;
+}
+
+/** Estado de un destino con las mismas palabras en todo el panel. `paused` nulo es «sin leer»: nunca se da por activo. */
+export function stateWord(c) {
+  return c.paused === null || c.paused === undefined ? 'sin leer' : c.paused ? 'en pausa' : 'activo';
+}
+
+/** Estado de todos los destinos, Web incluido. Sin lectura del servidor no afirma nada. */
+export function stateLine(channels, known) {
+  if (!known) return 'Estado sin leer: no se sabe qué canales están en pausa.';
+  return channels.map((c) => channelName(c.channel) + ' ' + stateWord(c)).join(' · ');
+}
+
 /** Canales a los que aplica la acción: los que no están en pausa (pausar) o sí lo están (reanudar), dentro del alcance. */
 function eligible(channels, intent, scope) {
-  return channels.filter((c) => (intent === 'pause' ? !c.paused : c.paused) && (scope === 'all' || c.channel === scope));
+  // Un destino sin leer (paused nulo) no se ofrece ni para pausar ni para reanudar: no se actúa a ciegas.
+  return channels.filter((c) => (intent === 'pause' ? c.paused === false : c.paused === true) && (scope === 'all' || c.channel === scope));
 }
 
 /** Espera máxima por la respuesta de una pausa antes de dar el resultado por incierto. */
@@ -43,6 +63,10 @@ function PauseDialog({ client, control, intent, initialScope, attempts, identity
   const all = summary ? summary.channels : [];
   const channels = eligible(all, intent, 'all');
   const targets = scope === 'all' ? channels : channels.filter((c) => c.channel === scope);
+  const scopeNames = names(targets);
+  const untouched = all.filter((c) => !targets.includes(c));
+  const rest = untouched.length ? ' No cambia: ' + untouched.map((c) => channelName(c.channel) + ' (' + stateWord(c) + ')').join(', ') + '.' : '';
+  const webNote = targets.some((c) => c.channel === 'web') ? ' En Web solo se detiene el bot; las asesoras siguen respondiendo.' : '';
   const canSubmit = !busy && !unsure && targets.length > 0 && Boolean(summary) && summary.can_pause !== false;
   const options = [['all', 'Todos los canales'], ...channels.map((c) => [c.channel, channelName(c.channel)])];
 
@@ -146,8 +170,8 @@ function PauseDialog({ client, control, intent, initialScope, attempts, identity
         const everything = scope === 'all';
         const left = ' Lo pendiente queda en revisión y no se reenvía solo.';
         control.announce(pausing
-          ? (everything ? 'Bot en pausa en todos los canales.' : 'Canal ' + channelName(scope) + ' en pausa.')
-          : (everything ? 'Bot reanudado.' + left : 'Canal ' + channelName(scope) + ' reanudado.' + left));
+          ? (everything ? 'Bot en pausa en ' + scopeNames + '.' : 'Canal ' + channelName(scope) + ' en pausa.') + webNote + rest
+          : (everything ? 'Bot reanudado en ' + scopeNames + '.' + left : 'Canal ' + channelName(scope) + ' reanudado.' + left));
       }
     } catch (error) {
       // Un 403 de /pause es del canal (alcance); el permiso de lectura lo decide la recarga de abajo.
@@ -185,13 +209,17 @@ function PauseDialog({ client, control, intent, initialScope, attempts, identity
             </label>
           ))}
         </fieldset>
+        <p data-affected>
+          {targets.length === 0
+            ? 'No hay nada que cambiar en este alcance.'
+            : (pausing ? 'Se pausará: ' : 'Se reanudará: ') + scopeNames + '.' + (pausing ? webNote : '') + rest}
+        </p>
         <ul className="bsc-app__scope" aria-label="Estado por canal" data-scope-list>
           {all.map((c) => (
             <li key={c.channel} data-scope-channel={c.channel}>
-              {channelName(c.channel) + ': ' + (marks[c.channel] || (c.paused ? 'En pausa' : 'Activo'))}
+              {channelName(c.channel) + ': ' + (marks[c.channel] || (c.paused === null ? 'Sin leer: el bot no responde solo' : c.paused ? 'En pausa' : 'Activo'))}
             </li>
           ))}
-          <li data-scope-channel="web">Chat web: esta pausa no lo cubre. Se atiende desde Conversaciones.</li>
         </ul>
         <p role="status" aria-live="polite" data-pause-note>{note}</p>
         <div className="bsc-app__actions">
@@ -221,7 +249,7 @@ export function Header({ config, index, client, control, active }) {
   const mode = summary?.mode || config.mode;
   const attention = summary ? summary.attention : null;
   const channels = summary ? summary.channels : [];
-  const allPaused = channels.length > 0 && channels.every((c) => c.paused);
+  const allPaused = eligible(channels, 'pause', 'all').length === 0 && eligible(channels, 'resume', 'all').length > 0;
   const pauseLabel = !summary ? 'Estado del bot' : allPaused ? 'Reanudar bot' : 'Pausar bot';
   const pauseShort = !summary ? 'Estado' : allPaused ? 'Reanudar' : 'Pausar';
   const inbox = index.tabs.find((tab) => tab.section === 'conversaciones' && tab.first);
@@ -265,7 +293,7 @@ export function Header({ config, index, client, control, active }) {
           type="button"
           className="bsc-app__button bsc-app__button--pause"
           aria-label={pauseLabel}
-          title={pauseLabel}
+          title={stateLine(channels, Boolean(summary))}
           ref={pauseButton}
           hidden={summary?.can_pause === false || (Boolean(summary) && channels.length === 0)}
           disabled={!summary}

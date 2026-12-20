@@ -481,7 +481,7 @@ try {
 	$anonymous = new Identity( 'web', 'bsc-web', str_repeat( 'b', 32 ) );
 	w5_check( null === $anonymous->customer_id && null === $anonymous->verified_at && ! $anonymous->is_verified_at( new DateTimeImmutable( 'now' ) ), 'la identidad web nace anónima y sin vínculo' );
 	w5_check( CommandInput::valid_body( 'TestInput', array( 'text' => 'hola', 'channel' => 'web' ) ) && ! CommandInput::valid_body( 'TestInput', array( 'text' => 'hola', 'channel' => 'sms' ) ), 'CommandInput: la prueba del asistente acepta web y nada más' );
-	w5_check( ! CommandInput::valid_body( 'Pause', array( 'version' => 1, 'channel' => 'web', 'paused' => true ) ) && CommandInput::valid_body( 'Pause', array( 'version' => 1, 'channel' => 'whatsapp', 'paused' => true ) ), 'CommandInput: la pausa sigue siendo de Meta' );
+	w5_check( CommandInput::valid_body( 'Pause', array( 'version' => 1, 'channel' => 'web', 'paused' => true ) ) && CommandInput::valid_body( 'Pause', array( 'version' => 1, 'channel' => 'whatsapp', 'paused' => true ) ) && ! CommandInput::valid_body( 'Pause', array( 'version' => 1, 'channel' => 'sms', 'paused' => true ) ), 'CommandInput: la pausa admite Web aparte de Meta (SUP02)' );
 	w5_check( CommandInput::valid_body( 'ConfigDraft', array( 'version' => 1, 'instructions' => 'x', 'topics' => array( 'catalog' ), 'greeting' => 'Hola', 'handoff' => 'Te paso', 'mode' => 'suggest', 'daily_limit_cents' => 0, 'channels' => array( 'whatsapp', 'web' ) ) ), 'CommandInput: el borrador admite web' );
 	w5_check( ! CommandInput::valid_body( 'ConfigDraft', array( 'version' => 1, 'instructions' => 'x', 'topics' => array( 'catalog' ), 'greeting' => 'Hola', 'handoff' => 'Te paso', 'mode' => 'suggest', 'daily_limit_cents' => 0, 'channels' => array( 'sms' ) ) ), 'CommandInput: el borrador rechaza otros canales' );
 	w5_check( Routes::valid_query( 'Inbox_list', array( 'channel' => 'web' ) ) && ! Routes::valid_query( 'Inbox_list', array( 'channel' => 'sms' ) ) && ! Routes::valid_query( 'Followups_list', array( 'channel' => 'web' ) ) && Routes::valid_query( 'Followups_list', array( 'channel' => 'whatsapp' ) ), 'Routes: el filtro de la bandeja admite web y el de seguimientos no' );
@@ -716,6 +716,28 @@ try {
 	w5_check( 1 === count( $transport->sent ) && 'cliente-wa' === $transport->sent[0][1] && 'Hola, soy Ana' === $transport->sent[0][2], 'WhatsApp dentro de la ventana: sale por su transporte' );
 
 	// La visitante vuelve a las 23 horas (la sesión rota y vale otras 24) y la asesora contesta a las 25.
+	// SUP02: la pausa web es propia. Pausa solo al bot, no toca Meta y la asesora sigue respondiendo.
+	$web_state = static function (): array {
+		return array_values( array_filter( w5_ok( w5_call( 'GET', '/control' ) )['channels'], static fn( array $c ): bool => 'web' === $c['channel'] ) )[0];
+	};
+	$meta_before = array_map( static fn( array $c ): array => array( $c['channel'], $c['paused'], $c['version'] ), array_values( array_filter( w5_ok( w5_call( 'GET', '/control' ) )['channels'], static fn( array $c ): bool => 'web' !== $c['channel'] ) ) );
+	$bot_paused  = new ReflectionMethod( Module::class, 'web_bot_paused' );
+	$web         = $web_state();
+	w5_check( false === $web['paused'] && false === $bot_paused->invoke( null ), 'Web nace activo: el bot ya respondía antes de existir su pausa' );
+	w5_ok( w5_call( 'POST', '/pause', array( 'version' => $web['version'], 'channel' => 'web', 'paused' => true ) ) );
+	$web = $web_state();
+	w5_check( true === $web['paused'] && 'paused' === $web['state'] && true === $bot_paused->invoke( null ), 'Web en pausa: el bot web calla' );
+	$meta_after = array_map( static fn( array $c ): array => array( $c['channel'], $c['paused'], $c['version'] ), array_values( array_filter( w5_ok( w5_call( 'GET', '/control' ) )['channels'], static fn( array $c ): bool => 'web' !== $c['channel'] ) ) );
+	w5_check( $meta_before === $meta_after, 'pausar Web no toca WhatsApp ni Instagram' );
+	w5_ok( w5_call( 'POST', '/pause', array( 'version' => 1, 'channel' => 'web', 'paused' => true ) ) );
+	w5_check( $web['version'] === $web_state()['version'], 'pausar de nuevo es idempotente: no escribe ni cambia la versión' );
+	$version = (int) $db->get_var( "SELECT version FROM `{$prefix}bsc_chat_threads` WHERE id='{$thread}'" );
+	w5_ok( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $version, 'text' => 'Sigo yo con la pausa web.' ), array(), array( 'thread_id' => $thread ), 5 ), 202 );
+	w5_drain();
+	$rows = w5_message_rows( $thread );
+	w5_check( 'agent' === $rows[ count( $rows ) - 1 ]['author'] && 'accepted' === $rows[ count( $rows ) - 1 ]['delivery'], 'con Web en pausa la persona sigue respondiendo: ' . json_encode( $rows ) );
+	w5_ok( w5_call( 'POST', '/pause', array( 'version' => $web['version'], 'channel' => 'web', 'paused' => false ) ) );
+	w5_check( false === $web_state()['paused'] && false === $bot_paused->invoke( null ), 'Web reanudado sin conciliar Meta' );
 	$t0 = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 	Module::override( 'clock', new FixedClock( $t0->modify( '+23 hours' ) ) );
 	$rotated = w5_ok( w5_poll( $session, 1 ) );
@@ -728,7 +750,7 @@ try {
 	// SEC03: fuera de la ventana el servidor rechaza el texto libre antes de guardarlo; antes se aceptaba y la entrega lo descartaba.
 	w5_error( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $wa_version, 'text' => 'Respuesta tardía' ), array(), array( 'thread_id' => $wa_thread ), 5 ), 422, 'window_closed' );
 	w5_drain();
-	$late = w5_ok( w5_poll( (string) $rotated['session'], 1 ) );
+	$late = w5_ok( w5_poll( (string) $rotated['session'], 2 ) );
 	w5_check( 1 === count( $late['messages'] ) && 'Sigo aquí si necesitas algo más.' === $late['messages'][0]['text'], 'web a las 25 horas: la respuesta llega porque la sesión sigue viva' );
 	w5_check( $sent_before === count( $transport->sent ), 'WhatsApp a las 25 horas: la ventana está cerrada y no sale nada' );
 
@@ -820,7 +842,7 @@ try {
 	w5_do( 'rest_api_init' );
 	$control = w5_ok( w5_call( 'GET', '/control' ) );
 	w5_check( array( 'whatsapp', 'instagram' ) === array_column( $control['channels'], 'channel' ), 'el Centro de control sigue con WhatsApp e Instagram' );
-	w5_error( w5_call( 'POST', '/pause', array( 'version' => 1, 'channel' => 'web', 'paused' => false ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/pause', array( 'version' => 1, 'channel' => 'sms', 'paused' => false ) ), 400, 'invalid_request' );
 	try {
 		Module::receive( array( new ChannelEvent( new InboundEvent( 'web', 'bsc-web', str_repeat( 'd', 32 ), 'e-x', 'm-x', new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ) ), 'message.text', 'Hola', true ) ) );
 		w5_check( false, 'Module::receive no es la puerta del canal web' );

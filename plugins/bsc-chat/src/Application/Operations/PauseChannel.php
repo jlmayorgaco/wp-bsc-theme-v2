@@ -52,7 +52,8 @@ final readonly class PauseChannel {
 		if ( $state['version'] !== $version ) {
 			throw new OperationRejected( 'conflict' );
 		}
-		if ( ! $paused && $state['paused'] ) {
+		// Web no tiene reservas, pagos ni trabajos de proveedor que conciliar: se reanuda por versión.
+		if ( ! $paused && $state['paused'] && 'web' !== $channel ) {
 			if ( ! $this->reconcile->run( $account, $team, $channel ) ) {
 				throw new OperationRejected( 'conflict' );
 			}

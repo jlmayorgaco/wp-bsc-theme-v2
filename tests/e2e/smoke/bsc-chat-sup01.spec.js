@@ -260,7 +260,7 @@ test.describe('pausa de resultado incierto (SUP01)', () => {
     await expect(dialog.getByLabel('Todos los canales')).toBeChecked();
     await expect(dialog.getByLabel('WhatsApp')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Confirmar pausa' }).click();
-    await expect(page.locator('[data-banner="notice"]')).toContainText('Bot en pausa en todos los canales.');
+    await expect(page.locator('[data-banner="notice"]')).toContainText('Bot en pausa en Instagram.');
     const writes = pauseWrites(state);
     expect(writes.map(w => w.body.channel)).toEqual(['whatsapp', 'instagram', 'instagram']);
     // Lo no aplicado se reintenta con la misma clave (el servidor la reconoce); lo aplicado no se vuelve a enviar.
@@ -280,7 +280,7 @@ test.describe('pausa de resultado incierto (SUP01)', () => {
     expect(pauseWrites(state)).toHaveLength(1);
     expect(state.writes || 0).toBe(0);
     await dialog.getByRole('button', { name: 'Confirmar pausa' }).click();
-    await expect(page.locator('[data-banner="notice"]')).toContainText('Bot en pausa en todos los canales.');
+    await expect(page.locator('[data-banner="notice"]')).toContainText('Bot en pausa en WhatsApp e Instagram.');
     expect(pauseWrites(state).filter(w => w.body.channel === 'whatsapp').at(-1).body.version).toBe(4);
   });
 
@@ -308,7 +308,9 @@ test.describe('pausa de resultado incierto (SUP01)', () => {
     test('alcance por canal, Web aparte, teclado y sin proveedores reales en ' + viewport.width + ' × ' + viewport.height, async ({ context, page }) => {
       const outside = [];
       page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(ORIGIN)) outside.push(request.url()); });
-      const state = await serve(context);
+      const withWeb = summary();
+      withWeb.channels.push({ channel: 'web', state: 'active', connected: true, inbound: true, outbound: true, paused: false, version: 1, checked_at: '2026-01-15T15:00:00Z', queue_lag_seconds: 0, failed_jobs: 0 });
+      const state = await serve(context, { summary: withWeb });
       await open(page, state, { viewport });
       await expect(page.locator('#wpadminbar')).toBeVisible();
       if (viewport.width >= 960) await expect(page.locator('#adminmenuwrap')).toBeVisible();
@@ -319,7 +321,7 @@ test.describe('pausa de resultado incierto (SUP01)', () => {
       await expect(dialog).toBeVisible();
       await expect(scopeLine(page, 'whatsapp')).toHaveText('WhatsApp: Activo');
       await expect(scopeLine(page, 'instagram')).toHaveText('Instagram: Activo');
-      await expect(scopeLine(page, 'web')).toContainText('esta pausa no lo cubre');
+      await expect(scopeLine(page, 'web')).toHaveText('Web: Activo');
       const box = await dialog.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
