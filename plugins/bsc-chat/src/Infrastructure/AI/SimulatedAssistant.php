@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\AI;
 
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Sales\RoutineQuestion;
@@ -24,8 +25,7 @@ use BSC\Chat\Ports\ReplyWriter;
  * igual que con un proveedor real. Si ninguna herramienta trae algo, responde sin hechos y `ComposeReply` deriva.
  */
 final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
-	/** Señales de salud: nunca se contestan. */
-	private const HEALTH = '/\b(?:alergi\w*|reaccion\w*|me (?:salio|salieron|brotaron?|irrito|arde|ardio|quemo|dio)|brote\w*|erupcion\w*|ronch\w*|embaraz\w*|lactan\w*|medicament\w*|dermatolog\w*|infecc\w*|hinchaz\w*|sangr\w*)\b/u';
+	// La salud, la negación y los temas ajenos los decide `AssistantPolicy` (VENTA02): un solo léxico para todos los caminos.
 
 	/** Reclamos y amenazas. */
 	private const CLAIM = '/\b(?:devolv\w*|devoluc\w*|reembols\w*|estafa\w*|queja\w*|reclam\w*|denunc\w*|fraude\w*|robo|robaron|enga\w*|no me (?:llego|han enviado|respondieron)|nunca llego|mal servicio|defectuos\w*|danad\w*|abogad\w*|demanda\w*|cobraron)\b/u';
@@ -88,14 +88,14 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	 * Tema de un mensaje según palabras clave. Es la única fuente de verdad del clasificador y del redactor.
 	 *
 	 * @param string $message Mensaje de la clienta.
-	 * @return string `health`, `claim`, `human`, `greet`, `points`, `order`, `shipping`, `buy`, `compare`, `lower`, `concern`, `routine`, `product` o `unknown`.
+	 * @return string `health`, `claim`, `human`, `offtopic`, `decline`, `greet`, `points`, `order`, `shipping`, `buy`, `compare`, `lower`, `concern`, `routine`, `product` o `unknown`.
 	 */
 	public static function topic( #[\SensitiveParameter] string $message ): string {
 		$text = self::plain( $message );
 		if ( '' === $text ) {
 			return 'unknown';
 		}
-		if ( 1 === preg_match( self::HEALTH, $text ) ) {
+		if ( null !== AssistantPolicy::health_risk( $message ) ) {
 			return 'health';
 		}
 		if ( 1 === preg_match( self::CLAIM, $text ) ) {
@@ -103,6 +103,13 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		}
 		if ( 1 === preg_match( self::HUMAN, $text ) ) {
 			return 'human';
+		}
+		if ( AssistantPolicy::off_topic( $message ) ) {
+			return 'offtopic';
+		}
+		// Una negación («no quiero comprar el aceite») nunca abre una compra ni un cambio.
+		if ( AssistantPolicy::denies_action( $message ) ) {
+			return 'decline';
 		}
 		if ( '' === trim( (string) preg_replace( self::GREETING, ' ', $text ) ) ) {
 			return 'greet';
@@ -124,7 +131,7 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	 */
 	public static function postsale( #[\SensitiveParameter] string $message ): string {
 		$text = self::plain( $message );
-		if ( 1 === preg_match( self::HEALTH, $text ) || 1 === preg_match( self::CLAIM, $text ) ) {
+		if ( null !== AssistantPolicy::health_risk( $message ) || 1 === preg_match( self::CLAIM, $text ) || AssistantPolicy::denies_action( $message ) ) {
 			return '';
 		}
 		if ( 1 === preg_match( '/\b(?:cambi\w*|modific\w*|actualiz\w*|corrig\w*|corregir)\b.*\bdireccion\b|\bdireccion\b.*\b(?:cambi\w*|modific\w*|actualiz\w*|corrig\w*)\b/u', $text ) ) {
@@ -211,6 +218,8 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	public function classify( SafeContext $context ): Intent {
 		return match ( self::topic( self::message( $context ) ) ) {
 			'greet'                              => Intent::Greet,
+			'offtopic'                           => Intent::Other,
+			'decline'                            => Intent::Decline,
 			'buy'                                => Intent::Buy,
 			'compare'                            => Intent::CompareSizes,
 			'lower'                              => Intent::LowerSpend,
@@ -238,6 +247,10 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		$topic       = self::topic( $message );
 		$query       = self::product_query( $message );
 		$raw         = mb_substr( self::plain( $message ), 0, 100, 'UTF-8' );
+		if ( in_array( $topic, array( 'health', 'claim', 'human', 'offtopic', 'decline' ), true ) ) {
+			// Nunca se busca ni se vende sobre salud, reclamos, personas, temas ajenos o una negación.
+			return $this->reply( 'No encuentro eso con seguridad.' );
+		}
 		if ( in_array( $topic, array( 'buy', 'compare', 'lower', 'concern', 'product' ), true ) && '' === $query && array() === $observations ) {
 			return $this->reply( '¿Qué producto o tipo de producto te interesa?' );
 		}

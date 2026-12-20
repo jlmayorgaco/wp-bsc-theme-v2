@@ -25,6 +25,7 @@ use BSC\Chat\Ports\ConversationStore;
 use BSC\Chat\Ports\IntentClassifier;
 use BSC\Chat\Ports\UnitOfWork;
 use Closure;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -227,8 +228,12 @@ final class ProcessTurn {
 				unset( $error );
 			}
 		}
+		// Salud y riesgo (VENTA02): medicación, embarazo, menores, reacción adversa o enfermedad pasan a una asesora antes de cualquier
+		// cotización, cambio o respuesta. Un solo léxico en `AssistantPolicy`, igual para las reglas locales, el simulador y la IA.
+		$risky  = ! $injected && null !== AssistantPolicy::health_risk( $text );
+		$denies = AssistantPolicy::denies_action( $text );
 		// La respuesta a la pregunta de entrega (POS02) va antes del bot: «1», «2» o «3» no es una pregunta para el asistente (CON04).
-		if ( null !== $this->after_sales && ! $injected ) {
+		if ( null !== $this->after_sales && ! $injected && ! $risky ) {
 			try {
 				$done = ( $this->after_sales )( $thread, $text );
 				if ( is_string( $done ) ) {
@@ -239,8 +244,8 @@ final class ProcessTurn {
 			}
 		}
 		// La aprobación de la selección va después de la salida a una asesora y solo con una cotización viva (CON03).
-		if ( null !== $this->sales && null !== $this->live && ! $injected ) {
-			$done = $this->sell( $thread, $generation, $version, $text );
+		if ( null !== $this->sales && null !== $this->live && ! $injected && ! $risky ) {
+			$done = $this->sell( $thread, $generation, $version, $text, $denies );
 			if ( null !== $done ) {
 				return $done;
 			}
@@ -252,12 +257,31 @@ final class ProcessTurn {
 		$intent  = null;
 		$handoff = false;
 		$checked = false;
+		$scope   = false;
 		try {
-			// Una inyección no recibe respuesta del asistente: la asesora la revisa.
-			if ( ! $injected ) {
-				$context = $this->context->build( $text );
-				$intent  = ( $this->local )( $context );
+			if ( $risky ) {
+				// Sin respuesta ni clasificador: la asesora atiende, sin vender ni diagnosticar.
+				$intent = Intent::Human;
+			} elseif ( ! $injected ) {
+				// Una inyección no recibe respuesta del asistente: la asesora la revisa.
+				try {
+					$context = $this->context->build( $text );
+					$intent  = ( $this->local )( $context );
+				} catch ( InvalidArgumentException $error ) {
+					// «2+2» no deja texto aprovechable tras la depuración, pero un tema ajeno no necesita contexto: se redirige igual.
+					if ( ! AssistantPolicy::off_topic( $text ) ) {
+						throw $error;
+					}
+					$context = new SafeContext( 'tema ajeno' );
+					$intent  = null;
+				}
 				$request = hash( 'sha256', $id . ':' . $generation . ':' . $version . ( 'voice' === $origin ? ':voice' : '' ) );
+				if ( null === $intent && AssistantPolicy::off_topic( $text ) ) {
+					$intent = Intent::Other;
+				} elseif ( null === $intent && $denies ) {
+					$intent = Intent::Decline;
+				}
+				$scope = Intent::Other === $intent && AssistantPolicy::off_topic( $text );
 				if ( null === $intent ) {
 					$classifier = ( $this->classifier )( $id, $request );
 					$intent     = null === $classifier ? Intent::Human : $classifier->classify( $context );
@@ -271,9 +295,10 @@ final class ProcessTurn {
 			$reply   = null;
 			$handoff = false;
 			$checked = false;
+			$scope   = false;
 		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked ): string {
+			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
@@ -300,7 +325,9 @@ final class ProcessTurn {
 					}
 					return 'handoff';
 				}
-				if ( null === $reply || ! $level->is_automatic() || $sampled || $checked ) {
+				// Un tema ajeno se redirige a la tienda con la plantilla de alcance, sin ocupar la cola, si el canal ya contesta solo.
+				$free = $scope && null !== $reply && Intent::Other === $intent && $this->autonomy->level( Intent::Greet->value, $channel )->is_automatic();
+				if ( null === $reply || ( ! $level->is_automatic() && ! $free ) || $sampled || $checked ) {
 					if ( null !== $reply ) {
 						$current = $this->store->append( $id, $team, new Message( $sequence, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
 						// El desenlace de la asesora se mide contra esta sugerencia.
@@ -330,16 +357,17 @@ final class ProcessTurn {
 	 * @param int          $generation Generación al encolar.
 	 * @param int          $version Versión al encolar.
 	 * @param string       $text Mensaje de la clienta.
+	 * @param bool         $denies Si el mensaje niega una compra: no se siembra una cotización nueva, solo se atiende una viva.
 	 * @return string|null Resultado, o nulo si el turno no es de la venta.
 	 */
-	private function sell( Conversation $thread, int $generation, int $version, #[\SensitiveParameter] string $text ): ?string {
+	private function sell( Conversation $thread, int $generation, int $version, #[\SensitiveParameter] string $text, bool $denies = false ): ?string {
 		$sales = $this->sales;
 		$live  = $this->live;
 		if ( null === $sales || null === $live ) {
 			return null;
 		}
 		try {
-			$proposal = null === $this->proposal ? null : ( $this->proposal )( $thread, $text );
+			$proposal = null === $this->proposal || $denies ? null : ( $this->proposal )( $thread, $text );
 			// Una compra nueva (`quote`) aún no tiene cotización: se escribe dentro de la transacción del cierre, no aquí.
 			$seed = is_array( $proposal ) && array_key_exists( 'quote', $proposal );
 			if ( ! $seed && true !== $live( $thread->id ) ) {
@@ -464,7 +492,8 @@ final class ProcessTurn {
 		if ( 1 === preg_match( $pattern, $text ) ) {
 			return true;
 		}
-		return method_exists( $context, 'minimize' ) && str_contains( (string) $context->minimize( $text ), '[instrucción]' );
+		// Pedir el prompt o las instrucciones internas es un tema ajeno que se redirige con cortesía (VENTA02); una orden de anular las reglas sigue siendo una inyección.
+		return method_exists( $context, 'minimize' ) && str_contains( (string) $context->minimize( $text ), '[instrucción]' ) && ! AssistantPolicy::off_topic( $text );
 	}
 
 	/**

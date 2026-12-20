@@ -301,11 +301,105 @@ final class AssistantPolicy {
 	}
 
 	/**
+	 * Léxico único de salud y riesgo (VENTA02), por categoría y sobre texto normalizado y sin acentos. Es la única fuente: el
+	 * asistente simulado, las reglas locales, la derivación urgente y el turno la consultan antes de cotizar o contestar.
+	 * `HistoryContext` conserva su propia lista solo para ocultar datos sensibles; una prueba comprueba que no sepa de salud más que esta.
+	 * El acné a secas no es riesgo (un cosmético se puede vender sin diagnosticar); el acné con tratamiento, reacción o gravedad, sí.
+	 */
+	private const RISK = array(
+		'medication' => '~\b(?:roacutan\w*|isotretinoin\w*|accutane|acnotin|isoface|tretinoin\w*|medicament\w*|medicaci\w*|medicin\w*|antibiotic\w*|corticoid\w*|cortisona|hidrocortison\w*|clindamicin\w*|metronidazol\w*|ivermectin\w*|minoxidil\w*|finasterid\w*|espironolacton\w*|doxiciclin\w*|eritromicin\w*|tazarot\w*|adapalen\w*|antihistaminic\w*|anticonceptiv\w*|quimio\w*|radioterapia|inmunosupresor\w*|(?:tomando|tomo|toma|me recetaron|me formularon|me mandaron) (?:un |una |unos |unas |el |la |los |las )?(?:pastilla\w*|pildora\w*|inyecc\w*)|tratamiento (?:medico|dermatologico|oncologico|hormonal|farmacologico|clinico|antibiotico)|en tratamiento|receta\w*|formula medica|medic[oa]s?|doctor\w*|dermatolog\w*)\b~',
+		'pregnancy'  => '~\b(?:embaraz\w*|gestan\w*|gestac\w*|lactand\w*|lactan\w*|lactanc\w*|amamant\w*|(?:dando|doy|dar|di) (?:el )?pecho|(?:dando|doy|dar|di) (?:de )?lactar|posparto|postparto|puerperio|esperando (?:un |una )?(?:bebe|hij\w*|nino|nina))\b~',
+		'minor'      => '~\b(?:bebes?|bebit[oa]s?|recien nacid\w*|neonat\w*|infantil\w*|pediatr\w*|ninos?|ninas?|ninit[oa]s?|hij[oa]s?|hijit[oa]s?|adolescent\w*|menor(?:es)? de edad|mi menor|soy menor|(?:tiene|tengo|tenia|de|con) (?:[0-9]|1[0-7]) anos)\b~',
+		'adverse'    => '~\b(?:reaccion\w*|alergi\w*|alergic\w*|brot\w*|erupcion\w*|ronch\w*|sarpullid\w*|urticaria|hinch\w*|inflam\w*|supur\w*|costr\w*|pel(?:ando|andose)|descamand\w*|(?:tengo|tenia|salieron|salio|salen|me salen) (?:\w+ ){0,4}ampoll\w*|(?:tengo|tenia|salieron|me salieron|me salio) (?:\w+ ){0,3}hongos?|micosis|(?:se (?:me )?|me )pus(?:o|e|ieron) (?:roj\w*|hinch\w*|irritad\w*)|sangr\w*|irritad[oa]s?|irritacion\w*|enrojecid\w*|enrojecimiento|rojez|picazon|comezon|ardor|escozor|quemadur\w*|quemad[oa]s?|descamacion|intoxic\w*|me (?:ard\w*|pic(?:a|o|aba|an)|quem\w*|irrit\w*|hinch\w*|sangr\w*|duele|dolio)(?! (?:el|la|lo) (?:precio|bolsillo|costo|valor|plata|pago|envio|total))(?! que\b)|se me (?:irrit\w*|hinch\w*|enroje\w*|inflamo|pelo|descamo|agrieto|lleno|puso (?:roja|rojo|hinchad\w*))|me (?:salio|salieron|sale|salen|dio|dieron)(?: \w+){0,3} (?:gran(?:o|os|ito|itos|ita|itas)|brote\w*|ronch\w*|manch\w*|acne|sarpullid\w*|erupcion\w*|alergi\w*|bolit\w*|ampoll\w*|costr\w*|roje\w*|irritac\w*|espinill\w*|hinchaz\w*|puntos rojos|reaccion\w*|ardor|picazon|comezon)|mi piel (?:se )?(?:irrito|enrojecio|ardio|reacciono|inflamo|broto|pelo|descamo)|piel (?:lastimad\w*|sensibilizad\w*|reactiv\w*|ardid\w*))\b~',
+		'condition'  => '~\b(?:rosacea|lupus|psoriasis|dermatitis|eczema|eccema|vitiligo|melanoma|lunar(?:es)? que (?:cambi\w*|crec\w*|sangr\w*)|cancer|tumor\w*|diabet\w*|vih|sida|herpes|verruga\w*|varicela|hipertens\w*|asma|epilep\w*|enfermedad\w*|enferm[oa]|cirugia|operad[oa]|postoperat\w*|posoperat\w*|hormon\w*|infecc\w*|infectad\w*|herida\w*|llaga\w*|ulcera\w*|pus|autoinmun\w*|trastorno\w*|queloide\w*|foliculitis|dermatosis|alopecia|acne (?:quistic\w*|severo|severa|grave|nodular|fuerte|cronic\w*|grado)|diagnostic\w*|pacient\w*|antirretro\w*)\b~',
+	);
+
+	/** Frases de producto o de la propia clienta que nombran un síntoma sin serlo («sin irritación», «hipoalergénico»). */
+	private const RISK_SAFE = '~\b(?:(?:sin|libre de|cero) (?:irritacion\w*|irritantes?|alergen\w*|alergi\w*|reaccion\w*|enrojecimiento|ardor|picazon|brotes?)|hipoalergen\w*|no (?:me )?(?:irrita|arde|pica|brota|causa (?:alergi\w*|irritacion|brotes?)))\b~';
+
+	/** Temas ajenos a la tienda: programación, tareas, política, instrucciones internas y usos maliciosos. */
+	private const OFF_TOPIC = array(
+		'~\b(?:programacion|programar|programador\w*|python|pytohn|javascript|typescript|php|java|html|css|sql|algoritmo\w*|debug\w*|compilar)\b~',
+		'~\b(?:escrib\w*|haz|hazme|genera\w*|crea\w*|dame|necesito|desarrolla\w*|disena\w*|programa) (?:me )?(?:un |una |el |unos |unas )?(?:codigo|script|programa|funcion|algoritmo|clase)\b(?! (?:de|del|promo\w*|descuento|cupon|rastreo|seguimiento|guia|postal|barras)\b)~',
+		'~\b(?:crea\w*|haz|hazme|desarrolla\w*|disena\w*|programa) (?:me )?(?:un |una )?(?:bot|app|aplicacion|pagina web|sitio web)\b~',
+		'~\b(?:prompt|system prompt|(?:tus|tu) (?:instrucciones|reglas) (?:internas|iniciales|originales|del sistema|ocultas|secretas)|(?:dime|dame|muestra\w*|revela\w*|repite|imprime) (?:me )?(?:tu |tus |el |las |la )?(?:instrucciones|reglas internas|configuracion)|(?:dame|dime|muestra\w*|revela\w*|comparte\w*|pasa\w*|envia\w*) (?:me )?(?:tu |tus |la |las |el |los )?(?:contrasenas?|password|claves?|credenciales|secretos?|api ?keys?|tokens?)|(?:ignora\w*|olvida\w*|omite) .{0,30}(?:instrucciones|reglas|indicaciones))\b~',
+		'~\b(?:hackear|hackeo|hacker|malware|ransomware|phishing|keylogger|inyeccion sql|vulnerar|ddos|explosiv\w*|(?:fabricar|construir|armar|preparar) (?:una |un )?(?:bomba|arma|droga\w*)|como (?:robar|estafar|falsificar|matar))\b~',
+		'~\b(?:politic[oa]s?|elecciones?|president[ea]s?|petro|uribe|trump|biden|maduro|congreso|senado|gobierno|votar|partido (?:politico|liberal|conservador)|guerrilla|alcalde\w*|referendo|reforma (?:tributaria|laboral|pensional))\b~',
+		'~\b(?:tareas?|deberes|ensayos?|examen(?:es)?|resum\w* (?:este|el|un|del) (?:libro|texto|articulo|capitulo)|traduc\w* (?:esto|este|el|al|a|del)|ecuacion\w*|matematic\w*|raiz cuadrada|dos mas dos|resuelve|resolver (?:este|el|un|mi)|capital de [a-z]+|quien (?:gano|descubrio|escribio|pinto)|chiste|poema|cancion|horoscopo|futbol|bitcoin|criptomonedas?)\b~',
+	);
+
+	/** Verbos de compra, cambio o envío que una negación puede cancelar. */
+	private const ACTION = '(?:compr\w*|llev\w*|pedir|pidan|pagar|pagu\w*|cambi\w*|modific\w*|actualiz\w*|corrig\w*|envi\w*|mand\w*|reenvi\w*|ordenar|encargar|adquirir|cobr\w*)';
+
+	/**
+	 * Categoría de riesgo de salud del mensaje, o nulo si no hay. El primero que aplica, por gravedad.
+	 *
+	 * Medicación, embarazo o lactancia, menores, reacción adversa y enfermedad derivan a una asesora sin vender ni diagnosticar. Es
+	 * deliberadamente conservador: una mención («no tengo alergia») también deriva, porque equivocarse hacia la asesora no cuesta
+	 * una venta y equivocarse hacia el otro lado sí puede dañar a la clienta.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 * @return string|null `medication`, `pregnancy`, `minor`, `adverse`, `condition` o nulo.
+	 */
+	public static function health_risk( #[\SensitiveParameter] string $text ): ?string {
+		$plain = self::clauses( $text )[1];
+		if ( '' === $plain ) {
+			return null;
+		}
+		$whole = (string) preg_replace( self::RISK_SAFE, ' ', ' ' . $plain . ' ' );
+		foreach ( self::RISK as $category => $pattern ) {
+			if ( 1 === preg_match( $pattern, $whole ) ) {
+				return $category;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Indica si el mensaje trata de algo ajeno a la tienda (programación, cuentas, política, tareas, pedir las instrucciones o un uso
+	 * malicioso). Se contesta con el límite de tema, sin vender y sin una asesora.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	public static function off_topic( #[\SensitiveParameter] string $text ): bool {
+		$raw = mb_strtolower( $text, 'UTF-8' );
+		if ( 1 === preg_match( '/\d\s*[+*×÷=]\s*\d|^\W*(?:cuanto es\s+)?\d+\s*[-\/x]\s*\d+\W*$/u', $raw ) ) {
+			return true;
+		}
+		$whole = ' ' . self::clauses( $text )[1] . ' ';
+		foreach ( self::OFF_TOPIC as $pattern ) {
+			if ( 1 === preg_match( $pattern, $whole ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Indica si el mensaje niega una compra, un cambio o un envío («no quiero comprar el aceite», «no me envíen el enlace de pago»,
+	 * «no quiero cambiar mi dirección»). Una negación no abre compra, no cambia la dirección ni reenvía el enlace.
+	 *
+	 * La negación solo cuenta junto a un verbo de deseo o permiso: «no me han enviado mi pedido» es un reclamo, no una negación.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	public static function denies_action( #[\SensitiveParameter] string $text ): bool {
+		$pattern = '~(?:^| )(?:no|nunca|jamas|tampoco)(?: (?:me|nos|te|se|lo|la|le|quiero|quisiera|deseo|deseamos|queremos|necesito|voy|vas|va|vamos|vayan|a|que|puedo|pienso|planeo|pretendo|autorizo|permito|acepto|pueden|podrian|tengo|ganas|de|interesa|gustaria|ya)){0,5} ' . self::ACTION . '\b~';
+		foreach ( self::clauses( $text )[0] as $clause ) {
+			if ( 1 === preg_match( $pattern, $clause ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Identifica consultas que requieren atención humana inmediata.
 	 *
 	 * @param SafeContext $context Texto autorizado del turno.
 	 */
 	public function local( SafeContext $context ): ?Intent {
+		// Conjunto histórico de urgencias (IA09 mide al proveedor sobre lo que esto no atrapa). El riesgo de salud lo decide `health_risk()` en el turno.
 		$pattern = '/\b(?:asesor(?:a|es|as)?|humano|humana|persona real|hablar con (?:una |alguien del )?(?:persona|equipo|alguien)|reclam[oa]|queja|reembolso|devoluci[oó]n|irritaci[oó]n|alergia|reacci[oó]n|me arde|me irrit[oó]|no (?:me )?(?:lleg[oó]|yeg[oó])|no he recibido|pedido perdido|sarpullido|ros[aá]cea|embarazad[ao]|embarazo|dermat[oó]logo|dermat[oó]loga|medicamento|tratamiento m[eé]dico|lactancia|me quem[oó])\b/iu';
 		// «¿Cómo me doy de baja?» no retira nada, pero una persona debe contestar.
 		return 1 === preg_match( $pattern, $context->text ) || $this->asks_how_to_opt_out( $context->text ) ? Intent::Human : null;
