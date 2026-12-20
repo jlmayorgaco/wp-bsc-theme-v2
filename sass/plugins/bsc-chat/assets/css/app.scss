@@ -2396,6 +2396,641 @@ $focus: var(--bsc-focus, #6b2340);
 			max-width: 100%;
 		}
 	}
+
+	// ---- Ajustes y Equipo (APP04): canales, proveedores, auditoría y privacidad, horarios y asignación ----
+	.bsc-set {
+		h2 {
+			margin: 18px 0 8px;
+			font-size: 18px;
+		}
+
+		h3 {
+			margin: 14px 0 6px;
+			font-size: 16px;
+		}
+
+		input:not([type]),
+		input[type="text"],
+		input[type="email"],
+		input[type="password"],
+		input[type="number"],
+		input[type="time"],
+		input[type="date"],
+		select {
+			width: 100%;
+			min-height: 44px;
+			padding: 8px 10px;
+			border: 1px solid $ink;
+			border-radius: 4px;
+			background: #fff;
+			line-height: 1.4;
+		}
+
+		input[type="number"] {
+			width: 120px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		input[type="checkbox"] {
+			width: 22px;
+			height: 22px;
+			margin: 0 8px 0 0;
+			accent-color: $ink;
+		}
+
+		small {
+			display: block;
+			color: $muted;
+		}
+
+		code {
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.bsc-set__hint,
+	.bsc-set__note,
+	.bsc-set__help {
+		margin: 6px 0;
+		color: $muted;
+		font-size: 14px;
+	}
+
+	.bsc-set__note--alert {
+		color: $ink;
+		font-weight: 700;
+	}
+
+	.bsc-set__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 10px;
+		margin: 12px 0;
+	}
+
+	.bsc-set__load {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+		align-items: center;
+		min-height: 22px;
+		margin: 0 0 12px;
+		color: $muted;
+		font-size: 14px;
+	}
+
+	.bsc-set__empty {
+		margin: 12px 0;
+		color: $muted;
+	}
+
+	.bsc-set__card,
+	.bsc-set__channel,
+	.bsc-set__provider {
+		min-width: 0;
+		padding: 16px 18px;
+		border: 1px solid $line;
+		border-radius: 4px;
+		background: var(--bsc-panel, #faf9f9);
+		overflow-wrap: anywhere;
+	}
+
+	.bsc-set__card {
+		margin: 12px 0;
+	}
+
+	.bsc-set__grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px;
+
+		.bsc-set__card {
+			margin: 0;
+		}
+	}
+
+	.bsc-set__card--wide {
+		grid-column: 1 / -1;
+	}
+
+	// Canales (ADM14).
+	.bsc-set__list,
+	.bsc-set__providers {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: 18px;
+		margin: 16px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bsc-set__channel h2 {
+		margin-top: 0;
+	}
+
+	.bsc-set__state {
+		margin: 0 0 8px;
+		font-weight: 700;
+	}
+
+	.bsc-set__next {
+		margin: 8px 0;
+		padding: 8px 12px;
+		border-left: 4px solid $ink;
+		background: var(--bsc-wait, #fdf4c6);
+	}
+
+	.bsc-set__activation {
+		margin: 8px 0 12px;
+		font-weight: 700;
+	}
+
+	.bsc-set__steps,
+	.bsc-set__settings,
+	.bsc-set__counts,
+	.bsc-set__members {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bsc-set__settings {
+		gap: 4px;
+		margin-top: 8px;
+		font-size: 13px;
+	}
+
+	.bsc-set__step {
+		min-width: 0;
+		padding: 8px 12px;
+		border: 1px solid $line;
+		border-radius: 4px;
+		background: #fff;
+
+		&[data-state="not_applicable"] {
+			background: var(--bsc-incoming, #f4f4f3);
+		}
+	}
+
+	.bsc-set__step-head {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 10px;
+		align-items: center;
+		justify-content: space-between;
+		margin: 0;
+	}
+
+	.bsc-set__step-name {
+		font-weight: 700;
+	}
+
+	// El estado se dice con texto y con el trazo del borde, no solo con color.
+	.bsc-set__badge {
+		padding: 1px 8px;
+		border: 2px solid $ink;
+		border-radius: 4px;
+		background: #fff;
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	.bsc-set__step[data-state="done"] .bsc-set__badge {
+		color: #fff;
+		background: $ink;
+	}
+
+	.bsc-set__step[data-state="pending"] .bsc-set__badge {
+		border-style: dashed;
+	}
+
+	.bsc-set__step[data-state="unchecked"] .bsc-set__badge {
+		border-style: dotted;
+		background: var(--bsc-wait, #fdf4c6);
+	}
+
+	.bsc-set__step[data-state="not_applicable"] .bsc-set__badge {
+		border-color: $muted;
+		color: $muted;
+	}
+
+	.bsc-set__tag {
+		margin-top: 4px;
+		font-size: 13px;
+	}
+
+	.bsc-set__detail {
+		margin: 4px 0 0;
+	}
+
+	.bsc-set__setting {
+		min-width: 0;
+		padding: 4px 8px;
+		border-left: 3px solid $line;
+
+		code {
+			font-weight: 700;
+		}
+
+		&[data-state="missing"],
+		&[data-state="off"],
+		&[data-state="malformed"] {
+			border-left-color: $ink;
+		}
+	}
+
+	// Proveedores (ADM20).
+	.bsc-set__backup {
+		margin: 8px 0 14px;
+		padding: 10px 14px;
+		border: 1px solid $line;
+		border-radius: 4px;
+
+		summary {
+			min-height: 32px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+	}
+
+	.bsc-set__name {
+		display: inline-block;
+		margin: 0 0 6px;
+		font-size: 13px;
+	}
+
+	.bsc-set__manual {
+		margin: 6px 0;
+		padding: 8px 10px;
+		border-left: 4px solid $ink;
+		background: #fff;
+	}
+
+	.bsc-set__form label {
+		display: block;
+		margin: 10px 0 4px;
+		font-weight: 600;
+	}
+
+	.bsc-set__confirm {
+		margin: 12px 0;
+		padding: 10px 12px;
+		border: 2px solid $ink;
+		border-radius: 4px;
+		background: var(--bsc-wait, #fdf4c6);
+
+		p {
+			margin: 0 0 6px;
+			font-weight: 600;
+		}
+	}
+
+	// Auditoría y privacidad (ADM13).
+	.bsc-set__block {
+		margin: 0 0 28px;
+	}
+
+	.bsc-set__filters {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+		gap: 10px 14px;
+		align-items: end;
+		margin: 10px 0;
+
+		label {
+			display: block;
+			font-weight: 600;
+
+			input,
+			select {
+				margin-top: 4px;
+				font-weight: 400;
+			}
+		}
+	}
+
+	.bsc-set__filter-actions {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+
+	.bsc-set__filter-note {
+		min-height: 20px;
+		margin: 4px 0 8px;
+		color: $focus;
+		font-weight: 700;
+	}
+
+	.bsc-set__scroll {
+		overflow-x: auto;
+	}
+
+	.bsc-set__table {
+		width: 100%;
+		border-collapse: collapse;
+
+		caption {
+			padding: 4px 0 8px;
+			color: $muted;
+			font-size: 14px;
+			text-align: left;
+		}
+
+		th,
+		td {
+			padding: 8px 10px;
+			border-bottom: 1px solid $line;
+			text-align: left;
+			vertical-align: top;
+			overflow-wrap: anywhere;
+		}
+
+		th {
+			background: var(--bsc-panel, #faf9f9);
+			font-size: 13px;
+		}
+	}
+
+	.bsc-set__code {
+		font-family: Consolas, monospace;
+		font-size: 12px;
+	}
+
+	.bsc-set__review {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 12px;
+		align-items: flex-end;
+
+		label {
+			flex: 1 1 280px;
+			font-weight: 600;
+
+			input {
+				margin-top: 4px;
+				font-weight: 400;
+			}
+		}
+	}
+
+	.bsc-set__result {
+		min-height: 22px;
+		margin: 8px 0;
+		font-weight: 600;
+	}
+
+	.bsc-set__counts {
+		gap: 4px;
+		margin: 6px 0;
+		list-style: disc;
+		padding-left: 20px;
+		display: block;
+	}
+
+	.bsc-set__export {
+		margin: 10px 0;
+		padding: 10px 14px;
+		border-left: 4px solid $ink;
+		background: var(--bsc-wait, #fdf4c6);
+	}
+
+	.bsc-app__button.bsc-set__danger {
+		border: 2px solid $ink;
+		font-weight: 700;
+	}
+
+	.bsc-app__button.bsc-set__danger-confirm {
+		color: #fff;
+		background: $focus;
+		border-color: $focus;
+		font-weight: 700;
+	}
+
+	.bsc-set__phrase {
+		display: block;
+		margin: 4px 0;
+		padding: 6px 8px;
+		background: var(--bsc-incoming, #f4f4f3);
+		font-family: Consolas, monospace;
+		overflow-wrap: anywhere;
+	}
+
+	.bsc-set__dialog {
+		max-height: calc(100vh - 32px);
+		overflow: auto;
+
+		label {
+			display: block;
+			margin: 10px 0;
+			font-weight: 600;
+
+			input,
+			select {
+				margin-top: 4px;
+				font-weight: 400;
+			}
+		}
+	}
+
+	// Equipo (ADM11).
+	.bsc-set__check,
+	.bsc-set__field {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 600;
+	}
+
+	.bsc-set__field {
+		flex-wrap: wrap;
+	}
+
+	.bsc-set__review-count {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bsc-set__members {
+		gap: 0;
+	}
+
+	.bsc-set__member {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 4px 16px;
+		align-items: center;
+		padding: 12px 0;
+		border-bottom: 1px solid $line;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		> button {
+			grid-row: 1 / span 2;
+			grid-column: 2;
+		}
+	}
+
+	.bsc-set__member-head {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		align-items: baseline;
+
+		small {
+			display: inline;
+			font-variant-numeric: tabular-nums;
+		}
+	}
+
+	// El estado no depende del color: círculo lleno, hueco o cuadrado, más el texto.
+	.bsc-set__member-state {
+		font-weight: 600;
+
+		&::before {
+			content: "";
+			display: inline-block;
+			width: 10px;
+			height: 10px;
+			margin-right: 6px;
+			border: 2px solid currentcolor;
+			border-radius: 50%;
+		}
+	}
+
+	.bsc-set__member[data-state="on"] .bsc-set__member-state::before {
+		background: currentcolor;
+	}
+
+	.bsc-set__member[data-state="off"] .bsc-set__member-state::before,
+	.bsc-set__member[data-state="none"] .bsc-set__member-state::before {
+		border-radius: 0;
+	}
+
+	.bsc-set__plan {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 8px;
+		margin: 0;
+		color: $muted;
+		font-size: 13px;
+	}
+
+	.bsc-set__slot {
+		padding: 2px 8px;
+		border: 1px solid $line;
+		border-radius: 4px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bsc-set__windows {
+		margin: 16px 0;
+		padding: 8px 12px;
+		border: 1px solid $line;
+	}
+
+	.bsc-set__window {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+		align-items: flex-end;
+		padding: 8px 0;
+
+		label {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			margin: 0;
+			font-size: 13px;
+		}
+	}
+
+	.bsc-set__error {
+		margin: 8px 0;
+		padding: 10px 12px;
+		background: var(--bsc-wait, #fdf4c6);
+		border-left: 4px solid $ink;
+		font-weight: 600;
+	}
+
+	@container bscapp (max-width: #{$tablet}) {
+		.bsc-set__grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@container bscapp (max-width: #{$phone}) {
+		.bsc-set__list,
+		.bsc-set__providers {
+			gap: 14px;
+		}
+
+		.bsc-set__channel,
+		.bsc-set__provider,
+		.bsc-set__card {
+			padding: 14px;
+		}
+
+		.bsc-set__actions .bsc-app__button,
+		.bsc-set__review button {
+			flex: 1 1 100%;
+		}
+
+		.bsc-set__member {
+			grid-template-columns: minmax(0, 1fr);
+
+			> button {
+				grid-row: auto;
+				grid-column: 1;
+				justify-self: start;
+			}
+		}
+
+		.bsc-set__window {
+			label,
+			input,
+			select {
+				width: 100%;
+			}
+		}
+
+		// El registro se lee como fichas: cada celda dice su rótulo.
+		.bsc-set__table {
+			thead {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+			}
+
+			tr {
+				display: block;
+				margin: 0 0 10px;
+				border: 1px solid $line;
+				border-radius: 4px;
+			}
+
+			td {
+				display: grid;
+				grid-template-columns: 96px minmax(0, 1fr);
+				gap: 8px;
+				border-bottom: 1px solid $line;
+
+				&::before {
+					content: attr(data-label);
+					color: $muted;
+					font-size: 13px;
+					font-weight: 700;
+				}
+			}
+		}
+	}
 }
 
 @keyframes bsc-app-spin {

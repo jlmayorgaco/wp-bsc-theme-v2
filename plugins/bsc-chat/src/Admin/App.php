@@ -136,6 +136,36 @@ final class App {
 		return in_array( $page, self::LEGACY_ASSISTANT, true ) ? self::url() . '#' . self::ROUTES[ $page ] : '';
 	}
 
+	/** Pantallas PHP de Ajustes y Equipo que ya viven en la aplicación (APP04), con el permiso que exige cada una. */
+	private const LEGACY_SETTINGS = array(
+		'bsc-chat-channels'  => 'bsc_chat_configure',
+		'bsc-chat-providers' => 'bsc_chat_configure',
+		'bsc-chat-privacy'   => 'bsc_chat_configure',
+		'bsc-chat-team'      => 'bsc_chat_assign',
+	);
+
+	/**
+	 * Destino de una pantalla PHP anterior de Ajustes o Equipo (`page=bsc-chat-providers`, etc.) dentro de la aplicación (APP04).
+	 *
+	 * @param string $page Valor de `page`.
+	 * @return string Dirección de la aplicación con la ruta, o vacío si la página pedida es otra.
+	 */
+	public static function legacy_settings_target( string $page ): string {
+		return isset( self::LEGACY_SETTINGS[ $page ] ) ? self::url() . '#' . self::ROUTES[ $page ] : '';
+	}
+
+	/** Redirige las pantallas PHP anteriores de Ajustes y Equipo a la aplicación. Solo con el permiso de esa pantalla y el de abrir la aplicación. */
+	public static function redirect_legacy_settings(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
+		$page   = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$target = self::legacy_settings_target( $page );
+		if ( '' === $target || 'off' === Module::mode() || ! current_user_can( self::LEGACY_SETTINGS[ $page ] ) || ! current_user_can( self::capability() ) ) {
+			return;
+		}
+		wp_safe_redirect( $target );
+		exit;
+	}
+
 	/** Redirige las pantallas PHP anteriores del Asistente a la aplicación. Solo si la persona puede configurar y abrir la aplicación. */
 	public static function redirect_legacy_assistant(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo lee un identificador para elegir el destino.
@@ -212,20 +242,30 @@ final class App {
 			);
 		}
 		return array(
-			'assistant'    => self::assistant_data(),
-			'version'      => 1,
-			'mode'         => Module::mode(),
-			'restUrl'      => rest_url( 'bsc-chat/v1/' ),
-			'nonce'        => wp_create_nonce( 'wp_rest' ),
-			'adminUrl'     => admin_url( 'index.php' ),
-			'loginUrl'     => wp_login_url( self::url() ),
-			'appUrl'       => self::url(),
-			'userId'       => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
-			'canConfigure' => current_user_can( Menu::CONFIGURE ),
-			'capabilities' => array_values( array_filter( Capabilities::ALL, 'current_user_can' ) ),
-			'sections'     => $sections,
-			'known'        => array_values( array_unique( $known ) ),
+			'assistant'     => self::assistant_data(),
+			'version'       => 1,
+			'mode'          => Module::mode(),
+			'restUrl'       => rest_url( 'bsc-chat/v1/' ),
+			'nonce'         => wp_create_nonce( 'wp_rest' ),
+			'adminUrl'      => admin_url( 'index.php' ),
+			'loginUrl'      => wp_login_url( self::url() ),
+			'appUrl'        => self::url(),
+			'userId'        => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
+			'canConfigure'  => current_user_can( Menu::CONFIGURE ),
+			'canManageKeys' => self::can_manage_keys(),
+			'capabilities'  => array_values( array_filter( Capabilities::ALL, 'current_user_can' ) ),
+			'sections'      => $sections,
+			'known'         => array_values( array_unique( $known ) ),
 		);
+	}
+
+	/**
+	 * Indica si la persona puede ver y cambiar las claves de los proveedores (ADM20): administra el sitio y, en multisitio, la red.
+	 * Solo ordena la pantalla; el servidor lo vuelve a exigir en las cuatro rutas.
+	 */
+	public static function can_manage_keys(): bool {
+		return current_user_can( 'manage_options' )
+			&& ( ! function_exists( 'is_multisite' ) || ! is_multisite() || ( function_exists( 'is_super_admin' ) && is_super_admin() ) );
 	}
 
 	/**

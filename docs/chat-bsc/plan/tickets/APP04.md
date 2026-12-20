@@ -20,6 +20,10 @@ Contrato común: [APP.md](../APP.md). Diseño: [DESIGN.md](../../DESIGN.md), [PA
 - `plugins/bsc-chat/app/src/sections/settings/Providers.jsx`
 - `plugins/bsc-chat/app/src/sections/settings/Privacy.jsx`
 - `plugins/bsc-chat/app/src/sections/team/Team.jsx`
+- `plugins/bsc-chat/app/src/sections/settings/format.js`
+- `plugins/bsc-chat/app/src/index.jsx`
+- `plugins/bsc-chat/src/Admin/App.php`
+- `plugins/bsc-chat/src/Admin/Menu.php`
 - `plugins/bsc-chat/assets/app/app.js`
 - `plugins/bsc-chat/assets/app/app.js.map`
 - `plugins/bsc-chat/assets/app/app.asset.php`

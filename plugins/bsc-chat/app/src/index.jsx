@@ -11,6 +11,10 @@ import { Autonomy } from './sections/assistant/Autonomy.jsx';
 import { Knowledge } from './sections/assistant/Knowledge.jsx';
 import { Playbook } from './sections/assistant/Playbook.jsx';
 import { Playground } from './sections/assistant/Playground.jsx';
+import { Channels } from './sections/settings/Channels.jsx';
+import { Providers } from './sections/settings/Providers.jsx';
+import { Privacy } from './sections/settings/Privacy.jsx';
+import { Team } from './sections/team/Team.jsx';
 
 // Secciones ya migradas, por ruta. Cada ficha APP agrega la suya; las demás abren su URL PHP.
 const VIEWS = {
@@ -21,6 +25,10 @@ const VIEWS = {
   '/asistente/guias': Playbook,
   '/asistente/autonomia': Autonomy,
   '/asistente/pruebas': Playground,
+  '/ajustes/canales': Channels,
+  '/ajustes/proveedores': Providers,
+  '/ajustes/privacidad': Privacy,
+  '/equipo/horarios': Team,
 };
 
 function boot() {

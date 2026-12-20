@@ -222,6 +222,8 @@ final class Menu {
 			App::redirect_legacy_inbox();
 			// APP03: las cinco pantallas PHP del Asistente llevan a su ruta de la aplicación.
 			App::redirect_legacy_assistant();
+			// APP04: canales, proveedores, auditoría y privacidad, y horarios del equipo llevan a su ruta de la aplicación.
+			App::redirect_legacy_settings();
 		}
 	}
 
