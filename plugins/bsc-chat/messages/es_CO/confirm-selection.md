@@ -7,11 +7,15 @@ Esto es lo que entendí:
 
 {{options}}
 
+El envío se calcula aparte.
+
 ¿Lo confirmo así? Si estás de acuerdo, respóndeme que sí y una asesora te comparte el enlace de compra.
 @@ repriced
 El precio de algo que cotizamos es otro hoy. Así quedaría con el precio de hoy:
 
 {{options}}
+
+El envío se calcula aparte.
 
 ¿Lo confirmo así?
 @@ approved
@@ -34,6 +38,8 @@ La cotización anterior ya no está vigente. Si quieres, la preparamos de nuevo:
 Tu cotización se actualizó desde que te la mostré. Esto es lo que tengo ahora:
 
 {{options}}
+
+El envío se calcula aparte.
 
 ¿Seguimos con esto?
 @@ stock

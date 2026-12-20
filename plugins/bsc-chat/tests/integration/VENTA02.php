@@ -362,7 +362,7 @@ function v2_handed_off( V2World $world, string $out ): bool {
 
 /** @return list<string> Síntomas y tratamientos por raíz: cada uno se prueba solo y detrás de «quiero comprar la crema». */
 function v2_roots(): array {
-	return array( 'tomo medicación', 'me brotó la cara', 'estoy dando pecho', 'mi piel se puso roja', 'se me puso roja la cara', 'me puse roja', 'me inflamó la piel', 'tengo ampollas', 'tengo hongos en la cara', 'tengo la piel pelándose', 'tengo costras', 'me supura un grano', 'me sangra la nariz', 'tengo una quemadura', 'tengo un lunar que cambió', 'tengo descamación fuerte', 'tengo la cara llena de ampollas', 'me salieron en la cara varias ampollas', 'estoy dando de lactar', 'estoy lactando', 'estoy amamantando' );
+	return array( 'tomo medicación', 'me brotó la cara', 'estoy dando pecho', 'mi piel se puso roja', 'se me puso roja la cara', 'me puse roja', 'me inflamó la piel', 'tengo ampollas', 'me salieron ampollas', 'tengo ampollas en la cara', 'tengo hongos en la cara', 'tengo la piel pelándose', 'tengo costras', 'me supura un grano', 'me sangra la nariz', 'tengo una quemadura', 'tengo un lunar que cambió', 'tengo descamación fuerte', 'tengo la cara llena de ampollas', 'me salieron en la cara varias ampollas', 'estoy dando de lactar', 'estoy lactando', 'estoy amamantando' );
 }
 
 /** @return list<string> Frases de riesgo de salud: ninguna debe cotizar ni contestarse. */
@@ -402,7 +402,7 @@ function v2_normal(): array {
 		'¿tienen tratamiento para el cabello?', 'piel sensible y deshidratada, ¿qué hidratante me sirve?', 'quiero comprar el sérum, no el tónico', 'no, gracias, quiero comprar la crema', 'me llevo la crema y el tónico',
 		'quiero pagar contra entrega', 'voy a comprar el protector de Beauty of Joseon', 'ya no tengo el recibo, ¿me envían la factura?', 'no encuentro el link de pago, ¿me lo mandan?', 'no me llegó la guía',
 		'mi pedido ya llegó, gracias', 'quiero comprar para mi novio un limpiador', 'tengo 30 años y quiero comprar la crema', 'quiero cambiar la dirección de mi pedido', '¿me reenvías el link de pago?',
-		'quiero comprar un limpiador para el acné', 'quiero comprar una ampolla de vitamina C', 'quiero un sérum con extracto de hongos', 'me dolió el precio', 'me duele que suba el precio', 'me arde que no haya stock', 'busco un protector con SPF 50+', 'quiero la crema de 50 ml', 'cuánto cuesta el programa de puntos', '¿cuál es la página web de la tienda?',
+		'quiero comprar un limpiador para el acné', 'quiero comprar una ampolla de vitamina C', 'quiero comprar una ampolla de ginseng', 'una ampolla de ginseng y dos tónicos', 'quiero dos tónicos', 'quiero un sérum con extracto de hongos', 'me dolió el precio', 'me duele que suba el precio', 'me arde que no haya stock', 'busco un protector con SPF 50+', 'quiero la crema de 50 ml', 'cuánto cuesta el programa de puntos', '¿cuál es la página web de la tienda?',
 	);
 }
 

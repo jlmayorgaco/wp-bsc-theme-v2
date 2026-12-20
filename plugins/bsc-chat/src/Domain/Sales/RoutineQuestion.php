@@ -307,7 +307,8 @@ enum RoutineQuestion: string {
 		// «Me duele el bolsillo» o «me duele gastar» hablan de dinero, no de la piel.
 		$money = implode( '|', array_map( static fn( string $w ): string => preg_quote( self::sound( $w ), '/' ), array( 'bolsillo', 'gastar', 'gasto', 'pagar', 'plata', 'dinero', 'precio', 'costo', 'costar', 'caro', 'cuenta' ) ) );
 		$goals = substr( self::term_pattern( self::RED_GOALS ), 6, -6 );
-		foreach ( self::clauses( self::sound( $text ) ) as $clause ) {
+		$sound = self::without_ampoule_products( self::sound( $text ) );
+		foreach ( self::clauses( $sound ) as $clause ) {
 			$clause = (string) preg_replace( '/\bme\s+duel\w*(?=\s+(?:\w+\s+){0,2}?(?:' . $money . ')\b)/u', '', $clause );
 			// «Manchas rojas» o «granitos rojos» son lo que se quiere tratar con un producto.
 			$clause = (string) preg_replace( '/\b(?:' . $goals . ')\s+(?:\w+\s+)?roj\w*/u', '', $clause );
@@ -317,7 +318,7 @@ enum RoutineQuestion: string {
 			}
 		}
 		// Los términos condicionados miran toda la oración, sin cortar en «y» ni «pero».
-		foreach ( (array) preg_split( '/[,;.!?¡¿:\n]+/u', self::sound( $text ) ) as $sentence ) {
+		foreach ( (array) preg_split( '/[,;.!?¡¿:\n]+/u', $sound ) as $sentence ) {
 			if ( self::conditional_hit( (string) $sentence ) ) {
 				return true;
 			}
@@ -406,6 +407,20 @@ enum RoutineQuestion: string {
 				'ü' => 'u',
 				'ñ' => 'n',
 			)
+		);
+	}
+
+	/**
+	 * Quita «ampolla de vitamina C» y similares: una ampolla de cosmético es un producto. «Tengo ampollas», «me salieron ampollas» y
+	 * «ampollas de agua» tras un verbo de padecer siguen siendo un síntoma.
+	 *
+	 * @param string $sound Texto ya normalizado por `sound()`.
+	 */
+	private static function without_ampoule_products( string $sound ): string {
+		return (string) preg_replace_callback(
+			'/((?:\w+\s+){0,4})\bampol{1,2}as?\s+(?:de|del|para)\s+\w+/u',
+			static fn( array $found ): string => 1 === preg_match( '/\b(?:tengo|tenia|tiene|tienen|salieron|salio|salen|sale|llena|llenas|lleno|llenos|padezco)\b/u', $found[1] ) ? $found[0] : $found[1],
+			$sound
 		);
 	}
 

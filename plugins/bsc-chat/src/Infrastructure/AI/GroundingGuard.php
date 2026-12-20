@@ -36,7 +36,7 @@ final class GroundingGuard {
 	/** Largo máximo de la respuesta. */
 	public const MAX_REPLY = 700;
 
-	private const MARKER = '/\[\[(price|name|kb|url):([a-z0-9]{2,12})\]\]/';
+	private const MARKER = '/\[\[(price|name|kb|url|total):([a-z0-9]{2,12})\]\]/';
 
 	/** Sustituto de un marcador válido dentro del texto que se revisa. */
 	private const SLOT = "\u{E000}";
@@ -204,6 +204,8 @@ final class GroundingGuard {
 		$kind = $item['kind'] ?? null;
 		return match ( $type ) {
 			'price' => 'product' === $kind && is_int( $item['price_cents'] ?? null ),
+			// El total solo existe como resultado del servidor (`AssistCheckout`): ninguna herramienta de lectura devuelve un elemento `total`.
+			'total' => 'total' === $kind && 'cart' === ( $item['ref'] ?? null ) && is_int( $item['price_cents'] ?? null ),
 			'name'  => 'product' === $kind && is_string( $item['label'] ?? null ) && '' !== $item['label'],
 			'kb'    => in_array( $kind, array( 'knowledge', 'shipping', 'order', 'points' ), true ) && is_string( $item['text'] ?? null ) && '' !== $item['text'],
 			default => in_array( $kind, array( 'product', 'order', 'points' ), true ) && is_string( $item['url'] ?? null ) && '' !== $item['url'],

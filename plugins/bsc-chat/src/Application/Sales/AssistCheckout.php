@@ -16,6 +16,7 @@ use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Domain\Sales\Cart;
+use BSC\Chat\Domain\Sales\Money;
 use BSC\Chat\Ports\Clock;
 use BSC\Chat\Ports\ConversationStore;
 use BSC\Chat\Ports\ReplyComposer;
@@ -60,6 +61,9 @@ final class AssistCheckout {
 		'ask'         => 'none',
 		'expired'     => 'none',
 	);
+
+	/** Secciones que cierran la lista con el total calculado por el servidor (`[[total:cart]]`). */
+	private const TOTALED = array( 'confirm', 'repriced', 'outdated' );
 
 	/** Secciones internas: no salen a la clienta y no pasan por el guardia. */
 	private const INTERNAL = array( 'suggestion', 'selection' );
@@ -318,6 +322,7 @@ final class AssistCheckout {
 		}
 		$items = array();
 		$lines = array();
+		$total = new Money( 0, 'COP', true );
 		if ( 'none' !== $format ) {
 			if ( null === $cart || array() === $indices ) {
 				throw new DomainException( 'missing_lines' );
@@ -328,6 +333,7 @@ final class AssistCheckout {
 					throw new DomainException( 'unsafe_label' );
 				}
 				$ref     = 'l' . ( $index + 1 );
+				$total   = $total->plus( $line->subtotal() );
 				$items[] = ConfirmSelection::item( $ref, $line->offer );
 				$lines[] = match ( $format ) {
 					'detail' => '- ' . $line->quantity . ( 1 === $line->quantity ? ' unidad' : ' unidades' ) . ' de [[name:' . $ref . ']] a [[price:' . $ref . ']] cada una',
@@ -335,6 +341,21 @@ final class AssistCheckout {
 					default  => '- [[name:' . $ref . ']]',
 				};
 			}
+		}
+		if ( in_array( $section, self::TOTALED, true ) ) {
+			// El total sale de las líneas de la cotización, nunca del texto: es un marcador del servidor y el guardia lo comprueba como tal.
+			$items[] = array(
+				'ref'         => 'cart',
+				'kind'        => 'total',
+				'label'       => 'Total',
+				'price_cents' => $total->cents,
+				'available'   => null,
+				'text'        => null,
+				'source'      => null,
+				'url'         => null,
+				'entry_id'    => null,
+			);
+			$lines[] = 'El total es [[total:cart]].';
 		}
 		$draft = $this->section( $section, implode( "\n", $lines ) );
 		if ( ! in_array( $section, self::INTERNAL, true ) && true !== ( $this->grounded )( $draft, array( array( 'items' => $items ) ) ) ) {
@@ -371,7 +392,7 @@ final class AssistCheckout {
 			$by_ref[ $item['ref'] ] = $item;
 		}
 		$text = (string) preg_replace_callback(
-			'/\[\[(price|name):([a-z0-9]{2,12})\]\]/',
+			'/\[\[(price|name|total):([a-z0-9]{2,12})\]\]/',
 			static function ( array $marker ) use ( $by_ref ): string {
 				$item = $by_ref[ $marker[2] ] ?? null;
 				if ( null === $item ) {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\AI;
 
+use BSC\Chat\Application\Sales\BuildSelection;
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
@@ -116,10 +117,13 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		}
 		foreach ( self::TOPICS as $topic => $pattern ) {
 			if ( 1 === preg_match( $pattern, $text ) ) {
-				return $topic;
+				// «Quiero dos tónicos»: una cantidad y un producto son una compra aunque falte «comprar» (VENTA03).
+				// «Quiero saber», «quiero información» no llevan cantidad ni producto y siguen siendo una consulta.
+				return 'product' === $topic && BuildSelection::is_bare_order( $message ) ? 'buy' : $topic;
 			}
 		}
-		return 'unknown';
+		// Una lista de cantidades y productos sin verbo («dos limpiadores y un tónico») es un pedido (VENTA03).
+		return BuildSelection::is_bare_order( $message ) ? 'buy' : 'unknown';
 	}
 
 	/**
@@ -251,6 +255,11 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 			// Nunca se busca ni se vende sobre salud, reclamos, personas, temas ajenos o una negación.
 			return $this->reply( 'No encuentro eso con seguridad.' );
 		}
+		$lines = 'buy' === $topic ? BuildSelection::requests( $message ) : array();
+		if ( array() !== $lines && ( count( $lines ) > 1 || $lines[0]['explicit'] ) ) {
+			// Un pedido con varias líneas o con cantidad (VENTA03): cada línea se consulta aparte y nunca se elige una variante por la clienta.
+			return $this->order( $lines, $observations );
+		}
 		if ( in_array( $topic, array( 'buy', 'compare', 'lower', 'concern', 'product' ), true ) && '' === $query && array() === $observations ) {
 			return $this->reply( '¿Qué producto o tipo de producto te interesa?' );
 		}
@@ -321,6 +330,116 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 			'kind' => 'reply',
 			'text' => $text,
 		);
+	}
+
+	/**
+	 * Siguiente paso para un pedido de varias líneas: una consulta por línea (como mucho tres herramientas por turno) y, al
+	 * terminar, una respuesta que lista las opciones reales de cada línea y pide la presentación que falte.
+	 *
+	 * Nunca escribe un precio, un total ni una existencia: solo marcadores sobre lo que trajo el catálogo. Las cantidades no se
+	 * repiten aquí; las cotiza el servidor con `BuildSelection` y `QuoteCart`.
+	 *
+	 * @param list<array{quantity:?int,explicit:bool,phrase:string,queries:list<string>,singular:string,chunk:int,remove:bool}> $lines Líneas del pedido.
+	 * @param list<array{tool:string,args:array<string,string>,result:array<string,mixed>}> $observations Resultados del turno.
+	 * @return array{kind:string,tool?:string,args?:array<string,string>,text?:string}
+	 */
+	private function order( array $lines, array $observations ): array {
+		if ( count( $lines ) > 3 || in_array( true, array_column( $lines, 'remove' ), true ) ) {
+			return $this->reply( 'Son varios productos. ¿Me los das de a tres, con la presentación de cada uno, para cotizarlos con precisión?' );
+		}
+		$by_query = array();
+		foreach ( $observations as $observation ) {
+			if ( 'catalog' === $observation['tool'] && is_string( $observation['args']['query'] ?? null ) ) {
+				$by_query[ $observation['args']['query'] ] = $observation['result'];
+			}
+		}
+		$chains = array();
+		foreach ( $lines as $index => $line ) {
+			// Con varias líneas solo caben tres consultas: una frase sin medida se busca por su tipo de producto, que trae todas las presentaciones.
+			$full  = (string) $line['singular'];
+			$head  = self::head( $full );
+			if ( 1 === count( $lines ) ) {
+				$order = array( (string) $line['queries'][0], $full, $head );
+			} else {
+				$order = 1 === preg_match( '/\d/', $full ) ? array( $full, $head ) : array( $head, $full );
+			}
+			$chains[ $index ] = array_values( array_unique( array_merge( $order, array( self::catalog_alias( $head ) ) ) ) );
+		}
+		$chosen = array();
+		for ( $round = 0; $round < 4; $round++ ) {
+			foreach ( $lines as $index => $line ) {
+				if ( isset( $chosen[ $index ] ) || ! isset( $chains[ $index ][ $round ] ) ) {
+					continue;
+				}
+				$query = $chains[ $index ][ $round ];
+				if ( ! isset( $by_query[ $query ] ) ) {
+					if ( count( $observations ) >= 3 ) {
+						continue;
+					}
+					return array(
+						'kind' => 'tool',
+						'tool' => 'catalog',
+						'args' => array( 'query' => $query ),
+					);
+				}
+				$result = $by_query[ $query ];
+				if ( false === ( $result['empty'] ?? true ) && array() !== ( $result['items'] ?? array() ) ) {
+					$chosen[ $index ] = array_values( array_filter( $result['items'], static fn( array $item ): bool => is_int( $item['price_cents'] ?? null ) ) );
+				}
+			}
+		}
+		$ordinals = array( 'primer', 'segundo', 'tercer' );
+		$body     = array();
+		$asks     = false;
+		$missing  = false;
+		$skipped  = false;
+		foreach ( array_keys( $lines ) as $index ) {
+			$items = array_slice( $chosen[ $index ] ?? array(), 0, 4 );
+			if ( array() === $items ) {
+				// Sin resultados tras buscar es «no hay coincidencia»; sin alcanzar a buscar (tope de herramientas) es otra cosa.
+				$searched = array() !== $chains[ $index ] && array() === array_diff( $chains[ $index ], array_keys( $by_query ) );
+				$missing  = $missing || $searched;
+				$skipped  = $skipped || ! $searched;
+				continue;
+			}
+			if ( 1 === count( $items ) ) {
+				$ref    = (string) $items[0]['ref'];
+				$body[] = false === $items[0]['available'] ? '[[name:' . $ref . ']] está agotado por ahora.' : '[[name:' . $ref . ']] cuesta [[price:' . $ref . ']].';
+				continue;
+			}
+			$asks   = true;
+			$body[] = 'Para el ' . $ordinals[ $index ] . ' producto tengo más de una presentación. ¿Cuál prefieres?';
+			foreach ( $items as $item ) {
+				$ref    = (string) $item['ref'];
+				$body[] = '- ' . ( false === $item['available'] ? '[[name:' . $ref . ']] está agotado por ahora.' : '[[name:' . $ref . ']] cuesta [[price:' . $ref . ']].' );
+			}
+		}
+		if ( array() === $body && ! $skipped ) {
+			return $this->reply( 'No encuentro eso con seguridad.' );
+		}
+		if ( $missing ) {
+			$body[] = 'De alguno de los productos no encuentro coincidencia con seguridad.';
+		}
+		if ( $skipped ) {
+			$body[] = 'No alcancé a revisar alguno de los productos. ¿Me lo confirmas en otro mensaje, con su presentación y cantidad?';
+		}
+		$body[] = $asks ? 'Dime cuál presentación quieres de cada uno y cuántas unidades, y te armo la cotización.' : 'Confírmame la presentación exacta y las cantidades de cada uno para cotizarlos.';
+		return $this->reply( implode( "\n", $body ) );
+	}
+
+	/**
+	 * Tipo de producto con el que empieza una frase en singular («protector solar suave» → «protector solar», «espuma calmante» → «espuma»).
+	 *
+	 * @param string $phrase Frase sin acentos y en singular.
+	 */
+	private static function head( string $phrase ): string {
+		$best = '';
+		foreach ( array_keys( self::ALIASES ) as $type ) {
+			if ( strlen( $type ) > strlen( $best ) && 1 === preg_match( '/^' . preg_quote( $type, '/' ) . '\b/u', $phrase ) ) {
+				$best = $type;
+			}
+		}
+		return '' !== $best ? $best : (string) strtok( $phrase, ' ' );
 	}
 
 	/**

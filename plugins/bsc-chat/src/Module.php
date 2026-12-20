@@ -159,6 +159,7 @@ use BSC\Chat\Infrastructure\Db\CheckoutStore;
 use BSC\Chat\Infrastructure\Db\RedeemLinks;
 use BSC\Chat\Infrastructure\Web\WooSessionCart;
 use BSC\Chat\Application\Sales\AssistCheckout;
+use BSC\Chat\Application\Sales\BuildSelection;
 use BSC\Chat\Application\Sales\BindOrder;
 use BSC\Chat\Application\Sales\CancelCart;
 use BSC\Chat\Application\Sales\ConfirmSelection;
@@ -4644,46 +4645,30 @@ final class Module {
 	}
 
 	/**
-	 * Demostración local: «quiero comprar X» abre la cotización con el primer producto con existencias que coincide.
+	 * Demostración local: «quiero comprar X» o «dos limpiadores y un tónico» abre la cotización con todas las líneas (`BuildSelection`).
 	 *
-	 * Devuelve la línea por cotizar (`quote`): `AssistCheckout` la cotiza en su transacción, la ofrece a la clienta y espera su «sí». Sin producto
-	 * con existencias, o si ya hay una cotización viva, no hace nada y el turno sigue su flujo.
+	 * Devuelve las líneas por cotizar (`quote`): `AssistCheckout` las cotiza en su transacción, las ofrece a la clienta y espera su «sí». Con una
+	 * cotización viva devuelve el cambio de cantidades o el «quita» como propuesta de referencias. Si algo es dudoso no hace nada y el turno sigue su flujo.
 	 *
 	 * @param Conversation $thread Hilo del turno.
 	 * @param string       $text Mensaje de la clienta.
 	 * @return array<string,mixed>|null
 	 */
 	private static function simulated_quote( Conversation $thread, #[\SensitiveParameter] string $text ): ?array {
-		if ( 'buy' !== SimulatedAssistant::topic( $text ) || null !== self::carts()->current( $thread->id ) ) {
-			return null;
-		}
-		$query = SimulatedAssistant::product_query( $text );
-		if ( '' === $query ) {
-			return null;
-		}
+		// VENTA03: varias líneas, variantes y cantidades. El texto solo aporta cantidades y nombres; la oferta, el precio y las existencias
+		// salen del catálogo y de `can_fulfill`. Una línea dudosa, agotada o sin existencias suficientes no cotiza nada: el turno sigue su flujo.
 		$catalog = new BscCatalog();
-		$offers  = $catalog->search( $query );
-		if ( array() === $offers ) {
-			$offers = $catalog->search( SimulatedAssistant::catalog_alias( $query ) );
-		}
-		foreach ( $offers as $offer ) {
-			if ( ! $offer->available || ! self::can_fulfill( $offer, 1 ) ) {
-				continue;
-			}
-			$line = array(
-				'product_id' => $offer->product_id,
-				'quantity'   => 1,
-			);
-			if ( null !== $offer->variation_id ) {
-				$line['variation_id'] = $offer->variation_id;
-			}
-			if ( null !== $offer->variant_key ) {
-				$line['variant_key'] = $offer->variant_key;
-			}
-			// No se escribe nada aquí: `AssistCheckout` cotiza dentro de su transacción, tras comprobar que el bot aún responde.
-			return array( 'quote' => array( $line ) );
-		}
-		return null;
+		$builder = new BuildSelection(
+			$catalog,
+			static function ( string $query ) use ( $catalog ): array {
+				$offers = $catalog->search_with_availability( $query );
+				return array() === $offers ? $catalog->search_with_availability( SimulatedAssistant::catalog_alias( $query ) ) : $offers;
+			},
+			static fn( ProductOffer $offer, int $quantity ): bool => self::can_fulfill( $offer, $quantity )
+		);
+		// Con una cotización viva, un cambio de cantidad o un «quita» sube su versión e invalida la aprobación anterior. No se escribe nada aquí:
+		// `AssistCheckout` cotiza dentro de su transacción, tras comprobar que el bot aún responde.
+		return $builder->proposal( self::carts()->current( $thread->id ), $text, 'buy' === SimulatedAssistant::topic( $text ) );
 	}
 
 	/**
