@@ -617,6 +617,25 @@ $focus: var(--bsc-focus, #6b2340);
 			font-size: 13px;
 		}
 
+		// UX01: pausar o reanudar es una acción secundaria de la cabecera. Contorno sobre la banda rosa, sin el relleno negro
+		// que se reserva a las acciones principales (Enviar, Tomar): antes era el botón más visible de la pantalla.
+		// La especificidad supera la del relleno de las vistas de gestión (_workspace.scss).
+		.bsc-app__bar .bsc-app__button.bsc-app__button--pause {
+			background: transparent;
+			color: $ink;
+			border-color: $ink;
+			font-weight: 600;
+
+			&:hover:not(:disabled, [aria-disabled="true"]) {
+				background: rgb(255 255 255 / 55%);
+				color: $ink;
+			}
+		}
+
+		.bsc-app__label-short {
+			display: none;
+		}
+
 		&[data-inbox] {
 			height: max(340px, var(--bsc-inbox-height, calc(100dvh - 80px)));
 		}
@@ -1815,17 +1834,31 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	@container bscapp (max-width: 500px) {
-		.bsc-app__frame .bsc-app__button--pause {
-			padding: 0;
+		// UX01: en móvil el botón del bot conserva texto («Reanudar», «Pausar», «Estado»). Antes quedaba solo un ▶ redondo que
+		// parecía un reproductor. El punto del modo se omite porque la etiqueta ya dice el modo; así cabe en una fila.
+		.bsc-app__frame .bsc-app__bar .bsc-app__button.bsc-app__button--pause {
+			padding-inline: 10px;
 			min-width: 44px;
+			font-size: 12px;
 
-			span {
+			.bsc-app__label-long {
 				display: none;
 			}
 
-			.bsc-conv__pause-icon {
-				display: block;
+			.bsc-app__label-short {
+				display: inline;
 			}
+		}
+
+		.bsc-app__frame .bsc-app__pill::before {
+			display: none;
+		}
+	}
+
+	// UX01: con el botón del bot con texto, a 390 px la marca pierde las ondas para que «Secciones» no baje a una segunda fila.
+	@container bscapp (max-width: 420px) {
+		.bsc-app__frame .bsc-app__brand svg {
+			display: none;
 		}
 	}
 
@@ -1833,6 +1866,14 @@ $focus: var(--bsc-focus, #6b2340);
 		.bsc-app__frame .bsc-app__bar {
 			padding-inline: 6px;
 			gap: 4px;
+		}
+
+		.bsc-app__frame .bsc-app__bar .bsc-app__button.bsc-app__button--pause {
+			padding-inline: 8px;
+		}
+
+		.bsc-app__frame .bsc-app__pill {
+			padding-inline: 6px;
 		}
 
 		.bsc-conv__nav .bsc-conv__trigger {
@@ -4644,6 +4685,55 @@ $focus: var(--bsc-focus, #6b2340);
 			border-color: $focus;
 		}
 	}
+}
+
+// UX01: avisos nativos de WordPress sobre la aplicación. No se ocultan ni se mueven (son del núcleo y de otros plugins, y
+// pueden ser de seguridad): solo se compacta su espacio para que la aplicación empiece más arriba. Sin esta regla un aviso de
+// actualización dejaba la aplicación en y=128 (1366 px) o y=141 (390 px) y en la bandeja cabían unas cinco filas.
+// Siguen siendo descartables: el botón de cierre de WordPress conserva un objetivo de 36 px.
+#wpbody-content:has(.bsc-chat-app-wrap) {
+	> .update-nag,
+	> .bsc-chat-app-wrap > :is(.notice, .updated, .error) {
+		margin: 4px 0 0;
+		// Solo el relleno vertical: los avisos con icono (WooCommerce) conservan su relleno lateral.
+		padding-block: 2px;
+		font-size: 13px;
+		line-height: 1.4;
+	}
+
+	> .update-nag {
+		display: block;
+		margin-inline: 0;
+	}
+
+	> .bsc-chat-app-wrap > :is(.notice, .updated, .error) {
+		p {
+			margin: 4px 0;
+			padding: 0;
+			font-size: 13px;
+		}
+
+		// El botón de cerrar de WordPress conserva su relleno; solo se garantiza el objetivo táctil de 44 px.
+		.notice-dismiss {
+			min-block-size: 44px;
+			min-inline-size: 44px;
+		}
+	}
+
+	> .bsc-chat-app-wrap > #bsc-chat-app {
+		margin-top: 6px;
+	}
+}
+
+// UX01: la bandeja ocupa justo el alto restante de la ventana (Shell.jsx mide `--bsc-inbox-height`). wp-admin reserva 65 px
+// debajo para su pie, y eso dejaba un scroll global de unos 53 px con el redactor pegado al borde. Solo mientras se ve la
+// bandeja se quita esa reserva y se oculta el pie (agradecimiento y versión); lateral, barra superior y avisos no se tocan.
+#wpbody-content:has(.bsc-app__frame[data-inbox]) {
+	padding-bottom: 0;
+}
+
+#wpwrap:has(.bsc-app__frame[data-inbox]) #wpfooter {
+	display: none;
 }
 
 @keyframes bsc-app-spin {

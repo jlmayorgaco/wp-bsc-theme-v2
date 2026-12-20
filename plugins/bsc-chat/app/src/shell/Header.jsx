@@ -223,6 +223,7 @@ export function Header({ config, index, client, control, active }) {
   const channels = summary ? summary.channels : [];
   const allPaused = channels.length > 0 && channels.every((c) => c.paused);
   const pauseLabel = !summary ? 'Estado del bot' : allPaused ? 'Reanudar bot' : 'Pausar bot';
+  const pauseShort = !summary ? 'Estado' : allPaused ? 'Reanudar' : 'Pausar';
   const inbox = index.tabs.find((tab) => tab.section === 'conversaciones' && tab.first);
   const queue = attention
     ? attention.waiting + ' en espera' + (attention.oldest_seconds === null ? '' : ' · ' + duration(attention.oldest_seconds))
@@ -270,8 +271,10 @@ export function Header({ config, index, client, control, active }) {
           disabled={!summary}
           onClick={(event) => open(allPaused ? 'resume' : 'pause', 'all', event.currentTarget)}
         >
-          {/* Hasta saber el estado real no se afirma «Pausar»: texto neutro y ancho reservado por CSS. */}
-          <span>{pauseLabel}</span>
+          {/* Hasta saber el estado real no se afirma «Pausar»: texto neutro y ancho reservado por CSS.
+              En móvil se muestra la versión corta («Reanudar»), con texto y no solo un icono que parece un reproductor. */}
+          <span className="bsc-app__label-long">{pauseLabel}</span>
+          <span className="bsc-app__label-short" aria-hidden="true">{pauseShort}</span>
           <svg className="bsc-conv__pause-icon" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
             <path d={allPaused ? 'M4 2 16 9 4 16Z' : 'M4 3h3v12H4zm7 0h3v12h-3z'} />
           </svg>
