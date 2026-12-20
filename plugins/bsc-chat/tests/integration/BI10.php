@@ -1101,7 +1101,8 @@ $cases['rebuild'] = static function (): void {
 
 $cases['contract'] = static function (): void {
 	$root = dirname( __DIR__, 4 );
-	$yaml = (string) file_get_contents( $root . '/docs/chat-bsc/reportes.openapi.yaml' );
+	// El checkout de Windows puede traer CRLF: el contrato se compara con saltos normalizados.
+	$yaml = str_replace( "\r\n", "\n", (string) file_get_contents( $root . '/docs/chat-bsc/reportes.openapi.yaml' ) );
 	check_bi10( '' !== $yaml, 'existe el contrato OpenAPI' );
 	foreach ( array( 'operationId: Reports_get', 'operationId: Reports_export', 'x-wp-capability: bsc_chat_monitor', 'x-wp-capability: bsc_chat_configure', '/reports/{kind}:', '/reports/{kind}/export:' ) as $needle ) {
 		check_bi10( str_contains( $yaml, $needle ), "contrato: {$needle}" );
