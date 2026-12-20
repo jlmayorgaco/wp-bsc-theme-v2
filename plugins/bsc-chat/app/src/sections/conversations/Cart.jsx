@@ -6,7 +6,7 @@
 // Una acción a la vez (el doble clic no repite nada) y la misma clave de idempotencia mientras el resultado sea incierto.
 // Un conflicto de versión conserva lo editado, relee y pide guardar otra vez.
 import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
-import { ApiError, classify, uuid } from '../../api.js';
+import { ApiError, classify, isUncertain, recovery, uuid, waitUntil } from '../../api.js';
 import { LinkDialog, LinkStatus } from './Link.jsx';
 import { Icon } from '../../shell/InboxControls.jsx';
 import { MAX_QUANTITY, draftLine, isOwner, lineKey, lockReason, money, sameLines, subtotalOf, wireLines } from './store.js';
@@ -126,6 +126,8 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
   const [linkError, setLinkError] = useState('');
   const [sent, setSent] = useState(null);
   const [orders, setOrders] = useState({ status: 'idle', items: [] });
+  const [wait, setWait] = useState(0);
+  const ordersWait = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   const [denied, setDenied] = useState(-1);
   // Body se monta con la clave del hilo. Invalida su permiso para escribir en
@@ -138,6 +140,13 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
     const timer = window.setInterval(() => setNow(Date.now()), 15000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (wait <= Date.now()) return undefined;
+    const timer = window.setTimeout(() => setNow(Date.now()), wait - Date.now() + 50);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+  const waiting = wait > now;
 
   // Un 403 en una acción bloquea el hilo hasta que llegue otra versión (otra titular u otro estado).
   const forbidden = denied === thread.version;
@@ -157,15 +166,25 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
 
   // Pedidos del hilo (cada 10 s con la pestaña visible).
   // Solo la titular consulta los pedidos: antes de tomar el chat el servidor los niega (MVP01), y no hace falta pedirlos para recibir un 403.
-  const loadOrders = async () => {
+  // CNX07: un error de lectura no es «sin pedidos». 404 retira el hilo (vía la bolsa), 403 retira el permiso,
+  // 429 espera el Retry-After y cualquier otro fallo (503 incluido) deja los últimos datos con un aviso y permite reintentar.
+  const loadOrders = async (manual = false) => {
     if (!canOrders || !owner) return;
+    if (!manual && ordersWait.current > Date.now()) return;
     try {
       const page = await api.get(path + '/orders', { query: { limit: 10 } });
       if (!alive.current) return;
+      ordersWait.current = 0;
       const items = (page.items || []).filter((order) => order && (typeof order.number === 'string' || Number.isInteger(order.number)));
-      setOrders({ status: items.length ? 'ready' : 'empty', items: items.map((order) => ({ ...order, number: String(order.number) })) });
+      setOrders({ status: items.length ? 'ready' : 'empty', items: items.map((order) => ({ ...order, number: String(order.number) })), wait: 0 });
     } catch (error) {
-      if (alive.current) setOrders({ status: 'hidden', items: [] });
+      if (!alive.current) return;
+      const kind = recovery(error);
+      if (kind === 'gone') { await onReload(); return; }
+      if (kind === 'purge') { setOrders({ status: 'forbidden', items: [] }); return; }
+      if (kind === 'wait') ordersWait.current = waitUntil(error);
+      setOrders((current) => (current.status === 'ready' ? { ...current, stale: true } : { status: 'error', items: [], wait: ordersWait.current }));
+      if (kind === 'wait') setNow(Date.now());
     }
   };
   useEffect(() => {
@@ -208,10 +227,27 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
     } catch (error) {
       if (!alive.current) return;
       const kind = classify(error);
+      const how = recovery(error);
       const say = name === 'share' ? setLinkError : setAlert;
-      // Solo una falla sin respuesta definitiva (red, 5xx) deja la orden pendiente para reintentarla con la misma clave.
-      if (!['offline', 'server', 'session'].includes(kind)) pending.current.delete(name);
-      if (kind === 'forbidden') {
+      // Solo una falla sin respuesta definitiva (red, 5xx, sesión, espera por 429) deja la orden pendiente para reintentarla con la misma clave.
+      if (!['offline', 'server', 'session'].includes(kind) && how !== 'wait') pending.current.delete(name);
+      if (how === 'gone') {
+        // 404: el hilo ya no es visible. Se borra lo local y la relectura de la bolsa lo retira y vuelve a la lista.
+        pending.current.clear();
+        setDraft(null);
+        setLink(null);
+        setOpen(false);
+        say('Este chat ya no está disponible para ti. Volviendo a la lista.');
+        await onReload();
+      } else if (how === 'wait') {
+        const until = waitUntil(error);
+        setWait(until);
+        setNow(Date.now());
+        say('Hay demasiadas solicitudes. Podrás reintentar en ' + Math.max(1, Math.ceil((until - Date.now()) / 1000)) + ' s con el mismo botón; no se repetirá el efecto.');
+      } else if (kind === 'forbidden') {
+        // 403: el permiso se retiró. Se borra lo editado y las órdenes pendientes de este hilo.
+        pending.current.clear();
+        setDraft(null);
         setDenied(thread.version);
         say('Ya no puedes actuar en este chat (cambió la titular o el estado).');
         setOpen(false);
@@ -231,8 +267,14 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
         setNow(Date.now());
       } else if (kind === 'session') {
         say('Tu sesión caducó. Lo que editaste sigue aquí; vuelve a iniciar sesión y reintenta.');
+      } else if (name === 'share' && error && error.code === 'unverified') {
+        say('No se pudo comprobar si el enlace salió. No se reenvía: reintenta la comprobación con el mismo botón.');
+      } else if (isUncertain(error)) {
+        say(name === 'share'
+          ? 'No se confirmó si el enlace salió. Al reintentar se consulta primero el estado y se usa la misma clave: no se duplicará.'
+          : 'No se confirmó la operación. Reintenta con el mismo botón: no se repetirá el efecto.');
       } else {
-        say('No se confirmó la operación. Reintenta con el mismo botón: no se repetirá el efecto.');
+        say('El servidor no aceptó la operación. Revisa la bolsa y vuelve a intentarlo.');
       }
     } finally {
       busyRef.current = '';
@@ -281,6 +323,13 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
     announce('Bolsa guardada.');
   });
 
+  const postShare = async (order) => {
+    order.sent = true;
+    const result = await api.post(path + '/cart/share', order.body, { key: order.key, withStatus: true });
+    // Un 202 es «aceptado en cola»: el estado pasa a entregado solo con el acuse del canal.
+    return result.status;
+  };
+
   const prepare = () => act('link', async () => {
     const { key, body } = await command('link', String(serverVersion), (latest) => ({ version: latest.version, cart_version: serverVersion }));
     if (!alive.current) return;
@@ -293,17 +342,36 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
     announce('Enlace preparado. Revisa y envíalo.');
   });
 
+  // Mensajes de enlace del servidor: `tail` (última secuencia de cualquier enlace) y `own` (la mayor secuencia cuyo
+  // `body` es el id de ESTE enlace; ShareLink guarda ahí la referencia). Un enlace ajeno durante el corte no cuenta como propio.
+  const linkTail = async () => {
+    const page = await api.get(path + '/messages', { query: { limit: 20 } });
+    const links = (page.items || []).filter((message) => message && message.kind === 'link' && Number.isInteger(message.sequence));
+    const top = (list) => list.reduce((best, message) => Math.max(best, message.sequence), 0);
+    return { tail: top(links), own: top(links.filter((message) => message.body === link.link_id)) };
+  };
   const send = () => act('share', async () => {
-    const { key, body } = await command('share', link.link_id, (latest) => ({ version: latest.version, link_id: link.link_id, cart_version: link.cart_version }));
+    const made = await command('share', link.link_id, (latest) => ({ version: latest.version, link_id: link.link_id, cart_version: link.cart_version }));
     if (!alive.current) return;
-    await api.post(path + '/cart/share', body, { key });
+    let status = 202;
+    if (made.sent) {
+      // Tras un corte se consulta antes de repetir: si el enlace ya aparece, el envío se aplicó y no se vuelve a pedir.
+      let tail;
+      try { tail = await linkTail(); } catch (inner) { throw new ApiError(0, { code: 'unverified', key: made.key }); }
+      if (!alive.current) return;
+      if (tail.own <= made.after) status = await postShare(made);
+    } else {
+      made.after = (await linkTail()).tail;
+      if (!alive.current) return;
+      status = await postShare(made);
+    }
     pending.current.delete('share');
     if (!alive.current) return;
-    setSent({ expires_at: link.expires_at });
+    setSent({ expires_at: link.expires_at, queued: status === 202 });
     setLink(null);
     setOpen(false);
-    setNotice('Enlace enviado a la clienta.');
-    announce('Enlace enviado.');
+    setNotice(status === 202 ? 'Enlace enviado a la cola. Se marcará como entregado cuando el canal lo confirme.' : 'Enlace enviado a la clienta.');
+    announce(status === 202 ? 'Enlace en cola.' : 'Enlace enviado.');
     try { await fresh(); } catch (error) { /* la lista lo relee */ }
     if (!alive.current) return;
     await onReload();
@@ -354,7 +422,7 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
         <div className="bsc-conv__bag-actions">
           {dirty ? (
             <>
-              <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || lines.length === 0} onClick={save}>{busy === 'save' ? 'Guardando…' : 'Guardar cambios'}</button>
+              <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || waiting || lines.length === 0} onClick={save}>{busy === 'save' ? 'Guardando…' : 'Guardar cambios'}</button>
               <button type="button" className="bsc-conv__button bsc-conv__button--secondary" disabled={Boolean(busy)} onClick={() => { setDraft(null); setNotice(''); }}>Descartar cambios</button>
               {lines.length === 0 ? <p className="bsc-conv__channel">La bolsa necesita al menos un producto.</p> : null}
             </>
@@ -362,12 +430,12 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
           {linkLive && !open ? (
             <button type="button" className="bsc-conv__button" onClick={() => setOpen(true)}>Revisar y enviar enlace</button>
           ) : (
-            <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || !canPrepare} onClick={prepare} data-action="prepare">{busy === 'link' ? 'Preparando…' : 'Preparar enlace de pago'}</button>
+            <button type="button" className="bsc-conv__button" disabled={Boolean(busy) || waiting || !canPrepare} onClick={prepare} data-action="prepare">{busy === 'link' ? 'Preparando…' : 'Preparar enlace de pago'}</button>
           )}
           {prepareHint ? <p className="bsc-conv__channel" data-state="prepare-hint">{prepareHint}</p> : null}
         </div>
       ) : null}
-      <LinkStatus message={linkMessage} link={sent} orders={orders} now={now} />
+      <LinkStatus message={linkMessage} link={sent} orders={orders} now={now} onRetryOrders={() => loadOrders(true)} />
       {open && link ? (
         <LinkDialog
           thread={thread}
@@ -375,7 +443,7 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
           lines={lines}
           subtotal={subtotal}
           diffs={diffs}
-          blocked={priceBlock ? 'Confirma el nuevo total antes de enviar.' : dirty ? 'Hay cambios sin guardar.' : ''}
+          blocked={waiting ? 'Hay demasiadas solicitudes: espera unos segundos para enviar.' : priceBlock ? 'Confirma el nuevo total antes de enviar.' : dirty ? 'Hay cambios sin guardar.' : ''}
           busy={busy === 'share'}
           error={linkError}
           now={now}

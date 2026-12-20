@@ -4,7 +4,8 @@
 import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Avatar } from './List.jsx';
 import { Icon } from '../../shell/InboxControls.jsx';
-import { DELIVERY, channelName } from './store.js';
+import { channelName } from './store.js';
+import { deliveryLabel } from './Link.jsx';
 
 const NEAR_END = 32;
 
@@ -20,7 +21,10 @@ function Message({ message }) {
   const event = message.kind === 'event' || message.author === 'system';
   const who = outgoing && !event ? (message.actor_name || (message.author === 'bot' ? 'Asistente BSC' : 'Asesora')) + ' · ' : '';
   const time = valid ? date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false }) : 'Hora no disponible';
-  const status = outgoing && DELIVERY[message.delivery] ? ' · ' + DELIVERY[message.delivery] : '';
+  const label = outgoing ? deliveryLabel(message.delivery) : '';
+  const status = label ? ' · ' + label : '';
+  const queued = outgoing && ['pending', 'queued', 'in_flight'].includes(message.delivery);
+  const failed = outgoing && message.delivery === 'failed';
   const uncertain = message.delivery === 'uncertain';
   return (
     <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence}>
@@ -31,7 +35,7 @@ function Message({ message }) {
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
         <span>{message.kind === 'link' ? 'Enlace de compra' : message.body || ''}</span>
       </div>
-      <span className={'bsc-conv__time' + (uncertain ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}</span>
+      <span className={'bsc-conv__time' + (uncertain || failed ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
     </div>
   );
 }

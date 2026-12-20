@@ -20,6 +20,8 @@ export class ApiError extends Error {
     this.status = status;
     this.code = options.code || '';
     this.retryAt = options.retryAt || 0;
+    // Clave de idempotencia de la escritura que falló (nunca el cuerpo ni trazas): permite repetirla sin duplicar el efecto.
+    this.key = options.key || '';
   }
 }
 
@@ -34,6 +36,34 @@ export function classify(error) {
   if (status === 403) return 'forbidden';
   if (status === 409) return 'conflict';
   return status >= 500 ? 'server' : 'failed';
+}
+
+/**
+ * Qué puede hacer la persona tras una falla (CNX07). `renew` 401: la sesión caducó, se conserva lo escrito y la clave.
+ * `purge` 403: el permiso se retiró, se borra lo local. `gone` 404: el hilo ya no es visible, se vuelve a la lista.
+ * `refresh` 409: otra versión, se relee y se conserva lo editado. `wait` 429: se respeta `retryAt`.
+ * `retry` 5xx (503 incluido) y `offline` sin respuesta: el resultado de una escritura es incierto. `rejected` el resto.
+ */
+export function recovery(error) {
+  const status = error && typeof error.status === 'number' ? error.status : 0;
+  if (status === 0) return 'offline';
+  if (status === 401) return 'renew';
+  if (status === 403) return 'purge';
+  if (status === 404) return 'gone';
+  if (status === 409) return 'refresh';
+  if (status === 429) return 'wait';
+  return status >= 500 ? 'retry' : 'rejected';
+}
+
+/** Marca (ms) hasta la que no conviene repetir tras un 429: `Retry-After` o, sin él, 30 s. */
+export function waitUntil(error, now = Date.now()) {
+  return error && error.retryAt > now ? error.retryAt : now + 30000;
+}
+
+/** Una escritura sin respuesta definitiva (corte, tiempo agotado o 5xx) pudo haberse aplicado en el servidor. */
+export function isUncertain(error) {
+  const kind = recovery(error);
+  return kind === 'offline' || kind === 'retry';
 }
 
 /** Una falla de permiso o de sesión no se arregla repitiendo: la capa `live` deja de consultar. */
@@ -77,6 +107,7 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
     const headers = { 'X-WP-Nonce': nonce };
     // Toda escritura lleva una clave de idempotencia: un reintento con la misma clave no repite el efecto.
     if (method !== 'GET') headers['Idempotency-Key'] = key || uuid();
+    const used = headers['Idempotency-Key'] || '';
     if (etag) headers['If-None-Match'] = etag;
     // Con `timeout` la espera se corta y el resultado queda incierto: el servidor pudo haber aplicado la escritura.
     let timer = 0;
@@ -92,13 +123,13 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
       response = await fetcher({ url: endpoint(path, query), method, headers, data, signal, parse: false, cache: 'no-store', credentials: 'same-origin' });
     } catch (thrown) {
       window.clearTimeout(timer);
-      if (timedOut) throw new ApiError(0, { code: 'timeout', message: 'La solicitud tardó demasiado.' });
+      if (timedOut) throw new ApiError(0, { code: 'timeout', message: 'La solicitud tardó demasiado.', key: used });
       if (typeof Response !== 'undefined' && thrown instanceof Response) {
         response = thrown;
       } else if (thrown && thrown.name === 'AbortError') {
         throw thrown;
       } else {
-        throw new ApiError(0, { code: 'offline', message: 'Sin conexión.' });
+        throw new ApiError(0, { code: 'offline', message: 'Sin conexión.', key: used });
       }
     }
     window.clearTimeout(timer);
@@ -110,8 +141,9 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
         const body = await response.clone().json();
         if (body && typeof body.code === 'string' && /^[a-z0-9_]{1,64}$/.test(body.code)) code = body.code;
       } catch (error) { /* cuerpo vacío o no JSON */ }
-      throw new ApiError(response.status, { retryAt: retryAt(response), code });
+      throw new ApiError(response.status, { retryAt: retryAt(response), code, key: used });
     }
+    response.idempotencyKey = used;
     return response;
   }
 
@@ -129,8 +161,11 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
       return json(await send(path, options));
     },
     /** Escritura con clave de idempotencia (la que se pasa en `key` o una nueva). */
+    // Con `withStatus` devuelve `{ status, data, key }`: un 202 es «aceptado en cola», no «entregado».
     async post(path, data, options = {}) {
-      return json(await send(path, { ...options, method: 'POST', data }));
+      const response = await send(path, { ...options, method: 'POST', data });
+      const body = await json(response);
+      return options.withStatus ? { status: response.status, data: body, key: response.idempotencyKey || '' } : body;
     },
     /** Reemplazo completo (PUT) con clave de idempotencia. */
     async put(path, data, options = {}) {

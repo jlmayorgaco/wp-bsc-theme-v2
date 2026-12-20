@@ -3,6 +3,14 @@
 import { Fragment, createElement, useEffect, useRef } from '@wordpress/element';
 import { DELIVERY, ORDER_STATE, PAYMENT, channelName, clock, dateTime, maskDestination, money } from './store.js';
 
+// CNX07: un 202 solo significa «aceptado en cola». Hasta el acuse del canal el estado es «En cola»;
+// «Entregado» y «Leído» llegan con el acuse, y «Falló» y «Por confirmar» piden una acción distinta.
+const QUEUED = ['pending', 'queued', 'in_flight'];
+export function deliveryLabel(delivery, { long = false } = {}) {
+  if (QUEUED.includes(delivery)) return long ? 'En cola · Pendiente de acuse' : 'En cola';
+  return DELIVERY[delivery] || '';
+}
+
 /**
  * Diálogo nativo (`<dialog>` con `showModal`): queda en la capa superior del navegador, atrapa el foco y se cierra con Escape.
  * Un `position: fixed` no serviría aquí, porque el contenedor de la aplicación aísla sus descendientes.
@@ -59,17 +67,21 @@ export function LinkDialog({ thread, link, lines, subtotal, diffs, blocked, busy
 }
 
 /** Estado del último enlace enviado (del historial) y de los pedidos del hilo. */
-export function LinkStatus({ message, link, orders, now }) {
+export function LinkStatus({ message, link, orders, now, onRetryOrders }) {
   const expired = link && link.expires_at && !(Date.parse(link.expires_at) > now);
+  const queuedOnly = !message && link && link.queued;
+  const delivery = message ? message.delivery : 'pending';
   return (
     <>
-      {message ? (
+      {message || queuedOnly ? (
         <section className="bsc-conv__status-block" aria-label="Estado del enlace" data-state="link-status">
           <h3 className="bsc-conv__detail-heading">Enlace de pago</h3>
           <div className="bsc-conv__detail-line">
-            <span>{'Enviado' + (clock(message.at) ? ' · ' + clock(message.at) : '')}</span>
-            <strong data-link-delivery={message.delivery}>{DELIVERY[message.delivery] || 'Pendiente'}</strong>
+            <span>{(QUEUED.includes(delivery) ? 'Solicitado' : 'Enviado') + (message && clock(message.at) ? ' · ' + clock(message.at) : '')}</span>
+            <strong data-link-delivery={delivery}>{deliveryLabel(delivery, { long: true }) || 'En cola · Pendiente de acuse'}</strong>
           </div>
+          {delivery === 'failed' ? <p className="bsc-conv__note-warn" role="alert" data-state="link-failed">El canal no entregó el enlace. No se reenvía solo: prepara y envía uno nuevo.</p> : null}
+          {delivery === 'uncertain' ? <p className="bsc-conv__channel" role="status" data-state="link-uncertain">No se sabe si llegó. Confirma con la clienta antes de enviar otro.</p> : null}
           {link && link.expires_at ? <p className="bsc-conv__channel" data-link-expiry-sent>{expired ? 'El enlace caducó. Prepara otro si la clienta lo necesita.' : 'Caduca ' + dateTime(link.expires_at)}</p> : null}
         </section>
       ) : null}
@@ -84,6 +96,15 @@ export function LinkStatus({ message, link, orders, now }) {
           ))}
         </section>
       ) : null}
+      {orders.status === 'error' ? (
+        <section className="bsc-conv__status-block" aria-label="Pedidos" data-state="orders-error">
+          <h3 className="bsc-conv__detail-heading">Pedido</h3>
+          <p className="bsc-conv__note-warn" role="alert">{orders.wait > now ? 'No se pudieron consultar los pedidos: hay demasiadas solicitudes. Se reintentará solo.' : 'No se pudieron consultar los pedidos. Esto no significa que no haya pedido.'}</p>
+          {onRetryOrders ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" disabled={orders.wait > now} onClick={onRetryOrders}>Reintentar</button> : null}
+        </section>
+      ) : null}
+      {orders.status === 'forbidden' ? <p className="bsc-conv__channel" role="status" data-state="orders-forbidden">Ya no tienes permiso para ver los pedidos de este chat.</p> : null}
+      {orders.status === 'ready' && orders.stale ? <p className="bsc-conv__channel" role="status" data-state="orders-stale">No se pudo actualizar; se muestran los últimos pedidos conocidos.</p> : null}
       {orders.status === 'empty' && message ? <p className="bsc-conv__channel" data-state="orders-empty">Aún no hay pedido de este enlace.</p> : null}
     </>
   );

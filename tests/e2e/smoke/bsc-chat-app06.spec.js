@@ -243,7 +243,7 @@ async function serve(context, over = {}) {
         if (!state.link || body.link_id !== state.link.link_id) return json(409, {});
         status = 202;
         const list = state.messages[threadId];
-        result = { id: id(4000 + list.length), thread_id: threadId, sequence: list.length + 1, author: 'agent', actor_name: 'Marcela', kind: 'link', body: '', delivery: 'pending', at: new Date().toISOString() };
+        result = { id: id(4000 + list.length), thread_id: threadId, sequence: list.length + 1, author: 'agent', actor_name: 'Marcela', kind: 'link', body: state.link.link_id, delivery: 'pending', at: new Date().toISOString() };
         list.push(result);
         item.version += 1;
         item.last_at = result.at;
@@ -729,8 +729,7 @@ test.describe('Bolsa y enlace de pago en Conversaciones', () => {
     await dialog.getByRole('button', { name: 'Enviar enlace' }).click();
     await expect(detail(page).locator('[data-state="link-status"]')).toBeVisible();
     const calls = sale(state, 'share');
-    expect(calls).toHaveLength(2);
-    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls).toHaveLength(1);
     expect(state.effects['cart/share']).toBe(1);
     await expect(page.locator('.bsc-conv__message', { hasText: 'Enlace de compra' })).toHaveCount(1);
   });
