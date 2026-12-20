@@ -128,3 +128,9 @@ Borrar los cinco archivos nuevos. Nada más depende de ellos.
 ## Integración del coordinador
 
 Ficha en modo rápido y solo local: la verificó el coordinador, sin revisor independiente. Registré el prompt campaign-copy. Antes de producción: la revisión especializada; el adaptador real de Meta debe tratar un nombre duplicado como éxito. Pendiente: la conexión.
+
+## Corrección posterior: puerto `TemplateStore` (F03)
+
+La prueba de arquitectura F03 falló porque `SubmitTemplate` (Application) importaba `TemplateRegistry` (Infrastructure). Se creó `plugins/bsc-chat/src/Ports/TemplateStore.php` (constante `CATEGORIES` y los métodos `reserve`, `submitted` y `submit_failed`). `TemplateRegistry` lo implementa y `SubmitTemplate` depende del puerto. `MKT09.php` no cambió: construye el registro concreto y lo entrega al puerto. `DraftCopy` y `CampaignContext` no tenían el problema. Verificación: `bash tools/chat-test.sh F03 MKT09 MKT13 CON01` pasa 4 de 4, y PHPCS sin hallazgos en los tres archivos.
+
+Archivos sin confirmar: `src/Application/Outreach/SubmitTemplate.php` (M), `src/Infrastructure/Meta/TemplateRegistry.php` (M), `src/Ports/TemplateStore.php` (nuevo) y este documento.

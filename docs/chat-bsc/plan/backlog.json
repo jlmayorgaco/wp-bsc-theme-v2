@@ -3795,7 +3795,8 @@
       "plugins/bsc-chat/prompts/campaign-copy.md",
       "plugins/bsc-chat/tests/integration/MKT09.php",
       "tools/build-bsc-chat-copy.cjs",
-      "plugins/bsc-chat/generated/copy.php"
+      "plugins/bsc-chat/generated/copy.php",
+      "plugins/bsc-chat/src/Ports/TemplateStore.php"
     ],
     "suite": "integration",
     "operations": [],

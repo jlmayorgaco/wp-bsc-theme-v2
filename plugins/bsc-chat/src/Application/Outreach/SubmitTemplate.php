@@ -10,14 +10,14 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Outreach;
 
 use BSC\Chat\Application\OperationRejected;
-use BSC\Chat\Infrastructure\Meta\TemplateRegistry;
+use BSC\Chat\Ports\TemplateStore;
 use Closure;
 use Throwable;
 
 /**
  * Pasos: (1) el borrador debe estar aprobado y con el sello intacto ({@see DraftCopy::verified()}); (2) se reserva el nombre en
  * el registro; (3) se envía a Meta por un transporte inyectado; (4) se anota la respuesta. La plantilla queda `pending_meta`
- * (en espera de Meta) y no se puede usar hasta que Meta la apruebe ({@see TemplateRegistry::apply_meta_status()}).
+ * (en espera de Meta) y no se puede usar hasta que Meta la apruebe (`TemplateRegistry::apply_meta_status()`, en Infrastructure/Meta).
  *
  * Esta clase no conoce la Graph API ni credenciales: el transporte es `Closure( array $payload ): array{id:string,status:string,category?:string}`
  * y el adaptador real debe enviar el payload a `/{waba}/message_templates`. Si el transporte falla o responde algo fuera de
@@ -40,13 +40,13 @@ final class SubmitTemplate {
 	/**
 	 * Inyecta las dependencias.
 	 *
-	 * @param DraftCopy        $drafts Redacción y verificación de la aprobación.
-	 * @param TemplateRegistry $registry Registro de plantillas.
-	 * @param callable         $transport `fn( array $payload ): array{id:string,status:string,category?:string}`.
+	 * @param DraftCopy     $drafts Redacción y verificación de la aprobación.
+	 * @param TemplateStore $registry Registro de plantillas.
+	 * @param callable      $transport `fn( array $payload ): array{id:string,status:string,category?:string}`.
 	 */
 	public function __construct(
 		private readonly DraftCopy $drafts,
-		private readonly TemplateRegistry $registry,
+		private readonly TemplateStore $registry,
 		callable $transport
 	) {
 		$this->transport = Closure::fromCallable( $transport );
@@ -66,7 +66,7 @@ final class SubmitTemplate {
 		if ( null === $meta ) {
 			return $this->result( 'rejected', null, 'not_approved' );
 		}
-		if ( ! in_array( $category, TemplateRegistry::CATEGORIES, true ) ) {
+		if ( ! in_array( $category, TemplateStore::CATEGORIES, true ) ) {
 			return $this->result( 'rejected', null, 'invalid_category' );
 		}
 		if ( 'UTILITY' === $category && array() !== array_intersect( $draft['variables'], array( 'code', 'expires', 'recommendation' ) ) ) {

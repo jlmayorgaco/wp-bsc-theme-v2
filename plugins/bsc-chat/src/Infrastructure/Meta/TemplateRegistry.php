@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Meta;
 
 use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Ports\TemplateStore;
 use Closure;
 use Throwable;
 
@@ -29,7 +30,7 @@ use Throwable;
  * La persistencia es opcional: `$persist( array $rows )` se invoca tras cada cambio; si lanza, el cambio se revierte y la
  * operación falla (`unavailable`), de modo que memoria y almacén no divergen.
  */
-final class TemplateRegistry {
+final class TemplateRegistry implements TemplateStore {
 	public const SUBMITTING    = 'submitting';
 	public const SUBMIT_FAILED = 'submit_failed';
 	public const PENDING       = 'pending_meta';
@@ -37,9 +38,6 @@ final class TemplateRegistry {
 	public const REJECTED      = 'rejected';
 	public const PAUSED        = 'paused';
 	public const DISABLED      = 'disabled';
-
-	/** Categorías que este módulo registra. */
-	public const CATEGORIES = array( 'MARKETING', 'UTILITY' );
 
 	/** Estado de Meta (mayúsculas) → estado propio. */
 	private const META_STATUS = array(
