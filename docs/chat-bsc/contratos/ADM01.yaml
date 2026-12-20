@@ -77,6 +77,34 @@ components:
         can_pause:
           type: boolean
           description: La persona tiene bsc_chat_configure. La pantalla lo comprueba también al escribir.
+        limits:
+          type: object
+          description: Solo con bsc_chat_configure. Topes de admisión de IA alcanzados hoy y turnos por canal, bolsa, motivo y ámbito.
+          additionalProperties: false
+          required: [reached, breakdown]
+          properties:
+            reached:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [scope, reason]
+                properties:
+                  scope: { type: string, enum: [global, web_anon, identified, account] }
+                  reason: { type: string, enum: [daily, monthly] }
+            breakdown:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [channel, bag, reason, scope, turns, amount]
+                properties:
+                  channel: { type: string }
+                  bag: { type: string, enum: [web_anon, identified] }
+                  reason: { type: string }
+                  scope: { type: string }
+                  turns: { type: integer, minimum: 0 }
+                  amount: { type: integer, minimum: 0 }
     ControlChannel:
       type: object
       additionalProperties: false
@@ -130,7 +158,7 @@ components:
       properties:
         code:
           type: string
-          enum: [channel_down, inbound_down, queue_lagging, failed_jobs, review_pending, attention_unavailable, spend_unavailable, budget_near, budget_exhausted]
+          enum: [channel_down, inbound_down, queue_lagging, failed_jobs, review_pending, attention_unavailable, spend_unavailable, budget_near, budget_exhausted, ai_limit_reached]
         severity:
           type: string
           enum: [warning, critical]

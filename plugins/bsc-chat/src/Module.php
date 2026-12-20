@@ -16,6 +16,7 @@ use BSC\Chat\Admin\PrivacyEraser;
 use BSC\Chat\Admin\PrivacyExporter;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
+use BSC\Chat\Application\Assistant\Admission;
 use BSC\Chat\Application\Assistant\ApplyPlaybook;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
 use BSC\Chat\Application\Assistant\ComposeReply;
@@ -151,6 +152,7 @@ use BSC\Chat\Infrastructure\Queue\Watchdog;
 use BSC\Chat\Infrastructure\Queue\Worker;
 use BSC\Chat\Infrastructure\Configuration;
 use BSC\Chat\Infrastructure\Security\Encryption;
+use BSC\Chat\Infrastructure\Security\RequestOrigin;
 use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\BscCatalog;
 use BSC\Chat\Infrastructure\Store\WooCheckout;
@@ -416,6 +418,13 @@ final class Module {
 	 * @var list<array{thread:string,team:int}>
 	 */
 	private static array $notices = array();
+
+	/**
+	 * Hilos con un límite de gasto o de ráfaga superado (IA32): se avisa a supervisión al terminar la petición.
+	 *
+	 * @var list<string>
+	 */
+	private static array $limit_alerts = array();
 
 	/**
 	 * Última causa de fallo contenida, sin datos personales.
@@ -1068,7 +1077,7 @@ final class Module {
 
 	/** Agenda los trabajos vencidos tras confirmar la escritura. Los fallos se contienen. */
 	public static function flush(): void {
-		if ( 'off' === self::$mode || ( ! self::$dirty && array() === self::$notices ) ) {
+		if ( 'off' === self::$mode || ( ! self::$dirty && array() === self::$notices && array() === self::$limit_alerts ) ) {
 			return;
 		}
 		self::$dirty = false;
@@ -1097,6 +1106,7 @@ final class Module {
 			self::contain( 'schedule_unavailable' );
 		}
 		self::notify_waiting();
+		self::notify_limits();
 	}
 
 	/**
@@ -1742,11 +1752,80 @@ final class Module {
 						if ( null !== $cover && $cover['thread'] === $thread->id ) {
 							self::turns()->cover( $cover['thread'], $cover['ids'], $cover['token'] );
 						}
-					}
+					},
+					// Admisión (IA32): cuotas, repeticiones y tope de gasto antes de llamar al modelo.
+					self::admission()
 				);
 			}
 		);
 		return $turn instanceof ProcessTurn ? $turn : throw new RuntimeException( 'process_turn_unavailable' );
+	}
+
+	/**
+	 * Libro de reservas y admisión de la IA (IA32).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function usage_ledger(): UsageStore {
+		$ledger = self::once( 'usage_ledger', static fn(): UsageStore => new UsageStore( self::db(), self::work(), self::crypto() ) );
+		return $ledger instanceof UsageStore ? $ledger : throw new RuntimeException( 'usage_ledger_unavailable' );
+	}
+
+	/**
+	 * Admisión de turnos (IA32): cuotas por visitante, contacto, cuenta, bolsa y global, con reserva atómica de gasto.
+	 *
+	 * Los topes global diario y mensual salen de `BSC_CHAT_AI_DAILY_CAP_MICRO` y `BSC_CHAT_AI_MONTHLY_CAP_MICRO` (microdólares);
+	 * sin ellos valen los de fábrica de `Admission::defaults()`.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function admission(): Admission {
+		$admission = self::once(
+			'admission',
+			static function (): Admission {
+				$store  = self::usage_ledger();
+				$limits = array();
+				foreach ( array(
+					'daily'   => 'BSC_CHAT_AI_DAILY_CAP_MICRO',
+					'monthly' => 'BSC_CHAT_AI_MONTHLY_CAP_MICRO',
+				) as $field => $name ) {
+					$cap = Configuration::value( $name );
+					if ( is_string( $cap ) && 1 === preg_match( '/^[0-9]{1,12}$/D', $cap ) ) {
+						$limits['global'][ $field ] = (int) $cap;
+					}
+				}
+				return new Admission(
+					self::clock(),
+					new GuardBudget( (int) ( $limits['global']['daily'] ?? 5000000 ), 1000000, 10000, 270000, 1100000, 3, new DateTimeZone( self::STORE_ZONE ) ),
+					static fn( array $request ): array => $store->admit( $request ),
+					static function ( string $thread, string $operation ) use ( $store ): void {
+						$store->release_admission( $thread, $operation );
+					},
+					$limits,
+					static function ( string $scope, string $reason, string $channel ): void {
+						if ( null !== self::$turn_thread ) {
+							self::$limit_alerts[] = self::$turn_thread;
+						}
+						self::contain( 'ai_limit_' . $reason );
+					},
+					static fn( string $thread ): ?string => null === self::$turn_thread || self::$turn_thread !== $thread || null === self::turn_customer() ? null : 'customer:' . self::turn_customer()
+				);
+			}
+		);
+		return $admission instanceof Admission ? $admission : throw new RuntimeException( 'admission_unavailable' );
+	}
+
+	/** Avisa a supervisión de los hilos que superaron un límite. Un fallo se contiene: el hilo ya pasó a una asesora. */
+	private static function notify_limits(): void {
+		$threads             = array_values( array_unique( self::$limit_alerts ) );
+		self::$limit_alerts = array();
+		foreach ( $threads as $thread ) {
+			try {
+				self::alert_supervisors( self::TEAM, $thread );
+			} catch ( Throwable $error ) {
+				self::contain( 'ai_limit_alert_unavailable' );
+			}
+		}
 	}
 
 	/**
@@ -2362,7 +2441,9 @@ final class Module {
 						self::ops(),
 						// UX08: la cola se cuenta con el filtro de visibilidad de la bandeja para quien consulta.
 						static fn( int $account, int $team ): ?array => self::revision_reader( self::actor( self::current_user() ) )?->attention(),
-						static fn( int $account, int $team ): array => self::spend()
+						static fn( int $account, int $team ): array => self::spend(),
+						// IA32: resumen de admisión del día (alerta de tope y desglose por canal, motivo y bolsa).
+						static fn(): array => self::usage_ledger()->summary( self::clock()->now()->setTimezone( new DateTimeZone( self::STORE_ZONE ) )->format( 'Y-m-d' ) )
 					),
 					self::ACCOUNT,
 					self::TEAM,
@@ -3571,6 +3652,10 @@ final class Module {
 					self::bind_order()->recover_stale();
 				}
 			},
+			'quota_purge_unavailable' => static function (): void {
+				// IA32: contadores de admisión vencidos, por lotes acotados.
+				self::usage_ledger()->purge( self::clock()->now()->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ), 500 );
+			},
 			'retention_unavailable' => static function (): void {
 				// Retención de la posventa (CON04): solicitudes de dirección vencidas e intentos de canje viejos. No depende de la bandera.
 				self::change_address()->purge();
@@ -4212,6 +4297,16 @@ final class Module {
 	}
 
 	/**
+	 * IP del cliente web (IA32). Solo se confía en `X-Forwarded-For` cuando la conexión llega desde un proxy de `BSC_CHAT_TRUSTED_PROXIES` (IP o CIDR separados por comas); después aplica el filtro `bsc_chat_web_remote_ip`.
+	 */
+	private static function web_remote_ip(): ?string {
+		$forwarded = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) && is_string( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- RequestOrigin valida cada tramo con filter_var.
+		$ip        = ( new RequestOrigin( RequestOrigin::proxies( (string) Configuration::value( 'BSC_CHAT_TRUSTED_PROXIES' ) ) ) )->resolve( WebChatController::server_ip(), $forwarded );
+		$ip        = function_exists( 'apply_filters' ) ? apply_filters( 'bsc_chat_web_remote_ip', $ip ) : $ip;
+		return is_string( $ip ) ? $ip : null;
+	}
+
+	/**
 	 * Guardia y manejador de las rutas públicas del chat web.
 	 *
 	 * La IP del cliente es `REMOTE_ADDR`; detrás de un proxy, el sitio la sustituye con el filtro `bsc_chat_web_remote_ip` tras validar la cadena de su proxy.
@@ -4228,8 +4323,7 @@ final class Module {
 					self::web_events(),
 					static fn(): bool => self::web_on(),
 					static function (): ?string {
-						$ip = WebChatController::server_ip();
-						$ip = function_exists( 'apply_filters' ) ? apply_filters( 'bsc_chat_web_remote_ip', $ip ) : $ip;
+						$ip = self::web_remote_ip();
 						return is_string( $ip ) ? $ip : null;
 					},
 					self::WEB_ACCOUNT
@@ -4808,8 +4902,7 @@ final class Module {
 					$add,
 					static fn(): bool => self::web_on(),
 					static function (): ?string {
-						$ip = WebChatController::server_ip();
-						$ip = function_exists( 'apply_filters' ) ? apply_filters( 'bsc_chat_web_remote_ip', $ip ) : $ip;
+						$ip = self::web_remote_ip();
 						return is_string( $ip ) ? $ip : null;
 					}
 				);

@@ -55,6 +55,15 @@ final readonly class GuardBudget {
 	}
 
 	/**
+	 * Obtiene el mes del negocio (`Y-m`), con la misma zona que el día.
+	 *
+	 * @param DateTimeImmutable $now Instante del reloj.
+	 */
+	public function month( DateTimeImmutable $now ): string {
+		return $now->setTimezone( $this->zone )->format( 'Y-m' );
+	}
+
+	/**
 	 * Calcula el costo redondeado hacia arriba.
 	 *
 	 * @param int $input Tokens de entrada.

@@ -37,8 +37,9 @@ final readonly class ControlSummary {
 	 * @param OperationsStore $store Estado persistente por canal.
 	 * @param Closure         $queue Atención: array{waiting:int,oldest_seconds:int|null,with_agent:int}|null.
 	 * @param Closure         $spend Gasto de IA del día: array{spent_micro:int,cap_micro:int,period?:string}|null.
+	 * @param Closure|null    $limits Admisión del día (IA32): list<array{channel,bag,reason,scope,turns,amount}>. Sin ella no hay alerta ni desglose.
 	 */
-	public function __construct( private OperationsStore $store, private Closure $queue, private Closure $spend ) {}
+	public function __construct( private OperationsStore $store, private Closure $queue, private Closure $spend, private ?Closure $limits = null ) {}
 
 	/**
 	 * Arma el resumen autorizado del equipo.
@@ -49,7 +50,7 @@ final readonly class ControlSummary {
 	 * @phpstan-param list<string> $channels
 	 * @param string $mode Modo de atención del módulo.
 	 * @param bool   $can_pause Si la persona puede pausar (permiso de configuración).
-	 * @return array{mode:string,degraded:bool,channels:list<array<string,mixed>>,attention:array<string,int|null>|null,spend:array<string,int|string|null>|null,alerts:list<array<string,string|null>>,can_pause:bool}
+	 * @return array{mode:string,degraded:bool,channels:list<array<string,mixed>>,attention:array<string,int|null>|null,spend:array<string,int|string|null>|null,alerts:list<array<string,string|null>>,can_pause:bool,limits?:array<string,mixed>}
 	 * @throws OperationRejected Si el ámbito, un canal o el modo no son válidos.
 	 */
 	public function summarize( int $account, int $team, array $channels, string $mode, bool $can_pause ): array {
@@ -106,8 +107,22 @@ final readonly class ControlSummary {
 		} elseif ( null !== $spend['percent'] && $spend['percent'] >= self::BUDGET_WARNING ) {
 			$alerts[] = self::alert( 'budget_near', 'warning', null, 'assistant' );
 		}
+		// IA32: un tope de gasto de la cuenta, de una bolsa o global alerta aunque ningún hilo esté en espera.
+		$rows    = $this->limit_rows();
+		$reached = array();
+		foreach ( $rows as $row ) {
+			if ( in_array( $row['reason'], array( 'daily', 'monthly' ), true ) && in_array( $row['scope'], array( 'global', 'web_anon', 'identified', 'account' ), true ) ) {
+				$reached[ $row['scope'] . ':' . $row['reason'] ] = array(
+					'scope'  => $row['scope'],
+					'reason' => $row['reason'],
+				);
+			}
+		}
+		if ( array() !== $reached ) {
+			$alerts[] = self::alert( 'ai_limit_reached', isset( $reached['global:daily'] ) || isset( $reached['global:monthly'] ) ? 'critical' : 'warning', null, 'assistant' );
+		}
 		$degraded = array() !== array_filter( $alerts, static fn( array $a ): bool => in_array( $a['code'], array( 'channel_down', 'inbound_down', 'queue_lagging', 'budget_exhausted' ), true ) );
-		return array(
+		$out = array(
 			'mode'      => $mode,
 			'degraded'  => $degraded,
 			'channels'  => $items,
@@ -116,6 +131,44 @@ final readonly class ControlSummary {
 			'alerts'    => $alerts,
 			'can_pause' => $can_pause,
 		);
+		// El desglose por canal, motivo y bolsa solo lo ve quien administra (la misma capacidad que pausa).
+		if ( $can_pause && null !== $this->limits ) {
+			$out['limits'] = array(
+				'reached'   => array_values( $reached ),
+				'breakdown' => $rows,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Filas de admisión del día (IA32), o vacío si la fuente no responde o no está conectada.
+	 *
+	 * @return list<array{channel:string,bag:string,reason:string,scope:string,turns:int,amount:int}>
+	 */
+	private function limit_rows(): array {
+		if ( null === $this->limits ) {
+			return array();
+		}
+		try {
+			$rows = ( $this->limits )();
+		} catch ( Throwable ) {
+			return array();
+		}
+		$out = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( is_array( $row ) && is_string( $row['channel'] ?? null ) && is_string( $row['bag'] ?? null ) && is_string( $row['reason'] ?? null ) && is_string( $row['scope'] ?? null ) && is_int( $row['turns'] ?? null ) && is_int( $row['amount'] ?? null ) ) {
+				$out[] = array(
+					'channel' => $row['channel'],
+					'bag'     => $row['bag'],
+					'reason'  => $row['reason'],
+					'scope'   => $row['scope'],
+					'turns'   => $row['turns'],
+					'amount'  => $row['amount'],
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

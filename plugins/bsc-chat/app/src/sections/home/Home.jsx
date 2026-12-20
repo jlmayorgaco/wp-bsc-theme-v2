@@ -21,6 +21,7 @@ const CAUSES = {
   attention_unavailable: () => 'No se pudo leer la cola de espera.',
   spend_unavailable: () => 'No se pudo leer el gasto de IA.',
   budget_near: () => 'El gasto de IA está cerca del tope diario.',
+  ai_limit_reached: () => 'Se alcanzó un tope de gasto de IA (diario, mensual o de cuenta): el bot deja de usar el modelo y la atención sigue con reglas locales o una asesora.',
   budget_exhausted: () => 'Se alcanzó el tope diario de IA: el bot deja de clasificar y la atención pasa a manual.',
 };
 

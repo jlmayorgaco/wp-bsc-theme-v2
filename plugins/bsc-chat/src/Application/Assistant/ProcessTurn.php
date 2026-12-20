@@ -145,6 +145,7 @@ final class ProcessTurn {
 	 * @param callable(Conversation,string):mixed|null  $proposal Propuesta del turno para `AssistCheckout`, o nulo si solo hay texto.
 	 * @param callable(Conversation,string):?string|null $after_sales Respuesta a la pregunta de entrega (POS02), antes del bot. Devuelve el resultado del turno, o nulo si el texto no es de la posventa.
 	 * @param callable(Conversation):void|null          $cover Marca los mensajes cubiertos por la respuesta, en su misma transacción (MSG02).
+	 * @param Admission|null                            $admission Admisión (IA32): cuotas, repeticiones y gasto antes de llamar al modelo. Sin ella no hay límite adicional.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -170,7 +171,8 @@ final class ProcessTurn {
 		?callable $live = null,
 		?callable $proposal = null,
 		?callable $after_sales = null,
-		?callable $cover = null
+		?callable $cover = null,
+		private readonly ?Admission $admission = null
 	) {
 		$this->cover      = null === $cover ? null : Closure::fromCallable( $cover );
 		$this->after_sales = null === $after_sales ? null : Closure::fromCallable( $after_sales );
@@ -268,6 +270,13 @@ final class ProcessTurn {
 		$handoff = false;
 		$checked = false;
 		$scope   = false;
+		$request = hash( 'sha256', $id . ':' . $generation . ':' . $version . ( 'voice' === $origin ? ':voice' : '' ) );
+		$held    = null;
+		$dropped = false;
+		if ( $injected ) {
+			// Una inyección no llega al modelo ni gasta: solo se anota en el resumen de admisión (IA32).
+			$this->admit( $thread, $request, $text, $origin, false, true );
+		}
 		try {
 			if ( $risky ) {
 				// Sin respuesta ni clasificador: la asesora atiende, sin vender ni diagnosticar.
@@ -280,24 +289,38 @@ final class ProcessTurn {
 				} catch ( InvalidArgumentException $error ) {
 					// «2+2» no deja texto aprovechable tras la depuración, pero un tema ajeno no necesita contexto: se redirige igual.
 					if ( ! AssistantPolicy::off_topic( $text ) ) {
+						// Un texto que no cabe en el contexto no llega al modelo: se anota la causa (IA32, sin reserva) y pasa a una asesora.
+						$this->admit( $thread, $request, $text, $origin, false );
 						throw $error;
 					}
 					$context = new SafeContext( 'tema ajeno' );
 					$intent  = null;
 				}
-				$request = hash( 'sha256', $id . ':' . $generation . ':' . $version . ( 'voice' === $origin ? ':voice' : '' ) );
 				if ( null === $intent && AssistantPolicy::off_topic( $text ) ) {
 					$intent = Intent::Other;
 				} elseif ( null === $intent && $denies ) {
 					$intent = Intent::Decline;
 				}
 				$scope = Intent::Other === $intent && AssistantPolicy::off_topic( $text );
-				if ( null === $intent ) {
+				// Admisión (IA32): antes de gastar en el modelo se aplican cuotas, repeticiones y tope de gasto.
+				$needs  = null === $intent || ( null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) );
+				$action = $this->admit( $thread, $request, $text, $origin, $needs );
+				$model  = ! $needs || Admission::MODEL === $action;
+				if ( Admission::MODEL === $action && $needs ) {
+					$held = $request;
+				}
+				if ( Admission::DROP === $action ) {
+					$dropped = true;
+				} elseif ( Admission::HUMAN === $action ) {
+					$intent = Intent::Human;
+				} elseif ( null === $intent && ! $model ) {
+					$intent = Intent::Human;
+				} elseif ( null === $intent ) {
 					$classifier = ( $this->classifier )( $id, $request );
 					$intent     = null === $classifier ? Intent::Human : $classifier->classify( $context );
 				}
-				if ( Intent::Human !== $intent ) {
-					[ $reply, $handoff, $checked ] = $this->respond( $intent, $context, $thread, $request, $text );
+				if ( ! $dropped && Intent::Human !== $intent ) {
+					[ $reply, $handoff, $checked ] = $this->respond( $intent, $context, $thread, $request, $text, $model );
 				}
 			}
 		} catch ( Throwable $error ) {
@@ -306,6 +329,13 @@ final class ProcessTurn {
 			$handoff = false;
 			$checked = false;
 			$scope   = false;
+		}
+		if ( null !== $held ) {
+			// Liquida la reserva con lo realmente cobrado: sin llamada se libera, con costo incierto se conserva.
+			$this->admission?->settle( $id, $held );
+		}
+		if ( $dropped ) {
+			return 'limited';
 		}
 		return $this->work->run(
 			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope ): string {
@@ -356,6 +386,29 @@ final class ProcessTurn {
 				return 'pending';
 			}
 		);
+	}
+
+	/**
+	 * Consulta la admisión del turno (IA32). Sin admisión configurada no hay límite adicional y el modelo queda permitido.
+	 * Si la propia admisión falla, el turno pasa a una asesora: nunca gasta sin control.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $request ID estable de la operación.
+	 * @param string       $text Texto del turno.
+	 * @param string       $origin `text` o `voice`.
+	 * @param bool         $needs Si el turno necesita el modelo.
+	 * @param bool         $injected Si el texto es una inyección.
+	 * @return string Una de las constantes de `Admission`.
+	 */
+	private function admit( Conversation $thread, string $request, #[\SensitiveParameter] string $text, string $origin, bool $needs, bool $injected = false ): string {
+		if ( null === $this->admission ) {
+			return Admission::MODEL;
+		}
+		try {
+			return $this->admission->admit( ( $this->channel )( $thread ), $thread->id, $request, $text, 'voice' === $origin ? 1 : 0, $needs, $injected )['action'];
+		} catch ( Throwable $error ) {
+			return Admission::HUMAN;
+		}
 	}
 
 	/**
@@ -530,7 +583,7 @@ final class ProcessTurn {
 	 * @param string       $text Mensaje de la clienta.
 	 * @return array{0:?string,1:bool,2:bool} Texto, si es un traspaso con su plantilla, y si ya está verificado como sugerencia.
 	 */
-	private function respond( Intent $intent, SafeContext $context, Conversation $thread, string $request, #[\SensitiveParameter] string $text ): array {
+	private function respond( Intent $intent, SafeContext $context, Conversation $thread, string $request, #[\SensitiveParameter] string $text, bool $model = true ): array {
 		$level = $this->autonomy->level( $intent->value, ( $this->channel )( $thread ) );
 		if ( null !== $this->advisor && Intent::Explore === $intent ) {
 			$step = $this->advisor->handle( $thread->id, $thread->team_id, $text );
@@ -541,7 +594,7 @@ final class ProcessTurn {
 				return array( $step['reply'], true, false );
 			}
 		}
-		if ( null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) && AutonomyLevel::Template !== $level ) {
+		if ( $model && null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) && AutonomyLevel::Template !== $level ) {
 			$memory = null === $this->memory ? $context : $this->memory->context( $thread->id, $thread->team_id, $text );
 			$out    = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ) );
 			switch ( $out['status'] ) {

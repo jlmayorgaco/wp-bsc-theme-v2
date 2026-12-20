@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Http;
 
+use BSC\Chat\Infrastructure\Security\RequestOrigin;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Ports\EventStore;
@@ -162,6 +163,8 @@ final class WebChatController implements PublicGuard {
 		if ( null === $operation || null === $ip ) {
 			throw new Errors( 'forbidden' );
 		}
+		// IA32: las cuotas usan la clave opaca de `RequestOrigin` (IPv6 por /64): ninguna IP queda en claro en el contador.
+		$ip = ( new RequestOrigin() )->key( $ip );
 		try {
 			$this->consume( 'ip', $ip );
 			if ( 'open' === $operation ) {
@@ -393,26 +396,11 @@ final class WebChatController implements PublicGuard {
 	}
 
 	/**
-	 * Normaliza una IP: IPv4 tal cual y IPv6 por su prefijo /64, para que cambiar de dirección dentro de
-	 * la misma red no reinicie el contador.
+	 * Normaliza una IP con `RequestOrigin`; nulo si no es válida.
 	 *
 	 * @param string|null $ip Dirección leída del servidor.
 	 */
 	private static function normalize_ip( ?string $ip ): ?string {
-		if ( null === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-			return null;
-		}
-		$packed = inet_pton( $ip );
-		if ( false === $packed ) {
-			return null;
-		}
-		if ( 16 === strlen( $packed ) ) {
-			// IPv4 mapeada en IPv6: se trata como IPv4.
-			if ( str_starts_with( $packed, str_repeat( "\x00", 10 ) . "\xff\xff" ) ) {
-				return implode( '.', array_map( 'ord', str_split( substr( $packed, 12 ) ) ) );
-			}
-			return 'v6:' . bin2hex( substr( $packed, 0, 8 ) );
-		}
-		return implode( '.', array_map( 'ord', str_split( $packed ) ) );
+		return RequestOrigin::normalize( $ip );
 	}
 }
