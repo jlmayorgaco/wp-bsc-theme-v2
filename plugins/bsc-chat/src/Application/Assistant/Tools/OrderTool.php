@@ -30,6 +30,14 @@ use Throwable;
  * una frase, un importe ni una fecha. Una guía solo se muestra si pasa la lista cerrada de transportadoras de `OnTracking`. Si falla
  * una lectura, un dato no es confiable o falta una plantilla, devuelve vacío y el turno pasa a una asesora.
  *
+ * Modo exacto (VENTA07, `$reference`): además de la identidad verificada, el estado de un pedido solo sale si la clienta nombra su
+ * número y coincide, sin más ni menos, con un pedido de su propia cuenta. El número lo extrae el servidor del mensaje original
+ * de la clienta (el contexto del modelo lo trae enmascarado y la herramienta sigue sin argumentos): sirve para elegir entre los
+ * pedidos de la clienta verificada, nunca para identificarla ni para que el modelo lo decida. Sin número, con un número que no es
+ * suyo, ajeno, de invitada o inexistente, la respuesta es la misma sección `not_found`, sin ningún dato de otro pedido (ni
+ * siquiera el último de la misma cuenta). Sin identidad verificada la respuesta es la de siempre y no depende del número escrito
+ * ni lee pedidos. Apagado, conserva el comportamiento anterior (lista de los últimos pedidos, sin argumentos).
+ *
  * Apagada por defecto: sin la bandera del módulo no lee identidad, pedidos ni plantillas.
  */
 final readonly class OrderTool {
@@ -59,6 +67,8 @@ final readonly class OrderTool {
 	 * @param TrackingLedger $ledger Lectura del pedido por el CRUD de WooCommerce (`Infrastructure\Store\Tracking`).
 	 * @param Closure        $access `fn(): ?string` con el enlace HTTPS de verificación de SALE06.
 	 * @param ReplyComposer  $copy Plantillas aprobadas.
+	 * @param Closure|null   $reference Modo exacto: `fn(): string` con el número que la clienta nombra en su mensaje, o vacío. Se lee en cada
+	 *                               llamada y solo después de verificar la identidad. Nulo conserva el comportamiento anterior.
 	 * @phpstan-param Closure():bool $enabled
 	 * @phpstan-param Closure():mixed $customer
 	 * @phpstan-param Closure(int):mixed $orders
@@ -70,7 +80,8 @@ final readonly class OrderTool {
 		private Closure $orders,
 		private TrackingLedger $ledger,
 		private Closure $access,
-		private ReplyComposer $copy
+		private ReplyComposer $copy,
+		private ?Closure $reference = null
 	) {}
 
 	/**
@@ -89,11 +100,79 @@ final readonly class OrderTool {
 				return self::nothing();
 			}
 			$customer = $this->resolve_customer();
-			return null === $customer ? $this->login() : $this->account( $customer );
+			if ( null === $customer ) {
+				return $this->login();
+			}
+			return null === $this->reference ? $this->account( $customer ) : $this->exact_order( $customer, $this->typed() );
 		} catch ( Throwable ) {
 			// Sin dato confiable o sin plantilla no se inventa nada: la asesora toma el turno.
 			return self::nothing();
 		}
+	}
+
+	/** Número escrito por la clienta según el servidor. Un error o un valor que no es texto equivale a «sin número». */
+	private function typed(): string {
+		try {
+			$typed = ( $this->reference )();
+		} catch ( Throwable ) {
+			return '';
+		}
+		return is_string( $typed ) ? $typed : '';
+	}
+
+	/**
+	 * Número de pedido escrito por la clienta, normalizado, o vacío si no tiene forma de número. Un número solo de dígitos pierde los
+	 * ceros a la izquierda; uno con letras se compara sin distinguir mayúsculas.
+	 *
+	 * @param string $value Valor escrito.
+	 */
+	private static function normalise( #[\SensitiveParameter] string $value ): string {
+		$value = ltrim( trim( $value ), '#' );
+		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{1,20}$/D', $value ) ) {
+			return '';
+		}
+		return ctype_digit( $value ) ? ltrim( $value, '0' ) : strtoupper( $value );
+	}
+
+	/**
+	 * Respuesta del modo exacto: el pedido que lleva ese número en la cuenta verificada, o `not_found`.
+	 *
+	 * Los candidatos son los pedidos de la clienta y, si el número es numérico, el pedido con ese identificador (en WooCommerce el
+	 * número suele coincidir con él y así se alcanza un pedido antiguo). Ningún candidato cuenta por sí solo: debe ser de la
+	 * clienta, no estar oculto y llevar exactamente el número pedido. Ajeno, inexistente y sin número dan la misma respuesta.
+	 *
+	 * @param int    $customer Clienta verificada.
+	 * @param string $typed Número escrito por la clienta.
+	 * @return array{tool:string,empty:bool,confidence:float,items:list<array<string,mixed>>}
+	 * @throws RuntimeException Si falta la plantilla o falla la lista de pedidos.
+	 */
+	private function exact_order( int $customer, #[\SensitiveParameter] string $typed ): array {
+		$ref = self::normalise( $typed );
+		if ( '' !== $ref ) {
+			$ids = ( $this->orders )( $customer );
+			if ( ! is_array( $ids ) ) {
+				throw new RuntimeException( 'orders_invalid' );
+			}
+			$candidates = ctype_digit( $ref ) && strlen( $ref ) <= 9 ? array( (int) $ref ) : array();
+			foreach ( array_slice( $ids, 0, self::MAX_READS ) as $id ) {
+				$candidates[] = $id;
+			}
+			$seen = array();
+			foreach ( $candidates as $id ) {
+				if ( ! is_int( $id ) || $id < 1 || isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				$order       = $this->ledger->order( $id );
+				if ( null === $order || $order['customer_id'] !== $customer || in_array( $order['status'], self::HIDDEN, true ) ) {
+					continue;
+				}
+				if ( $ref === self::normalise( (string) $order['number'] ) ) {
+					return self::found( array( self::item( 'o1', $this->describe( $id, $order ), null ) ) );
+				}
+			}
+		}
+		return self::found( array( self::item( 'n1', self::pick( $this->sections( array() ), 'not_found' ), null ) ) );
 	}
 
 	/**

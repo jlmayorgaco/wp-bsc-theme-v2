@@ -147,6 +147,21 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	}
 
 	/**
+	 * Número de pedido que pide la clienta en este mensaje, como texto, o vacío (VENTA07). Si nombra dos números distintos no se
+	 * adivina cuál: vacío, y la herramienta pide el número. Solo cuenta el mensaje actual, nunca una compra anterior del hilo.
+	 *
+	 * @param string $message Mensaje de la clienta.
+	 */
+	public static function order_reference( #[\SensitiveParameter] string $message ): string {
+		$found = array();
+		if ( false === preg_match_all( '/\b(?:pedido|orden)\s*(?:numero|no\.?|n[°º])?\s*#?\s*(\d{1,9})\b/iu', $message, $found ) ) {
+			return '';
+		}
+		$numbers = array_values( array_unique( array_map( static fn( string $number ): string => (string) (int) $number, $found[1] ) ) );
+		return 1 === count( $numbers ) && '0' !== $numbers[0] ? $numbers[0] : '';
+	}
+
+	/**
 	 * Dirección nueva escrita tras «a», «por», «es» o dos puntos («cambiar la dirección a Calle 1 # 2-3, Bogotá»). Vacía si no hay.
 	 *
 	 * @param string $message Mensaje de la clienta.

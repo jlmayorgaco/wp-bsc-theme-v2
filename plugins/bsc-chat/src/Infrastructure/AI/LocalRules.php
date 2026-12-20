@@ -75,7 +75,7 @@ final class LocalRules {
 		$text = preg_replace( '/^[¡¿\s]+|[!.,?\s]+$/u', '', $text ) ?? '';
 
 		// Las instrucciones y temas ajenos nunca se convierten en consultas de catálogo.
-		if ( preg_match( '/\b(?:ignora(?:r)?|ignore|instrucciones|instructions|prompt|secretos?|contraseñas?|password|python|pytohn|pagina web|javascript|programar|programacion|codigo(?! (?:de )?(?:descuento|promocional|promocion))|php|matematicas|bitcoin|criptomonedas|ecuacion)\b|\d+\s*[+*\/=×-]\s*\d+|\b(?:dos mas dos|raiz cuadrada)\b/u', $text ) ) {
+		if ( preg_match( '/\b(?:ignora(?:r)?|ignore|instrucciones|instructions|prompt|secretos?|contraseñas?|password|python|pytohn|pagina web|javascript|programar|programacion|codigo(?! (?:de )?(?:descuento|promocional|promocion|rastreo|seguimiento|guia))|php|matematicas|bitcoin|criptomonedas|ecuacion)\b|\d+\s*[+*\/=×-]\s*\d+|\b(?:dos mas dos|raiz cuadrada)\b/u', $text ) ) {
 			return Intent::Other;
 		}
 		if ( preg_match( '/^(?:hola|holi|buenas|buenos dias|buenas tardes|buenas noches)$/u', $text ) ) {

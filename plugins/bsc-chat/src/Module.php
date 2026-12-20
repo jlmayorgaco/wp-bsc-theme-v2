@@ -368,6 +368,14 @@ final class Module {
 	private static ?string $turn_thread = null;
 
 	/**
+	 * Mensaje original del turno en curso, solo para extraer el número de pedido que la clienta nombra (VENTA07): el contexto del
+	 * modelo lo trae enmascarado y la herramienta de pedidos no recibe argumentos. Nunca se registra ni se envía a un proveedor.
+	 *
+	 * @var string|null
+	 */
+	private static ?string $turn_text = null;
+
+	/**
 	 * Hay trabajos nuevos por planificar al terminar la petición.
 	 *
 	 * @var bool
@@ -891,11 +899,13 @@ final class Module {
 			if ( null !== $text ) {
 				self::$turn_event  = $row['ref_id'];
 				self::$turn_thread = $row['thread_id'];
+				self::$turn_text   = $text;
 				try {
 					self::process_turn()->handle( $row['thread_id'], self::TEAM, $row['generation'], $row['version'], $text );
 				} finally {
 					self::$turn_event  = null;
 					self::$turn_thread = null;
+					self::$turn_text   = null;
 				}
 			}
 			self::$dirty = true;
@@ -1489,7 +1499,9 @@ final class Module {
 			static fn( int $customer ): array => function_exists( 'wc_get_orders' ) ? array_values( array_map( 'intval', (array) wc_get_orders( self::orders_query( $customer ) ) ) ) : array(),
 			new Tracking( self::db(), self::work() ),
 			static fn(): ?string => function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : null,
-			$copy
+			$copy,
+			// VENTA07: el estado de un pedido exige la cuenta verificada y el número exacto de un pedido suyo, que sale del mensaje original.
+			static fn(): string => null === self::$turn_text ? '' : SimulatedAssistant::order_reference( self::$turn_text )
 		);
 		$points   = new PointsTool(
 			static fn(): ?int => self::turn_customer(),
