@@ -266,7 +266,7 @@ test.describe('Automatizaciones en la aplicación de Chat BSC', () => {
       await open(page, '#/automatizaciones/seguimiento', undefined, '[data-list]');
       await expect(rows(page)).toHaveCount(5);
       const first = rows(page).first();
-      await expect(first).toContainText('Contacto •••• 0101');
+      await expect(first).toContainText('Clienta de WhatsApp · ');
       await expect(first).toContainText('Confirmación de compra');
       await expect(first).toContainText('Servicio');
       await expect(first).toContainText('Envío confirmado');

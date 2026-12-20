@@ -1,6 +1,7 @@
 // Enlace de pago (APP06): confirmación previa al envío y estado del enlace y del pedido.
 // «Preparar enlace» (POST cart/link) y «Enviar enlace» (POST cart/share) son pasos distintos; el segundo solo vive en el diálogo.
 import { Fragment, createElement, useEffect, useRef } from '@wordpress/element';
+import { labelOf } from './List.jsx';
 import { DELIVERY, ORDER_STATE, PAYMENT, channelName, clock, dateTime, maskDestination, money } from './store.js';
 
 // CNX07: un 202 solo significa «aceptado en cola». Hasta el acuse del canal el estado es «En cola»;
@@ -39,7 +40,7 @@ export function LinkDialog({ thread, link, lines, subtotal, diffs, blocked, busy
     >
       <h3 id="bsc-link-title" tabIndex="-1" ref={heading}>Confirmar envío del enlace</h3>
       <dl className="bsc-conv__facts">
-        <div><dt>Destinataria</dt><dd>{thread.display_name}</dd></div>
+        <div><dt>Destinataria</dt><dd>{labelOf(thread)}</dd></div>
         <div><dt>Canal</dt><dd>{channelName(thread.channel) + (destination ? ' · ' + destination : '')}</dd></div>
         <div><dt>Caduca</dt><dd data-link-expiry>{expired ? 'Caducó' : dateTime(link.expires_at) || 'Caducidad no disponible'}</dd></div>
         <div><dt>Envío</dt><dd>Por calcular</dd></div>

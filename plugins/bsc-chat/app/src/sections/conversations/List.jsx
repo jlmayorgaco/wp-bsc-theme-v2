@@ -1,8 +1,66 @@
 // Lista de conversaciones agrupada (Por revisar, Mis chats, Equipo, Con el bot, Resueltas), con búsqueda y canal.
 // Paridad con assets/js/inbox.js. Todo texto del servidor entra como texto de React.
-import { Fragment, createElement, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { Fragment, createElement, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { CHANNELS, SEARCH_FIELDS, STATE_NAMES, channelName, clock, initials, previewOf } from './store.js';
 import { Icon } from '../../shell/InboxControls.jsx';
+
+// UX07: nombre que se muestra. El servidor (InboxReader::alias) genera el alias legible y estable de quien no tiene nombre autorizado
+// («Clienta de WhatsApp · Menta 42», solo del id de la identidad, nunca de teléfono ni correo) y es la fuente única. El cálculo de aquí
+// es solo respaldo para un marcador técnico antiguo («Contacto 1b26b5af») o para vistas que no traen el nombre.
+const ALIAS_WORDS = ['Ámbar', 'Azul', 'Bambú', 'Cedro', 'Coral', 'Dalia', 'Fresa', 'Jade', 'Lirio', 'Menta', 'Nube', 'Oliva', 'Perla', 'Rosa', 'Sol', 'Tulipán'];
+const PLACEHOLDER = /^(?:contacto|contact)\s*[:#]?\s*(?:[•*·.]+\s*)?([0-9a-f]{4,})$/i;
+
+function hashOf(text) {
+  let value = 7;
+  for (const char of String(text)) value = (value * 31 + char.codePointAt(0)) % 1000003;
+  return value;
+}
+
+/** @returns {{name:string, alias:boolean}} */
+export function nameOf(thread) {
+  const raw = String((thread && thread.display_name) || '').trim();
+  const match = raw.match(PLACEHOLDER);
+  if (raw && !match && !/^sin nombre$/i.test(raw)) return { name: raw, alias: /^Clienta de /.test(raw) };
+  const seed = match ? match[1] : String((thread && thread.id) || raw);
+  const where = CHANNELS[thread && thread.channel];
+  return { name: 'Clienta' + (where ? ' de ' + where : '') + ' · ' + ALIAS_WORDS[hashOf(seed) % ALIAS_WORDS.length], alias: true };
+}
+
+// Nombres ya resueltos de la lista visible, para que el encabezado del hilo use el mismo (con la misma marca de homónimas).
+const resolved = new Map();
+
+/** Una marca corta y estable para distinguir homónimas sin mostrar teléfono ni correo. */
+function tagOf(thread) {
+  const value = hashOf(thread.id);
+  return ALIAS_WORDS[value % ALIAS_WORDS.length] + ' ' + (10 + (Math.floor(value / 16) % 90));
+}
+
+/** Etiqueta visible de cada hilo: el nombre autorizado o un alias; con homónimas en la lista, una marca para distinguirlas. */
+export function labelsFor(threads) {
+  const base = threads.map((thread) => ({ thread, ...nameOf(thread) }));
+  const count = new Map();
+  base.forEach(({ name }) => count.set(name.toLocaleLowerCase('es'), (count.get(name.toLocaleLowerCase('es')) || 0) + 1));
+  const map = new Map();
+  base.forEach(({ thread, name }) => map.set(thread.id, count.get(name.toLocaleLowerCase('es')) > 1 ? name + ' · ' + tagOf(thread) : name));
+  return map;
+}
+
+/** Calcula las etiquetas de una lista y las recuerda para el encabezado del hilo. */
+export function rememberNames(threads) {
+  const map = labelsFor(threads);
+  map.forEach((label, id) => resolved.set(id, label));
+  return map;
+}
+
+/** SEC04: olvida los nombres de la lista. Se llama al purgar la sesión (permiso retirado, cambio de usuario, cierre de sesión). */
+export function clearNames() {
+  resolved.clear();
+}
+
+/** Nombre para el encabezado del hilo y otras vistas que no ven la lista completa. */
+export function labelOf(thread) {
+  return (thread && resolved.get(thread.id)) || nameOf(thread).name;
+}
 
 export function ChannelBadge({ channel }) {
   if (channel === 'whatsapp') {
@@ -31,16 +89,17 @@ export function ChannelBadge({ channel }) {
 }
 
 export function Avatar({ thread }) {
+  const { name, alias } = nameOf(thread);
   return (
     <span className="bsc-conv__avatar" data-channel={thread.channel} aria-hidden="true">
-      {initials(thread.display_name)}
+      {alias ? 'C' : initials(name)}
       <ChannelBadge channel={thread.channel} />
     </span>
   );
 }
 
-function Row({ thread, selected, onOpen }) {
-  const label = [thread.display_name, CHANNELS[thread.channel], STATE_NAMES[thread.state], clock(thread.last_at), thread.unread ? 'Sin leer' : ''].filter(Boolean).join(', ');
+function Row({ thread, name, selected, onOpen }) {
+  const label = [name, CHANNELS[thread.channel], STATE_NAMES[thread.state], clock(thread.last_at), thread.unread ? 'Sin leer' : ''].filter(Boolean).join(', ');
   return (
     <button
       type="button"
@@ -53,7 +112,7 @@ function Row({ thread, selected, onOpen }) {
       <Avatar thread={thread} />
       <span className="bsc-conv__row-text">
         <span className="bsc-conv__row-top">
-          <strong>{thread.display_name || 'Sin nombre'}</strong>
+          <strong>{name}</strong>
           <span className="bsc-conv__time">{clock(thread.last_at)}</span>
         </span>
         <span className={'bsc-conv__row-preview' + (thread.unread ? ' bsc-conv__unread' : '')}>{previewOf(thread) || channelName(thread.channel)}</span>
@@ -74,6 +133,9 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
   const { term, channel, state } = filters;
   const filtering = Boolean(term.trim() || channel || state);
   const pending = groups.filter((group) => group.key !== 'resolved').length;
+  const names = useMemo(() => {
+    return rememberNames(groups.flatMap((group) => group.items));
+  }, [groups]);
 
   // UX12: al buscar se guarda dónde iba la lista y, al limpiar, se vuelve ahí.
   const rows = useRef(null);
@@ -102,7 +164,7 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
   if (search.active && search.status === 'error') {
     body = (
       <div data-state="search-error">
-        <p className="bsc-conv__empty" role="alert">No se pudo buscar. Tus conversaciones no se han perdido; limpia los filtros para verlas.</p>
+        <p className="bsc-conv__empty" role="alert">No se pudo buscar. Tus conversaciones no se han perdido; limpia los filtros para verlas. También puedes reintentar la búsqueda.</p>
         <button type="button" className="bsc-conv__button bsc-conv__list-action" onClick={onSearchRetry}>Reintentar búsqueda</button>
         <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__list-action" onClick={clear}>Limpiar filtros</button>
       </div>
@@ -114,7 +176,7 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
   } else if (status === 'error') {
     body = (
       <div data-state="error">
-        <p className="bsc-conv__empty" role="alert">No se pudieron cargar las conversaciones.</p>
+        <p className="bsc-conv__empty" role="alert">No se pudieron cargar las conversaciones. Pulsa «Reintentar»; si sigue igual, avisa a quien administra el sitio.</p>
         <button type="button" className="bsc-conv__button bsc-conv__list-action" onClick={onRetry}>Reintentar</button>
       </div>
     );
@@ -140,7 +202,7 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
                   <span className="bsc-conv__chevron" aria-hidden="true">{open ? '⌃' : '⌄'}</span>
                 </button>
               </h2>
-              {open ? group.items.map((thread) => <Row key={thread.id} thread={thread} selected={thread.id === selectedId} onOpen={onOpen} />) : null}
+              {open ? group.items.map((thread) => <Row key={thread.id} thread={thread} name={names.get(thread.id)} selected={thread.id === selectedId} onOpen={onOpen} />) : null}
             </section>
           );
         })}

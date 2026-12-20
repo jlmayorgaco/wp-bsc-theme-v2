@@ -31,10 +31,15 @@ export function Empty({ heading, title, text, children }) {
   );
 }
 
+// UX07: cada falla dice qué hacer después, en una frase aparte para que el mensaje principal siga corto.
+const NEXT_RETRY = 'Prueba de nuevo en un momento. Si sigue igual, avisa a quien administra el sitio.';
+const NEXT_ACCESS = 'Si lo necesitas, pide acceso a quien administra el sitio.';
+
 export function ErrorState({ heading, text = 'No se pudo cargar.', onRetry }) {
   return (
     <Notice kind="error" heading={heading} role="alert">
       <p>{text}</p>
+      <p className="bsc-app__state-next" data-next>{NEXT_RETRY}</p>
       {onRetry ? <button type="button" className="bsc-app__button" onClick={onRetry}>Reintentar</button> : null}
     </Notice>
   );
@@ -44,6 +49,7 @@ export function SessionExpired({ heading, loginUrl }) {
   return (
     <Notice kind="session" heading={heading} role="alert">
       <p>Sesión vencida. Vuelve a iniciar sesión en WordPress.</p>
+      <p className="bsc-app__state-next" data-next>Después de entrar, vuelve a esta página para seguir.</p>
       {loginUrl ? <a className="bsc-app__button" href={loginUrl}>Iniciar sesión</a> : null}
     </Notice>
   );
@@ -53,6 +59,7 @@ export function Forbidden({ heading, text = 'Tu permiso de Chat BSC fue retirado
   return (
     <Notice kind="forbidden" heading={heading} role="alert">
       <p>{text}</p>
+      <p className="bsc-app__state-next" data-next>{NEXT_ACCESS}</p>
       {href ? <a className="bsc-app__button" href={href}>{linkText}</a> : null}
     </Notice>
   );
@@ -62,6 +69,7 @@ export function Offline({ heading, onRetry }) {
   return (
     <Notice kind="offline" heading={heading} role="alert">
       <p>Sin conexión. Se muestran los últimos datos y se vuelve a intentar solo cuando regrese la red.</p>
+      <p className="bsc-app__state-next" data-next>Revisa tu internet; no hace falta recargar la página.</p>
       {onRetry ? <button type="button" className="bsc-app__button" onClick={onRetry}>Reintentar ahora</button> : null}
     </Notice>
   );

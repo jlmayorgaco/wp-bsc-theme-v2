@@ -64,16 +64,31 @@ function describe(p) {
   return parts.join(' · ');
 }
 
+/** UX07: el nombre técnico y la ruta son para quien da soporte; el mensaje útil queda arriba, sin jerga. */
+function Support({ children }) {
+  return (
+    <details className="bsc-set__support" data-support>
+      <summary>Detalles para soporte</summary>
+      {children}
+    </details>
+  );
+}
+
 /** Línea que se agrega a mano cuando el servidor no puede escribir el archivo. Nunca lleva el valor. */
 function ManualLine({ name, file }) {
   return (
-    <p className="bsc-set__manual">
-      {'Agrega esta línea al archivo del servidor' + (file.path ? ' (' : '.')}
-      {file.path ? <><code>{file.path}</code>{').'}</> : null}
-      {' '}
-      <code>{name + '='}</code>
-      {' seguida de la clave.'}
-    </p>
+    <>
+      <p className="bsc-set__note" data-manual-lead>Esta clave no se puede guardar desde aquí. Pide a quien administra el servidor que la agregue; en «Detalles para soporte» está lo que necesita.</p>
+      <Support>
+        <p className="bsc-set__manual">
+          {'Agrega esta línea al archivo del servidor' + (file.path ? ' (' : '.')}
+          {file.path ? <><code>{file.path}</code>{').'}</> : null}
+          {' '}
+          <code>{name + '='}</code>
+          {' seguida de la clave.'}
+        </p>
+      </Support>
+    </>
   );
 }
 
@@ -103,10 +118,11 @@ function ProviderRow({ p, file, busy, onSave, onDelete }) {
     <li className="bsc-set__provider" data-provider={p.id} data-state={p.configured ? 'configured' : 'missing'} data-source={p.source}>
       <h3>{label}</h3>
       {PURPOSES[p.id] ? <p className="bsc-set__note" data-purpose>{PURPOSES[p.id]}</p> : null}
-      <p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{p.name}</code></p>
       <p className="bsc-set__state" data-state-text="">{describe(p)}</p>
+      <Support><p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{p.name}</code></p></Support>
       {!p.connected ? <p className="bsc-set__note">{p.configured ? NO_ADAPTER + '.' : 'Este proveedor aún no tiene conexión en el chat: puedes dejar la clave lista.'}</p> : null}
       {server ? <p className="bsc-set__note">Esta clave la define el servidor. Para cambiarla hay que editar el entorno del servidor o wp-config.php.</p> : null}
+      {server ? <p className="bsc-set__note" data-server-next>Para cambiarla, pide el cambio a quien administra el servidor.</p> : null}
       {!server && !p.writable ? <ManualLine name={p.name} file={file} /> : null}
       {!server && p.writable ? (
         <form
@@ -155,7 +171,7 @@ function Encryption({ e, file, busy, onGenerate }) {
   return (
     <div data-encryption-body>
       <p className="bsc-set__note" data-purpose>Protege los mensajes y los datos de las clientas que guarda el chat.</p>
-      <p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{e.name}</code></p>
+      <Support><p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{e.name}</code></p></Support>
       <p className="bsc-set__state" data-encryption-state="">
         {e.configured
           ? 'Configurada · origen: ' + (SOURCES[e.source] || 'desconocido') + (e.updated_at ? ' · actualizada el ' + whenYear(e.updated_at) : '') + (e.usable ? '' : ' · con forma incorrecta')
@@ -193,6 +209,8 @@ export function Providers({ config, client }) {
   const [notice, setNotice] = useState('');
   // Verdadero cuando un guardado o borrado falló: el servidor no cambia el archivo si algo falla, así que la clave anterior sigue vigente.
   const [kept, setKept] = useState(false);
+  // UX07: qué hacer después de una falla. Es texto fijo: nunca se muestra el cuerpo de la respuesta del servidor (puede ser HTML).
+  const [hint, setHint] = useState('');
   const [fatal, setFatal] = useState(null);
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState('');
@@ -256,10 +274,11 @@ export function Providers({ config, client }) {
   // Devuelve si conviene volver a leer el estado: el servidor ya cambió de opinión sobre la clave o el archivo.
   function failure(error) {
     setStatus('');
-    if (error.status === 400) setNotice(FORMAT);
-    else if (error.status === 409) setNotice('Esa clave ya la define el servidor, o ya existe, y no se puede cambiar desde aquí.');
-    else if (error.status === 503) setNotice('No se pudo escribir el archivo del servidor. Agrega la línea a mano o revisa los permisos de la carpeta.');
-    else setNotice('No se pudo completar la acción. Revisa la conexión e inténtalo de nuevo.');
+    if (error.status === 400) { setNotice(FORMAT); setHint('Copia la clave otra vez desde el panel del proveedor y pégala completa.'); }
+    else if (error.status === 409) { setNotice('Esa clave ya la define el servidor, o ya existe, y no se puede cambiar desde aquí.'); setHint('La lista se actualiza sola. Si necesitas cambiarla, pide acceso a quien administra el servidor.'); }
+    else if (error.status === 503) { setNotice('No se pudo escribir el archivo del servidor. Agrega la línea a mano o revisa los permisos de la carpeta.'); setHint('Puedes reintentar. Si sigue igual, pide a quien administra el servidor que revise los permisos.'); }
+    else if (error.status === 429) { setNotice('No se pudo completar la acción. Revisa la conexión e inténtalo de nuevo.'); setHint('Hay demasiados intentos seguidos. Espera un momento antes de reintentar.'); }
+    else { setNotice('No se pudo completar la acción. Revisa la conexión e inténtalo de nuevo.'); setHint('Revisa en la lista si la clave cambió antes de reintentar. Si se repite, pide ayuda a quien administra el sitio.'); }
     return error.status === 409 || error.status === 503;
   }
 
@@ -269,6 +288,7 @@ export function Providers({ config, client }) {
     busyRef.current = true;
     setBusy(true);
     setNotice('');
+    setHint('');
     setKept(false);
     let reload = false;
     try {
@@ -293,6 +313,7 @@ export function Providers({ config, client }) {
     if (!VALUE.test(value)) {
       input.value = '';
       setNotice(FORMAT);
+      setHint('Copia la clave otra vez desde el panel del proveedor y pégala completa.');
       input.focus();
       return;
     }
@@ -339,14 +360,16 @@ export function Providers({ config, client }) {
           <p className="bsc-set__hint">Guardar una clave no activa el proveedor. Las claves quedan en un archivo privado del servidor y solo verás su terminación.</p>
           <p className="bsc-app__status" role="status" aria-live="polite" data-status>{status}</p>
           {notice ? (
-            <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => { setNotice(''); setKept(false); }}>Cerrar aviso</button>}>
+            <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => { setNotice(''); setHint(''); setKept(false); }}>Cerrar aviso</button>}>
               <p data-notice-text>{notice}</p>
+              {hint ? <p data-notice-next>{hint}</p> : null}
               {kept ? <p data-notice-keep>La clave anterior sigue vigente: el cambio no se aplicó.</p> : null}
             </Notice>
           ) : null}
           {!data ? (
             <div className="bsc-set__load" data-load role="status" aria-live="polite">
               <span data-load-text>{firstFailed ? 'No se pudo leer el estado de los proveedores.' : 'Cargando los proveedores…'}</span>
+              {firstFailed ? <span data-load-next>{' Pulsa «Reintentar». Si sigue igual, pide acceso o ayuda a quien administra el sitio.'}</span> : null}
               {firstFailed ? <button type="button" className="bsc-app__button" data-load-retry onClick={load}>Reintentar</button> : null}
             </div>
           ) : (

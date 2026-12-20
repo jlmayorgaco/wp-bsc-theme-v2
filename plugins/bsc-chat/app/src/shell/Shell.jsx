@@ -9,6 +9,7 @@ import { Nav } from './Nav.jsx';
 import { Empty, Forbidden, RouteState } from './States.jsx';
 import { createSession, purgeSession } from '../sections/conversations/store.js';
 import { clearAssistantDraft } from '../sections/assistant/Assistant.jsx';
+import { clearNames } from '../sections/conversations/List.jsx';
 
 const NOTICE_MS = 10000;
 
@@ -157,6 +158,7 @@ export function Shell({ config, client, live, views }) {
     if (isFatal(control.error) && classify(control.error) === 'forbidden') {
       purgeSession(session);
       clearAssistantDraft();
+      clearNames();
       live.purge();
       setWave((now) => now + 1);
     }
@@ -165,6 +167,7 @@ export function Shell({ config, client, live, views }) {
   useEffect(() => live.onPurge(() => {
     purgeSession(lastSession.current);
     clearAssistantDraft();
+    clearNames();
     control.reset();
     setWave((now) => now + 1);
   }), [live]);
@@ -172,6 +175,7 @@ export function Shell({ config, client, live, views }) {
     if (user.current === config.userId) return;
     user.current = config.userId;
     clearAssistantDraft();
+    clearNames();
     live.purge();
     control.reset();
     setWave((now) => now + 1);
@@ -184,6 +188,7 @@ export function Shell({ config, client, live, views }) {
       if (!link || !/[?&]action=logout(?:&|$)/.test(link.getAttribute('href') || '')) return;
       purgeSession(lastSession.current);
       clearAssistantDraft();
+      clearNames();
       live.purge();
       live.destroy();
       control.reset();

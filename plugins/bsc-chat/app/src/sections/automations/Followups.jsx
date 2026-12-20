@@ -3,6 +3,7 @@
 // Todo texto del servidor entra como texto de React. Cada escritura lleva una clave de idempotencia: reintentar con el mismo cuerpo
 // repite la clave y un 4xx la libera. Un 401 o 403 retira los datos y lo dice.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { labelOf } from '../conversations/List.jsx';
 import { FatalState, Heading, Modal, createAttempts, fatalKind } from '../assistant/common.jsx';
 
 const PURPOSES = { payment: 'Confirmación de compra', shipping: 'Guía de envío', cart: 'Carrito pendiente', replenish: 'Reposición', review: 'Solicitud de opinión' };
@@ -296,7 +297,7 @@ export function Followups({ config, client }) {
                       <span className="bsc-aut__recipient">
                         <span className="bsc-aut__avatar" data-icon={known} aria-hidden="true">{ICONS[known] || null}</span>
                         <span>
-                          <strong>{'Contacto •••• ' + String(item.thread_id || '').slice(-4)}</strong>
+                          <strong>{labelOf({ id: String(item.thread_id || ''), channel: item.channel })}</strong>
                           <small>{CHANNELS[item.channel] || 'Canal desconocido'}</small>
                         </span>
                       </span>

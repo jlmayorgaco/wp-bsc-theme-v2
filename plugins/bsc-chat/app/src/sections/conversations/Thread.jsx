@@ -3,7 +3,7 @@
 // ofrece «Saltar al último», que ancla al primero sin leer. Pegada al final, la vista sigue el último mensaje.
 // MSG02: los mensajes salen individuales, en orden estable de hilo y una vez cada uno; la respuesta indica a cuáles cubrió.
 import { Fragment, createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { Avatar } from './List.jsx';
+import { Avatar, labelOf } from './List.jsx';
 import { Icon } from '../../shell/InboxControls.jsx';
 import { channelName } from './store.js';
 import { deliveryLabel } from './Link.jsx';
@@ -75,7 +75,7 @@ function Message({ message, covered, answeredBy, burst }) {
   return (
     <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
       <div className="bsc-conv__bubble">
-        {event ? <strong>Evento interno · </strong> : null}
+        {event ? <strong>Aviso interno · </strong> : null}
         {message.kind === 'photo' ? <p className="bsc-conv__channel">Imagen no disponible.</p> : null}
         {message.kind === 'product' ? <strong>Producto</strong> : null}
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
@@ -198,7 +198,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
         <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__back" onClick={onBack} aria-label="← Volver"><Icon name="back" /></button>
         <Avatar thread={thread} />
         <div>
-          <h2 tabIndex="-1" ref={titleRef}>{thread.display_name}</h2>
+          <h2 tabIndex="-1" ref={titleRef}>{labelOf(thread)}</h2>
           <span className="bsc-conv__channel">{channelName(thread.channel)}{owner ? ' · Contigo' : ''}</span>
         </div>
         {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag} aria-label="Bolsa"><Icon name="bag" /><span>Bolsa</span>{quantity > 0 ? <b>{quantity}</b> : null}</button> : null}
@@ -208,7 +208,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
           {history.status === 'loading' ? <p className="bsc-conv__empty" role="status">Cargando historial…</p> : null}
           {history.status === 'error' ? (
             <div data-state="error">
-              <p className="bsc-conv__empty" role="alert">No se pudo cargar el historial.</p>
+              <p className="bsc-conv__empty" role="alert">No se pudo cargar el historial. Pulsa «Reintentar»; lo que tienes escrito en la respuesta sigue ahí.</p>
               <button type="button" className="bsc-conv__button" onClick={onRetry}>Reintentar</button>
             </div>
           ) : null}

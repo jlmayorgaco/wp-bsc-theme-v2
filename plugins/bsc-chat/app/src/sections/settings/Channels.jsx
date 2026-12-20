@@ -71,6 +71,8 @@ function Step({ channel, step }) {
       {step.state === 'done' && step.at ? <small className="bsc-set__note">Comprobado el <time>{whenYear(step.at)}</time></small> : null}
       {step.state !== 'not_applicable' && text && step.state !== 'done' ? <p className="bsc-set__detail">{text}</p> : null}
       {step.state !== 'not_applicable' && Array.isArray(step.settings) ? (
+        <details className="bsc-set__support" data-support>
+        <summary>Detalles para soporte: ajustes del servidor</summary>
         <ul className="bsc-set__settings" aria-label={'Ajustes de ' + label}>
           {step.settings.map((setting) => (
             <li className="bsc-set__setting" data-setting={setting.name} data-state={setting.state} key={setting.name}>
@@ -81,6 +83,7 @@ function Step({ channel, step }) {
             </li>
           ))}
         </ul>
+        </details>
       ) : null}
     </li>
   );
@@ -187,11 +190,13 @@ export function Channels({ config, client }) {
       {notice ? (
         <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => setNotice(false)}>Cerrar aviso</button>}>
           <p data-notice-text>No se pudo actualizar la lista. Lo que ves es la última lectura. Intenta de nuevo en un momento.</p>
+          <p data-notice-next>Pulsa «Actualizar». Si sigue igual, avisa a quien administra el sitio.</p>
         </Notice>
       ) : null}
       {!data ? (
         <div className="bsc-set__load" data-load role="status" aria-live="polite">
           <span data-load-text>{firstFailed ? 'No se pudo leer el estado de los canales.' : 'Cargando los canales…'}</span>
+          {firstFailed ? <span data-load-next>{' Pulsa «Reintentar». Si sigue igual, pide acceso o ayuda a quien administra el sitio.'}</span> : null}
           {firstFailed ? <button type="button" className="bsc-app__button" data-load-retry onClick={load}>Reintentar</button> : null}
         </div>
       ) : (

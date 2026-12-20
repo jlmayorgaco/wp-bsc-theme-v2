@@ -2775,6 +2775,33 @@ $focus: var(--bsc-app-focus);
 		font-weight: 700;
 	}
 
+	// UX07: el paso siguiente de cada falla, y los detalles técnicos que quedan para soporte.
+	.bsc-app__state-next {
+		margin: var(--bsc-app-space-2) 0 0;
+		color: $muted;
+		font-size: var(--bsc-app-fs-sm);
+	}
+
+	.bsc-set__support {
+		margin: var(--bsc-app-space-2) 0;
+		color: $muted;
+		font-size: var(--bsc-app-fs-sm);
+
+		summary {
+			cursor: pointer;
+			width: fit-content;
+			&:focus-visible {
+				outline: 2px solid var(--bsc-app-focus);
+				outline-offset: 2px;
+			}
+		}
+
+		p,
+		ul {
+			margin: var(--bsc-app-space-2) 0 0;
+		}
+	}
+
 	.bsc-set__actions {
 		display: flex;
 		flex-wrap: wrap;

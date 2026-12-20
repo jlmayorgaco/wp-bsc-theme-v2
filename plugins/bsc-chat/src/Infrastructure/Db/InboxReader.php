@@ -145,6 +145,37 @@ final readonly class InboxReader {
 		return "(SELECT COUNT(*) FROM {$p}messages u WHERE u.thread_id=t.id AND u.author='customer' AND u.delivery<>'internal' AND u.kind NOT IN ('note','event') AND u.sequence_no>COALESCE(r.last_sequence,0))";
 	}
 
+	/** UX07: palabras del alias. El orden es parte del contrato: PHP y SQL eligen por la misma posición. */
+	private const ALIAS_WORDS = array( 'Ámbar', 'Azul', 'Bambú', 'Cedro', 'Coral', 'Dalia', 'Fresa', 'Jade', 'Lirio', 'Menta', 'Nube', 'Oliva', 'Perla', 'Rosa', 'Sol', 'Tulipán' );
+
+	/** UX07: nombre de canal en el alias. */
+	private const ALIAS_CHANNELS = array(
+		'whatsapp'  => 'WhatsApp',
+		'instagram' => 'Instagram',
+		'web'       => 'Web',
+	);
+
+	/**
+	 * UX07: alias legible y estable de un hilo sin nombre autorizado. Sale solo del id de la identidad (CRC32), nunca de teléfono ni correo.
+	 *
+	 * @param string $identity_id Id de la identidad del hilo.
+	 * @param string $channel Canal.
+	 */
+	public static function alias( string $identity_id, string $channel ): string {
+		$crc = crc32( $identity_id );
+		return 'Clienta de ' . ( self::ALIAS_CHANNELS[ $channel ] ?? 'otro canal' ) . ' · ' . self::ALIAS_WORDS[ $crc % 16 ] . ' ' . ( 10 + intdiv( $crc, 16 ) % 90 );
+	}
+
+	/** UX07: la misma expresión de {@see self::alias()} en SQL (tablas `t` hilos e `i` identidades), para buscar por alias sin tocar el esquema. */
+	private static function alias_sql(): string {
+		$words = implode( ',', array_map( static fn( string $w ): string => "'" . $w . "'", self::ALIAS_WORDS ) );
+		$cases = '';
+		foreach ( self::ALIAS_CHANNELS as $key => $name ) {
+			$cases .= " WHEN '{$key}' THEN '{$name}'";
+		}
+		return "CONCAT('Clienta de ',CASE i.channel{$cases} ELSE 'otro canal' END,' · ',ELT(MOD(CRC32(t.identity_id),16)+1,{$words}),' ',10+MOD(FLOOR(CRC32(t.identity_id)/16),90))";
+	}
+
 	/**
 	 * Convierte una fila de hilo en la entrada de la lista.
 	 *
@@ -156,7 +187,7 @@ final readonly class InboxReader {
 		return array(
 			'thread'        => ChatStore::hydrate( $row ),
 			'channel'       => $row['channel'],
-			'display_name'  => 'Contacto ' . substr( $row['identity_id'], 0, 8 ),
+			'display_name'  => self::alias( (string) $row['identity_id'], (string) $row['channel'] ),
 			'last_at'       => self::date( $row['last_activity_at'] )->format( 'Y-m-d\TH:i:s.u\Z' ),
 			'verified'      => isset( $row['customer_id'], $row['verified_at'] ),
 			'read_sequence' => (int) $row['read_sequence'],
@@ -201,7 +232,7 @@ final readonly class InboxReader {
 		if ( is_string( $query ) && '' !== $query ) {
 			// Solo campos públicos: el nombre visible que se deriva del identificador. Nunca el texto de los mensajes.
 			$needle  = addcslashes( mb_strtolower( $query ), '\\%_' );
-			$common .= $this->db->prepare( " AND LOWER(CONVERT(CONCAT('Contacto ',LEFT(t.identity_id,8)) USING utf8mb4)) COLLATE utf8mb4_bin LIKE %s", '%' . $needle . '%' );
+			$common .= $this->db->prepare( ' AND LOWER(CONVERT(' . self::alias_sql() . ' USING utf8mb4)) COLLATE utf8mb4_bin LIKE %s', '%' . $needle . '%' );
 		}
 		$none     = '1000-01-01 00:00:00.000000';
 		$wait_key = "CAST(COALESCE(t.waiting_since,'{$none}') AS DATETIME(6))";

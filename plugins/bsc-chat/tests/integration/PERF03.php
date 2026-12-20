@@ -224,7 +224,7 @@ function perf03_oracle( array $rows, Actor $actor, ?string $channel = null, ?str
 	$out = array();
 	foreach ( $rows as $row ) {
 		$owner = null === $row['owner_id'] ? null : (int) $row['owner_id'];
-		$name  = 'Contacto ' . substr( $row['identity_id'], 0, 8 );
+		$name  = InboxReader::alias( (string) $row['identity_id'], (string) $row['channel'] );
 		if ( ( null !== $owner && $owner !== $actor->id && ! in_array( 'bsc_chat_assign', $actor->capabilities, true ) )
 			|| ( null !== $channel && $row['channel'] !== $channel ) || ( null !== $state && $row['state'] !== $state )
 			|| ( $mine && $owner !== $actor->id ) || ( null !== $query && false === mb_stripos( $name, $query ) ) ) {
@@ -306,7 +306,7 @@ try {
 	// ---------------------------------------------------------- Medición: consultas y descifrados por página.
 	$cases = array(
 		'A primera página (50), sin filtros'                    => static fn() => $queries->list( $lead, 50 ),
-		'B búsqueda «contacto feed» (51 coincidencias), pág. 1' => static fn() => $queries->list( $lead, 50, null, null, null, 'contacto feed' ),
+		'B búsqueda «instagram» (500 coincidencias), pág. 1' => static fn() => $queries->list( $lead, 50, null, null, null, 'instagram' ),
 		'C estado waiting + canal whatsapp'                     => static fn() => $queries->list( $lead, 50, null, 'whatsapp', 'waiting' ),
 	);
 	$figures = array();
@@ -328,14 +328,21 @@ try {
 		perf03_check( 1 === $m['queries'], "una consulta del lector por página ({$label}): {$m['queries']}" );
 	}
 	perf03_check( 50 === $m2['decrypts'] && 1 === $m2['queries'], 'segunda página: 50 descifrados y 1 consulta' );
-	$feed = $figures['B búsqueda «contacto feed» (51 coincidencias), pág. 1']['page'];
-	perf03_check( 50 === count( $feed['items'] ) && isset( $feed['next_cursor'] ), 'la coincidencia 51 queda para la página siguiente' );
-	$feed2 = $queries->list( $lead, 50, null, null, null, 'contacto feed', false );
+	$feed = $figures['B búsqueda «instagram» (500 coincidencias), pág. 1']['page'];
+	perf03_check( 50 === count( $feed['items'] ) && isset( $feed['next_cursor'] ), 'las coincidencias de más de una página dejan cursor' );
+	$feed2 = $queries->list( $lead, 50, null, null, null, 'instagram', false );
 	perf03_check( $feed2 === $feed, 'la misma consulta devuelve lo mismo' );
-	$tail = perf03_measure( $db, static fn() => $queries->list( $lead, 50, $feed['next_cursor'], null, null, 'contacto feed' ) );
-	perf03_check( 1 === count( $tail['page']['items'] ) && ! isset( $tail['page']['next_cursor'] ) && $tail['decrypts'] <= 1, 'la coincidencia 51 llega sola y sin cursor' );
-	$names = array_merge( array_column( $feed['items'], 'display_name' ), array_column( $tail['page']['items'], 'display_name' ) );
-	perf03_check( 51 === count( array_unique( $names ) ) && 51 === count( array_filter( $names, static fn( string $n ): bool => str_starts_with( $n, 'Contacto feed' ) ) ), 'las 51 coincidencias, sin repetir' );
+	// UX07: el alias («Clienta de Instagram · Menta 42») sale del id; buscar por canal recorre todas las páginas sin repetir.
+	$names  = array_column( $feed['items'], 'display_name' );
+	$cursor = $feed['next_cursor'];
+	while ( null !== $cursor ) {
+		$tail = perf03_measure( $db, static fn() => $queries->list( $lead, 50, $cursor, null, null, 'instagram' ) );
+		perf03_check( $tail['decrypts'] <= 50 && 1 === $tail['queries'], 'cada página de la búsqueda descifra a lo sumo 50 con una consulta' );
+		$names  = array_merge( $names, array_column( $tail['page']['items'], 'display_name' ) );
+		$cursor = $tail['page']['next_cursor'] ?? null;
+	}
+	perf03_check( 500 === count( $names ), 'las 500 coincidencias en las páginas' );
+	perf03_check( 500 === count( array_filter( $names, static fn( string $n ): bool => str_starts_with( $n, 'Clienta de Instagram · ' ) ) ), 'todas con alias de Instagram, sin «Contacto»' );
 	perf03_check( 0 === count( $queries->list( $lead, 50, null, null, null, 'nota privada' )['items'] ), 'el texto de mensajes y notas no se busca' );
 
 	// ---------------------------------------------------------- Criterio 2: orden estable, sin duplicados, aislamiento.
@@ -362,7 +369,7 @@ try {
 		array( $lead, 'instagram', null, false, null ),
 		array( $lead, null, 'human', true, null ),
 		array( $agent, null, null, false, null ),
-		array( $agent, null, 'resolved', false, 'contacto 0000' ),
+		array( $agent, null, 'resolved', false, 'clienta' ),
 	);
 	foreach ( $combos as $n => $combo ) {
 		[ $who, $channel, $state, $mine, $text ] = $combo;
@@ -406,7 +413,7 @@ try {
 	foreach ( array(
 		'otro canal' => static fn() => $queries->list( $lead, 10, $base['next_cursor'], 'whatsapp' ),
 		'otro estado' => static fn() => $queries->list( $lead, 10, $base['next_cursor'], null, 'human' ),
-		'otra búsqueda' => static fn() => $queries->list( $lead, 10, $base['next_cursor'], null, null, 'contacto' ),
+		'otra búsqueda' => static fn() => $queries->list( $lead, 10, $base['next_cursor'], null, null, 'clienta' ),
 		'solo propios' => static fn() => $queries->list( $lead, 10, $base['next_cursor'], null, null, null, true ),
 		'otra persona' => static fn() => $stack( 5 )->list( $agent, 10, $base['next_cursor'] ),
 		'otro equipo' => static fn() => $stack( 7, 2 )->list( new Actor( 7, 2, array( 'bsc_chat_read', 'bsc_chat_assign' ) ), 10, $base['next_cursor'] ),
