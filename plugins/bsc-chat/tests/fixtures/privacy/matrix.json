@@ -1,0 +1,1924 @@
+{
+    "version": 1,
+    "description": "Matriz de acceso de BSC Chat (QA07). Una fila por operación REST. La suite tests/integration/QA07.php la cruza con las rutas que registra el módulo, con lo que declara el código y con los contratos YAML; una ruta sin fila, una fila sin ruta o una capacidad distinta del contrato hacen fallar la suite. Datos sintéticos: ninguna persona real.",
+    "legend": {
+        "roles": "Capacidades que tiene cada rol sintético. cliente es una clienta autenticada sin permisos del chat.",
+        "scope": "global: no depende de un hilo. thread: la ruta lleva {thread_id} y el resultado depende de quién es la responsable. public y webhook: no usan sesión de WordPress.",
+        "allow": "Roles que la ruta global permite. El resto recibe 403. Sin sesión o con nonce falso, 401 para todos.",
+        "own / other / free": "Rutas de hilo: roles permitidos cuando el hilo es de la propia persona, de otra asesora o no tiene responsable. Un hilo de otro equipo da 404 a todos, igual que un identificador inexistente.",
+        "requires": "Permisos adicionales exigidos además de la capacidad de la ruta.",
+        "effective_capability": "Capacidad que de verdad se evalúa cuando difiere del contrato (hallazgo en finding).",
+        "registered": "Si el arranque de simulación de la suite registra la ruta. false: la ruta no debe existir (404).",
+        "known_findings": "Defectos u observaciones reales. Mientras estén abiertos la suite exige que se sigan reproduciendo; al corregirse hay que retirarlos."
+    },
+    "roles": {
+        "cliente": [],
+        "asesora": [
+            "bsc_chat_read",
+            "bsc_chat_reply",
+            "bsc_chat_notes",
+            "bsc_chat_sell",
+            "bsc_chat_orders"
+        ],
+        "supervisora": [
+            "bsc_chat_read",
+            "bsc_chat_reply",
+            "bsc_chat_notes",
+            "bsc_chat_sell",
+            "bsc_chat_orders",
+            "bsc_chat_assign",
+            "bsc_chat_followup",
+            "bsc_chat_monitor",
+            "bsc_chat_privacy"
+        ],
+        "administradora": [
+            "bsc_chat_read",
+            "bsc_chat_reply",
+            "bsc_chat_assign",
+            "bsc_chat_notes",
+            "bsc_chat_sell",
+            "bsc_chat_orders",
+            "bsc_chat_privacy",
+            "bsc_chat_configure",
+            "bsc_chat_followup",
+            "bsc_chat_monitor",
+            "manage_options"
+        ]
+    },
+    "routes": [
+        {
+            "operation": "Inbox_list",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_changes",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/changes",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_agents",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/agents",
+            "capability": "bsc_chat_assign",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_get",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_history",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/messages",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_send",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/messages",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Inbox_seen",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/read",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_take",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/take",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_handoff",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/handoff",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Inbox_assign",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/assign",
+            "capability": "bsc_chat_assign",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_resume",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/resume",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Inbox_resolve",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/resolve",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Notes_list",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/notes",
+            "capability": "bsc_chat_notes",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Notes_create",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/notes",
+            "capability": "bsc_chat_notes",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Sales_search",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/products",
+            "capability": "bsc_chat_sell",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Sales_quote",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/cart",
+            "capability": "bsc_chat_sell",
+            "effective_capability": "bsc_chat_read",
+            "finding": "QA07-H04",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Sales_replace",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "PUT",
+            "path": "/threads/{thread_id}/cart",
+            "capability": "bsc_chat_sell",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Sales_cancel",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/cart/cancel",
+            "capability": "bsc_chat_sell",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Sales_link",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/cart/link",
+            "capability": "bsc_chat_sell",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Sales_share",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/cart/share",
+            "capability": "bsc_chat_sell",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Sales_orders",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/orders",
+            "capability": "bsc_chat_orders",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Identity_request",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/verify",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": false,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Privacy_list",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/consents",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "thread",
+            "own": [
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Privacy_withdraw",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/withdraw",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "thread",
+            "own": [
+                "supervisora",
+                "administradora"
+            ],
+            "other": [
+                "supervisora",
+                "administradora"
+            ],
+            "free": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Assistant_get",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/settings",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Assistant_save",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/settings/drafts",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Assistant_simulate",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/settings/{version}/simulate",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Assistant_publish",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/settings/{version}/publish",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Channels_status",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/channels",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Followups_list",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/followups",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Followups_cancel",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/followups/{job_id}/cancel",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Followups_rules",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/rules",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Followups_update",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "PUT",
+            "path": "/rules",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Ops_status",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/health",
+            "capability": "bsc_chat_monitor",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Ops_pause",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/pause",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Audit_list",
+            "contract": [
+                "ADM13.yaml"
+            ],
+            "method": "GET",
+            "path": "/audit",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Audit_review",
+            "contract": [
+                "ADM13.yaml"
+            ],
+            "method": "POST",
+            "path": "/audit/privacy/review",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Audit_export",
+            "contract": [
+                "ADM13.yaml"
+            ],
+            "method": "POST",
+            "path": "/audit/privacy/export",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Audit_download",
+            "contract": [
+                "ADM13.yaml"
+            ],
+            "method": "POST",
+            "path": "/audit/privacy/exports/{export_id}/download",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Audit_erase",
+            "contract": [
+                "ADM13.yaml"
+            ],
+            "method": "POST",
+            "path": "/audit/privacy/erase",
+            "capability": "bsc_chat_privacy",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Automations_list",
+            "contract": [
+                "ADM08.yaml"
+            ],
+            "method": "GET",
+            "path": "/automations",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Automations_update",
+            "contract": [
+                "ADM08.yaml"
+            ],
+            "method": "PUT",
+            "path": "/automations/{automation_key}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Autonomy_matrix",
+            "contract": [
+                "ADM02.yaml"
+            ],
+            "method": "GET",
+            "path": "/autonomy",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Autonomy_examples",
+            "contract": [
+                "ADM02.yaml"
+            ],
+            "method": "GET",
+            "path": "/autonomy/examples",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Autonomy_change",
+            "contract": [
+                "ADM02.yaml"
+            ],
+            "method": "POST",
+            "path": "/autonomy/levels",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_list",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "GET",
+            "path": "/campaigns",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_get",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "GET",
+            "path": "/campaigns/{campaign_id}",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_create",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_audience",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns/{campaign_id}/audience",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_schedule",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns/{campaign_id}/schedule",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_cancel",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns/{campaign_id}/cancel",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_results",
+            "contract": [
+                "descriptor routes/*.php"
+            ],
+            "method": "GET",
+            "path": "/campaigns/{campaign_id}/results",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "ChannelSetup_checklist",
+            "contract": [
+                "ADM14.yaml"
+            ],
+            "method": "GET",
+            "path": "/channel-setup",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Control_summary",
+            "contract": [
+                "ADM01.yaml"
+            ],
+            "method": "GET",
+            "path": "/control",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Demand_lost",
+            "contract": [
+                "descriptor routes/*.php"
+            ],
+            "method": "GET",
+            "path": "/demand/lost",
+            "capability": "bsc_chat_monitor",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Demand_objections",
+            "contract": [
+                "descriptor routes/*.php"
+            ],
+            "method": "GET",
+            "path": "/demand/objections",
+            "capability": "bsc_chat_monitor",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Extensions_list",
+            "contract": [
+                "extensiones.openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/extensions",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Extensions_preview",
+            "contract": [
+                "extensiones.openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/extensions/{action}/preview",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Extensions_confirm",
+            "contract": [
+                "extensiones.openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/extensions/{action}/confirm",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "QuickReplies_list",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "GET",
+            "path": "/quick-replies",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "QuickReplies_save",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/quick-replies",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "QuickReplies_delete",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/quick-replies/{reply_id}/delete",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Inbox_snooze",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/snooze",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Inbox_unsnooze",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/unsnooze",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Inbox_tag",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/threads/{thread_id}/tags",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
+            "operation": "Attachments_product",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "GET",
+            "path": "/attachments/product",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Attachments_coupon",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "GET",
+            "path": "/attachments/coupon",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Filters_list",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "GET",
+            "path": "/filters",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Filters_save",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/filters",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Filters_delete",
+            "contract": [
+                "CX06.yaml"
+            ],
+            "method": "POST",
+            "path": "/filters/delete",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_list",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "GET",
+            "path": "/knowledge",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_answer",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "GET",
+            "path": "/knowledge/answer",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_gaps",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "GET",
+            "path": "/knowledge/unanswered",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_get",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "GET",
+            "path": "/knowledge/{entry_id}",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_create",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "POST",
+            "path": "/knowledge",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_update",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "POST",
+            "path": "/knowledge/{entry_id}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_delete",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "DELETE",
+            "path": "/knowledge/{entry_id}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Knowledge_close",
+            "contract": [
+                "IA13.yaml"
+            ],
+            "method": "POST",
+            "path": "/knowledge/unanswered/{gap_id}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Notify_status",
+            "contract": [
+                "OPS07.yaml"
+            ],
+            "method": "GET",
+            "path": "/notify",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Notify_preferences",
+            "contract": [
+                "OPS07.yaml"
+            ],
+            "method": "POST",
+            "path": "/notify/preferences",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Notify_subscribe",
+            "contract": [
+                "OPS07.yaml"
+            ],
+            "method": "POST",
+            "path": "/notify/subscriptions",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Notify_unsubscribe",
+            "contract": [
+                "OPS07.yaml"
+            ],
+            "method": "POST",
+            "path": "/notify/subscriptions/delete",
+            "capability": "bsc_chat_read",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_list",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "GET",
+            "path": "/playbook",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_get",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "GET",
+            "path": "/playbook/{intent}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_draft",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "POST",
+            "path": "/playbook/{intent}/draft",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_preview",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "POST",
+            "path": "/playbook/{intent}/preview",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_publish",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "POST",
+            "path": "/playbook/{intent}/publish",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playbook_unpublish",
+            "contract": [
+                "ADM18.yaml"
+            ],
+            "method": "POST",
+            "path": "/playbook/{intent}/unpublish",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playground_state",
+            "contract": [
+                "ADM06.yaml"
+            ],
+            "method": "GET",
+            "path": "/playground",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playground_turn",
+            "contract": [
+                "ADM06.yaml"
+            ],
+            "method": "POST",
+            "path": "/playground/turn",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Playground_save",
+            "contract": [
+                "ADM06.yaml"
+            ],
+            "method": "POST",
+            "path": "/playground/cases",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Providers_status",
+            "contract": [
+                "ADM20.yaml"
+            ],
+            "method": "GET",
+            "path": "/providers",
+            "capability": "bsc_chat_configure",
+            "requires": [
+                "manage_options"
+            ],
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Providers_save",
+            "contract": [
+                "ADM20.yaml"
+            ],
+            "method": "PUT",
+            "path": "/providers/{provider}",
+            "capability": "bsc_chat_configure",
+            "requires": [
+                "manage_options"
+            ],
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Providers_delete",
+            "contract": [
+                "ADM20.yaml"
+            ],
+            "method": "DELETE",
+            "path": "/providers/{provider}",
+            "capability": "bsc_chat_configure",
+            "requires": [
+                "manage_options"
+            ],
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Providers_generate",
+            "contract": [
+                "ADM20.yaml"
+            ],
+            "method": "POST",
+            "path": "/providers/encryption/generate",
+            "capability": "bsc_chat_configure",
+            "requires": [
+                "manage_options"
+            ],
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Reports_get",
+            "contract": [
+                "reportes.openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/reports/{kind}",
+            "capability": "bsc_chat_monitor",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Reports_export",
+            "contract": [
+                "reportes.openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/reports/{kind}/export",
+            "capability": "bsc_chat_configure",
+            "requires": [
+                "bsc_chat_monitor"
+            ],
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Team_roster",
+            "contract": [
+                "ADM11.yaml"
+            ],
+            "method": "GET",
+            "path": "/team",
+            "capability": "bsc_chat_assign",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Team_shift",
+            "contract": [
+                "ADM11.yaml"
+            ],
+            "method": "POST",
+            "path": "/team/shifts",
+            "capability": "bsc_chat_assign",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Team_settings",
+            "contract": [
+                "ADM11.yaml"
+            ],
+            "method": "POST",
+            "path": "/team/settings",
+            "capability": "bsc_chat_assign",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Web_context",
+            "contract": [
+                "WEB03.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/context",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_cartOffer",
+            "contract": [
+                "WEB03.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/cart/offer",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_cartAdd",
+            "contract": [
+                "WEB03.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/cart/items",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_open",
+            "contract": [
+                "WEB01.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/sessions",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_send",
+            "contract": [
+                "WEB01.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/messages",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_poll",
+            "contract": [
+                "WEB01.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/poll",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Meta_verify_whatsapp",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/webhooks/whatsapp",
+            "capability": "",
+            "access": "webhook",
+            "registered": false,
+            "scope": "webhook"
+        },
+        {
+            "operation": "Meta_ingest_whatsapp",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/webhooks/whatsapp",
+            "capability": "",
+            "access": "webhook",
+            "registered": false,
+            "scope": "webhook"
+        },
+        {
+            "operation": "Meta_verify_instagram",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/webhooks/instagram",
+            "capability": "",
+            "access": "webhook",
+            "registered": false,
+            "scope": "webhook"
+        },
+        {
+            "operation": "Meta_ingest_instagram",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "POST",
+            "path": "/webhooks/instagram",
+            "capability": "",
+            "access": "webhook",
+            "registered": false,
+            "scope": "webhook"
+        }
+    ],
+    "known_findings": {
+        "QA07-H01": {
+            "status": "abierto",
+            "severity": "baja",
+            "title": "Las suscripciones push se guardan sin cifrar",
+            "where": "src/Infrastructure/Db/NotifyStore.php::subscribe() (columnas endpoint, client_key, auth_key de notify_subs); Module::ENCRYPTED_COLUMNS no las lista",
+            "repro": "POST /notify/subscriptions con endpoint https://fcm.googleapis.com/..., p256dh y auth válidos; SELECT endpoint,client_key,auth_key FROM {prefix}bsc_chat_notify_subs devuelve los tres valores en claro.",
+            "impact": "Quien lea la base (copia, inyección, exportación del sitio) obtiene el extremo de cada dispositivo y su secreto de autenticación. Sin la clave VAPID del servidor no puede enviar, por eso la severidad es baja."
+        },
+        "QA07-H02": {
+            "status": "abierto",
+            "severity": "informativa",
+            "title": "La existencia del objeto y la validez del cuerpo se comprueban antes que el permiso",
+            "where": "src/Http/Routes.php::prepare() (valida cuerpo y consulta, y llama al resolutor de ámbito, antes de RequestGuard::authorize)",
+            "repro": "Con la sesión y el nonce de una clienta sin permisos del chat: GET /threads/{uuid de un hilo que existe} devuelve 403 y GET /threads/{uuid inventado} devuelve 404. POST /knowledge con un cuerpo inválido devuelve 400 y con uno válido, 403.",
+            "impact": "Quien no tiene ningún permiso puede confirmar que un identificador de hilo existe y qué forma tiene el cuerpo de una ruta. Exige adivinar un UUID v4: no se aprovecha en la práctica. Los hilos de otro equipo sí devuelven el mismo 404 que uno inexistente (comprobado)."
+        },
+        "QA07-H03": {
+            "status": "abierto",
+            "severity": "informativa",
+            "title": "La pertenencia a un equipo no existe por persona",
+            "where": "src/Module.php::member() (solo exige bsc_chat_read y el equipo constante 1); Module::agents() lista a todas las que pueden responder",
+            "repro": "La administradora asigna un hilo del equipo A a una usuaria sintética «del equipo B» con los mismos permisos: 200. Esa usuaria figura en GET /agents.",
+            "impact": "Hoy hay un solo equipo (constante TEAM = 1), así que no hay fuga. Cuando se active un segundo equipo hará falta un mapa persona→equipo; sin él cualquier persona con permisos del chat entra al equipo 1. El aislamiento actual es por objeto (team_id del hilo), no por persona."
+        },
+        "QA07-H04": {
+            "status": "abierto",
+            "severity": "baja",
+            "title": "GET /threads/{thread_id}/cart se autoriza con lectura y el contrato dice venta",
+            "where": "src/Http/Routes.php::prepare() («MVP01»: $needs = Sales_quote ? bsc_chat_read : capacidad de la ruta) frente a docs/chat-bsc/openapi.yaml (x-wp-capability: bsc_chat_sell en Sales_quote)",
+            "repro": "Con una supervisora (read + assign, sin ser la responsable): GET /threads/{id de un hilo ajeno}/cart devuelve 200. El contrato exige bsc_chat_sell y la responsable del hilo; una usuaria con solo read + assign lo lee igualmente.",
+            "impact": "Quien puede leer un hilo ajeno (read + assign) también lee su bolsa de compra (productos y cantidades). La política del código lo hace a propósito (solo lectura de la bolsa) pero el contrato OpenAPI no lo dice. Corregir el contrato o el código; hoy el contrato miente."
+        }
+    }
+}
