@@ -49,13 +49,14 @@ function Line({ line, mark, before, editable, busy, onStep, onRemove }) {
   );
 }
 
-function Catalog({ api, enabled, editable, busy, lines, onAdd, onForbidden }) {
+function Catalog({ api, enabled, editable, reason, busy, lines, onAdd, onForbidden }) {
   const [term, setTerm] = useState('');
   const [search, setSearch] = useState({ status: 'idle', items: [] });
   const generation = useRef(0);
   const submit = async (event) => {
     event.preventDefault();
     const text = term.trim();
+    if (!editable) return;
     const mine = ++generation.current;
     if (!text) { setSearch({ status: 'idle', items: [] }); return; }
     setSearch({ status: 'loading', items: [] });
@@ -75,9 +76,10 @@ function Catalog({ api, enabled, editable, busy, lines, onAdd, onForbidden }) {
     <section className="bsc-conv__catalog" aria-label="Catálogo" data-state="catalog">
       <h3 className="bsc-conv__detail-heading">Agregar producto</h3>
       <form className="bsc-conv__search" role="search" onSubmit={submit}>
-        <input type="search" aria-label="Buscar producto" placeholder="Nombre o referencia" value={term} onChange={(event) => setTerm(event.target.value)} />
-        <button type="submit" className="bsc-conv__button bsc-conv__button--secondary" disabled={search.status === 'loading'}>Buscar</button>
+        <input type="search" aria-label="Buscar producto" placeholder="Nombre o referencia" value={term} disabled={!editable} aria-describedby={editable ? undefined : 'bsc-catalog-why'} onChange={(event) => setTerm(event.target.value)} />
+        <button type="submit" className="bsc-conv__button bsc-conv__button--secondary" disabled={!editable || search.status === 'loading'}>Buscar</button>
       </form>
+      {editable ? null : <p className="bsc-conv__channel" id="bsc-catalog-why" data-state="catalog-locked">{'Buscar y agregar productos está desactivado. ' + (reason || 'Toma el chat para editar la bolsa.')}</p>}
       {search.status === 'loading' ? <p className="bsc-conv__channel" role="status">Buscando…</p> : null}
       {search.status === 'empty' ? <p className="bsc-conv__channel" role="status">Sin resultados.</p> : null}
       {search.status === 'error' ? <p className="bsc-conv__channel" role="alert">No se pudo consultar el catálogo.</p> : null}
@@ -317,6 +319,7 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
   return (
     <>
       {reason ? <p className="bsc-conv__lock" role="status" data-state="locked">{reason}</p> : null}
+      {cart.status === 'error' ? <p className="bsc-conv__channel" role="status" data-state="cart-stale-read">No se pudo actualizar la bolsa; se muestran los últimos datos y se reintentará.</p> : null}
       {notice ? <p className="bsc-conv__ok" role="status" data-state="cart-notice">{notice}</p> : null}
       {alert ? <p className="bsc-conv__note-warn" role="alert" data-state="cart-alert">{alert}</p> : null}
       {stale ? <p className="bsc-conv__note-warn" role="status" data-state="cart-stale">La bolsa cambió en el servidor mientras editabas. Se conserva tu versión; guardar la reemplaza.</p> : null}
@@ -346,7 +349,7 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
       </div>
       {dirty ? <p className="bsc-conv__channel">Estimado, sin guardar.</p> : null}
       <p className="bsc-conv__channel">Envío · Por calcular</p>
-      <Catalog api={api} enabled editable={editable} busy={Boolean(busy)} lines={lines} onAdd={add} onForbidden={() => {}} />
+      <Catalog api={api} enabled editable={editable} reason={reason} busy={Boolean(busy)} lines={lines} onAdd={add} onForbidden={() => {}} />
       {editable ? (
         <div className="bsc-conv__bag-actions">
           {dirty ? (

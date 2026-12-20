@@ -103,7 +103,15 @@ export function createClient({ restUrl, nonce, fetcher = apiFetch }) {
     }
     window.clearTimeout(timer);
     if (response.status === 304) return response;
-    if (!response.ok) throw new ApiError(response.status, { retryAt: retryAt(response) });
+    if (!response.ok) {
+      // El código del servidor (p. ej. `bsc_chat_window_closed`) permite distinguir causas del mismo estado; sin cuerpo válido queda vacío.
+      let code = '';
+      try {
+        const body = await response.clone().json();
+        if (body && typeof body.code === 'string' && /^[a-z0-9_]{1,64}$/.test(body.code)) code = body.code;
+      } catch (error) { /* cuerpo vacío o no JSON */ }
+      throw new ApiError(response.status, { retryAt: retryAt(response), code });
+    }
     return response;
   }
 

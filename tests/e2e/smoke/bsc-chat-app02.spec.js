@@ -192,7 +192,8 @@ async function serve(context, over = {}) {
     }
     if (req.method() === 'GET' && action === 'cart') {
       if (!allowed('bsc_chat_sell')) return json(403, {});
-      return state.carts[threadId] ? json(200, state.carts[threadId]) : json(404, {});
+      // SEC01: un hilo propio sin bolsa responde 200 vacía con versión 0 (el 404 es de lo inaccesible).
+      return json(200, state.carts[threadId] || { id: '', thread_id: threadId, version: 0, status: 'empty', currency: 'COP', delivery_cost: 'checkout', lines: [], subtotal_cents: 0 });
     }
     // Escrituras: permiso, idempotencia, versión y efecto.
     const need = { read: 'bsc_chat_read', take: 'bsc_chat_reply', messages: 'bsc_chat_reply', resume: 'bsc_chat_reply', resolve: 'bsc_chat_reply', notes: 'bsc_chat_notes', assign: 'bsc_chat_assign' }[action];
@@ -511,7 +512,7 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
   test('fuera de ventana: bloquea el texto libre, explica el motivo y deja la nota privada', async ({ context, page }, info) => {
     await serve(context);
     await open(page, '#/conversaciones/' + CLOSED);
-    await expect(page.locator('[data-state="window-closed"]')).toContainText('ventana de respuesta de este canal está cerrada');
+    await expect(page.locator('[data-state="window-closed"]')).toContainText('La ventana de respuesta de 24 horas está cerrada');
     await expect(page.getByLabel('Respuesta al cliente')).toHaveCount(0);
     await shot(page, info, 'app02-1440-fuera-de-ventana');
     await page.getByRole('button', { name: 'Dejar una nota privada' }).click();

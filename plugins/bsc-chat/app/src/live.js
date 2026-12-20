@@ -248,6 +248,11 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
   return {
     watch(next) {
       const fresh = [...next].some((topic) => !wanted.has(topic));
+      // BOL01: una vista que vuelve a pedir un tema detenido por 401/403 lo reactiva: el permiso pudo regresar mientras estaba fuera.
+      [...next].filter((topic) => !wanted.has(topic) && polls.has(topic) && polls.get(topic).fatal).forEach((topic) => {
+        const st = polls.get(topic);
+        st.fatal = false; st.failures = 0; st.idle = 0; st.etag = '';
+      });
       wanted.clear();
       next.forEach((topic) => wanted.add(topic));
       if (fresh) post({ t: 'hello' });

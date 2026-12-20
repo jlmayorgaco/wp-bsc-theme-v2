@@ -201,7 +201,8 @@ async function serve(context, over = {}) {
     }
     if (req.method() === 'GET' && action === 'cart') {
       if (!allowed('bsc_chat_sell')) return json(403, {});
-      return state.carts[threadId] ? json(200, state.carts[threadId]) : json(404, {});
+      // SEC01: un hilo propio sin bolsa responde 200 vacía con versión 0 (el 404 es de lo inaccesible).
+      return json(200, state.carts[threadId] || { id: '', thread_id: threadId, version: 0, status: 'empty', currency: 'COP', delivery_cost: 'checkout', lines: [], subtotal_cents: 0 });
     }
     // Escrituras: permiso, idempotencia, versión y efecto.
     const need = { read: 'bsc_chat_read', take: 'bsc_chat_reply', messages: 'bsc_chat_reply', resume: 'bsc_chat_reply', resolve: 'bsc_chat_reply', notes: 'bsc_chat_notes', assign: 'bsc_chat_assign' }[action];
@@ -461,6 +462,8 @@ test.describe('MSG01 · el texto escrito se mantiene durante un envío', () => {
     await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await page.getByRole('link', { name: 'Asistente', exact: true }).click();
     await expect(page).toHaveURL(/#\/asistente\//);
+    // La URL cambia antes que la vista: sin esperar a que la bandeja se desmonte, goBack ocurre con la vista bloqueada aún montada (intermitente).
+    await expect(page.getByRole('heading', { level: 1, name: 'Conversaciones' })).toHaveCount(0);
     await page.goBack();
     await expect(page.locator('.bsc-conv__thread h2')).toHaveText('Daniela Torres');
     await expect(page.getByLabel('Respuesta al cliente')).toHaveValue('');

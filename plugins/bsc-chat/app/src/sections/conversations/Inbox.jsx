@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { STATE_NAMES, buildGroups, cartChanges, cartFacts, mergeMessages, mergeThreads, parseRoute, pathFor } from './store.js';
+import { STATE_NAMES, buildGroups, cartChanges, cartFacts, dropThreads, mergeMessages, mergeThreads, parseRoute, pathFor, reconcileThreads, shouldPollCart } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -79,6 +79,9 @@ export function Inbox({ config, client, live, route, session }) {
   // Otra persona (otra sesión de memoria): se deja de apuntar a los mapas de la anterior.
   useEffect(() => { drafts.current = session.drafts; pending.current = session.pending; }, [session]);
   const baselines = useRef({});
+  const idRef = useRef(id);
+  idRef.current = id;
+  const cartRef = useRef(null);
   const moreLoaded = useRef(false);
   const canSell = can('sell');
   const sale = useMemo(() => ({ id, api }), [id, api]);
@@ -109,6 +112,19 @@ export function Inbox({ config, client, live, route, session }) {
     setDraftRev((now) => now + 1);
   }, []);
   const merge = useCallback((items) => setThreads((current) => mergeThreads(current, items)), []);
+  // BOL01: el servidor dejó de mostrar este hilo (reasignado, 404 uniforme). Se retira de la lista, del historial y
+  // de la bolsa, y se borra solo lo escrito para ese hilo. La clave de los borradores es `hilo:modo`.
+  const dropThread = useCallback((threadId) => {
+    setThreads((current) => dropThreads(current, [threadId]));
+    [drafts.current, pending.current].forEach((map) => { [...map.keys()].filter((key) => String(key).startsWith(threadId + ':')).forEach((key) => map.delete(key)); });
+    setDraftRev((now) => now + 1);
+    if (baselines.current) delete baselines.current[threadId];
+    if (idRef.current === threadId) {
+      setGone(threadId);
+      setHistory({ id: threadId, status: 'idle', items: [], next: null, loadingOlder: false });
+      setCart({ id: threadId, status: 'idle', data: null, changes: {}, before: null });
+    }
+  }, []);
   const fail = useCallback((error) => {
     const kind = classify(error);
     if (kind === 'forbidden' || kind === 'session') {
@@ -126,7 +142,7 @@ export function Inbox({ config, client, live, route, session }) {
     return live.subscribe('inbox', (event) => {
       if (event.type === 'data') {
         setFatal(null);
-        merge(event.data.items || []);
+        setThreads((current) => reconcileThreads(current, event.data.items || [], !event.data.next_cursor && !moreLoaded.current));
         if (!moreLoaded.current) setNext(event.data.next_cursor || null);
         setStatus('ready');
       } else if (isFatal(event.error)) {
@@ -176,10 +192,11 @@ export function Inbox({ config, client, live, route, session }) {
       });
     } catch (error) {
       if (error && error.name === 'AbortError') return;
+      if (error && error.status === 404) { dropThread(threadId); return; }
       if (fail(error)) return;
       if (!refresh) setHistory((now) => (now.id === threadId ? { ...now, status: 'error' } : now));
     }
-  }, [fail]);
+  }, [fail, dropThread]);
 
   // Cada visita tiene su propia identidad, incluso al volver A → B → A. La apertura,
   // el sondeo y el reintento comparten una sola lectura vigente por visita.
@@ -218,12 +235,13 @@ export function Inbox({ config, client, live, route, session }) {
       if (Object.keys(changes).length > 0) setConfirmed(false);
     } catch (error) {
       if (!current() || error?.name === 'AbortError') return;
-      if (error && error.status === 404) { setCart({ id: threadId, status: 'ready', data: null, changes: {}, before: null }); return; }
+      // SEC01: un hilo sin bolsa responde 200 con versión 0; un 404 es un hilo inaccesible y no se trata como bolsa vacía.
+      if (error && error.status === 404) { dropThread(threadId); return; }
       // Un 403 al leer la bolsa es de este hilo (no es dueña, o no hay compra): no retira el permiso de toda la vista.
       if (error && error.status === 403) { setCart({ id: threadId, status: 'forbidden', data: null, changes: {}, before: null }); return; }
       if (!fail(error)) setCart((now) => now.id === threadId ? { ...now, status: 'error' } : now);
     }
-  }, [sale, canSell, fail]);
+  }, [sale, canSell, fail, dropThread]);
 
   useEffect(() => {
     if (!id) {
@@ -244,7 +262,7 @@ export function Inbox({ config, client, live, route, session }) {
         merge([thread]);
       } catch (error) {
         if (controller.signal.aborted || error?.name === 'AbortError') return;
-        if (error && error.status === 404) { setGone(id); return; }
+        if (error && error.status === 404) { dropThread(id); return; }
         if (fail(error)) return;
         if (!threadsRef.current[id]) { setHistory({ id, status: 'error', items: [], next: null, loadingOlder: false }); return; }
       }
@@ -252,7 +270,12 @@ export function Inbox({ config, client, live, route, session }) {
       loadCart();
     })();
     return () => controller.abort();
-  }, [id, demo, merge, fail, loadHistory, loadCart]);
+  }, [id, demo, merge, fail, loadHistory, loadCart, dropThread]);
+
+  // La lista completa ya no trae el hilo abierto (se reasignó): se cierra su vista en vez de dejar su historial a la vista.
+  useEffect(() => {
+    if (id && !demo && history.id === id && history.status === 'ready' && !threads[id]) dropThread(id);
+  }, [threads, id, demo, history.id, history.status, dropThread]);
 
   // La versión o la última actividad del hilo abierto cambió (mensaje nuevo, cambio de asignación): se relee.
   const stamp = selected ? selected.version + '|' + selected.last_at : '';
@@ -263,10 +286,12 @@ export function Inbox({ config, client, live, route, session }) {
   }, [stamp]);
 
   // La bolsa también se relee cada 10 s con la pestaña visible: un precio o un stock cambian sin tocar el hilo.
+  cartRef.current = cart;
   useEffect(() => {
     if (!id || demo || !can('sell')) return undefined;
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'hidden' && rowsRoot.current?.querySelector('.bsc-conv__detail')?.clientWidth) loadCart();
+      // Sin bolsa (vacía, negada o con error) no hay nada que releer: los cambios llegan con la versión del hilo.
+      if (shouldPollCart(cartRef.current, id) && document.visibilityState !== 'hidden' && rowsRoot.current?.querySelector('.bsc-conv__detail')?.clientWidth) loadCart();
     }, 10000);
     return () => window.clearInterval(timer);
   }, [id, demo, loadCart]);
@@ -390,6 +415,13 @@ export function Inbox({ config, client, live, route, session }) {
         await refreshAfter(threadId);
         if (action === 'take') setNotices((now) => ({ ...now, [threadId]: TAKEN }));
         return { ok: false, failure: action === 'take' ? '' : 'El chat cambió de responsable. Se conserva el borrador.' };
+      }
+      // SEC03: 422 `bsc_chat_window_closed`: la ventana cerró. Se relee el hilo (trae `window`), se conserva el borrador y no se reintenta.
+      if (error && error.status === 422 && error.code === 'bsc_chat_window_closed') {
+        if (textKey) pending.current.delete(textKey);
+        announce('La ventana de respuesta cerró. Se conserva el borrador.');
+        await refreshAfter(threadId);
+        return { ok: false, failure: 'La ventana de respuesta de este chat cerró; no se envió el mensaje. Tu borrador se conserva.' };
       }
       announce('Operación sin confirmar.');
       if (kind === 'offline' && window.navigator.onLine === false) return { ok: false, failure: 'Sin conexión. Tu texto sigue aquí; reintenta con el mismo botón sin duplicar.' };

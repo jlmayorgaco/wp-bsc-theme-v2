@@ -13,6 +13,8 @@ const plugin = path.resolve(__dirname, '../../../plugins/bsc-chat');
 const wpRoot = process.env.BSC_WP_ROOT || path.resolve(__dirname, '../../../../../..');
 const php = process.env.BSC_PHP || process.env.PHP_BINARY || 'php';
 const shots = process.env.BSC_APP06_SHOTS || '';
+// BSC_BOL01_BUNDLE apunta a un app.js compilado aparte (por ejemplo en el scratchpad); sin ella se usa el de assets/app.
+const bundle = process.env.BSC_BOL01_BUNDLE || '';
 const ORIGIN = 'https://example.invalid';
 const APP_URL = ORIGIN + '/wp-admin/admin.php?page=bsc-chat';
 const ALL = ['bsc_chat_read', 'bsc_chat_reply', 'bsc_chat_assign', 'bsc_chat_notes', 'bsc_chat_sell', 'bsc_chat_orders', 'bsc_chat_privacy', 'bsc_chat_configure', 'bsc_chat_followup', 'bsc_chat_monitor'];
@@ -145,6 +147,8 @@ async function serve(context, over = {}) {
     item.preview = body;
     if (author === 'customer') item.unread += 1;
   };
+  // BOL01: el hilo deja de ser visible para esta persona (reasignado): la lista lo omite y sus lecturas responden 404.
+  state.hide = (threadId) => { state.threads = state.threads.filter((item) => item.id !== threadId); };
   state.steal = (threadId, owner = 6) => { const item = find(threadId); item.state = 'human'; item.owner_id = owner; item.version += 1; };
   await context.route(ORIGIN + '/**', async (route) => {
     const req = route.request();
@@ -162,6 +166,7 @@ async function serve(context, over = {}) {
       if (file.startsWith(wpRoot) && fs.existsSync(file)) return route.fulfill({ status: 200, body: fs.readFileSync(file), contentType: MIME[path.extname(file)] || 'application/octet-stream' });
       return send(404, '');
     }
+    if (bundle && url.pathname === '/theme/assets/app/app.js') return route.fulfill({ status: 200, body: fs.readFileSync(bundle), contentType: 'text/javascript' });
     if (url.pathname.startsWith('/theme/assets/')) {
       const file = path.join(plugin, 'assets', url.pathname.slice('/theme/assets/'.length));
       if (fs.existsSync(file)) return route.fulfill({ status: 200, body: fs.readFileSync(file), contentType: MIME[path.extname(file)] || 'text/plain' });
@@ -176,7 +181,7 @@ async function serve(context, over = {}) {
     if (state.down) return route.abort('failed');
     const json = (status, data) => route.fulfill({ status, json: data });
     if (endpoint === 'control') return json(200, { mode: 'supervised', degraded: false, channels: [], attention: { waiting: 1, oldest_seconds: 60, with_agent: 1 }, spend: { spent_micro: 0, cap_micro: 1, percent: 0, period: '2026-01-15' }, alerts: [], can_pause: false });
-    if (state.status && state.status[endpoint]) return json(state.status[endpoint], {});
+    if (state.status && state.status[endpoint] && (state.status[endpoint].method || req.method()) === req.method()) return json(state.status[endpoint].code || state.status[endpoint], state.status[endpoint].body || {});
     if (endpoint === 'agents') return allowed('bsc_chat_assign') ? json(200, { items: [{ user_id: ME, display_name: 'Marcela (yo)' }, { user_id: 6, display_name: 'Camila Asesora' }] }) : json(403, {});
     if (endpoint === 'threads' && req.method() === 'GET') {
       if (!allowed('bsc_chat_read')) return json(403, {});
@@ -206,7 +211,8 @@ async function serve(context, over = {}) {
     const mine = item.state === 'human' && item.owner_id === ME;
     if (req.method() === 'GET' && action === 'cart') {
       if (!allowed('bsc_chat_sell') || (state.ownerOnly && !mine)) return json(403, {});
-      return state.carts[threadId] ? json(200, state.carts[threadId]) : json(404, {});
+      // SEC01: un hilo propio sin bolsa responde 200 vacía con versión 0; el 404 queda para lo inaccesible.
+      return json(200, state.carts[threadId] || { id: '', thread_id: threadId, version: 0, status: 'empty', currency: 'COP', delivery_cost: 'checkout', lines: [], subtotal_cents: 0 });
     }
     if (req.method() === 'GET' && action === 'orders') {
       return allowed('bsc_chat_orders') ? json(200, { items: state.orders[threadId] || [] }) : json(403, {});
@@ -523,13 +529,154 @@ test.describe('Bolsa y enlace de pago en Conversaciones', () => {
     await expect(detail(page)).toContainText('Sin resultados');
   });
 
-  test('el catálogo se puede consultar sin tomar el chat, pero no agrega', async ({ context, page }) => {
-    await serve(context);
+  test('BOL01: sin tomar el chat el buscador queda desactivado con su explicación y no consulta el catálogo', async ({ context, page }) => {
+    const state = await serve(context);
     await open(page, '#/conversaciones/' + SOFIA);
-    await detail(page).getByLabel('Buscar producto').fill('cica');
-    await detail(page).getByRole('button', { name: 'Buscar' }).click();
-    await expect(detail(page).locator('[data-offer]')).toHaveCount(1);
-    await expect(detail(page).locator('[data-offer]').getByRole('button')).toHaveCount(0);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(1);
+    await expect(detail(page).getByLabel('Buscar producto')).toBeDisabled();
+    await expect(detail(page).getByRole('button', { name: 'Buscar' })).toBeDisabled();
+    await expect(detail(page).locator('[data-state="catalog-locked"]')).toContainText('Toma el chat para editar la bolsa');
+    await expect(detail(page).getByLabel('Buscar producto')).toHaveAccessibleDescription(/desactivado/);
+    expect(state.calls.filter((call) => call.endpoint === 'products')).toHaveLength(0);
+    await page.getByRole('button', { name: 'Tomar chat' }).click();
+    await expect(detail(page).getByLabel('Buscar producto')).toBeEnabled();
+    await expect(detail(page).locator('[data-state="catalog-locked"]')).toHaveCount(0);
+  });
+
+  test('BOL01: en un chat de otra asesora el buscador también queda desactivado', async ({ context, page }) => {
+    await serve(context);
+    await open(page, '#/conversaciones/' + OTHER);
+    await expect(detail(page).getByLabel('Buscar producto')).toBeDisabled();
+    await expect(detail(page).locator('[data-state="catalog-locked"]')).toContainText('lo atiende otra persona');
+  });
+
+  const cartReads = (state, threadId) => state.calls.filter((call) => call.method === 'GET' && call.endpoint === 'threads/' + threadId + '/cart');
+
+  test('BOL01: una bolsa vacía no se relee cada 10 s; una con productos sí', async ({ context, page }) => {
+    await page.clock.install();
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + LONG);
+    await expect(detail(page)).toContainText('No hay productos asociados');
+    const empty = cartReads(state, LONG).length;
+    await page.clock.runFor(35000);
+    expect(cartReads(state, LONG).length).toBe(empty);
+    expect(state.calls.some((call) => call.endpoint === 'threads/' + LONG + '/cart' && call.status === 404)).toBe(false);
+    await open(page, '#/conversaciones/' + MINE);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    const full = cartReads(state, MINE).length;
+    await page.clock.runFor(12000);
+    await expect.poll(() => cartReads(state, MINE).length).toBeGreaterThan(full);
+  });
+
+  test('BOL01: tras un 500 transitorio la bolsa conserva datos, avisa y el sondeo la actualiza', async ({ context, page }) => {
+    await page.clock.install();
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    let hits = 0;
+    await page.route('**/threads/' + MINE + '/cart*', (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      hits += 1;
+      if (hits === 1) return route.fulfill({ status: 500, json: {} });
+      return route.fallback();
+    });
+    state.carts[MINE] = { ...state.carts[MINE], version: 2, lines: state.carts[MINE].lines.map((line) => ({ ...line, product: { ...line.product, unit_cents: line.product.unit_cents + 100000 }, total_cents: (line.product.unit_cents + 100000) * line.quantity })), subtotal_cents: state.carts[MINE].subtotal_cents + 200000 };
+    await page.clock.runFor(10500);
+    await expect(detail(page).locator('[data-state="cart-stale-read"]')).toBeVisible();
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    await page.clock.runFor(10500);
+    await expect(detail(page).locator('[data-state="cart-stale-read"]')).toHaveCount(0);
+    expect(hits).toBeGreaterThanOrEqual(2);
+    await expect(detail(page).locator('[data-subtotal]')).toHaveText('$171.800');
+  });
+
+  test('BOL01: con el panel de la bolsa oculto o sin acceso no se relee la bolsa', async ({ context, page }) => {
+    await page.clock.install();
+    const state = await serve(context, { ownerOnly: true });
+    await open(page, '#/conversaciones/' + SOFIA);
+    await expect(detail(page).locator('[data-state="cart-forbidden"]')).toBeVisible();
+    const before = cartReads(state, SOFIA).length;
+    await page.clock.runFor(35000);
+    expect(cartReads(state, SOFIA).length).toBe(before);
+  });
+
+  // Tres lecturas de la bolsa en vuelo (A, B, A) que terminan en otro orden y con errores: la cabecera conserva lo de A.
+  for (const order of [[2, 1, 0], [1, 0, 2]]) {
+    test('BOL01: A → B → A con tres lecturas invertidas (' + order.join(',') + ') y un error conserva productos y subtotal de A', async ({ context, page }) => {
+      const state = await serve(context);
+      state.carts[LONG] = { ...state.carts[SOFIA], thread_id: LONG, id: id(904), version: 1 };
+      await open(page, '#/conversaciones');
+      await page.evaluate(() => {
+        const original = window.fetch;
+        window.held = [];
+        window.fetch = function (input, init) {
+          const url = new URL(input.url || input, location.href);
+          if (/\/threads\/[^/]+\/cart$/.test(url.pathname) && (init?.method || 'GET') === 'GET') {
+            return new Promise((resolve) => window.held.push({ path: url.pathname, resolve }));
+          }
+          return original.apply(this, arguments);
+        };
+      });
+      const visits = [MINE, LONG, MINE];
+      for (let n = 0; n < visits.length; n++) {
+        await page.locator('[data-id="' + visits[n] + '"]').click();
+        await page.waitForFunction((count) => window.held.length >= count, n + 1);
+      }
+      await page.waitForTimeout(150);
+      const bodies = { [MINE]: state.carts[MINE], [LONG]: state.carts[LONG] };
+      for (const index of order) {
+        const failing = index === 0 || (order[0] === 1 && index === 1);
+        await page.evaluate(({ index, failing, bodies }) => {
+          const entry = window.held[index];
+          const thread = entry.path.split('/')[entry.path.split('/').length - 2];
+          entry.resolve(failing
+            ? new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } })
+            : new Response(JSON.stringify(bodies[thread]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+          return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }, { index, failing, bodies });
+      }
+      await expect(detail(page)).toContainText('Centella Light Cleansing Oil');
+      await expect(detail(page)).toContainText('Centella Ampoule Foam');
+      expect(await detail(page).locator('[data-subtotal]').allTextContents()).toEqual(['$169.800']);
+      await expect(detail(page)).not.toContainText('Super Cica Toner');
+      await expect(detail(page).locator('[data-state="error"]')).toHaveCount(0);
+    });
+  }
+
+  test('BOL01: si el servidor deja de mostrar el hilo (reasignado) se retira de la lista, del historial y de la bolsa', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    await expect(page.locator('[data-id="' + MINE + '"]')).toBeVisible();
+    state.hide(MINE);
+    await expect(page.locator('.bsc-conv__thread [data-state="gone"]')).toContainText('ya no está disponible', { timeout: 8000 });
+    await expect(page.locator('[data-id="' + MINE + '"]')).toHaveCount(0);
+    await expect(page.locator('.bsc-conv__thread')).not.toContainText('Perfecto, ya pagué');
+    await expect(detail(page).locator('[data-line]')).toHaveCount(0);
+    await expect(detail(page)).not.toContainText('Centella');
+  });
+
+  test('SEC03/BOL01: un 422 bsc_chat_window_closed refresca el hilo, avisa que la ventana cerró y conserva el borrador', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    state.status = { ['threads/' + MINE + '/messages']: { code: 422, method: 'POST', body: { code: 'bsc_chat_window_closed', message: 'cerrada' } } };
+    const box = page.getByLabel('Respuesta al cliente');
+    await box.fill('Hola, ¿sigues ahí?');
+    await page.getByRole('button', { name: 'Enviar respuesta' }).click();
+    await expect(page.locator('.bsc-conv [role="alert"]').filter({ hasText: 'ventana de respuesta' })).toBeVisible();
+    await expect(page.locator('.bsc-conv')).not.toContainText('No se confirmó el envío');
+    await expect(box).toHaveValue('Hola, ¿sigues ahí?');
+    expect(state.calls.filter((call) => call.method === 'GET' && call.endpoint === 'threads/' + MINE).length).toBeGreaterThan(1);
+  });
+
+  test('BOL01: un 404 al releer el hilo abierto lo retira aunque la lista siga paginada', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    state.status = { ['threads/' + MINE + '/messages']: 404 };
+    state.say(MINE, 'customer', 'Otro mensaje');
+    await expect(page.locator('.bsc-conv__thread [data-state="gone"]')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.bsc-conv__thread')).not.toContainText('Perfecto, ya pagué');
   });
 
   test('conflicto de versión al guardar: se conserva lo editado, se avisa y el segundo intento guarda', async ({ context, page }) => {

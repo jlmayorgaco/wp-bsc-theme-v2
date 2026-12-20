@@ -53,6 +53,32 @@ export function mergeThreads(current, items) {
   return next;
 }
 
+/** Quita hilos por id (BOL01: el servidor ya no los muestra a esta persona). Devuelve el mismo objeto si nada cambió. */
+export function dropThreads(current, ids) {
+  const gone = (ids || []).filter((id) => Object.prototype.hasOwnProperty.call(current, id));
+  if (gone.length === 0) return current;
+  const next = { ...current };
+  gone.forEach((id) => { delete next[id]; });
+  return next;
+}
+
+/**
+ * Una primera página completa (sin `next_cursor`) es la lista visible entera: lo que ya no viene se reasignó o dejó
+ * de ser visible, y se retira. Con más páginas no se puede saber si un hilo ausente solo quedó fuera de la página.
+ */
+export function reconcileThreads(current, items, complete) {
+  const merged = mergeThreads(current, items);
+  if (!complete) return merged;
+  const present = new Set((items || []).filter((thread) => thread && typeof thread.id === 'string').map((thread) => thread.id));
+  return dropThreads(merged, Object.keys(merged).filter((id) => !present.has(id)));
+}
+
+/** Hay bolsa que releer cada 10 s solo si la lectura vigente es de este hilo y trae una bolsa con contenido. */
+export function shouldPollCart(cart, threadId) {
+  const data = cart && cart.id === threadId && (cart.status === 'ready' || cart.status === 'error') ? cart.data : null;
+  return Boolean(data && data.thread_id === threadId && ((data.lines && data.lines.length > 0) || data.version > 0));
+}
+
 export function groupOf(thread, userId, canTeam) {
   if (thread.state === 'human') {
     if (userId && String(thread.owner_id) === String(userId)) return 'mine';
@@ -104,6 +130,11 @@ export function mergeMessages(first, second) {
  * @returns {{open:boolean, known:boolean}}
  */
 export function windowState(thread, now = Date.now()) {
+  // SEC03: el servidor calcula `window {state, until, can_send, reason}`; manda sobre `window_until`.
+  const info = thread && thread.window && typeof thread.window === 'object' ? thread.window : null;
+  if (info && thread.channel !== 'web' && (info.state === 'open' || info.state === 'closed')) {
+    return { open: info.state === 'open' && info.can_send !== false, known: true };
+  }
   const until = Date.parse(thread && thread.window_until);
   if (!Number.isFinite(until) || thread.channel === 'web') return { open: true, known: false };
   return { open: until > now, known: true };
