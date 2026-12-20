@@ -1558,5 +1558,29 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC05.md",
     "reviewer": "revisor-sec05",
     "integrated": "49254b9"
+  },
+  "BOL01": {
+    "status": "done",
+    "owner": "sonnet-bol01",
+    "updated": "2026-12-20T19:09:40.956Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BOL01.md",
+    "reviewer": "revisor-bol01",
+    "integrated": "899fa5c"
+  },
+  "SEC03": {
+    "status": "done",
+    "owner": "sonnet-sec03",
+    "updated": "2026-12-20T19:09:40.678Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC03.md",
+    "reviewer": "revisor-sec03",
+    "integrated": "899fa5c"
+  },
+  "UX01": {
+    "status": "done",
+    "owner": "haiku-ux01",
+    "updated": "2026-12-20T19:09:40.815Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX01.md",
+    "reviewer": "revisor-ux01",
+    "integrated": "899fa5c"
   }
 }
