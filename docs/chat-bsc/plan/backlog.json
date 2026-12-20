@@ -4659,6 +4659,35 @@
     "operations": [],
     "external": false,
     "phase": "P3",
+    "group": "Interfaz",
+    "suite": "integration",
+    "review": "revisión estándar",
+    "hito": "H5",
+    "id": "APP06",
+    "title": "Bolsa y enlace de pago en Conversaciones",
+    "wave": 20,
+    "depends": [
+      "APP02",
+      "CON03"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Link.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "plugins/bsc-chat/assets/app/app.js",
+      "plugins/bsc-chat/assets/app/app.js.map",
+      "plugins/bsc-chat/assets/app/app.asset.php",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "plugins/bsc-chat/assets/css/app.css",
+      "plugins/bsc-chat/assets/css/app.css.map",
+      "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ]
+  },
+  {
+    "operations": [],
+    "external": false,
+    "phase": "P3",
     "group": "Integración",
     "suite": "integration",
     "review": "revisión especializada",
