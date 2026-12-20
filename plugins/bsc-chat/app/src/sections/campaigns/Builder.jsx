@@ -36,10 +36,38 @@ const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 const people = (size) => (size === 1 ? '1 persona' : size + ' personas');
 const pad = (n) => String(n).padStart(2, '0');
 
-/** Hoy en Bogotá como AAAA-MM-DD, para el mínimo del selector de fecha. */
-function bogotaToday() {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  return parts;
+/** Un instante como AAAA-MM-DD en Bogotá (por defecto, hoy). */
+export function bogotaYmd(ms = Date.now()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+}
+
+const bogotaToday = () => bogotaYmd();
+
+/** Receta de temporada que pide la URL (`#/campanas/nueva?temporada=clave&fecha=AAAA-MM-DD`), buscada en el calendario de arranque. */
+export function seasonFromHash(config, hash = window.location.hash) {
+  const query = String(hash || '').split('?')[1] || '';
+  const params = new URLSearchParams(query);
+  const key = params.get('temporada');
+  const day = params.get('fecha');
+  const dates = config && config.calendar && Array.isArray(config.calendar.dates) ? config.calendar.dates : [];
+  return dates.find((item) => item.key === key && item.date === day) || null;
+}
+
+function seasonForm(season) {
+  const segment = season.segment || {};
+  const kind = Object.prototype.hasOwnProperty.call(KINDS, segment.kind) ? segment.kind : 'lapsed';
+  const tomorrow = bogotaYmd(Date.now() + DAY);
+  return {
+    recipe: '',
+    name: season.name + ' ' + season.year,
+    date: season.send_day > tomorrow ? season.send_day : tomorrow,
+    time: '09:00',
+    kind,
+    days: String(Number.isInteger(segment.days) ? segment.days : 90),
+    productId: segment.product_id ? String(segment.product_id) : '',
+    categoryId: segment.category_id ? String(segment.category_id) : '',
+    body: season.body,
+  };
 }
 
 /** Fecha y hora escritas en hora de Bogotá (sin horario de verano: UTC−5) a ISO con zona. Vacío si no son válidas. */
@@ -101,8 +129,8 @@ function Field({ id, label, error, hint, children }) {
 const describe = (id, error, hint) => [error ? id + '-error' : '', hint ? id + '-hint' : ''].filter(Boolean).join(' ') || undefined;
 
 export function Builder({ config, client, focus }) {
-  const initial = { recipe: '', name: '', date: '', time: '10:00', kind: 'lapsed', days: '90', productId: '', categoryId: '', body: '' };
-  const [form, setForm] = useState(initial);
+  const [season] = useState(() => seasonFromHash(config));
+  const [form, setForm] = useState(() => (season ? seasonForm(season) : { recipe: '', name: '', date: '', time: '10:00', kind: 'lapsed', days: '90', productId: '', categoryId: '', body: '' }));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [campaign, setCampaign] = useState(null);
@@ -316,6 +344,7 @@ export function Builder({ config, client, focus }) {
           {step === 0 ? (
             <section aria-labelledby="bsc-bld-s1" data-panel="when">
               <h2 id="bsc-bld-s1" tabIndex="-1" data-focus="">1. Cuándo</h2>
+              {season ? <p className="bsc-aut__hint" data-season="">Receta de temporada: {season.name} {season.year} ({when(season.date + 'T12:00:00-05:00', season.date).replace(/, .*$/, '')}). Ya trae segmento, mensaje y una salida propuesta; ajusta lo que necesites.</p> : null}
               <fieldset className="bsc-bld__recipes">
                 <legend>Empieza con una receta</legend>
                 {RECIPES.map((item) => (

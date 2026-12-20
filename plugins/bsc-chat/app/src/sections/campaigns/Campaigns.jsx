@@ -6,6 +6,7 @@
 // el reintento; un 4xx la libera. Un 401 o un 403 retira los datos y lo dice.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { Builder } from './Builder.jsx';
+import { Calendar } from './Calendar.jsx';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
 
 const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
@@ -190,7 +191,10 @@ function CampaignList({ config, client, focus }) {
     <div className="bsc-app__view bsc-aut bsc-cmp" data-view="campaigns">
       <div className="bsc-aut__heading">
         <Heading>Campañas</Heading>
-        <a className="bsc-app__button bsc-app__button--solid" href="#/campanas/nueva" data-new="">Nueva campaña</a>
+        <div className="bsc-cmp__actions">
+          <a className="bsc-app__button" href="#/campanas/calendario" data-calendar-link="">Calendario</a>
+          <a className="bsc-app__button bsc-app__button--solid" href="#/campanas/nueva" data-new="">Nueva campaña</a>
+        </div>
       </div>
       <p className="bsc-aut__hint">Una campaña programada no se edita. Para detenerla, cancélala: los envíos pendientes se cancelan de inmediato.</p>
       <div className="bsc-aut__filters" data-filters="">
@@ -299,11 +303,13 @@ function CampaignList({ config, client, focus }) {
   );
 }
 
-/** Lista y constructor comparten la ruta de la sección: `#/campanas` es la lista y `#/campanas/nueva` el constructor (ADM16). */
+/** Lista, constructor y calendario comparten la ruta de la sección: `#/campanas`, `#/campanas/nueva` (ADM16) y `#/campanas/calendario` (ADM15). */
 export function Campaigns(props) {
-  const building = /\/nueva$/.test((props.route && props.route.path) || '');
+  const path = (props.route && props.route.path) || '';
   const first = useRef(true);
   const moved = !first.current;
   useEffect(() => { first.current = false; }, []);
-  return building ? <Builder config={props.config} client={props.client} focus={moved} /> : <CampaignList config={props.config} client={props.client} focus={moved} />;
+  if (/\/nueva$/.test(path)) return <Builder config={props.config} client={props.client} focus={moved} />;
+  if (/\/calendario$/.test(path)) return <Calendar config={props.config} client={props.client} />;
+  return <CampaignList config={props.config} client={props.client} focus={moved} />;
 }

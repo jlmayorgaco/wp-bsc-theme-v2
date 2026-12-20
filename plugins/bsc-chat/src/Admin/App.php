@@ -273,6 +273,7 @@ final class App {
 		}
 		return array(
 			'assistant'     => self::assistant_data(),
+			'calendar'      => self::calendar_data(),
 			'version'       => 1,
 			'mode'          => Module::mode(),
 			'restUrl'       => rest_url( 'bsc-chat/v1/' ),
@@ -296,6 +297,67 @@ final class App {
 	public static function can_manage_keys(): bool {
 		return current_user_can( 'manage_options' )
 			&& ( ! function_exists( 'is_multisite' ) || ! is_multisite() || ( function_exists( 'is_super_admin' ) && is_super_admin() ) );
+	}
+
+	/**
+	 * Fechas comerciales y festivos de Colombia para el calendario de campañas (ADM15), del año en curso y el siguiente.
+	 *
+	 * Solo para quien puede configurar. Es cálculo puro de {@see SeasonCalendar} sobre `config/calendario-co.php`: no llama a
+	 * servicios ni a la base de datos y no trae datos de clientas. Si el calendario no carga, lo dice con `reason`.
+	 *
+	 * @return array{available:bool,reason:string,years:list<int>,dates:list<array<string,mixed>>,holidays:array<string,string>,pending:list<array<string,string>>}
+	 */
+	public static function calendar_data(): array {
+		$data = array(
+			'available' => false,
+			'reason'    => 'forbidden',
+			'years'     => array(),
+			'dates'     => array(),
+			'holidays'  => array(),
+			'pending'   => array(),
+		);
+		if ( ! current_user_can( Menu::CONFIGURE ) ) {
+			return $data;
+		}
+		$data['reason'] = 'invalid';
+		if ( ! class_exists( '\\BSC\\Chat\\Application\\Outreach\\SeasonCalendar' ) ) {
+			return $data;
+		}
+		try {
+			$calendar = \BSC\Chat\Application\Outreach\SeasonCalendar::from_file( dirname( __DIR__, 2 ) . '/config/calendario-co.php' );
+			$year     = (int) ( new \DateTimeImmutable( 'now', new \DateTimeZone( 'America/Bogota' ) ) )->format( 'Y' );
+			$years    = array( $year, $year + 1 );
+			$dates    = array();
+			$holidays = array();
+			foreach ( $years as $y ) {
+				foreach ( $calendar->occurrences( $y ) as $date ) {
+					$dates[] = array(
+						'key'          => $date->key,
+						'name'         => $date->name,
+						'kind'         => $date->kind,
+						'year'         => $y,
+						'date'         => $date->ymd(),
+						'lead_days'    => $date->lead_days,
+						'prepare_from' => $date->date->modify( '-' . $date->lead_days . ' days' )->format( 'Y-m-d' ),
+						'send_day'     => $calendar->send_day( $date )->format( 'Y-m-d' ),
+						'segment'      => $date->segment,
+						'body'         => $date->body,
+					);
+				}
+				$holidays += $calendar->holidays( $y );
+			}
+			$data = array(
+				'available' => true,
+				'reason'    => 'ok',
+				'years'     => $years,
+				'dates'     => $dates,
+				'holidays'  => $holidays,
+				'pending'   => $calendar->pending(),
+			);
+		} catch ( \Throwable $error ) {
+			$data['reason'] = 'invalid';
+		}
+		return $data;
 	}
 
 	/**
