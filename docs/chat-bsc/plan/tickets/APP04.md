@@ -2,6 +2,14 @@
 
 P3 · Interfaz · ola 19 · revisión especializada · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de APP04 acredita su alcance original. Para continuar «Ajustes y Equipo en la aplicación» revisar [SUP01](SUP01.md) (Reconciliar una pausa de resultado incierto). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** POST aplicado y respuesta perdida muestra «Comprobando» y luego Activo. Una sola escritura incluso al cambiar de cuenta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Migrar Ajustes (activación de canales ADM14, proveedores ADM20, auditoría y privacidad ADM13) y Equipo (horarios y asignación) a la aplicación, con paridad. Los campos de claves nunca reciben ni muestran un valor guardado; `autocomplete="new-password"`; las confirmaciones de ADM20 (generar clave, clave perdida o distinta) se conservan literalmente. Al terminar, cada `page=` antigua redirige a su ruta.

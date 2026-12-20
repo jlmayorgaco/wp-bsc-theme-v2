@@ -3,6 +3,7 @@
 // y sobrevive a cambiar de chat. Nada se envía dos veces: la clave de idempotencia la decide quien ejecuta.
 import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { windowState } from './store.js';
+import { Disclosure, Icon } from '../../shell/InboxControls.jsx';
 
 const MODES = {
   reply: { action: 'messages', field: 'Respuesta al cliente', label: 'Respuesta', submit: 'Enviar respuesta', placeholder: 'Escribe una respuesta' },
@@ -84,20 +85,29 @@ function Panel({ action, assignees, busy, onCancel, onConfirm }) {
   );
 }
 
-function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, online, onSubmit, failure, onNoteInstead }) {
+function Editor({ thread, mode, setMode, canNotes, drafts, busy, online, onSubmit, failure, onNoteInstead }) {
   const spec = MODES[mode];
   const key = thread.id + ':' + mode;
   const [text, setText] = useState(() => drafts.get(key) || '');
   const area = useRef(null);
   const closed = mode === 'reply' && !windowState(thread).open;
+  useEffect(() => {
+    const node = area.current;
+    if (!node) return;
+    node.rows = 1;
+    const line = parseFloat(getComputedStyle(node).lineHeight);
+    if (line && node.clientWidth) node.rows = Math.min(4, Math.max(1, Math.round(node.scrollHeight / line)));
+  }, [text, closed]);
   const change = (value) => { setText(value); if (value) drafts.set(key, value); else drafts.delete(key); };
   const send = async (event) => {
     if (event) event.preventDefault();
+    if (busy) return;
     const clean = text.trim();
     if (!clean) { onSubmit(mode, ''); return; }
     const result = await onSubmit(mode, clean);
     if (result && result.ok) {
-      setText('');
+      // El acuse pertenece al texto enviado. Conservar lo escrito durante la espera.
+      setText(drafts.get(key) || '');
       if (area.current) area.current.focus();
     }
   };
@@ -106,14 +116,9 @@ function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, onli
       {canNotes ? (
         <div className="bsc-conv__modes" role="group" aria-label="Tipo de mensaje">
           {['reply', 'note'].map((item) => (
-            <button key={item} type="button" className="bsc-conv__button bsc-conv__button--secondary" aria-pressed={mode === item} onClick={() => setMode(item)}>{MODES[item].label}</button>
+            <button key={item} type="button" className="bsc-conv__button bsc-conv__button--secondary" aria-pressed={mode === item} onClick={() => setMode(item)}>{item === 'note' ? <Icon name="lock" /> : null}{MODES[item].label}</button>
           ))}
         </div>
-      ) : null}
-      {uncertain && mode === 'reply' ? (
-        <p className="bsc-conv__note-warn" role="status" data-state="uncertain">
-          Hay un mensaje por confirmar. Revisa el historial antes de reenviar: no se vuelve a enviar solo.
-        </p>
       ) : null}
       {closed ? (
         <div className="bsc-conv__window" role="status" data-state="window-closed">
@@ -126,7 +131,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, onli
           <textarea
             ref={area}
             maxLength="2000"
-            rows="3"
+            rows="1"
             aria-label={spec.field}
             placeholder={spec.placeholder}
             value={text}
@@ -135,7 +140,9 @@ function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, onli
               if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
             }}
           />
-          <button type="submit" className="bsc-conv__button" disabled={busy}>{spec.submit}</button>
+          <button type="submit" className="bsc-conv__button" aria-label={spec.submit} title={spec.submit} disabled={busy}>
+            <Icon name={mode === 'note' ? 'lock' : 'send'} />
+          </button>
         </form>
       )}
       {!online ? <p className="bsc-conv__note-warn" role="status">Sin conexión. Tu texto sigue aquí y se conserva mientras vuelve la red.</p> : null}
@@ -146,10 +153,10 @@ function Editor({ thread, mode, setMode, canNotes, drafts, busy, uncertain, onli
 
 /**
  * @param {{thread:object, userId:number, can:Function, drafts:Map, busy:boolean, online:boolean, assignees:Array, ownerName:string,
- *   uncertain:boolean, notice:string, run:Function}} props
+ *   notice:string, run:Function}} props
  *   `run(action, body, { text })` devuelve `{ ok, failure }`.
  */
-export function Composer({ thread, userId, can, drafts, busy, online, assignees, ownerName, uncertain, notice, run }) {
+export function Composer({ thread, userId, can, drafts, busy, online, assignees, ownerName, notice, run }) {
   const [mode, setModeState] = useState('reply');
   const [panel, setPanel] = useState(null);
   const [failure, setFailure] = useState('');
@@ -180,7 +187,6 @@ export function Composer({ thread, userId, can, drafts, busy, online, assignees,
         canNotes={canNotes}
         drafts={drafts}
         busy={busy}
-        uncertain={uncertain}
         online={online}
         failure={failure}
         onNoteInstead={() => setMode('note')}
@@ -209,12 +215,14 @@ export function Composer({ thread, userId, can, drafts, busy, online, assignees,
 
   return (
     <div className="bsc-conv__composer" data-composer>
-      {main}
-      {!waiting && actions.length ? (
-        <div className="bsc-conv__actions" role="group" aria-label="Acciones de la conversación">
-          {actions.map((action) => (
-            <button key={action} type="button" className="bsc-conv__button bsc-conv__button--secondary" data-action={action} disabled={busy} onClick={() => { setFailure(''); setPanel(action); }}>{PANELS[action].label}</button>
-          ))}
+      {panel && !waiting ? null : main}
+      {!waiting && !panel && actions.length ? (
+        <div className="bsc-conv__actions">
+          <Disclosure label="Acciones de la conversación">
+            {actions.map((action) => (
+              <button key={action} type="button" data-action={action} disabled={busy} onClick={() => { setFailure(''); setPanel(action); }}>{PANELS[action].label}</button>
+            ))}
+          </Disclosure>
         </div>
       ) : null}
       {!waiting && panel ? (
@@ -228,7 +236,7 @@ export function Composer({ thread, userId, can, drafts, busy, online, assignees,
         />
       ) : null}
       {waiting && failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
-      {!waiting && !own && failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
+      {!waiting && (panel || !own) && failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
     </div>
   );
 }

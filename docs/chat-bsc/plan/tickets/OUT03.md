@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 12 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT03 acredita su alcance original. Para continuar «Evitar duplicar contacto con correo» revisar [MKT14](MKT14.md) (Convivencia entre canales y grupo de control). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Control configurado al 20 % en fixture conserva integrantes tras reinicio y no recibe contacto ni correo alterno.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Integrar bsc_cart_reminder_allowed y una reserva única compartida por motivo, persona y período antes de enviar en cada canal. Mantener el correo actual por defecto mientras el chat esté apagado.

@@ -1,40 +1,27 @@
-# BSC · Conversaciones y ventas
+# Chat BSC · WordPress y WooCommerce
 
-**Comenzar por el [plan de ejecución](plan/README.md)**. Incluye el [roadmap por hitos](plan/ROADMAP.md), el [panel de administración](plan/PANEL.md), [168 fichas por dependencia](plan/INDICE.md), [instrucciones para agentes](plan/AGENTES.md), [criterios de calidad](plan/CALIDAD.md) y [contrato visual](plan/INTERFAZ.md). El plan consolida las decisiones posteriores a los primeros bocetos.
+**[Retomar con Claude Code](CLAUDE.md)** · [Plan de ejecución](plan/README.md) · [Índice de fichas](plan/INDICE.md) · [Recorrido sin conexión](plan/simulador.html)
 
-**Propuesta de diseño y arquitectura · Diciembre de 2026.** Diez vistas de ejemplo. Sin conexión con cuentas reales, pagos o mensajes externos. Los nombres, perfiles, tiempos, precios y pedidos son ilustrativos. Las miniaturas y retratos de muestra proceden de las imágenes comerciales disponibles localmente. No representan conversaciones de clientes.
+La meta es una bandeja para Web, WhatsApp e Instagram que permita atender, vender, transferir a una persona y acompañar un pedido. El servicio debe mantener la tienda disponible ante una caída del proveedor. Hoy hay interfaz integrada y componentes locales. Quedan pendientes conexiones, reconciliación de estados y pruebas de operación. La instalación aún no está lista para activar canales reales.
 
-## Recorrido
+![BSC dentro de WordPress con el menú de las ocho secciones](diseno/wp-admin/menu.png)
 
-1. Una persona pregunta por dos productos en WhatsApp. El subtotal excede su presupuesto y pide ayuda. La conversación sube a **Por revisar**.
-2. La asesora toma el chat. El editor se activa y el bot queda en pausa. Se puede modificar el carrito antes de preparar un enlace.
-3. Otro caso ilustra una compra por Instagram. Wompi confirmó el pago y la clienta pide cambiar la dirección. El equipo debe revisar el despacho.
+## Qué leer según la tarea
 
-![Bandeja de WhatsApp](diseno/01-escritorio.png)
-
-![Lista, conversación y carrito en móvil](diseno/movil.png)
-
-| Vista | PNG |
+| Si necesitas… | Abre |
 |---|---|
-| Escritorio · 1536 × 960 | [En espera](diseno/01-escritorio.png) · [Atención humana](diseno/02-escritorio-atencion.png) · [Instagram y pedido](diseno/09-escritorio-instagram.png) |
-| Administración · 1536 × 960 | [Configuración y simulador](diseno/03-escritorio-asistente.png) · [Seguimiento](diseno/10-escritorio-seguimiento.png) |
-| Tableta · 1024 × 890 | [Lista y detalle](diseno/08-tableta.png) |
-| Móvil · 412 × 915 a doble resolución | [Bandeja](diseno/04-movil-bandeja.png) · [Traspaso](diseno/05-movil-chat.png) · [Respuesta](diseno/06-movil-respuesta.png) · [Carrito](diseno/07-movil-carrito.png) |
+| Saber qué funciona y qué falta | [Auditoría resuelta por tema y criterios de entrega](plan/ENTREGA.md) · [Resultados por rol](plan/PRUEBAS-ADVERSARIALES.md) |
+| Mantener el diseño | [Galería](DESIGN.md) · [Interacción](plan/INTERFAZ.md) · [Pantallas](plan/PANEL.md) · [React en WordPress](plan/APP.md) |
+| Ver la demo | [Cómo probar sin afectar la tienda](PROBAR-LOCAL.md) · [Especificación del selector de datos](plan/SIMULACION.md) |
+| Integrar o recuperar mensajes | [WhatsApp, Instagram, Web y consola interna](plan/CANALES.md) |
+| Ajustar IA, adjuntos y límites | [Asistente y seguridad](plan/ASISTENTE.md) · [Guía comercial](VENTAS.md) |
+| Entender el alcance completo | [Plan de producto](plan/ROADMAP-PRODUCCION.md) · [Escenarios de automatización](AUTOMATIZACIONES.md) · [Métricas propuestas](ANALITICA.md) |
+| Asignar o revisar un cambio | [Agentes](plan/AGENTES.md) · [Calidad](plan/CALIDAD.md) · [Evidencias](evidencia/README.md) |
 
-## Documentación
+## Fuentes técnicas
 
-- [Analítica de chats, comentarios, ventas y anuncios](ANALITICA.md) con métricas, atribución, controles de privacidad y una simulación PHP en el ZIP de analítica. [Seis tablas complementarias propuestas](analitica.sql).
-- [Cómo vende BSC por WhatsApp e Instagram](VENTAS.md) con primeros mensajes, objeciones, cierres y el ejemplo de dos tamaños para dos prioridades distintas.
-- [Talleres, posventa y fidelización](AUTOMATIZACIONES.md) con prioridades del piloto, flujos de atención y reglas para coordinar el chat con los correos de BSC.
-- [Explorador de siete casos](capas.html) y [vista previa](capas.png) para seguir el recorrido de cada mensaje.
-- [Domain y Application](CAPAS.md) con reglas, casos de uso y ejemplo PHP de toma de conversación.
-- [DeepSeek y plantillas Markdown](DEEPSEEK.md) describe el paquete PHP de referencia incluido en el ZIP de arquitectura revisado.
-- [Sistema visual y comportamiento](DESIGN.md) con criterios para adaptar la vista al espacio disponible.
-- [Arquitectura completa](ARQUITECTURA.md) con árbol de archivos, clases, objetos de dominio, estados, hooks, colas, privacidad, pruebas y orden de entrega.
-- [Mapa de endpoints](API.md) y [contrato OpenAPI 3.1](openapi.yaml) para las 39 operaciones propuestas.
-- [Modelo MySQL](esquema.sql) con 13 tablas, claves e índices de referencia para revisión.
-- [Diagrama de flujos en PNG](arquitectura.png).
+- [Módulo del tema](../../plugins/bsc-chat/) · [Composición de servicios](../../plugins/bsc-chat/src/Module.php) · [Interfaz](../../plugins/bsc-chat/app/src/index.jsx) · [Estilos](../../sass/plugins/bsc-chat/assets/css/) · [Pruebas PHP](../../plugins/bsc-chat/tests/).
+- [Mapa HTTP original](API.md), [OpenAPI base](openapi.yaml), [extensiones](extensiones.openapi.yaml), [reportes](reportes.openapi.yaml) y [contratos por área](contratos/). Verificar el registro efectivo de rutas con [CONTR01](plan/tickets/CONTR01.md).
+- [Diagrama](arquitectura.png), [arquitectura inicial](ARQUITECTURA.md), [capas](CAPAS.md), [explorador de casos](capas.html) y [referencia de DeepSeek](DEEPSEEK.md) explican la intención del diseño. [Esquema](esquema.sql) y [analítica SQL](analitica.sql) son propuestas. El instalador debe utilizar las migraciones PHP del módulo.
 
-![Cuatro flujos del sistema](arquitectura.png)
-
-Los enlaces a código de BSC de la arquitectura son relativos al repositorio del tema. El ZIP incluye el diseño y los contratos. No contiene código de producción, credenciales ni bases de datos. Las rutas del chat y el esquema son propuestas y requieren implementación y pruebas.
+Las fechas, versiones y métricas de las [propuestas anteriores](historico/README.md) pertenecen a su corte. La guía de continuidad indica qué prevalece ante una contradicción.

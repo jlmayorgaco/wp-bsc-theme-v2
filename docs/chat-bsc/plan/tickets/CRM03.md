@@ -2,6 +2,14 @@
 
 P3 · Fidelización · ola 8 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CRM03 acredita su alcance original. Para continuar «Regalos, fidelización y recomendaciones compartibles» revisar [CRM05](CRM05.md) (Puntos, regalos, encargos y apartado en tienda). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos peticiones para la última unidad obtienen un apartado. Expirar repone una vez. Mostrar saldo solo a titular.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Generar una selección pública mínima según presupuesto y fecha. Compartir mediante acción del comprador. Etiquetar referidos con origen opaco y beneficios VIP solo si existen reglas aprobadas.

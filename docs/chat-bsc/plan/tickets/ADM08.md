@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 15 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM08 acredita su alcance original. Para continuar «Automatizaciones con interruptor y embudo» revisar [MKT15](MKT15.md) (Calendario, disparadores y secuencias consentidas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Primer envío simulado más respuesta cancela el segundo. Reprogramación mantiene un solo trabajo vigente.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Una tarjeta por automatización: carrito, pago fallido, recompra, no compró, bienvenida, reactivación, puntos por vencer, cumpleaños, reseña, reposición y contraentrega. Cada una con interruptor, espera, mensaje, canal y embudo.

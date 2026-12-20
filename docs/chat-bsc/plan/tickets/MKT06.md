@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 14 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT06 acredita su alcance original. Para continuar «Calendario comercial y campañas de temporada» revisar [MKT15](MKT15.md) (Calendario, disparadores y secuencias consentidas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Primer envío simulado más respuesta cancela el segundo. Reprogramación mantiene un solo trabajo vigente.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Calendario de fechas comerciales de Colombia (Navidad, San Valentín, Día de la Mujer, Día de la Madre, Amor y Amistad, Black Friday) y fechas propias de BSC. Cada fecha prepara un borrador de campaña con anticipación.

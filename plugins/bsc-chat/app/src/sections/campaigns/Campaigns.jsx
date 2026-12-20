@@ -4,6 +4,7 @@
 // cancelarla (el servidor cancela de inmediato los contactos aún abiertos). Una campaña programada no se edita.
 // Todo texto del servidor entra como texto de React. Cada escritura lleva versión y una clave de idempotencia que se repite en
 // el reintento; un 4xx la libera. Un 401 o un 403 retira los datos y lo dice.
+import { Icon } from '../../shell/InboxControls.jsx';
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { Builder } from './Builder.jsx';
 import { Calendar } from './Calendar.jsx';
@@ -193,13 +194,12 @@ function CampaignList({ config, client, focus }) {
       <div className="bsc-aut__heading">
         <Heading>Campañas</Heading>
         <div className="bsc-cmp__actions">
-          <a className="bsc-app__button" href="#/campanas/calendario" data-calendar-link="">Calendario</a>
+          <a className="bsc-app__button" href="#/campanas/calendario" data-calendar-link=""><Icon name="calendar" />Calendario</a>
           <a className="bsc-app__button bsc-app__button--solid" href="#/campanas/nueva" data-new="">Nueva campaña</a>
         </div>
       </div>
-      <p className="bsc-aut__hint">Una campaña programada no se edita. Para detenerla, cancélala: los envíos pendientes se cancelan de inmediato.</p>
       <div className="bsc-aut__filters" data-filters="">
-        <h2>Tus campañas</h2>
+        <p className="bsc-aut__hint">Al programar se bloquea la edición. Puedes cancelar los envíos pendientes.</p>
         <label>Estado
           <select data-state-filter="" aria-label="Estado" value={filter} onChange={(event) => pick(event.target.value)}>
             <option value="">Todos los estados</option>
@@ -231,15 +231,14 @@ function CampaignList({ config, client, focus }) {
                 const known = Object.prototype.hasOwnProperty.call(STATES, item.state);
                 return (
                   <tr key={item.id} data-id={item.id}>
-                    <td data-label="Campaña"><span><strong>{item.name}</strong><small>{segmentText(item.segment)}</small></span></td>
+                    <td data-label="Campaña"><span><button type="button" className="bsc-cmp__name" data-detail="" aria-label={'Ver detalle de ' + item.name} onClick={() => open(item)}>{item.name}</button><small>{segmentText(item.segment)}</small></span></td>
                     <td data-label="Estado"><span className="bsc-aut__state bsc-cmp__state" data-state={item.state}>{known ? STATES[item.state] : 'Desconocido'}</span></td>
                     <td data-label="Canal">{CHANNELS[item.channel] || 'Canal desconocido'}</td>
                     <td data-label="Audiencia">{item.built_at ? people(count(item.audience_size)) : 'Sin armar'}</td>
                     <td data-label="Próxima salida">{UPCOMING.includes(item.state) ? when(item.send_at, 'Sin fecha') : '—'}</td>
                     <td data-label="Acciones">
                       <div className="bsc-cmp__actions">
-                        <a className="bsc-app__button" href={'#/campanas/' + encodeURIComponent(item.id)} data-results="" aria-label={'Resultados de ' + item.name}>Resultados</a>
-                        <button type="button" className="bsc-app__button" data-detail="" aria-label={'Ver detalle de ' + item.name} onClick={() => open(item)}>Detalle</button>
+                        <a className="bsc-app__button" href={'#/campanas/' + encodeURIComponent(item.id)} data-results="" title="Resultados" aria-label={'Resultados de ' + item.name}><Icon name="chart" /></a>
                         {item.state === 'draft' || item.state === 'ready'
                           ? <button type="button" className="bsc-app__button" data-audience="" aria-label={(item.state === 'ready' ? 'Rearmar audiencia de ' : 'Armar audiencia de ') + item.name} disabled={busy} onClick={() => act('audience', item)}>{item.state === 'ready' ? 'Rearmar audiencia' : 'Armar audiencia'}</button>
                           : null}
@@ -247,7 +246,7 @@ function CampaignList({ config, client, focus }) {
                           ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-schedule="" aria-label={'Programar ' + item.name} disabled={busy} onClick={() => setConfirming({ kind: 'schedule', item })}>Programar</button>
                           : null}
                         {CANCELABLE.includes(item.state)
-                          ? <button type="button" className="bsc-app__button" data-cancel="" aria-label={'Cancelar ' + item.name} disabled={busy} onClick={() => setConfirming({ kind: 'cancel', item })}>Cancelar</button>
+                          ? <button type="button" className="bsc-app__button" data-cancel="" title="Cancelar campaña" aria-label={'Cancelar ' + item.name} disabled={busy} onClick={() => setConfirming({ kind: 'cancel', item })}><Icon name="close" /></button>
                           : null}
                       </div>
                     </td>

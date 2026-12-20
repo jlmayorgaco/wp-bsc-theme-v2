@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 15 · revisión especializada · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CON02 acredita su alcance original. Para continuar «Asistente simulado y herramientas conectadas» revisar [VENTA02](VENTA02.md) (Respetar negación, riesgo y temas ajenos). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «No quiero comprar el aceite», «No me envíen el enlace de pago» y «No quiero cambiar mi dirección» dejan bolsa y pedido intactos.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 En modo simulación no hay proveedor de IA: el clasificador de `Module` devuelve null y todo lo que `LocalRules` no resuelve va a una asesora. Para la demostración local y las pruebas de punta a punta:

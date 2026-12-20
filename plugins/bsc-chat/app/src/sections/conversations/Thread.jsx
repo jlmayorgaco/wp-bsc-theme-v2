@@ -3,6 +3,7 @@
 // ofrece «Saltar al último». Pegada al final, la vista sigue el último mensaje.
 import { Fragment, createElement, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Avatar } from './List.jsx';
+import { Icon } from '../../shell/InboxControls.jsx';
 import { DELIVERY, channelName } from './store.js';
 
 const NEAR_END = 32;
@@ -30,7 +31,7 @@ function Message({ message }) {
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
         <span>{message.kind === 'link' ? 'Enlace de compra' : message.body || ''}</span>
       </div>
-      <span className={'bsc-conv__time' + (uncertain ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status}</span>
+      <span className={'bsc-conv__time' + (uncertain ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}</span>
     </div>
   );
 }
@@ -39,13 +40,25 @@ function Message({ message }) {
  * @param {{thread:object, history:object, titleRef:object, canSell:boolean, onBack:Function, onBag:Function,
  *   onOlder:Function, onRetry:Function, onSeen:Function}} props
  */
-export function Thread({ thread, history, titleRef, canSell, onBack, onBag, onOlder, onRetry, onSeen, children }) {
+export function Thread({ thread, history, titleRef, canSell, quantity, owner, onBack, onBag, onOlder, onRetry, onSeen, children }) {
   const scroller = useRef(null);
   const atEnd = useRef(true);
   const last = useRef({ id: '', first: 0, last: 0, height: 0 });
   const seen = useRef({ id: '', sequence: 0 });
   const [unseen, setUnseen] = useState(false);
   const items = history.items;
+
+  // El alto cambia al crecer el borrador o aparecer un aviso de WordPress.
+  // Mantener el último mensaje a la vista solo si ya se estaba leyendo al final.
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    if (!node) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current && node.clientHeight) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [history.status]);
 
   const measure = () => {
     const node = scroller.current;
@@ -111,13 +124,13 @@ export function Thread({ thread, history, titleRef, canSell, onBack, onBag, onOl
   return (
     <section className="bsc-conv__thread" aria-label="Conversación">
       <div className="bsc-conv__thread-head">
-        <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__back" onClick={onBack}>← Volver</button>
+        <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__back" onClick={onBack} aria-label="← Volver"><Icon name="back" /></button>
         <Avatar thread={thread} />
         <div>
           <h2 tabIndex="-1" ref={titleRef}>{thread.display_name}</h2>
-          <span className="bsc-conv__channel">{channelName(thread.channel)}</span>
+          <span className="bsc-conv__channel">{channelName(thread.channel)}{owner ? ' · Contigo' : ''}</span>
         </div>
-        {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag}>Bolsa</button> : null}
+        {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag} aria-label="Bolsa"><Icon name="bag" /><span>Bolsa</span>{quantity > 0 ? <b>{quantity}</b> : null}</button> : null}
       </div>
       <div className="bsc-conv__history-wrap">
         <div className="bsc-conv__history" ref={scroller} onScroll={() => { measure(); if (atEnd.current) { setUnseen(false); markRead(); } }} data-history>

@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 7 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT08 acredita su alcance original. Para continuar «Panel de seguimiento y motivos de bloqueo» revisar [CNX01](CNX01.md) (Resolver hechos reales y programar contactos). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Reprocesar el mismo evento no duplica la tarea. Baja posterior o compra nueva cancela aun con worker en curso.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Implementar referencia 10 con motivo, tipo de comunicación, zona, fecha, estado, destinatario oculto y motivo de bloqueo. Permitir cancelar y editar reglas por capacidad.

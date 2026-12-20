@@ -1,3 +1,5 @@
+@use 'workspace';
+
 // Aplicación de Chat BSC dentro de wp-admin (APP01).
 //
 // Todo está acotado a #bsc-chat-app: no toca el lateral, la barra superior ni nada más de WordPress.
@@ -131,8 +133,10 @@ $focus: var(--bsc-focus, #6b2340);
 			block-size: 44px;
 		}
 
-		.bsc-app__nav {
-			min-block-size: 51px;
+		.bsc-app__ghost--menu {
+			margin-left: auto;
+			inline-size: 88px;
+			block-size: 28px;
 		}
 
 		.bsc-app__boot {
@@ -244,15 +248,6 @@ $focus: var(--bsc-focus, #6b2340);
 		letter-spacing: 3px;
 	}
 
-	.bsc-app__name {
-		font-size: 20px;
-		font-weight: 700;
-	}
-
-	.bsc-app__wp {
-		margin-left: auto;
-	}
-
 	.bsc-app__pill {
 		display: inline-flex;
 		align-items: center;
@@ -277,78 +272,6 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-app__queue {
 		min-inline-size: var(--bsc-queue-w);
 		font-size: 14px;
-	}
-
-	// Navegación de dos niveles.
-	.bsc-app__nav {
-		border-bottom: 1px solid $ink;
-	}
-
-	.bsc-app__sections,
-	.bsc-app__tabs {
-		padding: 0 38px;
-	}
-
-	.bsc-app__links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 28px;
-
-		a {
-			display: inline-flex;
-			align-items: center;
-			min-height: 44px;
-			text-decoration: none;
-			text-transform: uppercase;
-			letter-spacing: 1.3px;
-			font-size: 13px;
-			font-weight: 600;
-
-			&[aria-current="page"] {
-				box-shadow: inset 0 -4px $pink;
-			}
-		}
-
-		&--tabs {
-			gap: 4px 24px;
-
-			a {
-				text-transform: none;
-				letter-spacing: 0.2px;
-				font-size: 14px;
-
-				&[aria-current="page"] {
-					box-shadow: inset 0 -3px $ink;
-				}
-			}
-		}
-	}
-
-	.bsc-app__tabs {
-		border-top: 1px solid $line;
-		background: var(--bsc-panel, #faf9f9);
-	}
-
-	.bsc-app__select {
-		display: none;
-		padding: 8px 0;
-		font-weight: 600;
-
-		span {
-			display: block;
-		}
-
-		select {
-			display: block;
-			width: 100%;
-			min-height: 44px;
-			margin-top: 4px;
-			padding: 0 32px 0 10px;
-			border: 1px solid $ink;
-			border-radius: 4px;
-			background-color: #fff;
-			cursor: pointer;
-		}
 	}
 
 	// Avisos de la cabecera: sin red y resultado de la pausa.
@@ -627,7 +550,7 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
-	// En móvil: cabecera de 57 px, cada nivel de navegación es un selector y las tarjetas van en una columna.
+	// En móvil las tarjetas pasan a una columna.
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-app__bar {
 			min-height: 57px;
@@ -637,28 +560,6 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-app__brand {
 			font-size: 24px;
-		}
-
-		.bsc-app__name {
-			font-size: 17px;
-		}
-
-		.bsc-app__sections,
-		.bsc-app__tabs {
-			padding: 0 16px;
-		}
-
-		.bsc-app__links {
-			display: none;
-		}
-
-		// La carcasa de carga reserva los dos selectores de navegación.
-		.bsc-app__shell .bsc-app__nav {
-			min-block-size: 87px;
-		}
-
-		.bsc-app__select {
-			display: block;
 		}
 
 		.bsc-app__banner {
@@ -675,17 +576,150 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
-	// Conversaciones (APP02). Mismo diseño que la bandeja PHP (inbox.scss), con la distribución según el ancho del
-	// contenedor: tres paneles desde 1120 px útiles, dos hasta 760 px y uno por debajo.
-	.bsc-app__main:has(.bsc-conv) {
-		min-height: 0;
-		padding: 0;
+	// Bandeja dentro de wp-admin. El ancho útil excluye la barra lateral de WordPress.
+	.bsc-app__frame {
+		--bsc-divider: #e9e5e7;
+		--bsc-accent: #943050;
+
+		display: flex;
+		flex-direction: column;
+
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		color: #29262a;
+
+		.bsc-app__bar {
+			flex: none;
+			gap: 14px;
+			padding: 6px 20px;
+			min-height: 58px;
+		}
+
+		.bsc-app__brand {
+			gap: 9px;
+			font-size: 23px;
+			letter-spacing: 2px;
+		}
+
+		.bsc-app__pill {
+			font-weight: 500;
+			border: 0;
+			background: rgb(255 255 255 / 55%);
+			padding: 0 10px;
+		}
+
+		.bsc-app__queue {
+			min-inline-size: 0;
+		}
+
+		.bsc-app__button--pause {
+			min-inline-size: 0;
+			padding-inline: 12px;
+			font-size: 13px;
+		}
+
+		&[data-inbox] {
+			height: max(340px, var(--bsc-inbox-height, calc(100dvh - 80px)));
+		}
+
+		&[data-inbox] .bsc-app__main {
+			display: flex;
+			flex-direction: column;
+			flex: 1;
+			min-height: 0;
+			padding: 0;
+		}
+	}
+
+	.bsc-conv__nav {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-left: auto;
+		font-size: 14px;
+	}
+
+	.bsc-conv__icon {
+		display: inline-block;
+		flex: none;
+		width: 19px;
+		height: 19px;
+	}
+
+	.bsc-conv__disclosure {
+		position: relative;
+	}
+
+	.bsc-conv__trigger {
+		display: inline-flex;
+		justify-content: center;
+		align-items: center;
+		gap: 6px;
+		background: transparent;
+		border: 0;
+		border-radius: 10px;
+		min-width: 44px;
+		min-height: 44px;
+		font-size: 14px;
+		font-weight: 600;
+		cursor: pointer;
+
+		&:hover,
+		&[aria-expanded="true"] {
+			background: rgb(70 26 49 / 7%);
+		}
+	}
+
+	.bsc-conv__options {
+		position: absolute;
+		z-index: 5;
+		top: 100%;
+		right: 0;
+		display: grid;
+		min-width: 190px;
+		max-height: 60dvh;
+		padding: 6px;
+		overflow-y: auto;
+		background: white;
+		border: 1px solid var(--bsc-divider);
+		border-radius: 12px;
+		box-shadow: 0 5px 20px rgb(49 20 30 / 14%);
+
+		a,
+		button {
+			display: flex;
+			align-items: center;
+			padding: 0 14px;
+			min-height: 44px;
+			border-radius: 6px;
+			border: 0;
+			font: inherit;
+			background: transparent;
+			cursor: pointer;
+
+			&:hover,
+			&:focus-visible {
+				background: var(--bsc-selected);
+			}
+		}
 	}
 
 	.bsc-conv {
-		--bsc-conv-h: clamp(520px, calc(100dvh - 260px), 960px);
-
 		position: relative;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	.bsc-conv__demo {
+		.bsc-conv__button {
+			padding: 0 12px;
+			font-size: 13px;
+			background: transparent;
+			color: $ink;
+			border: 0;
+			text-decoration: underline;
+		}
 	}
 
 	.bsc-conv__demo,
@@ -713,11 +747,25 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__workspace {
+		--bsc-list-width: clamp(306px, 26%, 380px);
+
 		display: grid;
-		grid-template-columns: clamp(321px, 25%, 425px) minmax(0, 1fr) clamp(319px, 24%, 420px);
-		height: var(--bsc-conv-h);
+		grid-template-columns: var(--bsc-list-width) minmax(0, 1fr) clamp(302px, 26%, 402px);
+		flex: 1;
 		min-height: 0;
-		border-top: 1px solid $line;
+		border-top: 1px solid var(--bsc-divider);
+
+		&[data-bag-hidden] {
+			grid-template-columns: var(--bsc-list-width) minmax(0, 1fr);
+
+			.bsc-conv__detail {
+				display: none;
+			}
+
+			.bsc-conv__bag {
+				display: inline-flex;
+			}
+		}
 	}
 
 	.bsc-conv__list,
@@ -731,12 +779,32 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__thread {
 		display: flex;
 		flex-direction: column;
-		border-right: 1px solid $line;
 	}
 
-	.bsc-conv__list,
-	.bsc-conv__detail {
-		background: var(--bsc-panel, #faf9f9);
+	.bsc-conv__list {
+		border-right: 1px solid var(--bsc-divider);
+	}
+
+	.bsc-conv__welcome {
+		align-items: center;
+		justify-content: center;
+		gap: 16px;
+		text-align: center;
+		padding: 24px;
+		background: #fdfbfc;
+
+		h2 {
+			font-size: 20px;
+			letter-spacing: -0.4px;
+		}
+
+		p {
+			color: $muted;
+		}
+	}
+
+	.bsc-conv__pause-icon {
+		display: none;
 	}
 
 	.bsc-conv__rows,
@@ -744,6 +812,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__detail {
 		overflow: auto;
 		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: #d9d2d6 transparent;
 	}
 
 	.bsc-conv__rows {
@@ -752,18 +822,18 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__list-head {
-		padding: 24px 26px 8px;
+		padding: 12px 17px 8px;
 	}
 
 	.bsc-conv__filters {
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr auto;
 		align-items: center;
-		margin-top: 16px;
-		border-bottom: 1px solid $muted;
+		row-gap: 10px;
 
-		label:first-child {
-			flex: 1;
-			min-width: 0;
+		.bsc-app__title {
+			font-size: 17px;
+			letter-spacing: -0.4px;
 		}
 
 		input,
@@ -771,9 +841,9 @@ $focus: var(--bsc-focus, #6b2340);
 			width: 100%;
 			min-height: 44px;
 			margin: 0;
-			padding: 4px 6px;
+			padding: 0;
 			border: 0;
-			border-radius: 0;
+			border-radius: 8px;
 			background: transparent;
 			box-shadow: none;
 			font-size: 14px;
@@ -781,16 +851,29 @@ $focus: var(--bsc-focus, #6b2340);
 
 		select {
 			width: auto;
-			max-width: none;
-			border-left: 1px solid $line;
+			font-size: 13px;
+			color: $muted;
+		}
+
+		input {
+			flex: 1;
+			min-width: 0;
 		}
 	}
 
+	.bsc-conv__search-field {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 0 12px;
+		background: #f6f4f5;
+		border-radius: 10px;
+		color: $muted;
+	}
+
 	.bsc-conv__group-title {
-		padding: 16px 0 8px;
-		font-size: 12px;
-		letter-spacing: 1.5px;
-		text-transform: uppercase;
+		padding: 4px 0 0;
 	}
 
 	.bsc-conv__group-toggle {
@@ -798,21 +881,30 @@ $focus: var(--bsc-focus, #6b2340);
 		align-items: center;
 		gap: 8px;
 		width: 100%;
-		min-height: 36px;
-		padding: 0 26px;
+		min-height: 44px;
+		padding: 0 18px;
 		border: 0;
 		background: transparent;
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 1.5px;
+		color: $muted;
+		font-size: 13px;
+		font-weight: 600;
 		text-align: left;
-		text-transform: uppercase;
 		cursor: pointer;
+
+		&[data-group="waiting"] {
+			color: var(--bsc-accent);
+
+			.bsc-conv__group-count {
+				background: #fbdce5;
+			}
+		}
 	}
 
 	.bsc-conv__group-count {
-		color: $muted;
-		font-weight: 400;
+		padding: 1px 7px;
+		background: #f0edef;
+		border-radius: 12px;
+		font-size: 12px;
 	}
 
 	.bsc-conv__chevron {
@@ -825,9 +917,9 @@ $focus: var(--bsc-focus, #6b2340);
 		gap: 14px;
 		width: 100%;
 		min-height: 76px;
-		padding: 10px 26px;
+		padding: 10px 16px;
 		border: 0;
-		border-left: 4px solid transparent;
+		border-left: 3px solid transparent;
 		border-radius: 0;
 		background: transparent;
 		text-align: left;
@@ -835,7 +927,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 		&[aria-current] {
 			background: var(--bsc-selected, #fdf1f5);
-			border-left-color: $pink;
+			border-left-color: #d0527e;
 		}
 
 		&:hover {
@@ -846,14 +938,26 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__avatar {
 		position: relative;
 		display: grid;
-		flex: 0 0 46px;
+		flex: 0 0 42px;
 		place-items: center;
-		width: 46px;
-		height: 46px;
+		width: 42px;
+		height: 42px;
 		border-radius: 50%;
 		background: #eae5e2;
-		font-size: 16px;
-		font-weight: 700;
+		font-size: 14px;
+		font-weight: 600;
+
+		&[data-channel="whatsapp"] {
+			background: #f8e2db;
+		}
+
+		&[data-channel="instagram"] {
+			background: #f2dfeb;
+		}
+
+		&[data-channel="web"] {
+			background: #deebf5;
+		}
 	}
 
 	.bsc-conv__badge {
@@ -871,6 +975,10 @@ $focus: var(--bsc-focus, #6b2340);
 
 		&--instagram {
 			background: linear-gradient(40deg, #ec8d18, #cc2769 45%, #783ec4);
+		}
+
+		&--web {
+			background: #336193;
 		}
 
 		svg {
@@ -925,8 +1033,8 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__time--uncertain {
-		color: $ink;
-		font-weight: 700;
+		color: #83510b;
+		font-weight: 600;
 	}
 
 	.bsc-conv__empty {
@@ -978,9 +1086,9 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		min-height: 86px;
-		padding: 14px 28px;
-		border-bottom: 1px solid $line;
+		min-height: 72px;
+		padding: 10px 20px;
+		border-bottom: 1px solid var(--bsc-divider);
 
 		> div {
 			min-width: 0;
@@ -988,7 +1096,7 @@ $focus: var(--bsc-focus, #6b2340);
 
 		h2 {
 			overflow: hidden;
-			font-size: 20px;
+			font-size: 17px;
 			text-overflow: ellipsis;
 			white-space: nowrap;
 
@@ -1004,12 +1112,27 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-conv__bag {
 			margin-left: auto;
+			padding-inline: 14px;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			min-width: 44px;
+			font-size: 14px;
+			border-color: $line;
 		}
 	}
 
 	.bsc-conv__back,
 	.bsc-conv__bag {
 		display: none;
+	}
+
+	.bsc-conv__back {
+		min-width: 44px;
+		padding: 0;
+		justify-content: center;
+		align-items: center;
+		border: 0;
 	}
 
 	.bsc-conv__history-wrap {
@@ -1023,7 +1146,8 @@ $focus: var(--bsc-focus, #6b2340);
 	.bsc-conv__history {
 		flex: 1 1 auto;
 		min-height: 0;
-		padding: 28px 38px;
+		padding: 18px clamp(18px, 3cqi, 52px);
+		background: #fdfbfc;
 	}
 
 	.bsc-conv__older {
@@ -1043,7 +1167,7 @@ $focus: var(--bsc-focus, #6b2340);
 		display: flex;
 		align-items: center;
 		gap: 16px;
-		margin: 12px 0 20px;
+		margin: 0 0 20px;
 		color: $muted;
 		font-size: 13px;
 
@@ -1069,8 +1193,9 @@ $focus: var(--bsc-focus, #6b2340);
 			}
 
 			.bsc-conv__bubble {
-				border-radius: 18px 3px 18px 18px;
-				background: var(--bsc-outgoing, #fce6ec);
+				border-radius: 17px 17px 4px 17px;
+				border-color: transparent;
+				background: #fbe1e9;
 			}
 		}
 
@@ -1083,83 +1208,94 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-conv__bubble {
 		padding: 12px 16px;
-		border-radius: 3px 18px 18px 18px;
-		background: var(--bsc-incoming, #f4f4f3);
+		border-radius: 17px 17px 17px 4px;
+		border: 1px solid var(--bsc-divider);
+		background: white;
+		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 
 	.bsc-conv__composer {
 		display: flex;
-		flex: 0 0 auto;
+		flex: none;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		max-height: 55dvh;
-		padding: 18px 28px;
-		overflow-y: auto;
-		border-top: 1px solid $line;
+		gap: 6px;
+		padding: 6px 18px 16px;
+		border-top: 1px solid var(--bsc-divider);
 
-		textarea {
-			width: 100%;
-			min-height: 76px;
-			padding: 10px;
-			border: 1px solid $line;
-			border-radius: var(--bsc-radius);
+		&:has(.bsc-conv__panel, .bsc-conv__window, .bsc-conv__error, .bsc-conv__note-warn, .bsc-conv__reason):not(:has(.bsc-conv__options)) {
+			max-height: 66%;
+			overflow-y: auto;
+		}
+
+		.bsc-conv__form textarea {
+			flex: 1;
+			min-width: 0;
+			min-block-size: 24px;
+			padding: 0;
+			margin: 0;
+			border: 0;
+			outline: 0;
 			box-shadow: none;
+			background: transparent;
 			font-size: 16px;
-			line-height: 1.4;
-			resize: vertical;
+			line-height: 24px;
+			resize: none;
 		}
 
 		select,
 		input[type="number"] {
 			min-height: 44px;
-			padding: 6px 10px;
-			border: 1px solid $line;
-			border-radius: var(--bsc-radius);
-			background: #fff;
 			font-size: 16px;
-		}
-
-		textarea:focus-visible,
-		select:focus-visible,
-		input:focus-visible {
-			outline: 2px solid $focus;
-			outline-offset: 2px;
 		}
 	}
 
 	.bsc-conv__reason {
 		flex: 1;
-		padding-left: 12px;
-		border-left: 8px solid var(--bsc-wait, #fdf4c6);
-	}
-
-	// Tipo de mensaje y acciones comparten fila; el resto va debajo y en este orden.
-	.bsc-conv__modes,
-	.bsc-conv__actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-
-		[aria-pressed="true"] {
-			background: var(--bsc-outgoing, #fce6ec);
-		}
+		padding: 7px 0;
 	}
 
 	.bsc-conv__modes {
+		display: flex;
+		align-items: center;
+		gap: 15px;
 		order: 1;
+
+		.bsc-conv__button {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			padding: 0 1px;
+			border: 0;
+			border-radius: 0;
+			font-size: 14px;
+			font-weight: 500;
+			color: $muted;
+			border-bottom: 2px solid transparent;
+
+			&[aria-pressed="true"] {
+				color: $ink;
+				border-bottom-color: #d0527e;
+				font-weight: 600;
+			}
+		}
+
+		.bsc-conv__icon {
+			width: 16px;
+			height: 16px;
+		}
 	}
 
 	.bsc-conv__actions {
 		order: 2;
 		margin-left: auto;
-	}
 
-	.bsc-conv__reason,
-	.bsc-conv__readonly {
-		order: 0;
+		.bsc-conv__options {
+			top: auto;
+			bottom: 100%;
+		}
 	}
 
 	.bsc-conv__note-warn,
@@ -1169,15 +1305,28 @@ $focus: var(--bsc-focus, #6b2340);
 
 	.bsc-conv__form {
 		order: 4;
-		display: grid;
 		flex-basis: 100%;
-		gap: 8px;
-		justify-items: end;
-		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 7px 6px 14px;
+		border: 1px solid #d7cfd3;
+		border-radius: 16px;
+
+		&:focus-within {
+			border-color: var(--bsc-accent);
+			box-shadow: 0 0 0 2px #ffe5ed;
+		}
 
 		&--note {
-			padding: 12px;
 			background: var(--bsc-wait, #fdf4c6);
+		}
+
+		.bsc-conv__button {
+			display: grid;
+			place-items: center;
+			width: 44px;
+			padding: 0;
 		}
 	}
 
@@ -1230,12 +1379,23 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__detail {
-		padding: 26px;
+		padding: 0 18px 18px;
+		border-left: 1px solid var(--bsc-divider);
+
+		.bsc-conv__back {
+			display: inline-flex;
+		}
+	}
+
+	.bsc-conv__detail-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		min-height: 72px;
+		border-bottom: 1px solid var(--bsc-divider);
 
 		h2 {
-			padding-bottom: 20px;
-			border-bottom: 1px solid $line;
-			font-size: 20px;
+			font-size: 17px;
 
 			&:focus {
 				outline: none;
@@ -1246,27 +1406,23 @@ $focus: var(--bsc-focus, #6b2340);
 				outline-offset: 3px;
 			}
 		}
-
-		.bsc-conv__back {
-			margin-bottom: 12px;
-		}
 	}
 
 	.bsc-conv__detail-heading {
-		margin-top: 20px;
-		font-size: 20px;
+		margin-top: 16px;
+		font-size: 16px;
 	}
 
 	.bsc-conv__product,
 	.bsc-conv__detail-line {
-		padding: 20px 0;
+		padding: 13px 0;
 		border-bottom: 1px solid $line;
 	}
 
 	.bsc-conv__product {
 		display: flex;
 		align-items: center;
-		gap: 18px;
+		gap: 12px;
 
 		&--changed {
 			margin: 0 -10px;
@@ -1289,12 +1445,13 @@ $focus: var(--bsc-focus, #6b2340);
 	}
 
 	.bsc-conv__product-art {
-		flex: 0 0 48px;
-		width: 48px;
-		height: 72px;
-		border: 1px solid #b58a42;
-		border-radius: 4px 4px 6px 6px;
-		background: linear-gradient(90deg, #bb8c3b, #f4d99a 24%, #fff3ce 55%, #caa04d);
+		display: grid;
+		place-items: center;
+		flex: 0 0 40px;
+		height: 56px;
+		background: #faf6f5;
+		border-radius: 8px;
+		color: $muted;
 	}
 
 	.bsc-conv__detail-line {
@@ -1525,10 +1682,10 @@ $focus: var(--bsc-focus, #6b2340);
 		align-self: flex-start;
 	}
 
-	// Dos paneles: la lista queda fija y la bolsa sustituye al chat.
+	// Dos paneles. La venta sustituye al hilo a petición de la asesora.
 	@container bscapp (max-width: #{$tablet}) {
 		.bsc-conv__workspace {
-			grid-template-columns: 320px minmax(0, 1fr);
+			grid-template-columns: var(--bsc-list-width) minmax(0, 1fr);
 		}
 
 		.bsc-conv__detail {
@@ -1545,16 +1702,39 @@ $focus: var(--bsc-focus, #6b2340);
 			}
 		}
 
-		.bsc-conv__bag,
-		.bsc-conv__detail .bsc-conv__back {
+		.bsc-conv__bag {
 			display: inline-flex;
 		}
 	}
 
-	// Un panel: lista → chat → carrito, y Atrás sube un nivel.
+	@container bscapp (max-width: 990px) {
+		.bsc-app__frame .bsc-app__queue,
+		.bsc-conv__nav .bsc-conv__home {
+			display: none;
+		}
+	}
+
 	@container bscapp (max-width: #{$phone}) {
-		.bsc-conv {
-			--bsc-conv-h: clamp(480px, calc(100dvh - 220px), 960px);
+		.bsc-app__frame {
+			.bsc-app__bar {
+				gap: 8px;
+				padding: 4px 12px;
+				min-height: 52px;
+			}
+
+			.bsc-app__brand {
+				font-size: 19px;
+				gap: 5px;
+			}
+
+			.bsc-app__brand svg {
+				width: 26px;
+			}
+
+			.bsc-app__pill {
+				padding: 0 7px;
+				font-size: 12px;
+			}
 		}
 
 		.bsc-conv__workspace {
@@ -1583,52 +1763,37 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 
 		.bsc-conv__thread-head {
-			gap: 9px;
-			min-height: 72px;
-			padding: 10px 12px;
+			gap: 8px;
+			min-height: 66px;
+			padding: 6px 10px 6px 0;
 
 			h2 {
-				font-size: 17px;
+				font-size: 16px;
 			}
 
-			.bsc-conv__button {
-				padding: 5px;
-				border: 0;
-				border-radius: 0;
-				font-size: 14px;
-				white-space: nowrap;
+			.bsc-conv__bag {
+				padding: 0 10px;
+
+				span {
+					display: none;
+				}
 			}
+		}
+
+		.bsc-conv__filters input {
+			font-size: 16px;
 		}
 
 		.bsc-conv__history {
-			padding: 12px 16px 0;
-		}
-
-		.bsc-conv__composer,
-		.bsc-conv__detail {
-			padding: 16px;
+			padding: 14px;
 		}
 
 		.bsc-conv__composer {
-			padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-
-			.bsc-conv__actions {
-				flex: 1 1 100%;
-				margin-left: 0;
-
-				.bsc-conv__button {
-					flex: 1 1 auto;
-					padding-inline: 8px;
-					font-size: 14px;
-				}
-			}
+			gap: 4px;
+			padding: 3px 10px max(10px, env(safe-area-inset-bottom, 0px));
 
 			.bsc-conv__panel .bsc-conv__button {
-				flex: 1 1 140px;
-			}
-
-			textarea {
-				min-height: 56px;
+				flex: 1 1 120px;
 			}
 		}
 
@@ -1638,26 +1803,56 @@ $focus: var(--bsc-focus, #6b2340);
 
 		.bsc-conv__message {
 			max-width: 92%;
-			margin-bottom: 10px;
+			margin-bottom: 14px;
 		}
 
-		.bsc-conv__list-head {
-			padding-inline: 16px;
-		}
-
-		.bsc-conv__group-toggle,
-		.bsc-conv__row {
-			padding-inline: 16px;
+		.bsc-conv__demo {
+			gap: 2px;
+			padding: 4px 8px;
+			text-align: center;
+			font-size: 12px;
 		}
 	}
 
-	@container bscapp (max-width: 360px) {
-		.bsc-conv__thread-head .bsc-conv__avatar {
+	@container bscapp (max-width: 500px) {
+		.bsc-app__frame .bsc-app__button--pause {
+			padding: 0;
+			min-width: 44px;
+
+			span {
+				display: none;
+			}
+
+			.bsc-conv__pause-icon {
+				display: block;
+			}
+		}
+	}
+
+	@container bscapp (max-width: 355px) {
+		.bsc-app__frame .bsc-app__bar {
+			padding-inline: 6px;
+			gap: 4px;
+		}
+
+		.bsc-conv__nav .bsc-conv__trigger {
+			font-size: 12px;
+			padding-inline: 2px;
+			gap: 2px;
+		}
+
+		.bsc-conv__thread-head .bsc-conv__avatar,
+		.bsc-app__frame .bsc-app__brand svg,
+		.bsc-conv__modes .bsc-conv__icon {
 			display: none;
 		}
 
-		.bsc-conv__composer .bsc-conv__button {
-			padding-inline: 12px;
+		.bsc-conv__filters .bsc-app__title {
+			font-size: 15px;
+		}
+
+		.bsc-conv__modes {
+			gap: 8px;
 		}
 	}
 
@@ -4237,14 +4432,6 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
-	.bsc-rep__gap {
-		margin: 8px 0;
-		padding: 8px 12px;
-		border-left: 4px dashed $ink;
-		background: var(--bsc-wait, #fdf4c6);
-		font-weight: 600;
-	}
-
 	.bsc-rep__table caption {
 		padding: 8px 0;
 		font-weight: 700;
@@ -4397,6 +4584,8 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
+	@include workspace.layout;
+
 	// ---- Campos (UX02) ----
 	// Una sola regla para todos los campos de la app. El id repetido sube la especificidad por encima de los bloques
 	// de cada sección (que ponían borde 0, alto 40/48 px o su propio radio) y del reset de forms.css de WordPress,
@@ -4405,8 +4594,8 @@ $focus: var(--bsc-focus, #6b2340);
 	&#bsc-chat-app {
 		select:not([multiple], [size], .bsc-conv__filters *),
 		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *),
-		textarea {
-			border: 1px solid $ink;
+		textarea:not(.bsc-conv__form *) {
+			border: 1px solid var(--bsc-field-border, #303030);
 			border-radius: var(--bsc-radius);
 			background-color: #fff;
 			color: $ink;
@@ -4420,7 +4609,7 @@ $focus: var(--bsc-focus, #6b2340);
 			line-height: 1.4;
 		}
 
-		textarea {
+		textarea:not(.bsc-conv__form *) {
 			min-block-size: 76px;
 			padding: 10px;
 		}

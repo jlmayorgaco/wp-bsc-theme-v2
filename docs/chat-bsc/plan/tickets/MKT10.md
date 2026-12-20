@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 14 · revisión especializada · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT10 acredita su alcance original. Para continuar «Convivencia, topes y grupo de control» revisar [MKT14](MKT14.md) (Convivencia entre canales y grupo de control), [LAN06](LAN06.md) (Medir primera campaña con control). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Control configurado al 20 % en fixture conserva integrantes tras reinicio y no recibe contacto ni correo alterno.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Árbitro único antes de cada envío promocional: tope de mensajes por persona, prioridad cuando coinciden campañas, horas de silencio y exclusiones. Grupo de control aleatorio y estable por campaña, y cálculo de resultados.

@@ -8,13 +8,34 @@
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, fatalKind } from '../assistant/common.jsx';
 
-const KINDS = [
-  { id: 'campaigns', label: 'Campañas' },
-  { id: 'hours', label: 'Día y hora' },
-  { id: 'products', label: 'Productos' },
-  { id: 'service', label: 'Atención' },
-  { id: 'comments', label: 'Comentarios' },
-];
+import { Icon } from '../../shell/InboxControls.jsx';
+import { sectionHref } from '../../router.js';
+
+export const KINDS = [
+  ['campaigns', 'Campañas', '/reportes', 'campaigns'],
+  ['hours', 'Día y hora', '/reportes/horas', 'clock'],
+  ['products', 'Productos', '/reportes/productos', 'bag'],
+  ['service', 'Atención', '/reportes/atencion', 'people'],
+  ['comments', 'Comentarios', '/reportes/comentarios', 'messages'],
+  ['demand', 'Demanda perdida', '/reportes/demanda', 'chart'],
+].map(([id, text, path, icon]) => ({ id, text, href: '#' + path, icon, attrs: id === 'demand' ? { 'data-to-demand': '' } : { 'data-kind': id } }));
+
+const dateFormat = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function periodLabel(from, until) {
+  // La API recibe el límite superior exclusivo. En el resumen mostramos el último día incluido.
+  return dateFormat.format(Date.parse(from)) + ' – ' + dateFormat.format(Date.parse(until) - 86400000);
+}
+
+function reportExplanation(gaps) {
+  if (gaps.includes('stale')) return 'Actualización atrasada · Ver detalles';
+  if (gaps.includes('no_facts')) return 'Sin datos registrados · Ver detalles';
+  if (gaps.includes('suppressed')) return 'Algunas cifras están ocultas · Ver detalles';
+  if (gaps.includes('spend_missing')) return 'Falta parte del gasto · Ver detalles';
+  if (gaps.includes('partial_period') || gaps.includes('provisional')) return 'Resultados provisionales · Ver detalles';
+  return 'Cómo se calculan estas cifras';
+}
+
 const CHANNELS = [
   { id: 'total', label: 'Total' },
   { id: 'whatsapp', label: 'WhatsApp' },
@@ -171,6 +192,17 @@ function Table({ caption, head, children, id }) {
   );
 }
 
+function Coverage({ value }) {
+  return (
+    <dl className="bsc-res__metrics" data-coverage="">
+      <div className="bsc-res__metric" data-metric="coverage" data-missing={value === null ? 'true' : 'false'}>
+        <dt>Cobertura de la atribución</dt>
+        <dd><Value text={value === null ? null : value + ' %'} reason="No hay pedidos para medirla." /></dd>
+      </div>
+    </dl>
+  );
+}
+
 function Campaigns({ report }) {
   const data = report.data || {};
   const totals = Array.isArray(data.totals) ? data.totals : [];
@@ -178,12 +210,7 @@ function Campaigns({ report }) {
   const coverage = data.method && Number.isInteger(data.method.coverage_pct) ? data.method.coverage_pct : null;
   return (
     <div data-kind-view="campaigns">
-      <dl className="bsc-res__metrics" data-coverage="">
-        <div className="bsc-res__metric" data-metric="coverage" data-missing={coverage === null ? 'true' : 'false'}>
-          <dt>Cobertura de la atribución</dt>
-          <dd><Value text={coverage === null ? null : coverage + ' %'} reason="No hay pedidos para medirla." /></dd>
-        </div>
-      </dl>
+      <Coverage value={coverage} />
       {totals.length ? totals.map((row) => (
         <section key={row.currency} aria-label={'Totales en ' + row.currency} data-currency={row.currency}>
           <h3>{row.currency}</h3>
@@ -374,12 +401,12 @@ function download(name, csv) {
   window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }
 
-export function Reports({ config, client }) {
-  const [kind, setKind] = useState('campaigns');
+export function Reports({ config, client, index, kind }) {
+  const [range, setRange] = useState(28);
   const [channel, setChannel] = useState('total');
   const [from, setFrom] = useState(() => bogota(-27));
   const [until, setUntil] = useState(() => bogota(1));
-  const [report, setReport] = useState(null);
+  const [result, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [fatal, setFatal] = useState(null);
@@ -393,6 +420,7 @@ export function Reports({ config, client }) {
   const sent = useRef(0);
 
   const invalid = checkPeriod(from, until);
+  const report = result?.kind === kind && !invalid ? result : null;
   const channelOff = kind === 'campaigns';
   const query = { from, until };
   if (!channelOff && channel !== 'total') query.channel = channel;
@@ -467,6 +495,7 @@ export function Reports({ config, client }) {
   }
 
   function preset(days) {
+    setRange(days);
     setFrom(bogota(1 - days));
     setUntil(bogota(1));
   }
@@ -480,41 +509,51 @@ export function Reports({ config, client }) {
   }
 
   const Body = BODIES[kind];
+  const campaignHref = sectionHref(index, 'campanas');
+  const empty = kind === 'campaigns' && report && !report.data.ads?.length && !report.data.totals?.length && !Number.isInteger(report.data.method?.coverage_pct);
   const gaps = report ? gapsOf(report) : [];
   const notes = report && report.panel && Array.isArray(report.panel.notes) ? report.panel.notes : DEFAULT_NOTES[kind];
+  const explanation = reportExplanation(gaps);
   const fresh = report && report.freshness ? report.freshness : null;
   const asOf = fresh && fresh.newest_fact_at ? fresh.newest_fact_at.slice(0, 16) + ' UTC' : null;
 
   return (
     <div className="bsc-app__view bsc-aut bsc-rep" data-view="reports">
-      <div className="bsc-aut__heading">
-        <Heading>Reportes</Heading>
-        <a className="bsc-app__button" href="#/reportes/demanda" data-to-demand="">Demanda perdida y objeciones</a>
-        {config.canConfigure ? <button type="button" className="bsc-app__button" data-export="" disabled={exporting || Boolean(invalid) || !report} aria-disabled={exporting || invalid || !report ? 'true' : undefined} onClick={exportCsv}>Exportar CSV</button> : null}
-      </div>
-
-      <div className="bsc-aut__tabs" role="group" aria-label="Reportes">
-        {KINDS.map((entry) => (
-          <button type="button" key={entry.id} data-kind={entry.id} aria-current={kind === entry.id ? 'true' : undefined} onClick={() => setKind(entry.id)}>{entry.label}</button>
-        ))}
-      </div>
-
+      <header className="bsc-aut__heading">
+        <Heading>{KINDS.find((item) => item.id === kind).text}</Heading>
+        {config.canConfigure ? (
+          <button type="button" className="bsc-app__button" data-export="" disabled={exporting || !report || Boolean(invalid)} onClick={exportCsv}>
+            <Icon name="download" />{exporting ? 'Exportando…' : 'Exportar CSV'}
+          </button>
+        ) : null}
+      </header>
       <form className="bsc-aut__filters bsc-rep__filters" data-filters="" onSubmit={(event) => event.preventDefault()}>
-        <label><span>Desde</span><input type="date" value={from} data-from="" max={until} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label><span>Hasta (sin incluir)</span><input type="date" value={until} data-until="" onChange={(event) => setUntil(event.target.value)} /></label>
         <div className="bsc-rep__presets" role="group" aria-label="Períodos rápidos">
-          {[7, 28, 90].map((days) => <button type="button" key={days} className="bsc-app__button" data-preset={days} onClick={() => preset(days)}>{days} días</button>)}
-        </div>
-        <fieldset className="bsc-rep__channels" disabled={channelOff}>
-          <legend>Canal</legend>
-          {CHANNELS.map((entry) => (
-            <label key={entry.id}><input type="radio" name="channel" value={entry.id} checked={channel === entry.id} onChange={() => setChannel(entry.id)} />{entry.label}</label>
+          {[7, 28, 90].map((days) => (
+            <button type="button" key={days} data-preset={days} aria-pressed={range === days} onClick={() => preset(days)}>{days} días</button>
           ))}
-        </fieldset>
+          <button type="button" aria-pressed={range === null} data-custom="" onClick={() => setRange(null)}>
+            <Icon name="calendar" />Fechas
+          </button>
+        </div>
+        {range === null ? (
+          <div className="bsc-rep__dates">
+            <label>Desde<input type="date" value={from} data-from="" max={until} onChange={(event) => setFrom(event.target.value)} /></label>
+            <label>Hasta (sin incluir)<input type="date" value={until} data-until="" onChange={(event) => setUntil(event.target.value)} /></label>
+          </div>
+        ) : null}
+        {!channelOff ? (
+          <fieldset className="bsc-rep__channels">
+            <legend className="bsc-app__sr">Canal</legend>
+            {CHANNELS.map((entry) => (
+              <label key={entry.id}><input type="radio" name="channel" value={entry.id} checked={channel === entry.id} onChange={() => setChannel(entry.id)} />{entry.label}</label>
+            ))}
+          </fieldset>
+        ) : null}
       </form>
-      {channelOff ? <p className="bsc-aut__hint" data-channel-note="">Campañas se mide por anuncio, con su propio destino: no se filtra por canal.</p> : null}
-      {invalid ? <p className="bsc-aut__error" role="alert" data-period-error="">{invalid}</p> : null}
-
+      {invalid ? <p className="bsc-aut__error" role="alert" data-period-error="">{invalid}</p> : (
+        <p className="bsc-rep__period">{periodLabel(from, until)} · Hora de Bogotá</p>
+      )}
       <p className="bsc-app__status" role="status" aria-live="polite" data-status="">{loading && !invalid ? 'Cargando reporte…' : note}</p>
 
       {error ? (
@@ -526,13 +565,27 @@ export function Reports({ config, client }) {
 
       {report ? (
         <section aria-label="Resultado" data-report={kind} data-view-channel={channelOff ? 'total' : channel}>
-          <p className="bsc-aut__hint" data-fresh="">
-            {'Período ' + report.period.from + ' a ' + report.period.until + ' (hora de Bogotá). '}
-            {asOf ? 'Último hecho asentado: ' + asOf + '.' : 'Sin hechos asentados.'}
-          </p>
-          {gaps.map((code) => (GAPS[code] ? <p key={code} className="bsc-rep__gap" role="note" data-gap={code}>{GAPS[code]}</p> : null))}
-          {notes.map((code) => (NOTES[code] ? <p key={code} className="bsc-aut__hint" data-note={code}>{NOTES[code]}</p> : null))}
-          <Body report={report} />
+          {empty ? (
+            <div className="bsc-rep__empty" data-empty="">
+              <Icon name="chart" />
+              <h2>No hay anuncios con datos en este período</h2>
+              <p>Prueba otras fechas o revisa las campañas que tienes programadas.</p>
+              <div className="bsc-app__actions">
+                {range !== 90 ? <button type="button" className="bsc-app__button" onClick={() => preset(90)}>Ver últimos 90 días</button> : null}
+                {campaignHref ? <a className="bsc-app__button bsc-app__button--solid" href={campaignHref}>Ver campañas</a> : null}
+              </div>
+            </div>
+          ) : <Body report={report} />}
+          <details className="bsc-rep__context" key={kind} data-context="">
+            <summary>{explanation}</summary>
+            {empty ? <Coverage value={null} /> : null}
+            <p data-fresh="">{asOf ? 'Última actualización · ' + asOf : 'Sin hechos asentados.'}</p>
+            {channelOff ? <p data-channel-note="">Cada anuncio tiene su propio destino. El informe de campañas incluye todos los canales.</p> : null}
+            <ul>
+              {gaps.map((code) => GAPS[code] ? <li key={code} data-gap={code}>{GAPS[code]}</li> : null)}
+              {notes.map((code) => NOTES[code] ? <li key={code} data-note={code}>{NOTES[code]}</li> : null)}
+            </ul>
+          </details>
         </section>
       ) : null}
     </div>

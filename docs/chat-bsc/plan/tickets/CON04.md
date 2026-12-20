@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 17 · revisión especializada · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CON04 acredita su alcance original. Para continuar «Pago, guía, entrega y pedido conectados» revisar [VENTA07](VENTA07.md) (Verificar identidad y pedido exacto), [ENV01](ENV01.md) (Preparar despacho y conciliar guía). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Sesión 7 pide 5678. Nunca responder por 1234 aunque sea la última compra de la misma cuenta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar la posventa:

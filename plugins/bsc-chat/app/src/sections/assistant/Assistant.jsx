@@ -13,7 +13,7 @@ import {
 
 const TABS = [
   { id: 'instructions', label: 'Instrucciones' },
-  { id: 'personality', label: 'Personalidad' },
+  { id: 'personality', label: 'Tono y horario' },
   { id: 'sources', label: 'Fuentes' },
   { id: 'handoff', label: 'Atención humana' },
   { id: 'channels', label: 'Canales' },

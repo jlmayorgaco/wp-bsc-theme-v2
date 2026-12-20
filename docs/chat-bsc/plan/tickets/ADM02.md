@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 10 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM02 acredita su alcance original. Para continuar «Autonomía por intención y canal» revisar [IA28](IA28.md) (Ensayar, comparar y publicar con confirmación). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Corpus nulo, fallo de privacidad o revisión obsoleta impiden publicación en PHP y UI. La simulación nunca publica.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Tabla de intenciones por canal con nivel actual, tasa de aceptación, tamaño de muestra y acciones para subir o bajar. Historial de quién cambió cada nivel.

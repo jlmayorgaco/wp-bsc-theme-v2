@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 11 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE05 acredita su alcance original. Para continuar «Confirmación única del pago Wompi» revisar [PAGO01](PAGO01.md) (Conciliar cobros y devoluciones una sola vez). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Aprobado dos veces y pendiente tardío dejan un pedido pagado y una confirmación. La frase «ya pagué» nunca sustituye el evento.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Consumir bsc_wompi_payment_verified. Releer pedido y transacción aprobada, validar pasarela y estado. Una intención por orden verificada. Respetar revisión de stock y notificación de compra existente.

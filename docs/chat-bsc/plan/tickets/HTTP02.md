@@ -2,6 +2,14 @@
 
 P1 · REST · ola 7 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de HTTP02 acredita su alcance original. Para continuar «Controladores REST de la bandeja» revisar [SEC01](SEC01.md) (Autorizar la bolsa en cada lectura y escritura), [CONTR01](CONTR01.md) (Inventariar contratos activos y corregir diferencias). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Solo lectura y un identificador ajeno dan denegación sin líneas, importe ni diferencia de existencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Registrar los 14 métodos Inbox y Notes a partir de los casos de uso de IN02 a IN04. Serializar las proyecciones exactas, nonce y no-store. Mantener separada la ruta de notas.

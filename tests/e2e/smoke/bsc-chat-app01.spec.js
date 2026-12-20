@@ -136,6 +136,7 @@ async function serve(context, state = {}) {
       item.paused = body.paused; item.version++;
       item.state = body.paused ? 'paused' : 'active'; item.outbound = !body.paused;
       state.etag = '"v' + item.version + body.channel + '"';
+      if (state.losePauseResponse) return route.abort('failed');
       return route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000001', state: 'completed' } });
     }
     return send(404, '{}', 'application/json');
@@ -183,7 +184,9 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await expect(page.locator('.bsc-app__facts')).toContainText('12 min');
     await expect(page.locator('.bsc-app__spend')).toContainText('21 %');
     await expect(page.getByRole('list', { name: 'Requiere atención' })).toContainText('cola atrasada en WhatsApp');
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
     await expect(page).toHaveTitle('Centro de control ‹ Chat BSC ‹ Sitio de prueba — WordPress');
     expect(await page.evaluate(() => document.querySelector('#bsc-chat-app').getAttribute('data-config'))).toBeNull();
     // Nada de secretos ni datos de clientas en el DOM.
@@ -205,13 +208,17 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(page).toHaveTitle(/^Conocimiento del asistente ‹ Chat BSC/);
     await expect(announce).toContainText('Conocimiento del asistente, sección Asistente');
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await expect(page.getByRole('link', { name: 'Asistente', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('link', { name: 'Conocimiento', exact: true })).toHaveAttribute('aria-current', 'page');
     expect(await page.evaluate(() => window.__sinRecarga)).toBe(7);
 
     await page.evaluate(() => { location.hash = '#/ajustes/proveedores'; });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/.+/);
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await expect(page.getByRole('link', { name: 'Ajustes', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
 
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Conocimiento del asistente');
@@ -246,12 +253,32 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await expect(tabs.getByRole('link')).toHaveCount(5);
     await expect(tabs.getByRole('link', { name: 'Autonomía' })).toHaveAttribute('href', '#/asistente/autonomia');
     await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toHaveAttribute('href', '#/conversaciones');
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('href', '#/inicio');
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('link', { name: /^Abrir / })).toHaveCount(0);
     await shot(page, info, 'app-1440-asistente');
     await tabs.getByRole('link', { name: 'Autonomía' }).click();
     await expect(page).toHaveURL(/#\/asistente\/autonomia$/);
     await expect(page.locator('#bsc-chat-app')).toHaveCount(1);
+  });
+
+  test('el menú derecho cambia entre las secciones permitidas y conserva wp-admin sin recargar', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, state);
+    await page.evaluate(() => { window.__singleShell = document.querySelector('.bsc-app__bar'); });
+    const menu = page.getByRole('button', { name: 'Más secciones de Chat BSC' });
+    for (const name of ['Campañas', 'Ajustes', 'Equipo', 'Informes', 'Automatizaciones', 'Asistente', 'Conversaciones', 'Inicio']) {
+      await menu.click();
+      const target = page.locator('.bsc-conv__options').getByRole('link', { name, exact: true });
+      const href = await target.getAttribute('href');
+      await target.click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe(href);
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('#adminmenuwrap')).toBeVisible();
+      await expect(page.locator('#wpadminbar')).toBeVisible();
+      expect(await page.evaluate(() => window.__singleShell === document.querySelector('.bsc-app__bar'))).toBe(true);
+    }
   });
 
   test('teclado: orden lógico, foco de 2 px, objetivos de 44 px y diálogo de pausa con retorno de foco', async ({ context, page }) => {
@@ -264,7 +291,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
       await page.keyboard.press('Tab');
       order.push(await page.evaluate(() => (document.activeElement.className || document.activeElement.tagName).toString().split(' ')[0]));
     }
-    expect(order).toEqual(['bsc-app__queue', 'bsc-app__button', 'bsc-app__wp', expect.any(String), expect.any(String)]);
+    expect(order).toEqual(['bsc-app__queue', 'bsc-app__button', 'bsc-conv__home', 'bsc-conv__trigger', expect.any(String)]);
     // Foco visible de 2 px en todo lo que se enfoca con teclado.
     await page.locator('.bsc-app__button--pause').focus();
     await page.keyboard.press('Shift+Tab');
@@ -272,7 +299,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return [s.outlineWidth, s.outlineStyle]; });
     expect(ring).toEqual(['2px', 'solid']);
     // Objetivos de al menos 44 px.
-    for (const selector of ['.bsc-app__links a', '.bsc-app__button--pause', '.bsc-app__wp', '.bsc-app__brand', '.bsc-app__queue']) {
+    for (const selector of ['.bsc-app__links a', '.bsc-app__button--pause', '.bsc-conv__nav button', '.bsc-conv__home', '.bsc-app__brand', '.bsc-app__queue']) {
       for (const box of await page.locator(selector).evaluateAll(els => els.filter(e => e.offsetParent !== null).map(e => e.getBoundingClientRect().height))) {
         expect(box, selector).toBeGreaterThanOrEqual(44);
       }
@@ -314,6 +341,21 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await page.getByRole('button', { name: 'Confirmar reanudación' }).click();
     await expect(page.locator('[data-banner="notice"]')).toContainText('Canal WhatsApp reanudado.');
     expect(state.calls.filter(c => c.endpoint === 'pause').at(-1).body).toEqual({ channel: 'whatsapp', version: 4, paused: false });
+  });
+
+  test('si se pierde el acuse, comprueba el canal reanudado y evita repetir la acción', async ({ context, page }) => {
+    const control = summary();
+    for (const channel of control.channels) Object.assign(channel, { paused: true, state: 'paused', outbound: false });
+    const state = await serve(context, { summary: control, losePauseResponse: true });
+    await open(page, state);
+    await page.getByRole('button', { name: 'Reanudar canal WhatsApp' }).click();
+    const dialog = page.getByRole('dialog');
+    const submit = dialog.getByRole('button', { name: 'Confirmar reanudación' });
+    await submit.click();
+    await expect(dialog).toContainText('WhatsApp ya está activo.');
+    await expect(submit).toBeDisabled();
+    await expect(page.locator('[data-channel-row="whatsapp"]')).toContainText('Activo');
+    expect(state.calls.filter(c => c.endpoint === 'pause').map(c => c.body.channel)).toEqual(['whatsapp']);
   });
 
   test('conflicto y falta de permiso al pausar se explican y no dejan nada a medias', async ({ context, page }) => {
@@ -371,8 +413,10 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
   test('una persona sin permiso no ve la sección y la URL directa muestra el estado de permiso', async ({ context, page }, info) => {
     const state = await serve(context, { caps: ['bsc_chat_read'] });
     await open(page, state);
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
     await expect(page.getByRole('link', { name: 'Asistente', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ajustes', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('link', { name: 'Conversaciones', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pausar bot' })).toHaveCount(0);
     await page.evaluate(() => { location.hash = '#/asistente/conocimiento'; });
@@ -505,13 +549,16 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await expect(other.locator('.bsc-app__frame')).toHaveAttribute('data-live', 'leader');
   });
 
-  test('móvil: cada nivel de navegación es un selector y nada desborda de 390 a 1920 px', async ({ context, page }, info) => {
+  test('móvil: menú de secciones y selector de vista y nada desborda de 390 a 1920 px', async ({ context, page }, info) => {
     const state = await serve(context);
     await open(page, state, { viewport: { width: 390, height: 844 } });
     await expect(page.locator('[data-channel-row="whatsapp"]')).toBeVisible();
     await expect(page.locator('.bsc-app__links').first()).toBeHidden();
-    await expect(page.getByRole('combobox', { name: 'Sección' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Sección' })).toHaveValue('inicio');
+    await expect(page.getByRole('button', { name: 'Más secciones de Chat BSC' })).toBeVisible();
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Más secciones de Chat BSC' })).toBeFocused();
     await page.evaluate(() => { location.hash = '#/asistente/conocimiento'; });
     await expect(page.getByRole('combobox', { name: 'Pestaña' })).toHaveValue('bsc-chat-knowledge');
     expect((await page.getByRole('combobox', { name: 'Pestaña' }).locator('option').allInnerTexts())).toEqual(['Personalidad', 'Conocimiento', 'Guías de venta', 'Autonomía', 'Campo de pruebas']);
@@ -519,7 +566,7 @@ test.describe('aplicación de Chat BSC en wp-admin', () => {
     await page.getByRole('combobox', { name: 'Pestaña' }).selectOption('bsc-chat-autonomy');
     await expect(page).toHaveURL(/#\/asistente\/autonomia$/);
     await page.goBack();
-    await expect(page.getByRole('combobox', { name: 'Sección' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Más secciones de Chat BSC' })).toBeVisible();
     for (const [width, folded] of [[390, false], [768, false], [820, false], [1024, false], [1024, true], [1440, false], [1440, true], [1920, false], [1920, true]]) {
       state.folded = folded;
       await open(page, state, { viewport: { width, height: 900 } });

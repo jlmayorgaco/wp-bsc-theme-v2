@@ -2,6 +2,14 @@
 
 P1 · Bandeja · ola 10 · revisión estándar · trabajo local · hito H1
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM11 acredita su alcance original. Para continuar «Equipo, horarios y asignación» revisar [OPS10](OPS10.md) (Escalar por turno, espera y disponibilidad). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Cierre del viernes y primer turno hábil calculan espera hábil y total. Asignación concurrente conserva un dueño.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Definir quién atiende y cuándo: horario por persona, disponibilidad, asignación automática opcional por turno y carga, y tiempo máximo de espera antes de avisar a supervisión.

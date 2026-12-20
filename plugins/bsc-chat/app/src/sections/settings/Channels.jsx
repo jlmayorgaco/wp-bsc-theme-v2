@@ -93,17 +93,22 @@ function Channel({ item }) {
   return (
     <li className="bsc-set__channel" data-channel={item.channel} data-state={item.state}>
       <section aria-labelledby={titleId}>
-        <h2 id={titleId}>{label}</h2>
-        <p className="bsc-set__state">{CHANNEL_STATE[item.state] || 'Sin comprobar'}</p>
-        {item.next ? <p className="bsc-set__next" data-next=""><strong>Siguiente paso: </strong>{(STEPS[item.next.step] || item.next.step) + '. ' + (ACTIONS[item.next.action] || '')}</p> : null}
+        <div className="bsc-set__summary">
+          <h2 id={titleId}>{label}</h2>
+          <p className="bsc-set__state">{CHANNEL_STATE[item.state] || 'Sin comprobar'}</p>
+        </div>
         <p className="bsc-set__activation" data-activation="">
           {item.can_activate
             ? 'Listo para activar: todos los pasos están cumplidos.'
             : 'No se puede activar: ' + open.length + (open.length === 1 ? ' paso pendiente.' : ' pasos pendientes.')}
         </p>
-        <ol className="bsc-set__steps" aria-label={'Pasos de ' + label}>
-          {item.steps.map((step) => <Step channel={item.channel} step={step} key={step.id} />)}
-        </ol>
+        <details className="bsc-page__details">
+          <summary>{item.next ? 'Revisar pasos pendientes' : 'Ver comprobaciones'}</summary>
+          {item.next ? <p className="bsc-set__next" data-next=""><strong>Siguiente paso: </strong>{(STEPS[item.next.step] || item.next.step) + '. ' + (ACTIONS[item.next.action] || '')}</p> : null}
+          <ol className="bsc-set__steps" aria-label={'Pasos de ' + label}>
+            {item.steps.map((step) => <Step channel={item.channel} step={step} key={step.id} />)}
+          </ol>
+        </details>
       </section>
     </li>
   );
@@ -173,8 +178,11 @@ export function Channels({ config, client }) {
   }
   return (
     <div className="bsc-app__view bsc-set bsc-set--channels" data-view="settings-channels" aria-busy={busy ? 'true' : undefined}>
-      <Heading>Activación de canales</Heading>
-      <p className="bsc-set__hint">Sigue los pasos de cada canal hasta que todos estén cumplidos. La pantalla lee lo que el módulo ya guardó: no envía mensajes ni llama a Meta. Los secretos nunca se muestran: solo se dice si están y si tienen la forma correcta. Que Meta los acepte es una prueba externa que no se hace aquí.</p>
+      <header className="bsc-page__heading">
+        <Heading>Activación de canales</Heading>
+        {data ? <button type="button" className="bsc-app__button" data-refresh disabled={busy} onClick={load}>Actualizar</button> : null}
+      </header>
+      <p className="bsc-set__hint">Revisa qué falta para activar cada canal. Esta consulta usa los registros locales y no envía mensajes ni llama a Meta.</p>
       <p className="bsc-app__status" role="status" aria-live="polite" data-status>{status}</p>
       {notice ? (
         <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => setNotice(false)}>Cerrar aviso</button>}>
@@ -188,9 +196,6 @@ export function Channels({ config, client }) {
         </div>
       ) : (
         <div data-main>
-          <div className="bsc-set__actions">
-            <button type="button" className="bsc-app__button" data-refresh disabled={busy} onClick={load}>Actualizar</button>
-          </div>
           {data.degraded ? <p className="bsc-app__manual bsc-set__degraded" data-degraded>No se pudieron leer todos los registros locales. Los pasos que dependen de ellos aparecen como «Sin comprobar».</p> : null}
           {data.channels.length === 0 ? <p className="bsc-set__empty" data-empty>No hay canales para mostrar.</p> : null}
           <ul className="bsc-set__list" data-channels aria-label="Canales">

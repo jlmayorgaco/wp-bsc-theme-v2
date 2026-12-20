@@ -2,6 +2,14 @@
 
 P1 · Seguimiento · ola 5 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT01 acredita su alcance original. Para continuar «Permisos, retiro y supresión por finalidad» revisar [BAJA01](BAJA01.md) (Dar prioridad al retiro de permiso), [CNX01](CNX01.md) (Resolver hechos reales y programar contactos). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «Porfa no me escriban más», «No me vuelvan a escribir, por favor» y «No me manden más promos» suprimen promoción incluso ya programada.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Registrar persona seudónima, versión, finalidad, canal, texto, fuente, fecha y evidencia cifrada. Consultas restringidas y retirada idempotente. Aplicar baja sin llamar IA aunque el hilo esté en humano.

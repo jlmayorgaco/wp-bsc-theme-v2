@@ -2,6 +2,14 @@
 
 P1 · Venta consultiva · ola 8 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG01 acredita su alcance original. Para continuar «Sustituto para producto agotado» revisar [VENTA03](VENTA03.md) (Cotizar varias líneas, variantes y cantidades). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «Un protector solar suave y dos espumas calmantes» da dos líneas, tres unidades y suma exacta o pide la variante que falta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Cuando un producto está agotado, ofrecer el sustituto definido en su ficha antes del aviso de reposición.

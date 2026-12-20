@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 16 · revisión especializada · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM20 acredita su alcance original. Para continuar «Claves de proveedores desde wp-admin» revisar [UX07](UX07.md) (Mensajes breves con acción siguiente), [SEC02](SEC02.md) (Secretos protegidos y rotación verificable). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Fallo al validar proveedor explica cómo reintentar o pedir acceso. Nunca muestra HTML crudo.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 El equipo de administración asigna las claves de los proveedores (DeepSeek, OpenAI, Anthropic, Gemini, transcripción de voz y Meta) desde wp-admin, en la pantalla Chat BSC → Proveedores. No hace falta editar `wp-config.php`.

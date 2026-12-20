@@ -1,6 +1,6 @@
 # BSC · Qué más puede hacer el bot
 
-Propuesta de producto para unas 30 conversaciones al día. El objetivo del primer piloto es que una clienta pueda resolver una tarea completa desde el chat y que la asesora vea lo que queda pendiente. Los procesos descritos aquí aún no están conectados a los canales.
+Propuesta de producto para unas 30 conversaciones al día. El objetivo del primer piloto es que una clienta pueda resolver una tarea completa desde el chat y que la asesora vea lo que queda pendiente. Verificar cada conexión en el [plan vigente](plan/ENTREGA.md). Los escenarios y frecuencias de este documento son propuestas sujetas a reglas comerciales, consentimiento y [condiciones de canal](plan/CANALES.md).
 
 ## Primera entrega
 

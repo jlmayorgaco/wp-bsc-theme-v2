@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 6 · revisión especializada · trabajo local · hito H2
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de WEB01 acredita su alcance original. Para continuar «Adaptador del canal web y sesión firmada» revisar [CAN04](CAN04.md) (Continuidad Web a WhatsApp con verificación). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** En móvil transferir conserva productos y asunto, sin notas, dirección o token de pago en enlace.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Tercer canal sobre `ChannelAdapter`. Una visitante anónima recibe una sesión firmada, envía mensajes por REST y lee respuestas por consulta incremental. El ingreso usa el mismo registro idempotente que Meta.

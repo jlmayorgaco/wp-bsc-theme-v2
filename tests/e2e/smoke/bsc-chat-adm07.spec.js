@@ -217,7 +217,8 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
     await serve(context);
     await open(page, '#/inicio', undefined, '.bsc-app__view, .bsc-app__state');
     await page.evaluate(() => { window.__marca = 'viva'; });
-    await page.locator('.bsc-app__sections a', { hasText: 'Campañas' }).first().click();
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
+    await page.getByRole('link', { name: 'Campañas', exact: true }).click();
     expect(await hash(page)).toBe('#/campanas');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campañas');
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -231,7 +232,9 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
   test('sin el permiso de seguimiento, la sección no se ofrece y la ruta directa dice que no hay acceso', async ({ context, page }) => {
     const state = await serve(context, { caps: ['bsc_chat_read'] });
     await open(page, '#/inicio', undefined, '.bsc-app__view, .bsc-app__state');
-    await expect(page.locator('.bsc-app__sections a', { hasText: 'Campañas' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
+    await expect(page.getByRole('link', { name: 'Campañas', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { window.location.hash = '#/campanas'; });
     await expect(page.getByText('No tienes permiso para ver esta sección.')).toBeVisible();
     expect(reads(state)).toHaveLength(0);
@@ -256,11 +259,16 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
     await expect(row(page, 4)).toContainText('Terminada');
     await expect(row(page, 5)).toContainText('Cancelada');
     // Un estado cerrado no tiene más acciones que el detalle, y ninguna se ofrece sin que el contrato la exponga.
-    await expect(row(page, 1).locator('button')).toHaveText(['Detalle', 'Armar audiencia', 'Cancelar']);
-    await expect(row(page, 2).locator('button')).toHaveText(['Detalle', 'Rearmar audiencia', 'Programar', 'Cancelar']);
-    await expect(row(page, 3).locator('button')).toHaveText(['Detalle', 'Cancelar']);
-    await expect(row(page, 4).locator('button')).toHaveText(['Detalle']);
-    await expect(row(page, 5).locator('button')).toHaveText(['Detalle']);
+    await expect(row(page, 1).locator('button')).toHaveCount(3);
+    for (const flag of ['data-detail', 'data-audience', 'data-cancel']) await expect(row(page, 1).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
+    await expect(row(page, 2).locator('button')).toHaveCount(4);
+    for (const flag of ['data-detail', 'data-audience', 'data-schedule', 'data-cancel']) await expect(row(page, 2).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
+    await expect(row(page, 3).locator('button')).toHaveCount(2);
+    for (const flag of ['data-detail', 'data-cancel']) await expect(row(page, 3).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
+    await expect(row(page, 4).locator('button')).toHaveCount(1);
+    for (const flag of ['data-detail']) await expect(row(page, 4).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
+    await expect(row(page, 5).locator('button')).toHaveCount(1);
+    for (const flag of ['data-detail']) await expect(row(page, 5).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
     await expect(page.getByRole('button', { name: /Pausar|Reanudar|Duplicar|Archivar|Editar/ })).toHaveCount(0);
     await expect(row(page, 5).locator('td[data-label="Próxima salida"]')).toHaveText('—');
     await shot(page, info, 'adm07-1440-lista');
@@ -312,7 +320,8 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
     await expect(status(page)).toHaveText('Campaña programada: 9 personas. Quedaron fuera: 2 sin autorización vigente, 1 compraron después.');
     expect(writes(state, '/schedule')[0].body).toEqual({ version: 2 });
     await expect(row(page, 2)).toContainText('Programada');
-    await expect(row(page, 2).locator('button')).toHaveText(['Detalle', 'Cancelar']);
+    await expect(row(page, 2).locator('button')).toHaveCount(2);
+    for (const flag of ['data-detail', 'data-cancel']) await expect(row(page, 2).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
     await page.reload();
     await expect(row(page, 2)).toContainText('Programada');
   });
@@ -332,7 +341,8 @@ test.describe('Campañas en la aplicación de Chat BSC', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].body).toEqual({ version: 3 });
     await expect(row(page, 3)).toContainText('Cancelada');
-    await expect(row(page, 3).locator('button')).toHaveText(['Detalle']);
+    await expect(row(page, 3).locator('button')).toHaveCount(1);
+    for (const flag of ['data-detail']) await expect(row(page, 3).locator('[' + flag + ']')).toHaveAccessibleName(/.+/);
     await page.reload();
     await expect(row(page, 3)).toContainText('Cancelada');
   });

@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 14 · revisión especializada · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT09 acredita su alcance original. Para continuar «Redacción asistida y plantillas de Meta» revisar [MKT16](MKT16.md) (Ofertas, contexto de respuesta y plantillas simuladas), [CNX08](CNX08.md) (Conciliar plantillas de Meta en cuenta de ensayo). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Duplicado idéntico concilia. Mismo nombre con contenido distinto exige revisión. Responder referencia la oferta correcta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 El asistente propone el texto de la campaña con variables (nombre, producto comprado, recomendación según perfil). Una persona aprueba. Registro de plantillas con su categoría y estado de aprobación en Meta.

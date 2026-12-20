@@ -198,7 +198,7 @@ test.describe('Demanda perdida y objeciones en la aplicación de Chat BSC', () =
     expect(query.has('channel')).toBe(false);
     await page.locator('[data-back]').click();
     expect(await hash(page)).toBe('#/reportes');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reportes');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campañas');
     await shot(page, info, 'neg09-1440-reportes-enlace');
   });
 

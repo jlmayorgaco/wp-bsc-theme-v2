@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 8 · revisión estándar · trabajo local · hito H2
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de WEB04 acredita su alcance original. Para continuar «Fuera de horario y continuidad a WhatsApp» revisar [CAN04](CAN04.md) (Continuidad Web a WhatsApp con verificación). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** En móvil transferir conserva productos y asunto, sin notas, dirección o token de pago en enlace.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Fuera del horario de atención el widget lo dice, permite dejar el contacto con autorización o seguir por WhatsApp con un enlace que conserva la referencia del hilo.

@@ -46,8 +46,10 @@ export function buildIndex(config, views = {}) {
   return { tabs, sections: config.sections, known: new Set(config.known || []) };
 }
 
-/** Ruta a la que se entra cuando la URL no trae ninguna: la primera pantalla permitida. */
+/** La bandeja es la entrada del equipo que puede leerla. Se respetan enlaces directos y otros roles. */
 export function defaultPath(index) {
+  const inbox = index.tabs.find((tab) => tab.native && tab.route === '/conversaciones');
+  if (inbox) return inbox.route;
   const migrated = index.tabs.find((tab) => tab.native);
   return (migrated || index.tabs[0] || { route: FALLBACK }).route;
 }

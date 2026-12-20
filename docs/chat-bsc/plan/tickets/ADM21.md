@@ -2,6 +2,14 @@
 
 P3 · Interfaz · ola 17 · revisión especializada · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM21 acredita su alcance original. Para continuar «Sección única «Chat BSC» en BSC Admin» revisar [PERF01](PERF01.md) (Comprobar dependencias de WordPress por pantalla), [UX06](UX06.md) (Una entrada en BSC y navegación por tareas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Medir peso y peticiones en frío y caliente, cero scripts de chat en otra pantalla y cero errores de consola.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Hoy cada pantalla del chat se registra como un submenú suelto bajo BSC. Eso deja más de doce entradas mezcladas con Pedidos, Productos, Cupones y demás. El panel sigue [PANEL.md](../PANEL.md) §2: una sola entrada «Chat BSC» bajo BSC y, dentro, una navegación propia.

@@ -1,6 +1,8 @@
 # Arquitectura de BSC Chat
 
-**Propuesta técnica para revisión · 18 de diciembre de 2026.** El entorno objetivo es el tema de BSC con PHP, WordPress, WooCommerce y MySQL. Este diseño conserva el checkout y la conciliación que usa la tienda. Continúa la [planificación inicial](../plan-conversaciones-bsc.md) y sustituye la distribución anterior de la bandeja.
+El árbol objetivo original documenta el diseño de base. Para cambios a partir de la SPA usar [el contrato de wp-admin](plan/APP.md), [el plan de producto](plan/ROADMAP-PRODUCCION.md) y [los puertos de simulación](plan/SIMULACION.md). No restaurar plantillas PHP retiradas. Las conexiones de producción exigen validación independiente.
+
+**Propuesta técnica para revisión · 18 de diciembre de 2026.** El entorno objetivo es el tema de BSC con PHP, WordPress, WooCommerce y MySQL. Este diseño conserva el checkout y la conciliación que usa la tienda. Continúa la [planificación inicial](historico/plan-conversaciones-bsc.md) y sustituye la distribución anterior de la bandeja.
 
 [Índice de pantallas](README.md) · [Domain y Application en detalle](CAPAS.md) · [Contratos y permisos](API.md) · [OpenAPI](openapi.yaml) · [Esquema MySQL](esquema.sql) · [Diseño adaptable](DESIGN.md)
 

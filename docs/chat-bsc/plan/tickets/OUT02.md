@@ -2,6 +2,14 @@
 
 P1 · Seguimiento · ola 6 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT02 acredita su alcance original. Para continuar «Motor de contacto y agenda cancelable» revisar [BAJA01](BAJA01.md) (Dar prioridad al retiro de permiso), [CNX01](CNX01.md) (Resolver hechos reales y programar contactos), [LAN05](LAN05.md) (Activar seguimiento por finalidad y canal). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «Porfa no me escriban más», «No me vuelvan a escribir, por favor» y «No me manden más promos» suprimen promoción incluso ya programada.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Separar servicios y promociones. Verificar justo al enviar finalidad, autorización, baja, horario, exclusiones, límites, compra, stock, atención y plantilla. Límite piloto configurable de una promoción semanal por persona vinculada.

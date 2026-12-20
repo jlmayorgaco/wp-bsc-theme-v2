@@ -2,6 +2,14 @@
 
 P3 · Fidelización · ola 11 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM09 acredita su alcance original. Para continuar «Pestaña de chat en Clientes BSC» revisar [UX13](UX13.md) (Buscar pedidos, productos y clientas con teclado), [CRM04](CRM04.md) (Ficha verificada, preferencias y notas internas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Abrir un pedido verificado y volver al mismo borrador. Esc devuelve foco al disparador.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 En la ficha existente de Clientes BSC, una pestaña con conversaciones, perfil de piel, autorizaciones por finalidad y canal, puntos y próxima recompra estimada.

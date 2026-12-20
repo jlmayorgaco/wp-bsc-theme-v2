@@ -17,7 +17,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BLD01"
+    ]
   },
   {
     "id": "F02",
@@ -38,7 +41,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SIM01"
+    ]
   },
   {
     "id": "F03",
@@ -60,7 +66,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SIM01"
+    ]
   },
   {
     "id": "F07",
@@ -76,7 +85,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "STG01"
+    ]
   },
   {
     "id": "F08",
@@ -93,7 +105,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "UX01"
+    ]
   },
   {
     "id": "DB01",
@@ -114,7 +129,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "DB05"
+    ]
   },
   {
     "id": "F04",
@@ -136,7 +154,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC01"
+    ]
   },
   {
     "id": "F05",
@@ -158,7 +179,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC02"
+    ]
   },
   {
     "id": "F06",
@@ -178,7 +202,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC02"
+    ]
   },
   {
     "id": "CAT01",
@@ -201,7 +228,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA03"
+    ]
   },
   {
     "id": "IA01",
@@ -227,7 +257,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA02"
+    ]
   },
   {
     "id": "IN01",
@@ -250,7 +283,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN03"
+    ]
   },
   {
     "id": "BI01",
@@ -270,7 +306,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "DB02",
@@ -293,7 +332,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "DB05"
+    ]
   },
   {
     "id": "CAT02",
@@ -312,7 +354,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA03"
+    ]
   },
   {
     "id": "IA02",
@@ -332,7 +377,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BAJA01"
+    ]
   },
   {
     "id": "IA03",
@@ -353,7 +401,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "IA26"
+    ]
   },
   {
     "id": "IA06",
@@ -378,7 +429,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA02"
+    ]
   },
   {
     "id": "META02",
@@ -402,7 +456,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SIM01",
+      "CAN01"
+    ]
   },
   {
     "id": "UI01",
@@ -432,7 +490,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "UX01",
+      "UX03"
+    ]
   },
   {
     "id": "TAL01",
@@ -453,7 +515,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CNX03"
+    ]
   },
   {
     "id": "BI02",
@@ -475,7 +540,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "DB05",
+      "DAT01"
+    ]
   },
   {
     "id": "DB03",
@@ -497,7 +566,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "PERF03",
+      "OPS09"
+    ]
   },
   {
     "id": "HTTP01",
@@ -519,7 +592,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC01",
+      "SIM02"
+    ]
   },
   {
     "id": "CAT03",
@@ -544,7 +621,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA03"
+    ]
   },
   {
     "id": "CAT04",
@@ -566,7 +646,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA08"
+    ]
   },
   {
     "id": "DB04",
@@ -592,7 +675,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC04"
+    ]
   },
   {
     "id": "IA04",
@@ -613,7 +699,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "IA26"
+    ]
   },
   {
     "id": "META03",
@@ -638,7 +727,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN01",
+      "LAN04"
+    ]
   },
   {
     "id": "META04",
@@ -659,7 +752,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN02",
+      "LAN07"
+    ]
   },
   {
     "id": "META06",
@@ -679,7 +776,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC03"
+    ]
   },
   {
     "id": "BI06",
@@ -702,7 +802,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BI15"
+    ]
   },
   {
     "id": "CAT05",
@@ -730,7 +833,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA04"
+    ]
   },
   {
     "id": "CAT06",
@@ -754,7 +860,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA04"
+    ]
   },
   {
     "id": "IA05",
@@ -779,7 +888,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "IA26"
+    ]
   },
   {
     "id": "IA07",
@@ -815,7 +927,10 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "IA28"
+    ]
   },
   {
     "id": "IN02",
@@ -844,7 +959,11 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC03",
+      "OPS10"
+    ]
   },
   {
     "id": "IN03",
@@ -875,7 +994,10 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "PERF03"
+    ]
   },
   {
     "id": "META01",
@@ -898,7 +1020,10 @@
     ],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN01"
+    ]
   },
   {
     "id": "OUT01",
@@ -926,7 +1051,11 @@
     ],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BAJA01",
+      "CNX01"
+    ]
   },
   {
     "id": "UI02",
@@ -947,7 +1076,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CNX07"
+    ]
   },
   {
     "id": "SALE01",
@@ -984,7 +1116,11 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC01",
+      "VENTA05"
+    ]
   },
   {
     "id": "BI07",
@@ -1005,7 +1141,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BI15"
+    ]
   },
   {
     "id": "IN04",
@@ -1029,7 +1168,10 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "MSG01"
+    ]
   },
   {
     "id": "META05",
@@ -1060,7 +1202,10 @@
     ],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN01"
+    ]
   },
   {
     "id": "OPS02",
@@ -1086,7 +1231,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "DAT01"
+    ]
   },
   {
     "id": "OUT02",
@@ -1120,7 +1268,12 @@
     ],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BAJA01",
+      "CNX01",
+      "LAN05"
+    ]
   },
   {
     "id": "UI07",
@@ -1149,7 +1302,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "IA28"
+    ]
   },
   {
     "id": "SALE06",
@@ -1176,7 +1332,10 @@
     ],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA07"
+    ]
   },
   {
     "id": "HTTP02",
@@ -1200,7 +1359,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEC01",
+      "CONTR01"
+    ]
   },
   {
     "id": "META07",
@@ -1225,7 +1388,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CAN03"
+    ]
   },
   {
     "id": "CRM01",
@@ -1250,7 +1416,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA08",
+      "CRM04"
+    ]
   },
   {
     "id": "CRM02",
@@ -1272,7 +1442,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "OUT05",
@@ -1297,7 +1470,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SEG02"
+    ]
   },
   {
     "id": "OUT08",
@@ -1325,7 +1501,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CNX01"
+    ]
   },
   {
     "id": "BI03",
@@ -1350,7 +1529,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "IA08",
@@ -1375,7 +1557,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA02"
+    ]
   },
   {
     "id": "OPS01",
@@ -1408,7 +1593,12 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "SUP01",
+      "OPS09",
+      "OPS08"
+    ]
   },
   {
     "id": "UI03",
@@ -1435,7 +1625,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "UX12"
+    ]
   },
   {
     "id": "UI04",
@@ -1459,7 +1652,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "UX10"
+    ]
   },
   {
     "id": "SALE02",
@@ -1494,7 +1690,10 @@
     ],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "VENTA01"
+    ]
   },
   {
     "id": "CRM03",
@@ -1516,7 +1715,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H0"
+    "hito": "H0",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "IA09",
@@ -1536,7 +1738,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "IA28"
+    ]
   },
   {
     "id": "UI05",
@@ -1559,7 +1764,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "MSG01"
+    ]
   },
   {
     "id": "SALE03",
@@ -1582,7 +1790,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "VENTA05"
+    ]
   },
   {
     "id": "UI06",
@@ -1602,7 +1813,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "UX02",
+      "ACC01"
+    ]
   },
   {
     "id": "SALE04",
@@ -1624,28 +1839,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
-  },
-  {
-    "id": "IA10",
-    "title": "Prueba de conectividad real de DeepSeek",
-    "phase": "P5",
-    "group": "Asistente",
-    "wave": 10,
-    "depends": [
-      "IA04",
-      "IA05",
-      "IA09"
-    ],
-    "files": [
-      "plugins/bsc-chat/tests/live/deepseek.php",
-      "plugins/bsc-chat/tests/live/README.md"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H5",
+    "followUp": [
+      "VENTA08"
+    ]
   },
   {
     "id": "OPS03",
@@ -1679,7 +1876,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "PERF04"
+    ]
   },
   {
     "id": "SALE05",
@@ -1702,7 +1902,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "PAGO01"
+    ]
   },
   {
     "id": "SALE07",
@@ -1724,7 +1927,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "BOL01"
+    ]
   },
   {
     "id": "OPS06",
@@ -1750,7 +1956,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CONTR01"
+    ]
   },
   {
     "id": "BI05",
@@ -1773,29 +1982,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
-  },
-  {
-    "id": "IA11",
-    "title": "Corpus de objeciones y evaluación supervisada",
-    "phase": "P5",
-    "group": "Asistente",
-    "wave": 11,
-    "depends": [
-      "IA09",
-      "CAT05",
-      "CAT06",
-      "IA10"
-    ],
-    "files": [
-      "plugins/bsc-chat/tests/live/sales-eval.php",
-      "plugins/bsc-chat/tests/live/sales-eval.md"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H7",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "QA01",
@@ -1814,7 +2004,12 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "UX11",
+      "QA08",
+      "QA10"
+    ]
   },
   {
     "id": "SALE08",
@@ -1837,7 +2032,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "VENTA01"
+    ]
   },
   {
     "id": "OUT03",
@@ -1862,7 +2060,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "MKT14"
+    ]
   },
   {
     "id": "POS01",
@@ -1885,7 +2086,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "ENV01"
+    ]
   },
   {
     "id": "TAL02",
@@ -1913,7 +2117,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX03"
+    ]
   },
   {
     "id": "BI04",
@@ -1935,7 +2142,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "PAGO01",
+      "BI14"
+    ]
   },
   {
     "id": "OUT04",
@@ -1960,7 +2171,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "SEG01"
+    ]
   },
   {
     "id": "OUT06",
@@ -1986,7 +2200,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SEG02"
+    ]
   },
   {
     "id": "OUT07",
@@ -2015,7 +2232,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SEG01"
+    ]
   },
   {
     "id": "POS02",
@@ -2040,7 +2260,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "CNX04"
+    ]
   },
   {
     "id": "POS04",
@@ -2060,7 +2283,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "ENV01"
+    ]
   },
   {
     "id": "TAL03",
@@ -2086,7 +2312,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX03"
+    ]
   },
   {
     "id": "TAL04",
@@ -2109,7 +2338,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "TAL05"
+    ]
   },
   {
     "id": "BI08",
@@ -2131,7 +2363,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "BI09",
@@ -2152,26 +2387,12 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
-  },
-  {
-    "id": "QA02",
-    "title": "Ensayo de Meta con cuentas de prueba",
-    "phase": "P5",
-    "group": "Validación",
-    "wave": 13,
-    "depends": [
-      "QA01"
-    ],
-    "files": [
-      "plugins/bsc-chat/tests/live/meta-checklist.md",
-      "plugins/bsc-chat/tests/live/meta-fixtures.php"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H4"
+    "hito": "H7",
+    "followUp": [
+      "PAGO01",
+      "BI15",
+      "CNX09"
+    ]
   },
   {
     "id": "POS03",
@@ -2197,7 +2418,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX04"
+    ]
   },
   {
     "id": "POS05",
@@ -2218,7 +2442,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "ENV01"
+    ]
   },
   {
     "id": "BI10",
@@ -2241,7 +2468,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "CNX05"
+    ]
   },
   {
     "id": "OPS04",
@@ -2290,7 +2520,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SIM07"
+    ]
   },
   {
     "id": "BI11",
@@ -2326,7 +2559,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "CNX05"
+    ]
   },
   {
     "id": "BI12",
@@ -2349,7 +2585,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "CNX05",
+      "BI16"
+    ]
   },
   {
     "id": "BI13",
@@ -2373,29 +2613,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
-  },
-  {
-    "id": "POS06",
-    "title": "Preparación, despacho y transportadora conectada en pruebas",
-    "phase": "P5",
-    "group": "Posventa",
-    "wave": 15,
-    "depends": [
-      "POS04",
-      "POS05"
-    ],
-    "files": [
-      "plugins/bsc-chat/src/Infrastructure/Store/CarrierAdapter.php",
-      "plugins/bsc-chat/src/Application/AfterSales/RequestDispatch.php",
-      "plugins/bsc-chat/tests/live/carrier.md",
-      "plugins/bsc-chat/tests/live/POS06.php"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H8"
+    "hito": "H7",
+    "followUp": [
+      "CNX05"
+    ]
   },
   {
     "id": "QA03",
@@ -2415,7 +2636,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SIM05",
+      "QA11"
+    ]
   },
   {
     "id": "OPS05",
@@ -2462,7 +2687,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "QA04",
@@ -2486,7 +2714,13 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "PERF02",
+      "REV01",
+      "OPS11",
+      "QA09"
+    ]
   },
   {
     "id": "QA07",
@@ -2506,52 +2740,13 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
-  },
-  {
-    "id": "QA06",
-    "title": "Pagar en Wompi de pruebas y conciliar Meta",
-    "phase": "P5",
-    "group": "Validación",
-    "wave": 17,
-    "depends": [
-      "QA03",
-      "BI09"
-    ],
-    "files": [
-      "plugins/bsc-chat/tests/live/checkout-sandbox.md",
-      "plugins/bsc-chat/tests/live/QA06.php"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H7"
-  },
-  {
-    "id": "QA05",
-    "title": "Auditoría de paquete y publicación gradual",
-    "phase": "P5",
-    "group": "Validación",
-    "wave": 18,
-    "depends": [
-      "QA04",
-      "QA01",
-      "IA11",
-      "QA02",
-      "QA06",
-      "QA07"
-    ],
-    "files": [
-      "tools/audit-bsc-chat-bundle.cjs",
-      "docs/chat-bsc/operacion-piloto.md",
-      "plugins/bsc-chat/tests/live/QA05.php"
-    ],
-    "suite": "live",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "SEC01",
+      "SEC05",
+      "QA11",
+      "REV02"
+    ]
   },
   {
     "id": "F09",
@@ -2576,7 +2771,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "SIM01"
+    ]
   },
   {
     "id": "WEB01",
@@ -2604,7 +2802,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "CAN04"
+    ]
   },
   {
     "id": "WEB02",
@@ -2628,7 +2829,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "VENTA06",
+      "ACC01"
+    ]
   },
   {
     "id": "WEB03",
@@ -2655,7 +2860,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "VENTA06"
+    ]
   },
   {
     "id": "WEB04",
@@ -2679,7 +2887,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "CAN04"
+    ]
   },
   {
     "id": "IA12",
@@ -2702,7 +2913,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA27"
+    ]
   },
   {
     "id": "IA13",
@@ -2732,7 +2946,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA27"
+    ]
   },
   {
     "id": "IA14",
@@ -2763,7 +2980,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA29"
+    ]
   },
   {
     "id": "IA15",
@@ -2790,7 +3010,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA29"
+    ]
   },
   {
     "id": "IA16",
@@ -2813,7 +3036,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "CAN02",
+      "IA31"
+    ]
   },
   {
     "id": "IA17",
@@ -2836,7 +3063,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA30"
+    ]
   },
   {
     "id": "IA18",
@@ -2861,7 +3091,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA30"
+    ]
   },
   {
     "id": "IA19",
@@ -2885,7 +3118,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H4"
+    "hito": "H4",
+    "followUp": [
+      "IA29",
+      "LAN02"
+    ]
   },
   {
     "id": "IA20",
@@ -2912,7 +3149,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA30"
+    ]
   },
   {
     "id": "IA21",
@@ -2935,30 +3175,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H3"
-  },
-  {
-    "id": "IA22",
-    "title": "Reconocer un producto por foto",
-    "phase": "P5",
-    "group": "Asistente",
-    "wave": 11,
-    "depends": [
-      "IA16",
-      "IA10",
-      "CAT02"
-    ],
-    "files": [
-      "plugins/bsc-chat/src/Ports/ImageMatcher.php",
-      "plugins/bsc-chat/src/Application/Assistant/IdentifyProduct.php",
-      "plugins/bsc-chat/src/Infrastructure/AI/VisionMatcher.php",
-      "plugins/bsc-chat/tests/integration/IA22.php"
-    ],
-    "suite": "integration",
-    "operations": [],
-    "external": true,
-    "review": "revisión especializada",
-    "hito": "H8"
+    "hito": "H3",
+    "followUp": [
+      "IA28"
+    ]
   },
   {
     "id": "ADM01",
@@ -2990,7 +3210,12 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "SUP02",
+      "UX06",
+      "UX08"
+    ]
   },
   {
     "id": "ADM02",
@@ -3020,7 +3245,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA28"
+    ]
   },
   {
     "id": "ADM03",
@@ -3045,7 +3273,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "UX09",
+      "IA27"
+    ]
   },
   {
     "id": "ADM04",
@@ -3069,7 +3301,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA27"
+    ]
   },
   {
     "id": "ADM05",
@@ -3094,7 +3329,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "IA27"
+    ]
   },
   {
     "id": "ADM06",
@@ -3123,7 +3361,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "SIM02",
+      "SIM06"
+    ]
   },
   {
     "id": "ADM07",
@@ -3155,7 +3397,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX02"
+    ]
   },
   {
     "id": "ADM08",
@@ -3188,7 +3433,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT15"
+    ]
   },
   {
     "id": "ADM09",
@@ -3211,7 +3459,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "UX13",
+      "CRM04"
+    ]
   },
   {
     "id": "ADM10",
@@ -3233,7 +3485,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "UX13",
+      "CRM04"
+    ]
   },
   {
     "id": "ADM11",
@@ -3266,7 +3522,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "OPS10"
+    ]
   },
   {
     "id": "ADM12",
@@ -3292,7 +3551,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "CNX06",
+      "UX14"
+    ]
   },
   {
     "id": "ADM13",
@@ -3320,7 +3583,12 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "UX09",
+      "SEC05",
+      "DAT01"
+    ]
   },
   {
     "id": "ADM14",
@@ -3349,7 +3617,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H4"
+    "hito": "H4",
+    "followUp": [
+      "SUP01"
+    ]
   },
   {
     "id": "ADM15",
@@ -3380,7 +3651,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT15"
+    ]
   },
   {
     "id": "ADM16",
@@ -3410,7 +3684,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "UX09",
+      "CNX02"
+    ]
   },
   {
     "id": "ADM17",
@@ -3440,7 +3718,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX05"
+    ]
   },
   {
     "id": "CX01",
@@ -3463,7 +3744,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "VENTA06",
+      "CX09"
+    ]
   },
   {
     "id": "CX02",
@@ -3485,7 +3770,11 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "SIM04",
+      "CX09"
+    ]
   },
   {
     "id": "CX03",
@@ -3506,7 +3795,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "CX09"
+    ]
   },
   {
     "id": "CX04",
@@ -3528,7 +3820,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H4"
+    "hito": "H4",
+    "followUp": [
+      "CAN04"
+    ]
   },
   {
     "id": "CX05",
@@ -3552,7 +3847,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "IA29"
+    ]
   },
   {
     "id": "CX06",
@@ -3581,7 +3879,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "UX10"
+    ]
   },
   {
     "id": "CX07",
@@ -3602,7 +3903,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "SEC03"
+    ]
   },
   {
     "id": "CX08",
@@ -3624,7 +3928,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "BI16"
+    ]
   },
   {
     "id": "MKT01",
@@ -3655,7 +3962,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX02"
+    ]
   },
   {
     "id": "MKT02",
@@ -3679,7 +3989,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SEG01"
+    ]
   },
   {
     "id": "MKT03",
@@ -3700,7 +4013,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H4"
+    "hito": "H4",
+    "followUp": [
+      "BI14"
+    ]
   },
   {
     "id": "MKT04",
@@ -3726,7 +4042,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CNX04"
+    ]
   },
   {
     "id": "MKT05",
@@ -3754,7 +4073,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SEG02"
+    ]
   },
   {
     "id": "MKT06",
@@ -3776,7 +4098,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT15"
+    ]
   },
   {
     "id": "MKT07",
@@ -3803,7 +4128,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT15"
+    ]
   },
   {
     "id": "MKT08",
@@ -3823,7 +4151,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT15"
+    ]
   },
   {
     "id": "MKT09",
@@ -3850,7 +4181,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT16",
+      "CNX08"
+    ]
   },
   {
     "id": "MKT10",
@@ -3872,7 +4207,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT14",
+      "LAN06"
+    ]
   },
   {
     "id": "MKT11",
@@ -3893,7 +4232,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT14"
+    ]
   },
   {
     "id": "MKT12",
@@ -3915,7 +4257,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT16"
+    ]
   },
   {
     "id": "MKT13",
@@ -3935,7 +4280,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "MKT16"
+    ]
   },
   {
     "id": "NEG01",
@@ -3957,7 +4305,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "VENTA03"
+    ]
   },
   {
     "id": "NEG02",
@@ -3981,7 +4332,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H3"
+    "hito": "H3",
+    "followUp": [
+      "VENTA04"
+    ]
   },
   {
     "id": "NEG03",
@@ -4014,7 +4368,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "VENTA07"
+    ]
   },
   {
     "id": "NEG04",
@@ -4040,7 +4397,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "VENTA08",
+      "PAGO02"
+    ]
   },
   {
     "id": "NEG05",
@@ -4063,7 +4424,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "NEG06",
@@ -4085,7 +4449,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H5"
+    "hito": "H5",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "NEG07",
@@ -4106,7 +4473,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "NEG08",
@@ -4127,7 +4497,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H6"
+    "hito": "H6",
+    "followUp": [
+      "SEG01"
+    ]
   },
   {
     "id": "NEG09",
@@ -4159,7 +4532,10 @@
     "operations": [],
     "external": false,
     "review": "revisión estándar",
-    "hito": "H7"
+    "hito": "H7",
+    "followUp": [
+      "CNX05"
+    ]
   },
   {
     "id": "NEG10",
@@ -4182,7 +4558,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H8"
+    "hito": "H8",
+    "followUp": [
+      "CRM05"
+    ]
   },
   {
     "id": "OPS07",
@@ -4215,7 +4594,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "SUP02"
+    ]
   },
   {
     "id": "UI08",
@@ -4242,7 +4624,10 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H1"
+    "hito": "H1",
+    "followUp": [
+      "MSG01"
+    ]
   },
   {
     "operations": [],
@@ -4275,26 +4660,9 @@
       "plugins/bsc-chat/src/Infrastructure/Meta/MediaFetcher.php",
       "plugins/bsc-chat/tests/integration/IA23.php",
       "docs/chat-bsc/contratos/IA23.yaml"
-    ]
-  },
-  {
-    "operations": [],
-    "external": true,
-    "id": "IA24",
-    "title": "Prueba real de transcripción de voz",
-    "phase": "P5",
-    "group": "Asistente",
-    "wave": 11,
-    "depends": [
-      "IA23",
-      "IA10"
     ],
-    "suite": "live",
-    "review": "revisión especializada",
-    "hito": "H3",
-    "files": [
-      "plugins/bsc-chat/tests/live/transcribe.php",
-      "plugins/bsc-chat/tests/live/transcribe.md"
+    "followUp": [
+      "IA31"
     ]
   },
   {
@@ -4329,6 +4697,10 @@
       "plugins/bsc-chat/tests/integration/ADM18.php",
       "tests/e2e/smoke/bsc-chat-adm18.spec.js",
       "docs/chat-bsc/contratos/ADM18.yaml"
+    ],
+    "followUp": [
+      "UX09",
+      "IA27"
     ]
   },
   {
@@ -4363,7 +4735,11 @@
     "operations": [],
     "external": false,
     "review": "revisión especializada",
-    "hito": "H2"
+    "hito": "H2",
+    "followUp": [
+      "CAN04",
+      "LAN03"
+    ]
   },
   {
     "operations": [],
@@ -4398,6 +4774,9 @@
       "docs/chat-bsc/openapi.yaml",
       "docs/chat-bsc/ARQUITECTURA.md",
       "plugins/bsc-chat/tests/integration/IA25.php"
+    ],
+    "followUp": [
+      "IA26"
     ]
   },
   {
@@ -4430,6 +4809,9 @@
       "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php",
       "plugins/bsc-chat/tests/integration/OPS03.php",
       "plugins/bsc-chat/tests/integration/ADM19.php"
+    ],
+    "followUp": [
+      "CRM04"
     ]
   },
   {
@@ -4470,6 +4852,10 @@
       "plugins/bsc-chat/tests/integration/ADM20.php",
       "tests/e2e/smoke/bsc-chat-adm20.spec.js",
       "docs/chat-bsc/contratos/ADM20.yaml"
+    ],
+    "followUp": [
+      "UX07",
+      "SEC02"
     ]
   },
   {
@@ -4539,6 +4925,10 @@
       "tests/e2e/smoke/bsc-chat-adm21.spec.js",
       "tests/e2e/smoke/admin-dashboard.spec.js",
       "tests/e2e/smoke/admin-roles.spec.js"
+    ],
+    "followUp": [
+      "PERF01",
+      "UX06"
     ]
   },
   {
@@ -4580,6 +4970,11 @@
       "package.json",
       "plugins/bsc-chat/tests/integration/APP01.php",
       "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ],
+    "followUp": [
+      "UX01",
+      "BLD01",
+      "UX05"
     ]
   },
   {
@@ -4611,6 +5006,12 @@
       "plugins/bsc-chat/assets/css/app.css.map",
       "plugins/bsc-chat/tests/integration/APP02.php",
       "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ],
+    "followUp": [
+      "MSG01",
+      "UX12",
+      "UX01",
+      "LAN01"
     ]
   },
   {
@@ -4647,6 +5048,10 @@
       "plugins/bsc-chat/assets/css/app.css.map",
       "plugins/bsc-chat/tests/integration/APP03.php",
       "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ],
+    "followUp": [
+      "SIM03",
+      "IA28"
     ]
   },
   {
@@ -4680,6 +5085,9 @@
       "plugins/bsc-chat/assets/css/app.css.map",
       "plugins/bsc-chat/tests/integration/APP04.php",
       "tests/e2e/smoke/bsc-chat-app04.spec.js"
+    ],
+    "followUp": [
+      "SUP01"
     ]
   },
   {
@@ -4714,6 +5122,10 @@
       "plugins/bsc-chat/src/Admin/Assets.php",
       "plugins/bsc-chat/tests/integration/APP05.php",
       "tests/e2e/smoke/bsc-chat-app05.spec.js"
+    ],
+    "followUp": [
+      "UX04",
+      "CNX02"
     ]
   },
   {
@@ -4738,6 +5150,9 @@
       "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
       "plugins/bsc-chat/tests/integration/CON01.php",
       "plugins/bsc-chat/tests/integration/OPS03.php"
+    ],
+    "followUp": [
+      "UX07"
     ]
   },
   {
@@ -4763,6 +5178,9 @@
       "plugins/bsc-chat/src/Application/Assistant/ComposeReply.php",
       "plugins/bsc-chat/src/Infrastructure/AI/GroundingGuard.php",
       "plugins/bsc-chat/tests/integration/CON02.php"
+    ],
+    "followUp": [
+      "VENTA02"
     ]
   },
   {
@@ -4796,6 +5214,9 @@
       "tests/order-stock-reuse.php",
       "plugins/bsc-chat/tests/integration/CON03.php",
       "tests/e2e/smoke/bsc-chat-con03.spec.js"
+    ],
+    "followUp": [
+      "VENTA05"
     ]
   },
   {
@@ -4827,6 +5248,10 @@
       "plugins/bsc-chat/assets/css/app.css",
       "plugins/bsc-chat/assets/css/app.css.map",
       "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ],
+    "followUp": [
+      "SEC01",
+      "BOL01"
     ]
   },
   {
@@ -4855,6 +5280,10 @@
       "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php",
       "plugins/bsc-chat/tests/integration/NEG03.php",
       "plugins/bsc-chat/tests/integration/CON04.php"
+    ],
+    "followUp": [
+      "VENTA07",
+      "ENV01"
     ]
   },
   {
@@ -4890,6 +5319,4032 @@
       "tools/bsc-chat-local-demo.php",
       "plugins/bsc-chat/tests/integration/MVP01.php",
       "docs/chat-bsc/PROBAR-LOCAL.md"
+    ],
+    "followUp": [
+      "SIM01",
+      "SIM07",
+      "QA11",
+      "FIN01"
+    ]
+  },
+  {
+    "id": "SEC01",
+    "title": "Autorizar la bolsa en cada lectura y escritura",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 21,
+    "depends": [
+      "HTTP02",
+      "SALE01",
+      "QA07",
+      "APP06"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/QA07.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/src/Http/InboxController.php",
+      "plugins/bsc-chat/tests/integration/SEC01.php",
+      "docs/chat-bsc/evidencia/aceptacion/SEC01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC01.md",
+    "baseline": [
+      "F04",
+      "HTTP01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA07.php",
+      "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ]
+  },
+  {
+    "id": "BOL01",
+    "title": "Aislar la bolsa al cambiar de conversación",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 21,
+    "depends": [
+      "APP06"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "tests/e2e/smoke/bsc-chat-app06.spec.js",
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "plugins/bsc-chat/src/Http/InboxController.php",
+      "docs/chat-bsc/evidencia/aceptacion/BOL01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BOL01.md",
+    "baseline": [
+      "SALE07"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ]
+  },
+  {
+    "id": "VENTA01",
+    "title": "Confirmación inequívoca ligada a una propuesta",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 13,
+    "depends": [
+      "SALE08"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/ConfirmSelection.php",
+      "plugins/bsc-chat/src/Application/Sales/AssistCheckout.php",
+      "plugins/bsc-chat/tests/integration/VENTA01.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA01.md",
+    "baseline": [
+      "SALE02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/SALE08.php"
+    ]
+  },
+  {
+    "id": "BAJA01",
+    "title": "Dar prioridad al retiro de permiso",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 6,
+    "depends": [
+      "OUT01",
+      "IA02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Assistant/AssistantPolicy.php",
+      "plugins/bsc-chat/src/Application/Outreach/WithdrawConsent.php",
+      "plugins/bsc-chat/tests/integration/BAJA01.php",
+      "docs/chat-bsc/evidencia/aceptacion/BAJA01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BAJA01.md",
+    "baseline": [
+      "OUT02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT01.php"
+    ]
+  },
+  {
+    "id": "SUP01",
+    "title": "Reconciliar una pausa de resultado incierto",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 20,
+    "depends": [
+      "OPS01",
+      "APP04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/settings/Channels.jsx",
+      "plugins/bsc-chat/app/src/api.js",
+      "plugins/bsc-chat/src/Application/Operations/PauseChannel.php",
+      "plugins/bsc-chat/tests/integration/SUP01.php",
+      "tests/e2e/smoke/bsc-chat-sup01.spec.js",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "docs/chat-bsc/evidencia/aceptacion/SUP01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SUP01.md",
+    "baseline": [
+      "ADM14"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP04.php",
+      "tests/e2e/smoke/bsc-chat-app04.spec.js",
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "MSG01",
+    "title": "Mantener el texto escrito durante un envío",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 20,
+    "depends": [
+      "APP02",
+      "IN04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/Composer.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "tests/e2e/smoke/bsc-chat-msg01.spec.js",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "docs/chat-bsc/evidencia/aceptacion/MSG01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG01.md",
+    "baseline": [
+      "UI05",
+      "UI08"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "CNX07",
+    "title": "Estados de entrega y errores que permiten actuar",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 22,
+    "depends": [
+      "SUP01",
+      "MSG01",
+      "BOL01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/api.js",
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Link.jsx",
+      "tests/e2e/smoke/bsc-chat-cnx07.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CNX07.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX07.md",
+    "baseline": [
+      "UI02"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ]
+  },
+  {
+    "id": "MSG02",
+    "title": "Ordenar ráfagas y conservar la versión que se respondió",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 23,
+    "depends": [
+      "MSG01",
+      "CNX07",
+      "META05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/ConversationTurn.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/TurnStore.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/MSG02.php",
+      "tests/e2e/smoke/bsc-chat-msg02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/MSG02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG02.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/META05.php",
+      "plugins/bsc-chat/tests/integration/IA25.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "SEC03",
+    "title": "Entregar responsable y ventana reales por hilo",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 22,
+    "depends": [
+      "SEC01",
+      "META06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "plugins/bsc-chat/src/Application/Inbox/WindowStatus.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Composer.jsx",
+      "plugins/bsc-chat/tests/integration/SEC03.php",
+      "tests/e2e/smoke/bsc-chat-sec03.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SEC03.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC03.md",
+    "baseline": [
+      "IN02",
+      "CX07"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/META06.php"
+    ]
+  },
+  {
+    "id": "SEC04",
+    "title": "Purgar datos al perder permisos durante la sesión",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 23,
+    "depends": [
+      "SEC03",
+      "MSG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "tests/e2e/smoke/bsc-chat-sec04.spec.js",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "docs/chat-bsc/evidencia/aceptacion/SEC04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC04.md",
+    "baseline": [
+      "DB04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/DB04.php"
+    ]
+  },
+  {
+    "id": "SUP02",
+    "title": "Mostrar el alcance exacto del interruptor",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 23,
+    "depends": [
+      "SUP01",
+      "SEC03",
+      "UX01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "plugins/bsc-chat/app/src/shell/InboxControls.jsx",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Http/ChannelsController.php",
+      "plugins/bsc-chat/tests/integration/SUP02.php",
+      "tests/e2e/smoke/bsc-chat-sup02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SUP02.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SUP02.md",
+    "baseline": [
+      "ADM01",
+      "OPS07"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP04.php",
+      "tests/e2e/smoke/bsc-chat-app04.spec.js"
+    ]
+  },
+  {
+    "id": "DB05",
+    "title": "Migraciones pequeñas reanudables y compatibles",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 4,
+    "depends": [
+      "DB01",
+      "DB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Db/Schema.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/Migrations.php",
+      "plugins/bsc-chat/tests/integration/DB05.php",
+      "docs/chat-bsc/evidencia/aceptacion/DB05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/DB05.md",
+    "baseline": [
+      "BI02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/DB01.php"
+    ]
+  },
+  {
+    "id": "OPS12",
+    "title": "Instalar y actualizar sin depender del mu-plugin local",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 12,
+    "depends": [
+      "DB05",
+      "F01",
+      "OPS03"
+    ],
+    "files": [
+      "plugins/bsc-chat/bootstrap.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Infrastructure/Configuration.php",
+      "plugins/bsc-chat/src/Admin/InstallCommand.php",
+      "docs/chat-bsc/operacion/instalacion.md",
+      "plugins/bsc-chat/tests/integration/OPS12.php",
+      "docs/chat-bsc/evidencia/aceptacion/OPS12.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS12.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/F01.php",
+      "plugins/bsc-chat/tests/integration/DB01.php",
+      "plugins/bsc-chat/tests/integration/OPS03.php"
+    ]
+  },
+  {
+    "id": "PERF03",
+    "title": "Paginar antes de leer y descifrar mensajes",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 23,
+    "depends": [
+      "DB05",
+      "SEC03",
+      "IN03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php",
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "docs/chat-bsc/contratos/InboxPage.yaml",
+      "plugins/bsc-chat/tests/integration/PERF03.php",
+      "docs/chat-bsc/evidencia/aceptacion/PERF03.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF03.md",
+    "baseline": [
+      "DB03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IN03.php"
+    ]
+  },
+  {
+    "id": "UX12",
+    "title": "Buscar en toda la bandeja autorizada",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 24,
+    "depends": [
+      "PERF03",
+      "APP02"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/List.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "tests/e2e/smoke/bsc-chat-ux12.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX12.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX12.md",
+    "baseline": [
+      "UI03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "PERF04",
+    "title": "Reducir el coste del refresco sin perder avisos",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 24,
+    "depends": [
+      "PERF03",
+      "SEC04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/src/Http/InboxController.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/InboxRevision.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/tests/integration/PERF04.php",
+      "tests/e2e/smoke/bsc-chat-perf04.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/PERF04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R0",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF04.md",
+    "baseline": [
+      "OPS03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OPS03.php"
+    ]
+  },
+  {
+    "id": "UX01",
+    "title": "Verificar la carga integrada en el administrador",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 20,
+    "depends": [
+      "APP01",
+      "APP02"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "tests/e2e/smoke/bsc-chat-ux01.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX01.md",
+    "baseline": [
+      "UI01",
+      "F08"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "UX02",
+    "title": "Controles y foco al cerrar paneles",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 21,
+    "depends": [
+      "UX01"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/Cart.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/shell/InboxControls.jsx",
+      "tests/e2e/smoke/bsc-chat-ux02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX02.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX02.md",
+    "baseline": [
+      "UI06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "BLD01",
+    "title": "Verificar una compilación reproducible de la interfaz",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 19,
+    "depends": [
+      "APP01"
+    ],
+    "files": [
+      "tools/build-bsc-chat-app.cjs",
+      "tools/check-chat-assets.cjs",
+      "docs/chat-bsc/evidencia/aceptacion/BLD01.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BLD01.md",
+    "baseline": [
+      "F01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "PERF01",
+    "title": "Comprobar dependencias de WordPress por pantalla",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 21,
+    "depends": [
+      "BLD01",
+      "UX01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/tests/integration/PERF01.php",
+      "docs/chat-bsc/evidencia/aceptacion/PERF01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF01.md",
+    "baseline": [
+      "ADM21"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM21.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "PERF02",
+    "title": "Ensayar latencia y caché con dos asesoras",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 25,
+    "depends": [
+      "PERF04",
+      "PERF01",
+      "UX12"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/latencia-bandeja.md",
+      "tests/e2e/smoke/bsc-chat-perf02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/PERF02.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF02.md",
+    "baseline": [
+      "QA04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "UX03",
+    "title": "Definir tokens BSC exclusivos de la app",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 21,
+    "depends": [
+      "UX01"
+    ],
+    "files": [
+      "sass/plugins/bsc-chat/assets/css/_tokens.scss",
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "tests/e2e/smoke/bsc-chat-ux03.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX03.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX03.md",
+    "baseline": [
+      "UI01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "UX04",
+    "title": "Separar los estilos sin cambiar el diseño",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 22,
+    "depends": [
+      "UX03",
+      "UX02"
+    ],
+    "files": [
+      "sass/plugins/bsc-chat/assets/css/app.scss",
+      "sass/plugins/bsc-chat/assets/css/_base.scss",
+      "sass/plugins/bsc-chat/assets/css/_inbox.scss",
+      "sass/plugins/bsc-chat/assets/css/_sections.scss",
+      "sass/plugins/bsc-chat/assets/css/_controls.scss",
+      "tests/e2e/smoke/bsc-chat-ux04.spec.js",
+      "sass/plugins/bsc-chat/assets/css/_workspace.scss",
+      "docs/chat-bsc/evidencia/aceptacion/UX04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX04.md",
+    "baseline": [
+      "APP05"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP05.php",
+      "tests/e2e/smoke/bsc-chat-app05.spec.js"
+    ]
+  },
+  {
+    "id": "UX05",
+    "title": "Cargas estables y recuperables",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 23,
+    "depends": [
+      "UX04",
+      "CNX07"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/States.jsx",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "sass/plugins/bsc-chat/assets/css/_sections.scss",
+      "tests/e2e/smoke/bsc-chat-ux05.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX05.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX05.md",
+    "baseline": [
+      "APP01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "UX06",
+    "title": "Una entrada en BSC y navegación por tareas",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 24,
+    "depends": [
+      "UX01",
+      "SUP02"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/router.js",
+      "plugins/bsc-chat/app/src/shell/Nav.jsx",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "tests/e2e/smoke/bsc-chat-ux06.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX06.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX06.md",
+    "baseline": [
+      "ADM21",
+      "ADM01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "UX07",
+    "title": "Mensajes breves con acción siguiente",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 25,
+    "depends": [
+      "CNX07",
+      "UX06"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/States.jsx",
+      "plugins/bsc-chat/app/src/sections/settings/Providers.jsx",
+      "plugins/bsc-chat/app/src/sections/settings/Channels.jsx",
+      "tests/e2e/smoke/bsc-chat-ux07.spec.js",
+      "plugins/bsc-chat/app/src/sections/conversations/List.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "docs/chat-bsc/evidencia/aceptacion/UX07.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX07.md",
+    "baseline": [
+      "CON01",
+      "ADM20"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CON01.php"
+    ]
+  },
+  {
+    "id": "UX08",
+    "title": "Inicio que prioriza trabajo pendiente",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 26,
+    "depends": [
+      "UX06",
+      "UX07"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/home/Home.jsx",
+      "tests/e2e/smoke/bsc-chat-ux08.spec.js",
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/evidencia/aceptacion/UX08.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX08.md",
+    "baseline": [
+      "ADM01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "UX09",
+    "title": "Dividir ajustes largos en pasos recuperables",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 25,
+    "depends": [
+      "UX05",
+      "UX06"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/settings/Privacy.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Knowledge.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx",
+      "plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx",
+      "tests/e2e/smoke/bsc-chat-ux09.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX09.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX09.md",
+    "baseline": [
+      "ADM13",
+      "ADM03",
+      "ADM18",
+      "ADM16"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM18.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ]
+  },
+  {
+    "id": "UX10",
+    "title": "Atajos, filtros propios y siguiente conversación",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 25,
+    "depends": [
+      "UX12",
+      "UX02",
+      "MSG01",
+      "UX06"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/conversations/List.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "tests/e2e/smoke/bsc-chat-ux10.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX10.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX10.md",
+    "baseline": [
+      "CX06",
+      "UI04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CX06.php"
+    ]
+  },
+  {
+    "id": "UX11",
+    "title": "Auditar pantallas, estados y anchos útiles",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 27,
+    "depends": [
+      "UX10",
+      "UX09",
+      "UX08",
+      "PERF02"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/auditoria-visual.md",
+      "tests/e2e/smoke/bsc-chat-ux11.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX11.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX11.md",
+    "baseline": [
+      "QA01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP04.php",
+      "tests/e2e/smoke/bsc-chat-app04.spec.js"
+    ]
+  },
+  {
+    "id": "QA08",
+    "title": "Fijar referencias visuales aprobadas en WordPress",
+    "phase": "R0",
+    "group": "Atención y protección",
+    "wave": 28,
+    "depends": [
+      "UX11"
+    ],
+    "files": [
+      "tests/e2e/fixtures/chat-visual.json",
+      "tests/e2e/fixtures/bsc-chat-visual/",
+      "tests/e2e/smoke/bsc-chat-qa08.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/QA08.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R0",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA08.md",
+    "baseline": [
+      "QA01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "SIM01",
+    "title": "Aislar un mundo de ensayo por ejecución",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 22,
+    "depends": [
+      "F02",
+      "META02",
+      "MVP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Simulation/Run.php",
+      "plugins/bsc-chat/src/Infrastructure/Simulation/World.php",
+      "plugins/bsc-chat/src/Ports/SimulationStore.php",
+      "plugins/bsc-chat/tests/integration/SIM01.php",
+      "docs/chat-bsc/evidencia/aceptacion/SIM01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM01.md",
+    "baseline": [
+      "F03",
+      "F09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/F02.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js"
+    ]
+  },
+  {
+    "id": "SIM08",
+    "title": "Generar una tienda ficticia coherente y reproducible",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 23,
+    "depends": [
+      "SIM01",
+      "F02",
+      "MVP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Simulation/SeedShop.php",
+      "plugins/bsc-chat/src/Infrastructure/Simulation/ScenarioData.php",
+      "plugins/bsc-chat/tests/fixtures/simulation/seed-42.json",
+      "plugins/bsc-chat/tests/integration/SIM08.php",
+      "docs/chat-bsc/evidencia/aceptacion/SIM08.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM08.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/F02.php",
+      "plugins/bsc-chat/tests/integration/MVP01.php"
+    ]
+  },
+  {
+    "id": "SIM02",
+    "title": "Exponer escenarios y comandos de simulación",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 23,
+    "depends": [
+      "SIM01",
+      "HTTP01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Http/SimulationController.php",
+      "plugins/bsc-chat/src/Http/RouteDescriptors.php",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/contratos/Simulacion.yaml",
+      "plugins/bsc-chat/tests/integration/SIM02.php",
+      "plugins/bsc-chat/routes/simulation.php",
+      "plugins/bsc-chat/src/Admin/Capabilities.php",
+      "docs/chat-bsc/evidencia/aceptacion/SIM02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM02.md",
+    "baseline": [
+      "ADM06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/HTTP01.php"
+    ]
+  },
+  {
+    "id": "SIM09",
+    "title": "Conectar las ocho secciones a una sesión demo aislada",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 24,
+    "depends": [
+      "SIM02",
+      "SIM08",
+      "SEC04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "plugins/bsc-chat/app/src/sections/simulation/DemoClient.js",
+      "plugins/bsc-chat/app/src/api.js",
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/src/Application/Simulation/ProjectViews.php",
+      "plugins/bsc-chat/src/Http/SimulationController.php",
+      "docs/chat-bsc/contratos/Simulacion.yaml",
+      "tests/e2e/smoke/bsc-chat-sim09.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM09.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM09.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "tests/e2e/smoke/bsc-chat-app01.spec.js",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js",
+      "tests/e2e/smoke/bsc-chat-bi11.spec.js"
+    ]
+  },
+  {
+    "id": "SIM03",
+    "title": "Abrir Practicar desde la bandeja integrada",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 25,
+    "depends": [
+      "SIM02",
+      "UX06",
+      "SIM09"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/simulation/Practice.jsx",
+      "plugins/bsc-chat/app/src/sections/assistant/Playground.jsx",
+      "plugins/bsc-chat/app/src/router.js",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "plugins/bsc-chat/app/src/sections/home/Home.jsx",
+      "tests/e2e/smoke/bsc-chat-sim03.spec.js",
+      "plugins/bsc-chat/app/src/shell/Nav.jsx",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "sass/plugins/bsc-chat/assets/css/_workspace.scss",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/demo.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM03.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R1",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM03.md",
+    "baseline": [
+      "APP03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP03.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ]
+  },
+  {
+    "id": "SIM04",
+    "title": "Conducir la misma historia desde tres roles",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 26,
+    "depends": [
+      "SIM03"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/simulation/Roles.jsx",
+      "plugins/bsc-chat/app/src/sections/simulation/Timeline.jsx",
+      "plugins/bsc-chat/app/src/sections/simulation/Practice.jsx",
+      "tests/e2e/smoke/bsc-chat-sim04.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R1",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM04.md",
+    "baseline": [
+      "CX02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "VENTA02",
+    "title": "Respetar negación, riesgo y temas ajenos",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 16,
+    "depends": [
+      "BAJA01",
+      "VENTA01",
+      "IA08",
+      "CON02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/src/Domain/Assistant/AssistantPolicy.php",
+      "plugins/bsc-chat/tests/integration/VENTA02.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA02.md",
+    "baseline": [
+      "IA01",
+      "IA06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CON02.php"
+    ]
+  },
+  {
+    "id": "VENTA03",
+    "title": "Cotizar varias líneas, variantes y cantidades",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 17,
+    "depends": [
+      "VENTA02",
+      "CAT03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/BuildSelection.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/tests/integration/VENTA03.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA03.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA03.md",
+    "baseline": [
+      "CAT01",
+      "CAT02",
+      "NEG01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/CAT03.php"
+    ]
+  },
+  {
+    "id": "VENTA04",
+    "title": "Recomendar dentro del presupuesto",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 18,
+    "depends": [
+      "VENTA03",
+      "CAT06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/WithinBudget.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/tests/integration/VENTA04.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA04.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R1",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA04.md",
+    "baseline": [
+      "CAT05",
+      "NEG02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/CAT06.php"
+    ]
+  },
+  {
+    "id": "VENTA05",
+    "title": "Validar y canjear la bolsa en WooCommerce",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 22,
+    "depends": [
+      "VENTA04",
+      "BOL01",
+      "SEC01",
+      "SALE03"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/RedeemCart.php",
+      "plugins/bsc-chat/src/Application/Sales/QuoteCart.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooCheckout.php",
+      "plugins/bsc-chat/tests/integration/VENTA05.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA05.md",
+    "baseline": [
+      "SALE01",
+      "CON03"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app06.spec.js",
+      "plugins/bsc-chat/tests/integration/SALE03.php"
+    ]
+  },
+  {
+    "id": "VENTA06",
+    "title": "Enlace accionable seguro en el widget Web",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 23,
+    "depends": [
+      "VENTA05",
+      "WEB02"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/widget.js",
+      "plugins/bsc-chat/src/Application/Web/CheckoutAction.php",
+      "plugins/bsc-chat/src/Http/WebCartController.php",
+      "plugins/bsc-chat/tests/integration/VENTA06.php",
+      "tests/e2e/smoke/bsc-chat-venta06.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA06.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA06.md",
+    "baseline": [
+      "CX01",
+      "WEB03"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-web02.spec.js",
+      "plugins/bsc-chat/tests/unit/CX01.php"
+    ]
+  },
+  {
+    "id": "VENTA07",
+    "title": "Verificar identidad y pedido exacto",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 18,
+    "depends": [
+      "SALE06",
+      "CON04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/Tools/OrderTool.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooOrders.php",
+      "plugins/bsc-chat/tests/integration/VENTA07.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA07.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA07.md",
+    "baseline": [
+      "NEG03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/SALE06.php"
+    ]
+  },
+  {
+    "id": "VENTA08",
+    "title": "Recoger envío y perfil opcional en checkout",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 23,
+    "depends": [
+      "VENTA05",
+      "VENTA07",
+      "SALE04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/BindOrder.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooCheckout.php",
+      "plugins/bsc-chat/src/Application/Sales/ProfileChoice.php",
+      "plugins/bsc-chat/tests/integration/VENTA08.php",
+      "docs/chat-bsc/evidencia/aceptacion/VENTA08.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA08.md",
+    "baseline": [
+      "CRM01",
+      "NEG04",
+      "CAT04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/SALE04.php"
+    ]
+  },
+  {
+    "id": "PAGO01",
+    "title": "Conciliar cobros y devoluciones una sola vez",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 24,
+    "depends": [
+      "VENTA08",
+      "SALE05",
+      "BI04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/ReconcilePayments.php",
+      "plugins/bsc-chat/src/Application/Sales/ReconcileOrder.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/PAGO01.php",
+      "docs/chat-bsc/evidencia/aceptacion/PAGO01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PAGO01.md",
+    "baseline": [
+      "BI09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/SALE05.php"
+    ]
+  },
+  {
+    "id": "PAGO02",
+    "title": "Contraentrega, cancelación y pago tardío",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 25,
+    "depends": [
+      "PAGO01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/ConfirmCod.php",
+      "plugins/bsc-chat/src/Application/Sales/CancelCart.php",
+      "plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php",
+      "plugins/bsc-chat/tests/integration/PAGO02.php",
+      "docs/chat-bsc/evidencia/aceptacion/PAGO02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PAGO02.md",
+    "baseline": [
+      "NEG04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/NEG04.php"
+    ]
+  },
+  {
+    "id": "SIM05",
+    "title": "Reproducir compra, cobro y entrega sin CLI",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 27,
+    "depends": [
+      "SIM04",
+      "PAGO02",
+      "VENTA06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Simulation/SalesScenario.php",
+      "plugins/bsc-chat/app/src/sections/simulation/Events.jsx",
+      "plugins/bsc-chat/tests/integration/SIM05.php",
+      "tests/e2e/smoke/bsc-chat-sim05.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM05.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM05.md",
+    "baseline": [
+      "QA03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/SALE04.php",
+      "tests/e2e/smoke/bsc-chat-app06.spec.js"
+    ]
+  },
+  {
+    "id": "CONTR01",
+    "title": "Inventariar contratos activos y corregir diferencias",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 24,
+    "depends": [
+      "SEC03",
+      "SIM02"
+    ],
+    "files": [
+      "docs/chat-bsc/contratos/registro.json",
+      "tools/check-chat-contracts.cjs",
+      "docs/chat-bsc/API.md",
+      "docs/chat-bsc/evidencia/aceptacion/CONTR01.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CONTR01.md",
+    "baseline": [
+      "HTTP02",
+      "OPS06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/HTTP02.php"
+    ]
+  },
+  {
+    "id": "SEC02",
+    "title": "Secretos protegidos y rotación verificable",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 17,
+    "depends": [
+      "F05",
+      "ADM20"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Operations/ProviderKeys.php",
+      "plugins/bsc-chat/app/src/sections/settings/Providers.jsx",
+      "docs/chat-bsc/operacion/secretos.md",
+      "plugins/bsc-chat/tests/integration/SEC02.php",
+      "tests/e2e/smoke/bsc-chat-sec02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SEC02.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC02.md",
+    "baseline": [
+      "F06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/F05.php"
+    ]
+  },
+  {
+    "id": "SEC05",
+    "title": "Privacidad de suscripciones y permisos de administración",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 18,
+    "depends": [
+      "SEC02",
+      "QA07",
+      "DB05"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/QA07.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "plugins/bsc-chat/src/Http/RequestGuard.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/NotifyStore.php",
+      "plugins/bsc-chat/src/Http/NotifyController.php",
+      "plugins/bsc-chat/src/Http/AssistantController.php",
+      "plugins/bsc-chat/tests/integration/SEC05.php",
+      "docs/chat-bsc/evidencia/aceptacion/SEC05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC05.md",
+    "baseline": [
+      "ADM13"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA07.php"
+    ]
+  },
+  {
+    "id": "IA32",
+    "title": "Limitar abuso y coste por visitante, contacto y cuenta",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 7,
+    "depends": [
+      "IA02",
+      "IA03",
+      "IA05",
+      "BAJA01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/Admission.php",
+      "plugins/bsc-chat/src/Application/Assistant/GuardBudget.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/UsageStore.php",
+      "plugins/bsc-chat/src/Http/PublicGuard.php",
+      "plugins/bsc-chat/src/Infrastructure/Security/RequestOrigin.php",
+      "plugins/bsc-chat/tests/integration/IA32.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA32.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R1",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA32.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/IA02.php",
+      "plugins/bsc-chat/tests/unit/IA03.php",
+      "plugins/bsc-chat/tests/integration/IA05.php",
+      "plugins/bsc-chat/tests/integration/WEB01.php"
+    ]
+  },
+  {
+    "id": "ACC01",
+    "title": "Accesibilidad completa de tienda y panel",
+    "phase": "R1",
+    "group": "Venta y práctica",
+    "wave": 29,
+    "depends": [
+      "QA08",
+      "VENTA06",
+      "SIM04"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/accesibilidad.md",
+      "tests/e2e/smoke/bsc-chat-acc01.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/ACC01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R1",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/ACC01.md",
+    "baseline": [
+      "WEB02",
+      "UI06"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-web02.spec.js"
+    ]
+  },
+  {
+    "id": "CAN01",
+    "title": "Conectar WhatsApp mediante transporte inyectado",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 24,
+    "depends": [
+      "SUP02",
+      "SEC02",
+      "META03",
+      "META05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/WhatsApp.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Transport.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CAN01.php",
+      "plugins/bsc-chat/src/Http/WebhookController.php",
+      "plugins/bsc-chat/src/Http/MetaEndpoints.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/GraphHttp.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Signature.php",
+      "plugins/bsc-chat/src/Http/Routes.php",
+      "docs/chat-bsc/evidencia/aceptacion/CAN01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN01.md",
+    "baseline": [
+      "META01",
+      "META02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/META03.php"
+    ]
+  },
+  {
+    "id": "CAN02",
+    "title": "Conectar Instagram con identidad propia",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 25,
+    "depends": [
+      "CAN01",
+      "META04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/Instagram.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CAN02.php",
+      "plugins/bsc-chat/src/Http/MetaEndpoints.php",
+      "plugins/bsc-chat/src/Http/WebhookController.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/GraphHttp.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Transport.php",
+      "docs/chat-bsc/evidencia/aceptacion/CAN02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN02.md",
+    "baseline": [
+      "IA16"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/META04.php"
+    ]
+  },
+  {
+    "id": "CAN03",
+    "title": "Evitar envíos tardíos tras toma o pausa",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "CAN02",
+      "SEC04",
+      "META07",
+      "MSG02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/DeliverMessage.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php",
+      "plugins/bsc-chat/tests/integration/CAN03.php",
+      "docs/chat-bsc/evidencia/aceptacion/CAN03.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN03.md",
+    "baseline": [
+      "IN01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/META07.php"
+    ]
+  },
+  {
+    "id": "CAN04",
+    "title": "Continuidad Web a WhatsApp con verificación",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "CAN03",
+      "WEB05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Web/ContinueOnWhatsApp.php",
+      "plugins/bsc-chat/assets/js/widget.js",
+      "plugins/bsc-chat/src/Infrastructure/Web/WooSessionCart.php",
+      "plugins/bsc-chat/tests/integration/CAN04.php",
+      "tests/e2e/smoke/bsc-chat-can04.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CAN04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN04.md",
+    "baseline": [
+      "WEB01",
+      "WEB04",
+      "CX04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WEB05.php"
+    ]
+  },
+  {
+    "id": "CAN05",
+    "title": "Recuperar mensajes, acuses y borradores al reconectar",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "CAN03",
+      "PERF04",
+      "MSG02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Inbox/SyncConversation.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php",
+      "plugins/bsc-chat/src/Http/InboxController.php",
+      "plugins/bsc-chat/app/src/live.js",
+      "plugins/bsc-chat/app/src/sections/conversations/store.js",
+      "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
+      "docs/chat-bsc/contratos/Sincronizacion.yaml",
+      "plugins/bsc-chat/tests/integration/CAN05.php",
+      "tests/e2e/smoke/bsc-chat-can05.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CAN05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN05.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "plugins/bsc-chat/tests/integration/META05.php",
+      "plugins/bsc-chat/tests/unit/META06.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "CAN06",
+    "title": "Mostrar capacidades por canal y degradar formatos con claridad",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "CAN02",
+      "IA31",
+      "MSG02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/ChannelPolicy.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/InteractiveCodec.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php",
+      "plugins/bsc-chat/src/Application/Assistant/HandleMedia.php",
+      "plugins/bsc-chat/src/Application/Inbox/InboxQueries.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Composer.jsx",
+      "docs/chat-bsc/contratos/CapacidadesCanal.yaml",
+      "plugins/bsc-chat/tests/integration/CAN06.php",
+      "tests/e2e/smoke/bsc-chat-can06.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CAN06.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN06.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA16.php",
+      "plugins/bsc-chat/tests/integration/META05.php",
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "IA26",
+    "title": "Conectar DeepSeek con presupuesto y salida estructurada",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 18,
+    "depends": [
+      "VENTA02",
+      "SEC02",
+      "IA04",
+      "IA05",
+      "IA32"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/DeepSeekClassifier.php",
+      "plugins/bsc-chat/src/Application/Assistant/GuardBudget.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/IA26.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/ModelReplyWriter.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/MeteredClassifier.php",
+      "plugins/bsc-chat/src/Application/Assistant/ComposeReply.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA26.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA26.md",
+    "baseline": [
+      "IA03",
+      "IA25"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/IA04.php"
+    ]
+  },
+  {
+    "id": "IA27",
+    "title": "Fuentes aprobadas y guiones Markdown por intención",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 19,
+    "depends": [
+      "IA26",
+      "IA13"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/PromptCatalog.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/ContextBuilder.php",
+      "plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx",
+      "docs/chat-bsc/VENTAS.md",
+      "plugins/bsc-chat/tests/integration/IA27.php",
+      "tests/e2e/smoke/bsc-chat-ia27.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/IA27.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA27.md",
+    "baseline": [
+      "ADM03",
+      "ADM04",
+      "ADM05",
+      "ADM18",
+      "IA12"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA13.php"
+    ]
+  },
+  {
+    "id": "IA28",
+    "title": "Ensayar, comparar y publicar con confirmación",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "IA27",
+      "SUP01",
+      "SIM03",
+      "IA21"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/PublishGate.php",
+      "plugins/bsc-chat/src/Application/Assistant/PublishConfig.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx",
+      "plugins/bsc-chat/tests/integration/IA28.php",
+      "tests/e2e/smoke/bsc-chat-ia28.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/IA28.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA28.md",
+    "baseline": [
+      "IA07",
+      "ADM02",
+      "APP03",
+      "UI07",
+      "IA09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP03.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ]
+  },
+  {
+    "id": "IA29",
+    "title": "Copiloto de ventas y traspaso explicado",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "IA28",
+      "CAN03",
+      "VENTA04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Composer.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/tests/integration/IA29.php",
+      "tests/e2e/smoke/bsc-chat-ia29.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/IA29.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA29.md",
+    "baseline": [
+      "IA14",
+      "IA15",
+      "IA19",
+      "CX05"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA14.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "IA30",
+    "title": "Rutina voluntaria y compatibilidad de productos",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 20,
+    "depends": [
+      "IA27",
+      "VENTA04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Knowledge/RoutineOrder.php",
+      "plugins/bsc-chat/src/Application/Assistant/RoutineAdvisor.php",
+      "plugins/bsc-chat/tests/integration/IA30.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA30.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA30.md",
+    "baseline": [
+      "IA17",
+      "IA18",
+      "IA20"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA17.php"
+    ]
+  },
+  {
+    "id": "IA31",
+    "title": "Adjuntos de prueba con consentimiento y alternativa",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "IA26",
+      "CAN02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/MediaReview.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/MediaFetcher.php",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/tests/integration/IA31.php",
+      "tests/e2e/smoke/bsc-chat-ia31.spec.js",
+      "plugins/bsc-chat/src/Application/Assistant/TranscribeVoice.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/SpeechTranscriber.php",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA31.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA31.md",
+    "baseline": [
+      "IA23",
+      "IA16"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA23.php"
+    ]
+  },
+  {
+    "id": "IA33",
+    "title": "Leer pantallazos con OCR y revisar la interpretación",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "IA31",
+      "IA32"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/ScreenshotReader.php",
+      "plugins/bsc-chat/src/Application/Assistant/ReviewScreenshot.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/ContextBuilder.php",
+      "plugins/bsc-chat/src/Application/Assistant/MediaReview.php",
+      "plugins/bsc-chat/app/src/sections/conversations/MediaPreview.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/tests/fixtures/media/screenshots/",
+      "plugins/bsc-chat/tests/integration/IA33.php",
+      "tests/e2e/smoke/bsc-chat-ia33.spec.js",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA33.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA33.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA16.php",
+      "plugins/bsc-chat/tests/integration/IA23.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "IA34",
+    "title": "Probar límites de tema y autoridad en el flujo completo",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 28,
+    "depends": [
+      "IA33",
+      "IA28",
+      "IA29"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/fixtures/assistant/adversarial.json",
+      "plugins/bsc-chat/tests/Fakes/UnsafeModel.php",
+      "docs/chat-bsc/pruebas/limites-asistente.md",
+      "plugins/bsc-chat/tests/integration/IA34.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA34.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA34.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/IA02.php",
+      "plugins/bsc-chat/tests/integration/IA14.php",
+      "plugins/bsc-chat/tests/integration/IA21.php",
+      "plugins/bsc-chat/tests/integration/IA25.php"
+    ]
+  },
+  {
+    "id": "CX09",
+    "title": "Tarjetas de producto y ayuda visible en Web",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 28,
+    "depends": [
+      "VENTA06",
+      "CAN04",
+      "IA30"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/widget-cards.js",
+      "plugins/bsc-chat/assets/js/widget-nudge.js",
+      "plugins/bsc-chat/assets/js/widget.js",
+      "tests/e2e/smoke/bsc-chat-cx09.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CX09.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CX09.md",
+    "baseline": [
+      "CX01",
+      "CX02",
+      "CX03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/CX01.php"
+    ]
+  },
+  {
+    "id": "SIM06",
+    "title": "Ensayar caídas de proveedor y traspaso",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 29,
+    "depends": [
+      "SIM05",
+      "IA29",
+      "IA31",
+      "CX09",
+      "IA34",
+      "CAN05",
+      "CAN06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Simulation/ChannelScenario.php",
+      "plugins/bsc-chat/app/src/sections/simulation/ChannelEvents.jsx",
+      "plugins/bsc-chat/tests/integration/SIM06.php",
+      "tests/e2e/smoke/bsc-chat-sim06.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM06.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM06.md",
+    "baseline": [
+      "ADM06"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP03.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js"
+    ]
+  },
+  {
+    "id": "OPS09",
+    "title": "Medir salud y recuperar cola estancada",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "DB05",
+      "CAN03",
+      "OPS12"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Operations/Health.php",
+      "plugins/bsc-chat/src/Http/HealthController.php",
+      "plugins/bsc-chat/app/src/sections/home/Home.jsx",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/OPS09.php",
+      "tests/e2e/smoke/bsc-chat-ops09.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/OPS09.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS09.md",
+    "baseline": [
+      "OPS01",
+      "DB03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OPS01.php"
+    ]
+  },
+  {
+    "id": "OPS13",
+    "title": "Guiar la conexión desde Ajustes y verificar cada cuenta",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 28,
+    "depends": [
+      "OPS09",
+      "CAN05",
+      "CAN06",
+      "IA26",
+      "SEC02"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/settings/Channels.jsx",
+      "plugins/bsc-chat/app/src/sections/settings/Providers.jsx",
+      "plugins/bsc-chat/src/Application/Operations/ConnectionCheck.php",
+      "plugins/bsc-chat/src/Http/ChannelsController.php",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/operacion/conexiones.md",
+      "plugins/bsc-chat/tests/integration/OPS13.php",
+      "tests/e2e/smoke/bsc-chat-ops13.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/OPS13.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS13.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP04.php",
+      "plugins/bsc-chat/tests/integration/ADM20.php",
+      "tests/e2e/smoke/bsc-chat-app04.spec.js"
+    ]
+  },
+  {
+    "id": "OPS10",
+    "title": "Escalar por turno, espera y disponibilidad",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 28,
+    "depends": [
+      "SUP02",
+      "OPS09"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/QA07.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/TeamStore.php",
+      "plugins/bsc-chat/src/Http/TeamController.php",
+      "plugins/bsc-chat/src/Ports/TeamAccess.php",
+      "plugins/bsc-chat/src/Admin/TeamPolicy.php",
+      "plugins/bsc-chat/src/Application/Operations/NotifyTeam.php",
+      "plugins/bsc-chat/app/src/sections/team/Team.jsx",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/OPS10.php",
+      "tests/e2e/smoke/bsc-chat-ops10.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/OPS10.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS10.md",
+    "baseline": [
+      "ADM11",
+      "IN02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM11.php"
+    ]
+  },
+  {
+    "id": "CNX06",
+    "title": "Avisos privados y resumen operativo",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 29,
+    "depends": [
+      "SEC05",
+      "OPS10"
+    ],
+    "files": [
+      "plugins/bsc-chat/assets/js/notify-worker.js",
+      "plugins/bsc-chat/assets/js/notify.js",
+      "plugins/bsc-chat/src/Application/Operations/NotifyTeam.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CNX06.php",
+      "tests/e2e/smoke/bsc-chat-cnx06.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CNX06.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX06.md",
+    "baseline": [
+      "ADM12"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM12.php"
+    ]
+  },
+  {
+    "id": "UX13",
+    "title": "Buscar pedidos, productos y clientas con teclado",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "UX10",
+      "VENTA07"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/shell/Search.jsx",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
+      "plugins/bsc-chat/src/Http/SearchController.php",
+      "plugins/bsc-chat/src/Http/RouteDescriptors.php",
+      "plugins/bsc-chat/tests/integration/UX13.php",
+      "tests/e2e/smoke/bsc-chat-ux13.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX13.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX13.md",
+    "baseline": [
+      "ADM09",
+      "ADM10"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM09.php"
+    ]
+  },
+  {
+    "id": "UX14",
+    "title": "Bandeja instalable sin almacenar conversaciones",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 30,
+    "depends": [
+      "CNX06",
+      "UX13"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/Manifest.php",
+      "plugins/bsc-chat/assets/js/notify-worker.js",
+      "plugins/bsc-chat/src/Admin/Assets.php",
+      "plugins/bsc-chat/tests/integration/UX14.php",
+      "tests/e2e/smoke/bsc-chat-ux14.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/UX14.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX14.md",
+    "baseline": [
+      "ADM12"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/ADM12.php"
+    ]
+  },
+  {
+    "id": "CNX01",
+    "title": "Resolver hechos reales y programar contactos",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 28,
+    "depends": [
+      "BAJA01",
+      "CAN03",
+      "OPS09",
+      "OUT02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/ContactFactsAdapter.php",
+      "plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CNX01.php",
+      "docs/chat-bsc/evidencia/aceptacion/CNX01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX01.md",
+    "baseline": [
+      "OUT01",
+      "OUT08"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT02.php"
+    ]
+  },
+  {
+    "id": "CRM04",
+    "title": "Ficha verificada, preferencias y notas internas",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 29,
+    "depends": [
+      "CNX01",
+      "VENTA07"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/CustomerProfile.php",
+      "plugins/bsc-chat/src/Admin/OrderLink.php",
+      "plugins/bsc-chat/assets/js/customer-tab.js",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "plugins/bsc-chat/tests/integration/CRM04.php",
+      "tests/e2e/smoke/bsc-chat-crm04.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CRM04.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CRM04.md",
+    "baseline": [
+      "CRM01",
+      "ADM09",
+      "ADM10",
+      "ADM19"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CRM01.php"
+    ]
+  },
+  {
+    "id": "CRM05",
+    "title": "Puntos, regalos, encargos y apartado en tienda",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "CRM04",
+      "VENTA05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Loyalty/TakeSpecialOrder.php",
+      "plugins/bsc-chat/src/Application/Loyalty/LoyaltyActions.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CRM05.php",
+      "docs/chat-bsc/evidencia/aceptacion/CRM05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CRM05.md",
+    "baseline": [
+      "CRM02",
+      "CRM03",
+      "NEG05",
+      "NEG06",
+      "NEG07",
+      "NEG10"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CRM02.php"
+    ]
+  },
+  {
+    "id": "CNX03",
+    "title": "Conectar reservas y espera de talleres",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 26,
+    "depends": [
+      "PAGO02",
+      "TAL02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Workshops/OnBookingConfirmed.php",
+      "plugins/bsc-chat/src/Application/Workshops/NotifySeats.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WorkshopCheckout.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CNX03.php",
+      "docs/chat-bsc/evidencia/aceptacion/CNX03.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX03.md",
+    "baseline": [
+      "TAL01",
+      "TAL03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CON01.php"
+    ]
+  },
+  {
+    "id": "TAL05",
+    "title": "Registrar asistencia y entregar kit sin duplicar",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 27,
+    "depends": [
+      "CNX03",
+      "DB05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Admin/WorkshopKits.php",
+      "plugins/bsc-chat/src/Http/WorkshopPage.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/Attendance.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/TAL05.php",
+      "docs/chat-bsc/evidencia/aceptacion/TAL05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/TAL05.md",
+    "baseline": [
+      "TAL04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/TAL04.php"
+    ]
+  },
+  {
+    "id": "ENV01",
+    "title": "Preparar despacho y conciliar guía",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 26,
+    "depends": [
+      "PAGO02",
+      "VENTA08",
+      "POS04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/AfterSales/PrepareShipment.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/Delivery.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/ENV01.php",
+      "docs/chat-bsc/evidencia/aceptacion/ENV01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/ENV01.md",
+    "baseline": [
+      "POS01",
+      "POS05",
+      "CON04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/POS04.php"
+    ]
+  },
+  {
+    "id": "CNX04",
+    "title": "Verificar entrega, atender incidencias y pedir reseña",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 29,
+    "depends": [
+      "ENV01",
+      "CNX01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/AfterSales/AskAboutDelivery.php",
+      "plugins/bsc-chat/src/Application/AfterSales/RecordDeliveryReply.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/CNX04.php",
+      "docs/chat-bsc/evidencia/aceptacion/CNX04.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX04.md",
+    "baseline": [
+      "POS02",
+      "POS03",
+      "MKT04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/POS02.php"
+    ]
+  },
+  {
+    "id": "SEG01",
+    "title": "Recuperar compra y recompra sin duplicar",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "CNX01",
+      "CNX04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/RecoverCart.php",
+      "plugins/bsc-chat/src/Application/Outreach/PlanReorder.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/SEG01.php",
+      "docs/chat-bsc/evidencia/aceptacion/SEG01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEG01.md",
+    "baseline": [
+      "OUT04",
+      "OUT07",
+      "MKT02",
+      "NEG08"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CON01.php"
+    ]
+  },
+  {
+    "id": "SEG02",
+    "title": "Activar reposición y cumpleaños consentidos",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 31,
+    "depends": [
+      "CNX01",
+      "CRM05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/NotifyRestock.php",
+      "plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php",
+      "plugins/bsc-chat/src/Application/Outreach/BirthdayOffer.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/SEG02.php",
+      "docs/chat-bsc/evidencia/aceptacion/SEG02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEG02.md",
+    "baseline": [
+      "OUT05",
+      "OUT06",
+      "MKT05"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT05.php"
+    ]
+  },
+  {
+    "id": "MKT14",
+    "title": "Convivencia entre canales y grupo de control",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 32,
+    "depends": [
+      "CNX01",
+      "SEG01",
+      "SEG02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/ChooseChannel.php",
+      "plugins/bsc-chat/src/Application/Outreach/ScheduleCampaign.php",
+      "plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/MKT14.php",
+      "docs/chat-bsc/evidencia/aceptacion/MKT14.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MKT14.md",
+    "baseline": [
+      "OUT03",
+      "MKT10",
+      "MKT11"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT03.php"
+    ]
+  },
+  {
+    "id": "CNX02",
+    "title": "Completar ciclo y coste de campaña",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 33,
+    "depends": [
+      "MKT14",
+      "APP05"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx",
+      "plugins/bsc-chat/app/src/sections/campaigns/Campaigns.jsx",
+      "plugins/bsc-chat/src/Http/CampaignsController.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/CampaignStore.php",
+      "plugins/bsc-chat/tests/integration/CNX02.php",
+      "tests/e2e/smoke/bsc-chat-cnx02.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CNX02.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX02.md",
+    "baseline": [
+      "ADM07",
+      "ADM16",
+      "MKT01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP05.php",
+      "tests/e2e/smoke/bsc-chat-app05.spec.js"
+    ]
+  },
+  {
+    "id": "MKT15",
+    "title": "Calendario, disparadores y secuencias consentidas",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 34,
+    "depends": [
+      "CNX02"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/campaigns/Calendar.jsx",
+      "plugins/bsc-chat/app/src/sections/automations/Followups.jsx",
+      "plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/MKT15.php",
+      "tests/e2e/smoke/bsc-chat-mkt15.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/MKT15.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MKT15.md",
+    "baseline": [
+      "ADM08",
+      "ADM15",
+      "MKT06",
+      "MKT07",
+      "MKT08"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app05.spec.js",
+      "plugins/bsc-chat/tests/integration/ADM08.php"
+    ]
+  },
+  {
+    "id": "MKT16",
+    "title": "Ofertas, contexto de respuesta y plantillas simuladas",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 34,
+    "depends": [
+      "CNX02",
+      "IA28"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php",
+      "plugins/bsc-chat/src/Application/Outreach/DraftCopy.php",
+      "plugins/bsc-chat/src/Application/Assistant/CampaignContext.php",
+      "plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx",
+      "plugins/bsc-chat/tests/integration/MKT16.php",
+      "tests/e2e/smoke/bsc-chat-mkt16.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/MKT16.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MKT16.md",
+    "baseline": [
+      "MKT09",
+      "MKT12",
+      "MKT13"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/MKT09.php"
+    ]
+  },
+  {
+    "id": "BI14",
+    "title": "Unificar eventos, ingresos y atribución sin duplicados",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "PAGO01",
+      "CNX04",
+      "CRM04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/LinkOrder.php",
+      "plugins/bsc-chat/src/Application/Analytics/AssignOrderCredit.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/WooOrderReader.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/BI14.php",
+      "docs/chat-bsc/evidencia/aceptacion/BI14.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BI14.md",
+    "baseline": [
+      "BI01",
+      "BI03",
+      "BI04",
+      "BI05",
+      "BI08",
+      "MKT03",
+      "OPS05"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/BI01.php"
+    ]
+  },
+  {
+    "id": "BI15",
+    "title": "Ensayar Pixel, CAPI, GA4 e inversión",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 33,
+    "depends": [
+      "BI14",
+      "MKT14"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/SyncCampaigns.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/MetaInsightsReader.php",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/TestEvents.php",
+      "plugins/bsc-chat/tests/integration/BI15.php",
+      "docs/chat-bsc/evidencia/aceptacion/BI15.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BI15.md",
+    "baseline": [
+      "BI06",
+      "BI07",
+      "BI09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/BI06.php"
+    ]
+  },
+  {
+    "id": "CNX05",
+    "title": "Reportes de ventas, demoras y retención",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 35,
+    "depends": [
+      "BI14",
+      "MKT15"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/reports/Reports.jsx",
+      "plugins/bsc-chat/app/src/sections/reports/Demand.jsx",
+      "plugins/bsc-chat/app/src/sections/campaigns/Results.jsx",
+      "plugins/bsc-chat/src/Http/ReportsController.php",
+      "plugins/bsc-chat/src/Http/RouteDescriptors.php",
+      "plugins/bsc-chat/tests/integration/CNX05.php",
+      "tests/e2e/smoke/bsc-chat-cnx05.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/CNX05.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX05.md",
+    "baseline": [
+      "BI10",
+      "BI11",
+      "BI12",
+      "BI13",
+      "ADM17",
+      "NEG09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP05.php",
+      "tests/e2e/smoke/bsc-chat-app05.spec.js"
+    ]
+  },
+  {
+    "id": "BI16",
+    "title": "Medir satisfacción y ensayos de guion",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 36,
+    "depends": [
+      "CNX05",
+      "BI15",
+      "IA29"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/ScriptExperiment.php",
+      "plugins/bsc-chat/src/Application/AfterSales/Survey.php",
+      "plugins/bsc-chat/app/src/sections/reports/Reports.jsx",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/BI16.php",
+      "tests/e2e/smoke/bsc-chat-bi16.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/BI16.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BI16.md",
+    "baseline": [
+      "CX08",
+      "BI12"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CX08.php"
+    ]
+  },
+  {
+    "id": "DAT01",
+    "title": "Retirar vínculos, exportar y borrar por finalidad",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 37,
+    "depends": [
+      "BI16",
+      "SEC05",
+      "CRM04"
+    ],
+    "files": [
+      "plugins/bsc-chat/app/src/sections/settings/Privacy.jsx",
+      "plugins/bsc-chat/src/Application/Operations/PrivacyJobs.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/DAT01.php",
+      "tests/e2e/smoke/bsc-chat-dat01.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/DAT01.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/DAT01.md",
+    "baseline": [
+      "OPS02",
+      "ADM13",
+      "BI02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OPS02.php"
+    ]
+  },
+  {
+    "id": "SIM07",
+    "title": "Simular ciclo de vida y comparar métricas",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 38,
+    "depends": [
+      "SIM06",
+      "DAT01",
+      "TAL05",
+      "MKT16"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Simulation/LifecycleScenario.php",
+      "plugins/bsc-chat/app/src/sections/simulation/Lifecycle.jsx",
+      "plugins/bsc-chat/tests/integration/SIM07.php",
+      "tests/e2e/smoke/bsc-chat-sim07.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/SIM07.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión estándar",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM07.md",
+    "baseline": [
+      "OPS04",
+      "MVP01"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app01.spec.js",
+      "plugins/bsc-chat/tests/integration/CON04.php"
+    ]
+  },
+  {
+    "id": "QA11",
+    "title": "Validar el simulador de extremo a extremo",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 39,
+    "depends": [
+      "SIM07",
+      "ACC01",
+      "CONTR01"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/recorridos-locales.md",
+      "tests/e2e/smoke/bsc-chat-qa11.spec.js",
+      "docs/chat-bsc/evidencia/aceptacion/QA11.md"
+    ],
+    "suite": "e2e",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA11.md",
+    "baseline": [
+      "QA03",
+      "QA07",
+      "MVP01"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app06.spec.js",
+      "plugins/bsc-chat/tests/integration/QA03.php"
+    ]
+  },
+  {
+    "id": "QA12",
+    "title": "Demostrar conexión de cada capacidad desde el arranque real",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 39,
+    "depends": [
+      "SIM07",
+      "OPS13",
+      "CONTR01",
+      "IA34"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/fixtures/capabilities.json",
+      "plugins/bsc-chat/tests/Fakes/IntegrationTrace.php",
+      "docs/chat-bsc/pruebas/conexiones-efectivas.md",
+      "plugins/bsc-chat/tests/integration/QA12.php",
+      "docs/chat-bsc/evidencia/aceptacion/QA12.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA12.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/MVP01.php",
+      "plugins/bsc-chat/tests/integration/OPS03.php",
+      "plugins/bsc-chat/tests/integration/CON04.php",
+      "plugins/bsc-chat/tests/integration/QA07.php"
+    ]
+  },
+  {
+    "id": "REV01",
+    "title": "Revisión independiente de cobros y concurrencia",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 40,
+    "depends": [
+      "QA11",
+      "QA12"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/revision-pagos.md",
+      "docs/chat-bsc/evidencia/aceptacion/REV01.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/REV01.md",
+    "baseline": [
+      "QA04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "REV02",
+    "title": "Revisión independiente de privacidad y autonomía",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 40,
+    "depends": [
+      "QA11",
+      "UX14",
+      "QA12"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/revision-privacidad.md",
+      "docs/chat-bsc/evidencia/aceptacion/REV02.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/REV02.md",
+    "baseline": [
+      "QA07"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA07.php"
+    ]
+  },
+  {
+    "id": "OPS11",
+    "title": "Medir carga y recuperar el entorno local",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 40,
+    "depends": [
+      "QA11",
+      "OPS09"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/capacidad-local.md",
+      "docs/chat-bsc/evidencia/aceptacion/OPS11.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS11.md",
+    "baseline": [
+      "QA04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "FIN01",
+    "title": "Cerrar el producto local con evidencia reproducible",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 41,
+    "depends": [
+      "REV01",
+      "REV02",
+      "OPS11"
+    ],
+    "files": [
+      "docs/chat-bsc/evidencia/CORTE-LOCAL.md",
+      "docs/chat-bsc/evidencia/aceptacion/FIN01.md"
+    ],
+    "suite": "audit",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/FIN01.md",
+    "baseline": [
+      "MVP01"
+    ],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app01.spec.js",
+      "plugins/bsc-chat/tests/integration/CON04.php"
+    ]
+  },
+  {
+    "id": "STG01",
+    "title": "Preparar staging saneado y cerrado",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 42,
+    "depends": [
+      "FIN01"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/staging.md",
+      "docs/chat-bsc/evidencia/aceptacion/STG01.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/STG01.md",
+    "baseline": [
+      "F07"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "OPS08",
+    "title": "Ensayar respaldo, apagado y restauración",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "STG01"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/restauracion.md",
+      "docs/chat-bsc/evidencia/aceptacion/OPS08.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS08.md",
+    "baseline": [
+      "OPS01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OPS01.php"
+    ]
+  },
+  {
+    "id": "QA09",
+    "title": "Medir capacidad en servidor equivalente",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "STG01",
+      "OPS11"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/carga-staging.md",
+      "docs/chat-bsc/evidencia/aceptacion/QA09.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA09.md",
+    "baseline": [
+      "QA04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "QA10",
+    "title": "Prueba de aceptación por rol en staging",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "STG01",
+      "ACC01"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/roles-staging.md",
+      "docs/chat-bsc/evidencia/aceptacion/QA10.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA10.md",
+    "baseline": [
+      "QA01"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "CNX08",
+    "title": "Conciliar plantillas de Meta en cuenta de ensayo",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 44,
+    "depends": [
+      "QA02",
+      "MKT16"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Meta/TemplateStoreAdapter.php",
+      "docs/chat-bsc/pruebas/plantillas-meta.md",
+      "docs/chat-bsc/evidencia/aceptacion/CNX08.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX08.md",
+    "baseline": [
+      "MKT09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/MKT09.php"
+    ]
+  },
+  {
+    "id": "CNX09",
+    "title": "Conciliar inversión y conversiones de prueba",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 45,
+    "depends": [
+      "QA06",
+      "BI15"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/atribucion-sandbox.md",
+      "plugins/bsc-chat/src/Infrastructure/Analytics/TestDestination.php",
+      "docs/chat-bsc/evidencia/aceptacion/CNX09.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX09.md",
+    "baseline": [
+      "BI09"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/BI09.php"
+    ]
+  },
+  {
+    "id": "IA10",
+    "title": "Prueba de conectividad real de DeepSeek",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "IA04",
+      "IA05",
+      "IA09",
+      "IA26",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/deepseek.php",
+      "plugins/bsc-chat/tests/live/README.md",
+      "docs/chat-bsc/evidencia/aceptacion/IA10.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA10.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/IA04.php"
+    ]
+  },
+  {
+    "id": "IA22",
+    "title": "Reconocer un producto por foto",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "IA16",
+      "CAT02",
+      "IA31",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Ports/ImageMatcher.php",
+      "plugins/bsc-chat/src/Application/Assistant/IdentifyProduct.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/VisionMatcher.php",
+      "plugins/bsc-chat/tests/integration/IA22.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA22.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA22.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/CAT02.php"
+    ]
+  },
+  {
+    "id": "IA24",
+    "title": "Prueba real de transcripción de voz",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "IA23",
+      "IA31",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/transcribe.php",
+      "plugins/bsc-chat/tests/live/transcribe.md",
+      "docs/chat-bsc/evidencia/aceptacion/IA24.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA24.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA23.php"
+    ]
+  },
+  {
+    "id": "IA35",
+    "title": "Validar OCR con un proveedor autorizado en ensayo",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "IA33",
+      "IA34",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/AI/ScreenshotAdapter.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/live/ocr-checklist.md",
+      "docs/chat-bsc/pruebas/ocr-staging.md",
+      "plugins/bsc-chat/tests/integration/IA35.php",
+      "docs/chat-bsc/evidencia/aceptacion/IA35.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA35.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA16.php",
+      "plugins/bsc-chat/tests/integration/IA23.php"
+    ]
+  },
+  {
+    "id": "QA02",
+    "title": "Ensayo de Meta con cuentas de prueba",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "QA01",
+      "CAN03",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/meta-checklist.md",
+      "plugins/bsc-chat/tests/live/meta-fixtures.php",
+      "docs/chat-bsc/evidencia/aceptacion/QA02.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA02.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/META05.php"
+    ]
+  },
+  {
+    "id": "POS06",
+    "title": "Preparación, despacho y transportadora conectada en pruebas",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 43,
+    "depends": [
+      "POS04",
+      "POS05",
+      "ENV01",
+      "STG01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/CarrierAdapter.php",
+      "plugins/bsc-chat/src/Application/AfterSales/RequestDispatch.php",
+      "plugins/bsc-chat/tests/live/carrier.md",
+      "plugins/bsc-chat/tests/live/POS06.php",
+      "docs/chat-bsc/evidencia/aceptacion/POS06.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/POS06.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/POS04.php"
+    ]
+  },
+  {
+    "id": "QA06",
+    "title": "Pagar en Wompi de pruebas y conciliar Meta",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 44,
+    "depends": [
+      "QA03",
+      "BI09",
+      "PAGO01",
+      "STG01",
+      "QA02"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/checkout-sandbox.md",
+      "plugins/bsc-chat/tests/live/QA06.php",
+      "docs/chat-bsc/evidencia/aceptacion/QA06.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA06.md",
+    "baseline": [],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app06.spec.js",
+      "plugins/bsc-chat/tests/integration/QA03.php"
+    ]
+  },
+  {
+    "id": "QA05",
+    "title": "Auditoría de paquete y publicación gradual",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 45,
+    "depends": [
+      "QA04",
+      "QA01",
+      "QA07",
+      "QA02",
+      "QA06",
+      "OPS08",
+      "QA09",
+      "QA10"
+    ],
+    "files": [
+      "tools/audit-bsc-chat-bundle.cjs",
+      "docs/chat-bsc/operacion-piloto.md",
+      "plugins/bsc-chat/tests/live/QA05.php",
+      "tools/bundle-theme.js",
+      "docs/chat-bsc/evidencia/aceptacion/QA05.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA05.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/QA04.php"
+    ]
+  },
+  {
+    "id": "LAN01",
+    "title": "Capacitar al equipo en Practicar",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 46,
+    "depends": [
+      "QA05"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/capacitacion.md",
+      "plugins/bsc-chat/app/src/sections/home/Training.jsx",
+      "plugins/bsc-chat/app/src/sections/home/Home.jsx",
+      "docs/chat-bsc/evidencia/aceptacion/LAN01.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Haiku",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN01.md",
+    "baseline": [
+      "APP02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/APP02.php",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+    ]
+  },
+  {
+    "id": "LAN02",
+    "title": "Supervisar borradores en piloto interno",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 47,
+    "depends": [
+      "LAN01",
+      "IA10"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/piloto-interno.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN02.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN02.md",
+    "baseline": [
+      "IA19"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA19.php"
+    ]
+  },
+  {
+    "id": "LAN03",
+    "title": "Evaluar acceso Web limitado",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 49,
+    "depends": [
+      "LAN02",
+      "IA11"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/piloto-web.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN03.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN03.md",
+    "baseline": [
+      "WEB05"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WEB05.php"
+    ]
+  },
+  {
+    "id": "LAN04",
+    "title": "Ampliar Web y atender WhatsApp supervisado",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 50,
+    "depends": [
+      "LAN03",
+      "QA02"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/salida-whatsapp.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN04.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN04.md",
+    "baseline": [
+      "META03"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/META03.php"
+    ]
+  },
+  {
+    "id": "LAN07",
+    "title": "Habilitar Instagram de forma independiente",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 51,
+    "depends": [
+      "LAN04"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/salida-instagram.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN07.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN07.md",
+    "baseline": [
+      "META04"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/META04.php"
+    ]
+  },
+  {
+    "id": "LAN05",
+    "title": "Activar seguimiento por finalidad y canal",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 52,
+    "depends": [
+      "LAN07",
+      "CNX08",
+      "POS06"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/seguimiento.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN05.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN05.md",
+    "baseline": [
+      "OUT02"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT02.php"
+    ]
+  },
+  {
+    "id": "LAN06",
+    "title": "Medir primera campaña con control",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 53,
+    "depends": [
+      "LAN05",
+      "CNX09"
+    ],
+    "files": [
+      "docs/chat-bsc/operacion/campana.md",
+      "docs/chat-bsc/evidencia/aceptacion/LAN06.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/LAN06.md",
+    "baseline": [
+      "MKT10"
+    ],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/MKT10.php"
+    ]
+  },
+  {
+    "id": "FIN02",
+    "title": "Cerrar alcance completo y aceptar operación",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 54,
+    "depends": [
+      "LAN06",
+      "IA22",
+      "IA24",
+      "QA05",
+      "IA35"
+    ],
+    "files": [
+      "docs/chat-bsc/evidencia/ACEPTACION-FINAL.md",
+      "docs/chat-bsc/evidencia/aceptacion/FIN02.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/FIN02.md",
+    "baseline": [],
+    "regression": [
+      "tests/e2e/smoke/bsc-chat-app01.spec.js",
+      "plugins/bsc-chat/tests/integration/CON04.php"
+    ]
+  },
+  {
+    "id": "IA11",
+    "title": "Corpus de objeciones y evaluación supervisada",
+    "phase": "R5",
+    "group": "Piloto y aceptación",
+    "wave": 48,
+    "depends": [
+      "IA09",
+      "CAT05",
+      "CAT06",
+      "IA10",
+      "LAN02"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/live/sales-eval.php",
+      "plugins/bsc-chat/tests/live/sales-eval.md",
+      "docs/chat-bsc/evidencia/aceptacion/IA11.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R5",
+    "agent": "Sonnet",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA11.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/unit/IA09.php"
     ]
   }
 ]

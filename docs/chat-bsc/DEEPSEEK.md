@@ -4,9 +4,7 @@ La referencia en PHP 8.2 ilustra once intenciones, el traspaso de una conversaci
 
 ## Qué se puede probar
 
-Prueba adicional de transporte desde la carpeta de referencia con `php tests/deepseek.php`. Por defecto se ejecuta sin red. Para un único ensayo facturable autorizado, con la variable de entorno `BSC_CHAT_DEEPSEEK_KEY` y PHP con cURL y TLS válido, usar `php tests/deepseek.php --live`. Envía una pregunta sintética fija. Sin configuración termina con código 2 antes de llamar al proveedor. El transporte CLI sirve para ensayar el contrato. El adaptador para WordPress se desarrolla en IA04 y se verifica en IA10.
-
-En el paquete de arquitectura, abrir `BSC/referencia-php` y, desde esa carpeta, ejecutar `php tests/run.php`. La prueba usa memoria, un catálogo ficticio y una función HTTP simulada. No necesita WordPress, Composer, base de datos, cuenta de Meta ni clave. La referencia no es un plugin instalable y no ejecuta acciones sobre la tienda.
+El [contrato de producto vigente](plan/ASISTENTE.md) rige la conexión real. La tabla siguiente corresponde a la [muestra PHP](../../tests/bsc-chat-reference/) independiente del módulo. Desde la raíz del tema, ejecutar `php tests/bsc-chat-reference/tests/run.php` y `php tests/bsc-chat-reference/tests/deepseek.php` con dobles sin red. El adaptador del módulo existe en [Infrastructure/AI](../../plugins/bsc-chat/src/Infrastructure/AI/). La conexión y evaluación siguen IA26, IA10 e IA11. No usar `--live` en validaciones ordinarias.
 
 | Archivo dentro de la referencia | Responsabilidad |
 |---|---|

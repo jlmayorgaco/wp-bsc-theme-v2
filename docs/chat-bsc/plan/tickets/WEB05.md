@@ -2,6 +2,14 @@
 
 P1 · Integración · ola 13 · revisión especializada · trabajo local · hito H2
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de WEB05 acredita su alcance original. Para continuar «Conectar el canal web al núcleo» revisar [CAN04](CAN04.md) (Continuidad Web a WhatsApp con verificación), [LAN03](LAN03.md) (Evaluar acceso Web limitado). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** En móvil transferir conserva productos y asunto, sin notas, dirección o token de pago en enlace.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar lo que WEB01 y WEB02 dejaron apagado para que un mensaje del widget llegue a la bandeja y la respuesta de la asesora vuelva a la visitante.

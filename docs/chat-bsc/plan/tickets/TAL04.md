@@ -2,6 +2,14 @@
 
 P3 · Talleres · ola 13 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de TAL04 acredita su alcance original. Para continuar «Asistencia por QR y kit de la sesión» revisar [TAL05](TAL05.md) (Registrar asistencia y entregar kit sin duplicar). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Repetir escaneo o guardar simultáneo entrega una vez y da estado verificable.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Separar QR público del kit y confirmación privada de asistencia por personal autorizado. Guardar lista curada por sesión. Pasar solo líneas elegidas al cotizador y marcar origen de taller.

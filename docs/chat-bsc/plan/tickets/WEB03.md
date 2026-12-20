@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 8 · revisión especializada · trabajo local · hito H2
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de WEB03 acredita su alcance original. Para continuar «Contexto de página, carrito y sesión» revisar [VENTA06](VENTA06.md) (Enlace accionable seguro en el widget Web). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** En 390×570 y 1366×768 se activa por teclado y toque. Enlace revocado explica cómo pedir otro.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 El hilo web conoce el producto que se está viendo, el carrito actual y si hay una clienta con sesión. Agregar un producto desde el chat actúa sobre el carrito real de WooCommerce, con confirmación explícita.

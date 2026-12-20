@@ -2,6 +2,14 @@
 
 P3 · Interfaz · ola 19 · revisión especializada · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de APP02 acredita su alcance original. Para continuar «Conversaciones en la aplicación» revisar [MSG01](MSG01.md) (Mantener el texto escrito durante un envío), [UX12](UX12.md) (Buscar en toda la bandeja autorizada), [UX01](UX01.md) (Verificar la carga integrada en el administrador), [LAN01](LAN01.md) (Capacitar al equipo en Practicar). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Enviar A1, teclear A2 y recibir el acuse. A2 sigue visible. Enviar B1 mientras A sigue pendiente crea su propio comando.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Migrar Conversaciones a la aplicación con paridad completa con la bandeja PHP (`views/inbox.php`, `inbox.js`, hilo, editor, traspaso, nota interna, compra y carrito de SALE07) y los estados de DESIGN.md: tres paneles según el ancho disponible dentro de wp-admin, lista agrupada (Por revisar, Mis chats, Con el bot, Resueltas), búsqueda y filtro, nuevo mensaje sin perder posición de lectura, dos asesoras tomando el hilo, fuera de ventana, entrega incierta, cambio de precio. Mensajes nuevos y cambios de asignación llegan por la capa live sin recargar. Al terminar, `page=bsc-chat-inbox` redirige a `#/conversaciones`.

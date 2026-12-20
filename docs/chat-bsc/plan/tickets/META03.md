@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 4 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META03 acredita su alcance original. Para continuar «Adaptador de WhatsApp» revisar [CAN01](CAN01.md) (Conectar WhatsApp mediante transporte inyectado), [LAN04](LAN04.md) (Ampliar Web y atender WhatsApp supervisado). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Evento repetido crea un turno y una salida. Acuses enviados, entregados y leídos fuera de orden no retroceden.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Leer todos los mensajes y estados por cuenta, referencia de anuncio cuando exista e identificador de usuario admitido incluso sin teléfono. Convertir texto autorizado en petición de salida a transporte inyectado.

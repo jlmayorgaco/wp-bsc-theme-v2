@@ -2,6 +2,14 @@
 
 P3 · Fidelización · ola 11 · revisión estándar · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG05 acredita su alcance original. Para continuar «Bubble Points en el chat» revisar [CRM05](CRM05.md) (Puntos, regalos, encargos y apartado en tienda). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos peticiones para la última unidad obtienen un apartado. Expirar repone una vez. Mostrar saldo solo a titular.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Con identidad verificada: saldo, equivalencia en pesos, próximos vencimientos y canje dentro del enlace de compra.

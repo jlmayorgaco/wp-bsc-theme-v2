@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 3 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META02 acredita su alcance original. Para continuar «Contrato de canal y transporte de prueba» revisar [SIM01](SIM01.md) (Aislar un mundo de ensayo por ejecución), [CAN01](CAN01.md) (Conectar WhatsApp mediante transporte inyectado). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos sesiones con los mismos IDs de pedido y canal jamás comparten eventos. Reiniciar cambia generación y descarta callbacks viejos.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Definir normalización y salida con identificadores de cuenta, remitente, evento, mensaje y tiempo UTC. Transporte limitado por destino aprobado y versión configurable. Retornar entrega con resultado tipado.

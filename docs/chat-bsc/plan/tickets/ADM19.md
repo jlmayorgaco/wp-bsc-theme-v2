@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 15 · revisión especializada · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM19 acredita su alcance original. Para continuar «Conectar las pantallas del asistente y la privacidad del perfil» revisar [CRM04](CRM04.md) (Ficha verificada, preferencias y notas internas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Mostrar dos canales solo tras verificar identidad y permitir desvincular. Las notas nunca salen en chat, prompt o segmentación.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar las pantallas y datos de H3 que quedaron parciales, para que el equipo pueda usarlas en una instalación real.

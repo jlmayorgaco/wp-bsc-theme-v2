@@ -2,6 +2,14 @@
 
 P3 · Fidelización · ola 7 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CRM01 acredita su alcance original. Para continuar «Ficha de cliente verificado y rutina voluntaria» revisar [VENTA08](VENTA08.md) (Recoger envío y perfil opcional en checkout), [CRM04](CRM04.md) (Ficha verificada, preferencias y notas internas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Invitada completa sin perfil. Al aceptar verificar correo antes de asociar, sin tomar una cuenta existente por coincidencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Mostrar perfil mínimo autorizado y preferencias declaradas con origen, edición y borrado. Separar rutina de mañana y noche. Mantener privado el acceso restringido al cuestionario actual.

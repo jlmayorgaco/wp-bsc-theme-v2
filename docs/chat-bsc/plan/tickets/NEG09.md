@@ -2,6 +2,14 @@
 
 P4 · Analítica · ola 15 · revisión estándar · trabajo local · hito H7
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG09 acredita su alcance original. Para continuar «Demanda perdida y objeciones» revisar [CNX05](CNX05.md) (Reportes de ventas, demoras y retención). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dataset de semana con cambio de día local y devolución cuadra con libro. Diferenciar cero, oculto, sin dato y fallo temporal.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Reporte de lo que las clientas piden y no hay, productos agotados más consultados y objeciones más frecuentes por periodo.

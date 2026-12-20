@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 12 · revisión especializada · trabajo local · hito H1
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS07 acredita su alcance original. Para continuar «Conectar el Centro de control, el equipo, los avisos y las herramientas de bandeja» revisar [SUP02](SUP02.md) (Mostrar el alcance exacto del interruptor). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Con WhatsApp pausado y Web activo, cada acción enumera lo afectado y el encabezado concuerda con el servidor.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar en el módulo las piezas de H1 que se aprobaron apagadas: el resumen y la pausa del Centro de control (ADM01), el equipo, los horarios y el reparto (ADM11), los avisos y el resumen diario (ADM12), y las respuestas rápidas, etiquetas, filtros y pospuestos (CX06). Cada pieza recibe su almacén, su controlador y su disparador. Las rutas declaradas por descriptor quedan registradas con su capacidad.

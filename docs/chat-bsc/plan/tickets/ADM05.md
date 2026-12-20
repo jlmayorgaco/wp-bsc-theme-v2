@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 10 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM05 acredita su alcance original. Para continuar «Personalidad, horario y vista previa por canal» revisar [IA27](IA27.md) (Fuentes aprobadas y guiones Markdown por intención). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Un cambio de tono deja precio y stock en herramientas de lectura. Comparar versión, fuentes y vista previa y poder revertir.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Ampliar la pantalla del asistente con tono, saludo, uso de emojis, horario de atención y mensaje fuera de horario. Vista previa del mismo mensaje como WhatsApp, Instagram y chat web.

@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 7 · revisión estándar · trabajo local · hito H2
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de WEB02 acredita su alcance original. Para continuar «Widget de chat en la tienda» revisar [VENTA06](VENTA06.md) (Enlace accionable seguro en el widget Web), [ACC01](ACC01.md) (Accesibilidad completa de tienda y panel). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** En 390×570 y 1366×768 se activa por teclado y toque. Enlace revocado explica cómo pedir otro.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Burbuja y ventana de chat en la tienda con la identidad de BSC. Hilo, estados de envío, indicador de espera y aviso de que responde un asistente. Diseño móvil primero.

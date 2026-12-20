@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 11 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE07 acredita su alcance original. Para continuar «Panel de compra, cotización y confirmación» revisar [BOL01](BOL01.md) (Aislar la bolsa al cambiar de conversación). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Abrir A, B y A con ambas versiones 1. Invertir tres GET y un error. Cada cabecera conserva sus productos y subtotal.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Mostrar búsqueda, ficha, variante, cantidades, diferencia de precio y subtotal. Bloquear edición hasta la toma. Separar Preparar enlace y Enviar enlace con canal, destino enmascarado y caducidad.

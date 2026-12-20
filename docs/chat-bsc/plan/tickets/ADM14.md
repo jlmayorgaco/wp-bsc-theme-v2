@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 10 · revisión estándar · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM14 acredita su alcance original. Para continuar «Activación guiada de canales» revisar [SUP01](SUP01.md) (Reconciliar una pausa de resultado incierto). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** POST aplicado y respuesta perdida muestra «Comprobando» y luego Activo. Una sola escritura incluso al cambiar de cuenta.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Lista de pasos por canal con estado comprobado: configuración presente, webhook verificado, plantillas aprobadas, mensaje de prueba recibido y enviado. Indica el siguiente paso.

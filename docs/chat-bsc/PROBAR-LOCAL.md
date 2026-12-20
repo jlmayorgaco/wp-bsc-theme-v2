@@ -1,89 +1,34 @@
-# Probar el chat de BSC en local
+# Probar Chat BSC sin contactar clientes
 
-Todo es simulado: nadie paga, no se llama a Wompi y los correos no salen del equipo.
+## Exploración segura
 
-## Antes de empezar
+- [Abrir el simulador documental](plan/simulador.html) para recorrer historias ficticias sin instalar el módulo. Verificar con `node docs/chat-bsc/plan/probar-simulador.cjs`.
 
-1. Abre Local y enciende el sitio `bsc`.
-2. Abre una terminal en la carpeta del tema y corre este comando. Deja lista a la clienta y el producto:
+- En una instalación ya configurada en simulación, abrir BSC → Chat BSC → Conversaciones sin seleccionar un hilo. «Abrir demostración» carga ocho conversaciones en memoria. Es una muestra de la bandeja. Las otras áreas conservan el origen de datos de la instalación.
 
-   ```
-   "C:\Users\walla\AppData\Roaming\Local\lightning-services\php-8.2.27+1\bin\win64\php.exe" tools/bsc-chat-local-demo.php preparar
-   ```
+- Asistente → Campo de pruebas tiene controles propios de simulación. El [selector general de datos demo](plan/SIMULACION.md) todavía es trabajo pendiente.
 
-   En esta guía lo llamamos `demo`. Cada vez que veas `demo pagar 123`, escribe el comando de arriba y cambia `preparar` por `pagar 123`. Repite `demo preparar` al empezar cada vuelta: vacía el carrito de la clienta.
+## Pruebas locales de desarrollo
 
-Necesitas **dos ventanas**: una normal, con tu sesión de administradora (la asesora), y una **privada** para la clienta.
+Desde la raíz del tema, usar el [banco de pruebas](plan/CALIDAD.md) y los [ensayos por rol](plan/PRUEBAS-ADVERSARIALES.md). PHP 8.2 con mbstring, Node y Chromium deben estar disponibles. Los scripts de ensayo aceptan `BSC_PHP` y `BSC_WP_ROOT` debe apuntar a la raíz de WordPress si la estructura difiere. No guardar contraseñas ni tokens en la documentación.
 
-## Qué abrir
+## Recorrido técnico anterior de MVP01
 
-| Quién | Enlace |
+**Solo para una copia desechable, aislada y sin datos reales.** El [CLI local](../../tools/bsc-chat-local-demo.php) modifica usuarios, carrito, pedidos y eventos de la base configurada. `preparar` establece un acceso de prueba predecible. No ejecutarlo sobre una copia con información de producción. Verificar antes el dominio de prueba, los mu-plugins de Local, el aislamiento de red y el bloqueo de correo y analítica. Eliminar la copia desechable al finalizar según el proceso de pruebas.
+
+El procedimiento original usaba Local, una sesión de asesora y otra privada de clienta. `php tools/bsc-chat-local-demo.php` acepta los subcomandos siguientes. No forman parte de la instalación prevista ni se ejecutan para preparar un relevo.
+
+| Paso | Observación esperada en el entorno desechable |
 |---|---|
-| Clienta, inicio de sesión | https://bsc.local/wp-login.php |
-| Clienta, producto | https://bsc.local/product/serum-demo-mvp/ |
-| Asesora, conversaciones | https://bsc.local/wp-admin/admin.php?page=bsc-chat#/conversaciones |
+| `preparar` | Crea la cuenta de prueba y producto MVP01, restablece el carrito. Abrir el producto desde la sesión ficticia. |
+| Chat Web | Saludar, cotizar, tomar el chat, revisar la bolsa y solicitar un enlace. Registrar fallos de confirmación y enlaces. No introducir dinero ni medios de pago. |
+| `pedido` y `pagar <id>` | Crea un pedido y simula un evento de pago. No prueba Wompi ni checkout real. |
+| `guia <id>` y `entrega` | Simula guía, adelanta el reloj y ejecuta seguimiento. No prueba un despacho real. |
+| `estado [id]` | Inspeccionar solo datos de la copia sintética. No publicar cookies, pantallazos con identidad ni claves. |
 
-Clienta: usuario `con04-clienta`, contraseña `Prueba-BSC-2026`.
+El ensayo `bsc-chat-mvp.spec.js` con `BSC_MVP_LIVE=1` sí modifica el sitio local. Evitarlo en el flujo normal. Los subcomandos `apagar` y `encender` renombran un mu-plugin, y no restauran los cambios de datos. Mantener separado el bloqueo de salidas de Local.
 
-## Paso a paso
-
-**1. La clienta saluda y pregunta.** En la ventana privada inicia sesión y abre el producto. Toca el botón del chat y escribe:
-
-- `Hola` → responde que es la asistente virtual.
-- `¿Tienen serum demo mvp?` → dice el precio ($50.000) y que está disponible.
-
-**2. Pide comprar.**
-
-- `Quiero comprar serum demo mvp` → te pide confirmar la selección.
-- `sí` → dice que una asesora le comparte el enlace.
-
-**3. La asesora envía el enlace.** En tu ventana normal, abre Conversaciones y entra al chat más reciente.
-
-- Verás la bolsa en solo lectura.
-- Toca **Tomar chat**.
-- Toca **Preparar enlace de pago** y luego **Enviar enlace**.
-- Toca **Devolver al bot**, para que el chat siga solo.
-
-**4. La clienta abre el enlace.** Le llega en el chat. Ábrelo, toca **Agregar a mi carrito** y llegas al checkout. **No pagues.** Vuelve al chat y escribe `Hola`: tras «Devolver al bot», el asistente solo habla cuando ella escribe.
-
-**5. Pedido y pago simulado.** Estos comandos van en la terminal:
-
-```
-demo pedido            (te dice el número, por ejemplo 69680)
-demo pagar 69680
-```
-
-La clienta recibe «Tu pago quedó confirmado».
-
-**6. Guía.** `demo guia 69680`. La clienta recibe «Tu pedido ya tiene guía».
-
-**7. Entrega.** `demo entrega`. Llega la pregunta «¿cómo te fue con tu pedido?». Escribe `1`.
-
-**8. Estado del pedido.** Escribe `¿Dónde está mi pedido?`. Responde con la guía y la entrega, solo porque iniciaste sesión.
-
-**Extra.** Con sesión, `me reenvías el link de pago` y `quiero cambiar la dirección a Carrera 7 # 32-10, Bogotá` los atiende el chat. Sin sesión, te pide verificar la cuenta.
-
-## Prueba automática
-
-`BSC_MVP_LIVE=1 npx playwright test tests/e2e/smoke/bsc-chat-mvp.spec.js --project=desktop --workers=1 --retries=0`
-
-Hace todo lo anterior y guarda capturas en `docs/chat-bsc/evidencia/MVP01-capturas/`.
-
-## Lo que aún no funciona
-
-- El chat solo reconoce a la clienta en una página de **producto o categoría**. En el inicio la trata como visitante.
-- El pedido no sale del checkout real: el comando `pedido` lo crea. Pagar en Wompi no está conectado.
-- WhatsApp e Instagram no están conectados; solo el chat de la web.
-- Cambiar la dirección solo deja una solicitud para el equipo. No la aplica.
-- La pregunta de entrega solo sale por el chat web.
-
-## Apagar la demo
-
-`demo apagar` renombra el archivo `wp-content/mu-plugins/bsc-chat-local.php` y el chat desaparece del sitio. Para volver: `demo encender`.
-
-El bloqueo de correos, GA4 y Meta vive aparte, en `wp-content/mu-plugins/bsc-local-safety.php`, y **no se apaga con la demo**. No lo borres: la base local es copia de producción y tiene correos reales de clientas.
-
-## Para desarrolladores: `npm run check`
+## Compilación para desarrollo
 
 Un solo comando compila y valida todo el tema. Desde la carpeta del tema:
 
@@ -96,7 +41,7 @@ Ejecuta estos pasos en orden y se detiene en el primero que falle, con un mensaj
 3. `build:chat-copy`: regenera `plugins/bsc-chat/generated/copy.php` a partir de los textos.
 4. `lint`: todos los `lint:*` (codificación, URLs locales, estilos en línea, JS, SCSS, Stylelint, CSS, app y textos sincronizados, PHP).
 
-Tarda cerca de 80 s, casi todo en la revisión de sintaxis PHP. Como los pasos 1 a 3 reescriben archivos versionados, después de ejecutarlo revisa `git status` y guarda juntos el fuente y su salida.
+Como los pasos 1 a 3 reescriben archivos versionados, después de ejecutarlo revisa `git status` y guarda juntos el fuente y su salida.
 
 Reglas que conviene recordar:
 

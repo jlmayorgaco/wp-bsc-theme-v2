@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 8 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS01 acredita su alcance original. Para continuar «Observabilidad, pausa, reintento y recuperación» revisar [SUP01](SUP01.md) (Reconciliar una pausa de resultado incierto), [OPS09](OPS09.md) (Medir salud y recuperar cola estancada), [OPS08](OPS08.md) (Ensayar respaldo, apagado y restauración). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** POST aplicado y respuesta perdida muestra «Comprobando» y luego Activo. Una sola escritura incluso al cambiar de cuenta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Estado por canal, edad de cola, errores, versiones y último resultado sin secretos. Interruptor por canal. Barrer reservas vencidas, pagos huérfanos y trabajos atrasados con lotes y límites.

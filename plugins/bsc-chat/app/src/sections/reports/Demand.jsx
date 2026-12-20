@@ -4,9 +4,10 @@
 // Regla de la ficha: un período sin datos no se dibuja como cero. «Sin dato» es que no hubo hechos, «Oculto» es que BI10 o BI12
 // ocultaron un grupo pequeño, un cero real es 0. Si hay productos ocultos, el total visible es «N o más». Una muestra pequeña se avisa.
 // Todo texto del servidor entra como texto de React.
-import { createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { createElement, Fragment, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, fatalKind } from '../assistant/common.jsx';
-import { Reports, bogota, checkPeriod } from './Reports.jsx';
+import { ViewNav } from '../../shell/Nav.jsx';
+import { Reports, KINDS, bogota, checkPeriod } from './Reports.jsx';
 
 const NUMBER = new Intl.NumberFormat('es-CO');
 const SPANS = [7, 14, 28];
@@ -321,6 +322,13 @@ export function Demand({ config, client }) {
 /** `#/reportes` es el panel de reportes; `#/reportes/demanda` es esta pantalla. */
 export function ReportsArea(props) {
   const path = (props.route && props.route.path) || '';
-  if (/\/demanda$/.test(path)) return <Demand config={props.config} client={props.client} />;
-  return <Reports config={props.config} client={props.client} />;
+  const current = KINDS.find((item) => item.href === '#' + path) || KINDS[0];
+  return (
+    <>
+      <ViewNav title="Informes" items={KINDS} current={current.id} label="Informe" />
+      {current.id === 'demand'
+        ? <Demand config={props.config} client={props.client} />
+        : <Reports config={props.config} client={props.client} index={props.index} kind={current.id} />}
+    </>
+  );
 }

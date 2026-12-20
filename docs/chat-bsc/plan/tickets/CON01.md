@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 14 · revisión estándar · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CON01 acredita su alcance original. Para continuar «Catálogo de textos completo y regenerado» revisar [UX07](UX07.md) (Mensajes breves con acción siguiente). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Fallo al validar proveedor explica cómo reintentar o pedir acceso. Nunca muestra HTML crudo.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 `generated/copy.php` está vacío desde el origen y `node tools/build-bsc-chat-copy.cjs` falla porque `sources` lista cuatro archivos que nunca existieron (`prompts/report-intent.md`, `reminder.md`, `care.md`, `workshop.md`; pertenecen a fichas pausadas de H6). Sin catálogo, `MarkdownReplies::render()` falla y todo turno termina derivado.

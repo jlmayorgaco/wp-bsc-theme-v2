@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 12 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE08 acredita su alcance original. Para continuar «Cierre conversacional con aprobación explícita» revisar [VENTA01](VENTA01.md) (Confirmación inequívoca ligada a una propuesta). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «¿Sí?», «Dale?», «Sí 👎» y «Sí ❌» piden aclaración, sin aprobación, enlace ni evento de venta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Interpretar propuesta de líneas, confirmar variante, cantidad y oferta antes del checkout. Para piloto asistido ofrecer al equipo el borrador y la selección, sin hacerse pasar por agente. Reusar acciones de cotizar y compartir.

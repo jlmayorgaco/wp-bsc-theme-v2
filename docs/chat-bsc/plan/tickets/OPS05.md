@@ -2,6 +2,14 @@
 
 P4 · Operación · ola 16 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS05 acredita su alcance original. Para continuar «Conectar medición y retiro de vínculos» revisar [BI14](BI14.md) (Unificar eventos, ingresos y atribución sin duplicados). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Una sesión con dos campañas y devolución conserva ingreso neto y una sola atribución con regla visible.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Enlazar proyecciones a cambios confirmados, sincronización programada y panel. Completar purga, configuración de analítica y endpoints separados. Documentar el calendario de tareas y su apagado.

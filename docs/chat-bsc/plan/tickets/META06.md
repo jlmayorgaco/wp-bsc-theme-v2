@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 4 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META06 acredita su alcance original. Para continuar «Política de salida y vencimiento del canal» revisar [SEC03](SEC03.md) (Entregar responsable y ventana reales por hilo). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Probar un segundo antes y después de vencer, cambio de responsable y reloj cliente desviado. Nunca sale texto no elegible.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Decidir si responder según cuenta, permiso, último mensaje elegible, tipo de comunicación, ventana y plantilla autorizada. Parámetros de política versionados por canal. Devolver razón legible.

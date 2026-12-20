@@ -2,6 +2,14 @@
 
 P2 · Posventa · ola 11 · revisión especializada · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG04 acredita su alcance original. Para continuar «Confirmación de contraentrega» revisar [VENTA08](VENTA08.md) (Recoger envío y perfil opcional en checkout), [PAGO02](PAGO02.md) (Contraentrega, cancelación y pago tardío). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Invitada completa sin perfil. Al aceptar verificar correo antes de asociar, sin tomar una cuenta existente por coincidencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Antes de despachar un pedido contraentrega, pedir confirmación por el canal permitido. Sin respuesta en el plazo, el pedido queda marcado para revisión.

@@ -2,6 +2,14 @@
 
 P3 · Posventa · ola 14 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de POS05 acredita su alcance original. Para continuar «Unificar estado de entrega visible» revisar [ENV01](ENV01.md) (Preparar despacho y conciliar guía). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos workers crean una solicitud de guía y un aviso. Un evento viejo no cambia entregado a tránsito.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Revisar la contradicción actual de completed entre el progreso de cuenta y los correos. Definir evidencia única para entregado sin romper los pedidos históricos ni la confirmación de pago.

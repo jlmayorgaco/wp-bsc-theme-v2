@@ -2,6 +2,14 @@
 
 P3 · Compra · ola 14 · revisión especializada · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT12 acredita su alcance original. Para continuar «Oferta de campaña» revisar [MKT16](MKT16.md) (Ofertas, contexto de respuesta y plantillas simuladas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Duplicado idéntico concilia. Mismo nombre con contenido distinto exige revisión. Responder referencia la oferta correcta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Adjuntar a una campaña un cupón de uso único por persona, un regalo, puntos dobles o envío gratis, con vigencia y tope de presupuesto.

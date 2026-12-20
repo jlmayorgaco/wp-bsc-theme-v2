@@ -1,5 +1,7 @@
 # Contratos HTTP de BSC Chat
 
+> Referencia de diseño. El registro efectivo se contrasta con [Routes.php](../../plugins/bsc-chat/src/Http/Routes.php), [descriptores](../../plugins/bsc-chat/routes/) y [Module.php](../../plugins/bsc-chat/src/Module.php). Consultar [CONTR01](plan/tickets/CONTR01.md) y [la guía de canales](plan/CANALES.md) antes de configurar un callback. La lista inicial no certifica una conexión activa.
+
 **Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 39 operaciones, 33 rutas y 42 esquemas. El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
 
 [Ver la separación entre Domain y Application](CAPAS.md). La última columna identifica el método propuesto que recibe el caso ya validado. Los dos retos GET de Meta se resuelven en el adaptador HTTP.

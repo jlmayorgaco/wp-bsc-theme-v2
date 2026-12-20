@@ -1,7 +1,8 @@
 // Lista de conversaciones agrupada (Por revisar, Mis chats, Equipo, Con el bot, Resueltas), con búsqueda y canal.
 // Paridad con assets/js/inbox.js. Todo texto del servidor entra como texto de React.
-import { Fragment, createElement, useMemo, useRef, useState } from '@wordpress/element';
-import { CHANNELS, STATE_NAMES, buildGroups, channelName, clock, initials, previewOf } from './store.js';
+import { Fragment, createElement, useRef, useState } from '@wordpress/element';
+import { CHANNELS, STATE_NAMES, channelName, clock, initials, previewOf } from './store.js';
+import { Icon } from '../../shell/InboxControls.jsx';
 
 export function ChannelBadge({ channel }) {
   if (channel === 'whatsapp') {
@@ -23,12 +24,15 @@ export function ChannelBadge({ channel }) {
       </span>
     );
   }
+  if (channel === 'web') {
+    return <span className="bsc-conv__badge bsc-conv__badge--web" aria-hidden="true"><Icon name="web" /></span>;
+  }
   return null;
 }
 
 export function Avatar({ thread }) {
   return (
-    <span className="bsc-conv__avatar" aria-hidden="true">
+    <span className="bsc-conv__avatar" data-channel={thread.channel} aria-hidden="true">
       {initials(thread.display_name)}
       <ChannelBadge channel={thread.channel} />
     </span>
@@ -59,15 +63,14 @@ function Row({ thread, selected, onOpen }) {
 }
 
 /**
- * @param {{threads:object, status:string, selectedId:string, userId:number, canTeam:boolean, onOpen:Function,
+ * @param {{groups:Array, status:string, selectedId:string, onOpen:Function,
  *   onRetry:Function, onMore:Function|null, filters:{term:string, channel:string}, setFilters:Function}} props
  */
-export function List({ threads, status, selectedId, userId, canTeam, onOpen, onRetry, onMore, filters, setFilters }) {
+export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filters, setFilters }) {
   const [collapsed, setCollapsed] = useState(() => new Set(['resolved']));
   const search = useRef(null);
   const { term, channel } = filters;
   const filtering = Boolean(term.trim() || channel);
-  const groups = useMemo(() => buildGroups(threads, { term, channel, userId, canTeam }), [threads, term, channel, userId, canTeam]);
   const pending = groups.filter((group) => group.key !== 'resolved').length;
 
   const toggle = (key) => setCollapsed((previous) => {
@@ -124,19 +127,19 @@ export function List({ threads, status, selectedId, userId, canTeam, onOpen, onR
   return (
     <section className="bsc-conv__list" aria-label="Lista de conversaciones">
       <div className="bsc-conv__list-head">
-        <h1 className="bsc-app__title" tabIndex="-1">Conversaciones</h1>
         <div className="bsc-conv__filters">
-          <label>
-            <span className="bsc-app__sr">Buscar conversación</span>
-            <input ref={search} type="search" placeholder="Buscar conversación" maxLength="128" value={term} onChange={(event) => setFilters({ term: event.target.value, channel })} />
-          </label>
+          <h1 className="bsc-app__title" tabIndex="-1">Conversaciones</h1>
           <label>
             <span className="bsc-app__sr">Canal</span>
             <select value={channel} onChange={(event) => setFilters({ term, channel: event.target.value })}>
-              <option value="">Canal</option>
-              <option value="whatsapp">WhatsApp</option>
-              <option value="instagram">Instagram</option>
+              <option value="">Todos los canales</option>
+              {Object.entries(CHANNELS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
             </select>
+          </label>
+          <label className="bsc-conv__search-field">
+            <Icon name="search" />
+            <span className="bsc-app__sr">Buscar conversación</span>
+            <input ref={search} type="search" placeholder="Buscar conversación" maxLength="128" value={term} onChange={(event) => setFilters({ term: event.target.value, channel })} />
           </label>
         </div>
       </div>

@@ -1,5 +1,9 @@
 # Diagnóstico de la app de administración de BSC Chat
 
+> Archivo histórico. Para decidir qué ejecutar, consultar la [guía de continuidad](../CLAUDE.md).
+
+Medición histórica anterior a los cambios en el shell de WordPress. Contrastar cada hipótesis con [las pruebas por rol](../plan/PRUEBAS-ADVERSARIALES.md) y las fichas UX y PERF del [plan vigente](../plan/ROADMAP-PRODUCCION.md) antes de modificar.
+
 Fecha de medición: 2026-12-20. Entorno: https://bsc.local (Local, PHP 8.2 con la cola de Action Scheduler en `shutdown`), Chromium con Playwright, sesión de administradora.
 No se cambió ningún archivo del repo (`git status` limpio antes y después). Las compilaciones se hicieron en una copia en `uxdiag\buildcopy\`.
 Capturas: `uxdiag\shots\` (15 secciones × 1440 y 390 px), `uxdiag\frames\` (cuadros de carga con su marca de tiempo) y hojas de contactos `sheet-seg-cold.png`, `sheet-seg-warm.png`.

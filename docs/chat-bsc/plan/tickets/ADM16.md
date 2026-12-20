@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 15 · revisión especializada · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM16 acredita su alcance original. Para continuar «Constructor de campañas» revisar [UX09](UX09.md) (Dividir ajustes largos en pasos recuperables), [CNX02](CNX02.md) (Completar ciclo y coste de campaña). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** A 390 px se llega al primer control y a la acción de cada paso sin atravesar otros formularios.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Cuatro pasos: cuándo, a quién, qué mensaje y qué límites. Recetas listas, tamaño de audiencia en vivo, vista previa con una clienta real, costo estimado y envío de prueba al número propio.

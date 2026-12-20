@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 11 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM06 acredita su alcance original. Para continuar «Campo de pruebas con explicación» revisar [SIM02](SIM02.md) (Exponer escenarios y comandos de simulación), [SIM06](SIM06.md) (Ensayar caídas de proveedor y traspaso). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Repetir evento con igual clave y versión produce la misma secuencia. Otro actor, firma vieja o reloj regresivo se rechazan.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Chatear con el asistente como si fuera una clienta y ver al lado por qué decidió: intención, nivel de autonomía, herramientas usadas, fuente, guardias aplicados y costo. Guardar la conversación como caso del corpus.

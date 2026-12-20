@@ -8,7 +8,7 @@
 // `/resume`, `/resolve`, `/assign`, `/cart`, `agents`) y, en la bolsa (APP06), `PUT /cart`, `/cart/link`, `/cart/share`,
 // `products` y `/orders`. La lista llega por la capa `live` (tema `inbox`, cada 2 s con la
 // pestaña visible); el hilo abierto se vuelve a leer cuando su versión o su última actividad cambian.
-import { createElement, useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { classify, isFatal, uuid } from '../../api.js';
 import { navigate } from '../../router.js';
 import { Forbidden, SessionExpired } from '../../shell/States.jsx';
@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { STATE_NAMES, cartChanges, cartFacts, mergeMessages, mergeThreads, parseRoute, pathFor } from './store.js';
+import { STATE_NAMES, buildGroups, cartChanges, cartFacts, mergeMessages, mergeThreads, parseRoute, pathFor } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -34,7 +34,7 @@ function useOnline() {
   return online;
 }
 
-export function Inbox({ config, client, live, route }) {
+export function Inbox({ config, client, live, route, session }) {
   const parsed = parseRoute(route.path);
   const id = parsed.id;
   const view = id ? (parsed.cart ? 'detail' : 'chat') : 'list';
@@ -51,9 +51,12 @@ export function Inbox({ config, client, live, route }) {
   const [fatal, setFatal] = useState(null);
   const [next, setNext] = useState(null);
   const [filters, setFilters] = useState({ term: '', channel: '' });
+  const canTeam = can('assign');
+  const groups = useMemo(() => buildGroups(threads, { ...filters, userId, canTeam }), [threads, filters, userId, canTeam]);
   const [history, setHistory] = useState({ id: '', status: 'idle', items: [], next: null, loadingOlder: false });
   const [cart, setCart] = useState({ id: '', status: 'idle', data: null, changes: {}, before: null });
   const [confirmed, setConfirmed] = useState(false);
+  const [closedBag, setClosedBag] = useState('');
   const [gone, setGone] = useState('');
   const [busyId, setBusyId] = useState('');
   const [assignees, setAssignees] = useState([]);
@@ -61,11 +64,13 @@ export function Inbox({ config, client, live, route }) {
   const [announcement, setAnnouncement] = useState('');
   const threadsRef = useRef(threads);
   threadsRef.current = threads;
-  const drafts = useRef(new Map());
-  const pending = useRef(new Map());
+  const drafts = useRef(session.drafts);
+  const pending = useRef(session.pending);
   const baselines = useRef({});
   const moreLoaded = useRef(false);
-  const generation = useRef(0);
+  const canSell = can('sell');
+  const sale = useMemo(() => ({ id, api }), [id, api]);
+  const activeSale = useRef(null);
   const previous = useRef({ id: '', state: '', owner: null, view: 'list' });
   const titleRef = useRef(null);
   const detailRef = useRef(null);
@@ -74,7 +79,7 @@ export function Inbox({ config, client, live, route }) {
   const first = useRef(true);
 
   const announce = (text) => setAnnouncement(text);
-  const selected = id ? threads[id] : null;
+  const selected = id && gone !== id ? threads[id] : null;
 
   // Pila mínima de rutas: Atrás vuelve con el historial si el nivel anterior es el padre, y reemplaza si no.
   useEffect(() => {
@@ -88,7 +93,12 @@ export function Inbox({ config, client, live, route }) {
   const merge = useCallback((items) => setThreads((current) => mergeThreads(current, items)), []);
   const fail = useCallback((error) => {
     const kind = classify(error);
-    if (kind === 'forbidden' || kind === 'session') { setFatal(kind); return true; }
+    if (kind === 'forbidden' || kind === 'session') {
+      drafts.current.clear();
+      pending.current.clear();
+      setFatal(kind);
+      return true;
+    }
     return false;
   }, []);
 
@@ -153,10 +163,33 @@ export function Inbox({ config, client, live, route }) {
     }
   }, [fail]);
 
-  const loadCart = useCallback(async (threadId, signal) => {
-    if (!can('sell')) return;
+  // Cada visita tiene su propia identidad, incluso al volver A → B → A. La apertura,
+  // el sondeo y el reintento comparten una sola lectura vigente por visita.
+  useLayoutEffect(() => {
+    const scope = { sale, request: null };
+    activeSale.current = scope;
+    return () => {
+      activeSale.current = null;
+      scope.request?.abort();
+    };
+  }, [sale]);
+
+  const loadCart = useCallback(async () => {
+    const scope = activeSale.current;
+    const threadId = sale.id;
+    if (!canSell || !threadId || scope?.sale !== sale) return;
+    scope.request?.abort();
+    const request = new AbortController();
+    scope.request = request;
+    // Una respuesta ya recibida (o un cliente simulado) puede ignorar la cancelación.
+    const current = () => activeSale.current === scope && scope.request === request;
     try {
-      const data = await apiRef.current.get('threads/' + encodeURIComponent(threadId) + '/cart', { signal });
+      const data = await sale.api.get('threads/' + encodeURIComponent(threadId) + '/cart', { signal: request.signal });
+      if (!current()) return;
+      if (data?.thread_id !== threadId) {
+        setCart({ id: threadId, status: 'error', data: null, changes: {}, before: null });
+        return;
+      }
       const facts = cartFacts(data);
       if (!baselines.current[threadId]) baselines.current[threadId] = facts;
       const changes = cartChanges(baselines.current[threadId], data);
@@ -166,13 +199,13 @@ export function Inbox({ config, client, live, route }) {
       });
       if (Object.keys(changes).length > 0) setConfirmed(false);
     } catch (error) {
-      if (error && error.name === 'AbortError') return;
+      if (!current() || error?.name === 'AbortError') return;
       if (error && error.status === 404) { setCart({ id: threadId, status: 'ready', data: null, changes: {}, before: null }); return; }
       // Un 403 al leer la bolsa es de este hilo (no es dueña, o no hay compra): no retira el permiso de toda la vista.
       if (error && error.status === 403) { setCart({ id: threadId, status: 'forbidden', data: null, changes: {}, before: null }); return; }
-      if (!fail(error)) setCart((now) => ({ ...now, id: threadId, status: 'error' }));
+      if (!fail(error)) setCart((now) => now.id === threadId ? { ...now, status: 'error' } : now);
     }
-  }, [fail]);
+  }, [sale, canSell, fail]);
 
   useEffect(() => {
     if (!id) {
@@ -189,15 +222,16 @@ export function Inbox({ config, client, live, route }) {
     (async () => {
       try {
         const thread = await apiRef.current.get('threads/' + encodeURIComponent(id), { signal: controller.signal });
+        if (controller.signal.aborted) return;
         merge([thread]);
       } catch (error) {
-        if (error && error.name === 'AbortError') return;
+        if (controller.signal.aborted || error?.name === 'AbortError') return;
         if (error && error.status === 404) { setGone(id); return; }
         if (fail(error)) return;
         if (!threadsRef.current[id]) { setHistory({ id, status: 'error', items: [], next: null, loadingOlder: false }); return; }
       }
       loadHistory(id, controller.signal, false);
-      loadCart(id, controller.signal);
+      loadCart();
     })();
     return () => controller.abort();
   }, [id, demo, merge, fail, loadHistory, loadCart]);
@@ -207,14 +241,14 @@ export function Inbox({ config, client, live, route }) {
   useEffect(() => {
     if (!id || !stamp || history.id !== id || history.status !== 'ready') return;
     loadHistory(id, undefined, true);
-    loadCart(id);
+    loadCart();
   }, [stamp]);
 
   // La bolsa también se relee cada 10 s con la pestaña visible: un precio o un stock cambian sin tocar el hilo.
   useEffect(() => {
     if (!id || demo || !can('sell')) return undefined;
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'hidden') loadCart(id);
+      if (document.visibilityState !== 'hidden' && rowsRoot.current?.querySelector('.bsc-conv__detail')?.clientWidth) loadCart();
     }, 10000);
     return () => window.clearInterval(timer);
   }, [id, demo, loadCart]);
@@ -240,7 +274,7 @@ export function Inbox({ config, client, live, route }) {
     if (onlineFirst.current) { onlineFirst.current = false; return; }
     if (!online) return;
     if (!demo) live.refresh('inbox');
-    if (id) { loadHistory(id, undefined, true); loadCart(id); }
+    if (id) { loadHistory(id, undefined, true); loadCart(); }
   }, [online]);
 
   // Foco al cambiar de nivel (no en la primera pintura).
@@ -346,6 +380,8 @@ export function Inbox({ config, client, live, route }) {
 
   const startDemo = () => {
     const source = createDemoClient(userId);
+    drafts.current = new Map();
+    pending.current = new Map();
     setThreads({});
     setNext(null);
     setStatus('loading');
@@ -361,8 +397,18 @@ export function Inbox({ config, client, live, route }) {
     const person = assignees.find((item) => String(item.user_id) === String(selected.owner_id));
     return person ? person.display_name : (selected.owner_name || 'otra asesora');
   })();
-  const uncertain = history.items.some((message) => message.delivery === 'uncertain');
+  const closeBag = () => {
+    setClosedBag(id);
+    if (parsed.cart) up(pathFor(id));
+    else titleRef.current?.focus({ preventScroll: true });
+  };
+  const openBag = () => {
+    setClosedBag('');
+    navigate(pathFor(id, true));
+    loadCart();
+  };
   const simulation = config.mode === 'simulation';
+  const hideBag = view !== 'detail' && (!id || !can('sell') || id === closedBag);
 
   let thread;
   if (selected) {
@@ -373,7 +419,9 @@ export function Inbox({ config, client, live, route }) {
         titleRef={titleRef}
         canSell={can('sell')}
         onBack={() => up(pathFor(''))}
-        onBag={() => navigate(pathFor(selected.id, true))}
+        owner={selected.state === 'human' && String(selected.owner_id) === String(userId)}
+        quantity={cart.id === id ? cart.data?.lines?.reduce((sum, line) => sum + line.quantity, 0) : 0}
+        onBag={openBag}
         onOlder={olderMessages}
         onRetry={() => { setHistory({ id: selected.id, status: 'loading', items: [], next: null, loadingOlder: false }); loadHistory(selected.id, undefined, false); }}
         onSeen={markSeen}
@@ -388,21 +436,35 @@ export function Inbox({ config, client, live, route }) {
           online={online}
           assignees={assignees}
           ownerName={ownerName}
-          uncertain={uncertain}
           notice={notices[selected.id] || ''}
           run={run}
         />
       </Thread>
+    );
+  } else if (!id) {
+    const waiting = status === 'ready' ? groups.find((group) => group.key === 'waiting')?.items[0] : null;
+    thread = (
+      <section className="bsc-conv__thread bsc-conv__welcome" aria-label="Conversación">
+        <svg width="62" height="48" viewBox="0 0 62 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+          <path fill="#f7c0cd" d="M24 17h24a11 11 0 0 1 11 11v16l-8-5H27a11 11 0 0 1-11-11Z" />
+          <path fill="white" d="M15 3h18a12 12 0 0 1 12 12v3a12 12 0 0 1-12 12H13L3 36V15A12 12 0 0 1 15 3Z" />
+          <path d="M13 15q3-4 6 0t6 0 6 0 5 0" />
+        </svg>
+        <h2>{waiting ? 'Hay conversaciones en espera' : 'Selecciona una conversación'}</h2>
+        {waiting ? (
+          <button type="button" className="bsc-conv__button" onClick={() => open(waiting.id)}>Ver el siguiente chat</button>
+        ) : <p>Elige un chat de la lista para ver el historial y responder.</p>}
+      </section>
     );
   } else {
     thread = (
       <section className="bsc-conv__thread" aria-label="Conversación">
         <div className="bsc-conv__thread-head">
           <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__back" onClick={() => up(pathFor(''))}>← Volver</button>
-          <h2 tabIndex="-1" ref={titleRef}>{gone ? 'Conversación no disponible' : id ? 'Cargando conversación…' : 'Selecciona una conversación'}</h2>
+          <h2 tabIndex="-1" ref={titleRef}>{gone ? 'Conversación no disponible' : 'Cargando conversación…'}</h2>
         </div>
-        <p className="bsc-conv__empty" role="status" data-state={gone ? 'gone' : id ? 'loading' : 'idle'}>
-          {gone ? 'Esta conversación ya no está disponible o no tienes acceso a ella.' : id ? 'Cargando…' : 'Elige un chat de la lista para ver el historial y responder.'}
+        <p className="bsc-conv__empty" role="status" data-state={gone ? 'gone' : 'loading'}>
+          {gone ? 'Esta conversación ya no está disponible o no tienes acceso a ella.' : 'Cargando…'}
         </p>
         {gone ? <button type="button" className="bsc-conv__button bsc-conv__gone" onClick={() => navigate(pathFor(''), { replace: true })}>Volver a la lista</button> : null}
       </section>
@@ -414,7 +476,7 @@ export function Inbox({ config, client, live, route }) {
       {simulation ? (
         <div className="bsc-conv__demo" data-demo-bar>
           {demo ? 'Simulación · Los mensajes no se envían' : 'Modo simulado · Sin conexión a canales externos'}
-          {demo ? null : <button type="button" className="bsc-conv__button" data-demo-start onClick={startDemo}>Abrir demostración</button>}
+          {demo || id ? null : <button type="button" className="bsc-conv__button" data-demo-start onClick={startDemo}>Abrir demostración</button>}
         </div>
       ) : null}
       {fatal === 'session' ? (
@@ -423,13 +485,11 @@ export function Inbox({ config, client, live, route }) {
           <p>Tus borradores siguen en esta pantalla.</p>
         </div>
       ) : null}
-      <div className="bsc-conv__workspace" data-view={view} ref={rowsRoot}>
+      <div className="bsc-conv__workspace" data-view={view} data-bag-hidden={hideBag || undefined} ref={rowsRoot}>
         <List
-          threads={threads}
+          groups={groups}
           status={status}
           selectedId={id}
-          userId={userId}
-          canTeam={can('assign')}
           onOpen={open}
           onRetry={retryList}
           onMore={more}
@@ -450,11 +510,11 @@ export function Inbox({ config, client, live, route }) {
           history={history}
           titleRef={detailRef}
           announce={announce}
-          onReload={() => loadCart(id)}
+          onReload={loadCart}
           onThread={(latest) => merge([latest])}
-          onBack={() => up(pathFor(id))}
+          onBack={closeBag}
           onConfirm={() => { baselines.current[id] = cartFacts(cart.data); setCart((now) => ({ ...now, changes: {}, before: baselines.current[id] })); setConfirmed(true); }}
-          onRetry={() => loadCart(id)}
+          onRetry={loadCart}
         />
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-conv-status>{announcement}</p>

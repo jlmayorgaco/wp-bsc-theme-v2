@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 13 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT04 acredita su alcance original. Para continuar «Recuperar cotización, carrito o intento fallido» revisar [SEG01](SEG01.md) (Recuperar compra y recompra sin duplicar). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Compra completada el mismo minuto cancela ambos seguimientos. Recompra parcial actualiza solo su variante.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Distinguir cotización guardada con fecha solicitada, carrito abandonado y pago incierto. Releer carrito y disponibilidad. Recordar una vez por motivo permitido con importe vigente.

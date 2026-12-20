@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 5 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META01 acredita su alcance original. Para continuar «Verificación de webhooks y reto literal» revisar [CAN01](CAN01.md) (Conectar WhatsApp mediante transporte inyectado). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Evento repetido crea un turno y una salida. Acuses enviados, entregados y leídos fuera de orden no retroceden.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Dos rutas de Meta con secret y token por cuenta. En GET devolver el reto literal y en POST verificar firma sobre bytes crudos con comparación segura antes de normalizar. Límite de tamaño y cuenta permitida.

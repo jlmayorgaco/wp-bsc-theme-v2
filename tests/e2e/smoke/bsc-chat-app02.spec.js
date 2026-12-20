@@ -304,6 +304,60 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     expect(state.calls.every((call) => call.nonce === 'fixture-nonce')).toBe(true);
   });
 
+  test('la bandeja mantiene WordPress, abre el siguiente chat y permite ampliar el hilo', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '', { width: 1366, height: 768 });
+    await expect(page.locator('#adminmenuwrap')).toBeVisible();
+    await expect(page.locator('#wpadminbar')).toBeVisible();
+    await expect(page.locator('#wpbody-content .wrap #bsc-chat-app')).toBeVisible();
+    await expect(page.locator('.bsc-conv__detail')).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Canal' }).locator('option[value="web"]')).toHaveText('Web');
+    await page.getByRole('button', { name: 'Ver el siguiente chat' }).click();
+    await expect(page.locator('.bsc-conv__thread h2')).toHaveText('Sofía Ríos');
+    expect(writes(state, 'take')).toHaveLength(0);
+    await row(page, 'Daniela Torres').click();
+    const draft = page.getByLabel('Respuesta al cliente');
+    await draft.fill('Conservar al plegar la bolsa');
+    const thread = page.locator('.bsc-conv__thread');
+    const width = (await thread.boundingBox()).width;
+    await page.getByRole('button', { name: '← Volver al chat' }).click();
+    await expect(page.locator('.bsc-conv__detail')).toBeHidden();
+    expect((await thread.boundingBox()).width).toBeGreaterThan(width);
+    await page.getByRole('button', { name: 'Bolsa' }).click();
+    await expect(page.locator('.bsc-conv__detail')).toBeVisible();
+    await expect(draft).toHaveValue('Conservar al plegar la bolsa');
+    const menu = page.getByRole('button', { name: 'Acciones de la conversación' });
+    await menu.click();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
+    await page.getByRole('link', { name: 'Asistente', exact: true }).click();
+    await expect(page).toHaveURL(/#\/asistente\//);
+    await expect(page.locator('#adminmenuwrap')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.bsc-conv__thread h2')).toHaveText('Daniela Torres');
+    await expect(draft).toHaveValue('Conservar al plegar la bolsa');
+  });
+
+  test('con envío incierto cabe el editor dentro del área de wp-admin', async ({ context, page }) => {
+    const state = await serve(context);
+    for (const [width, height, mode] of [[1366, 768, 'supervised'], [390, 844, 'supervised'], [320, 640, 'simulation'], [390, 570, 'simulation']]) {
+      state.mode = mode;
+      await open(page, '#/conversaciones/' + MINE, { width, height });
+      await expect(page.locator('[data-delivery="uncertain"]')).toBeVisible();
+      const send = page.getByRole('button', { name: 'Enviar respuesta' });
+      await expect(send).toBeInViewport({ ratio: 1 });
+      const box = await send.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      const history = await page.locator('[data-history]').boundingBox();
+      if (height >= 768) expect(history.height).toBeGreaterThanOrEqual(height * 0.45);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+
   test('bandeja vacía: solo queda el acceso a resueltas', async ({ context, page }) => {
     await serve(context, { threads: [thread(4, { id: DONE, display_name: 'Isabel López', state: 'resolved' })], messages: { [DONE]: [] } });
     await open(page);
@@ -412,6 +466,7 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     expect(writes(state, 'take')[0].key).toMatch(UUID);
     await expect(page.locator('.bsc-conv__group-toggle[data-group="mine"]')).toContainText('4');
     // Transferir.
+    await page.getByRole('button', { name: 'Acciones de la conversación' }).click();
     await page.locator('[data-action="assign"]').click();
     await page.getByLabel('Asesora responsable').selectOption('6');
     await page.getByRole('button', { name: 'Confirmar traspaso' }).click();
@@ -419,16 +474,19 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     expect(writes(state, 'assign')[0].body).toMatchObject({ assignee_id: 6 });
     // Devolver al bot desde un chat propio.
     await row(page, 'Daniela Torres').click();
+    await page.getByRole('button', { name: 'Acciones de la conversación' }).click();
     await page.locator('[data-action="resume"]').click();
     await expect(page.getByText('¿Devolver la conversación al bot?')).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByText('¿Devolver la conversación al bot?')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Acciones de la conversación' }).click();
     await page.locator('[data-action="resume"]').click();
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Tomar chat' })).toBeVisible();
     expect(writes(state, 'resume')).toHaveLength(1);
     // Resolver.
     await row(page, 'María José Gil').click();
+    await page.getByRole('button', { name: 'Acciones de la conversación' }).click();
     await page.locator('[data-action="resolve"]').click();
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
     await expect(page.getByText('Conversación resuelta')).toBeVisible();

@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 7 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META07 acredita su alcance original. Para continuar «Entregar con protección de generación» revisar [CAN03](CAN03.md) (Evitar envíos tardíos tras toma o pausa). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Tomar o pausar entre generación y entrega cancela la respuesta del bot. Dos workers compiten y solo uno entrega.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Reservar la salida, releer pausa, titular, autorización y generación inmediatamente antes del transporte. Persistir ID y fecha. Autorizar una sola cortesía de traspaso. Distinguir rechazo recuperable de resultado incierto.

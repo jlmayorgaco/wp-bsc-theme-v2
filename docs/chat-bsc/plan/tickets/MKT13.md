@@ -2,6 +2,14 @@
 
 P3 · Asistente · ola 15 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT13 acredita su alcance original. Para continuar «Respuesta con contexto de campaña» revisar [MKT16](MKT16.md) (Ofertas, contexto de respuesta y plantillas simuladas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Duplicado idéntico concilia. Mismo nombre con contenido distinto exige revisión. Responder referencia la oferta correcta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Cuando alguien responde a una campaña, el asistente sabe qué se le ofreció y continúa desde ahí.

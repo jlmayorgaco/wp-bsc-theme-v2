@@ -2,6 +2,14 @@
 
 P1 · Venta consultiva · ola 2 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CAT01 acredita su alcance original. Para continuar «Dinero, variante y oferta comercial» revisar [VENTA03](VENTA03.md) (Cotizar varias líneas, variantes y cantidades). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «Un protector solar suave y dos espumas calmantes» da dos líneas, tres unidades y suma exacta o pide la variante que falta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Usar enteros en unidad menor, COP y cantidades positivas con límites explícitos. Distinguir ID padre, variante, tamaño, fuente de stock y disponibilidad. Cotización inmutable con versión.

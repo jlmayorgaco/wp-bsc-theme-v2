@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 10 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE04 acredita su alcance original. Para continuar «Vincular checkout y pedido con reservas existentes» revisar [VENTA08](VENTA08.md) (Recoger envío y perfil opcional en checkout). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Invitada completa sin perfil. Al aceptar verificar correo antes de asociar, sin tomar una cuenta existente por coincidencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Aplicar la secuencia de hooks del apartado 5 de arquitectura al checkout clásico. Grabar marcas privadas por CRUD tras verificar sesión y versión. Respetar BSC_Order_Stock y separar Blocks no compatible.

@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 5 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE01 acredita su alcance original. Para continuar «Carrito asociado y consultas de venta» revisar [SEC01](SEC01.md) (Autorizar la bolsa en cada lectura y escritura), [VENTA05](VENTA05.md) (Validar y canjear la bolsa en WooCommerce). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Solo lectura y un identificador ajeno dan denegación sin líneas, importe ni diferencia de existencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Consultar productos, carrito y órdenes visibles. Reemplazar líneas por versión y PVP actual con detalle de diferencias. Guardar cotización sin reservar inventario. Cancelar invalida enlaces y trabajos.

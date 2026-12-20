@@ -2,6 +2,14 @@
 
 P3 · Compra · ola 8 · revisión especializada · trabajo local · hito H8
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG10 acredita su alcance original. Para continuar «Showroom: existencia y apartado» revisar [CRM05](CRM05.md) (Puntos, regalos, encargos y apartado en tienda). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos peticiones para la última unidad obtienen un apartado. Expirar repone una vez. Mostrar saldo solo a titular.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Consultar si un producto está en el showroom y apartarlo para recoger, con identidad verificada.

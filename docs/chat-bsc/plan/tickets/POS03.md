@@ -2,6 +2,14 @@
 
 P3 · Posventa · ola 14 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de POS03 acredita su alcance original. Para continuar «Guía de uso y reseña voluntaria» revisar [CNX04](CNX04.md) (Verificar entrega, atender incidencias y pedir reseña). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «No llegó» abre una sola incidencia y detiene encuesta y promociones. «Sí» solo confirma la entrega consultada.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Tras recepción confirmada ofrecer instrucciones vigentes por SKU y, según reglas, una reseña optativa. Separar opinión privada de contenido publicable. Evitar preguntas clínicas.

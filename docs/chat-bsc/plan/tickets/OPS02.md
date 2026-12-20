@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 6 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS02 acredita su alcance original. Para continuar «Exportación, borrado y política de conservación» revisar [DAT01](DAT01.md) (Retirar vínculos, exportar y borrar por finalidad). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Borrado reanudable interrumpido dos veces no restaura etiquetas ni campañas. Verificar trazabilidad por ID opaco.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Implementar paginación de privacidad WordPress y bsc_chat_retention con verificación de identidad y permisos. Separar información operativa privada, solicitudes de titular y retención contable.

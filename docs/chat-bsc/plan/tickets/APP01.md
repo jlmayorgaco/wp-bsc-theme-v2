@@ -2,6 +2,14 @@
 
 P3 · Interfaz · ola 18 · revisión especializada · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de APP01 acredita su alcance original. Para continuar «Base de la aplicación de Chat BSC en wp-admin» revisar [UX01](UX01.md) (Verificar la carga integrada en el administrador), [BLD01](BLD01.md) (Verificar una compilación reproducible de la interfaz), [UX05](UX05.md) (Cargas estables y recuperables). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** 1366×768 con menú expandido y plegado conserva barra WP, historial ≥45 % del alto y redactor visible sin scroll global adicional.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Construir la base de la aplicación de una sola página descrita en [APP.md](../APP.md): carcasa dentro de wp-admin con el lateral de WordPress visible, router por hash con historial, cabecera y navegación de dos niveles según PANEL.md §2 y DESIGN.md, cliente REST sobre `wp.apiFetch`, capa `live` por consultas (fase 1, intercambiable por WebSockets), estados comunes (cargando, vacío, error recuperable, sesión vencida, permiso retirado, sin red) y compilación con esbuild versionada. Inicio (centro de control) es la primera sección migrada, con paridad con `views/home.php` y `home.js`.

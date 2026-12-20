@@ -2,6 +2,14 @@
 
 P3 · Posventa · ola 13 · revisión especializada · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de NEG03 acredita su alcance original. Para continuar «Autoservicio del pedido» revisar [VENTA07](VENTA07.md) (Verificar identidad y pedido exacto). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Sesión 7 pide 5678. Nunca responder por 1234 aunque sea la última compra de la misma cuenta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Con identidad verificada: consultar el estado del pedido, pedir cambio de dirección antes del despacho y recibir de nuevo el enlace de pago de un pedido pendiente.

@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 21 · revisión estándar · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MVP01 acredita su alcance original. Para continuar «Cierre del MVP simulado en local» revisar [SIM01](SIM01.md) (Aislar un mundo de ensayo por ejecución), [SIM07](SIM07.md) (Simular ciclo de vida y comparar métricas), [QA11](QA11.md) (Validar el simulador de extremo a extremo), [FIN01](FIN01.md) (Cerrar el producto local con evidencia reproducible). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos sesiones con los mismos IDs de pedido y canal jamás comparten eventos. Reiniciar cambia generación y descarta callbacks viejos.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Cerrar los huecos que impiden recorrer el MVP simulado de punta a punta en el sitio Local y dejar una guía para el usuario:

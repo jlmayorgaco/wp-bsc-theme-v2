@@ -2,6 +2,14 @@
 
 P3 · Interfaz · ola 20 · revisión estándar · trabajo local · hito H4
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de APP05 acredita su alcance original. Para continuar «Automatizaciones en la aplicación y retiro de vistas PHP» revisar [UX04](UX04.md) (Separar los estilos sin cambiar el diseño), [CNX02](CNX02.md) (Completar ciclo y coste de campaña). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Comparar capturas antes y después en los tres anchos útiles y estado de carga, con menú WP abierto.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Migrar Automatizaciones (seguimiento OUT, acciones internas) y retirar las vistas PHP, sus JS y CSS ya reemplazados. Cada `admin.php?page=bsc-chat-*` antiguo redirige a su ruta de la aplicación conservando parámetros útiles. Actualizar pruebas que apuntaban a las vistas PHP.

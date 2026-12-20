@@ -2,6 +2,14 @@
 
 P1 · Canales · ola 4 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de META04 acredita su alcance original. Para continuar «Adaptador de Instagram» revisar [CAN02](CAN02.md) (Conectar Instagram con identidad propia), [LAN07](LAN07.md) (Habilitar Instagram de forma independiente). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos cuentas con mismo alias nunca comparten hilo. Eco no genera respuesta y reintento no duplica.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Distinguir mensaje directo, referencia de historia, comentario con padre, reacción y eco. Vincular la cuenta profesional y el remitente de ese ámbito. Conservar referencia publicitaria solo si llega.

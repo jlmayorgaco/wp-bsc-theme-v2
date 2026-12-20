@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 13 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OUT06 acredita su alcance original. Para continuar «Cumpleaños y cupón anual» revisar [SEG02](SEG02.md) (Activar reposición y cumpleaños consentidos). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Repetición de stock y doble cron de cumpleaños generan un contacto elegible y un premio anual como máximo.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Leer bsc_birthday y el beneficio anual de emails/bsc-followup-emails.php. Permitir día y mes voluntarios con compatibilidad validada. No codificar descuento ni crear otro cupón.

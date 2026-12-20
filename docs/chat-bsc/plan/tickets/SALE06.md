@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 6 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE06 acredita su alcance original. Para continuar «Identidad comprobada y perfil opcional» revisar [VENTA07](VENTA07.md) (Verificar identidad y pedido exacto). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Sesión 7 pide 5678. Nunca responder por 1234 aunque sea la última compra de la misma cuenta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Ofrecer verificación privada de un solo uso y respuesta indistinguible para cuentas existentes. Respetar inc/checkout-account.php. Vincular perfil solo tras prueba y decisión explícita. Mantener compra de invitado.

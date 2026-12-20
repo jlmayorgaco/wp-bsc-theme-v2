@@ -2,6 +2,14 @@
 
 P3 · Operación · ola 15 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS04 acredita su alcance original. Para continuar «Integrar compra, posventa, talleres y fidelización» revisar [SIM07](SIM07.md) (Simular ciclo de vida y comparar métricas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Recorrer un mes sin CLI, verificar una plaza, una guía, un pago neto y destinatarios elegibles. Ver el motivo de cada exclusión.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar servicios por capacidad, rutas restantes, adaptadores y páginas privadas. Registrar hooks de Woo una sola vez y regenerar textos. Ofrecer traspaso para rutas no aprobadas. Exponer acciones adicionales en modo asistido con listado y permisos.

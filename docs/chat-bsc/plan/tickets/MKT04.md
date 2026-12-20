@@ -2,6 +2,14 @@
 
 P3 · Posventa · ola 15 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT04 acredita su alcance original. Para continuar «Reseña y referida tras la entrega» revisar [CNX04](CNX04.md) (Verificar entrega, atender incidencias y pedir reseña). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «No llegó» abre una sola incidencia y detiene encuesta y promociones. «Sí» solo confirma la entrega consultada.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Días después de la entrega confirmada, pedir la reseña del producto y ofrecer el código de referida.

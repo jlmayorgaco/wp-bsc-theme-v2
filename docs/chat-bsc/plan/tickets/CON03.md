@@ -2,6 +2,14 @@
 
 P3 · Integración · ola 16 · revisión especializada · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CON03 acredita su alcance original. Para continuar «Venta conectada: carrito, aprobación, enlace y pedido» revisar [VENTA05](VENTA05.md) (Validar y canjear la bolsa en WooCommerce). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Precio distinto o última unidad vendida obliga a nueva cotización y aprobación. Ningún cambio silencioso.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Conectar la venta construida en SALE03, SALE04, SALE07 y SALE08:

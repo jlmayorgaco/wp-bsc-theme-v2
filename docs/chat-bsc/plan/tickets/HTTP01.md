@@ -2,6 +2,14 @@
 
 P0 · REST · ola 4 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de HTTP01 acredita su alcance original. Para continuar «Frontera REST segura y repetición de comandos» revisar [SEC01](SEC01.md) (Autorizar la bolsa en cada lectura y escritura), [SIM02](SIM02.md) (Exponer escenarios y comandos de simulación). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Solo lectura y un identificador ajeno dan denegación sin líneas, importe ni diferencia de existencia.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Definir registro explícito de rutas con callbacks registrados por el módulo, cookie, X-WP-Nonce, capacidad y validación del cuerpo. Guardar idempotencia por actor, ruta, método, clave y huella. Público solo el reto y webhook verificados.

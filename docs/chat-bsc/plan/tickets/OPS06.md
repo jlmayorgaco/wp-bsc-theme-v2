@@ -2,6 +2,14 @@
 
 P3 · Operación · ola 11 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS06 acredita su alcance original. Para continuar «Acciones y pantallas adicionales con contrato explícito» revisar [CONTR01](CONTR01.md) (Inventariar contratos activos y corregir diferencias). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** El informe distingue la cobertura de las 39 operaciones base de todas las rutas montadas. Fallar por ruta huérfana, duplicada o permiso distinto.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Diseñar acciones internas extensibles para talleres, rutinas, saldos, alertas y casos de entrega. Reusar proyección y confirmación por recurso. Añadir rutas tipadas solo cuando las actuales no basten. Registro por lista cerrada con servicios inyectados.

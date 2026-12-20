@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 8 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE02 acredita su alcance original. Para continuar «Enlace temporal y envío confirmado» revisar [VENTA01](VENTA01.md) (Confirmación inequívoca ligada a una propuesta). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «¿Sí?», «Dale?», «Sí 👎» y «Sí ❌» piden aclaración, sin aprobación, enlace ni evento de venta.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Preparar enlace opaco ligado a hilo, destinatario, versión y vencimiento. Guardar huella y proteger secreto de entrega. Separar vista previa y envío confirmado. Canal permitido al enviar.

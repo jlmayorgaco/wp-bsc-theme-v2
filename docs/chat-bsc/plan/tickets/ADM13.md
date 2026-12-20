@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 10 · revisión especializada · trabajo local · hito H7
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM13 acredita su alcance original. Para continuar «Auditoría y privacidad desde la interfaz» revisar [UX09](UX09.md) (Dividir ajustes largos en pasos recuperables), [SEC05](SEC05.md) (Privacidad de suscripciones y permisos de administración), [DAT01](DAT01.md) (Retirar vínculos, exportar y borrar por finalidad). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** A 390 px se llega al primer control y a la acción de cada paso sin atravesar otros formularios.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Registro legible de cambios y accesos con filtros. Exportar o borrar los datos de una clienta desde la interfaz, usando los casos de uso de OPS02.

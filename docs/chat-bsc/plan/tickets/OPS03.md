@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 11 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de OPS03 acredita su alcance original. Para continuar «Conectar el módulo supervisado y sus hooks» revisar [PERF04](PERF04.md) (Reducir el coste del refresco sin perder avisos). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Instrumentar 60 s en reposo y una ráfaga. 304 sin descifrado, cero pedidos con panel cerrado y actualización visible en p95 ≤5 s con red local.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Componer dependencias, rutas iniciales, carga condicional de assets y tareas de ARQUITECTURA §5. Usar fuente de prompts compilada. Activar solo servicios presentes. Conservar el simulador independiente.

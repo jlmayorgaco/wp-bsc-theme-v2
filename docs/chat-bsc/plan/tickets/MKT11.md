@@ -2,6 +2,14 @@
 
 P3 · Seguimiento · ola 15 · revisión estándar · trabajo local · hito H6
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de MKT11 acredita su alcance original. Para continuar «Respaldo por correo» revisar [MKT14](MKT14.md) (Convivencia entre canales y grupo de control). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Control configurado al 20 % en fixture conserva integrantes tras reinicio y no recibe contacto ni correo alterno.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Si la persona no tiene autorización de WhatsApp o el canal no admite el envío, la campaña sale por correo con el sistema de correos de BSC.

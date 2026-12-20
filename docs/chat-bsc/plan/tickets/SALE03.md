@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 9 · revisión especializada · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de SALE03 acredita su alcance original. Para continuar «Canje seguro en el navegador de la tienda» revisar [VENTA05](VENTA05.md) (Validar y canjear la bolsa en WooCommerce). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Precio distinto o última unidad vendida obliga a nueva cotización y aprobación. Ningún cambio silencioso.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 GET muestra revisión sin mutar. POST protegido y ligado a sesión Woo revalida stock, precio y variante. Si hay un carrito previo ofrecer combinar o conservar. Redirigir a URL limpia y evitar caché y referer con token.

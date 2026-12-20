@@ -310,18 +310,15 @@ export function Providers({ config, client }) {
   }
   return (
     <div className="bsc-app__view bsc-set bsc-set--providers" data-view="settings-providers" ref={root} aria-busy={busy ? 'true' : undefined}>
-      <Heading>Proveedores</Heading>
+      <header className="bsc-page__heading">
+        <Heading>Proveedores</Heading>
+        {allowed && data ? <button type="button" className="bsc-app__button" data-refresh disabled={busy} onClick={load}>Actualizar</button> : null}
+      </header>
       {!allowed ? (
         <p className="bsc-app__status" role="status" data-denied>Solo quien administra el sitio (en multisitio, la red) puede ver o cambiar las claves de los proveedores.</p>
       ) : (
         <>
-          <p className="bsc-set__hint">Las claves de DeepSeek, OpenAI, Anthropic, Gemini, transcripción de voz y Meta se guardan en un archivo privado del servidor, fuera de la carpeta pública. Cada instalación tiene el suyo: Local con claves desechables y producción con las reales. Esta pantalla nunca muestra una clave guardada: solo si existe y cómo termina. Guardar una clave no enciende nada: cada proveedor sigue apagado hasta su configuración y su prueba real.</p>
-          <details className="bsc-set__backup">
-            <summary>Copias de seguridad y clave de cifrado</summary>
-            <p>El archivo de claves está fuera de <code>wp-content</code>, así que UpdraftPlus no lo copia por omisión. No agregues la carpeta madre en «Más archivos»: arrastraría todo lo que haya junto a WordPress. Guarda las claves de los proveedores en tu gestor de contraseñas; si faltan, se vuelven a pegar aquí.</p>
-            <p><strong>Guarda la clave de cifrado aparte</strong>, en un gestor de contraseñas y no junto a la copia de la base de datos. Sin ella, una restauración en otro servidor deja ilegibles los datos cifrados del chat. Esta pantalla nunca la muestra: al generarla, cópiala del archivo del servidor.</p>
-            <p><strong>Si la clave no coincide con la de esta instalación.</strong> Restaura la original en <code>BSC_CHAT_ENCRYPTION_KEY</code>. Si el testigo está dañado y la clave presente es la correcta, borra la opción con <code>wp option delete bsc_chat_key_witness</code>: se vuelve a atar a la clave presente en el siguiente arranque. Si copiaste la base de producción a Local, el testigo llega con ella: usa la clave de producción o borra la opción. Con el testigo borrado, la clave presente pasa a ser la de la instalación, así que bórralo solo si estás seguro de que es la correcta.</p>
-          </details>
+          <p className="bsc-set__hint">Guardar una clave no activa el proveedor. Las claves quedan en un archivo privado del servidor y solo verás su terminación.</p>
           <p className="bsc-app__status" role="status" aria-live="polite" data-status>{status}</p>
           {notice ? (
             <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => setNotice('')}>Cerrar aviso</button>}>
@@ -335,32 +332,38 @@ export function Providers({ config, client }) {
             </div>
           ) : (
             <div data-main>
-              <div className="bsc-set__actions">
-                <button type="button" className="bsc-app__button" data-refresh disabled={busy} onClick={load}>Actualizar</button>
-              </div>
-              <section className="bsc-set__card" data-file aria-labelledby="bsc-providers-file-title">
-                <h2 id="bsc-providers-file-title">Archivo de claves del servidor</h2>
-                <p data-file-state>
-                  {data.file.writable
-                    ? 'El archivo se puede escribir desde aquí.'
-                    : 'El archivo no se puede escribir desde aquí. ' + (FILE_REASONS[data.file.reason] || '')}
-                </p>
-                {data.file.path ? (
-                  <p className="bsc-set__manual" data-file-manual>
-                    {'Ubicación: '}<code>{data.file.path}</code>{'.'}
-                    {!data.file.writable ? <>{' Agrega las claves a mano, una línea '}<code>NOMBRE=clave</code>{' por proveedor.'}</> : null}
-                  </p>
-                ) : null}
-              </section>
               <ul className="bsc-set__providers" data-providers aria-label="Proveedores">
                 {data.providers.map((p) => <ProviderRow p={p} file={data.file} busy={busy} onSave={saveKey} onDelete={removeKey} key={p.id} />)}
               </ul>
+              <details className="bsc-page__details" open={!data.file.writable}>
+                <summary>Almacenamiento de claves</summary>
+                <section className="bsc-set__card" data-file aria-labelledby="bsc-providers-file-title">
+                  <h2 id="bsc-providers-file-title">Archivo de claves del servidor</h2>
+                  <p data-file-state>
+                    {data.file.writable
+                      ? 'El archivo se puede escribir desde aquí.'
+                      : 'El archivo no se puede escribir desde aquí. ' + (FILE_REASONS[data.file.reason] || '')}
+                  </p>
+                  {data.file.path ? (
+                    <p className="bsc-set__manual" data-file-manual>
+                      {'Ubicación: '}<code>{data.file.path}</code>{'.'}
+                      {!data.file.writable ? <>{' Agrega las claves a mano, una línea '}<code>NOMBRE=clave</code>{' por proveedor.'}</> : null}
+                    </p>
+                  ) : null}
+                </section>
+              </details>
               <section className="bsc-set__card" data-encryption aria-labelledby="bsc-providers-encryption-title">
                 <h2 id="bsc-providers-encryption-title">Clave de cifrado del módulo</h2>
                 <Encryption e={data.encryption} file={data.file} busy={busy} onGenerate={generate} />
               </section>
             </div>
           )}
+          <details className="bsc-set__backup">
+            <summary>Copias de seguridad y clave de cifrado</summary>
+            <p>El archivo de claves está fuera de <code>wp-content</code>, así que UpdraftPlus no lo copia por omisión. No agregues la carpeta madre en «Más archivos»: arrastraría todo lo que haya junto a WordPress. Guarda las claves de los proveedores en tu gestor de contraseñas; si faltan, se vuelven a pegar aquí.</p>
+            <p><strong>Guarda la clave de cifrado aparte</strong>, en un gestor de contraseñas y no junto a la copia de la base de datos. Sin ella, una restauración en otro servidor deja ilegibles los datos cifrados del chat. Esta pantalla nunca la muestra: al generarla, cópiala del archivo del servidor.</p>
+            <p><strong>Si la clave no coincide con la de esta instalación.</strong> Restaura la original en <code>BSC_CHAT_ENCRYPTION_KEY</code>. Si el testigo está dañado y la clave presente es la correcta, borra la opción con <code>wp option delete bsc_chat_key_witness</code>: se vuelve a atar a la clave presente en el siguiente arranque. Si copiaste la base de producción a Local, el testigo llega con ella: usa la clave de producción o borra la opción. Con el testigo borrado, la clave presente pasa a ser la de la instalación, así que bórralo solo si estás seguro de que es la correcta.</p>
+          </details>
         </>
       )}
     </div>

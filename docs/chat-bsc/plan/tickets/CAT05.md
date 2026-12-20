@@ -2,6 +2,14 @@
 
 P1 · Venta consultiva · ola 5 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CAT05 acredita su alcance original. Para continuar «Venta consultiva y manejo de objeciones» revisar [VENTA04](VENTA04.md) (Recomendar dentro del presupuesto). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Con «menos de $50.000» y opciones 48.000, 50.000 y 62.000 solo mostrar 48.000. «Hasta» admite el límite.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Aplicar VENTAS.md. Una pregunta cuando falta el motivo. Comparar cantidad por peso con dos tamaños disponibles de igual fórmula. Distinguir rechazo, pausa y decisión de compra.

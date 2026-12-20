@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 11 · revisión especializada · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM18 acredita su alcance original. Para continuar «Guías de venta por tipo de pregunta» revisar [UX09](UX09.md) (Dividir ajustes largos en pasos recuperables), [IA27](IA27.md) (Fuentes aprobadas y guiones Markdown por intención). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** A 390 px se llega al primer control y a la acción de cada paso sin atravesar otros formularios.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 El equipo personaliza cómo vende el bot sin tocar código. Para cada tipo de pregunta (intención de IA15 o tema de IA13) se escribe una guía con:

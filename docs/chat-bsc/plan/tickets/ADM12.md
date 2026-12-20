@@ -2,6 +2,14 @@
 
 P1 · Operación · ola 10 · revisión estándar · trabajo local · hito H1
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM12 acredita su alcance original. Para continuar «Avisos al equipo y resumen diario» revisar [CNX06](CNX06.md) (Avisos privados y resumen operativo), [UX14](UX14.md) (Bandeja instalable sin almacenar conversaciones). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Caso sin dueño supera umbral, llega un aviso simulado y se cancela al tomar. Resumen diario único en hora de tienda.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Avisar al celular o al navegador cuando alguien espera, con respaldo por correo. Resumen diario para la dueña: chats, esperas, ventas originadas en chat y preguntas sin respuesta.

@@ -2,6 +2,14 @@
 
 P1 · Venta consultiva · ola 7 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM04 acredita su alcance original. Para continuar «Ficha de producto para el bot» revisar [IA27](IA27.md) (Fuentes aprobadas y guiones Markdown por intención). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Un cambio de tono deja precio y stock en herramientas de lectura. Comparar versión, fuentes y vista previa y poder revertir.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Campos nuevos en Editar Producto BSC: tipo de piel, ingredientes clave, paso de rutina, duración estimada en días, sustitutos y advertencias. Indicador de ficha completa por producto y filtro de fichas incompletas.

@@ -280,8 +280,11 @@ export function Extensions({ config, client }) {
   if (data) data.actions.forEach((a) => { labels[a.key] = a.label; });
   return (
     <div className="bsc-app__view bsc-aut bsc-aut--extensions" data-view="extensions" aria-busy={loading.current ? 'true' : undefined}>
-      <Heading>Acciones internas</Heading>
-      <p className="bsc-aut__hint">Talleres, rutinas, saldos, alertas y casos de entrega. Cada acción muestra primero una vista previa con el permiso que pide y no se aplica hasta que la confirmes. La confirmación queda ligada a esa vista previa: si algo cambió, se pide una nueva. Una acción sin conexión queda en atención manual.</p>
+      <header className="bsc-aut__heading">
+        <Heading>Acciones internas</Heading>
+        {data ? <button type="button" className="bsc-app__button" data-refresh="" onClick={() => load()}>Actualizar</button> : null}
+      </header>
+      <p className="bsc-aut__hint">Revisa el efecto y los permisos de cada acción antes de confirmarla. Si algo cambia, solicita otra vista previa.</p>
       <p className="bsc-app__status" data-status="" role="status" aria-live="polite">{status}</p>
       {notice ? (
         <Notice data-notice="" actions={<button type="button" className="bsc-app__button" data-notice-close="" onClick={() => setNotice(false)}>Cerrar aviso</button>}>
@@ -296,9 +299,6 @@ export function Extensions({ config, client }) {
       )}
       {data ? (
         <div data-main="">
-          <div className="bsc-aut__actions">
-            <button type="button" className="bsc-app__button" data-refresh="" onClick={() => load()}>Actualizar</button>
-          </div>
           {data.enabled ? null : <p className="bsc-aut__off bsc-aut__manual" data-off="">La función está apagada. La tienda sigue funcionando igual y no se pierde ningún dato. Lo ya hecho sigue visible abajo para conciliar.</p>}
           {data.enabled && data.actions.length === 0 ? <p className="bsc-aut__empty" data-empty="">No tienes acciones disponibles con tus permisos.</p> : null}
           <ul className="bsc-aut__cards" data-actions="" aria-label="Acciones">

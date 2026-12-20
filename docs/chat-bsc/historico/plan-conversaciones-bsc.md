@@ -1,10 +1,10 @@
 # Conversaciones y ventas por WhatsApp e Instagram en BSC
 
-**Documento inicial.** Para ejecutar el proyecto, seguir el [plan consolidado y los tickets](chat-bsc/plan/README.md). Las prioridades y decisiones de esa revisión tienen precedencia sobre esta propuesta inicial.
+**Documento inicial.** Para ejecutar el proyecto, seguir el [plan consolidado y los tickets](../plan/README.md). Las prioridades y decisiones de esa revisión tienen precedencia sobre esta propuesta inicial.
 
 Propuesta del 18 de diciembre de 2026 · Volumen inicial estimado de 30 conversaciones diarias entre los dos canales.
 
-La [propuesta visual y técnica revisada](chat-bsc/README.md) incluye las vistas de escritorio, tableta y teléfono, el árbol de archivos y los contratos de integración.
+La [propuesta visual y técnica revisada](../README.md) incluye las vistas de escritorio, tableta y teléfono, el árbol de archivos y los contratos de integración.
 
 **Primera entrega propuesta.** En BSC → Conversaciones, una asesora podrá ver quién espera atención, abrir el historial, tomar el chat y contestar por el canal de origen. Primero se probará en el simulador. El piloto real empezará con una cuenta de prueba y respuestas supervisadas.
 
@@ -12,7 +12,7 @@ La [propuesta visual y técnica revisada](chat-bsc/README.md) incluye las vistas
 
 ## 1. Bandeja de atención
 
-Usar el rosado BSC `#F7C0CD`, el fondo suave `#FDF4F8`, texto gris oscuro y acentos azul y amarillo de [la tienda](../sass/tokens/_colors.scss). Mostrar canal, responsable y estado mediante texto e iconos para que la atención no dependa del color.
+Usar el rosado BSC `#F7C0CD`, el fondo suave `#FDF4F8`, texto gris oscuro y acentos azul y amarillo de [la tienda](../../../sass/tokens/_colors.scss). Mostrar canal, responsable y estado mediante texto e iconos para que la atención no dependa del color.
 
 | Zona | Qué verá la asesora | Acción principal |
 | --- | --- | --- |
@@ -48,19 +48,19 @@ El modelo recibe solo el contexto mínimo del hilo y propone una intención estr
 
 ## 3. De la consulta al despacho
 
-1. **Identificar la necesidad.** Preguntar solo lo necesario sobre preferencias, uso, presupuesto y presentación. Usar las [rutinas de BSC Growth](../plugins/bsc-growth/classes/class-bsc-growth-bundle-repository.php) como candidatas. Verificar cada producto contra el catálogo y el [inventario BSC](../includes/class-bsc-order-stock.php). Un combo puede agrupar artículos sin descuento. Solo aplicar promociones que WooCommerce reconozca.
+1. **Identificar la necesidad.** Preguntar solo lo necesario sobre preferencias, uso, presupuesto y presentación. Usar las [rutinas de BSC Growth](../../../plugins/bsc-growth/classes/class-bsc-growth-bundle-repository.php) como candidatas. Verificar cada producto contra el catálogo y el [inventario BSC](../../../includes/class-bsc-order-stock.php). Un combo puede agrupar artículos sin descuento. Solo aplicar promociones que WooCommerce reconozca.
 2. **Confirmar el carrito.** Mostrar cantidades, variantes, precios, descuentos, subtotal y si falta calcular envío. Tras la confirmación, emitir un enlace temporal del dominio de BSC con identificador aleatorio y sin datos personales. Abrirlo debe mostrar una vista previa. Solo una acción explícita agrega artículos, para que las previsualizaciones de WhatsApp o Instagram no consuman el enlace ni dupliquen unidades. Respetar carritos previos y preguntar antes de combinar.
-3. **Completar datos en BSC antes del pago.** Reutilizar el checkout para datos de contacto, cédula, dirección, ciudad, departamento, condiciones y [cuenta opcional](../woocommerce/checkout/form-billing.php). Las [reglas actuales](../inc/woocommerce.php) cambian el flete por destino, incluyendo San Andrés y el envío gratis. Evitar solicitar la cédula completa o la tarjeta por chat conforme a la [política de WhatsApp](https://whatsappbusiness.com/policy/). Si cambia el precio o se agota un producto, mostrar el cambio y pedir confirmación.
+3. **Completar datos en BSC antes del pago.** Reutilizar el checkout para datos de contacto, cédula, dirección, ciudad, departamento, condiciones y [cuenta opcional](../../../woocommerce/checkout/form-billing.php). Las [reglas actuales](../../../inc/woocommerce.php) cambian el flete por destino, incluyendo San Andrés y el envío gratis. Evitar solicitar la cédula completa o la tarjeta por chat conforme a la [política de WhatsApp](https://whatsappbusiness.com/policy/). Si cambia el precio o se agota un producto, mostrar el cambio y pedir confirmación.
 4. **Crear el pedido y pagar con Wompi.** El checkout existente genera el pedido y gestiona la reserva de inventario. Relacionar el pedido con el carrito y la conversación desde el servidor. Si ya existe un pedido pendiente, ofrecer su flujo de pago tras verificar titularidad. Evitar crear otro pedido por un reintento. Para pasar de Instagram a WhatsApp, pedir autorización y verificar el contacto.
-5. **Confirmar una sola vez.** Conservar la [validación de Wompi](../inc/payments/wompi-security.php) y la [conciliación de reintentos](../inc/payments/wompi-recovery.php). Escuchar `bsc_wompi_payment_verified`, que puede repetirse. Comprobar referencia, transacción, importe, moneda, estado y ausencia de revisión pendiente. Registrar una sola confirmación por pedido y controlar reintentos de envío. Una captura o «ya pagué» nunca acredita la venta. Consultar la [documentación de eventos de Wompi](https://docs.wompi.co/docs/colombia/eventos/).
+5. **Confirmar una sola vez.** Conservar la [validación de Wompi](../../../inc/payments/wompi-security.php) y la [conciliación de reintentos](../../../inc/payments/wompi-recovery.php). Escuchar `bsc_wompi_payment_verified`, que puede repetirse. Comprobar referencia, transacción, importe, moneda, estado y ausencia de revisión pendiente. Registrar una sola confirmación por pedido y controlar reintentos de envío. Una captura o «ya pagué» nunca acredita la venta. Consultar la [documentación de eventos de Wompi](https://docs.wompi.co/docs/colombia/eventos/).
 6. **Continuar por el canal permitido.** Avisar del pago, cancelar recordatorios y pasar a preparación. Si falta un dato, mantener el despacho en espera y ofrecer un formulario seguro. Si el chat está en manos de una asesora, mostrarle el evento y el texto sugerido. Si el canal está fuera de ventana, usar una plantilla habilitada cuando corresponda o el correo transaccional existente.
-7. **Despachar.** Empezar con las [etiquetas](../admin/class-bsc-order-labels.php) y el [registro actual de la guía](../admin/bsc-orders-page.php). Enviar el seguimiento al guardar una guía válida, sin repetirlo por una edición idéntica. Generar la guía y solicitar recogida automáticamente requiere confirmar las credenciales, el contrato y las operaciones disponibles con Envía o Interrapidísimo. Mantener el despacho manual como respaldo.
+7. **Despachar.** Empezar con las [etiquetas](../../../admin/class-bsc-order-labels.php) y el [registro actual de la guía](../../../admin/bsc-orders-page.php). Enviar el seguimiento al guardar una guía válida, sin repetirlo por una edición idéntica. Generar la guía y solicitar recogida automáticamente requiere confirmar las credenciales, el contrato y las operaciones disponibles con Envía o Interrapidísimo. Mantener el despacho manual como respaldo.
 
 El contacto interno se crea por canal, cuenta de empresa e identificador del remitente. La cuenta de cliente se crea si la persona la elige. Verificar titularidad antes de vincular una cuenta existente, exponer pedidos o unir canales. Un nombre coincidente o un correo escrito en el chat son insuficientes.
 
 ## 4. Arquitectura, costo y capacidad
 
-Recomiendo un módulo propio en PHP, con JavaScript para la interfaz y MySQL para el historial. Mantener el simulador aislado. El [demo](../plugins/bsc-chat-demo/inbox.php) guarda todos los hilos en una opción y llama al asistente dentro de un bloqueo compartido. Para tráfico real, usar tablas indexadas y trabajos separados por conversación.
+Recomiendo un módulo propio en PHP, con JavaScript para la interfaz y MySQL para el historial. Mantener el simulador aislado. El [demo](../../../plugins/bsc-chat-demo/inbox.php) guarda todos los hilos en una opción y llama al asistente dentro de un bloqueo compartido. Para tráfico real, usar tablas indexadas y trabajos separados por conversación.
 
 - **Entrada.** Configurar HTTPS público de pruebas, verificar firma, cuenta y canal de los eventos de [WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) e [Instagram](https://developers.facebook.com/documentation/instagram-platform/webhooks). Guardar antes de acusar recibo, deduplicar por identificador de evento o mensaje y separar mensajes, ecos y estados de entrega. La recepción funciona sin abrir el administrador.
 - **Procesamiento.** Lanzar trabajos en segundo plano con [Action Scheduler](https://actionscheduler.org/perf/) y una tarea del servidor como respaldo. [WP-Cron depende del tráfico](https://developer.wordpress.org/plugins/cron/). Empezar con un trabajador de chat, agrupar mensajes seguidos durante unos segundos y procesarlos en orden. Dar prioridad a la tienda y los pagos. Evitar bloqueos durante llamadas externas.
@@ -84,7 +84,7 @@ Ejemplo con la mitad de los chats por WhatsApp, cinco respuestas de servicio ent
 
 ## 5. Remarketing
 
-Mantener separadas las confirmaciones de compra y las promociones. Registrar autorización específica por finalidad y canal, fecha, procedencia y retiro. El permiso de analítica de la web no se reutiliza para mensajería. Coordinar con la [recuperación actual por correo](../inc/abandoned-cart.php) para evitar contactos repetidos.
+Mantener separadas las confirmaciones de compra y las promociones. Registrar autorización específica por finalidad y canal, fecha, procedencia y retiro. El permiso de analítica de la web no se reutiliza para mensajería. Coordinar con la [recuperación actual por correo](../../../inc/abandoned-cart.php) para evitar contactos repetidos.
 
 - Empezar con un solo recordatorio de carrito autorizado. Cancelarlo si compra, pide la baja, ya hay atención humana, existe un reclamo o cambia la disponibilidad. Después evaluar reposición y recompra.
 - En WhatsApp la [ventana de servicio](https://whatsappbusiness.com/policy/) se renueva durante 24 horas con cada mensaje del cliente. Fuera de ella se requieren plantillas aprobadas. En [Instagram](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/changelog/) limitar el piloto al plazo ordinario de 24 horas. Reservar las excepciones de atención humana para su finalidad autorizada.

@@ -263,7 +263,6 @@ export function Followups({ config, client }) {
         ))}
       </div>
       <div className="bsc-aut__filters" data-filters="">
-        <h2>Mensajes de seguimiento</h2>
         <label>Canal
           <select data-channel="" aria-label="Canal" value={channel} onChange={(event) => pick({ channel: event.target.value })}>
             <option value="">Todos los canales</option>

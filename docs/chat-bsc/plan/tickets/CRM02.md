@@ -2,6 +2,14 @@
 
 P3 · Fidelización · ola 7 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de CRM02 acredita su alcance original. Para continuar «Bubble Points y encargos del showroom» revisar [CRM05](CRM05.md) (Puntos, regalos, encargos y apartado en tienda). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos peticiones para la última unidad obtienen un apartado. Expirar repone una vez. Mostrar saldo solo a titular.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Consultar balance con bsc_bp_get_balance y saldo en BSC_Showroom_Deposits solo tras comprobar titularidad. Explicar cómo completar canje en la web. Datos de solo lectura.

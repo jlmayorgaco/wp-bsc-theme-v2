@@ -1,6 +1,6 @@
 # Panel de Chat BSC en BSC Admin
 
-Especificación de la interfaz de administración del módulo. Complementa el [contrato visual](INTERFAZ.md), que fija medidas, color y accesibilidad, y el [sistema visual](../DESIGN.md). Aquí se define qué pantallas hay, cómo se navega y qué debe poder hacer cada persona. Cada pantalla nombra el ticket que la construye.
+Especificación objetivo de la interfaz de administración. Las pantallas y ejemplos describen resultados deseados. Para verificar el estado, consultar [la matriz de entrega](ENTREGA.md). Complementa el [contrato visual](INTERFAZ.md), que fija medidas, color y accesibilidad, y el [sistema visual](../DESIGN.md). Aquí se define qué pantallas hay, cómo se navega y qué debe poder hacer cada persona. Los códigos ADM, UI, CX y APP identifican antecedentes. Para intervenir usar las sucesoras del [índice vigente](INDICE.md).
 
 ## 1. Principios
 
@@ -15,7 +15,7 @@ Especificación de la interfaz de administración del módulo. Complementa el [c
 
 ## 2. Navegación
 
-Una entrada «Chat BSC» bajo BSC. Dentro, una barra común (`views/partials/nav.php`, ADM01) con ocho secciones. Las tres pantallas actuales (Conversaciones, Asistente, Seguimiento) se conservan y pasan a vivir dentro de esta barra. Cada sección aparece solo si la persona tiene el permiso.
+Una entrada «Chat BSC» bajo BSC. La asesora entra directamente en Conversaciones. Inicio resume pendientes y salud. Secciones reúne las demás vistas autorizadas sin duplicar la barra WP. Cada cambio de vista conserva ruta y posición.
 
 | Sección | Pantallas | Permiso | Tickets |
 |---|---|---|---|
@@ -26,24 +26,13 @@ Una entrada «Chat BSC» bajo BSC. Dentro, una barra común (`views/partials/nav
 | Asistente | Personalidad, conocimiento, autonomía, campo de pruebas | `bsc_chat_configure` | ADM05, UI07, ADM03, ADM02, ADM06 |
 | Informes | Atención, ventas, campañas, demanda perdida | `bsc_chat_monitor` | BI11, NEG09 |
 | Equipo | Horarios, turnos, asignación, avisos | `bsc_chat_assign` | ADM11, ADM12 |
-| Ajustes | Canales, auditoría y privacidad | `bsc_chat_configure`, `bsc_chat_privacy` | ADM14, ADM13 |
+| Ajustes | Canales, proveedores, auditoría y privacidad | `bsc_chat_configure`, `bsc_chat_privacy` | ADM14, ADM13 |
 
 Fuera del módulo, tres pantallas existentes de BSC Admin reciben un punto de entrada: Editar Producto (ADM04), Clientes BSC (ADM09) y Pedidos BSC (ADM10).
 
 ### Cabecera común
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│ ← BSC   Chat BSC      ● Supervisado   3 en espera · 12 min   [Pausar bot] │
-├──────────────────────────────────────────────────────────────────────────┤
-│ Inicio  Conversaciones  Campañas  Automatizaciones  Asistente  Informes … │
-└──────────────────────────────────────────────────────────────────────────┘
-```
-
-- La píldora de modo dice Apagado, Simulación, Supervisado o Automático, con texto y no solo color.
-- «En espera» lleva a la bandeja filtrada. El tiempo es el de la espera más antigua.
-- «Pausar bot» abre una confirmación con alcance: todo, o un canal. En pausa el botón dice «Reanudar» y la cabecera cambia de fondo.
-- En móvil la barra de secciones es un selector y la pausa sigue visible.
+Banda rosa en el área de contenido, estado y alcance consultados al servidor, pausa si procede y Secciones arriba a la derecha. En escritorio incluir el acceso a Inicio desde la bandeja y a Conversaciones desde las otras áreas. Mantener el menú WP. Si se pierde un acuse, reconciliar antes de repetir. El selector de datos previsto mantiene separados el ámbito de ensayo y el estado del bot.
 
 ## 3. Pantallas
 
@@ -70,16 +59,13 @@ Responde «¿está todo bien y qué necesita mi atención?».
 - Si la IA, Meta o la cola fallan, aparece arriba y se indica que la atención pasó a manual.
 - Estados: cargando, sin canales activos (con acceso a Ajustes · Canales), error recuperable, sesión vencida.
 
-### Conversaciones (UI03–06, CX05–07)
+### Conversaciones
 
-La distribución de tres columnas del contrato visual se mantiene. Se agregan:
+La [interfaz](INTERFAZ.md) define anchos y focos. Lista de canales, conversación activa y venta opcional. Ver el siguiente abre sin tomar. Al asumir el hilo se detiene el bot. Distinguir respuesta pública y nota privada. Bolsa ligada a hilo, responsable y revisión. En móvil avanzar por vistas con retorno al borrador. UX10, UX12, MSG01, SEC01, SEC03, BOL01 y CNX07 cubren este recorrido.
 
-- **Resumen al tomar** (CX05): tres líneas sobre qué pidió, qué se le ofreció y por qué espera.
-- **Sugerencia editable** (CX05): un toque la inserta en el editor. Insertar no envía.
-- **Herramientas** (CX06): respuestas rápidas con «/», adjuntar producto o cupón, etiquetas, posponer, filtros guardados, búsqueda y atajos de teclado.
-- **Reloj de ventana** (CX07): cuánto falta para el cierre de 24 horas y qué se podrá enviar después.
-- **Contexto web** (WEB03): producto que la visitante está viendo y su carrito.
-- **Ficha de clienta**: pedidos, puntos, perfil de piel y autorizaciones, en un panel plegable.
+### Datos demo y Practicar · pendiente
+
+Selector Tienda / Datos demo en la cabecera. En pantalla estrecha se accede desde Secciones con distintivo de ámbito persistente. Practicar abre los escenarios del mismo entorno aislado. [Contrato SIM01–09](SIMULACION.md). Reiniciar o salir nunca altera el modo global de la tienda.
 
 ### Campañas
 
@@ -152,6 +138,8 @@ Una tarjeta por flujo: carrito, pago fallido, recompra, no compró, bienvenida, 
 
 ### Informes (BI11, NEG09)
 
+Conservar los enlaces de campañas, día y hora, productos, atención, comentarios y demanda perdida. Períodos rápidos, fechas manuales y contexto de calidad desplegable. Quitar los filtros que no aplican. Mantener «Sin dato», «Oculto» y cero como estados distintos.
+
 Cuatro vistas con selector de periodo y canal: atención (tiempos, resueltos sin asesora, calificación), ventas desde chat, campañas y automatizaciones, y demanda perdida con objeciones. Cada cifra indica muestra y frescura.
 
 ### Equipo (ADM11, ADM12)
@@ -197,12 +185,4 @@ Los cambios en esas pantallas son mínimos y se hacen con el patrón que ya usa 
 
 ## 6. Orden de construcción
 
-| Hito | Pantallas |
-|---|---|
-| H1 | Navegación, Centro de control, bandeja completa con resumen, herramientas y reloj, Equipo y avisos |
-| H2 | Widget de la tienda y contexto web en la bandeja |
-| H3 | Asistente: personalidad, conocimiento, autonomía, campo de pruebas. Ficha de producto |
-| H4 | Ajustes · Canales |
-| H5 | Pedidos BSC |
-| H6 | Campañas, Automatizaciones, pestaña en Clientes BSC |
-| H7 | Informes, Auditoría y privacidad |
+La entrega se verifica por recorrido según el [roadmap vigente](ROADMAP-PRODUCCION.md). APP01–06 identifican la aplicación base y sus pruebas. No reconstruir vistas PHP sustituidas. Los permisos del servidor prevalecen sobre la visibilidad de la navegación.

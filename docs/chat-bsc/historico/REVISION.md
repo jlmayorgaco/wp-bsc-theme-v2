@@ -1,5 +1,7 @@
 # Revisión de arquitectura y decisiones pendientes
 
+> Archivo histórico. Para decidir qué ejecutar, consultar la [guía de continuidad](../CLAUDE.md).
+
 Estas decisiones consolidan las propuestas anteriores. Las referencias a código describen el árbol local observado el 18 de diciembre de 2026. Volver a comprobar la base integrada con F07 y BI01. Otros cambios del tema seguían en curso durante la preparación del plan.
 
 | Punto revisado | Decisión y riesgo que evita | Responsable |
@@ -26,4 +28,4 @@ Estas decisiones consolidan las propuestas anteriores. Las referencias a código
 
 ## Secuencia para integrar
 
-Congelar una base revisada antes de abrir worktrees. Ejecutar primero el tablero local, luego la muestra CLI y finalmente las pruebas de la ficha. Integrar cada cambio pequeño revisando contratos en el mismo orden de dependencia. OPS03 monta atención supervisada. OPS04 monta compra y extensiones. OPS05 monta analítica y retiro. Al fallar una comprobación, mantener esa característica apagada y conservar el checkout y el histórico. La activación gradual sigue su propio proceso de revisión.
+Revisar [pruebas por rol](../plan/PRUEBAS-ADVERSARIALES.md), ejecutar la ficha sobre su alcance y aplicar [reglas de revisión](../plan/AGENTES.md). Para el cierre local, QA11 más REV01, REV02 y OPS11 preceden a FIN01. Los ensayos autorizados, formación y piloto pertenecen a la aceptación posterior FIN02.

@@ -1,6 +1,6 @@
 # Aplicación de Chat BSC dentro de wp-admin
 
-Decisión del usuario (2026-12-19): el panel del chat se convierte en una aplicación de una sola página dentro de wp-admin.
+La aplicación está montada en el área de contenido de wp-admin. [Entrada actual](../../../plugins/bsc-chat/app/src/index.jsx) · [Montaje PHP](../../../plugins/bsc-chat/src/Admin/App.php) · [Sass](../../../sass/plugins/bsc-chat/assets/css/).
 
 ## 1. Requisitos
 
@@ -8,30 +8,27 @@ Decisión del usuario (2026-12-19): el panel del chat se convierte en una aplica
 - **Navegación sin recargar.** Las secciones y pestañas cambian sin recargar la página.
   - Cada vista tiene su URL (`admin.php?page=bsc-chat#/conversaciones/123`), así que Atrás, Adelante, recargar y abrir en otra pestaña funcionan.
   - El foco y el título de la página se actualizan al cambiar de vista.
-- **Mismo diseño.** Se conserva el diseño actual de [DESIGN.md](../DESIGN.md), [PANEL.md](PANEL.md) y las capturas de `diseno/`: colores, tipografía Helvetica, franja rosa, geometría y estados.
-  - Los tokens se comparten con `sass/plugins/bsc-chat/` y no se cambia nada visual.
-  - Se reutilizan los textos actuales.
+- **Diseño integrado.** [Contrato vigente](INTERFAZ.md) y [galería actual](../DESIGN.md). Mantener WordPress, banda rosa y tipografía del sistema. El rediseño sustituye la antigua navegación de pestañas.
 - **Tecnología.**
-  - React de WordPress: `wp.element`, con `wp.apiFetch` para REST y nonce, y `wp.i18n`.
+  - React de WordPress: `wp.element`, con `wp.apiFetch` para REST y nonce. Revisar las dependencias emitidas por el compilador.
   - No se cargan React, Vue ni bibliotecas de interfaz propias. Tampoco `@wordpress/components`, salvo piezas sin estilo propio que no alteren el diseño.
   - El código fuente en JSX vive en `plugins/bsc-chat/app/src/`.
   - `tools/build-bsc-chat-app.cjs` compila con esbuild (dependencia de desarrollo ya instalada), mapea `@wordpress/*` a `window.wp.*` y genera `plugins/bsc-chat/assets/app/app.js`, su mapa y `app.asset.php` con las dependencias y la versión.
   - El resultado compilado se versiona, porque producción no compila.
   - `npm run lint:app-build` comprueba que lo compilado coincide con la fuente.
-- **Datos.** Solo se usan las rutas REST actuales de `bsc-chat/v1`, con sus permisos. La aplicación no decide permisos: oculta lo que el servidor niega y muestra el motivo.
-- **Tiempo real, fase 1.** No hay WebSockets.
-  - Una capa `live` hace consultas ligeras con `ETag` o cursor, cada 2–3 s si la pestaña está visible y la vista lo necesita. Cuando la pestaña no está visible se pausa y luego retrocede de forma progresiva.
-  - Una sola pestaña consulta y avisa a las demás con `BroadcastChannel`.
-  - La interfaz de `live` (`subscribe(topic, handler)`) permite cambiar después a WebSockets gestionados (fase 2) sin tocar las vistas.
+- **Datos.** Las pantallas de tienda usan las rutas REST de `bsc-chat/v1`, con sus permisos. La aplicación no decide permisos: oculta lo que el servidor niega y muestra el motivo.
+- **Sincronización.** PERF02–04 miden el sondeo y validan caché por usuario y versión antes de generar el contenido. Suspender trabajo oculto y reconciliar al volver. Cualquier coordinación entre pestañas se limita a la misma sesión autorizada.
 - **Calidad.**
-  - La aplicación muestra los estados obligatorios de PANEL.md §5.
+  - La aplicación muestra los estados obligatorios de [la sección 5 del panel](PANEL.md#5-patrones-comunes).
   - Accesibilidad: teclado, foco, regiones `aria-live` y lector de pantalla.
-  - Funciona desde 390 px. Respeta la preferencia de movimiento reducido.
-  - El bundle inicial pesa menos de 150 KB comprimido y cada sección se carga por separado.
+  - Funciona desde 320 px. Respeta la preferencia de movimiento reducido.
+  - El objetivo para el bundle inicial es menos de 150 KB comprimido. La entrada actual importa las secciones en un solo paquete. Medir antes de decidir si se divide. Las consultas de negocio deben limitarse a las vistas activas.
   - No usa estilos en línea, salvo valores dinámicos inevitables mediante variables CSS.
-- **Migración por secciones.** Cada sección pasa a la aplicación en su ficha, y su vista PHP sigue funcionando hasta que el reemplazo está probado. Después, la URL antigua redirige a la ruta nueva de la aplicación.
+- **Migración.** APP05 retiró las pantallas PHP reemplazadas. Conservar compatibilidad de URL sin reintroducir vistas duplicadas.
 
-## 2. Fichas
+## 2. Fichas de base
+
+Las tareas posteriores se detallan en el [índice](INDICE.md). Datos demo requiere un cliente aislado, contratos de simulación y limpieza de suscripciones al cambiar de ámbito. Consultar [SIM01–09](SIMULACION.md).
 
 | Ficha | Alcance |
 |---|---|
@@ -40,3 +37,4 @@ Decisión del usuario (2026-12-19): el panel del chat se convierte en una aplica
 | APP03 | Asistente: personalidad, conocimiento, guías de venta, autonomía y campo de pruebas |
 | APP04 | Ajustes y Equipo: canales, proveedores, auditoría y privacidad, horarios y asignación |
 | APP05 | Automatizaciones (seguimiento, acciones internas) y retiro de las vistas PHP ya reemplazadas, con redirecciones |
+| APP06 | Bolsa, revisión de compra y enlace de pago en Conversaciones. Comprobar aislamiento entre hilos y permisos en BOL01 y SEC01. |

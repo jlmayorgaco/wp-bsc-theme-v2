@@ -2,6 +2,14 @@
 
 P2 · Compra · ola 11 · revisión estándar · trabajo local · hito H5
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM10 acredita su alcance original. Para continuar «Vínculo entre Pedidos BSC y el chat» revisar [UX13](UX13.md) (Buscar pedidos, productos y clientas con teclado), [CRM04](CRM04.md) (Ficha verificada, preferencias y notas internas). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Abrir un pedido verificado y volver al mismo borrador. Esc devuelve foco al disparador.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Desde un pedido se abre su conversación y desde la conversación su pedido. Botón «escribir a la clienta» en el pedido.

@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 10 · revisión estándar · trabajo local · hito H3
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM03 acredita su alcance original. Para continuar «Conocimiento y preguntas sin respuesta» revisar [UX09](UX09.md) (Dividir ajustes largos en pasos recuperables), [IA27](IA27.md) (Fuentes aprobadas y guiones Markdown por intención). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** A 390 px se llega al primer control y a la acción de cada paso sin atravesar otros formularios.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Editor de respuestas con tema, fuente, vigencia y estado. Prueba «pregúntale» sobre el borrador. Bandeja de preguntas sin respuesta agrupadas, con acción para convertir una en entrada.

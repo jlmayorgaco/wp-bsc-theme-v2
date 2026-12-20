@@ -318,6 +318,100 @@ test.describe('Bolsa y enlace de pago en Conversaciones', () => {
     expect(problems.get(page) || []).toEqual([]);
   });
 
+  // Simula transporte que ya recibió la petición e ignora AbortSignal. Se libera
+  // justo después de que se pinte la otra bolsa, sin depender de tiempos de red.
+  async function delayNextRead(page, suffix, status, data) {
+    await page.evaluate(({ suffix, status, data }) => {
+      const original = window.fetch;
+      window.fetch = function (input, init) {
+        const url = new URL(input.url || input, location.href);
+        if (url.pathname.endsWith(suffix) && (init?.method || 'GET') === 'GET') {
+          window.fetch = original;
+          return new Promise((resolve) => {
+            window.releaseCartRead = () => resolve(new Response(JSON.stringify(data), {
+              status, headers: { 'Content-Type': 'application/json' },
+            }));
+          });
+        }
+        return original.apply(this, arguments);
+      };
+    }, { suffix, status, data });
+  }
+
+  async function releaseRead(page) {
+    await page.evaluate(async () => {
+      window.releaseCartRead();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+  }
+
+  for (const status of [200, 403, 404]) {
+    test('una lectura tardía ' + status + ' de otra clienta no cambia ni bloquea la venta activa', async ({ context, page }) => {
+      const state = await serve(context);
+      state.carts[LONG] = { ...state.carts[SOFIA], thread_id: LONG, id: id(904) };
+      await open(page, '#/conversaciones/' + MINE);
+      await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+      await delayNextRead(page, '/threads/' + MINE + '/cart', status, state.carts[MINE]);
+      await detail(page).getByRole('button', { name: '← Volver al chat' }).click();
+      await page.getByRole('button', { name: 'Bolsa', exact: true }).click();
+      await page.waitForFunction(() => Boolean(window.releaseCartRead));
+      await page.locator('[data-id="' + LONG + '"]').click();
+      await expect(detail(page)).toContainText('Super Cica Toner');
+      await releaseRead(page);
+      expect(await detail(page).locator('[data-subtotal]').allTextContents()).toEqual(['$89.000']);
+      await more(page, 'Super Cica Toner').click();
+      await detail(page).getByRole('button', { name: 'Guardar cambios' }).click();
+      await expect(detail(page).locator('[data-state="cart-notice"]')).toContainText('Bolsa guardada');
+      expect(saves(state)).toHaveLength(1);
+      expect(saves(state)[0].endpoint).toBe('threads/' + LONG + '/cart');
+      expect(saves(state)[0].body.lines.map((line) => [line.product_id, line.quantity])).toEqual([[13, 2]]);
+      expect(state.carts[MINE].version).toBe(1);
+    });
+  }
+
+  test('la lectura más reciente del mismo hilo gana aunque la anterior termine después', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    await expect(detail(page).locator('[data-line]')).toHaveCount(2);
+    await delayNextRead(page, '/threads/' + MINE + '/cart', 200, state.carts[MINE]);
+    await detail(page).getByRole('button', { name: '← Volver al chat' }).click();
+    await page.getByRole('button', { name: 'Bolsa', exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.releaseCartRead));
+    state.carts[MINE] = { ...state.carts[SOFIA], id: state.carts[MINE].id, thread_id: MINE, version: 2 };
+    state.say(MINE, 'customer', 'Actualicé la bolsa');
+    await expect(detail(page)).toContainText('Super Cica Toner');
+    await releaseRead(page);
+    expect(await detail(page).locator('[data-subtotal]').allTextContents()).toEqual(['$89.000']);
+  });
+
+  test('si la API devuelve una bolsa de otro hilo la venta se bloquea hasta releer', async ({ context, page }) => {
+    const state = await serve(context);
+    state.carts[LONG] = state.carts[MINE];
+    await open(page, '#/conversaciones/' + LONG);
+    await expect(detail(page).getByRole('alert')).toContainText('No se pudo consultar la bolsa');
+    await expect(detail(page).locator('[data-line], [data-action="prepare"]')).toHaveCount(0);
+    state.carts[LONG] = { ...state.carts[SOFIA], thread_id: LONG, id: id(904) };
+    await detail(page).getByRole('button', { name: 'Reintentar' }).click();
+    await expect(detail(page)).toContainText('Super Cica Toner');
+    expect(saves(state)).toHaveLength(0);
+  });
+
+  test('salir y volver al mismo chat invalida la escritura que aún esperaba validar la titularidad', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, '#/conversaciones/' + MINE);
+    await more(page, 'Centella Light Cleansing Oil').click();
+    await delayNextRead(page, '/threads/' + MINE, 200, state.threads.find((t) => t.id === MINE));
+    await detail(page).getByRole('button', { name: 'Guardar cambios' }).click();
+    await page.waitForFunction(() => Boolean(window.releaseCartRead));
+    await page.locator('[data-id="' + LONG + '"]').click();
+    await expect(detail(page)).toContainText('No hay productos asociados');
+    await page.locator('[data-id="' + MINE + '"]').click();
+    await expect(detail(page)).toContainText('Centella Light Cleansing Oil');
+    await releaseRead(page);
+    expect(saves(state)).toHaveLength(0);
+    expect(state.carts[MINE].version).toBe(1);
+  });
+
   test('sin tomar el chat la bolsa es de solo lectura y dice por qué', async ({ context, page }, info) => {
     const state = await serve(context);
     await open(page, '#/conversaciones/' + SOFIA);

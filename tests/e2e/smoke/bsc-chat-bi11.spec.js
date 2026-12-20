@@ -231,9 +231,10 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
   test('la pestaña Reportes existe y abre Campañas por defecto, con el foco en el título', async ({ context, page }, info) => {
     const state = await serve(context);
     await open(page, '#/inicio', undefined, '[data-view="home"], .bsc-app__view');
-    await page.locator('a[href="#/reportes"]').first().click();
+    await page.getByRole('button', { name: 'Más secciones de Chat BSC' }).click();
+    await page.locator('.bsc-conv__options a[href="#/reportes"]').click();
     expect(await hash(page)).toBe(reportPath);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reportes');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campañas');
     await expect(page.locator('[data-report="campaigns"]')).toBeVisible();
     expect(gets(state, 'campaigns')).toHaveLength(1);
     await shot(page, info, 'bi11-1440-campanas');
@@ -256,10 +257,11 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     await expect(ad('111', 'orders')).toHaveText('Oculto');
     await expect(ad('111', 'roas')).toHaveText('Oculto');
     await expect(ad('444', 'roas')).toContainText('7,00×');
+    await page.locator('[data-context] summary').click();
     for (const code of ['spend_missing', 'provisional']) await expect(gap(page, code)).toBeVisible();
     await expect(page.locator('[data-note="spend_apart"]')).toBeVisible();
     await expect(page.locator('[data-channel-note]')).toBeVisible();
-    await expect(radio(page, 'whatsapp')).toBeDisabled();
+    await expect(radio(page, 'whatsapp')).toHaveCount(0);
   });
 
   test('WhatsApp, Instagram y total en Atención: cada vista pide su canal y la suma da 840 chats', async ({ context, page }, info) => {
@@ -300,6 +302,7 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     const support = page.locator('[data-table="resolution"] [data-row="resolution-p-support"]');
     await expect(support.locator('td').first()).toHaveText('Oculto');
     await expect(support.locator('td').nth(2)).toHaveText('Oculto');
+    await page.locator('[data-context] summary').click();
     await expect(page.locator('[data-note="percentiles"]')).toBeVisible();
   });
 
@@ -323,6 +326,7 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     await expect(page.locator('[data-sku="v101"] [data-label="Neto"]')).toContainText(/50\.000/);
     await expect(page.locator('[data-sku="v101"] [data-label="Neto"]')).toContainText(/US\$|USD/);
     await expect(page.locator('[data-sku="p22"] td').first()).toHaveText('Oculto');
+    await page.locator('[data-context] summary').click();
     await expect(page.locator('[data-note="lines_not_chats"]')).toBeVisible();
   });
 
@@ -348,6 +352,7 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     await tab(page, 'products').click();
     await tab(page, 'comments').click();
     await expect(gap(page, 'stale')).toContainText('sincronización va atrasada');
+    await page.locator('[data-context] summary').click();
     await expect(gap(page, 'partial_period')).toBeVisible();
     await expect(page.locator('[data-fresh]')).toContainText('2026-12-09 14:00 UTC');
   });
@@ -357,6 +362,7 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     state.override.comments = (channels) => ({ ...comments(channels), panel: { view: 'total', unit: 'comments', notes: ['comments_are_not_chats'], gaps: ['no_data', 'suppressed'] } });
     await open(page, reportPath, undefined, '[data-report="campaigns"]');
     await tab(page, 'comments').click();
+    await page.locator('[data-context] summary').click();
     await expect(gap(page, 'no_data')).toBeVisible();
     await expect(gap(page, 'suppressed')).toBeVisible();
     await expect(page.locator('[data-note]')).toHaveCount(1);
@@ -378,6 +384,7 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     const state = await serve(context);
     await open(page, reportPath, undefined, '[data-report="campaigns"]');
     const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    await page.locator('[data-custom]').click();
     const set = async (from, until) => {
       await page.locator('[data-from]').fill(from);
       await page.locator('[data-until]').fill(until);
@@ -439,6 +446,9 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     state.override.campaigns = () => wrap('campaigns', { ads: [], campaigns: [], totals: [], unattributed: { orders: 0, reasons: [], net_by_currency: {}, suppressed: false }, provisional: false, method: { model: 'linked', window_days: 7, grace_days: 3, comparison: 'meta_apart', attributed: 0, orders: 0, coverage_pct: null } });
     await page.locator('[data-retry]').click();
     await expect(page.locator('[data-empty]')).toContainText('No hay anuncios');
+    await expect(page.locator('[data-context]')).not.toHaveAttribute('open', '');
+    await expect(page.locator('[data-gap]:visible')).toHaveCount(0);
+    await page.locator('[data-context] summary').click();
     await expect(page.locator('[data-metric="coverage"] .bsc-rep__value')).toContainText('Sin dato');
     await expect(page.locator('[data-metric="coverage"]')).toHaveAttribute('data-missing', 'true');
   });
@@ -479,13 +489,13 @@ test.describe('Reportes de campañas y atención en la aplicación de Chat BSC',
     await open(page, reportPath, { width: 390, height: 844 }, '[data-report="campaigns"]');
     expect(await overflow(page)).toBe(0);
     await shot(page, info, 'bi11-390-campanas');
-    await tab(page, 'service').click();
+    await page.getByRole('combobox', { name: 'Informe' }).selectOption('service');
     await expect(page.locator('[data-report="service"]')).toBeVisible();
     expect(await overflow(page)).toBe(0);
     await shot(page, info, 'bi11-390-atencion');
     await open(page, reportPath, { width: 320, height: 700 }, '[data-report="campaigns"]');
     expect(await overflow(page)).toBe(0);
-    await tab(page, 'hours').click();
+    await page.getByRole('combobox', { name: 'Informe' }).selectOption('hours');
     await expect(page.locator('[data-report="hours"]')).toBeVisible();
     expect(await overflow(page)).toBe(0);
     await open(page, reportPath, { width: 1536, height: 900 }, '[data-report="campaigns"]');

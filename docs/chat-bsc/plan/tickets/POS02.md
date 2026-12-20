@@ -2,6 +2,14 @@
 
 P3 · Posventa · ola 13 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de POS02 acredita su alcance original. Para continuar «Confirmar recepción y resolver novedades» revisar [CNX04](CNX04.md) (Verificar entrega, atender incidencias y pedir reseña). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** «No llegó» abre una sola incidencia y detiene encuesta y promociones. «Sí» solo confirma la entrega consultada.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Separar guía, fecha estimada y evidencia de entrega. Una pregunta con opciones todo bien, no llegó o novedad. Registrar caso, responsable, motivo y pausa de promoción ante incidencia.

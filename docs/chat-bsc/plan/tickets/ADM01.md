@@ -2,6 +2,14 @@
 
 P1 · Experiencia · ola 9 · revisión estándar · trabajo local · hito H1
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de ADM01 acredita su alcance original. Para continuar «Centro de control y navegación del módulo» revisar [SUP02](SUP02.md) (Mostrar el alcance exacto del interruptor), [UX06](UX06.md) (Una entrada en BSC y navegación por tareas), [UX08](UX08.md) (Inicio que prioriza trabajo pendiente). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Con WhatsApp pausado y Web activo, cada acción enumera lo afectado y el encabezado concuerda con el servidor.
+
+Hay rutas históricas retiradas o ausentes. No recrearlas. El alcance de edición y las pruebas vigentes están en las fichas anteriores. La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Pantalla de inicio de Chat BSC y barra de navegación común descrita en PANEL. Muestra estado de cada canal, modo actual, chats en espera con el más antiguo, gasto de IA frente al tope y alertas. Botón de pausa del bot global y por canal.

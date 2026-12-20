@@ -1,48 +1,65 @@
-// Navegación de dos niveles (PANEL.md §2): secciones y, debajo, las pestañas de la sección activa.
-// Solo trae lo que el servidor permitió. En móvil cada nivel es un selector.
+// La barra global y el selector local se construyen con las rutas autorizadas por PHP.
 import { createElement } from '@wordpress/element';
 import { go, hrefOf } from '../router.js';
+import { Disclosure, Icon } from './InboxControls.jsx';
 
-export function Nav({ index, route }) {
-  const active = route.tab ? route.tab.section : '';
-  const section = index.sections.find((item) => item.key === active) || null;
-  const first = (item) => index.tabs.find((tab) => tab.section === item.key && tab.first);
+const icons = {
+  inicio: 'home', conversaciones: 'messages', campanas: 'campaigns', automatizaciones: 'flow',
+  asistente: 'assistant', reportes: 'chart', informes: 'chart', equipo: 'people', ajustes: 'settings',
+  personalidad: 'assistant', conocimiento: 'book', guias: 'guide', autonomia: 'sliders', pruebas: 'play',
+  canales: 'messages', proveedores: 'plug', privacidad: 'lock', seguimiento: 'clock', acciones: 'flow',
+};
 
+export function Sections({ index, active }) {
+  const entries = index.tabs.filter((tab) => tab.first);
+  const shortcut = entries.find((tab) => tab.route === (active === 'conversaciones' ? '/inicio' : '/conversaciones'));
+  if (entries.length < 2 && entries[0]?.section === active) return null;
   return (
-    <div className="bsc-app__nav">
-      <nav className="bsc-app__sections" aria-label="Secciones de Chat BSC">
-        <ul className="bsc-app__links">
-          {index.sections.map((item) => (
-            <li key={item.key}>
-              <a href={hrefOf(first(item))} aria-current={item.key === active ? 'page' : undefined}>{item.label}</a>
-            </li>
-          ))}
-        </ul>
-        <label className="bsc-app__select">
-          <span>Sección</span>
-          <select value={active} onChange={(event) => go(hrefOf(first(index.sections.find((item) => item.key === event.target.value))))}>
-            {active === '' ? <option value="">Elige una sección</option> : null}
-            {index.sections.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select>
-        </label>
-      </nav>
-      {section && section.tabs.length > 1 ? (
-        <nav className="bsc-app__tabs" aria-label={'Pestañas de ' + section.label}>
-          <ul className="bsc-app__links bsc-app__links--tabs">
-            {index.tabs.filter((tab) => tab.section === section.key).map((tab) => (
-              <li key={tab.slug}>
-                <a href={hrefOf(tab)} aria-current={route.tab && tab.slug === route.tab.slug ? 'page' : undefined}>{tab.label}</a>
-              </li>
-            ))}
-          </ul>
-          <label className="bsc-app__select">
-            <span>Pestaña</span>
-            <select value={route.tab ? route.tab.slug : ''} onChange={(event) => go(hrefOf(index.tabs.find((tab) => tab.slug === event.target.value)))}>
-              {index.tabs.filter((tab) => tab.section === section.key).map((tab) => <option key={tab.slug} value={tab.slug}>{tab.label}</option>)}
-            </select>
-          </label>
-        </nav>
-      ) : null}
-    </div>
+    <nav className="bsc-conv__nav" aria-label="Secciones de Chat BSC">
+      {shortcut ? <a className="bsc-conv__home" href={hrefOf(shortcut)}>{shortcut.sectionLabel}</a> : null}
+      <Disclosure label="Más secciones de Chat BSC" caption="Secciones">
+        {entries.map((tab) => (
+          <a key={tab.slug} href={hrefOf(tab)} aria-current={tab.section === active ? 'page' : undefined}>
+            <Icon name={icons[tab.section] || 'guide'} />{tab.sectionLabel}
+          </a>
+        ))}
+      </Disclosure>
+    </nav>
   );
+}
+
+// Una sola lista lateral. En móvil el selector ocupa una línea y conserva las mismas URL.
+export function ViewNav({ title, items, current, label = 'Pestaña' }) {
+  return (
+    <nav className="bsc-app__tabs" aria-label={'Pestañas de ' + title}>
+      <h2>{title}</h2>
+      <ul className="bsc-app__links">
+        {items.map(({ id, href, text, icon, attrs }) => (
+          <li key={id}>
+            <a href={href} aria-current={current === id ? 'page' : undefined} {...attrs}>
+              <Icon name={icon || 'guide'} />{text}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <label className="bsc-app__select">
+        <span>{title}</span>
+        <select aria-label={label} value={current} onChange={(event) => go(items.find((item) => item.id === event.target.value).href)}>
+          {items.map((item) => <option key={item.id} value={item.id}>{item.text}</option>)}
+        </select>
+      </label>
+    </nav>
+  );
+}
+
+export function Nav({ index, tab }) {
+  if (!tab) return null;
+  const items = index.tabs.filter((entry) => entry.section === tab.section).map((entry) => ({
+    id: entry.slug,
+    text: entry.label,
+    href: hrefOf(entry),
+    icon: icons[entry.route.split('/').pop()],
+  }));
+  if (items.length < 2) return null;
+  return <ViewNav title={tab.sectionLabel} items={items} current={tab.slug} />;
 }

@@ -2,6 +2,14 @@
 
 P3 · Talleres · ola 13 · revisión estándar · trabajo local
 
+## Vigencia de la ficha
+
+**Base histórica cerrada.** El cierre de TAL03 acredita su alcance original. Para continuar «Lista de espera y recordatorio de asistencia» revisar [CNX03](CNX03.md) (Conectar reservas y espera de talleres). Reservar únicamente la ficha vigente que corresponda.
+
+**Caso que debe seguir pasando al ampliar esta capacidad.** Dos pagos por una plaza dejan una reserva y una incidencia pendiente, sin segundo cobro iniciado por bot.
+
+La especificación de [wp-admin](../INTERFAZ.md) y el [plan de producción](../ROADMAP-PRODUCCION.md) prevalecen. Los apartados siguientes conservan la evidencia y los criterios originales, incluidas referencias a pantallas o comandos de esa etapa.
+
 ## Resultado y alcance
 
 Integrar plugins/talleres/mail.php. Guardar preferencia de horario y grupo en metadatos protegidos del trabajo. Avisar solo cuando quepa el grupo. Coordinar correo de 24 h, ubicación y calendario.

@@ -1,7 +1,7 @@
 // Carcasa de la aplicación: cabecera, navegación y la vista de la ruta actual.
 // Al cambiar de vista actualiza `document.title`, mueve el foco al h1 de la vista y lo anuncia en una región `aria-live`.
 // El estado del centro de control (modo, cola, pausa) vive aquí porque la cabecera lo muestra en todas las secciones.
-import { createElement, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { isFatal } from '../api.js';
 import { buildIndex, defaultPath, hrefOf, resolve, useRoute } from '../router.js';
 import { Header } from './Header.jsx';
@@ -71,7 +71,7 @@ export function Shell({ config, client, live, views }) {
   const index = useMemo(() => buildIndex(config, views), [config, views]);
   const fallback = defaultPath(index);
   const path = useRoute(fallback);
-  const route = resolve(path, index);
+  const route = useMemo(() => resolve(path, index), [path, index]);
   const control = useControl(live);
   const online = useOnline();
   const [role, setRole] = useState(live.role());
@@ -102,16 +102,16 @@ export function Shell({ config, client, live, views }) {
 
   useEffect(() => {
     const title = titleOf(route);
+    const focusPath = route.tab?.route === '/conversaciones' ? route.tab.route : path;
     window.document.title = title + ' ‹ ' + base.current;
     if (first.current) {
       first.current = false;
-      lastTab.current = route.tab ? route.tab.route : path;
+      lastTab.current = focusPath;
       return;
     }
     // Dentro de una misma sección (p. ej. de un chat a otro) la vista decide su foco; aquí solo se cambia de sección.
-    const tabRoute = route.tab ? route.tab.route : path;
-    const sameTab = lastTab.current === tabRoute;
-    lastTab.current = tabRoute;
+    const sameTab = lastTab.current === focusPath;
+    lastTab.current = focusPath;
     if (sameTab) return;
     setAnnouncement(title + (route.tab ? ', sección ' + route.tab.sectionLabel : ''));
     const heading = main.current ? main.current.querySelector('h1') : null;
@@ -121,26 +121,65 @@ export function Shell({ config, client, live, views }) {
         heading.setAttribute('data-quiet', '');
         heading.addEventListener('blur', () => heading.removeAttribute('data-quiet'), { once: true });
       }
-      heading.focus();
+      heading.focus({ preventScroll: true });
+      if (window.scrollY > 0) window.scrollTo(0, 0);
     }
   }, [path]);
 
   const View = route.kind === 'view' ? views[route.tab.route] : null;
   const home = index.tabs.find((tab) => tab.section === 'inicio');
+  const inbox = Boolean(View && route.tab.route === '/conversaciones');
+  const frame = useRef(null);
+  // Mantener los borradores mientras se navega, sin guardarlos en el navegador ni mantener el sondeo de la bandeja.
+  const session = useMemo(() => ({ drafts: new Map(), pending: new Map() }), [config]);
+  useEffect(() => {
+    if (isFatal(control.error)) {
+      session.drafts.clear();
+      session.pending.clear();
+    }
+  }, [session, control.error]);
+
+  // Solo Inicio depende del resumen en vivo. Los pulsos de la barra no deben redibujar formularios ni informes.
+  const homeControl = route.tab?.route === '/inicio' ? control : null;
+  const content = useMemo(() => View ? (
+    <View config={config} index={index} client={client} live={live} control={homeControl} route={route} session={inbox ? session : undefined} />
+  ) : null, [View, config, index, client, live, homeControl, route, session, inbox]);
+
+  // La barra, los avisos y los márgenes de wp-admin pueden cambiar después del montaje.
+  // Solo la bandeja ocupa el alto restante. El menú lateral conserva el control de su ancho.
+  useLayoutEffect(() => {
+    if (!inbox) return undefined;
+    const node = frame.current;
+    const viewport = window.visualViewport;
+    const measure = () => {
+      const top = node.getBoundingClientRect().top + window.scrollY;
+      const height = Math.floor((viewport?.height || window.innerHeight) - top - 12);
+      node.style.setProperty('--bsc-inbox-height', height + 'px');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node.closest('#wpbody-content') || node);
+    viewport?.addEventListener('resize', measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measure);
+      node.style.removeProperty('--bsc-inbox-height');
+    };
+  }, [inbox]);
 
   return (
-    <div className="bsc-app__frame" data-live={role}>
-      <Header config={config} index={index} client={client} control={control} />
-      <Nav index={index} route={route} />
+    <div className="bsc-app__frame" data-live={role} data-inbox={inbox || undefined} ref={frame}>
+      <Header config={config} index={index} client={client} control={control} active={route.tab?.section} />
       <div className="bsc-app__banners" role="status" aria-live="polite">
         {online ? null : <p className="bsc-app__banner bsc-app__banner--warn" data-banner="offline">Sin conexión. Los datos se actualizan solos cuando regrese la red.</p>}
         {control.notice ? <p className="bsc-app__banner" data-banner="notice">{control.notice}</p> : null}
       </div>
       <div className="bsc-app__main" ref={main} id="bsc-app-main">
+        {View ? <Nav index={index} tab={route.tab} /> : null}
         {/* wp-admin ya envuelve la página en role="main": un segundo <main> duplicaría el punto de referencia. */}
-        {View
-          ? <View config={config} index={index} client={client} live={live} control={control} route={route} />
-          : <RouteState kind={route.kind} tab={route.tab} homeHref={home ? hrefOf(home) : ''} />}
+        {content || <RouteState kind={route.kind} tab={route.tab} homeHref={home ? hrefOf(home) : ''} />}
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-announce>{announcement}</p>
     </div>

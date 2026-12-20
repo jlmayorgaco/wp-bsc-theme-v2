@@ -248,7 +248,7 @@ export function Playground({ config, client }) {
   return (
     <div className="bsc-app__view bsc-asst bsc-asst--playground" data-view="assistant-playground" ref={root}>
       <Heading>Campo de pruebas</Heading>
-      <p className="bsc-asst__hint">Chatea con el asistente como si fueras una clienta y mira al lado por qué decidió lo que respondió. No crea hilos, clientes, pedidos, reservas ni envíos, y no llama a ningún proveedor real: usa el modelo y el transporte simulados. No escribas datos reales de clientas.</p>
+      <p className="bsc-asst__hint"><strong>Simulación sin envíos.</strong> Prueba con datos ficticios. No se crean pedidos ni se contacta a proveedores.</p>
       <p className="bsc-app__status" role="status" aria-live="polite" data-status>{status}</p>
       {locked ? <Notice data-off><p>La simulación está apagada (BSC_CHAT_SIMULATE no está activo): no se envía nada desde el campo de pruebas. Actívala en el entorno de pruebas para usarlo.</p></Notice> : null}
       {notice ? (

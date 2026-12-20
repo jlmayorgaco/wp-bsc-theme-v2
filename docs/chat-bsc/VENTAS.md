@@ -61,7 +61,7 @@ Aplicar este criterio a los borradores comerciales y a las plantillas aprobadas.
 
 ## Qué se puede probar
 
-En el ZIP de ventas, ejecutar `php tests/run.php` dentro de `BSC/referencia-php`. Las pruebas usan ofertas ficticias preparadas para el turno y un transporte HTTP simulado. La muestra no almacena memoria comercial, lee historias, abre carritos, programa mensajes ni contacta con clientes.
+Desde la raíz del tema ejecutar `php tests/bsc-chat-reference/tests/run.php`. Las pruebas usan ofertas ficticias preparadas para el turno y un transporte HTTP simulado. La muestra no almacena memoria comercial, lee historias, abre carritos, programa mensajes ni contacta con clientes.
 
 | Pieza de la referencia | Responsabilidad |
 |---|---|
