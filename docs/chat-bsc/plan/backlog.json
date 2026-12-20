@@ -3103,7 +3103,12 @@
       "sass/plugins/bsc-chat/assets/css/app.scss",
       "plugins/bsc-chat/assets/css/app.css",
       "plugins/bsc-chat/assets/css/app.css.map",
-      "tests/e2e/smoke/bsc-chat-adm07.spec.js"
+      "tests/e2e/smoke/bsc-chat-adm07.spec.js",
+      "plugins/bsc-chat/src/Admin/Screens.php",
+      "plugins/bsc-chat/src/Admin/App.php",
+      "plugins/bsc-chat/tests/integration/APP01.php",
+      "plugins/bsc-chat/tests/integration/APP05.php",
+      "plugins/bsc-chat/tests/integration/F09.php"
     ],
     "suite": "e2e",
     "operations": [],

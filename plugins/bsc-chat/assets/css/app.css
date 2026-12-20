@@ -2805,6 +2805,68 @@
 #bsc-chat-app .bsc-aut__row[data-row-status=unverified] {
   border-left-color: var(--bsc-ink, #303030);
 }
+#bsc-chat-app .bsc-cmp__state::before {
+  content: "•";
+  margin-right: 7px;
+}
+#bsc-chat-app .bsc-cmp__state[data-state=ready],
+#bsc-chat-app .bsc-cmp__state[data-state=scheduled] {
+  padding: 4px;
+  border-radius: 3px;
+  background: var(--bsc-info, #c7e7f1);
+}
+#bsc-chat-app .bsc-cmp__state[data-state=draft] {
+  padding: 4px;
+  border: 1px dashed var(--bsc-ink, #303030);
+  border-radius: 3px;
+}
+#bsc-chat-app .bsc-cmp__state[data-state=cancelled] {
+  color: var(--bsc-muted, #666463);
+  text-decoration: line-through;
+}
+#bsc-chat-app .bsc-cmp td[data-label=Canal] {
+  white-space: nowrap;
+}
+#bsc-chat-app .bsc-cmp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#bsc-chat-app .bsc-cmp__facts {
+  margin: 12px 0;
+}
+#bsc-chat-app .bsc-cmp__facts div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+}
+#bsc-chat-app .bsc-cmp__facts dt {
+  font-weight: 700;
+}
+#bsc-chat-app .bsc-cmp__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#bsc-chat-app .bsc-cmp__body {
+  white-space: pre-wrap;
+}
+#bsc-chat-app .bsc-cmp__members {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+#bsc-chat-app .bsc-cmp__members li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--bsc-line, #dedcdb);
+  border-radius: 4px;
+}
 @container bscapp (max-width: 760px) {
   #bsc-chat-app .bsc-aut__tabs {
     gap: 12px;

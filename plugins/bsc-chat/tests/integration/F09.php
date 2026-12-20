@@ -850,7 +850,7 @@ try {
 		'panel'     => array( 'inicio', 'bsc_chat_monitor', 1 ),
 		'early'     => array( 'conversaciones', 'bsc_chat_read', 5 ),
 		'late'      => array( 'conversaciones', 'bsc_chat_read', 50 ),
-		'campaigns' => array( 'campanas', 'bsc_chat_followup', 100 ),
+		'promos'    => array( 'campanas', 'bsc_chat_followup', 100 ),
 		'cuadrilla' => array( 'equipo', 'bsc_chat_assign', 100 ),
 	) as $name => $data ) {
 		f09_write(
@@ -873,7 +873,7 @@ try {
 		);
 	}
 	Screens::load( $root );
-	check_f09( array() === Screens::rejected(), 'Los nombres panel, cuadrilla y campaigns no llevan prefijo: ' . wp_json_encode_f09( Screens::rejected() ) );
+	check_f09( array() === Screens::rejected(), 'Los nombres panel, cuadrilla y promos no llevan prefijo: ' . wp_json_encode_f09( Screens::rejected() ) );
 	$GLOBALS['f09']['caps'] = array( 'bsc_chat_read', 'bsc_chat_followup', 'bsc_chat_monitor', 'bsc_chat_assign' );
 	check_f09( array( 'bsc-chat-early', Menu::SLUG, 'bsc-chat-late' ) === array_keys( Screens::by_section( 'conversaciones' ) ), 'Orden por `order` e históricas incluidas.' );
 	check_f09( array( Menu::FOLLOWUPS, 'bsc-chat-extensions' ) === array_keys( Screens::by_section( 'automatizaciones' ) ), 'Seguimiento y Acciones internas pertenecen a Automatizaciones.' );
@@ -891,7 +891,7 @@ try {
 	Assets::enqueue();
 	check_f09( 3 === count( $GLOBALS['f09']['styles'] ), 'Dos hojas homónimas en carpetas distintas conservan nombres distintos.' );
 	unlink( $root . '/screens/dup.php' );
-	foreach ( array( 'panel', 'early', 'late', 'campaigns', 'cuadrilla' ) as $name ) {
+	foreach ( array( 'panel', 'early', 'late', 'promos', 'cuadrilla' ) as $name ) {
 		unlink( $root . '/screens/' . $name . '.php' );
 	}
 

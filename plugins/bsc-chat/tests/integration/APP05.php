@@ -281,12 +281,12 @@ function app05_scenarios(): array {
 			foreach ( app05_retired() as $page => $data ) {
 				app05_check( ( $routes[ $page ] ?? '' ) === $data[0], 'La navegación trae ' . $page . ' en ' . $data[0] . '.' );
 			}
-			app05_check( 13 === count( $routes ) && 13 === count( $config['known'] ), 'Trece pestañas y trece rutas conocidas.' );
+			app05_check( 14 === count( $routes ) && 14 === count( $config['known'] ), 'Catorce pestañas y catorce rutas conocidas (con Campañas).' );
 			$automations = array_values( array_filter( $config['sections'], static fn( array $s ): bool => 'automatizaciones' === $s['key'] ) )[0] ?? array();
 			app05_check( array( 'Seguimiento', 'Acciones internas' ) === array_column( $automations['tabs'] ?? array(), 'label' ), 'Automatizaciones: Seguimiento y Acciones internas.' );
 			app05_boot( array( 'bsc_chat_followup' ) );
 			$tabs = array_column( array_merge( ...array_column( App::config()['sections'], 'tabs' ) ), 'route' );
-			app05_check( array( '/automatizaciones/seguimiento' ) === $tabs, 'Con solo seguimiento ve solo Seguimiento.' );
+			app05_check( array( '/campanas', '/automatizaciones/seguimiento' ) === $tabs, 'Con solo seguimiento ve Campañas y Seguimiento.' );
 			app05_check( false === App::config()['canConfigure'], 'Sin configurar no se ofrecen las reglas de envío.' );
 			app05_boot( array( 'bsc_chat_followup', 'bsc_chat_configure' ) );
 			app05_check( true === App::config()['canConfigure'], 'Con configurar se ofrecen las reglas de envío.' );

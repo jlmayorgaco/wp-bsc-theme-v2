@@ -3392,6 +3392,83 @@ $focus: var(--bsc-focus, #6b2340);
 		}
 	}
 
+	// ---- Campañas (ADM07): lista y ciclo de vida ----
+	.bsc-cmp__state::before {
+		content: "•";
+		margin-right: 7px;
+	}
+
+	// El estado se dice con texto y con el trazo, no solo con color.
+	.bsc-cmp__state[data-state="ready"],
+	.bsc-cmp__state[data-state="scheduled"] {
+		padding: 4px;
+		border-radius: 3px;
+		background: var(--bsc-info, #c7e7f1);
+	}
+
+	.bsc-cmp__state[data-state="draft"] {
+		padding: 4px;
+		border: 1px dashed $ink;
+		border-radius: 3px;
+	}
+
+	.bsc-cmp__state[data-state="cancelled"] {
+		color: $muted;
+		text-decoration: line-through;
+	}
+
+	.bsc-cmp td[data-label="Canal"] {
+		white-space: nowrap;
+	}
+
+	.bsc-cmp__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.bsc-cmp__facts {
+		margin: 12px 0;
+
+		div {
+			display: grid;
+			grid-template-columns: 96px minmax(0, 1fr);
+			gap: 8px;
+			padding: 4px 0;
+		}
+
+		dt {
+			font-weight: 700;
+		}
+
+		dd {
+			margin: 0;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	.bsc-cmp__body {
+		white-space: pre-wrap;
+	}
+
+	.bsc-cmp__members {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+		gap: 8px;
+		margin: 8px 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			display: flex;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 6px 10px;
+			border: 1px solid $line;
+			border-radius: 4px;
+		}
+	}
+
 	@container bscapp (max-width: #{$phone}) {
 		.bsc-aut__tabs {
 			gap: 12px;

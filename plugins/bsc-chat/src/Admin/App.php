@@ -39,6 +39,7 @@ final class App {
 	private const ROUTES = array(
 		'bsc-chat-home'       => '/inicio',
 		'bsc-chat-inbox'      => '/conversaciones',
+		'bsc-chat-campaigns'  => '/campanas',
 		'bsc-chat-assistant'  => '/asistente/personalidad',
 		'bsc-chat-knowledge'  => '/asistente/conocimiento',
 		'bsc-chat-playbook'   => '/asistente/guias',

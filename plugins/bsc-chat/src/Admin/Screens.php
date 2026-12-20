@@ -84,6 +84,7 @@ final class Screens {
 	 */
 	private const APP_ONLY = array(
 		'bsc-chat-home'       => array( 'Centro de control', 'Inicio', 'inicio', 'bsc_chat_read', 0 ),
+		'bsc-chat-campaigns'  => array( 'Campañas', 'Campañas', 'campanas', 'bsc_chat_followup', 10 ),
 		'bsc-chat-knowledge'  => array( 'Conocimiento del asistente', 'Conocimiento', 'asistente', 'bsc_chat_configure', 20 ),
 		'bsc-chat-playbook'   => array( 'Guías de venta del asistente', 'Guías de venta', 'asistente', 'bsc_chat_configure', 30 ),
 		'bsc-chat-autonomy'   => array( 'Autonomía del asistente', 'Autonomía', 'asistente', 'bsc_chat_configure', 40 ),
@@ -100,7 +101,7 @@ final class Screens {
 
 	private const KEYS      = array( 'slug', 'title', 'label', 'section', 'capability', 'view', 'assets', 'order' );
 	private const REQUIRED  = array( 'title', 'section', 'capability', 'view', 'assets' );
-	private const RESERVED  = array( Menu::SLUG, Menu::FOLLOWUPS, Menu::ASSISTANT, 'bsc-chat-home', 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground', 'bsc-chat-extensions', 'bsc-chat-channels', 'bsc-chat-providers', 'bsc-chat-privacy', 'bsc-chat-team' );
+	private const RESERVED  = array( Menu::SLUG, Menu::FOLLOWUPS, Menu::ASSISTANT, 'bsc-chat-home', 'bsc-chat-campaigns', 'bsc-chat-knowledge', 'bsc-chat-playbook', 'bsc-chat-autonomy', 'bsc-chat-playground', 'bsc-chat-extensions', 'bsc-chat-channels', 'bsc-chat-providers', 'bsc-chat-privacy', 'bsc-chat-team' );
 	private const MAX_ASSET = 10;
 
 	/**

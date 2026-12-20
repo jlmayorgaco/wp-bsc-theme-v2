@@ -15,6 +15,7 @@ import { Channels } from './sections/settings/Channels.jsx';
 import { Providers } from './sections/settings/Providers.jsx';
 import { Privacy } from './sections/settings/Privacy.jsx';
 import { Team } from './sections/team/Team.jsx';
+import { Campaigns } from './sections/campaigns/Campaigns.jsx';
 import { Followups } from './sections/automations/Followups.jsx';
 import { Extensions } from './sections/automations/Extensions.jsx';
 
@@ -22,6 +23,7 @@ import { Extensions } from './sections/automations/Extensions.jsx';
 const VIEWS = {
   '/inicio': Home,
   '/conversaciones': Inbox,
+  '/campanas': Campaigns,
   '/asistente/personalidad': Assistant,
   '/asistente/conocimiento': Knowledge,
   '/asistente/guias': Playbook,
