@@ -88,6 +88,34 @@ final class WindowStatus {
 	}
 
 	/**
+	 * SEC03: forma pública del estado para la bandeja. Qué se puede enviar lo decide siempre el servidor.
+	 *
+	 * - `open`: se puede escribir texto libre (incluye el cierre próximo y el canal web, que no tiene ventana: `until` es null).
+	 * - `closed`: la política no admite texto libre (en WhatsApp haría falta una plantilla aprobada; en Instagram, esperar a la clienta).
+	 * - `unknown`: no se pudo calcular (sin estado, política ausente o canal inválido). Se trata como cerrada para el texto libre.
+	 *
+	 * @param array{channel:string,state:string,can_send:string,closes_at:?string,seconds_left:?int,reason:string}|null $status Resultado de for_thread, o null si no se pudo calcular.
+	 * @return array{state:string,until:?string,can_send:string,reason:string}
+	 */
+	public static function public_view( ?array $status ): array {
+		if ( null === $status || 'unknown_policy' === ( $status['reason'] ?? '' ) ) {
+			return array(
+				'state'    => 'unknown',
+				'until'    => null,
+				'can_send' => 'none',
+				'reason'   => 'unknown',
+			);
+		}
+		$state = in_array( $status['state'] ?? '', array( 'open', 'closing', 'none' ), true ) && 'text' === ( $status['can_send'] ?? '' ) ? 'open' : 'closed';
+		return array(
+			'state'    => $state,
+			'until'    => $status['closes_at'] ?? null,
+			'can_send' => 'open' === $state ? 'text' : (string) ( $status['can_send'] ?? 'none' ),
+			'reason'   => (string) ( $status['reason'] ?? '' ),
+		);
+	}
+
+	/**
 	 * Forma única de salida.
 	 *
 	 * @param string      $channel Canal.

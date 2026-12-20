@@ -23,6 +23,41 @@ function reasonText(reason) {
   return /^[a-z0-9_]+$/.test(reason) ? 'Necesita atención de una asesora' : reason;
 }
 
+// SEC03: la ventana de respuesta la calcula el servidor (`thread.window`: open | closed | unknown, con `until`). Web no tiene ventana.
+// Sin ese objeto (servidor anterior) se usa `window_until`. Con ventana `closed` o `unknown` no se ofrece texto libre.
+export function replyGate(thread) {
+  if (!thread || thread.channel === 'web') return { open: true, until: '', state: 'none' };
+  const info = thread.window;
+  if (info && typeof info === 'object') {
+    if (info.state === 'open') return { open: true, until: typeof info.until === 'string' ? info.until : '', state: 'open' };
+    return { open: false, until: '', state: info.state === 'closed' ? 'closed' : 'unknown' };
+  }
+  const legacy = windowState(thread);
+  return { open: legacy.open, until: '', state: legacy.known && !legacy.open ? 'closed' : 'legacy' };
+}
+
+function untilText(until) {
+  const time = Date.parse(until);
+  if (!Number.isFinite(time)) return '';
+  return new Date(time).toLocaleString('es-CO', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function closedCopy(thread, state) {
+  if (state === 'unknown') {
+    return {
+      title: 'No se pudo verificar la ventana de respuesta.',
+      body: 'Por seguridad no se envía texto libre. Intenta de nuevo en un momento o deja una nota privada.',
+    };
+  }
+  const whatsapp = thread.channel === 'whatsapp';
+  return {
+    title: 'La ventana de respuesta de 24 horas está cerrada.',
+    body: whatsapp
+      ? 'Fuera de la ventana WhatsApp solo admite plantillas aprobadas, y desde este chat todavía no se pueden enviar. Puedes dejar una nota privada; el texto libre vuelve cuando la clienta escriba de nuevo.'
+      : 'Instagram solo permite responder dentro de las 24 horas siguientes al último mensaje de la clienta. Puedes dejar una nota privada; podrás escribir cuando ella escriba de nuevo.',
+  };
+}
+
 function minutes(since, now) {
   const start = Date.parse(since);
   if (Number.isNaN(start)) return '';
@@ -92,7 +127,10 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
   const area = useRef(null);
   // Un acuse tardío limpió el borrador enviado: se relee lo que quedó (lo escrito después se conserva).
   useEffect(() => { setText(drafts.get(key) || ''); }, [draftRev]);
-  const closed = mode === 'reply' && !windowState(thread).open;
+  const gate = replyGate(thread);
+  const closed = mode === 'reply' && !gate.open;
+  const copy = closed ? closedCopy(thread, gate.state) : null;
+  const until = mode === 'reply' && gate.open && gate.until ? untilText(gate.until) : '';
   useEffect(() => {
     const node = area.current;
     if (!node) return;
@@ -123,12 +161,14 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
         </div>
       ) : null}
       {closed ? (
-        <div className="bsc-conv__window" role="status" data-state="window-closed">
-          <strong>La ventana de respuesta de este canal está cerrada.</strong>
-          <p>No se puede enviar texto libre hasta que la clienta escriba de nuevo.</p>
+        <div className="bsc-conv__window" role="status" data-state="window-closed" data-window={gate.state}>
+          <strong>{copy.title}</strong>
+          <p>{copy.body}</p>
           {canNotes ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" onClick={onNoteInstead}>Dejar una nota privada</button> : null}
         </div>
       ) : (
+        <>
+        {until ? <p className="bsc-conv__channel" data-state="window-open">{'Ventana de respuesta abierta hasta ' + until + '.'}</p> : null}
         <form className={'bsc-conv__form' + (mode === 'note' ? ' bsc-conv__form--note' : '')} noValidate onSubmit={send}>
           <textarea
             ref={area}
@@ -146,6 +186,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
             <Icon name={mode === 'note' ? 'lock' : 'send'} />
           </button>
         </form>
+        </>
       )}
       {!online ? <p className="bsc-conv__note-warn" role="status">Sin conexión. Tu texto sigue aquí y se conserva mientras vuelve la red.</p> : null}
       {failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
@@ -210,7 +251,7 @@ export function Composer({ thread, userId, can, drafts, draftRev, busy, online, 
     const draft = drafts.get(thread.id + ':reply') || drafts.get(thread.id + ':note');
     main = (
       <div className="bsc-conv__readonly" data-state="taken">
-        <p className="bsc-conv__channel">{'Atiende ' + ownerName + '. Solo la persona asignada puede responder.'}</p>
+        <p className="bsc-conv__channel">{'Atiende ' + ((thread.owner && thread.owner.name) || ownerName) + '. Solo la persona asignada puede responder.'}</p>
         {notice ? <p className="bsc-conv__note-warn" role="status">{notice}</p> : null}
         {draft ? <p className="bsc-conv__channel">Tu borrador sigue guardado en este chat.</p> : null}
       </div>

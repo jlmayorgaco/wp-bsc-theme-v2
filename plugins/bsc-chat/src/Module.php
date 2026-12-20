@@ -77,6 +77,7 @@ use BSC\Chat\Application\Inbox\SendReply;
 use BSC\Chat\Application\Inbox\Snooze;
 use BSC\Chat\Application\Inbox\Tags;
 use BSC\Chat\Application\Inbox\Transfer;
+use BSC\Chat\Application\Inbox\WindowStatus;
 use BSC\Chat\Application\Knowledge\FindAnswer;
 use BSC\Chat\Application\Knowledge\SaveEntry;
 use BSC\Chat\Application\Operations\ControlSummary;
@@ -232,6 +233,7 @@ use BSC\Chat\Storefront\Widget;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use DomainException;
 use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
@@ -807,7 +809,10 @@ final class Module {
 				static fn( int $team, string $id, ?int $before, int $limit, bool $notes ): array => self::reader( self::current_user() )->messages( $team, $id, $before, $limit, $notes ),
 				static fn( int $team, int $after, int $limit, bool $can_notes ): array => self::reader( self::current_user() )->changes( $team, $after, $limit, $can_notes ),
 				static fn( int $team ): array => self::agents(),
-				self::cursor_key()
+				self::cursor_key(),
+				// SEC03: responsable y ventana reales por hilo, calculados aquí con la misma política que la entrega.
+				static fn( array $channels ): array => self::thread_windows( $channels ),
+				static fn( array $ids ): array => self::owner_names( $ids )
 			);
 			$read     = new MarkRead(
 				$queries,
@@ -832,6 +837,9 @@ final class Module {
 				$work,
 				$policy->allows( ... ),
 				static function ( Conversation $thread ): void {
+					// SEC03: el servidor rechaza el texto libre fuera de ventana (o con la ventana sin verificar) dentro de la
+					// misma transacción que lo guardó: al lanzar, el mensaje no queda ni se encola. Las notas no pasan por aquí.
+					self::assert_window_open( $thread );
 					self::replies()->enqueue( $thread );
 					self::$dirty = true;
 				}
@@ -1870,6 +1878,103 @@ final class Module {
 				return new DeliveryResult( Delivery::Sent, 'sim-' . bin2hex( random_bytes( 8 ) ) );
 			}
 		};
+	}
+
+	/**
+	 * SEC03: estado de la ventana por hilo, con la política de salida de la entrega y el último mensaje entrante procesado.
+	 *
+	 * Una sola consulta para todos los hilos. Sin cuenta configurada, sin política o con un hilo sin mensaje entrante, el
+	 * resultado nunca es «abierta»: WindowStatus lo marca cerrado o desconocido. El canal web no tiene ventana.
+	 *
+	 * @param array<string,string> $channels Canal por ID de hilo.
+	 * @return array<string,array<string,mixed>> Estado de WindowStatus por ID de hilo (ausente = no se pudo calcular).
+	 */
+	public static function thread_windows( array $channels ): array {
+		if ( array() === $channels ) {
+			return array();
+		}
+		$db       = self::db();
+		$ids      = array_keys( $channels );
+		$last     = array();
+		$meta_ids = array();
+		foreach ( $channels as $thread => $channel ) {
+			if ( 'web' !== $channel ) {
+				$meta_ids[] = (string) $thread;
+			}
+		}
+		if ( $meta_ids ) {
+			$marks = implode( ',', array_fill( 0, count( $meta_ids ), '%s' ) );
+			$rows  = $db->get_results(
+				$db->prepare(
+					"SELECT thread_id, CAST(MAX(COALESCE(occurred_at,received_at)) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id IN ({$marks}) AND kind='message.text' AND state='processed' GROUP BY thread_id",
+					...$meta_ids
+				),
+				ARRAY_A
+			);
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				$last[ (string) $row['thread_id'] ] = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
+			}
+		}
+		$policies = array();
+		foreach ( self::accounts() as $channel => $account ) {
+			$policies[ $channel ][ $account ] = array(
+				'version'        => 'v1',
+				'window_seconds' => 86400,
+				'templates'      => array(),
+			);
+		}
+		$status = new WindowStatus( self::delivery_policy( new ChannelPolicy( self::clock(), $policies ) ), self::clock() );
+		$result = array();
+		foreach ( $channels as $thread => $channel ) {
+			$account = self::channel_account( (string) $channel );
+			if ( null === $account ) {
+				continue;
+			}
+			try {
+				$result[ (string) $thread ] = $status->for_thread( (string) $channel, $account, 'thread', $last[ (string) $thread ] ?? null );
+			} catch ( Throwable $error ) {
+				continue;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * SEC03: rechaza el texto libre de un hilo de WhatsApp o Instagram sin ventana abierta y verificada.
+	 *
+	 * @param Conversation $thread Hilo con la respuesta ya guardada en la transacción.
+	 * @throws DomainException Con `window_closed` si no se puede enviar texto libre.
+	 */
+	private static function assert_window_open( Conversation $thread ): void {
+		$db      = self::db();
+		$channel = $db->get_var( $db->prepare( "SELECT channel FROM `{$db->prefix}bsc_chat_identities` WHERE id=%s", $thread->identity_id ) );
+		if ( ! is_string( $channel ) || '' === $channel ) {
+			throw new DomainException( 'window_closed' );
+		}
+		if ( 'web' === $channel ) {
+			return;
+		}
+		$status = self::thread_windows( array( $thread->id => $channel ) )[ $thread->id ] ?? null;
+		if ( null === $status || 'text' !== ( $status['can_send'] ?? '' ) ) {
+			throw new DomainException( 'window_closed' );
+		}
+	}
+
+	/**
+	 * SEC03: nombre visible de los responsables. Sin usuario o sin nombre, cadena vacía.
+	 *
+	 * @param list<int> $ids Usuarios responsables.
+	 * @return array<int,string>
+	 */
+	public static function owner_names( array $ids ): array {
+		$names = array();
+		foreach ( $ids as $id ) {
+			$user = function_exists( 'get_userdata' ) ? get_userdata( (int) $id ) : false;
+			if ( is_object( $user ) && isset( $user->display_name ) ) {
+				$names[ (int) $id ] = (string) $user->display_name;
+			}
+		}
+		return $names;
 	}
 
 	/**

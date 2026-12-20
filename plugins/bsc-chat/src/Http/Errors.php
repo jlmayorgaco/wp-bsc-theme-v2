@@ -25,6 +25,7 @@ final class Errors extends RuntimeException {
 		'conflict'          => array( 409, 'La solicitud entra en conflicto.' ),
 		'offer_unavailable' => array( 422, 'La presentación o cantidad solicitada no está disponible.' ),
 		'price_changed'     => array( 422, 'El precio cambió. Revisa la cotización antes de continuar.' ),
+		'window_closed'     => array( 422, 'La ventana de respuesta del canal está cerrada o no se pudo verificar. El texto libre no sale: hace falta una plantilla aprobada o esperar a que la clienta escriba. Puedes dejar una nota privada.' ),
 		'rate_limited'      => array( 429, 'Demasiadas solicitudes. Espera un momento.' ),
 		'unavailable'       => array( 503, 'Servicio no disponible.' ),
 	);
@@ -51,6 +52,7 @@ final class Errors extends RuntimeException {
 				'stale_thread', 'thread_already_owned', 'stale_sequence', 'invalid_transition' => 'conflict',
 				'forbidden' => 'forbidden',
 				'thread_not_found' => 'not_found',
+				'window_closed' => 'window_closed',
 				default => 'unavailable',
 			};
 		}

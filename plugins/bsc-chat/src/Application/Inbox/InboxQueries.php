@@ -28,6 +28,8 @@ final class InboxQueries {
 	 * @param Closure $changes Lee cambios por equipo, cursor exclusivo, límite y permiso de notas.
 	 * @param Closure $agents Lee agentes habilitados por equipo.
 	 * @param string  $cursor_key Clave privada para autenticar cursores.
+	 * @param Closure|null $windows SEC03: recibe `id de hilo => canal` y devuelve `id => estado de WindowStatus`. Sin él, no se proyecta ventana.
+	 * @param Closure|null $owner_names SEC03: recibe IDs de responsables y devuelve `id => nombre visible`.
 	 * @throws InvalidArgumentException Si la clave no es válida.
 	 */
 	public function __construct(
@@ -35,7 +37,9 @@ final class InboxQueries {
 		private Closure $messages,
 		private Closure $changes,
 		private Closure $agents,
-		private string $cursor_key
+		private string $cursor_key,
+		private ?Closure $windows = null,
+		private ?Closure $owner_names = null
 	) {
 		if ( strlen( $cursor_key ) < 32 ) {
 			throw new InvalidArgumentException( 'invalid_cursor_key' );
@@ -90,7 +94,9 @@ final class InboxQueries {
 			);
 		}
 		usort( $rows, fn( array $a, array $b ): int => $this->compare( $a['key'], $b['key'] ) );
-		return $this->page( $rows, $limit, $scope );
+		$page          = $this->page( $rows, $limit, $scope );
+		$page['items'] = $this->enrich( $page['items'] );
+		return $page;
 	}
 
 	/**
@@ -102,6 +108,18 @@ final class InboxQueries {
 	 * @throws DomainException Si el hilo no está disponible.
 	 */
 	public function get( Actor $actor, string $id ): array {
+		return $this->enrich( array( $this->find( $actor, $id ) ) )[0];
+	}
+
+	/**
+	 * Comprobación de acceso y proyección básica, sin ventana ni nombres (la usan la paginación y los cambios).
+	 *
+	 * @param Actor  $actor Actor autorizado.
+	 * @param string $id ID del hilo.
+	 * @return array<string,mixed>
+	 * @throws DomainException Si el hilo no está disponible.
+	 */
+	private function find( Actor $actor, string $id ): array {
 		$this->authorize( $actor, 'bsc_chat_read' );
 		foreach ( ( $this->threads )( $actor->team_id, $actor->id, $id ) as $row ) {
 			$thread = $row['thread'];
@@ -110,6 +128,59 @@ final class InboxQueries {
 			}
 		}
 		throw new DomainException( 'thread_not_found' );
+	}
+
+	/**
+	 * SEC03: añade responsable (id y nombre visible) y ventana de respuesta, calculados en servidor, a hilos ya autorizados.
+	 *
+	 * La ventana sale de la política de salida; si no se puede calcular, es `unknown` y el cliente bloquea el texto libre.
+	 * La web no tiene ventana. Un fallo del cálculo nunca tumba la bandeja.
+	 *
+	 * @param list<array<string,mixed>> $items Hilos ya proyectados.
+	 * @return list<array<string,mixed>>
+	 */
+	private function enrich( array $items ): array {
+		if ( array() === $items ) {
+			return $items;
+		}
+		$status = array();
+		if ( null !== $this->windows ) {
+			$channels = array();
+			foreach ( $items as $item ) {
+				$channels[ $item['id'] ] = $item['channel'];
+			}
+			try {
+				$status = ( $this->windows )( $channels );
+			} catch ( \Throwable $error ) {
+				$status = array();
+			}
+		}
+		$names = array();
+		if ( null !== $this->owner_names ) {
+			$ids = array_values( array_unique( array_filter( array_column( $items, 'owner_id' ), 'is_int' ) ) );
+			try {
+				$names = $ids ? ( $this->owner_names )( $ids ) : array();
+			} catch ( \Throwable $error ) {
+				$names = array();
+			}
+		}
+		foreach ( $items as $index => $item ) {
+			if ( null !== $this->windows ) {
+				$view = WindowStatus::public_view( is_array( $status[ $item['id'] ] ?? null ) ? $status[ $item['id'] ] : null );
+				$items[ $index ]['window'] = $view;
+				if ( null !== $view['until'] ) {
+					$items[ $index ]['window_until'] = $view['until'];
+				}
+			}
+			if ( null !== $this->owner_names && isset( $item['owner_id'] ) ) {
+				$name                      = $names[ $item['owner_id'] ] ?? '';
+				$items[ $index ]['owner'] = array(
+					'id'   => $item['owner_id'],
+					'name' => is_string( $name ) ? $name : '',
+				);
+			}
+		}
+		return $items;
 	}
 
 	/**
@@ -178,7 +249,7 @@ final class InboxQueries {
 				}
 			} else {
 				try {
-					$this->get( $actor, $change->thread_id );
+					$this->find( $actor, $change->thread_id );
 				} catch ( DomainException $error ) {
 					continue;
 				}
@@ -251,7 +322,7 @@ final class InboxQueries {
 		if ( null !== $before && $before < 1 ) {
 			throw new InvalidArgumentException( 'invalid_sequence' );
 		}
-		$this->get( $actor, $id );
+		$this->find( $actor, $id );
 		$rows = array();
 		foreach ( ( $this->messages )( $actor->team_id, $id, $before, $limit + 1, $notes ) as $row ) {
 			$message = $row['message'];
