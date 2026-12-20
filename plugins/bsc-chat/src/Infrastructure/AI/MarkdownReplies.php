@@ -25,6 +25,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'birthday'               => array( 'code', 'expires', 'date' ),
 		'reorder'                => array( 'items', 'total', 'skipped', 'date', 'product' ),
 		'reactivation'           => array(),
+		'care'                   => array( 'order', 'product', 'step', 'usage', 'url' ),
 		'scope'                  => array(),
 		'handoff'                => array(),
 		'quote'                  => array( 'product', 'price', 'quantity', 'total' ),

@@ -20,6 +20,10 @@ Separar cobro, preparación, despacho y entrega. Un caso abierto suspende promoc
 - `plugins/bsc-chat/src/Application/AfterSales/OfferGuide.php`
 - `plugins/bsc-chat/src/Application/AfterSales/RequestReview.php`
 - `plugins/bsc-chat/messages/es_CO/care.md`
+- `tools/build-bsc-chat-copy.cjs`
+- `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
+- `plugins/bsc-chat/generated/copy.php`
+- `plugins/bsc-chat/tests/integration/CON01.php`
 - `plugins/bsc-chat/tests/integration/POS03.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.

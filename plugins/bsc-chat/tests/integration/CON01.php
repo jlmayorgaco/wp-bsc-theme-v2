@@ -88,6 +88,7 @@ function c1_examples(): array {
 		'expires'       => 'esa fecha de vencimiento',
 		'items'         => "• ese producto × 1 — ese valor\n• otro producto",
 		'skipped'       => 'ese producto',
+		'usage'         => 'aplica una capa delgada',
 		'redeem_points' => 'esos',
 		'redeem_value'  => 'ese valor',
 		'rest'          => 'el resto',
@@ -361,7 +362,7 @@ function c1_render(): void {
 			c1_check( 'invalid_variable' === $e->getMessage(), $key . ': ' . $e->getMessage() );
 		}
 	}
-	foreach ( array( 'care', 'workshop', 'nope' ) as $unknown ) {
+	foreach ( array( 'workshop', 'nope' ) as $unknown ) {
 		try {
 			$copy->render( $unknown );
 			c1_check( false, $unknown . ': clave desconocida.' );
