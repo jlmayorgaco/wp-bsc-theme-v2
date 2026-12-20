@@ -422,6 +422,9 @@ try {
 			continue;
 		}
 		foreach ( require $file as $name => $ddl ) {
+			if ( ! is_string( $ddl ) ) {
+				continue; // Pasos sobre tablas existentes (DB05), no DDL de creación.
+			}
 			ops05_check( true === $db->query( strtr( $ddl, $map ) ), 'creación de ' . $name . ' (' . $db->last_error . ')' );
 			$made = true;
 		}
