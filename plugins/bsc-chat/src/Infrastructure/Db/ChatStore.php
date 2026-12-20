@@ -17,6 +17,7 @@ use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Ports\ConversationStore;
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use DomainException;
@@ -40,9 +41,10 @@ final class ChatStore implements ConversationStore {
 	 * @param UnitOfWork $work Transacción compartida.
 	 * @param Encryption $crypto Cifrado autenticado.
 	 * @param AuditStore $audit Auditoría compartida.
+	 * @param Closure|null $moved Aviso `fn(string $hilo)` cuando el hilo se resuelve o pasa a una asesora (VENTA04).
 	 * @throws InvalidArgumentException Si la conexión es inválida.
 	 */
-	public function __construct( private readonly wpdb $db, private readonly UnitOfWork $work, private readonly Encryption $crypto, private readonly AuditStore $audit ) {
+	public function __construct( private readonly wpdb $db, private readonly UnitOfWork $work, private readonly Encryption $crypto, private readonly AuditStore $audit, private readonly ?Closure $moved = null ) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,46}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
 		}
@@ -165,6 +167,13 @@ final class ChatStore implements ConversationStore {
 						throw new DomainException( 'stale_thread' );
 				}
 				$this->update( $thread, $expected );
+				if ( null !== $this->moved && $current->state !== $thread->state && ConversationState::Bot !== $thread->state ) {
+					try {
+						( $this->moved )( $thread->id );
+					} catch ( \Throwable ) {
+						// El olvido del presupuesto nunca rompe el cambio de estado; el tope caduca solo.
+					}
+				}
 				$this->audit->append( new Change( $thread->team_id, 'thread', $thread->version, self::now(), $thread->id, $thread->id, $actor_id ) );
 			}
 		);

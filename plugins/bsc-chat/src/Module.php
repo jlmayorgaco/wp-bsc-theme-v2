@@ -160,6 +160,7 @@ use BSC\Chat\Infrastructure\Db\CheckoutStore;
 use BSC\Chat\Infrastructure\Db\RedeemLinks;
 use BSC\Chat\Infrastructure\Web\WooSessionCart;
 use BSC\Chat\Application\Sales\AssistCheckout;
+use BSC\Chat\Application\Sales\BudgetMemory;
 use BSC\Chat\Application\Sales\BuildSelection;
 use BSC\Chat\Application\Sales\BindOrder;
 use BSC\Chat\Application\Sales\CancelCart;
@@ -1443,9 +1444,30 @@ final class Module {
 		return $audit instanceof AuditStore ? $audit : throw new RuntimeException( 'audit_unavailable' );
 	}
 
+	/** Memoria del tope de presupuesto por hilo (VENTA04): solo el número, dos horas, en una opción transitoria. */
+	private static function budget_memory(): BudgetMemory {
+		$key = static fn( string $thread ): string => 'bsc_chat_budget_' . substr( hash( 'sha256', $thread ), 0, 32 );
+		return new BudgetMemory(
+			static fn( string $thread ): mixed => function_exists( 'get_transient' ) ? get_transient( $key( $thread ) ) : false,
+			static function ( string $thread, ?array $row ) use ( $key ): void {
+				if ( null === $row && function_exists( 'delete_transient' ) ) {
+					delete_transient( $key( $thread ) );
+				} elseif ( null !== $row && function_exists( 'set_transient' ) ) {
+					set_transient( $key( $thread ), $row, BudgetMemory::TTL );
+				}
+			},
+			static fn(): int => self::clock()->now()->getTimestamp()
+		);
+	}
+
+	/** Olvida el tope del hilo: al resolverlo, pasarlo a una asesora, retirar el consentimiento o borrar los datos. */
+	private static function forget_budget( string $thread ): void {
+		self::budget_memory()->clear( $thread );
+	}
+
 	/** Historial de conversaciones. */
 	private static function chat(): ChatStore {
-		$chat = self::once( 'chat', static fn(): ChatStore => new ChatStore( self::db(), self::work(), self::crypto(), self::audit() ) );
+		$chat = self::once( 'chat', static fn(): ChatStore => new ChatStore( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $thread ) => self::forget_budget( $thread ) ) );
 		return $chat instanceof ChatStore ? $chat : throw new RuntimeException( 'chat_unavailable' );
 	}
 
@@ -1638,6 +1660,10 @@ final class Module {
 				$rules   = new LocalRules();
 				// Solo en simulación hay asistente simulado (CON02). Supervisado y automático siguen sin proveedor.
 				$sim     = 'simulation' === self::$mode ? new SimulatedAssistant() : null;
+				// VENTA04: el monto de un presupuesto solo se lee del mensaje original (el contexto llega con las cifras redactadas).
+				$sim?->read_turn( static fn(): string => self::$turn_text ?? '' );
+				// VENTA04: solo el número del tope, con caducidad de dos horas, en una opción transitoria por hilo.
+				$sim?->keep_budget( self::budget_memory(), static fn(): string => self::$turn_thread ?? '' );
 				$actions = new ActionRegistry(
 					array(
 						Intent::Greet->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'greeting' ),
@@ -2198,6 +2224,7 @@ final class Module {
 	 * @param string       $retire all o marketing (conserva los avisos del pedido).
 	 */
 	private static function withdraw( Conversation $thread, string $account, string $channel, string $retire = 'all' ): void {
+		self::forget_budget( $thread->id );
 		// La visitante web es anónima y no concede finalidades comerciales: no hay nada que retirar.
 		if ( 'web' === $channel ) {
 			return;
@@ -2792,6 +2819,9 @@ final class Module {
 	 * @throws RuntimeException Si no se puede cortar algún vínculo.
 	 */
 	private static function unlink_identity( string $identity_id, array $thread_ids ): void {
+		foreach ( $thread_ids as $thread_id ) {
+			self::forget_budget( $thread_id );
+		}
 		( new EraseSubject( new AnalyticsErasureStore( self::db() ), self::analytics_store() ) )->unlink( $thread_ids );
 		self::campaign_store()->release_identity( $identity_id, self::now() );
 	}

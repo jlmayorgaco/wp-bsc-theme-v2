@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\AI;
 
+use BSC\Chat\Application\Sales\BudgetMemory;
 use BSC\Chat\Application\Sales\BuildSelection;
+use BSC\Chat\Application\Sales\WithinBudget;
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
@@ -86,10 +88,47 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	private ?array $usage = null;
 
 	/**
+	 * Texto original del turno (VENTA04). El contexto del redactor llega con las cifras redactadas por la privacidad, así que el monto
+	 * de un presupuesto («80 mil», «100.000») solo se lee del mensaje original, y solo para que `WithinBudget` filtre con él: nunca
+	 * viaja a un proveedor ni se escribe en una respuesta. Sin esta lectura el redactor pide que la clienta repita su tope.
+	 *
+	 * @var (\Closure():string)|null
+	 */
+	private ?\Closure $turn = null;
+
+	/** Memoria del tope del hilo (VENTA04): solo el número, con caducidad, calculado por el servidor. */
+	private ?BudgetMemory $memory = null;
+
+	/** Hilo del turno, para la memoria del tope. */
+	private ?\Closure $thread = null;
+
+	/**
+	 * Da al redactor el lector del texto original del turno (solo `Module` y las pruebas lo conectan).
+	 *
+	 * @param callable():string $turn Texto original del turno, o vacío si no se conoce.
+	 */
+	public function read_turn( callable $turn ): self {
+		$this->turn = \Closure::fromCallable( $turn );
+		return $this;
+	}
+
+	/**
+	 * Conecta la memoria del tope entre turnos (solo `Module` y las pruebas). El tope nunca pasa por el modelo.
+	 *
+	 * @param BudgetMemory      $memory Almacén del tope del hilo.
+	 * @param callable():string $thread Identificador del hilo del turno, o vacío.
+	 */
+	public function keep_budget( BudgetMemory $memory, callable $thread ): self {
+		$this->memory = $memory;
+		$this->thread = \Closure::fromCallable( $thread );
+		return $this;
+	}
+
+	/**
 	 * Tema de un mensaje según palabras clave. Es la única fuente de verdad del clasificador y del redactor.
 	 *
 	 * @param string $message Mensaje de la clienta.
-	 * @return string `health`, `claim`, `human`, `offtopic`, `decline`, `greet`, `points`, `order`, `shipping`, `buy`, `compare`, `lower`, `concern`, `routine`, `product` o `unknown`.
+	 * @return string `health`, `claim`, `human`, `offtopic`, `decline`, `greet`, `points`, `order`, `shipping`, `buy`, `compare`, `lower`, `concern`, `routine`, `product`, `budget` (un tope de gasto, VENTA04) o `unknown`.
 	 */
 	public static function topic( #[\SensitiveParameter] string $message ): string {
 		$text = self::plain( $message );
@@ -114,6 +153,11 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		}
 		if ( '' === trim( (string) preg_replace( self::GREETING, ' ', $text ) ) ) {
 			return 'greet';
+		}
+		// Un tope de gasto («tengo 80 mil», «máximo 100.000», «entre 50 y 70 mil», «hasta 1 palo») es una recomendación dentro del presupuesto
+		// (VENTA04), también si menciona el envío. La cuenta (puntos, pedidos) y la rutina siguen sus propios caminos.
+		if ( 1 !== preg_match( self::TOPICS['points'], $text ) && 1 !== preg_match( self::TOPICS['order'], $text ) && 1 !== preg_match( self::TOPICS['routine'], $text ) && ( WithinBudget::mentions( $message ) || WithinBudget::clears( $message ) ) ) {
+			return 'budget';
 		}
 		foreach ( self::TOPICS as $topic => $pattern ) {
 			if ( 1 === preg_match( $pattern, $text ) ) {
@@ -226,7 +270,7 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 			'decline'                            => Intent::Decline,
 			'buy'                                => Intent::Buy,
 			'compare'                            => Intent::CompareSizes,
-			'lower'                              => Intent::LowerSpend,
+			'lower', 'budget'                    => Intent::LowerSpend,
 			'concern'                            => Intent::PriceConcern,
 			'product'                            => Intent::Stock,
 			'points', 'order', 'shipping', 'routine' => Intent::Explore,
@@ -254,6 +298,17 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		if ( in_array( $topic, array( 'health', 'claim', 'human', 'offtopic', 'decline' ), true ) ) {
 			// Nunca se busca ni se vende sobre salud, reclamos, personas, temas ajenos o una negación.
 			return $this->reply( 'No encuentro eso con seguridad.' );
+		}
+		if ( 'budget' === $topic ) {
+			// Recomendar dentro del tope (VENTA04): el servidor lee el monto y filtra con precios y existencias reales.
+			return $this->budgeted( $message, $observations );
+		}
+		if ( 'routine' === $topic && null !== $this->remembered() && 1 !== preg_match( '/\b(?:rutina|paso a paso|piel)\b/u', $raw ) ) {
+			// «¿Qué limpiador me recomiendas?» después de «tengo 80 mil»: se usa el tope del hilo si el mensaje nombra un producto.
+			$rest = WithinBudget::strip( self::plain( $message ) );
+			if ( '' !== $rest && array() !== BuildSelection::requests( $rest ) ) {
+				return $this->budgeted( $message, $observations );
+			}
 		}
 		$lines = 'buy' === $topic ? BuildSelection::requests( $message ) : array();
 		if ( array() !== $lines && ( count( $lines ) > 1 || $lines[0]['explicit'] ) ) {
@@ -347,47 +402,13 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		if ( count( $lines ) > 3 || in_array( true, array_column( $lines, 'remove' ), true ) ) {
 			return $this->reply( 'Son varios productos. ¿Me los das de a tres, con la presentación de cada uno, para cotizarlos con precisión?' );
 		}
-		$by_query = array();
-		foreach ( $observations as $observation ) {
-			if ( 'catalog' === $observation['tool'] && is_string( $observation['args']['query'] ?? null ) ) {
-				$by_query[ $observation['args']['query'] ] = $observation['result'];
-			}
+		$found = $this->gather( $lines, $observations );
+		if ( null !== $found['tool'] ) {
+			return $found['tool'];
 		}
-		$chains = array();
-		foreach ( $lines as $index => $line ) {
-			// Con varias líneas solo caben tres consultas: una frase sin medida se busca por su tipo de producto, que trae todas las presentaciones.
-			$full  = (string) $line['singular'];
-			$head  = self::head( $full );
-			if ( 1 === count( $lines ) ) {
-				$order = array( (string) $line['queries'][0], $full, $head );
-			} else {
-				$order = 1 === preg_match( '/\d/', $full ) ? array( $full, $head ) : array( $head, $full );
-			}
-			$chains[ $index ] = array_values( array_unique( array_merge( $order, array( self::catalog_alias( $head ) ) ) ) );
-		}
-		$chosen = array();
-		for ( $round = 0; $round < 4; $round++ ) {
-			foreach ( $lines as $index => $line ) {
-				if ( isset( $chosen[ $index ] ) || ! isset( $chains[ $index ][ $round ] ) ) {
-					continue;
-				}
-				$query = $chains[ $index ][ $round ];
-				if ( ! isset( $by_query[ $query ] ) ) {
-					if ( count( $observations ) >= 3 ) {
-						continue;
-					}
-					return array(
-						'kind' => 'tool',
-						'tool' => 'catalog',
-						'args' => array( 'query' => $query ),
-					);
-				}
-				$result = $by_query[ $query ];
-				if ( false === ( $result['empty'] ?? true ) && array() !== ( $result['items'] ?? array() ) ) {
-					$chosen[ $index ] = array_values( array_filter( $result['items'], static fn( array $item ): bool => is_int( $item['price_cents'] ?? null ) ) );
-				}
-			}
-		}
+		$chosen   = $found['chosen'];
+		$chains   = $found['chains'];
+		$by_query = $found['by_query'];
 		$ordinals = array( 'primer', 'segundo', 'tercer' );
 		$body     = array();
 		$asks     = false;
@@ -425,6 +446,187 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		}
 		$body[] = $asks ? 'Dime cuál presentación quieres de cada uno y cuántas unidades, y te armo la cotización.' : 'Confírmame la presentación exacta y las cantidades de cada uno para cotizarlos.';
 		return $this->reply( implode( "\n", $body ) );
+	}
+
+	/**
+	 * Recomendación dentro de un tope de gasto (VENTA04): una consulta de catálogo por línea y, con sus resultados, la decisión de `WithinBudget`.
+	 *
+	 * El monto sale del mensaje original y solo lo usa el servidor. Esta respuesta no escribe un importe: cada precio es un marcador sobre
+	 * lo que trajo el catálogo, y que algo quepa (o no) lo decide `WithinBudget`. No cotiza, no reserva y no elige una variante por la
+	 * clienta: cotizar sigue siendo la selección explícita de VENTA03.
+	 *
+	 * @param string                                                                        $message Mensaje del turno (el del contexto, redactado).
+	 * @param list<array{tool:string,args:array<string,string>,result:array<string,mixed>}> $observations Resultados del turno.
+	 * @return array{kind:string,tool?:string,args?:array<string,string>,text?:string}
+	 */
+	private function budgeted( string $message, array $observations ): array {
+		return $this->budget_reply( $message, $observations );
+	}
+
+	/**
+	 * Tope vigente del hilo en centavos (VENTA04), o nulo.
+	 */
+	private function remembered(): ?int {
+		return null === $this->memory || null === $this->thread ? null : $this->memory->get( (string) ( $this->thread )() );
+	}
+
+	/**
+	 * Cuerpo de `budgeted()`.
+	 *
+	 * @param string                                                                        $message Mensaje del turno.
+	 * @param list<array{tool:string,args:array<string,string>,result:array<string,mixed>}> $observations Resultados.
+	 * @return array{kind:string,tool?:string,args?:array<string,string>,text?:string}
+	 */
+	private function budget_reply( string $message, array $observations ): array {
+		$raw    = null === $this->turn ? '' : trim( (string) ( $this->turn )() );
+		$source = '' !== $raw ? $raw : $message;
+		$thread = null === $this->thread ? '' : (string) ( $this->thread )();
+		// Sin el texto original las cifras llegan redactadas («máximo [número]»): no se adivina el monto.
+		$budget = '' === $raw && 1 === preg_match( '/\bnumero\b/', self::plain( $message ) ) ? WithinBudget::parse( '' ) : WithinBudget::parse( $source );
+		if ( WithinBudget::NONE === $budget['status'] && WithinBudget::clears( $source ) ) {
+			null === $this->memory || $this->memory->clear( $thread );
+			return $this->reply( 'Listo, ya no uso un tope de presupuesto para recomendarte.' );
+		}
+		if ( WithinBudget::OK === $budget['status'] ) {
+			// Solo el número del tope, ya calculado por el servidor, se guarda: un tope nuevo reemplaza al anterior.
+			null === $this->memory || $this->memory->set( $thread, $budget['high'] - ( $budget['strict'] ? 1 : 0 ) );
+		} elseif ( WithinBudget::NONE === $budget['status'] && null !== $this->remembered() ) {
+			$budget = array(
+				'status'   => WithinBudget::OK,
+				'why'      => '',
+				'low'      => 0,
+				'high'     => (int) $this->remembered(),
+				'strict'   => false,
+				'shipping' => 'unknown',
+			);
+		}
+		if ( WithinBudget::AMBIGUOUS === $budget['status'] ) {
+			return $this->reply( 'currency' === $budget['why'] ? 'Como manejo los precios en moneda colombiana, ¿me confirmas tu presupuesto en esa moneda?' : '¿Ese monto es en moneda colombiana? Escríbelo completo para no equivocarme.' );
+		}
+		if ( WithinBudget::OK !== $budget['status'] ) {
+			return $this->reply( 'No alcancé a leer tu presupuesto con seguridad. ¿Me lo escribes completo y en moneda colombiana?' );
+		}
+		$rest  = WithinBudget::strip( $source );
+		$lines = '' === $rest ? array() : BuildSelection::requests( $rest );
+		if ( array() === $lines ) {
+			return $this->reply( 'Con gusto. ¿Qué producto o tipo de producto buscas? Escríbelo junto con tu presupuesto y reviso lo que entra.' );
+		}
+		if ( count( $lines ) > 3 || in_array( true, array_column( $lines, 'remove' ), true ) ) {
+			return $this->reply( 'Son varios productos. ¿Me los das de a tres, con la presentación de cada uno, para ver qué entra en tu presupuesto?' );
+		}
+		foreach ( $lines as $line ) {
+			if ( null !== $line['quantity'] && ( $line['quantity'] < 1 || $line['quantity'] > 20 ) ) {
+				return $this->reply( 'No entendí bien las cantidades. ¿Me las confirmas?' );
+			}
+		}
+		$found = $this->gather( $lines, $observations );
+		if ( null !== $found['tool'] ) {
+			return $found['tool'];
+		}
+		$sets = array();
+		foreach ( array_keys( $lines ) as $index ) {
+			$items = array_map(
+				static fn( array $item ): array => array(
+					'ref'         => (string) $item['ref'],
+					'price_cents' => (int) $item['price_cents'],
+					'available'   => true === ( $item['available'] ?? null ),
+				),
+				$found['chosen'][ $index ] ?? array()
+			);
+			if ( array() === $items ) {
+				$searched = array() !== $found['chains'][ $index ] && array() === array_diff( $found['chains'][ $index ], array_keys( $found['by_query'] ) );
+				return $this->reply( $searched ? 'De alguno de los productos no encuentro coincidencia con seguridad. ¿Me lo confirmas con otro nombre?' : 'No alcancé a revisar alguno de los productos. ¿Me lo confirmas en otro mensaje?' );
+			}
+			$sets[] = array(
+				'qty'   => max( 1, (int) ( $lines[ $index ]['quantity'] ?? 1 ) ),
+				'items' => $items,
+			);
+		}
+		$engine = new WithinBudget();
+		$fact   = static fn( string $ref ): string => '- [[name:' . $ref . ']] cuesta [[price:' . $ref . ']] y está disponible.';
+		// El servidor no calcula el envío: se dice que el precio es solo del producto y se ofrece una asesora para el total exacto.
+		$note   = 'Ten en cuenta que el precio es solo del producto y el envío se calcula al finalizar la compra. Si necesitas el total exacto, te paso con una asesora.';
+		$ask    = '¿Tu presupuesto incluye el envío? ' . $note;
+		if ( 1 === count( $sets ) && 1 === $sets[0]['qty'] ) {
+			$out = $engine->select( $sets[0]['items'], $budget );
+			return match ( $out['status'] ) {
+				WithinBudget::OK            => $this->reply( implode( "\n", array_merge( array( 'Para tu presupuesto tengo estas opciones:' ), array_map( $fact, $out['refs'] ), $out['ask_shipping'] ? array( $ask ) : ( $out['product_only'] ? array( $note ) : array() ), array( 'Dime cuál te interesa y la cotizo.' ) ) ) ),
+				WithinBudget::IMPOSSIBLE    => $this->reply( 'Con ese presupuesto no encuentro una opción que quepa. Lo más cercano es [[name:' . $out['nearest'] . ']], que cuesta [[price:' . $out['nearest'] . ']] y ' . ( 'above' === $out['side'] ? 'supera tu presupuesto.' : 'no llega al rango que buscabas.' ) . ' ¿Quieres que lo considere o prefieres ajustar el presupuesto?' ),
+				default                     => $this->reply( 'No encuentro eso con seguridad.' ),
+			};
+		}
+		$out  = $engine->combo( $sets, $budget );
+		$fits = max( array_column( $sets, 'qty' ) ) > 1 ? 'Con las cantidades que pides, en conjunto entran en tu presupuesto.' : 'En conjunto entran en tu presupuesto.';
+		return match ( $out['status'] ) {
+			WithinBudget::OK            => $this->reply( implode( "\n", array_merge( array( 'Para tu presupuesto, esto es lo que mejor se ajusta:' ), array_map( $fact, $out['picks'] ), array( $fits ), $out['ask_shipping'] ? array( $ask ) : ( $out['product_only'] ? array( $note ) : array() ), array( 'Si te sirve, dime las cantidades y te armo la cotización.' ) ) ) ),
+			WithinBudget::IMPOSSIBLE    => $this->reply( implode( "\n", array_merge( array( $out['each_fits'] ? 'Cada producto cabe por separado, pero juntos superan tu presupuesto, así que no armo la selección con ese tope.' : 'Con ese presupuesto no alcanza para todo lo que pides.', 'Lo más cercano sería:' ), array_map( $fact, $out['picks'] ), array( '¿Me autorizas a ampliar el presupuesto para armarla, o prefieres dejar uno por fuera?' ) ) ) ),
+			default                     => $this->reply( 'No encuentro eso con seguridad.' ),
+		};
+	}
+
+	/**
+	 * Consultas de catálogo de un pedido de varias líneas: la siguiente herramienta que falta o, si ya se consultó todo, lo elegido por línea.
+	 *
+	 * Una consulta por línea y como mucho tres herramientas por turno. Nunca elige una variante por la clienta: devuelve todas las
+	 * ofertas con precio de la primera consulta que trajo algo.
+	 *
+	 * @param list<array{quantity:?int,explicit:bool,phrase:string,queries:list<string>,singular:string,chunk:int,remove:bool}> $lines Líneas del pedido.
+	 * @param list<array{tool:string,args:array<string,string>,result:array<string,mixed>}> $observations Resultados del turno.
+	 * @return array{tool:?array{kind:string,tool?:string,args?:array<string,string>,text?:string},chosen:array<int,list<array<string,mixed>>>,chains:array<int,list<string>>,by_query:array<string,array<string,mixed>>}
+	 */
+	private function gather( array $lines, array $observations ): array {
+		$by_query = array();
+		foreach ( $observations as $observation ) {
+			if ( 'catalog' === $observation['tool'] && is_string( $observation['args']['query'] ?? null ) ) {
+				$by_query[ $observation['args']['query'] ] = $observation['result'];
+			}
+		}
+		$chains = array();
+		foreach ( $lines as $index => $line ) {
+			// Con varias líneas solo caben tres consultas: una frase sin medida se busca por su tipo de producto, que trae todas las presentaciones.
+			$full  = (string) $line['singular'];
+			$head  = self::head( $full );
+			if ( 1 === count( $lines ) ) {
+				$order = array( (string) $line['queries'][0], $full, $head );
+			} else {
+				$order = 1 === preg_match( '/\d/', $full ) ? array( $full, $head ) : array( $head, $full );
+			}
+			$chains[ $index ] = array_values( array_unique( array_merge( $order, array( self::catalog_alias( $head ) ) ) ) );
+		}
+		$chosen = array();
+		for ( $round = 0; $round < 4; $round++ ) {
+			foreach ( $lines as $index => $line ) {
+				if ( isset( $chosen[ $index ] ) || ! isset( $chains[ $index ][ $round ] ) ) {
+					continue;
+				}
+				$query = $chains[ $index ][ $round ];
+				if ( ! isset( $by_query[ $query ] ) ) {
+					if ( count( $observations ) >= 3 ) {
+						continue;
+					}
+					return array(
+						'tool'     => array(
+							'kind' => 'tool',
+							'tool' => 'catalog',
+							'args' => array( 'query' => $query ),
+						),
+						'chosen'   => array(),
+						'chains'   => $chains,
+						'by_query' => $by_query,
+					);
+				}
+				$result = $by_query[ $query ];
+				if ( false === ( $result['empty'] ?? true ) && array() !== ( $result['items'] ?? array() ) ) {
+					$chosen[ $index ] = array_values( array_filter( $result['items'], static fn( array $item ): bool => is_int( $item['price_cents'] ?? null ) ) );
+				}
+			}
+		}
+		return array(
+			'tool'     => null,
+			'chosen'   => $chosen,
+			'chains'   => $chains,
+			'by_query' => $by_query,
+		);
 	}
 
 	/**
