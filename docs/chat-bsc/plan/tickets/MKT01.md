@@ -27,7 +27,7 @@ Toda salida pasa por el motor de contacto de OUT02. Sin autorización de marketi
 - `plugins/bsc-chat/src/Infrastructure/Db/CampaignStore.php`
 - `plugins/bsc-chat/src/Http/CampaignsController.php`
 - `plugins/bsc-chat/routes/campaigns.php`
-- `plugins/bsc-chat/migrations/012_campaigns.php`
+- `plugins/bsc-chat/migrations/019_campaigns.php`
 - `plugins/bsc-chat/tests/integration/MKT01.php`
 - `docs/chat-bsc/contratos/MKT01.yaml`
 
