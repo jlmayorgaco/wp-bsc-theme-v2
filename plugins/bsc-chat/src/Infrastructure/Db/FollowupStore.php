@@ -31,18 +31,18 @@ final readonly class FollowupStore implements Store {
 	/**
 	 * Los hechos comerciales adicionales se resuelven localmente, sin transporte.
 	 *
-	 * @param wpdb       $db Conexión del sitio.
-	 * @param UnitOfWork $work Unidad de trabajo de la cola.
-	 * @param Encryption $crypto Claves del servidor.
-	 * @param Closure    $account Mapa interno de cuenta a identificador del proveedor.
-	 * @param Closure    $facts Exclusiones, plantilla, horario y situación de compra actuales.
-	 * @param int        $actor Responsable de los cambios de reglas.
+	 * @param wpdb        $db Conexión del sitio.
+	 * @param UnitOfWork  $work Unidad de trabajo de la cola.
+	 * @param Encryption  $crypto Claves del servidor.
+	 * @param Closure     $account Mapa interno de cuenta a identificador del proveedor.
+	 * @param Closure     $facts Exclusiones, plantilla, horario y situación de compra actuales.
+	 * @param int|Closure $actor Responsable de los cambios de reglas, o una función sin argumentos que lo resuelve al guardar (OPS04: la persona se conoce al atender la petición, no al registrar la ruta).
 	 * @phpstan-param Closure(int,string):string $account
 	 * @phpstan-param Closure(array<string,mixed>,array<string,mixed>):array<string,mixed> $facts
 	 * @throws InvalidArgumentException Si el sitio o la conexión no son válidos.
 	 */
-	public function __construct( private wpdb $db, private UnitOfWork $work, private Encryption $crypto, private Closure $account, private Closure $facts, private int $actor ) {
-		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,43}$/D', $db->prefix ) || $actor < 0 ) {
+	public function __construct( private wpdb $db, private UnitOfWork $work, private Encryption $crypto, private Closure $account, private Closure $facts, private int|Closure $actor ) {
+		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,43}$/D', $db->prefix ) || ( is_int( $actor ) && $actor < 0 ) ) {
 			throw new InvalidArgumentException( 'invalid_followup_connection' );
 		}
 		$this->prefix = $db->prefix . 'bsc_chat_';
@@ -117,11 +117,12 @@ final readonly class FollowupStore implements Store {
 		$table = $this->prefix . 'configs';
 		$key   = $this->scope_key( $scope );
 		$conn  = $this->work->connection_id();
-		if ( $this->actor < 1 || $rules['version'] !== $this->rules( $scope )['version'] + 1 ) {
+		$actor = $this->actor instanceof Closure ? (int) ( $this->actor )() : $this->actor;
+		if ( $actor < 1 || $rules['version'] !== $this->rules( $scope )['version'] + 1 ) {
 			throw new OperationRejected( 'conflict' );
 		}
 		$this->write( $this->db->prepare( "UPDATE `{$table}` SET active_scope=NULL,state='archived' WHERE active_scope=%s AND CONNECTION_ID()={$conn}", $key ), false );
-		$this->write( $this->db->prepare( "INSERT INTO `{$table}` (scope_key,version,state,active_scope,config_json,actor_id,created_at) SELECT %s,%d,'active',%s,%s,%d,UTC_TIMESTAMP(6) WHERE CONNECTION_ID()={$conn}", $key, $rules['version'], $key, wp_json_encode( $rules, JSON_THROW_ON_ERROR ), $this->actor ) );
+		$this->write( $this->db->prepare( "INSERT INTO `{$table}` (scope_key,version,state,active_scope,config_json,actor_id,created_at) SELECT %s,%d,'active',%s,%s,%d,UTC_TIMESTAMP(6) WHERE CONNECTION_ID()={$conn}", $key, $rules['version'], $key, wp_json_encode( $rules, JSON_THROW_ON_ERROR ), $actor ) );
 	}
 
 	/**

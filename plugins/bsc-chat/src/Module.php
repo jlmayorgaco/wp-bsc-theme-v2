@@ -173,6 +173,24 @@ use BSC\Chat\Http\CartPage;
 use BSC\Chat\Http\LinkController;
 use BSC\Chat\Http\SalesController;
 use BSC\Chat\Http\WebCartController;
+use BSC\Chat\Application\Assistant\ExplainTurn;
+use BSC\Chat\Application\Assistant\PlayTurn;
+use BSC\Chat\Application\Extensions\ExtensionActions;
+use BSC\Chat\Application\Operations\AuditQueries;
+use BSC\Chat\Application\Operations\ChannelChecklist;
+use BSC\Chat\Application\Outreach\CancelFollowup;
+use BSC\Chat\Application\Outreach\OutreachQueries;
+use BSC\Chat\Application\Outreach\UpdateRules;
+use BSC\Chat\Http\AuditController;
+use BSC\Chat\Http\ChannelSetupController;
+use BSC\Chat\Http\ExtensionsController;
+use BSC\Chat\Http\FollowupsController;
+use BSC\Chat\Http\PlaygroundController;
+use BSC\Chat\Infrastructure\Db\CorpusCases;
+use BSC\Chat\Infrastructure\Db\FollowupStore;
+use BSC\Chat\Application\Workshops\OnBookingConfirmed;
+use BSC\Chat\Infrastructure\Store\PointsSource;
+use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
 use BSC\Chat\Storefront\CartRoute;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
@@ -432,6 +450,7 @@ final class Module {
 			Menu::register();
 			self::connect_checkout();
 			self::connect_postsale();
+			self::connect_workshops();
 			if ( function_exists( 'add_filter' ) ) {
 				Assets::register();
 				add_filter( 'wp_privacy_personal_data_exporters', array( self::class, 'privacy_exporters' ) );
@@ -1416,9 +1435,10 @@ final class Module {
 	 *
 	 * @param SimulatedAssistant $sim Clasificador y redactor simulado.
 	 * @param ReplyComposer      $copy Textos aprobados.
+	 * @param ExplainTurn|null   $explain Observador del campo de pruebas (ADM06): hace de redactor y de reserva de uso en memoria.
 	 * @throws RuntimeException Si falta un servicio base del módulo.
 	 */
-	private static function simulated_compose( SimulatedAssistant $sim, ReplyComposer $copy ): ComposeReply {
+	private static function simulated_compose( SimulatedAssistant $sim, ReplyComposer $copy, ?ExplainTurn $explain = null ): ComposeReply {
 		$clock    = self::clock();
 		$offset   = new DateTimeZone( 'America/Bogota' );
 		$today    = $clock->now()->setTimezone( $offset );
@@ -1436,8 +1456,9 @@ final class Module {
 		$points   = new PointsTool(
 			static fn(): ?int => self::turn_customer(),
 			static fn( int $customer ): int => function_exists( 'bsc_bp_get_balance' ) ? max( 0, (int) bsc_bp_get_balance( $customer ) ) : throw new RuntimeException( 'balance_unavailable' ),
-			static fn( int $customer ): array => array(),
-			static fn(): array => array(),
+			// Con la bandera de fidelización, los cupones de canje y los tramos salen de Bubble Points (CRM02). Sin ella, vacíos como siempre.
+			self::loyalty_on() ? static fn( int $customer ): array => self::points_source()->expiries( $customer ) : static fn( int $customer ): array => array(),
+			self::loyalty_on() ? static fn(): array => self::points_source()->tiers() : static fn(): array => array(),
 			static fn( int $customer ): string => function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'myaccount' ) : '',
 			new PointsValue( function_exists( 'points_to_currency' ) ? 'points_to_currency' : null ),
 			$clock,
@@ -1451,11 +1472,11 @@ final class Module {
 			$points
 		);
 		return new ComposeReply(
-			$sim,
+			$explain ?? $sim,
 			$registry,
 			static fn( string $text, array $results, string $context ): array => ( new GroundingGuard() )->check( $text, $results, $context ),
 			$copy,
-			new UsageStore( self::db(), self::work(), self::crypto() ),
+			$explain ?? new UsageStore( self::db(), self::work(), self::crypto() ),
 			$clock,
 			new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
 			new HistoryContext(),
@@ -1863,6 +1884,23 @@ final class Module {
 					self::CHANNEL
 				) )->bind( $routes );
 			},
+			// OPS04: las rutas que existían como descriptor o controlador y nadie enlazaba. Cada grupo se contiene por separado.
+			'extension_unavailable' => static function () use ( $routes, $actor ): void {
+				( new ExtensionsController( self::extension_actions(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
+			'followups_unavailable' => static function () use ( $routes ): void {
+				$store = self::followup_store();
+				( new FollowupsController( new OutreachQueries( $store ), new CancelFollowup( $store ), new UpdateRules( $store ), self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
+			'setup_unavailable'     => static function () use ( $routes ): void {
+				( new ChannelSetupController( self::channel_checklist(), self::ACCOUNT, self::TEAM, self::CHANNELS, static fn(): bool => self::web_on() ) )->bind( $routes );
+			},
+			'audit_unavailable'     => static function () use ( $routes, $actor ): void {
+				( new AuditController( self::audit_queries(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
+			'testbed_unavailable'   => static function () use ( $routes ): void {
+				self::playground_controller()->bind( $routes );
+			},
 		);
 		foreach ( $groups as $code => $connect ) {
 			try {
@@ -1871,6 +1909,261 @@ final class Module {
 				self::contain( $code );
 			}
 		}
+	}
+
+	/**
+	 * Acciones adicionales con contrato explícito (OPS06).
+	 *
+	 * Sin adaptadores ni libro durable todas quedan en «Atención manual»: la pantalla las lista, ninguna escribe. La función
+	 * se enciende con `BSC_CHAT_EXTENSIONS` (apagada por defecto) y exige un secreto de firma derivado de la clave de cifrado.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function extension_actions(): ExtensionActions {
+		$actions = self::once(
+			'extension_actions',
+			static function (): ExtensionActions {
+				$invalid = array();
+				return new ExtensionActions(
+					array(),
+					null,
+					static function (): string {
+						$key = (string) Secrets::get( 'encryption' );
+						return strlen( $key ) < 32 ? '' : hash_hmac( 'sha256', 'bsc-chat-extensions', $key );
+					},
+					self::clock(),
+					static fn(): bool => self::flag( 'BSC_CHAT_EXTENSIONS', $invalid )
+				);
+			}
+		);
+		return $actions instanceof ExtensionActions ? $actions : throw new RuntimeException( 'extensions_unavailable' );
+	}
+
+	/**
+	 * Agenda de seguimientos (OUT08) para el panel: reglas, lista y cancelación.
+	 *
+	 * Sin la evidencia comercial real (`ContactFacts` no tiene adaptador) la lista de hechos va vacía, de modo que ningún trabajo
+	 * se considera autorizado a salir. La persona que guarda reglas es quien hace la petición: se resuelve al guardar, no al enlazar.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function followup_store(): FollowupStore {
+		$store = self::once(
+			'followup_store',
+			static fn(): FollowupStore => new FollowupStore(
+				self::db(),
+				self::work(),
+				self::crypto(),
+				static fn( int $account, string $channel ): string => self::channel_account( $channel ) ?? 'none',
+				static fn( array $scope, array $job ): array => array(),
+				static fn(): int => self::current_user()
+			)
+		);
+		return $store instanceof FollowupStore ? $store : throw new RuntimeException( 'followups_unavailable' );
+	}
+
+	/**
+	 * Lista guiada de activación de canales (ADM14). Solo lee ajustes del servidor; no guarda ningún dato nuevo.
+	 *
+	 * Los hechos de webhook, plantillas y mensajes de prueba no los guarda ningún módulo todavía: esos pasos salen «Sin comprobar».
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function channel_checklist(): ChannelChecklist {
+		$list = self::once(
+			'channel_checklist',
+			static function (): ChannelChecklist {
+				$env = array(
+					'whatsapp_account'  => 'BSC_CHAT_WHATSAPP_ACCOUNT',
+					'instagram_account' => 'BSC_CHAT_INSTAGRAM_ACCOUNT',
+					'web_enabled'       => 'BSC_CHAT_WEB_ENABLED',
+				);
+				return new ChannelChecklist(
+					static function ( string $id ) use ( $env ): ?string {
+						if ( isset( $env[ $id ] ) ) {
+							$value = getenv( $env[ $id ] );
+							return is_string( $value ) ? $value : null;
+						}
+						return Secrets::get( $id );
+					},
+					static fn( string $id ): ?string => $env[ $id ] ?? Secrets::setting_name( $id ),
+					static fn( string $channel ): array => 'web' === $channel ? array( 'pause_covers' => false ) : array()
+				);
+			}
+		);
+		return $list instanceof ChannelChecklist ? $list : throw new RuntimeException( 'channel_checklist_unavailable' );
+	}
+
+	/**
+	 * Registro de auditoría (ADM13). Solo la lectura: la bóveda de exportaciones no existe, así que sus tres operaciones no se enlazan.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function audit_queries(): AuditQueries {
+		$queries = self::once(
+			'audit_queries',
+			static function (): AuditQueries {
+				$audit  = self::audit();
+				$absent = static function (): never {
+					throw new RuntimeException( 'vault_unavailable' );
+				};
+				return new AuditQueries(
+					$audit,
+					self::work(),
+					self::retention(),
+					self::clock(),
+					static fn( int $team, array $filter, ?int $before, int $limit ): array => $audit->search( $team, $filter, $before, $limit ),
+					array(
+						'put'   => $absent,
+						'take'  => $absent,
+						'purge' => static fn(): int => 0,
+					),
+					static fn( string $data ): string => hash_hmac( 'sha256', $data, function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : 'bsc-chat' ),
+					static function ( array $ids ): array {
+						$names = array();
+						foreach ( function_exists( 'get_users' ) ? get_users( array( 'include' => array_map( 'intval', $ids ) ) ) : array() as $user ) {
+							$names[ (int) $user->ID ] = (string) $user->display_name;
+						}
+						return $names;
+					}
+				);
+			}
+		);
+		return $queries instanceof AuditQueries ? $queries : throw new RuntimeException( 'audit_queries_unavailable' );
+	}
+
+	/**
+	 * Campo de pruebas con explicación (ADM06): estado, turno simulado y guardado de casos.
+	 *
+	 * El turno exige `simulation` y usa el redactor y el clasificador simulados, sin hilo, sin cola y con la reserva de uso en memoria.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function playground_controller(): PlaygroundController {
+		$key     = self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL;
+		$corpus  = new CorpusCases( self::db() );
+		$state   = static function () use ( $key, $corpus ): array {
+			$personality = array(
+				'published' => null,
+				'draft'     => null,
+			);
+			foreach ( (array) ( self::config()->versions( $key, null, 50 )['items'] ?? array() ) as $item ) {
+				$slot = 'active' === ( $item['status'] ?? '' ) ? 'published' : ( 'draft' === ( $item['status'] ?? '' ) ? 'draft' : null );
+				if ( null !== $slot && null === $personality[ $slot ] ) {
+					$personality[ $slot ] = array( 'version' => (int) $item['version'] );
+				}
+			}
+			$guides = array(
+				'published' => 0,
+				'draft'     => 0,
+			);
+			foreach ( self::playbook_store()->overview( self::TEAM ) as $row ) {
+				$guides['published'] += null === $row['live'] ? 0 : 1;
+				$guides['draft']     += null === $row['draft'] ? 0 : 1;
+			}
+			$fixture = dirname( __DIR__ ) . '/tests/fixtures/corpus/casos.json';
+			$cases   = is_file( $fixture ) ? json_decode( (string) file_get_contents( $fixture ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Archivo empaquetado local.
+			return array(
+				'simulate' => 'simulation' === self::$mode,
+				'editions' => array(
+					'personality' => $personality,
+					'guides'      => array(
+						'published' => $guides['published'] > 0 ? array( 'items' => $guides['published'] ) : null,
+						'draft'     => $guides['draft'] > 0 ? array( 'items' => $guides['draft'] ) : null,
+					),
+				),
+				'corpus'   => array( 'total' => $corpus->total( self::TEAM ) + ( is_array( $cases ) ? count( $cases['cases'] ?? $cases ) : 0 ) ),
+			);
+		};
+		$turn    = static function ( array $body ) use ( $state ): array {
+			return self::play_turn( $state )->run( (string) ( $body['text'] ?? '' ), (string) ( $body['channel'] ?? '' ), (string) ( $body['personality'] ?? '' ), (string) ( $body['guides'] ?? '' ) );
+		};
+		$save    = static function ( int $user, array $body ) use ( $corpus, $state ): array {
+			$case    = ExplainTurn::to_case( (string) ( $body['text'] ?? '' ), (string) ( $body['channel'] ?? '' ), (string) ( $body['category'] ?? '' ), (string) ( $body['expect_route'] ?? '' ), true === ( $body['critical'] ?? null ), new HistoryContext() );
+			$created = $corpus->add( self::TEAM, $case, $user, self::now() );
+			return array(
+				'id'      => $case['id'],
+				'created' => $created,
+				'total'   => (int) $state()['corpus']['total'],
+			);
+		};
+		return new PlaygroundController( $state, $turn, $save, static fn(): bool => 'simulation' === self::$mode, self::ACCOUNT, self::TEAM, self::CHANNEL );
+	}
+
+	/**
+	 * Un turno de prueba con las piezas del flujo real y el asistente simulado.
+	 *
+	 * @param Closure $state Estado del campo de pruebas, para validar la edición pedida.
+	 * @throws RuntimeException Si el módulo no está en simulación.
+	 */
+	private static function play_turn( Closure $state ): PlayTurn {
+		if ( 'simulation' !== self::$mode ) {
+			throw new RuntimeException( 'playground_needs_simulation' );
+		}
+		$copy  = self::copy();
+		$sim   = new SimulatedAssistant();
+		$rules = new LocalRules();
+		$ctx   = new HistoryContext();
+		$store = self::playbook_store();
+		return new PlayTurn(
+			$ctx,
+			static fn( SafeContext $context ): ?Intent => $rules->classify( $context ),
+			$sim,
+			$sim,
+			new EscapeHatch( self::chat(), self::work(), self::clock(), $copy, static fn( Conversation $thread ): ?array => null, static fn(): ?BusinessHours => null, static function ( Conversation $thread ): void {}, static function ( Conversation $thread ): void {} ),
+			self::autonomy_policy(),
+			static fn( ExplainTurn $explain ): ComposeReply => self::simulated_compose( $sim, $copy, $explain ),
+			static function ( Intent $intent, SafeContext $context ) use ( $copy ): ?string {
+				$key = match ( $intent ) {
+					Intent::Greet   => 'greeting',
+					Intent::Other   => 'scope',
+					Intent::Explore => 'explore',
+					Intent::Pause   => 'pause',
+					Intent::Decline => 'decline-offer',
+					Intent::Buy     => 'buy',
+					default         => null,
+				};
+				return null === $key ? null : $copy->render( $key );
+			},
+			static function ( Intent $intent, string $personality, string $guides ) use ( $store ): ?Closure {
+				$style = static function () use ( $personality ): string {
+					$wanted = 'draft' === $personality ? 'draft' : 'active';
+					foreach ( (array) ( self::config()->versions( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL, null, 50 )['items'] ?? array() ) as $item ) {
+						$status = $item['status'] ?? '';
+						if ( $status === $wanted && is_array( $item['personality'] ?? null ) ) {
+							return ComposeReply::style_from( $item['personality'] );
+						}
+					}
+					return '';
+				};
+				$live  = static function ( string $name ) use ( $store, $guides ): ?Playbook {
+					if ( 'draft' === $guides ) {
+						$draft = $store->draft( self::TEAM, $name );
+						return is_array( $draft ) ? $draft['playbook'] : null;
+					}
+					return $store->published( self::TEAM, $name );
+				};
+				return ( new ApplyPlaybook( $live ) )->guidance( $intent, $style );
+			},
+			static function ( string $personality, string $guides ) use ( $state ): array {
+				$editions = $state()['editions'];
+				$out      = array();
+				foreach ( array(
+					'personality' => $personality,
+					'guides'      => $guides,
+				) as $name => $edition ) {
+					$found = $editions[ $name ][ 'published' === $edition ? 'published' : 'draft' ] ?? null;
+					if ( null === $found && 'draft' === $edition ) {
+						throw new OperationRejected( 'edition_unavailable' );
+					}
+					$out[ $name ] = array(
+						'edition' => $edition,
+						'version' => is_array( $found ) && isset( $found['version'] ) ? (int) $found['version'] : null,
+					);
+				}
+				return $out;
+			}
+		);
 	}
 
 	/** Rutas de las claves de proveedores (ADM20) con el ámbito de configuración. */
@@ -3794,6 +4087,99 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'address_unavailable' );
 		}
+	}
+
+	/**
+	 * Interruptor de la fidelización (CRM02): la herramienta de puntos del asistente lee los cupones de canje y los tramos.
+	 *
+	 * Apagado por defecto (`BSC_CHAT_LOYALTY`). Apagado, o con el chat apagado, la herramienta sigue siendo la de siempre: saldo sin
+	 * vencimientos ni tramos.
+	 */
+	private static function loyalty_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_LOYALTY', $invalid );
+	}
+
+	/**
+	 * Lectura de cupones de canje y tramos de Bubble Points.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function points_source(): PointsSource {
+		$source = self::once( 'points_source', static fn(): PointsSource => new PointsSource( self::db(), dirname( __DIR__, 2 ) . '/bubble-points/config/coupons.php' ) );
+		return $source instanceof PointsSource ? $source : throw new RuntimeException( 'points_unavailable' );
+	}
+
+	/**
+	 * Interruptor del aviso de reserva de talleres (TAL02): confirma o avisa del vencimiento por el chat.
+	 *
+	 * Apagado por defecto (`BSC_CHAT_WORKSHOPS`). Apagado, o con el chat apagado, no se cuelga ningún gancho: Talleres, sus correos y
+	 * el cupo son los de siempre. Talleres decide el cupo; el chat solo lee el estado y avisa.
+	 */
+	private static function workshops_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_WORKSHOPS', $invalid );
+	}
+
+	/**
+	 * Cuelga, una sola vez, los ganchos de pedido que dispara Talleres, con prioridad 20 (después de su sincronización, que corre a 10).
+	 *
+	 * Un pedido sin marca de hilo (`_bsc_chat_thread_id`) se ignora sin escribir nada: hoy ningún flujo la pone (ver OPS04).
+	 */
+	private static function connect_workshops(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::workshops_on() ) {
+			return;
+		}
+		try {
+			self::once(
+				'workshops_connected',
+				static function (): bool {
+					foreach ( array( 'woocommerce_order_status_changed', 'woocommerce_payment_complete', 'bsc_wompi_payment_verified', 'woocommerce_order_refunded', 'bsc_workshops_expire_order', 'bsc_workshops_retry_order' ) as $hook ) {
+						add_action( $hook, array( self::class, 'on_workshop_order' ), 20, 1 );
+					}
+					return true;
+				}
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+		}
+	}
+
+	/**
+	 * Gancho de pedido de Talleres: avisa a la clienta lo que Talleres ya decidió. Atrapa todo: nunca rompe el pedido ni el pago.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_workshop_order( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::workshops_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::on_booking()->handle( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+		}
+	}
+
+	/**
+	 * Aviso de reserva de taller (TAL02).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function on_booking(): OnBookingConfirmed {
+		$booking = self::once(
+			'on_booking',
+			static fn(): OnBookingConfirmed => new OnBookingConfirmed( new WorkshopCheckout( self::db() ), self::chat(), self::work(), self::copy(), self::clock(), self::say(), static fn(): bool => self::workshops_on() )
+		);
+		return $booking instanceof OnBookingConfirmed ? $booking : throw new RuntimeException( 'workshops_unavailable' );
 	}
 
 	/**

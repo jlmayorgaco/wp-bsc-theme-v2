@@ -100,4 +100,57 @@ final class AuditStore implements AuditStorePort {
 		}
 		return $rows;
 	}
+
+	/**
+	 * Busca referencias de cambio para el registro de auditoría (ADM13), de lo más nuevo a lo más viejo.
+	 *
+	 * Solo lee. Ante cualquier fallo de la base lanza: nunca devuelve una lista vacía que parezca un registro limpio.
+	 *
+	 * @param int                 $team_id Equipo autorizado.
+	 * @param array<string,mixed> $filter Filtros `actor`, `entity`, `action`, `ref`, `from` y `to` (nulos si no se piden; `to` excluido).
+	 * @param int|null            $before Último `change_id` ya visto, o nulo para la primera página.
+	 * @param int                 $limit Máximo de filas, entre 1 y 501.
+	 * @return list<array<string,mixed>> Filas con change_id, entity, ref_id, version, actor_id, reason y recorded_at.
+	 * @throws InvalidArgumentException Si el límite o el equipo no son válidos.
+	 * @throws RuntimeException Si falla la consulta.
+	 */
+	public function search( int $team_id, array $filter, ?int $before, int $limit ): array {
+		if ( $team_id < 1 || $limit < 1 || $limit > 501 ) {
+			throw new InvalidArgumentException( 'invalid_change_search' );
+		}
+		$escape = static fn( string $value ): string => str_replace( array( '\\', '%', '_' ), array( '\\\\', '\\%', '\\_' ), $value ) . '.%';
+		$where  = array( $this->db->prepare( 'team_id=%d', $team_id ) );
+		if ( null !== ( $filter['actor'] ?? null ) ) {
+			$where[] = $this->db->prepare( 'actor_id=%d', (int) $filter['actor'] );
+		}
+		if ( null !== ( $filter['entity'] ?? null ) ) {
+			$where[] = $this->db->prepare( '(entity=%s OR entity LIKE %s)', (string) $filter['entity'], $escape( (string) $filter['entity'] ) );
+		}
+		if ( null !== ( $filter['action'] ?? null ) ) {
+			$where[] = $this->db->prepare( '(reason=%s OR reason LIKE %s)', (string) $filter['action'], $escape( (string) $filter['action'] ) );
+		}
+		if ( null !== ( $filter['ref'] ?? null ) ) {
+			$where[] = $this->db->prepare( 'ref_id=%s', (string) $filter['ref'] );
+		}
+		if ( null !== ( $filter['from'] ?? null ) ) {
+			$where[] = $this->db->prepare( 'recorded_at>=%s', (string) $filter['from'] );
+		}
+		if ( null !== ( $filter['to'] ?? null ) ) {
+			$where[] = $this->db->prepare( 'recorded_at<%s', (string) $filter['to'] );
+		}
+		if ( null !== $before ) {
+			$where[] = $this->db->prepare( 'change_id<%d', $before );
+		}
+		$rows = $this->db->get_results(
+			$this->db->prepare(
+				"SELECT change_id,entity,ref_id,version,actor_id,reason,recorded_at FROM `{$this->table}` WHERE " . implode( ' AND ', $where ) . ' ORDER BY change_id DESC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cada condición ya pasó por prepare().
+				$limit
+			),
+			ARRAY_A
+		);
+		if ( '' !== $this->db->last_error || ! is_array( $rows ) ) {
+			throw new RuntimeException( 'change_search_failed' );
+		}
+		return array_values( $rows );
+	}
 }

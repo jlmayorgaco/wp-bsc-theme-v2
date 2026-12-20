@@ -445,7 +445,7 @@ try {
 			$filters = Module::privacy_exporters( array( 'otro' => 1 ) );
 			adm19_same( $filters, array( 'otro' => 1 ), 'apagado: la privacidad no añade nada' );
 			$boot();
-			adm19_same( count( $GLOBALS['routes'] ), 61, 'encendido: 40 rutas previas más 8 de conocimiento, 3 de autonomía, 6 de guías y 4 de proveedores (ADM20)' );
+			adm19_same( count( $GLOBALS['routes'] ), 73, 'encendido: 40 rutas previas más 8 de conocimiento, 3 de autonomía, 6 de guías, 4 de proveedores (ADM20) y 12 de OPS04 (campo de pruebas, activación de canales, auditoría, acciones adicionales y seguimientos)' );
 			foreach ( $table as $row ) {
 				$found = false;
 				foreach ( array_keys( $GLOBALS['routes'] ) as $key ) {

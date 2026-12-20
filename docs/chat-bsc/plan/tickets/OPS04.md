@@ -37,6 +37,17 @@ Conectar mediante inyección y registro explícito. Comprobar que apagar la func
 - `plugins/bsc-chat/assets/js/app.js`
 - `plugins/bsc-chat/generated/copy.php`
 - `plugins/bsc-chat/tests/integration/OPS04.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/AuditStore.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/FollowupStore.php`
+- `plugins/bsc-chat/tests/integration/ADM19.php`
+- `plugins/bsc-chat/tests/integration/OPS03.php`
+- `plugins/bsc-chat/migrations/020_corpus_cases.php`
+- `plugins/bsc-chat/src/Application/Assistant/PlayTurn.php`
+- `plugins/bsc-chat/src/Http/AuditController.php`
+- `plugins/bsc-chat/src/Http/ChannelSetupController.php`
+- `plugins/bsc-chat/src/Http/PlaygroundController.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/CorpusCases.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/PointsSource.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 
