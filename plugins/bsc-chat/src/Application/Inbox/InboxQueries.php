@@ -23,7 +23,7 @@ final class InboxQueries {
 	/**
 	 * Recibe lectores limitados a las cuentas del actor y la clave de cursores.
 	 *
-	 * @param Closure $threads Lee filas por equipo, actor e ID opcional.
+	 * @param Closure $threads Lee filas por equipo, actor, ID opcional y, para la lista, la página pedida (filtros, límite y clave de cursor).
 	 * @param Closure $messages Lee filas por equipo, hilo, secuencia anterior, límite y modo notas.
 	 * @param Closure $changes Lee cambios por equipo, cursor exclusivo, límite y permiso de notas.
 	 * @param Closure $agents Lee agentes habilitados por equipo.
@@ -47,7 +47,7 @@ final class InboxQueries {
 	}
 
 	/**
-	 * Lista por espera ascendente y después actividad descendente.
+	 * Lista por espera ascendente y después actividad descendente. La búsqueda mira el nombre visible, no el texto de los mensajes.
 	 *
 	 * @param Actor       $actor Actor autorizado.
 	 * @param int         $limit Tamaño de página.
@@ -70,7 +70,18 @@ final class InboxQueries {
 		$scope = implode( '|', array( 'threads', $actor->team_id, $actor->id, $channel, $state, hash( 'sha256', $query ?? '' ), (int) $mine ) );
 		$after = null === $cursor ? null : $this->decode( $cursor, $scope );
 		$rows  = array();
-		foreach ( ( $this->threads )( $actor->team_id, $actor->id ) as $row ) {
+		// PERF03: el lector aplica estas condiciones, el orden y el cursor en SQL y trae solo `limit + 1` hilos. Las mismas
+		// reglas se repiten abajo para lectores que ignoran la página (dobles y lecturas completas): el resultado es idéntico.
+		$request = array(
+			'limit'   => $limit,
+			'channel' => $channel,
+			'state'   => $state,
+			'mine'    => $mine,
+			'query'   => $query,
+			'assign'  => in_array( 'bsc_chat_assign', $actor->capabilities, true ),
+			'after'   => $after,
+		);
+		foreach ( ( $this->threads )( $actor->team_id, $actor->id, null, $request ) as $row ) {
 			$thread = $row['thread'];
 			if ( ! $thread instanceof Conversation || $thread->team_id !== $actor->team_id
 				|| ! $this->visible( $actor, $thread )
@@ -79,9 +90,8 @@ final class InboxQueries {
 				|| ( $mine && $thread->owner_id !== $actor->id ) ) {
 				continue;
 			}
-			$preview = $row['preview'] ?? null;
-			$text    = $preview instanceof Message && ! $preview->is_internal() ? $preview->body : '';
-			if ( null !== $query && false === mb_stripos( $row['display_name'] . ' ' . $text, $query ) ) {
+			// Solo campos públicos: el nombre visible. El texto de los mensajes no se descifra ni se busca.
+			if ( null !== $query && false === mb_stripos( $row['display_name'], $query ) ) {
 				continue;
 			}
 			$key = $this->thread_key( $thread, $row['last_at'] );

@@ -69,27 +69,29 @@ final readonly class InboxReader {
 	/**
 	 * Lee una vista previa pública y cuenta únicamente mensajes de cliente.
 	 *
-	 * @param int         $team Equipo seleccionado.
-	 * @param int         $actor Agente que consulta sus lecturas.
-	 * @param string|null $id Identificador para una consulta de detalle.
-	 * @param string|null $tag Etiqueta que debe tener el hilo (texto visible o clave). Solo en la lista.
+	 * Sin `$page` devuelve todos los hilos del ámbito (uso heredado). Con `$page` (PERF03) aplica equipo, cuentas,
+	 * estado, canal, responsable y búsqueda en SQL, ordena por espera y actividad con desempate por ID, aplica el cursor
+	 * y trae como máximo `limit + 1` hilos; solo descifra la vista previa de los primeros `limit`.
+	 *
+	 * @param int                      $team Equipo seleccionado.
+	 * @param int                      $actor Agente que consulta sus lecturas.
+	 * @param string|null              $id Identificador para una consulta de detalle.
+	 * @param string|null              $tag Etiqueta que debe tener el hilo (texto visible o clave). Solo en la lista.
+	 * @param array<string,mixed>|null $page Página pedida: `limit`, `channel`, `state`, `mine`, `query`, `assign` y `after` (clave de orden `[grupo, fecha, id]`).
 	 * @return list<array<string,mixed>>
 	 */
-	public function threads( int $team, int $actor, ?string $id = null, ?string $tag = null ): array {
+	public function threads( int $team, int $actor, ?string $id = null, ?string $tag = null, ?array $page = null ): array {
 		if ( $this->team !== $team || $this->actor !== $actor ) {
 			return array();
 		}
 		$p = $this->prefix;
 		if ( null === $id ) {
-			// La lista deja fuera los chats pospuestos; el detalle de uno concreto sigue disponible.
-			$filter = $this->db->prepare( " AND NOT EXISTS (SELECT 1 FROM {$p}snoozes z WHERE z.thread_id=t.id AND z.woken_at IS NULL AND z.until_at>%d)", null === $this->now ? time() : (int) ( $this->now )() );
-			if ( null !== $tag ) {
-				try {
-					$key = Tags::tag_key( Tags::normalize( $tag ) );
-				} catch ( OperationRejected $error ) {
-					return array();
-				}
-				$filter .= $this->db->prepare( " AND EXISTS (SELECT 1 FROM {$p}thread_tags g WHERE g.thread_id=t.id AND g.tag=%s)", $key );
+			$filter = $this->list_filter( $tag );
+			if ( null === $filter ) {
+				return array();
+			}
+			if ( null !== $page ) {
+				return $this->page_threads( $team, $actor, $filter, $page );
 			}
 		} else {
 			$filter = $this->db->prepare( ' AND t.id=%s', $id );
@@ -97,7 +99,7 @@ final readonly class InboxReader {
 		$sql    = $this->db->prepare(
 			"SELECT t.*, i.channel, i.verified_at,i.customer_id, COALESCE(r.last_sequence,0) AS read_sequence,
 			m.id AS message_id,m.author,m.actor_id,m.kind,m.body_cipher,m.delivery,m.sequence_no AS message_sequence,
-			(SELECT COUNT(*) FROM {$p}messages u WHERE u.thread_id=t.id AND u.author='customer' AND u.sequence_no>COALESCE(r.last_sequence,0)) AS unread
+			{$this->unread()} AS unread
 			FROM {$p}threads t JOIN {$p}identities i ON i.id=t.identity_id
 			LEFT JOIN {$p}reads r ON r.thread_id=t.id AND r.agent_id=%d
 			LEFT JOIN {$p}messages m ON m.thread_id=t.id AND m.sequence_no=(
@@ -109,18 +111,163 @@ final readonly class InboxReader {
 		);
 		$result = array();
 		foreach ( $this->rows( $sql ) as $row ) {
-			$result[] = array(
-				'thread'        => ChatStore::hydrate( $row ),
-				'channel'       => $row['channel'],
-				'display_name'  => 'Contacto ' . substr( $row['identity_id'], 0, 8 ),
-				'last_at'       => self::date( $row['last_activity_at'] )->format( 'Y-m-d\TH:i:s.u\Z' ),
-				'verified'      => isset( $row['customer_id'], $row['verified_at'] ),
-				'read_sequence' => (int) $row['read_sequence'],
-				'unread'        => (int) $row['unread'],
-				'preview'       => isset( $row['message_id'] ) ? $this->message( $row['id'], $row ) : null,
-			);
+			$result[] = $this->entry( $row, true );
 		}
 		return $result;
+	}
+
+	/**
+	 * Filtro de la lista: sin pospuestos y, si se pide, con la etiqueta indicada.
+	 *
+	 * @param string|null $tag Etiqueta visible o clave.
+	 * @return string|null SQL preparado, o null si la etiqueta no es válida.
+	 */
+	private function list_filter( ?string $tag ): ?string {
+		$p = $this->prefix;
+		// La lista deja fuera los chats pospuestos; el detalle de uno concreto sigue disponible.
+		$filter = $this->db->prepare( " AND NOT EXISTS (SELECT 1 FROM {$p}snoozes z WHERE z.thread_id=t.id AND z.woken_at IS NULL AND z.until_at>%d)", null === $this->now ? time() : (int) ( $this->now )() );
+		if ( null !== $tag ) {
+			try {
+				$key = Tags::tag_key( Tags::normalize( $tag ) );
+			} catch ( OperationRejected $error ) {
+				return null;
+			}
+			$filter .= $this->db->prepare( " AND EXISTS (SELECT 1 FROM {$p}thread_tags g WHERE g.thread_id=t.id AND g.tag=%s)", $key );
+		}
+		return $filter;
+	}
+
+	/**
+	 * Subconsulta de no leídos: solo mensajes públicos del cliente posteriores a la lectura (las notas y eventos no cuentan).
+	 */
+	private function unread(): string {
+		$p = $this->prefix;
+		return "(SELECT COUNT(*) FROM {$p}messages u WHERE u.thread_id=t.id AND u.author='customer' AND u.delivery<>'internal' AND u.kind NOT IN ('note','event') AND u.sequence_no>COALESCE(r.last_sequence,0))";
+	}
+
+	/**
+	 * Convierte una fila de hilo en la entrada de la lista.
+	 *
+	 * @param array<string,mixed> $row Fila con la última vista previa cifrada.
+	 * @param bool                $preview Si se descifra la vista previa.
+	 * @return array<string,mixed>
+	 */
+	private function entry( array $row, bool $preview ): array {
+		return array(
+			'thread'        => ChatStore::hydrate( $row ),
+			'channel'       => $row['channel'],
+			'display_name'  => 'Contacto ' . substr( $row['identity_id'], 0, 8 ),
+			'last_at'       => self::date( $row['last_activity_at'] )->format( 'Y-m-d\TH:i:s.u\Z' ),
+			'verified'      => isset( $row['customer_id'], $row['verified_at'] ),
+			'read_sequence' => (int) $row['read_sequence'],
+			'unread'        => (int) $row['unread'],
+			'preview'       => $preview && isset( $row['message_id'] ) ? $this->message( $row['id'], $row ) : null,
+		);
+	}
+
+	/**
+	 * PERF03: una página de la lista, filtrada y ordenada en SQL antes de leer o descifrar mensajes.
+	 *
+	 * Orden: hilos en espera por antigüedad de la espera, luego el resto por actividad descendente; el ID desempata.
+	 * La clave de orden coincide con la del cursor firmado de `InboxQueries`, así que dos lecturas seguidas no repiten
+	 * ni saltan filas aunque entren hilos nuevos entre ambas.
+	 *
+	 * @param int                 $team Equipo.
+	 * @param int                 $actor Agente.
+	 * @param string              $filter Pospuestos y etiqueta, ya preparados.
+	 * @param array<string,mixed> $page Página pedida.
+	 * @return list<array<string,mixed>>
+	 */
+	private function page_threads( int $team, int $actor, string $filter, array $page ): array {
+		$p     = $this->prefix;
+		$limit = (int) ( $page['limit'] ?? 0 );
+		if ( $limit < 1 || $limit > 50 ) {
+			return array();
+		}
+		$channel = $page['channel'] ?? null;
+		$state   = $page['state'] ?? null;
+		$query   = $page['query'] ?? null;
+		$after   = $page['after'] ?? null;
+		$common  = $this->db->prepare( 't.team_id=%d AND ', $team ) . $this->accounts . $filter;
+		if ( is_string( $channel ) ) {
+			$common .= $this->db->prepare( ' AND i.channel=%s', $channel );
+		}
+		if ( empty( $page['assign'] ) ) {
+			$common .= $this->db->prepare( ' AND (t.owner_id IS NULL OR t.owner_id=%d)', $actor );
+		}
+		if ( ! empty( $page['mine'] ) ) {
+			$common .= $this->db->prepare( ' AND t.owner_id=%d', $actor );
+		}
+		if ( is_string( $query ) && '' !== $query ) {
+			// Solo campos públicos: el nombre visible que se deriva del identificador. Nunca el texto de los mensajes.
+			$needle  = addcslashes( mb_strtolower( $query ), '\\%_' );
+			$common .= $this->db->prepare( " AND LOWER(CONVERT(CONCAT('Contacto ',LEFT(t.identity_id,8)) USING utf8mb4)) COLLATE utf8mb4_bin LIKE %s", '%' . $needle . '%' );
+		}
+		$none     = '1000-01-01 00:00:00.000000';
+		$wait_key = "CAST(COALESCE(t.waiting_since,'{$none}') AS DATETIME(6))";
+		$from     = "FROM {$p}threads t JOIN {$p}identities i ON i.id=t.identity_id";
+		$ahead    = null;
+		if ( is_array( $after ) ) {
+			$ahead = $this->after_key( $after );
+			if ( null === $ahead ) {
+				return array();
+			}
+		}
+		$parts = array();
+		if ( ( null === $state || 'waiting' === $state ) && ( null === $ahead || 0 === $ahead[0] ) ) {
+			$cond = null === $ahead ? '' : $this->db->prepare( " AND ({$wait_key}>%s OR ({$wait_key}=%s AND t.id>%s))", $ahead[1], $ahead[1], $ahead[2] );
+			$parts[] = "(SELECT t.id AS id,0 AS g,{$wait_key} AS sa,NULL AS sb {$from} WHERE {$common} AND t.state='waiting'{$cond} ORDER BY {$wait_key} ASC,t.id ASC LIMIT " . ( $limit + 1 ) . ')';
+		}
+		if ( 'waiting' !== $state ) {
+			$cond = '';
+			if ( null !== $ahead && 1 === $ahead[0] ) {
+				$cond = $this->db->prepare( ' AND (t.last_activity_at<%s OR (t.last_activity_at=%s AND t.id>%s))', $ahead[1], $ahead[1], $ahead[2] );
+			}
+			if ( is_string( $state ) ) {
+				$cond .= $this->db->prepare( ' AND t.state=%s', $state );
+			}
+			$parts[] = "(SELECT t.id AS id,1 AS g,NULL AS sa,t.last_activity_at AS sb {$from} WHERE {$common} AND t.state<>'waiting'{$cond} ORDER BY t.last_activity_at DESC,t.id ASC LIMIT " . ( $limit + 1 ) . ')';
+		}
+		if ( array() === $parts ) {
+			return array();
+		}
+		// Sin segunda preparación: el texto de búsqueda ya viajó como valor escapado y puede contener «%s».
+		$agent = (int) $actor;
+		$sql   = "SELECT t.*, i.channel, i.verified_at,i.customer_id, COALESCE(r.last_sequence,0) AS read_sequence,
+			m.id AS message_id,m.author,m.actor_id,m.kind,m.body_cipher,m.delivery,m.sequence_no AS message_sequence,
+			{$this->unread()} AS unread
+			FROM (" . implode( ' UNION ALL ', $parts ) . ' ORDER BY g ASC,sa ASC,sb DESC,id ASC LIMIT ' . ( $limit + 1 ) . ") pg
+			JOIN {$p}threads t ON t.id=pg.id JOIN {$p}identities i ON i.id=t.identity_id
+			LEFT JOIN {$p}reads r ON r.thread_id=t.id AND r.agent_id={$agent}
+			LEFT JOIN {$p}messages m ON m.thread_id=t.id AND m.sequence_no=(
+				SELECT MAX(v.sequence_no) FROM {$p}messages v WHERE v.thread_id=t.id AND v.delivery<>'internal'
+			)
+			ORDER BY pg.g ASC,pg.sa ASC,pg.sb DESC,pg.id ASC";
+		$result = array();
+		foreach ( $this->rows( $sql ) as $index => $row ) {
+			// La fila adicional solo prueba que hay otra página: no se descifra su contenido.
+			$result[] = $this->entry( $row, $index < $limit );
+		}
+		return $result;
+	}
+
+	/**
+	 * Traduce la clave del cursor (`[grupo, fecha, id]`) a valores de columna.
+	 *
+	 * @param array<int,mixed> $key Clave ya autenticada por el cursor.
+	 * @return array{int,string,string}|null Grupo, fecha SQL e ID; null si no se puede interpretar.
+	 */
+	private function after_key( array $key ): ?array {
+		if ( 3 !== count( $key ) || ! is_int( $key[0] ) || ! is_string( $key[1] ) || ! is_string( $key[2] ) ) {
+			return null;
+		}
+		$utc = new DateTimeZone( 'UTC' );
+		if ( 0 === $key[0] ) {
+			$date = '' === $key[1] ? false : DateTimeImmutable::createFromFormat( 'U.u', $key[1], $utc );
+			return '' === $key[1] || false !== $date ? array( 0, '' === $key[1] ? '1000-01-01 00:00:00.000000' : $date->format( 'Y-m-d H:i:s.u' ), $key[2] ) : null;
+		}
+		$date = 1 === $key[0] ? DateTimeImmutable::createFromFormat( 'Y-m-d\TH:i:s.u\Z', $key[1], $utc ) : false;
+		return false === $date ? null : array( 1, $date->format( 'Y-m-d H:i:s.u' ), $key[2] );
 	}
 
 	/**

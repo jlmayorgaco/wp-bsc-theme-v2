@@ -805,7 +805,8 @@ final class Module {
 			$chat   = self::chat();
 			$work   = self::work();
 			$queries = new InboxQueries(
-				static fn( int $team, int $user, ?string $id = null ): array => self::reader( $user )->threads( $team, $user, $id ),
+				// PERF03: la lista pide al lector una página ya filtrada y ordenada en SQL (sin descifrar el resto).
+				static fn( int $team, int $user, ?string $id = null, ?array $page = null ): array => self::reader( $user )->threads( $team, $user, $id, null, $page ),
 				static fn( int $team, string $id, ?int $before, int $limit, bool $notes ): array => self::reader( self::current_user() )->messages( $team, $id, $before, $limit, $notes ),
 				static fn( int $team, int $after, int $limit, bool $can_notes ): array => self::reader( self::current_user() )->changes( $team, $after, $limit, $can_notes ),
 				static fn( int $team ): array => self::agents(),

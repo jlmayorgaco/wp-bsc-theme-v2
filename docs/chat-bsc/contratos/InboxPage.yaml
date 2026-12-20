@@ -1,0 +1,58 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · PERF03 Página de la bandeja leída antes de descifrar
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). No añade rutas: fija cómo se
+    resuelve `GET /threads` (`Inbox_list`) por dentro y qué garantías ve el cliente. El servidor aplica equipo,
+    cuentas autorizadas, canal, estado, responsable y búsqueda en la consulta SQL, ordena, aplica el cursor y trae
+    como máximo `limit + 1` hilos; solo descifra la vista previa de los primeros `limit`. La fila adicional prueba
+    que existe otra página y nunca se descifra. Una página cuesta una consulta del lector y a lo sumo `limit`
+    descifrados, sin importar cuántos hilos tenga el equipo (medido con 2.000 hilos y 10.000 mensajes:
+    2.000 descifrados por página antes, 50 después).
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths: {}
+components:
+  schemas:
+    InboxPageOrder:
+      description: >-
+        Orden total y estable. Primero los hilos en espera (`state=waiting`) por antigüedad de la espera, ascendente;
+        después los demás por actividad descendente; el ID del hilo desempata en ambos grupos. Un hilo sin fecha de
+        espera va antes que los que la tienen. Las altas y los movimientos entre dos lecturas no duplican filas: el
+        cursor es una posición en este orden, no un número de página.
+      type: string
+      x-order:
+        - grupo (espera primero)
+        - waiting_since ascendente / last_activity_at descendente
+        - id ascendente
+    InboxPageCursor:
+      description: >-
+        `next_cursor` solo aparece si hay más filas. Es una posición `[grupo, fecha, id]` firmada con HMAC junto al
+        ámbito `equipo | persona | canal | estado | huella de la búsqueda | solo propios`. Un cursor de otro equipo, de
+        otra persona, de otro filtro o alterado se rechaza con 400 `invalid_request`. No cambia el formato ni los
+        filtros ya publicados.
+      type: string
+      minLength: 1
+      maxLength: 512
+    InboxPageSearch:
+      description: >-
+        Parámetro `query`. Busca solo en campos públicos autorizados: el nombre visible del contacto («Contacto» más
+        los 8 primeros caracteres del identificador), sin distinguir mayúsculas. NO busca en el texto de los
+        mensajes, de las notas ni de los eventos, y la búsqueda nunca descifra contenido. Cambio frente a la
+        versión anterior, que descifraba todos los hilos para buscar en la vista previa. Los caracteres `%` y `_`
+        se toman literales. Máximo 128 caracteres.
+      type: string
+      minLength: 1
+      maxLength: 128
+    InboxPageUnread:
+      description: >-
+        `unread` cuenta solo mensajes públicos del cliente posteriores a la última lectura de la persona. Las notas
+        privadas y los eventos (`kind` note/event o entrega interna) no suman aunque lleven autor de cliente.
+      type: integer
+      minimum: 0
+    InboxPageVisibility:
+      description: >-
+        Un hilo con responsable solo lo ven su responsable y quien tenga `bsc_chat_assign`; el filtro se aplica en la
+        consulta, así que los hilos ajenos no se leen ni se descifran.
+      type: string
