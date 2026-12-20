@@ -506,6 +506,18 @@ Hola, según tus compras anteriores, desde alrededor del {{date}} podría ser bu
 Es solo una fecha estimada. Si todavía te queda, respóndeme «todavía me queda» y te aviso más adelante.
 ',
 	),
+	'messages/es_CO/replenish.md' => array(
+		'sha256' => '9b2d448acef87763e9ec2af29798f1e882196dbc6d2e791dc643183de8c69603',
+		'text' => '# Recompra por duración del producto
+
+La sección `@@ notice` la elige `ReplenishmentClock`. Marcadores: `items` (una línea por producto, con la cantidad que llevó la última vez y el valor de hoy), `total` (suma de hoy de esos productos, con el formato de la tienda) y `date` (día y mes estimados en que terminaría lo comprado, por ejemplo `12 de enero`). La fecha sale de la duración que el equipo cargó en la ficha del producto y de la cantidad comprada: es una estimación, y el texto nunca dice que el producto ya se acabó. El carrito con esas líneas lo arma el servidor antes de enviar. No promete descuentos, existencias ni plazos de envío. Estas líneas no se envían.
+
+@@ notice
+Hola, según lo que compraste, lo siguiente podría terminarse alrededor del {{date}}:
+{{items}}
+Ya te dejé el carrito armado con lo mismo que llevaste la vez pasada. Hoy suma {{total}} en productos; el envío se calcula al finalizar la compra, y los valores y las existencias se revisan hoy. Si quieres, respóndeme y lo ajustamos. Si todavía te queda, dime «todavía me queda» y te aviso más adelante.
+',
+	),
 	'messages/es_CO/returns.md' => array(
 		'sha256' => '39a7564eb7a510636282c8aa9ca6ae600aa13413470f417895bcbb3a4e70574d',
 		'text' => 'Si quieres ayuda con una devolución de tu pedido, el equipo puede revisar tu caso por aquí.

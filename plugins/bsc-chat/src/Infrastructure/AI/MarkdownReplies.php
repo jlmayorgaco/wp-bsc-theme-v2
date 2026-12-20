@@ -28,6 +28,7 @@ final readonly class MarkdownReplies implements ReplyComposer {
 		'care'                   => array( 'order', 'product', 'step', 'usage', 'url' ),
 		'workshop-booking'       => array( 'workshop', 'slot', 'seats', 'order', 'expires' ),
 		'workshop'               => array( 'workshop', 'slot', 'seats', 'venue', 'url' ),
+		'replenish'              => array( 'items', 'total', 'date' ),
 		'scope'                  => array(),
 		'handoff'                => array(),
 		'quote'                  => array( 'product', 'price', 'quantity', 'total' ),

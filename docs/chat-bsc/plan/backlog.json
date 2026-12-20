@@ -3598,6 +3598,9 @@
     "files": [
       "plugins/bsc-chat/src/Application/Outreach/ReplenishmentClock.php",
       "plugins/bsc-chat/messages/es_CO/replenish.md",
+      "tools/build-bsc-chat-copy.cjs",
+      "plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php",
+      "plugins/bsc-chat/generated/copy.php",
       "plugins/bsc-chat/tests/integration/MKT02.php"
     ],
     "suite": "integration",

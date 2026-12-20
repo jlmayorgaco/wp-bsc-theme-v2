@@ -19,6 +19,9 @@ Un producto sin duración no genera recordatorio. Se cancela si ya recompró.
 
 - `plugins/bsc-chat/src/Application/Outreach/ReplenishmentClock.php`
 - `plugins/bsc-chat/messages/es_CO/replenish.md`
+- `tools/build-bsc-chat-copy.cjs`
+- `plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php`
+- `plugins/bsc-chat/generated/copy.php`
 - `plugins/bsc-chat/tests/integration/MKT02.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
