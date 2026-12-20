@@ -109,12 +109,57 @@ final class ConfirmSelection {
 	 * @param string $text Mensaje de la clienta.
 	 */
 	public static function affirms( #[SensitiveParameter] string $text ): bool {
+		return self::yes_shaped( $text ) && self::clean( $text );
+	}
+
+	/**
+	 * Tiene la forma de un «sí», con o sin pregunta o símbolos.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	private static function yes_shaped( #[SensitiveParameter] string $text ): bool {
 		if ( ! mb_check_encoding( $text, 'UTF-8' ) || mb_strlen( $text, 'UTF-8' ) > 40 ) {
 			return false;
 		}
 		$plain = trim( (string) preg_replace( '/[^a-z0-9 ]+/', ' ', RoutineQuestion::fold( $text ) ) );
 		$plain = (string) preg_replace( '/ +/', ' ', $plain );
 		return '' !== $plain && 1 === preg_match( self::AFFIRM, $plain );
+	}
+
+	/**
+	 * Sin pregunta ni símbolos que no sean un visto bueno: letras, números, espacios, puntuación suave y emojis positivos.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	private static function clean( #[SensitiveParameter] string $text ): bool {
+		$rest = (string) preg_replace( '/[\x{1F44D}\x{1F44C}\x{1F64C}\x{1F64F}\x{1F60A}\x{1F642}\x{2705}\x{2714}\x{2764}\x{2665}\x{1F495}\x{1F3FB}-\x{1F3FF}\x{FE0F}\x{200D}]/u', '', $text );
+		return 1 === preg_match( '/^[\p{L}\p{M}\p{N}\p{Zs}.,!\x{A1};:\x{2026}\'-]*$/uD', $rest );
+	}
+
+	/**
+	 * Indica si el mensaje es un «sí» dudoso: tiene forma de aceptación pero lleva una pregunta o un símbolo que no es un
+	 * visto bueno («¿Sí?», «Dale?», «Sí 👎», «Sí ❌»). No aprueba nada: pide aclarar.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	public static function doubtful( #[SensitiveParameter] string $text ): bool {
+		return self::yes_shaped( $text ) && ! self::clean( $text );
+	}
+
+	/**
+	 * Indica si el mensaje niega, corrige o aplaza («No quiero comprar el aceite», «No, quiero quitar el tónico»).
+	 *
+	 * Una negación nunca abre una compra y, después de una propuesta, la deja sin efecto: un «sí» posterior no la revive.
+	 *
+	 * @param string $text Mensaje de la clienta.
+	 */
+	public static function rejects( #[SensitiveParameter] string $text ): bool {
+		if ( ! mb_check_encoding( $text, 'UTF-8' ) ) {
+			return false;
+		}
+		$plain = trim( (string) preg_replace( '/[^a-z0-9 ]+/', ' ', RoutineQuestion::fold( $text ) ) );
+		$plain = (string) preg_replace( '/ +/', ' ', $plain );
+		return 1 === preg_match( '/(?:^| )(?:no|nop|nopo|nel|negativo|nunca|jamas|tampoco|ni|sin|quitar|quita|quito|quitame|cambiar|cambia|cambio|mejor|espera|esperate|olvida|olvidalo|cancela|cancelar|cancelalo|todavia|aun)(?: |$)/D', $plain );
 	}
 
 	/**
@@ -126,7 +171,7 @@ final class ConfirmSelection {
 	 * sugerencia no sale nada y no se escribe el evento, así que no hay propuesta.
 	 *
 	 * @param Conversation $thread Hilo.
-	 * @return array{kind:string,cart_id:string,version:int,valid:bool,customers:int}|null
+	 * @return array{kind:string,cart_id:string,version:int,valid:bool,customers:int,settled:bool}|null
 	 */
 	public function state( Conversation $thread ): ?array {
 		$state = null;
@@ -134,12 +179,19 @@ final class ConfirmSelection {
 			if ( 'customer' === $message->author ) {
 				if ( null !== $state ) {
 					++$state['customers'];
+					// Una negación, corrección o aplazamiento deja sin efecto la propuesta: un «sí» posterior no la revive.
+					if ( self::rejects( $message->body ) ) {
+						$state['rejected'] = true;
+					}
 				}
 				continue;
 			}
 			if ( in_array( $message->author, array( 'bot', 'agent' ), true ) ) {
 				if ( null === $state ) {
 					continue;
+				}
+				if ( 'agent' === $message->author ) {
+					$state['agent'] = true;
 				}
 				if ( ! $state['seen'] ) {
 					$state['seen']      = true;
@@ -166,13 +218,14 @@ final class ConfirmSelection {
 			return null;
 		}
 		$age   = $this->clock->now()->getTimestamp() - $state['at'];
-		$valid = 'proposed' === $state['kind'] && $state['delivered'] && ! $state['stale'] && $state['generation'] === $thread->generation && $age >= 0 && $age <= self::MAX_AGE;
+		$valid = 'proposed' === $state['kind'] && $state['delivered'] && ! $state['stale'] && ! $state['rejected'] && $state['generation'] === $thread->generation && $age >= 0 && $age <= self::MAX_AGE;
 		return array(
 			'kind'      => $state['kind'],
 			'cart_id'   => $state['cart_id'],
 			'version'   => $state['version'],
 			'valid'     => $valid,
 			'customers' => $state['customers'],
+			'settled'   => $state['stale'] || $state['agent'],
 		);
 	}
 
@@ -184,7 +237,7 @@ final class ConfirmSelection {
 	 * @param int    $version Versión.
 	 * @param int    $generation Generación del hilo al proponer.
 	 * @param int    $at Instante de la propuesta.
-	 * @return array{kind:string,cart_id:string,version:int,generation:int,at:int,seen:bool,delivered:bool,stale:bool,customers:int}
+	 * @return array{kind:string,cart_id:string,version:int,generation:int,at:int,seen:bool,delivered:bool,stale:bool,rejected:bool,agent:bool,customers:int}
 	 */
 	private static function blank( string $kind, string $cart_id, int $version, int $generation, int $at ): array {
 		return array(
@@ -196,6 +249,8 @@ final class ConfirmSelection {
 			'seen'       => false,
 			'delivered'  => false,
 			'stale'      => false,
+			'rejected'   => false,
+			'agent'      => false,
 			'customers'  => 0,
 		);
 	}
@@ -211,26 +266,118 @@ final class ConfirmSelection {
 	public function evaluate( Conversation $thread, #[SensitiveParameter] string $text, #[SensitiveParameter] mixed $proposal = null ): array {
 		$state = $this->state( $thread );
 		$open  = null !== $state && ( 'approved' === $state['kind'] || ( 'proposed' === $state['kind'] && $state['valid'] ) );
-		if ( ( null !== $proposal || $open || self::affirms( $text ) ) && ( $this->wants_human )( $text ) ) {
+		$doubt = null === $proposal && self::doubtful( $text );
+		if ( ( null !== $proposal || $open || $doubt || self::affirms( $text ) ) && ( $this->wants_human )( $text ) ) {
 			return array(
 				'status' => 'handoff',
 				'reason' => 'customer_request',
 				'open'   => $open,
 			);
 		}
+		if ( is_array( $proposal ) && array_key_exists( 'quote', $proposal ) ) {
+			return $this->seed( $thread, $text, $proposal );
+		}
 		$affirm = null === $proposal && self::affirms( $text );
-		if ( null === $proposal && ! $affirm ) {
+		if ( null === $proposal && ! $affirm && ! $doubt ) {
 			return array( 'status' => 'not_applicable' );
 		}
 		$cart = $this->carts->current( $thread->id );
 		if ( null === $cart ) {
 			// Un «sí» sin cotización viva ni propuesta abierta no es asunto de esta clase: el flujo normal lo atiende.
-			if ( $affirm && ! $open ) {
+			if ( ( $affirm || $doubt ) && ! $open ) {
 				return array( 'status' => 'not_applicable' );
 			}
 			return $this->clarify( $open ? 'offer_expired' : 'no_context', $open ? 'expired' : 'ask', null, array() );
 		}
+		if ( $doubt ) {
+			return $this->doubt( $cart, $state );
+		}
 		return $affirm ? $this->accept( $cart, $state ) : $this->propose( $cart, $state, $proposal );
+	}
+
+	/**
+	 * Un «sí» dudoso («¿Sí?», «Sí 👎»): nunca aprueba. Con la propuesta vigente de esta cotización se vuelve a pedir la
+	 * confirmación sin cotizar de nuevo (queda como propuesta renovada, no como aprobación); sin ella se aclara.
+	 *
+	 * @param Cart                                                                                         $cart Cotización vigente.
+	 * @param array{kind:string,cart_id:string,version:int,valid:bool,customers:int,settled:bool}|null $state Último evento de la venta.
+	 * @return array<string,mixed>
+	 */
+	private function doubt( Cart $cart, ?array $state ): array {
+		if ( null !== $state && 'approved' === $state['kind'] && $state['cart_id'] === $cart->id && $state['version'] === $cart->version ) {
+			// Ya está aprobada: una duda sobre un «sí» no es asunto de la venta.
+			return array( 'status' => 'not_applicable' );
+		}
+		if ( null === $state || 'proposed' !== $state['kind'] || ! $state['valid'] ) {
+			return $this->clarify( 'no_context', 'ask', $cart, array() );
+		}
+		if ( $state['cart_id'] !== $cart->id || $state['version'] !== $cart->version ) {
+			return $this->clarify( 'version_changed', 'outdated', $cart, array_keys( $cart->lines ) );
+		}
+		$wanted = array();
+		foreach ( $cart->lines as $index => $line ) {
+			$wanted[ $index ] = $line->quantity;
+		}
+		$check = $this->recheck( $cart, $wanted );
+		if ( array() !== $check['stock'] ) {
+			return $this->clarify( 'stock_changed', 'stock', $cart, $check['stock'] );
+		}
+		return $this->requote( $cart, $wanted, array() !== $check['price'] ? 'price_changed' : 'ambiguous_yes', array() !== $check['price'] );
+	}
+
+	/**
+	 * Compra nueva a partir de un mensaje de compra («quiero comprar X»): la cotización se escribe después, dentro de la
+	 * transacción de `AssistCheckout` y solo si el asistente aún puede responder. Aquí no se escribe nada.
+	 *
+	 * Una negación («no quiero comprar el aceite»), una oferta que ya no se puede surtir, una forma inesperada o una
+	 * cotización viva no abren compra: el turno sigue su flujo normal.
+	 *
+	 * @param Conversation $thread Hilo.
+	 * @param string       $text Mensaje de la clienta.
+	 * @param array        $proposal `array{quote:list<array{product_id:int,quantity:int,variation_id?:int,variant_key?:string}>}`.
+	 * @return array<string,mixed>
+	 */
+	private function seed( Conversation $thread, #[SensitiveParameter] string $text, array $proposal ): array {
+		$none = array( 'status' => 'not_applicable' );
+		$list = $proposal['quote'];
+		if ( self::rejects( $text ) || array_keys( $proposal ) !== array( 'quote' ) || ! is_array( $list ) || ! array_is_list( $list ) || array() === $list
+			|| count( $list ) > Cart::MAX_LINES || null !== $this->carts->current( $thread->id ) ) {
+			return $none;
+		}
+		$lines = array();
+		foreach ( $list as $entry ) {
+			if ( ! is_array( $entry ) || array() !== array_diff( array_keys( $entry ), array( 'product_id', 'variation_id', 'variant_key', 'quantity' ) ) ) {
+				return $none;
+			}
+			$product   = $entry['product_id'] ?? null;
+			$variation = $entry['variation_id'] ?? null;
+			$key       = $entry['variant_key'] ?? null;
+			$quantity  = $entry['quantity'] ?? null;
+			if ( ! is_int( $product ) || $product < 1 || ( null !== $variation && ! is_int( $variation ) ) || ( null !== $key && ! is_string( $key ) )
+				|| ! is_int( $quantity ) || $quantity < 1 || $quantity > CartLine::MAX_QUANTITY ) {
+				return $none;
+			}
+			$offer = $this->catalog->find( $product, $variation, $key );
+			if ( null === $offer || ! $offer->available || $offer->product_id !== $product || $offer->variation_id !== $variation
+				|| $offer->variant_key !== $key || true !== ( $this->can_fulfill )( $offer, $quantity ) ) {
+				return $none;
+			}
+			$lines[] = array(
+				'product_id'   => $product,
+				'variation_id' => $variation,
+				'variant_key'  => $key,
+				'quantity'     => $quantity,
+			);
+		}
+		return array(
+			'status'  => 'propose',
+			'reason'  => 'new_selection',
+			'section' => 'confirm',
+			'lines'   => $lines,
+			'changed' => true,
+			'cart'    => null,
+			'seed'    => true,
+		);
 	}
 
 	/**
@@ -273,7 +420,7 @@ final class ConfirmSelection {
 	 * Resuelve un «sí».
 	 *
 	 * @param Cart                                                                        $cart Cotización vigente.
-	 * @param array{kind:string,cart_id:string,version:int,valid:bool,customers:int}|null $state Último evento de la venta.
+	 * @param array{kind:string,cart_id:string,version:int,valid:bool,customers:int,settled:bool}|null $state Último evento de la venta.
 	 * @return array<string,mixed>
 	 */
 	private function accept( Cart $cart, ?array $state ): array {
@@ -286,8 +433,9 @@ final class ConfirmSelection {
 		}
 		if ( 'approved' === $state['kind'] ) {
 			return array(
-				'status' => 'duplicate',
-				'reason' => 'already_approved',
+				'status'  => 'duplicate',
+				'reason'  => 'already_approved',
+				'settled' => $state['settled'],
 			);
 		}
 		$wanted = array();
@@ -313,7 +461,7 @@ final class ConfirmSelection {
 	 * Resuelve una propuesta de líneas contra la oferta vigente.
 	 *
 	 * @param Cart                                                                        $cart Cotización vigente.
-	 * @param array{kind:string,cart_id:string,version:int,valid:bool,customers:int}|null $state Último evento de la venta.
+	 * @param array{kind:string,cart_id:string,version:int,valid:bool,customers:int,settled:bool}|null $state Último evento de la venta.
 	 * @param mixed                                                                       $proposal Propuesta sin validar.
 	 * @return array<string,mixed>
 	 */
@@ -386,11 +534,12 @@ final class ConfirmSelection {
 		if ( $same && null !== $state && $state['cart_id'] === $cart->id && $state['version'] === $cart->version ) {
 			if ( 'approved' === $state['kind'] ) {
 				return array(
-					'status' => 'duplicate',
-					'reason' => 'already_approved',
+					'status'  => 'duplicate',
+					'reason'  => 'already_approved',
+					'settled' => $state['settled'],
 				);
 			}
-			if ( 'proposed' === $state['kind'] && $state['valid'] ) {
+				if ( 'proposed' === $state['kind'] && $state['valid'] ) {
 				if ( $state['customers'] >= self::REPEATS ) {
 					return array(
 						'status' => 'handoff',

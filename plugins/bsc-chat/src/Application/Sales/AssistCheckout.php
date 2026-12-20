@@ -56,6 +56,7 @@ final class AssistCheckout {
 		'ambiguous'   => 'price',
 		'stock'       => 'name',
 		'approved'    => 'none',
+		'duplicate'   => 'none',
 		'ask'         => 'none',
 		'expired'     => 'none',
 	);
@@ -138,13 +139,37 @@ final class AssistCheckout {
 		$out = $this->selection->evaluate( $thread, $text, $proposal );
 		return match ( $out['status'] ) {
 			'not_applicable' => self::result( 'not_applicable', 'not_selection' ),
-			'duplicate' => self::result( 'duplicate', (string) $out['reason'] ),
+			'duplicate' => $this->duplicate( $thread, $out ),
 			'handoff'   => $this->stop( $thread, $out ),
 			'clarify'   => $this->clarify( $thread, $out ),
 			'propose'   => $this->propose( $thread, $out ),
 			'approved'  => $this->approve( $thread, $out ),
 			default     => throw new DomainException( 'unknown_status' ),
 		};
+	}
+
+	/**
+	 * Repetición de una aprobación: responde una sola vez que la selección ya quedó aprobada.
+	 *
+	 * Una propuesta repetida no se contesta (la clienta ya la tiene). Si la plantilla aún no tiene la sección o una asesora
+	 * ya habló tras la aprobación, la repetición no escribe nada, como antes.
+	 *
+	 * @param Conversation        $thread Hilo.
+	 * @param array<string,mixed> $out Decisión.
+	 * @return array{status:string,reason:string,delivery:string,text:?string}
+	 */
+	private function duplicate( Conversation $thread, array $out ): array {
+		$quiet = self::result( 'duplicate', (string) $out['reason'] );
+		if ( 'already_approved' !== $out['reason'] || true === ( $out['settled'] ?? true ) ) {
+			return $quiet;
+		}
+		try {
+			$draft = $this->text( 'duplicate', null, array() );
+		} catch ( DomainException $error ) {
+			unset( $error );
+			return $quiet;
+		}
+		return $this->deliver( $thread, $draft['text'], 'assistant_suggestion', false, 'duplicate', 'already_approved' );
 	}
 
 	/**
@@ -188,10 +213,12 @@ final class AssistCheckout {
 	 */
 	private function propose( Conversation $thread, array $out ): array {
 		$cart = $out['cart'];
-		if ( ! $cart instanceof Cart ) {
+		if ( null === $cart && true === ( $out['seed'] ?? false ) ) {
+			// Compra nueva: la primera cotización se escribe aquí, dentro de la transacción y tras comprobar que el bot responde.
+			$cart = $this->quote->handle( $thread->id, $thread->version, 0, $out['lines'] );
+		} elseif ( ! $cart instanceof Cart ) {
 			throw new DomainException( 'missing_cart' );
-		}
-		if ( true === $out['changed'] ) {
+		} elseif ( true === $out['changed'] ) {
 			// La misma acción de cotizar: versiones del hilo y de la cotización, existencias y precios de este momento.
 			$cart = $this->quote->handle( $thread->id, $thread->version, $cart->version, $out['lines'] );
 		}

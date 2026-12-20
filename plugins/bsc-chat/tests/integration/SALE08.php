@@ -605,9 +605,11 @@ function sale08_scenarios(): array {
 			$old   = $assist->handle( $stale->id, $stale->team_id, $stale->generation, $stale->version, 'sí' );
 			sale08_check( 'discarded' === $old['status'] && $after === $world->signature(), 'repeat: el mismo turno repetido se descarta sin efectos' );
 			$world->reopen();
-			$again  = $world->signature();
+			$bots   = count( $world->bodies( 'bot' ) );
 			$second = sale08_turn( $world, $assist, 'sí' );
-			sale08_check( 'duplicate' === $second['status'] && $again === $world->signature(), 'repeat: un sí repetido no escribe nada' );
+			// VENTA01: el sí repetido ya no se descarta en silencio; responde una vez que ya quedó aprobado, sin otro efecto.
+			sale08_check( 'duplicate' === $second['status'] && $bots + 1 === count( $world->bodies( 'bot' ) ) && 0 === $world->quotes && 0 === $world->queued, 'repeat: un sí repetido solo responde que ya quedó aprobado' );
+			$again = $world->signature();
 			$worth = sale08_turn( $world, $assist, 'dale, listo' );
 			sale08_check( 'duplicate' === $worth['status'] && $again === $world->signature(), 'repeat: otra forma de aceptar tampoco' );
 			sale08_check( 1 === count( array_filter( $world->bodies( 'system' ), static fn( string $b ): bool => str_contains( $b, 'aprobada' ) ) ), 'repeat: una sola aprobación registrada' );
@@ -1183,8 +1185,12 @@ function s8_repeat( array $env ): void {
 	s8_reopen( $env, $w );
 	$mark = count( $env['db']->log );
 	$dup2 = s8_turn( $env, $w, 'sí' );
-	s8_check( 'duplicate' === $dup2['status'] && 0 === s8_writes( $env, $mark ), 'db repeat: la aceptación repetida no escribe (' . $dup2['status'] . '/' . s8_writes( $env, $mark ) . ')' );
-	$dup3 = s8_turn( $env, $w, 'dos cremas', s8_two_creams_again() );
+	// VENTA01: la aceptación repetida responde una vez que ya quedó aprobado (un mensaje y un trabajo), sin otra aprobación.
+	s8_check( 'duplicate' === $dup2['status'] && 'sent' === $dup2['delivery'], 'db repeat: la aceptación repetida responde (' . $dup2['status'] . '/' . $dup2['delivery'] . ')' );
+	$before[2] += 1;
+	$before[3] += 1;
+	$mark       = count( $env['db']->log );
+	$dup3       = s8_turn( $env, $w, 'dos cremas', s8_two_creams_again() );
 	s8_check( 'duplicate' === $dup3['status'] && 0 === s8_writes( $env, $mark ), 'db repeat: la propuesta aprobada repetida no escribe' );
 	s8_check( $before === array( s8_cart( $env, $w ), count( s8_bodies( $env, $w, 'system' ) ), count( s8_bodies( $env, $w, 'bot' ) ), s8_jobs( $env, $w ) ), 'db repeat: cotización, eventos, mensajes y trabajos iguales' );
 	s8_check( 1 === s8_events( $env, $w, 'aprobada' ), 'db repeat: una sola aprobación' );

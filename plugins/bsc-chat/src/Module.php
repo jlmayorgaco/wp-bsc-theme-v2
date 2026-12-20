@@ -4181,7 +4181,7 @@ final class Module {
 	/**
 	 * Demostración local: «quiero comprar X» abre la cotización con el primer producto con existencias que coincide.
 	 *
-	 * Devuelve la propuesta de una línea para `AssistCheckout`, que la ofrece a la clienta y espera su «sí». Sin producto
+	 * Devuelve la línea por cotizar (`quote`): `AssistCheckout` la cotiza en su transacción, la ofrece a la clienta y espera su «sí». Sin producto
 	 * con existencias, o si ya hay una cotización viva, no hace nada y el turno sigue su flujo.
 	 *
 	 * @param Conversation $thread Hilo del turno.
@@ -4215,15 +4215,8 @@ final class Module {
 			if ( null !== $offer->variant_key ) {
 				$line['variant_key'] = $offer->variant_key;
 			}
-			self::quote_cart()->handle( $thread->id, $thread->version, 0, array( $line ) );
-			return array(
-				'lines' => array(
-					array(
-						'ref'      => 'l1',
-						'quantity' => 1,
-					),
-				),
-			);
+			// No se escribe nada aquí: `AssistCheckout` cotiza dentro de su transacción, tras comprobar que el bot aún responde.
+			return array( 'quote' => array( $line ) );
 		}
 		return null;
 	}

@@ -335,7 +335,9 @@ final class ProcessTurn {
 		}
 		try {
 			$proposal = null === $this->proposal ? null : ( $this->proposal )( $thread, $text );
-			if ( true !== $live( $thread->id ) ) {
+			// Una compra nueva (`quote`) aún no tiene cotización: se escribe dentro de la transacción del cierre, no aquí.
+			$seed = is_array( $proposal ) && array_key_exists( 'quote', $proposal );
+			if ( ! $seed && true !== $live( $thread->id ) ) {
 				return null;
 			}
 			$out = $sales->handle( $thread->id, $thread->team_id, $generation, $version, $text, $proposal );
@@ -352,6 +354,9 @@ final class ProcessTurn {
 			case 'clarify':
 			case 'approved':
 				return 'sent' === $out['delivery'] ? 'pending' : 'suggested';
+			case 'duplicate':
+				// Un «sí» repetido responde una vez que ya quedó aprobado; sin texto que enviar no se escribe nada.
+				return 'none' === $out['delivery'] ? 'discarded' : ( 'sent' === $out['delivery'] ? 'pending' : 'suggested' );
 			case 'conflict':
 			case 'failed':
 				return $this->hand_over( $thread->id, $thread->team_id );

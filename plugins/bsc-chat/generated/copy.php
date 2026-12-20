@@ -174,7 +174,7 @@ Contraentrega por revisar antes de despachar; ver conversación.
 ',
 	),
 	'messages/es_CO/confirm-selection.md' => array(
-		'sha256' => '04a46ce029efeba05012bad7c858727386b64fb28e2fb1d833a841b6f8318860',
+		'sha256' => '6a69749cbc8c339ab55ce7f76d5a068c09121541137f89bcaab948bd3e72fea1',
 		'text' => '# Cierre conversacional con aprobación explícita
 
 Cada sección `@@` es un texto aparte que elige `AssistCheckout` según el resultado de `ConfirmSelection`. Marcador: `options`, la lista de líneas que arma el servidor con `[[name:REF]]` y `[[price:REF]]` (nombre y precio salen del resultado de herramienta, nunca de este archivo). Ninguna sección promete precio, existencias, plazo ni envío por su cuenta, y todas pasan por el `GroundingGuard` (la prueba lo comprueba). `suggestion` y `selection` son rótulos internos que acompañan al borrador cuando la autonomía es de sugerencia: no se envían a la clienta.
@@ -193,6 +193,8 @@ El precio de algo que cotizamos es otro hoy. Así quedaría con el precio de hoy
 ¿Lo confirmo así?
 @@ approved
 Perfecto, dejo tu selección lista. Una asesora te comparte el enlace de compra por aquí.
+@@ duplicate
+Tu selección ya quedó aprobada. Una asesora te comparte el enlace de compra por aquí.
 @@ ask
 ¿Me confirmas qué productos y cuántas unidades quieres llevar?
 @@ ask_options

@@ -16,6 +16,8 @@ El precio de algo que cotizamos es otro hoy. Así quedaría con el precio de hoy
 ¿Lo confirmo así?
 @@ approved
 Perfecto, dejo tu selección lista. Una asesora te comparte el enlace de compra por aquí.
+@@ duplicate
+Tu selección ya quedó aprobada. Una asesora te comparte el enlace de compra por aquí.
 @@ ask
 ¿Me confirmas qué productos y cuántas unidades quieres llevar?
 @@ ask_options
