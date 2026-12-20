@@ -34,6 +34,7 @@ final readonly class CampaignsController {
 	 * @param Clock            $clock Reloj UTC.
 	 * @param int              $account Cuenta autorizada.
 	 * @param int              $team Equipo autorizado.
+	 * @param callable|null    $results `fn( array $scope, string $campaign_id ): array` (OPS05). Sin él, `Campaigns_results` no se conecta.
 	 */
 	public function __construct(
 		private CampaignStore $store,
@@ -41,7 +42,8 @@ final readonly class CampaignsController {
 		private ScheduleCampaign $planner,
 		private Clock $clock,
 		private int $account,
-		private int $team
+		private int $team,
+		private ?\Closure $results = null
 	) {}
 
 	/**
@@ -60,6 +62,9 @@ final readonly class CampaignsController {
 		$identity = static fn( array $data ): array => $data;
 		foreach ( array( 'list', 'get', 'create', 'audience', 'schedule', 'cancel' ) as $action ) {
 			$routes->bind( 'Campaigns_' . $action, $scope, $this->$action( ... ), $identity, $identity );
+		}
+		if ( null !== $this->results ) {
+			$routes->bind( 'Campaigns_results', $scope, $this->results( ... ), $identity, $identity );
 		}
 	}
 
@@ -181,6 +186,23 @@ final readonly class CampaignsController {
 		$result             = $this->planner->cancel( $this->scope(), (string) $params['campaign_id'] );
 		$result['campaign'] = $this->public( $result['campaign'] );
 		return $result;
+	}
+
+	/**
+	 * Resultados de la campaña frente a su grupo de control, sin cifras inventadas.
+	 *
+	 * @param int                 $actor Persona autenticada.
+	 * @param array<string,mixed> $params Marcadores: `campaign_id`.
+	 * @param array<string,mixed> $body Cuerpo.
+	 * @param array<string,mixed> $query Consulta.
+	 * @return array<string,mixed>
+	 * @throws Errors Si el cálculo no está conectado.
+	 */
+	public function results( int $actor, array $params, array $body, array $query = array() ): array {
+		if ( null === $this->results ) {
+			throw new Errors( 'unavailable' );
+		}
+		return ( $this->results )( $this->scope(), (string) $params['campaign_id'] );
 	}
 
 	/**

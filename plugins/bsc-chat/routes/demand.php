@@ -2,7 +2,7 @@
 /**
  * Descriptor de las rutas de demanda perdida y objeciones (NEG09).
  *
- * Sin `handler`: las rutas quedan inertes hasta que el módulo las conecte (plan en docs/chat-bsc/evidencia/NEG09.md). Solo
+ * Conectadas en OPS05 con `Http\DemandController`. Solo
  * lectura de agregados, con la capacidad de consulta de reportes. Ninguna respuesta lleva textos de clientes, hilos ni episodios.
  *
  * @package BSC_Chat
@@ -33,6 +33,10 @@ $range = array(
 return array(
 	array(
 		'operation'  => 'Demand_lost',
+		'handler'    => array(
+			'class'  => 'BSC\Chat\Http\DemandController',
+			'method' => 'lost',
+		),
 		'method'     => 'GET',
 		'path'       => '/demand/lost',
 		'capability' => 'bsc_chat_monitor',
@@ -41,6 +45,10 @@ return array(
 	),
 	array(
 		'operation'  => 'Demand_objections',
+		'handler'    => array(
+			'class'  => 'BSC\Chat\Http\DemandController',
+			'method' => 'objections',
+		),
 		'method'     => 'GET',
 		'path'       => '/demand/objections',
 		'capability' => 'bsc_chat_monitor',

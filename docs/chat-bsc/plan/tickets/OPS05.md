@@ -28,6 +28,24 @@ Conectar mediante inyección y registro explícito. Comprobar que apagar la func
 - `plugins/bsc-chat/assets/js/app.js`
 - `plugins/bsc-chat/generated/copy.php`
 - `plugins/bsc-chat/tests/integration/OPS05.php`
+- `plugins/bsc-chat/routes/campaigns.php`
+- `plugins/bsc-chat/routes/demand.php`
+- `plugins/bsc-chat/src/Http/CampaignsController.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/CampaignStore.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php`
+- `plugins/bsc-chat/tests/integration/ADM19.php`
+- `plugins/bsc-chat/tests/integration/F09.php`
+- `plugins/bsc-chat/tests/integration/NEG09.php`
+- `plugins/bsc-chat/tests/integration/OPS03.php`
+- `plugins/bsc-chat/migrations/021_automation_settings.php`
+- `plugins/bsc-chat/routes/reports.php`
+- `plugins/bsc-chat/src/Application/Outreach/CampaignOutcome.php`
+- `plugins/bsc-chat/src/Http/AutomationsController.php`
+- `plugins/bsc-chat/src/Http/DemandController.php`
+- `plugins/bsc-chat/src/Infrastructure/Analytics/AnalyticsErasureStore.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/AutomationSettings.php`
+- `plugins/bsc-chat/src/Infrastructure/Store/CampaignSources.php`
+- `plugins/bsc-chat/src/Ports/AnalyticsErasure.php`
 
 El resto se consulta en lectura. Si falta un contrato o hace falta editar otro archivo, registrar la dependencia con el coordinador. Conservar los cambios anteriores en archivos compartidos.
 

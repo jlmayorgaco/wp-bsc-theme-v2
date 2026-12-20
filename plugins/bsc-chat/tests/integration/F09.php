@@ -30,7 +30,7 @@ if ( 'cli' !== PHP_SAPI || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 $module = dirname( __DIR__, 2 );
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'ARRAY_A', 'ARRAY_A' );
-foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/App', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
+foreach ( array( 'Ports/TeamAccess', 'Admin/Capabilities', 'Admin/TeamPolicy', 'Application/Data/CommandInput', 'Application/OperationRejected', 'Http/Errors', 'Http/RequestGuard', 'Http/PublicGuard', 'Http/RouteHandler', 'Http/ReportsController', 'Http/DemandController', 'Http/Routes', 'Http/WebChatController', 'Http/WebCartController', 'Admin/Screens', 'Admin/App', 'Admin/Menu', 'Admin/Assets', 'Infrastructure/Db/Schema', 'Module' ) as $file ) {
 	require_once $module . '/src/' . $file . '.php';
 }
 
@@ -301,7 +301,8 @@ try {
 		}
 	};
 	$guard    = f09_guard( $access );
-	$resolver = static fn( string $class ): object => new $class();
+	// Los manejadores con dependencias (p. ej. ReportsController, OPS05) se resuelven sin ejecutar su constructor: aquí solo importa su tipo.
+	$resolver = static fn( string $class ): object => ( new ReflectionClass( $class ) )->newInstanceWithoutConstructor();
 
 	// ---------------------------------------------------------------- Rutas
 	$plain = new Routes( $guard, $root );
@@ -313,7 +314,7 @@ try {
 	$default = new Routes( $guard, null, $resolver );
 	// El módulo real puede declarar rutas propias: las iniciales van primero, intactas, y ninguna declarada se rechaza.
 	$declared = $default->operation_ids();
-	check_f09( array_keys( $base ) === array_slice( $declared, 0, count( $base ) ) && array() === $default->rejected(), 'Las rutas declaradas del módulo real son válidas y conservan las iniciales.' );
+	check_f09( array_keys( $base ) === array_slice( $declared, 0, count( $base ) ) && array() === $default->rejected(), 'Las rutas declaradas del módulo real son válidas y conservan las iniciales. ' . json_encode( $default->rejected() ) );
 	foreach ( $base as $id => $tuple ) {
 		check_f09( $default->operation( $id ) === array_combine( array( 'method', 'path', 'capability', 'schema', 'status' ), $tuple ), 'Operación real intacta ' . $id );
 	}

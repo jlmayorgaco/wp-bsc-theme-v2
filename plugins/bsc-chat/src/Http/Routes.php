@@ -606,7 +606,7 @@ final class Routes {
 				case 'limit':
 				case 'before':
 					if ( ! ( is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) ) )
-						|| (int) $value < 1 || ( 'limit' === $field && (int) $value > 50 ) ) {
+						|| (int) $value < 1 || ( 'limit' === $field && (int) $value > ( 'Campaigns_list' === $operation ? 100 : 50 ) ) ) {
 						return false;
 					}
 					break;

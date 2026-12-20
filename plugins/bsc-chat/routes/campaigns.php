@@ -107,4 +107,12 @@ return array(
 		'status'     => 200,
 		'body'       => $version,
 	),
+	// OPS05: resultados frente al control (MKT10, CampaignResults). Solo lectura; se registra si el módulo entrega el cálculo.
+	array(
+		'operation'  => 'Campaigns_results',
+		'method'     => 'GET',
+		'path'       => '/campaigns/{campaign_id}/results',
+		'capability' => 'bsc_chat_followup',
+		'status'     => 200,
+	),
 );

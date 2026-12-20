@@ -522,7 +522,7 @@ $scenarios = array(
 			check_neg09( ! $ok( $lost, array_merge( $good, array( 'q' => 'texto' ) ) ), 'parámetros ajenos no' );
 			check_neg09( ! $ok( $lost, array_merge( $good, array( 'channel' => 'web' ) ) ), 'canal web no' );
 			check_neg09( ! $ok( $objs, $good ), 'objeciones no filtran por canal' );
-			check_neg09( null === ( $lost['handler'] ?? null ) && null === ( $objs['handler'] ?? null ), 'sin manejador hasta que el módulo las conecte' );
+			check_neg09( 'lost' === ( $lost['handler']['method'] ?? null ) && 'objections' === ( $objs['handler']['method'] ?? null ) && $lost['handler']['class'] === $objs['handler']['class'], 'OPS05 las conecta con un mismo manejador' );
 		} finally {
 			@unlink( $dir . '/routes/demand.php' );
 			@rmdir( $dir . '/routes' );

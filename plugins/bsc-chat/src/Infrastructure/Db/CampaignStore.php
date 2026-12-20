@@ -72,21 +72,22 @@ final class CampaignStore implements Store {
 	 * @throws RuntimeException Si no se pudo escribir (incluye un identificador repetido).
 	 */
 	public function insert( Campaign $campaign ): void {
+		// El nombre y el texto viajan en hexadecimal: la tabla mezcla columnas ASCII y utf8mb4 y wpdb rechazaría cualquier tilde en la consulta.
 		$conn = $this->work->connection_id();
 		$data = $campaign->to_array();
 		$this->write(
 			$this->db->prepare(
 				"INSERT INTO {$this->prefix}campaigns (id,team_id,account_id,channel,name,state,version,segment_json,body,send_at,built_at,audience_size,created_by,created_at,updated_at)
-				SELECT %s,%d,%d,%s,%s,%s,%d,%s,%s,%d," . $this->nullable( $data['built_at'] ) . ",%d,%d,%d,%d WHERE CONNECTION_ID()={$conn}",
+				SELECT %s,%d,%d,%s,CONVERT(UNHEX(%s) USING utf8mb4),%s,%d,%s,CONVERT(UNHEX(%s) USING utf8mb4),%d," . $this->nullable( $data['built_at'] ) . ",%d,%d,%d,%d WHERE CONNECTION_ID()={$conn}",
 				$data['id'],
 				$data['team'],
 				$data['account'],
 				$data['channel'],
-				$data['name'],
+				bin2hex( $data['name'] ),
 				$data['state'],
 				$data['version'],
 				wp_json_encode( $data['segment'], JSON_THROW_ON_ERROR ),
-				$data['body'],
+				bin2hex( $data['body'] ),
 				$data['send_at'],
 				$data['audience_size'],
 				$data['created_by'],
@@ -333,6 +334,33 @@ final class CampaignStore implements Store {
 		}
 	}
 
+	/**
+	 * Retira el vínculo de una identidad con sus campañas (privacidad, OPS05).
+	 *
+	 * La persona sigue contada en la campaña (por su identidad seudónima) pero pierde la cuenta de la tienda y el hilo; si aún no
+	 * se contactó, queda cancelada con el motivo `erased`. Repetirlo no cambia nada.
+	 *
+	 * @param string $identity_id Identidad.
+	 * @param int    $now Instante UTC.
+	 * @return int Filas cambiadas.
+	 * @throws RuntimeException Si no se pudo escribir.
+	 */
+	public function release_identity( string $identity_id, int $now ): int {
+		$conn  = $this->work->connection_id();
+		$count = $this->db->query(
+			$this->db->prepare(
+				"UPDATE {$this->prefix}campaign_members SET customer_id=0,thread_id='00000000-0000-0000-0000-000000000000',
+				reason=IF(state IN ('pending','scheduled'),'erased',reason),job_id=IF(state IN ('pending','scheduled'),NULL,job_id),state=IF(state IN ('pending','scheduled'),'cancelled',state),updated_at=%d
+				WHERE identity_id=%s AND (customer_id<>0 OR thread_id<>'00000000-0000-0000-0000-000000000000') AND CONNECTION_ID()={$conn}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Tabla propia con prefijo validado.
+				$now,
+				$identity_id
+			)
+		);
+		if ( false === $count || '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'campaign_write_failed' );
+		}
+		return (int) $count;
+	}
 	/**
 	 * Convierte una fila en campaña.
 	 *

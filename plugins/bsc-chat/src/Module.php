@@ -188,6 +188,34 @@ use BSC\Chat\Http\FollowupsController;
 use BSC\Chat\Http\PlaygroundController;
 use BSC\Chat\Infrastructure\Db\CorpusCases;
 use BSC\Chat\Infrastructure\Db\FollowupStore;
+use BSC\Chat\Application\Analytics\AssignOrderCredit;
+use BSC\Chat\Application\Analytics\BuildReport;
+use BSC\Chat\Application\Analytics\EraseSubject;
+use BSC\Chat\Application\Analytics\ExperimentReport;
+use BSC\Chat\Application\Analytics\LinkOrder;
+use BSC\Chat\Application\Analytics\LostDemand;
+use BSC\Chat\Application\Analytics\ObjectionReport;
+use BSC\Chat\Application\Analytics\ReconcilePayments;
+use BSC\Chat\Application\Outreach\AutomationQueries;
+use BSC\Chat\Application\Outreach\BuildAudience;
+use BSC\Chat\Application\Outreach\CampaignOutcome;
+use BSC\Chat\Application\Outreach\CampaignResults;
+use BSC\Chat\Application\Outreach\ScheduleCampaign;
+use BSC\Chat\Application\Outreach\ScheduleFollowup;
+use BSC\Chat\Domain\Analytics\AttributionPolicy;
+use BSC\Chat\Domain\Outreach\ContactPolicy;
+use BSC\Chat\Domain\Outreach\ControlGroup;
+use BSC\Chat\Http\AutomationsController;
+use BSC\Chat\Http\CampaignsController;
+use BSC\Chat\Http\DemandController;
+use BSC\Chat\Http\ReportsController;
+use BSC\Chat\Infrastructure\Analytics\AnalyticsErasureStore;
+use BSC\Chat\Infrastructure\Analytics\MySqlAnalyticsStore;
+use BSC\Chat\Infrastructure\Analytics\TouchReader;
+use BSC\Chat\Infrastructure\Analytics\WooOrderReader;
+use BSC\Chat\Infrastructure\Db\AutomationSettings;
+use BSC\Chat\Infrastructure\Db\CampaignStore;
+use BSC\Chat\Infrastructure\Store\CampaignSources;
 use BSC\Chat\Application\Workshops\OnBookingConfirmed;
 use BSC\Chat\Infrastructure\Store\PointsSource;
 use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
@@ -523,6 +551,8 @@ final class Module {
 			throw new RuntimeException( 'install_forbidden' );
 		}
 		( new Schema( self::db() ) )->migrate();
+		// Las seis tablas de analítica (003) tienen su propio instalador, idempotente y verificable (OPS05).
+		( new MySqlAnalyticsStore( self::db() ) )->migrate();
 		if ( function_exists( 'delete_transient' ) ) {
 			delete_transient( 'bsc_chat_schema_ok' );
 		}
@@ -672,6 +702,14 @@ final class Module {
 		}
 		if ( WebCartController::class === $class && self::web_on() ) {
 			return self::web_cart_controller();
+		}
+		// OPS05: reportes agregados (BI10). Solo lectura; la exportación exige además su capacidad y deja constancia.
+		if ( ReportsController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
+			return self::reports_controller();
+		}
+		// OPS05: demanda perdida y objeciones (NEG09), sobre los reportes BI10 y BI12.
+		if ( DemandController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
+			return self::demand_controller();
 		}
 		throw new RuntimeException( 'handler_not_wired:' . substr( hash( 'sha256', $class ), 0, 8 ) );
 	}
@@ -1194,7 +1232,7 @@ final class Module {
 
 	/** Exportación y borrado de privacidad. */
 	private static function retention(): Retention {
-		$retention = self::once( 'retention', static fn(): Retention => new Retention( new PrivacyStore( self::db(), self::work(), self::crypto(), self::skin_store(), self::shadow_store() ) ) );
+		$retention = self::once( 'retention', static fn(): Retention => new Retention( new PrivacyStore( self::db(), self::work(), self::crypto(), self::skin_store(), self::shadow_store(), self::unlink_identity( ... ) ) ) );
 		return $retention instanceof Retention ? $retention : throw new RuntimeException( 'retention_unavailable' );
 	}
 
@@ -1901,6 +1939,13 @@ final class Module {
 			'testbed_unavailable'   => static function () use ( $routes ): void {
 				self::playground_controller()->bind( $routes );
 			},
+			// OPS05: campañas (MKT01 y resultados de MKT10) y automatizaciones (ADM08). Programar solo escribe en la agenda: ningún envío.
+			'campaigns_unavailable' => static function () use ( $routes ): void {
+				self::campaigns_controller()->bind( $routes );
+			},
+			'autom_unavailable'     => static function () use ( $routes ): void {
+				( new AutomationsController( self::automation_queries(), self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
+			},
 		);
 		foreach ( $groups as $code => $connect ) {
 			try {
@@ -2032,6 +2077,273 @@ final class Module {
 		return $queries instanceof AuditQueries ? $queries : throw new RuntimeException( 'audit_queries_unavailable' );
 	}
 
+	/**
+	 * Campañas programables (OPS05): apagado por defecto solo el avance periódico; las rutas existen siempre.
+	 *
+	 * Con `BSC_CHAT_CAMPAIGNS` apagada (valor por defecto) las campañas se crean, se arman y se programan, pero nada las avanza
+	 * ni las evalúa. Aun encendida, el módulo no envía: la evidencia comercial (`ContactFacts`) no tiene adaptador y todo trabajo
+	 * vencido queda bloqueado por la política de contacto.
+	 */
+	private static function campaigns_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_CAMPAIGNS', $invalid );
+	}
+
+	/**
+	 * Sincronización programada de la analítica (OPS05): conciliación diaria de cobros y purga de vínculos vencidos.
+	 *
+	 * Apagada por defecto (`BSC_CHAT_ANALYTICS`). Apagada, ningún barrido escribe en las tablas `bsc_bi_*`; los reportes siguen
+	 * respondiendo con lo que haya. No llama a Meta ni a Google: el lector de gasto de anuncios y GA4 necesitan cuentas reales.
+	 */
+	private static function analytics_on(): bool {
+		if ( 'off' === self::$mode ) {
+			return false;
+		}
+		$invalid = array();
+		return self::flag( 'BSC_CHAT_ANALYTICS', $invalid );
+	}
+
+	/**
+	 * Almacén de la analítica (seis tablas `bsc_bi_*`).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function analytics_store(): MySqlAnalyticsStore {
+		$store = self::once( 'analytics_store', static fn(): MySqlAnalyticsStore => new MySqlAnalyticsStore( self::db() ) );
+		return $store instanceof MySqlAnalyticsStore ? $store : throw new RuntimeException( 'analytics_unavailable' );
+	}
+
+	/**
+	 * Controlador de reportes (BI10): consulta con `bsc_chat_monitor` y exportación CSV agregada con `bsc_chat_configure`.
+	 *
+	 * El acceso se comprueba por canal con la política del equipo. La constancia de una exportación es un cambio de auditoría sin
+	 * contenido (`report_export`, el tipo como motivo); si no se puede guardar, no hay archivo. Sin cuentas publicitarias
+	 * conectadas, ningún toque se atribuye a un anuncio.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function reports_controller(): ReportsController {
+		$controller = self::once(
+			'reports_controller',
+			static function (): ReportsController {
+				$store  = self::analytics_store();
+				$reader = new TouchReader( $store );
+				$policy = new AttributionPolicy( array() );
+				$assign = new AssignOrderCredit( $store, $policy, new LinkOrder( $store, $policy, $reader->for_episode( ... ), $reader->episode( ... ), $reader->credits( ... ) ) );
+				$team   = self::policy();
+				return new ReportsController(
+					new BuildReport( $store, $assign ),
+					self::clock(),
+					static fn( int $user, string $capability, string $channel ): bool => $team->allows( $user, $capability, self::ACCOUNT, self::TEAM, $channel, null ),
+					static function ( int $user, string $kind, array $filters, int $rows ): void {
+						self::work()->run_or_join(
+							static fn() => self::audit()->append( new Change( self::TEAM, 'report_export', 1, self::clock()->now(), null, null, $user > 0 ? $user : null, 'export_' . $kind ) )
+						);
+					},
+					self::ACCOUNT,
+					self::TEAM
+				);
+			}
+		);
+		return $controller instanceof ReportsController ? $controller : throw new RuntimeException( 'reports_unavailable' );
+	}
+
+	/**
+	 * Demanda perdida y objeciones (NEG09): lectores sobre los reportes de productos y de guiones.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function demand_controller(): DemandController {
+		$controller = self::once(
+			'demand_controller',
+			static function (): DemandController {
+				$store  = self::analytics_store();
+				$reader = new TouchReader( $store );
+				$policy = new AttributionPolicy( array() );
+				$assign = new AssignOrderCredit( $store, $policy, new LinkOrder( $store, $policy, $reader->for_episode( ... ), $reader->episode( ... ), $reader->credits( ... ) ) );
+				$build  = new BuildReport( $store, $assign );
+				$exp    = new ExperimentReport( $store );
+				$team   = self::policy();
+				return new DemandController(
+					new LostDemand( static fn( string $from, string $until, array $channels, string $now ): array => $build->build( 'products', $from, $until, $channels, $now ) ),
+					new ObjectionReport( static fn( string $from, string $until, string $now ): array => $exp->build( $from, $until, $now ) ),
+					self::clock(),
+					static fn( int $user, string $capability, string $channel ): bool => $team->allows( $user, $capability, self::ACCOUNT, self::TEAM, $channel, null ),
+					self::ACCOUNT,
+					self::TEAM
+				);
+			}
+		);
+		return $controller instanceof DemandController ? $controller : throw new RuntimeException( 'demand_unavailable' );
+	}
+	/**
+	 * Fuentes de la tienda para campañas: compradoras, cupones por vencer y compras de una audiencia.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function campaign_sources(): CampaignSources {
+		$sources = self::once( 'campaign_sources', static fn(): CampaignSources => new CampaignSources( self::db() ) );
+		return $sources instanceof CampaignSources ? $sources : throw new RuntimeException( 'campaign_sources_unavailable' );
+	}
+
+	/**
+	 * Campañas y audiencias congeladas (MKT01).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function campaign_store(): CampaignStore {
+		$store = self::once(
+			'campaign_store',
+			static fn(): CampaignStore => new CampaignStore(
+				self::db(),
+				self::work(),
+				self::crypto(),
+				static fn( int $account, string $channel ): string => self::channel_account( $channel ) ?? 'none'
+			)
+		);
+		return $store instanceof CampaignStore ? $store : throw new RuntimeException( 'campaign_store_unavailable' );
+	}
+
+	/**
+	 * Programación de campañas: un trabajo por persona en la agenda de seguimientos, que decide con la política de contacto.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function campaign_planner(): ScheduleCampaign {
+		$planner = self::once(
+			'campaign_planner',
+			static function (): ScheduleCampaign {
+				$followups = self::followup_store();
+				return new ScheduleCampaign(
+					self::campaign_store(),
+					$followups,
+					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ) ),
+					self::clock(),
+					static fn( int $since, ?int $product, ?int $category ): array => self::campaign_sources()->buyers( $since, $product, $category )
+				);
+			}
+		);
+		return $planner instanceof ScheduleCampaign ? $planner : throw new RuntimeException( 'campaign_planner_unavailable' );
+	}
+
+	/**
+	 * Controlador de campañas con sus resultados.
+	 *
+	 * Los resultados usan un reparto sin grupo de control (cero puntos base): hoy el envío no aparta a nadie, así que no se calcula
+	 * ningún aumento. El secreto del reparto se deriva de la clave de cifrado de la instalación.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function campaigns_controller(): CampaignsController {
+		$store   = self::campaign_store();
+		$key     = (string) Secrets::get( 'encryption' );
+		$secret  = hash_hmac( 'sha256', 'bsc-chat-campaign-control', '' === $key ? 'no-key' : $key );
+		$outcome = new CampaignOutcome(
+			$store,
+			new CampaignResults(),
+			new ControlGroup( $secret, 0 ),
+			self::clock(),
+			static fn( array $customers, int $start, int $end ): array => self::campaign_sources()->purchases( $customers, $start, $end )
+		);
+		return new CampaignsController(
+			$store,
+			new BuildAudience(
+				$store,
+				self::clock(),
+				static fn( int $since, ?int $product, ?int $category ): array => self::campaign_sources()->buyers( $since, $product, $category ),
+				static fn( int $days ): array => self::campaign_sources()->expiring( $days )
+			),
+			self::campaign_planner(),
+			self::clock(),
+			self::ACCOUNT,
+			self::TEAM,
+			static fn( array $scope, string $campaign_id ): array => $outcome->handle( $scope, $campaign_id )
+		);
+	}
+
+	/**
+	 * Avanza las campañas programadas del equipo. Un error en una no detiene a las demás.
+	 *
+	 * @throws RuntimeException Si no se pueden listar.
+	 */
+	private static function advance_campaigns(): void {
+		$scope = array(
+			'account' => self::ACCOUNT,
+			'team'    => self::TEAM,
+			'channel' => 'whatsapp',
+		);
+		foreach ( self::campaign_store()->list( $scope, 'scheduled', 50 ) as $campaign ) {
+			try {
+				self::campaign_planner()->advance( $scope, $campaign->id );
+			} catch ( Throwable $error ) {
+				self::contain( 'campaigns_advance_unavailable' );
+			}
+		}
+	}
+
+	/**
+	 * Ajustes y consultas de las automatizaciones de seguimiento (ADM08). Todas arrancan apagadas.
+	 *
+	 * Sin registro de plantillas de Meta, ninguna se puede encender en WhatsApp (`template_not_found`). Apagar una cancela lo
+	 * agendado solo si su propósito es exclusivo (`cart`, `payment`, `review`, `shipping`); los siete con propósito `replenish` lo
+	 * comparten con las campañas y no cancelan nada: los disparadores todavía no leen el interruptor, así que no hay trabajos suyos.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function automation_queries(): AutomationQueries {
+		$queries = self::once(
+			'automation_queries',
+			static function (): AutomationQueries {
+				$followups = self::followup_store();
+				$settings  = new AutomationSettings( self::db(), self::work(), static fn(): int => self::current_user() );
+				return new AutomationQueries(
+					$followups,
+					static fn( array $scope ): array => $settings->read( $scope ),
+					static fn( array $scope, array $state ) => $settings->save( $scope, $state ),
+					static fn( array $scope, string $name ): ?string => null,
+					static function ( array $scope, string $key ) use ( $followups ): int {
+						$purpose = AutomationQueries::CATALOG[ $key ]['purpose'] ?? '';
+						return in_array( $purpose, array( 'cart', 'payment', 'review', 'shipping' ), true ) ? AutomationQueries::cancel_pending( $followups, $scope, $purpose ) : 0;
+					}
+				);
+			}
+		);
+		return $queries instanceof AutomationQueries ? $queries : throw new RuntimeException( 'automations_unavailable' );
+	}
+
+	/**
+	 * Retira los vínculos personales de una identidad en la analítica y en las campañas (OPS05). Corre dentro de la transacción del
+	 * borrado de privacidad: si falla, el borrado entero se revierte.
+	 *
+	 * @param string $identity_id Identidad borrada.
+	 * @param array  $thread_ids Sus hilos.
+	 * @phpstan-param list<string> $thread_ids
+	 * @throws RuntimeException Si no se puede cortar algún vínculo.
+	 */
+	private static function unlink_identity( string $identity_id, array $thread_ids ): void {
+		( new EraseSubject( new AnalyticsErasureStore( self::db() ), self::analytics_store() ) )->unlink( $thread_ids );
+		self::campaign_store()->release_identity( $identity_id, self::now() );
+	}
+
+	/**
+	 * Conciliación diaria de cobros y purga de lo vencido, sobre las tablas `bsc_bi_*`.
+	 *
+	 * Reprocesa los últimos dos días (idempotente: repetirlo escribe filas idénticas) y borra vínculos y señales vencidos a 90 días.
+	 * No toca cobros ni gasto de anuncios al purgar y no hace ninguna llamada de red.
+	 *
+	 * @throws Throwable Lo que lance la conciliación, para que el reclamo diario se libere y se reintente.
+	 */
+	private static function sync_analytics(): void {
+		$store  = self::analytics_store();
+		$reader = new WooOrderReader();
+		$now    = self::clock()->now()->setTimezone( new DateTimeZone( 'UTC' ) );
+		$stamp  = static fn( DateTimeImmutable $at ): string => $at->format( 'Y-m-d H:i:s.u' );
+		( new ReconcilePayments( $store, $reader->paid_page( ... ), $reader->refunded_page( ... ) ) )->reconcile( $stamp( $now->modify( '-2 days' ) ), $stamp( $now ), $stamp( $now ) );
+		( new EraseSubject( new AnalyticsErasureStore( self::db() ), $store ) )->purge( $stamp( $now ) );
+	}
 	/**
 	 * Campo de pruebas con explicación (ADM06): estado, turno simulado y guardado de casos.
 	 *
@@ -2787,6 +3099,18 @@ final class Module {
 						} while ( 500 === $purged && ++$pass < 10 );
 					}
 				);
+			},
+			'campaigns_unavailable' => static function (): void {
+				// Avanza las campañas programadas (MKT01): solo evalúa trabajos vencidos y dentro del horario 9 a 19. Apagado por defecto.
+				if ( self::campaigns_on() ) {
+					self::advance_campaigns();
+				}
+			},
+			'analytics_unavailable' => static function (): void {
+				// Conciliación de cobros y purga de vínculos vencidos de la analítica, una vez al día. Apagado por defecto.
+				if ( self::analytics_on() ) {
+					self::daily( 'analytics', static fn() => self::sync_analytics() );
+				}
 			},
 			'shadow_unavailable' => static function (): void {
 				// Comparaciones del modo sombra más viejas que su retención (IA19), una vez al día.

@@ -43,6 +43,7 @@ final class PrivacyStore implements PrivacyStorePort {
 	 * @param Encryption            $crypto Cifrado de mensajes.
 	 * @param SkinProfileStore|null $skin Perfil de piel de la titular (IA18).
 	 * @param ShadowStore|null      $shadow Comparaciones del modo sombra (IA19).
+	 * @param Closure|null          $unlink `fn( string $identity_id, list<string> $thread_ids ): void` (OPS05): corta los vínculos de la analítica y de las campañas de esa identidad. Si lanza, el borrado completo se revierte.
 	 * @throws InvalidArgumentException Si la conexión es ajena al sitio.
 	 */
 	public function __construct(
@@ -50,7 +51,8 @@ final class PrivacyStore implements PrivacyStorePort {
 		private readonly UnitOfWork $work,
 		private readonly Encryption $crypto,
 		private readonly ?SkinProfileStore $skin = null,
-		private readonly ?ShadowStore $shadow = null
+		private readonly ?ShadowStore $shadow = null,
+		private readonly ?\Closure $unlink = null
 	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,49}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
@@ -145,6 +147,13 @@ final class PrivacyStore implements PrivacyStorePort {
 				$this->write( $this->db->prepare( "DELETE FROM `{$p}special_orders` WHERE customer_id=%d", $customer ) );
 				foreach ( $ids as $id ) {
 					$this->shadow?->erase_identity( (string) $id );
+					if ( null !== $this->unlink ) {
+						$threads = $this->db->get_col( $this->db->prepare( "SELECT id FROM `{$p}threads` WHERE identity_id=%s", $id ) );
+						if ( $this->db->last_error ) {
+							throw new RuntimeException( 'privacy_read_failed' );
+						}
+						( $this->unlink )( (string) $id, array_map( 'strval', is_array( $threads ) ? $threads : array() ) );
+					}
 					$this->write( $this->db->prepare( "DELETE l FROM `{$p}thread_links` l INNER JOIN `{$p}threads` t ON t.id IN (l.thread_a,l.thread_b) WHERE t.identity_id=%s", $id ) );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}restock` WHERE identity_id=%s", $id ) );
 					$this->write( $this->db->prepare( "DELETE FROM `{$p}prefs` WHERE identity_id=%s AND customer_id=%d", $id, $customer ) );
