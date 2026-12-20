@@ -6,7 +6,7 @@ import { classify, isFatal } from '../api.js';
 import { buildIndex, defaultPath, hrefOf, resolve, useRoute } from '../router.js';
 import { Header } from './Header.jsx';
 import { Nav } from './Nav.jsx';
-import { Empty, RouteState } from './States.jsx';
+import { Empty, Forbidden, RouteState } from './States.jsx';
 import { createSession, purgeSession } from '../sections/conversations/store.js';
 import { clearAssistantDraft } from '../sections/assistant/Assistant.jsx';
 
@@ -131,7 +131,11 @@ export function Shell({ config, client, live, views }) {
   }, [path]);
 
   const View = route.kind === 'view' ? views[route.tab.route] : null;
+  // UX06: la salida de una ruta sin permiso o inexistente es siempre una pantalla que esta persona sí puede abrir: Inicio si lo
+  // tiene; si no, la primera sección autorizada (hay roles sin Inicio ni Conversaciones). Sin ninguna, no se ofrece enlace.
   const home = index.tabs.find((tab) => tab.section === 'inicio');
+  const exit = home || index.tabs.find((tab) => tab.route === fallback) || null;
+  const exitLabel = !exit ? '' : exit === home ? 'Volver a Inicio' : 'Ir a ' + exit.sectionLabel;
   const inbox = Boolean(View && route.tab.route === '/conversaciones');
   const frame = useRef(null);
   // Los borradores viven aquí, solo en memoria, para sobrevivir a cambiar de hilo o de sección (MSG01). No sobreviven a
@@ -234,7 +238,13 @@ export function Shell({ config, client, live, views }) {
           <Empty heading="Chat BSC" title="Sesión cerrada" text="Se descartó lo que estaba en pantalla. Recarga la página o inicia sesión de nuevo para volver a entrar.">
             {config.loginUrl ? <a className="bsc-app__button" href={config.loginUrl}>Iniciar sesión</a> : null}
           </Empty>
-        ) : content || <RouteState kind={route.kind} tab={route.tab} homeHref={home ? hrefOf(home) : ''} />}
+        ) : content || (route.kind === 'forbidden' ? (
+          <Forbidden heading="Sin acceso" text="No tienes permiso para ver esta sección." href={exit ? hrefOf(exit) : ''} linkText={exitLabel} />
+        ) : route.kind === 'missing' ? (
+          <Empty heading="No encontramos esta sección" text="La dirección no corresponde a ninguna sección de Chat BSC.">
+            {exit ? <a className="bsc-app__button" href={hrefOf(exit)}>{home ? 'Volver al inicio' : exitLabel}</a> : null}
+          </Empty>
+        ) : <RouteState kind={route.kind} tab={route.tab} homeHref="" />)}
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-announce>{announcement}</p>
     </div>
