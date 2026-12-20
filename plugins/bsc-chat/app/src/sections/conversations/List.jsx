@@ -1,7 +1,7 @@
 // Lista de conversaciones agrupada (Por revisar, Mis chats, Equipo, Con el bot, Resueltas), con búsqueda y canal.
 // Paridad con assets/js/inbox.js. Todo texto del servidor entra como texto de React.
-import { Fragment, createElement, useRef, useState } from '@wordpress/element';
-import { CHANNELS, STATE_NAMES, channelName, clock, initials, previewOf } from './store.js';
+import { Fragment, createElement, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { CHANNELS, SEARCH_FIELDS, STATE_NAMES, channelName, clock, initials, previewOf } from './store.js';
 import { Icon } from '../../shell/InboxControls.jsx';
 
 export function ChannelBadge({ channel }) {
@@ -64,14 +64,29 @@ function Row({ thread, selected, onOpen }) {
 
 /**
  * @param {{groups:Array, status:string, selectedId:string, onOpen:Function,
- *   onRetry:Function, onMore:Function|null, filters:{term:string, channel:string}, setFilters:Function}} props
+ *   onRetry:Function, onMore:Function|null, filters:{term:string, channel:string}, setFilters:Function,
+ *   search:{active:boolean, status:string, loadingMore:boolean}, onSearchRetry:Function}} props
+ * `search` describe la búsqueda en el servidor (UX12): `status` es idle | loading | ready | error.
  */
-export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filters, setFilters }) {
+export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filters, setFilters, search = { active: false, status: 'idle', loadingMore: false }, onSearchRetry }) {
   const [collapsed, setCollapsed] = useState(() => new Set(['resolved']));
-  const search = useRef(null);
-  const { term, channel } = filters;
-  const filtering = Boolean(term.trim() || channel);
+  const searchInput = useRef(null);
+  const { term, channel, state } = filters;
+  const filtering = Boolean(term.trim() || channel || state);
   const pending = groups.filter((group) => group.key !== 'resolved').length;
+
+  // UX12: al buscar se guarda dónde iba la lista y, al limpiar, se vuelve ahí.
+  const rows = useRef(null);
+  const lastTop = useRef(0);
+  const savedTop = useRef(null);
+  const activeNow = useRef(false);
+  activeNow.current = search.active;
+  useLayoutEffect(() => {
+    const el = rows.current;
+    if (!el) return;
+    if (search.active && savedTop.current === null) { savedTop.current = lastTop.current; el.scrollTop = 0; }
+    else if (!search.active && savedTop.current !== null) { el.scrollTop = savedTop.current; lastTop.current = savedTop.current; savedTop.current = null; }
+  }, [search.active]);
 
   const toggle = (key) => setCollapsed((previous) => {
     const next = new Set(previous);
@@ -79,12 +94,22 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
     return next;
   });
   const clear = () => {
-    setFilters({ term: '', channel: '' });
-    if (search.current) search.current.focus();
+    setFilters({ term: '', channel: '', state: '' });
+    if (searchInput.current) searchInput.current.focus();
   };
 
   let body;
-  if (status === 'loading') {
+  if (search.active && search.status === 'error') {
+    body = (
+      <div data-state="search-error">
+        <p className="bsc-conv__empty" role="alert">No se pudo buscar. Tus conversaciones no se han perdido; limpia los filtros para verlas.</p>
+        <button type="button" className="bsc-conv__button bsc-conv__list-action" onClick={onSearchRetry}>Reintentar búsqueda</button>
+        <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__list-action" onClick={clear}>Limpiar filtros</button>
+      </div>
+    );
+  } else if (search.active && search.status !== 'ready' && groups.length === 0) {
+    body = <p className="bsc-conv__empty" role="status" data-state="searching">Buscando…</p>;
+  } else if (status === 'loading') {
     body = <p className="bsc-conv__empty" role="status" data-state="loading">Cargando conversaciones…</p>;
   } else if (status === 'error') {
     body = (
@@ -98,7 +123,7 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
       <>
         {groups.length === 0 || (pending === 0 && !filtering) ? (
           <p className="bsc-conv__empty" role="status" data-state="empty">
-            {filtering ? 'No hay coincidencias.' : 'No hay conversaciones pendientes.'}
+            {filtering ? (search.active ? 'No hay coincidencias. ' + SEARCH_FIELDS : 'No hay coincidencias.') : 'No hay conversaciones pendientes.'}
           </p>
         ) : null}
         {groups.length === 0 && filtering ? (
@@ -120,6 +145,7 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
           );
         })}
         {onMore ? <button type="button" className="bsc-conv__button bsc-conv__list-action" onClick={onMore}>Cargar más conversaciones</button> : null}
+        {search.active && search.loadingMore ? <p className="bsc-conv__empty" role="status">Cargando más resultados…</p> : null}
       </>
     );
   }
@@ -129,21 +155,31 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
       <div className="bsc-conv__list-head">
         <div className="bsc-conv__filters">
           <h1 className="bsc-app__title" tabIndex="-1">Conversaciones</h1>
+          <span className="bsc-conv__selects">
           <label>
             <span className="bsc-app__sr">Canal</span>
-            <select value={channel} onChange={(event) => setFilters({ term, channel: event.target.value })}>
+            <select value={channel} onChange={(event) => setFilters({ term, channel: event.target.value, state })}>
               <option value="">Todos los canales</option>
               {Object.entries(CHANNELS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
             </select>
           </label>
+          <label>
+            <span className="bsc-app__sr">Estado</span>
+            <select value={state} onChange={(event) => setFilters({ term, channel, state: event.target.value })}>
+              <option value="">Todos los estados</option>
+              {Object.entries(STATE_NAMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+          </label>
+          </span>
           <label className="bsc-conv__search-field">
             <Icon name="search" />
             <span className="bsc-app__sr">Buscar conversación</span>
-            <input ref={search} type="search" placeholder="Buscar conversación" maxLength="128" value={term} onChange={(event) => setFilters({ term: event.target.value, channel })} />
+            <span className="bsc-app__sr" id="bsc-conv-search-fields">{SEARCH_FIELDS}</span>
+            <input ref={searchInput} type="search" placeholder="Buscar conversación" maxLength="128" aria-describedby="bsc-conv-search-fields" title={SEARCH_FIELDS} value={term} onChange={(event) => setFilters({ term: event.target.value, channel, state })} />
           </label>
         </div>
       </div>
-      <div className="bsc-conv__rows" data-rows>{body}</div>
+      <div className="bsc-conv__rows" data-rows ref={rows} aria-busy={search.active && search.status === 'loading' ? 'true' : undefined} onScroll={(event) => { if (!activeNow.current) lastTop.current = event.currentTarget.scrollTop; }}>{body}</div>
     </section>
   );
 }

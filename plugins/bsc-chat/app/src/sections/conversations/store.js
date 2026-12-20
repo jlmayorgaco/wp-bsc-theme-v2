@@ -73,6 +73,55 @@ export function reconcileThreads(current, items, complete) {
   return dropThreads(merged, Object.keys(merged).filter((id) => !present.has(id)));
 }
 
+// UX12: búsqueda en el servidor. Es una lectura aparte de la lista en vivo: sus resultados NUNCA pasan por
+// `reconcileThreads` ni por `threads`, porque una lista filtrada no es la lista visible entera (BOL01) y retiraría hilos.
+export const SEARCH_DEBOUNCE_MS = 300;
+export const SEARCH_MAX = 128;
+export const SEARCH_FIELDS = 'Se busca solo en el nombre del contacto, no en el texto de los mensajes.';
+
+/** Hay búsqueda en servidor si hay texto (sin espacios sobrantes) o un canal elegido. */
+export const isSearching = (filters) => Boolean(String(filters && filters.term || '').trim() || (filters && (filters.channel || filters.state)));
+
+/** Parámetros de la consulta: texto recortado y acotado, canal y estado (solo valores conocidos). */
+export function searchParams(filters) {
+  const query = String(filters && filters.term || '').trim().slice(0, SEARCH_MAX);
+  const channel = filters && filters.channel ? String(filters.channel) : '';
+  const state = filters && Object.prototype.hasOwnProperty.call(STATE_NAMES, filters.state) ? filters.state : '';
+  return { query, channel, state };
+}
+
+export const searchKey = (filters) => JSON.stringify(searchParams(filters));
+
+export const emptySearch = () => ({ key: '', status: 'idle', items: [], next: null, loadingMore: false });
+
+/** Defensa en profundidad: aunque el servidor responda de más, solo se muestra lo que coincide con el nombre y el canal. */
+export function refineResults(items, filters) {
+  const { query, channel, state } = searchParams(filters);
+  const needle = normalize(query);
+  return (items || []).filter((thread) => thread && typeof thread.id === 'string'
+    && (!channel || thread.channel === channel)
+    && (!state || thread.state === state)
+    && (!needle || normalize(thread.display_name).includes(needle)));
+}
+
+/** Añade una página a los resultados sin duplicar por id y conservando el orden del servidor. */
+export function appendResults(current, items) {
+  const seen = new Set(current.map((thread) => thread.id));
+  return current.concat((items || []).filter((thread) => thread && typeof thread.id === 'string' && !seen.has(thread.id) && seen.add(thread.id)));
+}
+
+/** Los resultados traen la lectura de cuando se buscó; si la lista viva tiene una versión igual o más nueva, manda esa. */
+export function overlayResults(items, threads) {
+  return items.map((thread) => {
+    const live = threads[thread.id];
+    return live && live.version >= thread.version ? { ...thread, ...live } : thread;
+  });
+}
+
+export function dropSearchItem(search, id) {
+  return search.items.some((thread) => thread.id === id) ? { ...search, items: search.items.filter((thread) => thread.id !== id) } : search;
+}
+
 /** Hay bolsa que releer cada 10 s solo si la lectura vigente es de este hilo y trae una bolsa con contenido. */
 export function shouldPollCart(cart, threadId) {
   const data = cart && cart.id === threadId && (cart.status === 'ready' || cart.status === 'error') ? cart.data : null;
@@ -92,12 +141,12 @@ export function previewOf(thread) {
 }
 
 /** Grupos visibles con búsqueda y canal. Mantiene el orden de la bandeja PHP. */
-export function buildGroups(threads, { term = '', channel = '', userId = 0, canTeam = false }) {
+export function buildGroups(threads, { term = '', channel = '', state = '', userId = 0, canTeam = false }) {
   const needle = normalize(term);
   const buckets = new Map(GROUPS.map(([key]) => [key, []]));
   Object.values(threads).forEach((thread) => {
     const key = groupOf(thread, userId, canTeam);
-    if (!key || !buckets.has(key) || (channel && channel !== thread.channel)) return;
+    if (!key || !buckets.has(key) || (channel && channel !== thread.channel) || (state && state !== thread.state)) return;
     if (needle && !normalize(thread.display_name + ' ' + previewOf(thread)).includes(needle)) return;
     buckets.get(key).push(thread);
   });

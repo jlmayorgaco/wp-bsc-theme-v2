@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { STATE_NAMES, buildGroups, cartChanges, cartFacts, dropThreads, emptyCart, emptyHistory, mergeMessages, mergeThreads, needsRecheck, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
+import { SEARCH_DEBOUNCE_MS, STATE_NAMES, appendResults, buildGroups, cartChanges, cartFacts, dropSearchItem, dropThreads, emptyCart, emptyHistory, emptySearch, isSearching, mergeMessages, mergeThreads, needsRecheck, overlayResults, refineResults, searchParams, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -62,9 +62,21 @@ export function Inbox({ config, client, live, route, session }) {
   const [stalled, setStalled] = useState(false);
   const awaySince = useRef(-1);
   const [next, setNext] = useState(null);
-  const [filters, setFilters] = useState({ term: '', channel: '' });
+  const [filters, setFilters] = useState({ term: '', channel: '', state: '' });
   const canTeam = can('assign');
-  const groups = useMemo(() => buildGroups(threads, { ...filters, userId, canTeam }), [threads, filters, userId, canTeam]);
+  // UX12: con texto o canal, la lista sale de una búsqueda en el servidor (solo nombre del contacto), aparte de `threads`.
+  // En la demostración no hay servidor: se filtra lo local como antes.
+  const searching = !demo && !locked && !verifying && isSearching(filters);
+  const termKey = filters.term.trim();
+  const [search, setSearch] = useState(() => emptySearch());
+  const [searchTick, setSearchTick] = useState(0);
+  const moreController = useRef(null);
+  // Sin filtros del servidor (o en demo) manda la lista viva; esta también alimenta «Ver el siguiente chat».
+  const groups = useMemo(() => buildGroups(threads, { ...(demo ? filters : {}), userId, canTeam }), [threads, filters, demo, userId, canTeam]);
+  const searchGroups = useMemo(
+    () => (searching ? buildGroups(overlayResults(refineResults(search.items, filters), threads), { userId, canTeam }) : null),
+    [searching, search.items, threads, filters, userId, canTeam],
+  );
   const [history, setHistory] = useState(() => emptyHistory());
   const [cart, setCart] = useState(() => emptyCart());
   const [confirmed, setConfirmed] = useState(false);
@@ -128,6 +140,7 @@ export function Inbox({ config, client, live, route, session }) {
   // de la bolsa, y se borra solo lo escrito para ese hilo. La clave de los borradores es `hilo:modo`.
   const dropThread = useCallback((threadId) => {
     setThreads((current) => dropThreads(current, [threadId]));
+    setSearch((current) => dropSearchItem(current, threadId));
     purgeThreadDrafts({ drafts: drafts.current, pending: pending.current }, threadId);
     setDraftRev((now) => now + 1);
     if (baselines.current) delete baselines.current[threadId];
@@ -161,7 +174,9 @@ export function Inbox({ config, client, live, route, session }) {
     setAssignees([]);
     setNotices({});
     setAnnouncement('');
-    setFilters({ term: '', channel: '' });
+    setFilters({ term: '', channel: '', state: '' });
+    if (moreController.current) moreController.current.abort();
+    setSearch(emptySearch());
     setDemo(null);
     setVerifying(false);
     setStalled(false);
@@ -217,6 +232,51 @@ export function Inbox({ config, client, live, route, session }) {
       merge(page.items || []);
       setNext(page.next_cursor || null);
     } catch (error) { if (born === epochRef.current && !fail(error)) announce('No se pudieron cargar más conversaciones.'); }
+  } : null;
+
+  // UX12: búsqueda con espera, cancelando la anterior. Una respuesta de otra consulta o de una época anterior se ignora.
+  useEffect(() => {
+    if (!searching) {
+      if (moreController.current) moreController.current.abort();
+      setSearch((now) => (now.status === 'idle' && now.items.length === 0 ? now : emptySearch()));
+      return undefined;
+    }
+    const born = epochRef.current;
+    const controller = new AbortController();
+    const key = JSON.stringify(searchParams(filters));
+    setSearch((now) => ({ ...now, key, status: 'loading', next: null, loadingMore: false }));
+    const timer = window.setTimeout(async () => {
+      try {
+        const page = await client.get('threads', { query: { ...searchParams(filters), limit: PAGE }, signal: controller.signal });
+        if (controller.signal.aborted || born !== epochRef.current) return;
+        const items = page.items || [];
+        setSearch({ key, status: 'ready', items, next: page.next_cursor || null, loadingMore: false });
+        announce(items.length === 0 ? 'Sin coincidencias.' : items.length + (items.length === 1 ? ' conversación encontrada.' : ' conversaciones encontradas.') + (page.next_cursor ? ' Hay más.' : ''));
+      } catch (error) {
+        if (controller.signal.aborted || born !== epochRef.current || (error && error.name === 'AbortError')) return;
+        // 403: fail() purga todo (SEC04) y cambia de época; sesión vencida: se muestra el aviso y la búsqueda se puede reintentar.
+        fail(error);
+        if (born === epochRef.current) setSearch((now) => ({ ...now, key, status: 'error', items: [], next: null, loadingMore: false }));
+      }
+    }, SEARCH_DEBOUNCE_MS);
+    return () => { window.clearTimeout(timer); controller.abort(); if (moreController.current) moreController.current.abort(); };
+  }, [searching, termKey, filters.channel, filters.state, searchTick, epoch, client, fail]);
+
+  const searchMore = searching && search.status === 'ready' && search.next && !search.loadingMore ? async () => {
+    const { key, next: cursor } = search;
+    const born = epochRef.current;
+    const controller = new AbortController();
+    moreController.current = controller;
+    setSearch((now) => (now.key === key ? { ...now, loadingMore: true } : now));
+    try {
+      const page = await client.get('threads', { query: { ...searchParams(filters), cursor, limit: PAGE }, signal: controller.signal });
+      if (controller.signal.aborted || born !== epochRef.current) return;
+      setSearch((now) => (now.key === key ? { ...now, items: appendResults(now.items, page.items || []), next: page.next_cursor || null, loadingMore: false } : now));
+    } catch (error) {
+      if (controller.signal.aborted || born !== epochRef.current || (error && error.name === 'AbortError')) return;
+      setSearch((now) => (now.key === key ? { ...now, loadingMore: false } : now));
+      if (!fail(error)) announce('No se pudieron cargar más resultados.');
+    }
   } : null;
 
   useEffect(() => {
@@ -680,12 +740,14 @@ export function Inbox({ config, client, live, route, session }) {
       <div className="bsc-conv__workspace" data-view={view} data-bag-hidden={hideBag || undefined} ref={rowsRoot}>
         <List
           key={'list' + epoch}
-          groups={verifying ? [] : groups}
-          status={verifying ? 'loading' : status}
+          groups={verifying ? [] : (searchGroups || groups)}
+          status={verifying ? 'loading' : (searching ? 'ready' : status)}
+          search={{ active: searching, status: search.status, loadingMore: search.loadingMore }}
+          onSearchRetry={() => setSearchTick((now) => now + 1)}
           selectedId={id}
           onOpen={open}
           onRetry={retryList}
-          onMore={more}
+          onMore={searching ? searchMore : more}
           filters={filters}
           setFilters={setFilters}
         />

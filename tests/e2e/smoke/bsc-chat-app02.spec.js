@@ -297,7 +297,7 @@ test.describe('Conversaciones en la aplicación de Chat BSC', () => {
     await expect(page.getByPlaceholder('Buscar conversación')).toHaveValue('');
     await expect(page.getByPlaceholder('Buscar conversación')).toBeFocused();
     // Canal.
-    await page.getByRole('combobox').selectOption('instagram');
+    await page.getByRole('combobox', { name: 'Canal' }).selectOption('instagram');
     await expect(page.locator('.bsc-conv__row')).toHaveCount(1);
     await expect(row(page, 'Mateo García')).toBeVisible();
     // Pocas llamadas de red al abrir: la lista y nada más (control es de la cabecera).
