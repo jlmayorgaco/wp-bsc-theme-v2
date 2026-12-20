@@ -459,12 +459,39 @@ export function Inbox({ config, client, live, route, session }) {
       else if (view === 'detail' && detailRef.current) detailRef.current.focus({ preventScroll: true });
       else if (view === 'list' && from !== 'list' && rowsRoot.current) {
         const row = rowsRoot.current.querySelector('[data-id="' + (window.CSS && window.CSS.escape ? window.CSS.escape(previous.current.lastId || '') : '') + '"]');
-        if (row) row.focus({ preventScroll: true });
+        // UX02: si la fila ya no está (resuelta y plegada, filtrada, retirada), el foco no se pierde: cae en el título de la lista.
+        const fallback = rowsRoot.current.querySelector('.bsc-conv__list [tabindex="-1"], .bsc-conv__list input[type="search"]');
+        const target = row || fallback;
+        if (target) target.focus({ preventScroll: true });
       }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [view, id]);
   if (id) previous.current.lastId = id;
+
+  // UX02: cerrar Resolver o Transferir (Escape, «Cancelar» o la confirmación) quita el panel del árbol y el foco se perdería en
+  // <body>. Se recuerda que la persona lo cerró y, cuando el panel desaparece, el foco vuelve al disparador («Acciones de la
+  // conversación»); si ese disparador ya no existe (el chat quedó resuelto o cambió de dueña), al título del hilo.
+  useEffect(() => {
+    const root = rowsRoot.current;
+    if (!root) return undefined;
+    let closing = false;
+    const mark = () => { closing = true; };
+    const onKey = (event) => { if (event.key === 'Escape' && event.target.closest && event.target.closest('.bsc-conv__panel')) mark(); };
+    const onClick = (event) => { if (event.target.closest && event.target.closest('.bsc-conv__panel button')) mark(); };
+    const lost = () => !document.activeElement || document.activeElement === document.body || !root.contains(document.activeElement);
+    const watcher = new window.MutationObserver(() => {
+      if (!closing || root.querySelector('.bsc-conv__panel')) return;
+      closing = false;
+      if (!lost()) return;
+      const target = root.querySelector('[data-composer] .bsc-conv__trigger') || titleRef.current;
+      if (target) target.focus({ preventScroll: true });
+    });
+    root.addEventListener('keydown', onKey, true);
+    root.addEventListener('click', onClick, true);
+    watcher.observe(root, { childList: true, subtree: true });
+    return () => { root.removeEventListener('keydown', onKey, true); root.removeEventListener('click', onClick, true); watcher.disconnect(); };
+  }, [locked, epoch, Boolean(id)]);
 
   const open = (threadId) => navigate(pathFor(threadId));
 
