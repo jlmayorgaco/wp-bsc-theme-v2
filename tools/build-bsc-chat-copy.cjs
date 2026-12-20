@@ -7,13 +7,12 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { TextDecoder } = require('node:util');
 
-// Las fuentes de fichas pausadas (prompts/report-intent.md)
-// se añaden aquí, y a MarkdownReplies::MARKERS, con su ficha.
 const sources = Object.freeze({
   'prompts/classify.md': [],
   'prompts/recommend.md': [],
   'prompts/extract-cart.md': [],
   'prompts/reply.md': [],
+  'prompts/report-intent.md': [],
   'messages/es_CO/greeting.md': ['name'],
   'messages/es_CO/available.md': ['product', 'price'],
   'messages/es_CO/sold-out.md': ['product'],
