@@ -20,6 +20,18 @@ const LABELS = {
   meta_app: 'Meta · secreto de la aplicación',
   meta_verify: 'Meta · token de verificación',
 };
+// Para qué sirve cada clave, en lenguaje de la persona que administra. El nombre técnico queda como detalle secundario.
+const PURPOSES = {
+  deepseek: 'Permite que el asistente redacte respuestas con DeepSeek.',
+  openai: 'Reservada para OpenAI. Aún no tiene conexión en el chat.',
+  anthropic: 'Reservada para Anthropic. Aún no tiene conexión en el chat.',
+  gemini: 'Reservada para Gemini. Aún no tiene conexión en el chat.',
+  transcriber: 'Permite transcribir las notas de voz de las clientas.',
+  meta_token: 'Permite que el chat envíe y descargue mensajes de WhatsApp e Instagram.',
+  meta_app: 'Permite comprobar que los avisos que llegan de Meta son auténticos.',
+  meta_verify: 'Permite que Meta confirme la dirección que recibe los avisos.',
+};
+const TECH = 'Nombre técnico en el servidor: ';
 const SOURCES = {
   env: 'definida en el servidor (solo lectura)',
   constant: 'definida en el servidor (solo lectura)',
@@ -90,7 +102,8 @@ function ProviderRow({ p, file, busy, onSave, onDelete }) {
   return (
     <li className="bsc-set__provider" data-provider={p.id} data-state={p.configured ? 'configured' : 'missing'} data-source={p.source}>
       <h3>{label}</h3>
-      <code className="bsc-set__name">{p.name}</code>
+      {PURPOSES[p.id] ? <p className="bsc-set__note" data-purpose>{PURPOSES[p.id]}</p> : null}
+      <p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{p.name}</code></p>
       <p className="bsc-set__state" data-state-text="">{describe(p)}</p>
       {!p.connected ? <p className="bsc-set__note">{p.configured ? NO_ADAPTER + '.' : 'Este proveedor aún no tiene conexión en el chat: puedes dejar la clave lista.'}</p> : null}
       {server ? <p className="bsc-set__note">Esta clave la define el servidor. Para cambiarla hay que editar el entorno del servidor o wp-config.php.</p> : null}
@@ -141,7 +154,8 @@ function Encryption({ e, file, busy, onGenerate }) {
   const trigger = useRef(null);
   return (
     <div data-encryption-body>
-      <code className="bsc-set__name">{e.name}</code>
+      <p className="bsc-set__note" data-purpose>Protege los mensajes y los datos de las clientas que guarda el chat.</p>
+      <p className="bsc-set__note bsc-set__tech" data-tech>{TECH}<code className="bsc-set__name">{e.name}</code></p>
       <p className="bsc-set__state" data-encryption-state="">
         {e.configured
           ? 'Configurada · origen: ' + (SOURCES[e.source] || 'desconocido') + (e.updated_at ? ' · actualizada el ' + whenYear(e.updated_at) : '') + (e.usable ? '' : ' · con forma incorrecta')
@@ -177,6 +191,8 @@ export function Providers({ config, client }) {
   const [status, setStatus] = useState('');
   const [firstFailed, setFirstFailed] = useState(false);
   const [notice, setNotice] = useState('');
+  // Verdadero cuando un guardado o borrado falló: el servidor no cambia el archivo si algo falla, así que la clave anterior sigue vigente.
+  const [kept, setKept] = useState(false);
   const [fatal, setFatal] = useState(null);
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState('');
@@ -248,11 +264,12 @@ export function Providers({ config, client }) {
   }
 
   // Una acción a la vez: cada envío usa su propia clave de idempotencia (la crea el cliente).
-  async function act(request, ok) {
+  async function act(request, ok, previous = false) {
     if (fatalRef.current || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setNotice('');
+    setKept(false);
     let reload = false;
     try {
       const next = await request();
@@ -262,6 +279,7 @@ export function Providers({ config, client }) {
     } catch (error) {
       if (!alive.current || lock(error)) return;
       reload = failure(error);
+      setKept(previous && (error.status === 409 || error.status === 503));
     } finally {
       busyRef.current = false;
       if (alive.current) setBusy(false);
@@ -283,7 +301,7 @@ export function Providers({ config, client }) {
       const row = next.providers.find((item) => item.id === p.id);
       setStatus('Clave de ' + label + ' guardada.' + (row && row.connected ? '' : ' ' + NO_ADAPTER + '.'));
       setFocus(p.id);
-    });
+    }, true);
     input.value = '';
   }
 
@@ -292,7 +310,7 @@ export function Providers({ config, client }) {
     await act(() => client.del('providers/' + encodeURIComponent(p.id), { confirm: true }), () => {
       setStatus('Clave de ' + label + ' borrada.');
       setFocus(p.id);
-    });
+    }, true);
   }
 
   async function generate() {
@@ -321,8 +339,9 @@ export function Providers({ config, client }) {
           <p className="bsc-set__hint">Guardar una clave no activa el proveedor. Las claves quedan en un archivo privado del servidor y solo verás su terminación.</p>
           <p className="bsc-app__status" role="status" aria-live="polite" data-status>{status}</p>
           {notice ? (
-            <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => setNotice('')}>Cerrar aviso</button>}>
+            <Notice data-notice actions={<button type="button" className="bsc-app__button" data-notice-close onClick={() => { setNotice(''); setKept(false); }}>Cerrar aviso</button>}>
               <p data-notice-text>{notice}</p>
+              {kept ? <p data-notice-keep>La clave anterior sigue vigente: el cambio no se aplicó.</p> : null}
             </Notice>
           ) : null}
           {!data ? (
@@ -358,11 +377,14 @@ export function Providers({ config, client }) {
               </section>
             </div>
           )}
-          <details className="bsc-set__backup">
-            <summary>Copias de seguridad y clave de cifrado</summary>
+          <details className="bsc-set__backup" data-rotation>
+            <summary>Copias de seguridad, cambio de claves y clave de cifrado</summary>
             <p>El archivo de claves está fuera de <code>wp-content</code>, así que UpdraftPlus no lo copia por omisión. No agregues la carpeta madre en «Más archivos»: arrastraría todo lo que haya junto a WordPress. Guarda las claves de los proveedores en tu gestor de contraseñas; si faltan, se vuelven a pegar aquí.</p>
             <p><strong>Guarda la clave de cifrado aparte</strong>, en un gestor de contraseñas y no junto a la copia de la base de datos. Sin ella, una restauración en otro servidor deja ilegibles los datos cifrados del chat. Esta pantalla nunca la muestra: al generarla, cópiala del archivo del servidor.</p>
             <p><strong>Si la clave no coincide con la de esta instalación.</strong> Restaura la original en <code>BSC_CHAT_ENCRYPTION_KEY</code>. Si el testigo está dañado y la clave presente es la correcta, borra la opción con <code>wp option delete bsc_chat_key_witness</code>: se vuelve a atar a la clave presente en el siguiente arranque. Si copiaste la base de producción a Local, el testigo llega con ella: usa la clave de producción o borra la opción. Con el testigo borrado, la clave presente pasa a ser la de la instalación, así que bórralo solo si estás seguro de que es la correcta.</p>
+            <p><strong>Cambiar la clave de un proveedor.</strong> Genera la nueva en el panel del proveedor y pégala en «Reemplazar». La anterior deja de usarse al guardar; si el guardado falla, la anterior sigue vigente y el aviso lo dice. No cierres la clave vieja en el panel del proveedor hasta ver aquí la terminación nueva. Para volver atrás, pega otra vez la anterior.</p>
+            <p><strong>Retirar una clave.</strong> «Borrar» la quita del archivo del servidor; revócala también en el panel del proveedor. Si la clave está definida en el servidor, se cambia o se retira allí.</p>
+            <p><strong>La clave de cifrado no se cambia desde aquí.</strong> Cambiarla sin un procedimiento de migración deja ilegibles los datos ya cifrados y apaga el módulo. Esta pantalla solo la genera una vez en una instalación nueva. El procedimiento completo, con respaldo y verificación, está en <code>docs/chat-bsc/operacion/secretos.md</code> del repositorio.</p>
           </details>
         </>
       )}

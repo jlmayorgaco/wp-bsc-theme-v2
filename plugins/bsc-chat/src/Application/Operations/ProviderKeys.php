@@ -14,6 +14,7 @@ use Closure;
 use InvalidArgumentException;
 use RuntimeException;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * Administra las claves que el servidor guarda en su archivo de entorno.
@@ -204,6 +205,10 @@ final readonly class ProviderKeys {
 		} catch ( InvalidArgumentException ) {
 			throw new OperationRejected( 'invalid_request' );
 		} catch ( RuntimeException ) {
+			throw new OperationRejected( 'unavailable' );
+		} catch ( Throwable ) {
+			// SEC02: cualquier otro fallo (la auditoría, la base) es «no disponible»: el archivo conserva la versión anterior
+			// porque el cambio se confirma después de la auditoría, y el texto del fallo no sale hacia la respuesta.
 			throw new OperationRejected( 'unavailable' );
 		}
 	}
