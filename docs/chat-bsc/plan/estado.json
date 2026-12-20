@@ -1582,5 +1582,45 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/UX01.md",
     "reviewer": "revisor-ux01",
     "integrated": "899fa5c"
+  },
+  "CNX07": {
+    "status": "done",
+    "owner": "luna-cnx07",
+    "updated": "2026-12-20T19:41:15.456Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX07.md",
+    "reviewer": "revisor-cnx07",
+    "integrated": "7b07c48"
+  },
+  "SUP02": {
+    "status": "done",
+    "owner": "luna-sup02",
+    "updated": "2026-12-20T19:41:15.630Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SUP02.md",
+    "reviewer": "revisor-sup02",
+    "integrated": "7b07c48"
+  },
+  "PERF03": {
+    "status": "done",
+    "owner": "sonnet-perf03",
+    "updated": "2026-12-20T19:41:15.267Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF03.md",
+    "reviewer": "revisor-perf03",
+    "integrated": "7b07c48"
+  },
+  "PERF01": {
+    "status": "done",
+    "owner": "luna-perf01",
+    "updated": "2026-12-20T19:41:14.964Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF01.md",
+    "reviewer": "revisor-perf01",
+    "integrated": "7b07c48"
+  },
+  "UX03": {
+    "status": "done",
+    "owner": "haiku-ux03",
+    "updated": "2026-12-20T19:41:15.104Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX03.md",
+    "reviewer": "revisor-ux03",
+    "integrated": "7b07c48"
   }
 }
