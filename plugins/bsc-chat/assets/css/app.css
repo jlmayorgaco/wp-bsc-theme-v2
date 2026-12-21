@@ -79,6 +79,7 @@
 #bsc-chat-app a:focus,
 #bsc-chat-app button:focus,
 #bsc-chat-app select:focus,
+#bsc-chat-app textarea:focus,
 #bsc-chat-app input:focus {
   box-shadow: none;
   outline: none;
@@ -86,6 +87,10 @@
 #bsc-chat-app a:focus-visible,
 #bsc-chat-app button:focus-visible,
 #bsc-chat-app select:focus-visible,
+#bsc-chat-app textarea:focus-visible,
+#bsc-chat-app summary:focus-visible,
+#bsc-chat-app [role=tabpanel]:focus-visible,
+#bsc-chat-app .bsc-asst__fields:focus-visible,
 #bsc-chat-app input:focus-visible {
   outline: var(--bsc-app-focus-width) solid var(--bsc-app-focus);
   outline-offset: var(--bsc-app-focus-offset);
@@ -402,7 +407,7 @@
   font-size: var(--bsc-app-fs-xs);
 }
 #bsc-chat-app .bsc-app__link,
-#bsc-chat-app .bsc-app__card a {
+#bsc-chat-app .bsc-app__card a:not(.bsc-app__button) {
   display: inline-flex;
   align-items: center;
   min-height: var(--bsc-app-touch);
@@ -1837,6 +1842,9 @@
   width: 150px;
 }
 #bsc-chat-app .bsc-asst__day-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   min-width: 130px;
   font-weight: 600;
 }
@@ -2433,6 +2441,9 @@
 }
 #bsc-chat-app .bsc-set__support summary {
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  min-height: 24px;
   width: fit-content;
 }
 #bsc-chat-app .bsc-set__support summary:focus-visible {
@@ -2448,6 +2459,15 @@
   flex-wrap: wrap;
   gap: var(--bsc-app-space-2) 10px;
   margin: var(--bsc-app-space-3) 0;
+}
+#bsc-chat-app .bsc-set__load:has([data-load-retry]),
+#bsc-chat-app .bsc-aut__load:has([data-load-retry]),
+#bsc-chat-app .bsc-asst__load:has([data-entries-retry], [data-gaps-retry]),
+#bsc-chat-app .bsc-app__status:has(+ [data-retry]) {
+  padding: 10px 12px;
+  border-left: 4px solid var(--bsc-app-ink);
+  background: var(--bsc-app-wait);
+  color: var(--bsc-app-ink);
 }
 #bsc-chat-app .bsc-set__load {
   display: flex;
