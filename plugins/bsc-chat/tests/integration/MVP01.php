@@ -172,11 +172,12 @@ try {
 	mvp01_check( str_contains( $js, "credentials: signed ? 'same-origin' : 'omit'" ), 'credenciales solo con firma' );
 	mvp01_check( str_contains( $js, "this.call('context'," ) && str_contains( $js, 'true);' ), 'llama a /web/context firmado' );
 	// VENTA06: el checkout también necesita la cookie de la tienda (el registro de canje se liga a la sesión de WooCommerce).
-	// Las llamadas firmadas permitidas son exactamente /web/context y /web/cart/checkout (consulta y clic); cualquier otra falla.
+	// CAN04: /web/continue (consulta y confirmación) usa las mismas guardas que el checkout y también va firmada.
+	// Las llamadas firmadas permitidas son exactamente /web/context, /web/cart/checkout y /web/continue; cualquier otra falla.
 	preg_match_all( "/this\.call\('([^']+)',[^\n]*, true\);/", $js, $signed );
 	sort( $signed[1] );
-	mvp01_check( array( 'cart/checkout', 'cart/checkout', 'context' ) === $signed[1], 'solo context y checkout van firmadas: ' . implode( ',', $signed[1] ) );
-	mvp01_check( 3 === substr_count( $js, ', true);' ), 'ninguna llamada firmada fuera de esa lista' );
+	mvp01_check( array( 'cart/checkout', 'cart/checkout', 'context', 'continue', 'continue' ) === $signed[1], 'solo context, checkout y continue van firmadas: ' . implode( ',', $signed[1] ) );
+	mvp01_check( 5 === substr_count( $js, ', true);' ), 'ninguna llamada firmada fuera de esa lista' );
 	mvp01_check( str_contains( $js, "if (signed && this.nonce) headers['X-WP-Nonce']" ), 'el nonce solo viaja si existe' );
 	mvp01_check( str_contains( $js, 'data.viewer' ) && str_contains( $js, 'removeItem(STORE)' ), 'la conversación guardada de otra persona se descarta' );
 	mvp01_check( ! str_contains( $js, 'localStorage' ), 'sin localStorage' );
