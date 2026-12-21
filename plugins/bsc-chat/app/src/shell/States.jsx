@@ -1,6 +1,6 @@
 // Estados comunes de toda vista (PANEL.md §5): cargando, vacío, error recuperable, sesión vencida,
 // permiso retirado y sin red. Cada vista los usa con `ApiState` para no repetir textos ni decisiones.
-import { createElement, useEffect, useRef, useState } from '@wordpress/element';
+import { Component, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { classify } from '../api.js';
 
 /** Bloque base. Con `heading` pinta el h1 de la vista: es el elemento que recibe el foco al navegar. */
@@ -70,6 +70,27 @@ export function ErrorState({ heading, text = 'No se pudo cargar.', onRetry }) {
       {onRetry ? <button type="button" className="bsc-app__button" aria-disabled={retrying ? 'true' : undefined} onClick={retry}>{retrying ? 'Reintentando…' : 'Reintentar'}</button> : null}
     </Notice>
   );
+}
+
+/**
+ * UX11-D02: límite de errores de una vista. Si la vista falla al dibujar (por ejemplo, con una respuesta del servidor que no tiene
+ * la forma esperada), la cabecera, «Secciones» y el menú siguen en pantalla y la vista muestra un error con «Reintentar».
+ */
+export class ViewBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+    this.retry = () => this.setState({ failed: false });
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) return <ErrorState heading={this.props.heading || 'Chat BSC'} text="No se pudo mostrar esta sección." onRetry={this.retry} />;
+    return this.props.children;
+  }
 }
 
 export function SessionExpired({ heading, loginUrl }) {

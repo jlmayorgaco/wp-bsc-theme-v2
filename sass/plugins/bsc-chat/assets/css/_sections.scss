@@ -198,6 +198,9 @@
 	}
 
 	.bsc-asst__day-name {
+		display: inline-flex;
+		align-items: center;
+		min-height: 24px;
 		min-width: 130px;
 		font-weight: 600;
 	}
@@ -923,6 +926,9 @@
 
 		summary {
 			cursor: pointer;
+			display: flex;
+			align-items: center;
+			min-height: 24px;
 			width: fit-content;
 			&:focus-visible {
 				outline: 2px solid var(--bsc-app-focus);
@@ -941,6 +947,17 @@
 		flex-wrap: wrap;
 		gap: var(--bsc-app-space-2) 10px;
 		margin: var(--bsc-app-space-3) 0;
+	}
+
+	// UX11-D03: una lectura fallida (con su botón para reintentar) se ve como aviso, igual que el de Campañas.
+	.bsc-set__load:has([data-load-retry]),
+	.bsc-aut__load:has([data-load-retry]),
+	.bsc-asst__load:has([data-entries-retry], [data-gaps-retry]),
+	.bsc-app__status:has(+ [data-retry]) {
+		padding: 10px 12px;
+		border-left: 4px solid $ink;
+		background: var(--bsc-app-wait);
+		color: $ink;
 	}
 
 	.bsc-set__load {

@@ -4,6 +4,7 @@ import { createElement, createRoot, render } from '@wordpress/element';
 import { createClient } from './api.js';
 import { createLive } from './live.js';
 import { Shell } from './shell/Shell.jsx';
+import { ViewBoundary } from './shell/States.jsx';
 import { Home } from './sections/home/Home.jsx';
 import { Inbox } from './sections/conversations/Inbox.jsx';
 import { Assistant } from './sections/assistant/Assistant.jsx';
@@ -21,7 +22,7 @@ import { Tracking } from './sections/automations/Automations.jsx';
 import { Extensions } from './sections/automations/Extensions.jsx';
 
 // Secciones de la aplicación, por ruta. Cada ficha APP agrega la suya. Desde APP05 no queda ninguna vista PHP anterior.
-const VIEWS = {
+const SECTIONS = {
   '/inicio': Home,
   '/conversaciones': Inbox,
   '/campanas': Campaigns,
@@ -38,6 +39,11 @@ const VIEWS = {
   '/automatizaciones/acciones': Extensions,
   '/equipo/horarios': Team,
 };
+
+// UX11-D02: cada vista queda dentro de un límite de errores; un fallo al dibujar no se lleva la cabecera ni el menú.
+const VIEWS = Object.fromEntries(Object.entries(SECTIONS).map(([route, View]) => [route, function Guarded(props) {
+  return <ViewBoundary heading={props.route && props.route.tab ? props.route.tab.title : ''}><View {...props} /></ViewBoundary>;
+}]));
 
 function boot() {
   const root = window.document.getElementById('bsc-chat-app');

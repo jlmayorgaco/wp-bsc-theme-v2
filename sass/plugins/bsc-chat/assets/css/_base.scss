@@ -33,6 +33,7 @@ $focus: var(--bsc-app-focus);
 	a:focus,
 	button:focus,
 	select:focus,
+	textarea:focus,
 	input:focus {
 		box-shadow: none;
 		outline: none;
@@ -41,6 +42,10 @@ $focus: var(--bsc-app-focus);
 	a:focus-visible,
 	button:focus-visible,
 	select:focus-visible,
+	textarea:focus-visible,
+	summary:focus-visible,
+	[role="tabpanel"]:focus-visible,
+	.bsc-asst__fields:focus-visible,
 	input:focus-visible {
 		outline: var(--bsc-app-focus-width) solid $focus;
 		outline-offset: var(--bsc-app-focus-offset);
@@ -381,7 +386,7 @@ $focus: var(--bsc-app-focus);
 	}
 
 	.bsc-app__link,
-	.bsc-app__card a {
+	.bsc-app__card a:not(.bsc-app__button) {
 		display: inline-flex;
 		align-items: center;
 		min-height: var(--bsc-app-touch);
