@@ -1870,5 +1870,21 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX03.md",
     "reviewer": "revisor-cnx03",
     "integrated": "8075f4a"
+  },
+  "CAN04": {
+    "status": "done",
+    "owner": "sonnet-can04",
+    "updated": "2026-12-21T08:47:47.271Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN04.md",
+    "reviewer": "revisor-can04",
+    "integrated": "911d8bf"
+  },
+  "IA31": {
+    "status": "done",
+    "owner": "sonnet-ia31",
+    "updated": "2026-12-21T08:47:47.102Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA31.md",
+    "reviewer": "revisor-ia31",
+    "integrated": "911d8bf"
   }
 }
