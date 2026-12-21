@@ -37,6 +37,8 @@ use Throwable;
  *    avisar si el cupo reaparece.
  *  - Antes de salir se relee todo, se reserva con un cambio de estado condicional y se relee con la reserva en la mano. Dos
  *    intentos a la vez producen un solo envío.
+ *  - Una plaza liberada se ofrece por orden de llegada y una sola vez: `seats_changed` descuenta del cupo libre las plazas ya
+ *    prometidas a esperas anteriores. Un grupo nunca se ofrece parcial.
  *  - Un aviso por espera: tras `sent` la espera termina. Quien quiera volver a esperar lo pide otra vez.
  *
  * Libro que conecta el módulo (la ficha no permite crear un puerto ni un adaptador). Todas son funciones del servidor:
@@ -46,13 +48,24 @@ use Throwable;
  *  - `move( array $scope, string $id, string $from, string $to ): bool` cambio condicional del estado de la espera: verdadero
  *    solo si esta llamada lo cambió (una escritura `UPDATE ... WHERE state = from`).
  *  - `waiting( array $scope, int $workshop_id ): list<string>` esperas activas de un taller.
+ *  - `promised( array $scope, int $workshop_id ): list<string>` (opcional) esperas agendadas o reservadas, para no ofrecer dos veces
+ *    la misma plaza libre. Sin él, solo cuenta lo planeado en la pasada actual.
+ *  - `person_wishes( array $scope, int $user, int $workshop_id ): list<string>` (opcional) esperas de esa persona en ese taller, para
+ *    no abrir ni avisar dos veces por persona y taller.
  *  - `title( int $workshop_id ): ?string` nombre publicado del taller.
- *  - `allows( string $channel, string $thread, int $team ): bool` ventana del canal y hilo sin asesora.
+ *  - `allows( string $channel, string $thread, int $team ): bool|string` ventana del canal y hilo sin asesora; verdadero si se
+ *    puede escribir, `template` si solo sirve la plantilla aprobada (WhatsApp fuera de ventana) o el motivo (`window_closed`...).
  */
 final class NotifySeats {
 	public const CHANNEL = 'whatsapp';
+	/** Canales donde se anota una espera. */
+	public const CHANNELS = array( 'whatsapp', 'instagram', 'web' );
+	/** Canales con agenda de seguimientos (Meta). Web no la tiene: su aviso no pasa por la agenda y depende de la sesión viva. */
+	public const AGENDA = array( 'whatsapp', 'instagram' );
 	/** Motivo de la evidencia de contacto (`ContactFacts::facts`): espera de taller, comercial. */
 	public const FACTS = 'workshop_wait';
+	/** Motivo del trabajo de agenda: un aviso de servicio que la clienta pidió (no es una promoción). */
+	public const PURPOSE = 'seat_notice';
 	/** Personas máximas de un grupo. */
 	public const MAX_SEATS = 10;
 	/** Días que dura una espera. */
@@ -143,7 +156,7 @@ final class NotifySeats {
 			return PlanReorder::result( 'off', 'off' );
 		}
 		if ( $user < 1 || $workshop_id < 1 || $seats < 1 || $seats > self::MAX_SEATS || 1 !== preg_match( '/^[A-Za-z0-9-]{1,36}$/D', $thread )
-			|| ( '' !== $slot_key && 1 !== preg_match( '/^[A-Za-z0-9_-]{1,36}$/D', $slot_key ) ) || self::CHANNEL !== $scope['channel'] ) {
+			|| ( '' !== $slot_key && 1 !== preg_match( '/^[A-Za-z0-9_-]{1,36}$/D', $slot_key ) ) || ! in_array( $scope['channel'], self::CHANNELS, true ) ) {
 			return PlanReorder::result( 'skip', 'invalid' );
 		}
 		try {
@@ -151,7 +164,7 @@ final class NotifySeats {
 				return PlanReorder::result( 'skip', 'identity' );
 			}
 			$now     = $this->clock->now()->getTimestamp();
-			$subject = $this->subject( $user );
+			$subject = $this->subject( $user, $thread );
 			if ( null === $subject ) {
 				return PlanReorder::result( 'error', 'no_subject' );
 			}
@@ -159,7 +172,7 @@ final class NotifySeats {
 				$this->facts,
 				self::FACTS,
 				$subject,
-				self::CHANNEL,
+				$scope['channel'],
 				array(
 					'order_id' => 0,
 					'at'       => $now,
@@ -188,6 +201,10 @@ final class NotifySeats {
 					$offers = $this->fits( $wish );
 					if ( null !== $offers ) {
 						return PlanReorder::result( 'available', 'fits_now', array( 'offers' => $offers ) );
+					}
+					$twin = $this->twin( $scope, $wish );
+					if ( null !== $twin ) {
+						return PlanReorder::result( 'exists', self::SENT === $twin['status'] ? 'already_notified' : 'already_waiting', array( 'wish_id' => $twin['id'] ) );
 					}
 					$old = $this->ledger['wish']( $scope, $wish['id'] );
 					if ( is_array( $old ) ) {
@@ -219,15 +236,69 @@ final class NotifySeats {
 		}
 		$planned = array();
 		try {
+			// Por orden de llegada, y cada plaza libre se ofrece una vez: lo ya apartado para un aviso en curso o planeado en esta pasada
+			// no vuelve a contar como libre para la siguiente persona.
+			$used  = $this->claimed( $scope, $workshop_id );
+			$queue = array();
 			foreach ( $this->ledger['waiting']( $scope, $workshop_id ) as $id ) {
-				if ( is_string( $id ) && null !== $this->inventory_changed( $scope, $id ) ) {
-					$planned[] = $id;
+				$wish = is_string( $id ) ? $this->ledger['wish']( $scope, $id ) : null;
+				if ( is_array( $wish ) && self::WAITING === $wish['status'] ) {
+					$queue[] = $wish;
+				}
+			}
+			usort( $queue, static fn( array $a, array $b ): int => array( $a['created_at'], $a['id'] ) <=> array( $b['created_at'], $b['id'] ) );
+			foreach ( $queue as $wish ) {
+				$job = $this->plan( $scope, $wish['id'], $used );
+				if ( null !== $job ) {
+					$planned[] = $wish['id'];
 				}
 			}
 		} catch ( Throwable ) {
 			return $planned;
 		}
 		return $planned;
+	}
+
+	/**
+	 * Otra espera de la misma persona en el mismo taller que sigue abierta o ya avisó. Solo si el libro sabe listarlas.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito.
+	 * @param array<string,mixed>                        $wish Espera.
+	 * @return array<string,mixed>|null
+	 */
+	private function twin( array $scope, array $wish ): ?array {
+		if ( ! ( $this->ledger['person_wishes'] ?? null ) instanceof Closure ) {
+			return null;
+		}
+		foreach ( $this->ledger['person_wishes']( $scope, $wish['user'], $wish['workshop'] ) as $other ) {
+			$other = is_string( $other ) ? $this->ledger['wish']( $scope, $other ) : null;
+			if ( is_array( $other ) && $other['id'] !== $wish['id'] && in_array( $other['status'], array( self::WAITING, self::PLANNED, self::RESERVED, self::SENT ), true ) ) {
+				return $other;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Plazas ya prometidas por esperas agendadas o reservadas de un taller, por horario. Solo si el libro sabe listarlas.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito.
+	 * @param int                                        $workshop_id Taller.
+	 * @return array<string,int>
+	 */
+	private function claimed( array $scope, int $workshop_id ): array {
+		$used = array();
+		if ( ! ( $this->ledger['promised'] ?? null ) instanceof Closure ) {
+			return $used;
+		}
+		foreach ( $this->ledger['promised']( $scope, $workshop_id ) as $id ) {
+			$wish = is_string( $id ) ? $this->ledger['wish']( $scope, $id ) : null;
+			if ( is_array( $wish ) && is_array( $wish['planned'] ) && in_array( $wish['status'], array( self::PLANNED, self::RESERVED ), true ) ) {
+				$key          = $wish['workshop'] . '|' . $wish['planned']['slot_key'];
+				$used[ $key ] = ( $used[ $key ] ?? 0 ) + $wish['seats'];
+			}
+		}
+		return $used;
 	}
 
 	/**
@@ -238,12 +309,25 @@ final class NotifySeats {
 	 * @return array<string,mixed>|null Trabajo de agenda, o nulo si no procede.
 	 */
 	public function inventory_changed( array $scope, string $id ): ?array {
+		$used = array();
+		return $this->plan( $scope, $id, $used );
+	}
+
+	/**
+	 * Agenda el borrador de una espera descontando las plazas ya prometidas.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito verificado.
+	 * @param string                                     $id Espera.
+	 * @param array<string,int>                          $used Plazas ya prometidas, por `taller|horario`. Se actualiza al agendar.
+	 * @return array<string,mixed>|null
+	 */
+	private function plan( array $scope, string $id, array &$used ): ?array {
 		if ( ! $this->on() ) {
 			return null;
 		}
 		try {
 			return $this->store->transaction(
-				function () use ( $scope, $id ): ?array {
+				function () use ( $scope, $id, &$used ): ?array {
 					$wish = $this->ledger['wish']( $scope, $id );
 					if ( ! is_array( $wish ) || self::WAITING !== $wish['status'] ) {
 						return null;
@@ -252,18 +336,18 @@ final class NotifySeats {
 						$this->close_wish( $scope, $wish, 'expired' );
 						return null;
 					}
-					$offer = $this->best( $wish );
+					$offer = $this->best( $wish, $used );
 					if ( null === $offer ) {
 						return null;
 					}
 					$job_id = PlanReorder::job_id( $wish['thread'], 'seats-job', $wish['id'] . '|' . $wish['gen'] );
 					try {
-						$job = $this->agenda->handle(
+						$job = ! in_array( $scope['channel'], self::AGENDA, true ) ? array( 'id' => $job_id, 'status' => 'scheduled' ) : $this->agenda->handle(
 							$scope,
 							array(
 								'id'        => $job_id,
 								'thread_id' => $wish['thread'],
-								'purpose'   => 'replenish',
+								'purpose'   => self::PURPOSE,
 								'due_at'    => gmdate( 'Y-m-d\TH:i:s\Z', $this->clock->now()->getTimestamp() ),
 							),
 							'seats:' . substr( hash( 'sha256', $wish['id'] . '|' . $wish['gen'] ), 0, 48 )
@@ -277,7 +361,12 @@ final class NotifySeats {
 						'slot_key' => $offer['slot_key'],
 						'start'    => $offer['start'],
 					);
-					return true === $this->ledger['save_wish']( $scope, $wish ) ? $job : null;
+					if ( true !== $this->ledger['save_wish']( $scope, $wish ) ) {
+						return null;
+					}
+					$key          = $wish['workshop'] . '|' . $offer['slot_key'];
+					$used[ $key ] = ( $used[ $key ] ?? 0 ) + $wish['seats'];
+					return $job;
 				}
 			);
 		} catch ( Throwable ) {
@@ -427,10 +516,10 @@ final class NotifySeats {
 		if ( $this->ledger['owner']( $wish['thread'] ) !== $wish['user'] ) {
 			return PlanReorder::result( 'skip', 'identity' );
 		}
-		if ( self::CHANNEL !== $scope['channel'] ) {
+		if ( ! in_array( $scope['channel'], self::CHANNELS, true ) ) {
 			return PlanReorder::result( 'blocked', 'channel_blocked' );
 		}
-		$subject = $this->subject( $wish['user'] );
+		$subject = $this->subject( $wish['user'], $wish['thread'] );
 		if ( null === $subject ) {
 			return PlanReorder::result( 'error', 'no_subject' );
 		}
@@ -438,7 +527,7 @@ final class NotifySeats {
 			$this->facts,
 			self::FACTS,
 			$subject,
-			self::CHANNEL,
+			$scope['channel'],
 			array(
 				'order_id' => 0,
 				'at'       => $wish['created_at'],
@@ -450,6 +539,13 @@ final class NotifySeats {
 				$this->close_wish( $scope, $wish, 'permission_missing' === $stop['cancel'] ? 'withdrawal' : $stop['reason'] );
 			}
 			return PlanReorder::result( $stop['status'], $stop['reason'], array( 'job_id' => $job_id ) );
+		}
+		$twin = $this->twin( $scope, $wish );
+		if ( null !== $twin && self::SENT === $twin['status'] ) {
+			// Nunca más de un aviso por persona y taller.
+			PlanReorder::cancel_job( $this->store, $scope, $job_id, 'commerce_changed' );
+			$this->close_wish( $scope, $wish, 'duplicate' );
+			return PlanReorder::result( 'skip', 'already_notified', array( 'job_id' => $job_id ) );
 		}
 		$offer = $this->best( $wish );
 		if ( null === $offer ) {
@@ -464,10 +560,13 @@ final class NotifySeats {
 			$next = $mine ? null : $this->inventory_changed( $scope, $id );
 			return PlanReorder::result( 'cancelled', 'rescheduled', array( 'job_id' => $job_id ) + ( null === $next ? array() : array( 'next_job_id' => $next['id'] ) ) );
 		}
-		if ( true !== $this->ledger['allows']( self::CHANNEL, $wish['thread'], $scope['team'] ) ) {
-			return PlanReorder::result( 'blocked', 'channel_closed', array( 'job_id' => $job_id ) );
+		$open = $this->ledger['allows']( $scope['channel'], $wish['thread'], $scope['team'] );
+		$via  = 'template' === $open ? 'template' : 'text';
+		if ( true !== $open && 'template' !== $open ) {
+			// El libro puede explicar por qué no se puede escribir (`window_closed`, `template_not_approved`...); sin motivo, `channel_closed`.
+			return PlanReorder::result( 'blocked', is_string( $open ) && 1 === preg_match( '/^[a-z_]{3,40}$/D', $open ) ? $open : 'channel_closed', array( 'job_id' => $job_id ) );
 		}
-		if ( ! $mine ) {
+		if ( ! $mine && in_array( $scope['channel'], self::AGENDA, true ) ) {
 			$agenda = $this->agenda->due( $scope, $job_id );
 			if ( 'held' !== $agenda['status'] || 'allowed' !== $agenda['reason'] ) {
 				return PlanReorder::from_agenda( $agenda, $job_id );
@@ -499,9 +598,14 @@ final class NotifySeats {
 				'wish_id'   => $id,
 				'scope'     => $scope,
 				'text'      => $text,
+				'via'       => $via,
+				'variables' => array(
+					'workshop' => self::plain( is_string( $title ) && '' !== trim( $title ) ? $title : 'el taller' ),
+					'slot'     => self::plain( $offer['label'] ),
+				),
 				'thread_id' => $wish['thread'],
 				'team_id'   => $scope['team'],
-				'channel'   => self::CHANNEL,
+				'channel'   => $scope['channel'],
 				'workshop'  => $wish['workshop'],
 				'slot_key'  => $offer['slot_key'],
 				'seats'     => $wish['seats'],
@@ -513,12 +617,13 @@ final class NotifySeats {
 	 * Horarios del taller donde cabe el grupo entero, con lo que Talleres dice ahora.
 	 *
 	 * @param array<string,mixed> $wish Espera.
+	 * @param array<string,int>   $used Plazas ya prometidas a otras esperas, por `taller|horario`.
 	 * @return list<array{workshop_id:int,slot_key:string,label:string,start:int,available:int,seats:int}>|null Nulo si no cabe.
 	 */
-	private function fits( array $wish ): ?array {
+	private function fits( array $wish, array $used = array() ): ?array {
 		$found = array();
 		foreach ( $this->workshops->offers( $wish['seats'] ) as $offer ) {
-			if ( $offer['workshop_id'] !== $wish['workshop'] || ( '' !== $wish['slot_key'] && $offer['slot_key'] !== $wish['slot_key'] ) || $offer['available'] < $wish['seats'] ) {
+			if ( $offer['workshop_id'] !== $wish['workshop'] || ( '' !== $wish['slot_key'] && $offer['slot_key'] !== $wish['slot_key'] ) || $offer['available'] - ( $used[ $wish['workshop'] . '|' . $offer['slot_key'] ] ?? 0 ) < $wish['seats'] ) {
 				continue;
 			}
 			$found[] = array(
@@ -537,10 +642,11 @@ final class NotifySeats {
 	 * El horario más próximo con cupo para el grupo.
 	 *
 	 * @param array<string,mixed> $wish Espera.
+	 * @param array<string,int>   $used Plazas ya prometidas a otras esperas, por `taller|horario`.
 	 * @return array{workshop_id:int,slot_key:string,label:string,start:int,available:int,seats:int}|null
 	 */
-	private function best( array $wish ): ?array {
-		$offers = $this->fits( $wish );
+	private function best( array $wish, array $used = array() ): ?array {
+		$offers = $this->fits( $wish, $used );
 		if ( null === $offers ) {
 			return null;
 		}
@@ -598,12 +704,13 @@ final class NotifySeats {
 	/**
 	 * Persona del libro, validada.
 	 *
-	 * @param int $user Cuenta.
+	 * @param int    $user Cuenta.
+	 * @param string $thread Hilo de la espera: el libro lo usa para leer permiso y canal.
 	 * @return array{email:string,user_id:int,person:string,aliases:list<string>}|null
 	 * @throws InvalidArgumentException Si el libro devuelve algo fuera de contrato.
 	 */
-	private function subject( int $user ): ?array {
-		$row = $this->ledger['subject']( $user );
+	private function subject( int $user, string $thread ): ?array {
+		$row = $this->ledger['subject']( $user, $thread );
 		if ( null === $row ) {
 			return null;
 		}

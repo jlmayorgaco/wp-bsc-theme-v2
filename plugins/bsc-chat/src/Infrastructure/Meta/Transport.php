@@ -198,12 +198,30 @@ final readonly class Transport implements ChannelAdapter {
 	 * @param string $sender Destinatario.
 	 * @param string $template Nombre de la plantilla.
 	 * @param string $language Código de idioma aprobado de la plantilla.
+	 * @param list<string> $variables Valores del cuerpo en orden; vacío si la plantilla no tiene variables.
 	 * @throws InvalidArgumentException Si algún dato es inválido.
 	 */
-	public function send_template( string $account, #[\SensitiveParameter] string $sender, string $template, string $language ): DeliveryResult {
+	public function send_template( string $account, #[\SensitiveParameter] string $sender, string $template, string $language, array $variables = array() ): DeliveryResult {
 		if ( 'whatsapp' !== $this->channel || 1 !== preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $sender )
-			|| 1 !== preg_match( '/^[a-z0-9_]{1,512}$/D', $template ) || 1 !== preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/D', $language ) ) {
+			|| 1 !== preg_match( '/^[a-z0-9_]{1,512}$/D', $template ) || 1 !== preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/D', $language ) || count( $variables ) > 10 ) {
 			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		$components = array();
+		if ( array() !== $variables ) {
+			$parameters = array();
+			foreach ( $variables as $value ) {
+				if ( ! is_string( $value ) || '' === trim( $value ) || strlen( $value ) > 1024 ) {
+					throw new InvalidArgumentException( 'invalid_message' );
+				}
+				$parameters[] = array(
+					'type' => 'text',
+					'text' => $value,
+				);
+			}
+			$components[] = array(
+				'type'       => 'body',
+				'parameters' => $parameters,
+			);
 		}
 		return $this->post(
 			$account,
@@ -216,7 +234,7 @@ final readonly class Transport implements ChannelAdapter {
 				'template'          => array(
 					'name'     => $template,
 					'language' => array( 'code' => $language ),
-				),
+				) + ( array() === $components ? array() : array( 'components' => $components ) ),
 			)
 		);
 	}

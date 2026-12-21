@@ -38,7 +38,7 @@ final class ContactPolicy {
 		}
 		$purpose   = $job['purpose'] ?? null;
 		$marketing = in_array( $purpose, array( 'cart', 'replenish', 'review' ), true );
-		if ( ( ! $marketing && ! in_array( $purpose, array( 'payment', 'shipping' ), true ) )
+		if ( ( ! $marketing && ! in_array( $purpose, array( 'payment', 'shipping', 'seat_notice' ), true ) )
 			|| ( $marketing ? 'marketing' : 'service' ) !== ( $job['purpose_class'] ?? null )
 			|| ! in_array( $job['channel'] ?? null, array( 'whatsapp', 'instagram' ), true ) ) {
 			return 'unknown_purpose';

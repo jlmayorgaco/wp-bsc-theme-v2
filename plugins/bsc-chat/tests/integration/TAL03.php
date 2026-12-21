@@ -897,7 +897,9 @@ function t3_seats_adverse( array $s ): void {
 	$s['flags']['enabled'] = true;
 	$s['store']->facts     = array( 'promotion_count_7d' => 1 );
 	$out                   = $s['seats']->before_send( $scope, $id );
-	t3_check( 'blocked' === $out['status'] && 'weekly_limit' === $out['reason'] && 'planned' === t3_wish_state( $id ), 'adverso f: el tope semanal de promociones también aplica: ' . json_encode( $out ) );
+	t3_check( 'send' === $out['status'] && 'reserved' === t3_wish_state( $id ), 'adverso f: CNX03: el aviso es de servicio (la clienta lo pidió) y el tope semanal de promociones no lo cuenta: ' . json_encode( $out ) );
+	$s['seats']->finished( $out, 'aborted' );
+	t3_check( 'planned' === t3_wish_state( $id ), 'adverso f: soltada la reserva, la espera sigue agendada.' );
 	$s['store']->facts = array();
 
 	// g) Preferencia de horario: un cupo en otro horario no sirve. Vencimiento y entradas inválidas.
@@ -923,7 +925,7 @@ function t3_seats_adverse( array $s ): void {
 		t3_check( 'skip' === $s['seats']->join( $scope, $user, $thread, $w, $bad[0], $bad[1] )['status'], 'adverso g: entrada inválida ' . json_encode( $bad ) );
 	}
 	t3_check( 'skip' === $s['seats']->join( $scope, $user + 1, $thread, $w, 2 )['status'], 'adverso g: un hilo ajeno no apunta a nadie.' );
-	t3_check( 'skip' === $s['seats']->join( array( 'channel' => 'instagram' ) + $scope, $user, $thread, $w, 2 )['status'], 'adverso g: solo WhatsApp.' );
+	t3_check( 'skip' === $s['seats']->join( array( 'channel' => 'sms' ) + $scope, $user, $thread, $w, 2 )['status'], 'adverso g: solo WhatsApp, Instagram y web (CNX03); otro canal no apunta a nadie.' );
 }
 
 // ------------------------------------------------------------------ escenarios: recordatorio

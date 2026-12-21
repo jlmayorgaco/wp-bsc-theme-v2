@@ -39,7 +39,7 @@ final readonly class ScheduleFollowup {
 		if ( $scope['account'] < 1 || $scope['team'] < 1 || '' === $key || strlen( $key ) > 128 || ! isset( $job['id'], $job['thread_id'], $job['purpose'], $job['due_at'] )
 			|| ! is_string( $job['id'] ) || ! is_string( $job['thread_id'] ) || ! is_string( $job['due_at'] )
 			|| ! self::uuid( $job['id'] ) || ! self::uuid( $job['thread_id'] )
-			|| ! in_array( $job['purpose'], array( 'cart', 'replenish', 'payment', 'shipping', 'review' ), true )
+			|| ! in_array( $job['purpose'], array( 'cart', 'replenish', 'payment', 'shipping', 'review', 'seat_notice' ), true )
 			|| ! preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/D', $job['due_at'] )
 			|| false === strtotime( $job['due_at'] )
 			|| ! in_array( $scope['channel'], array( 'whatsapp', 'instagram' ), true ) ) {
@@ -51,7 +51,7 @@ final readonly class ScheduleFollowup {
 			throw new OperationRejected( 'invalid_request' );
 		}
 		$job                  = array_intersect_key( $job, array_flip( array( 'id', 'thread_id', 'purpose', 'due_at' ) ) );
-		$job['purpose_class'] = in_array( $job['purpose'], array( 'payment', 'shipping' ), true ) ? 'service' : 'marketing';
+		$job['purpose_class'] = in_array( $job['purpose'], array( 'payment', 'shipping', 'seat_notice' ), true ) ? 'service' : 'marketing';
 		$parts                = array( (string) $scope['account'], (string) $scope['team'], $scope['channel'], $job['thread_id'], $job['purpose'], $job['due_at'] );
 		$bytes                = '';
 		foreach ( $parts as $part ) {

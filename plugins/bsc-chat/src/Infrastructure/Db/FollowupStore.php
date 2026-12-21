@@ -351,8 +351,10 @@ final readonly class FollowupStore implements Store {
 				$purpose
 			)
 		)[0] ?? array();
-		$facts['withdrawn']       = 'withdrawn' === ( $consent['decision'] ?? null );
-		$facts['consent_current'] = 'granted' === ( $consent['decision'] ?? null ) && 1 === (int) ( $consent['proof'] ?? 0 );
+		$facts['withdrawn']       = 'withdrawn' === ( $consent['decision'] ?? null ) || true === ( $facts['withdrawn'] ?? false );
+		// Un aviso que la clienta pidió (`seat_notice`) se apoya en esa petición explícita, que el servidor aporta en los hechos.
+		$facts['consent_current'] = ( 'granted' === ( $consent['decision'] ?? null ) && 1 === (int) ( $consent['proof'] ?? 0 ) )
+			|| ( 'seat_notice' === $job['purpose'] && true === ( $facts['explicit_request'] ?? false ) );
 		$facts['human_clear']     = in_array( $owner['state'], array( 'bot', 'resolved' ), true ) && true === ( $facts['human_clear'] ?? false );
 		$facts['person_linked']   = null !== $owner['verified_at'] && (int) $owner['customer_id'] > 0;
 		if ( 'marketing' === $purpose && $facts['person_linked'] ) {

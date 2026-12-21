@@ -252,6 +252,7 @@ use BSC\Chat\Infrastructure\Analytics\WooOrderReader;
 use BSC\Chat\Infrastructure\Db\AutomationSettings;
 use BSC\Chat\Infrastructure\Db\CampaignStore;
 use BSC\Chat\Infrastructure\Store\CampaignSources;
+use BSC\Chat\Application\Workshops\NotifySeats;
 use BSC\Chat\Application\Workshops\OnBookingConfirmed;
 use BSC\Chat\Infrastructure\Store\PointsSource;
 use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
@@ -552,6 +553,7 @@ final class Module {
 			self::connect_checkout();
 			self::connect_postsale();
 			self::connect_workshops();
+			self::connect_workshop_checkout();
 			if ( function_exists( 'add_filter' ) ) {
 				Assets::register();
 				add_filter( 'wp_privacy_personal_data_exporters', array( self::class, 'privacy_exporters' ) );
@@ -2088,7 +2090,7 @@ final class Module {
 					$sales['checkout'],
 					$sales['live'],
 					$sales['proposal'],
-					self::postsale_on() ? static fn( Conversation $thread, string $text ): ?string => self::postsale_turn( $thread, $text ) : null,
+					self::postsale_on() || self::workshops_on() ? static fn( Conversation $thread, string $text ): ?string => self::after_sales_turn( $thread, $text ) : null,
 					// La respuesta marca los mensajes que cubre en su misma transacción (MSG02).
 					static function ( Conversation $thread ): void {
 						$cover = self::$turn_cover;
@@ -2494,7 +2496,7 @@ final class Module {
 			$policies[ $channel ][ $account ] = array(
 				'version'             => 'v1',
 				'window_seconds'      => 86400,
-				'templates'           => array(),
+				'templates'           => 'whatsapp' === $channel ? self::seat_templates() : array(),
 				// CAN02: apagado salvo que Instagram esté conectado y el titular lo encienda (de 1 a 7 días).
 				'human_agent_seconds' => 'instagram' === $channel ? ( self::instagram_config()['human_agent_seconds'] ?? 0 ) : 0,
 			);
@@ -3112,7 +3114,7 @@ final class Module {
 				self::work(),
 				self::crypto(),
 				static fn( int $account, string $channel ): string => self::channel_account( $channel ) ?? 'none',
-				static fn( array $scope, array $job ): array => array(),
+				static fn( array $scope, array $job ): array => 'seat_notice' === ( $job['purpose'] ?? '' ) ? self::seat_job_facts( $job ) : array(),
 				static fn(): int => self::current_user()
 			)
 		);
@@ -5791,6 +5793,392 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'workshops_unavailable' );
 		}
+		self::announce_seats( (int) $order_id );
+	}
+
+	/**
+	 * Pedido de taller recién creado (ruta clásica): copia el hilo del carrito. El pedido lo guarda WooCommerce después.
+	 *
+	 * @param mixed $order Pedido.
+	 */
+	public static function on_workshop_checkout( mixed $order ): void {
+		self::bind_workshop_order( $order, false );
+	}
+
+	/**
+	 * Pedido de taller creado por la API de bloques: copia el hilo y guarda.
+	 *
+	 * @param mixed $order Pedido.
+	 */
+	public static function on_workshop_checkout_saved( mixed $order ): void {
+		self::bind_workshop_order( $order, true );
+	}
+
+	/**
+	 * Vincula el pedido al hilo. Atrapa todo: nunca rompe el pago.
+	 *
+	 * @param mixed $order Pedido.
+	 * @param bool  $save Guardarlo.
+	 */
+	private static function bind_workshop_order( mixed $order, bool $save ): void {
+		if ( ! is_object( $order ) || ! self::workshops_on() ) {
+			return;
+		}
+		try {
+			( new WorkshopCheckout( self::db() ) )->bind_session( $order, $save );
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+		}
+	}
+
+	/**
+	 * Una plaza se liberó: avisa a la lista de espera, por orden de llegada y sin apartar nada.
+	 *
+	 * Agenda el borrador de cada espera a la que ya cabe su grupo y trata de entregarlo en el acto (`AnnounceSeats`). Lo que decide si
+	 * sale es `NotifySeats::before_send` (permiso, baja, un aviso por persona y taller, cupo vigente) y después la política de salida
+	 * de cada canal. Una compra confirmada cierra primero las esperas de ese hilo y taller. Atrapa todo: nunca rompe el pedido.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	private static function announce_seats( int $order_id ): void {
+		try {
+			$book = new WorkshopCheckout( self::db() );
+			( new \BSC\Chat\Application\Workshops\AnnounceSeats(
+				self::on_booking(),
+				self::seat_notifier(),
+				self::deliver_seat_notice(),
+				static fn( string $key, callable $run ): mixed => \BSC_DB_Lock::run( $key, $run ),
+				static function ( int $id ) use ( $book ): ?array {
+					$order = $book->order( $id );
+					return null === $order ? null : array(
+						'thread_id' => $order['thread_id'],
+						'workshops' => array_column( $order['lines'], 'workshop_id' ),
+					);
+				},
+				$book->for_thread( ... ),
+				self::ACCOUNT,
+				self::TEAM
+			) )->handle( $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+		}
+	}
+	/**
+	 * Lista de espera de talleres (TAL03) con el libro en `WorkshopCheckout` y la evidencia real de contacto.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function seat_notifier(): NotifySeats {
+		$seats = self::once(
+			'seat_notifier',
+			static function (): NotifySeats {
+				$book      = new WorkshopCheckout( self::db() );
+				$followups = self::followup_store();
+				return new NotifySeats(
+					array(
+						'owner'         => static fn( string $thread ): ?int => self::seat_user( $thread ),
+						'subject'       => static fn( int $user, string $thread ): ?array => self::seat_subject( $user, $thread ),
+						'wish'          => $book->wish( ... ),
+						'save_wish'     => $book->save_wish( ... ),
+						'move'          => $book->move( ... ),
+						'waiting'       => static fn( array $scope, int $workshop ): array => $book->waiting( $scope, $workshop ),
+						'promised'      => $book->promised( ... ),
+						'person_wishes' => $book->person_wishes( ... ),
+						'title'         => $book->title( ... ),
+						'allows'        => static fn( string $channel, string $thread, int $team ): bool|string => self::seat_window( $thread ),
+					),
+					new \BSC\Chat\Infrastructure\Store\WorkshopCatalog(),
+					$followups,
+					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ) ),
+					self::seat_facts(),
+					self::copy(),
+					self::clock(),
+					static fn(): bool => self::workshops_on()
+				);
+			}
+		);
+		return $seats instanceof NotifySeats ? $seats : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Evidencia de contacto del aviso de cupos: petición explícita, baja (BAJA01), canal y sesión web.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function seat_facts(): \BSC\Chat\Infrastructure\Store\WorkshopContactFacts {
+		$facts = self::once(
+			'seat_facts',
+			static function (): \BSC\Chat\Infrastructure\Store\WorkshopContactFacts {
+				$book = new WorkshopCheckout( self::db() );
+				return new \BSC\Chat\Infrastructure\Store\WorkshopContactFacts(
+					new ConsentStore( self::db(), self::work(), self::crypto() ),
+					static fn( string $thread ): ?array => self::seat_identity( $thread ),
+					static fn( string $thread ): bool => $book->requested( $thread, self::now(), \BSC\Chat\Infrastructure\Store\WorkshopContactFacts::ttl() ),
+					static fn( string $thread ): bool => false
+				);
+			}
+		);
+		return $facts instanceof \BSC\Chat\Infrastructure\Store\WorkshopContactFacts ? $facts : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Plantillas de WhatsApp aprobadas para el aviso de cupo: solo `workshop_seat_available` y solo si Meta la tiene aprobada.
+	 *
+	 * Mientras no figure en las plantillas aprobadas de la configuración, la política no la admite y el aviso fuera de las 24 h
+	 * no sale (queda `template_not_approved`). Para activarla: registrarla en Meta (FIN02) con `SeatTemplate` y añadirla a la lista.
+	 *
+	 * @return array<string,list<string>>
+	 */
+	private static function seat_templates(): array {
+		$config = self::meta_config();
+		$names  = array_keys( array_intersect_key( $config['templates'] ?? array(), array( \BSC\Chat\Application\Workshops\SeatTemplate::NAME => true ) ) );
+		return array() === $names ? array() : array( \BSC\Chat\Application\Workshops\SeatTemplate::PURPOSE => $names );
+	}
+
+	/**
+	 * Hechos reales de un aviso de cupo para la agenda de seguimientos: petición explícita, baja, atención y ventana del canal.
+	 *
+	 * @param array<string,mixed> $job Trabajo de agenda (`seat_notice`).
+	 * @return array<string,mixed>
+	 */
+	private static function seat_job_facts( array $job ): array {
+		$thread = (string) ( $job['thread_id'] ?? '' );
+		$open   = self::seat_window( $thread );
+		$read   = self::seat_facts()->facts( NotifySeats::FACTS, '', (string) ( $job['channel'] ?? '' ), array( 'aliases' => array( 'thread:' . $thread ) ) );
+		return array(
+			'evidence_complete'  => true,
+			'exclusions_checked' => true,
+			'authorized'         => true === $read['authorized'],
+			'explicit_request'   => true === $read['authorized'],
+			'withdrawn'          => true === $read['withdrawn'],
+			'human_clear'        => true,
+			'contact_available'  => true,
+			'channel_allowed'    => true === $open || 'template' === $open,
+			'template_allowed'   => true,
+			'within_hours'       => true,
+		);
+	}
+
+	/**
+	 * Envía el aviso de cupo por la plantilla aprobada de WhatsApp. Sin cuenta, transporte o plantilla no toca la red.
+	 *
+	 * @param string               $thread Hilo.
+	 * @param string               $name Plantilla.
+	 * @param array<string,string> $variables Valores por nombre.
+	 * @return string `sent`, `failed` o `uncertain`.
+	 */
+	private static function send_seat_template( string $thread, string $name, array $variables ): string {
+		$who = self::seat_identity( $thread );
+		if ( null === $who || 'whatsapp' !== $who['channel'] || self::ops()->state( self::ACCOUNT, self::TEAM, 'whatsapp' )['paused'] ) {
+			return 'failed';
+		}
+		$adapter = self::adapter( 'whatsapp', $who['account'] );
+		if ( ! $adapter instanceof TemplateSender ) {
+			return 'failed';
+		}
+		$values = array();
+		foreach ( \BSC\Chat\Application\Workshops\SeatTemplate::VARIABLES as $key ) {
+			$values[] = (string) ( $variables[ $key ] ?? '' );
+		}
+		try {
+			$result = $adapter->send_template( $who['account'], $who['sender'], $name, $values );
+		} catch ( \InvalidArgumentException ) {
+			return 'failed';
+		}
+		return match ( $result->delivery ) {
+			Delivery::Sent, Delivery::Delivered, Delivery::Read => 'sent',
+			Delivery::Uncertain => 'uncertain',
+			default             => 'failed',
+		};
+	}
+	/**
+	 * Identidad de un hilo, leída del servidor: canal, cuenta y remitente.
+	 *
+	 * @param string $thread Hilo.
+	 * @return array{identity_id:string,channel:string,account:string,sender:string,team:int}|null
+	 */
+	private static function seat_identity( string $thread ): ?array {
+		$db  = self::db();
+		$row = $db->get_row(
+			$db->prepare(
+				"SELECT t.identity_id AS identity_id,i.channel AS channel,i.profile_cipher AS cipher FROM `{$db->prefix}bsc_chat_threads` t JOIN `{$db->prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE t.id=%s AND t.team_id=%d",
+				$thread,
+				self::TEAM
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || '' === (string) $row['cipher'] || ! in_array( $row['channel'], array( 'whatsapp', 'instagram', 'web' ), true ) ) {
+			return null;
+		}
+		$profile = json_decode( self::crypto()->decrypt( (string) $row['cipher'], 'identity:' . $row['identity_id'] ), true );
+		if ( ! is_array( $profile ) || ! is_string( $profile[0] ?? null ) || ! is_string( $profile[1] ?? null ) ) {
+			return null;
+		}
+		return array(
+			'identity_id' => (string) $row['identity_id'],
+			'channel'     => (string) $row['channel'],
+			'account'     => $profile[0],
+			'sender'      => $profile[1],
+			'team'        => self::TEAM,
+		);
+	}
+
+	/**
+	 * Número estable de la persona de un hilo para la lista de espera: sale de su identidad, nunca de lo que escriba.
+	 *
+	 * @param string $thread Hilo.
+	 */
+	private static function seat_user( string $thread ): ?int {
+		$identity = self::seat_identity( $thread );
+		return null === $identity ? null : max( 1, (int) hexdec( substr( str_replace( '-', '', $identity['identity_id'] ), 0, 12 ) ) );
+	}
+
+	/**
+	 * Persona de la espera: clave seudónima y, como alias, el hilo del que `WorkshopContactFacts` lee la evidencia.
+	 *
+	 * @param int    $user Número de la persona.
+	 * @param string $thread Hilo.
+	 * @return array{person:string,email:string,user_id:int,aliases:list<string>}|null
+	 */
+	private static function seat_subject( int $user, string $thread ): ?array {
+		$identity = self::seat_identity( $thread );
+		if ( null === $identity || self::seat_user( $thread ) !== $user ) {
+			return null;
+		}
+		return array(
+			'person'  => hash( 'sha256', 'bsc-chat-workshop-wait|' . $identity['identity_id'] ),
+			'email'   => '',
+			'user_id' => 0,
+			'aliases' => array( 'thread:' . $thread ),
+		);
+	}
+
+	/**
+	 * Si se puede escribir ya en el hilo: verdadero, o el motivo. La decide la misma política de salida que usa la entrega.
+	 *
+	 * @param string $thread Hilo.
+	 */
+	private static function seat_window( string $thread ): bool|string {
+		$window = new \BSC\Chat\Application\Workshops\SeatWindow(
+			self::delivery_policy( new ChannelPolicy( self::clock(), self::window_policies() ) ),
+			self::chat(),
+			static fn( string $id ): ?array => self::seat_identity( $id ),
+			static fn( string $id ): array => self::window_events( $id ),
+			static fn( string $sender ): bool => self::web_session_alive( $sender ),
+			self::TEAM
+		);
+		$who = self::seat_identity( $thread );
+		return null === $who ? 'identity_unknown' : $window( $who['channel'], $thread, self::TEAM );
+	}
+
+	/**
+	 * Entrega del aviso de cupo: escribe el texto aprobado en el hilo y lo encola. La salida real la decide `DeliverMessage`.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function deliver_seat_notice(): \BSC\Chat\Application\Workshops\DeliverSeatNotice {
+		$deliver = self::once(
+			'deliver_seat_notice',
+			static function (): \BSC\Chat\Application\Workshops\DeliverSeatNotice {
+				$book = new WorkshopCheckout( self::db() );
+				return new \BSC\Chat\Application\Workshops\DeliverSeatNotice(
+					self::seat_notifier(),
+					self::chat(),
+					self::work(),
+					self::clock(),
+					static function ( Conversation $thread ): void {
+						self::replies()->enqueue_bot( $thread );
+					},
+					$book->note( ... ),
+					static fn( array $scope, string $thread, string $name, array $variables ): string => self::send_seat_template( $thread, $name, $variables )
+				);
+			}
+		);
+		return $deliver instanceof \BSC\Chat\Application\Workshops\DeliverSeatNotice ? $deliver : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Entrada a la lista de espera desde el chat («avísame si se libera un cupo»).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function seat_requests(): \BSC\Chat\Application\Workshops\RequestSeatWait {
+		$wait = self::once(
+			'seat_requests',
+			static function (): \BSC\Chat\Application\Workshops\RequestSeatWait {
+				$book = new WorkshopCheckout( self::db() );
+				return new \BSC\Chat\Application\Workshops\RequestSeatWait(
+					self::seat_notifier(),
+					self::copy(),
+					$book->match_title( ... ),
+					static function ( string $thread ): ?array {
+						$identity = self::seat_identity( $thread );
+						$user     = null === $identity ? null : self::seat_user( $thread );
+						if ( null === $identity || null === $user ) {
+							return null;
+						}
+						$read = self::seat_facts()->facts( NotifySeats::FACTS, '', $identity['channel'], array( 'aliases' => array( 'thread:' . $thread ) ) );
+						return array(
+							'channel'   => $identity['channel'],
+							'user'      => $user,
+							'withdrawn' => true === $read['withdrawn'],
+						);
+					},
+					static fn( string $thread, int $workshop, int $seats ): bool => $book->record_request( $thread, $workshop, $seats, self::now() ),
+					static fn(): bool => self::workshops_on()
+				);
+			}
+		);
+		return $wait instanceof \BSC\Chat\Application\Workshops\RequestSeatWait ? $wait : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Paso del turno de la clienta, antes del bot: la lista de espera de talleres y, después, la posventa.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
+	 */
+	private static function after_sales_turn( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		$wait = self::workshop_wait_reply( $thread, $text );
+		if ( null !== $wait ) {
+			return $wait;
+		}
+		return self::postsale_on() ? self::postsale_turn( $thread, $text ) : null;
+	}
+
+	/**
+	 * «Avísame si se libera un cupo»: el servidor decide y redacta; la IA no interviene.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null `pending` si respondió, o nulo si el texto no es de esta lista.
+	 */
+	private static function workshop_wait_reply( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( ! self::workshops_on() || ! \BSC\Chat\Application\Workshops\RequestSeatWait::asks( $text ) || ConversationState::Bot !== $thread->state ) {
+			return null;
+		}
+		$answer = self::seat_requests()->handle(
+			array(
+				'account' => self::ACCOUNT,
+				'team'    => self::TEAM,
+			),
+			$thread->id,
+			$text
+		);
+		if ( null === $answer['text'] ) {
+			return null;
+		}
+		self::work()->run(
+			static function () use ( $thread, $answer ): void {
+				$read = self::chat()->get( $thread->id, self::TEAM ) ?? throw new RuntimeException( 'thread_not_found' );
+				$next = self::chat()->append( $thread->id, self::TEAM, new Message( $read->sequence_no + 1, 'bot', 'text', (string) $answer['text'], Delivery::Pending ), $read->version );
+				self::replies()->enqueue_bot( $next );
+			}
+		);
+		self::$dirty = true;
+		return 'pending';
 	}
 
 	/**
@@ -5851,6 +6239,29 @@ final class Module {
 			}
 			self::$dirty = true;
 		};
+	}
+
+	/**
+	 * Cuelga, una sola vez, los ganchos que copian al pedido el hilo que armó el carrito de taller (CNX03).
+	 *
+	 * Sin esto Talleres confirma el cupo pero el chat nunca sabe a quién avisar. Con la bandera apagada no cuelga nada.
+	 */
+	private static function connect_workshop_checkout(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::workshops_on() ) {
+			return;
+		}
+		try {
+			self::once(
+				'workshop_checkout_connected',
+				static function (): bool {
+					add_action( 'woocommerce_checkout_create_order', array( self::class, 'on_workshop_checkout' ), 20, 1 );
+					add_action( 'woocommerce_store_api_checkout_order_processed', array( self::class, 'on_workshop_checkout_saved' ), 20, 1 );
+					return true;
+				}
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+		}
 	}
 
 	/**

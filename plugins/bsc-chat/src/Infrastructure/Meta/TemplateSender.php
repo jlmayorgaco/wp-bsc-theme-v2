@@ -64,12 +64,13 @@ final readonly class TemplateSender implements ReferencedChannelAdapter {
 	 * @param string $account Cuenta.
 	 * @param string $sender Destinatario.
 	 * @param string $template Nombre de la plantilla.
+	 * @param list<string> $variables Valores de {{1}}, {{2}}... del cuerpo; vacío si la plantilla no tiene.
 	 */
-	public function send_template( string $account, #[\SensitiveParameter] string $sender, string $template ): DeliveryResult {
+	public function send_template( string $account, #[\SensitiveParameter] string $sender, string $template, array $variables = array() ): DeliveryResult {
 		$language = $this->approved[ $template ] ?? null;
 		if ( ! is_string( $language ) ) {
 			return new DeliveryResult( Delivery::Failed );
 		}
-		return $this->transport->send_template( $account, $sender, $template, $language );
+		return $this->transport->send_template( $account, $sender, $template, $language, $variables );
 	}
 }

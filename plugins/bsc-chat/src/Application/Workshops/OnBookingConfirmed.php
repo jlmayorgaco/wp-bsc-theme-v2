@@ -30,7 +30,7 @@ use Throwable;
  * - Apagado por defecto: sin la bandera no lee ni escribe.
  * - Solo confirma cuando el pago está acreditado Y Talleres dejó toda línea del pedido en `confirmed`. Un pedido pagado con
  *   reservas todavía pendientes espera (`SETTLING`); no se promete nada.
- * - Pago acreditado con una línea liberada (`cancelled`) es un pago tardío: no se confirma ni se promete reembolso. Queda una
+ * - Pago acreditado con una línea liberada (`cancelled`) o sin plaza posible (`full`: dos pagos por la última plaza) es un pago tardío: no se confirma ni se promete reembolso. Queda una
  *   nota interna y una marca de revisión para una asesora, una sola vez.
  * - El vencimiento se informa solo si Talleres tiene uno (`hold_until` mayor que cero). Un cupo pendiente sin vencimiento no
  *   inventa uno.
@@ -135,6 +135,50 @@ final class OnBookingConfirmed {
 	}
 
 	/**
+	 * Talleres cuyas plazas quedaron libres por este pedido, una sola vez por pedido y líneas.
+	 *
+	 * Solo cuenta un pedido sin pago cuyas reservas Talleres liberó (vencimiento o cancelación). Un pago tardío no libera nada
+	 * aquí: lo decide una asesora. Quien recibe la lista avisa a la lista de espera y, si no puede, llama a
+	 * {@see self::forget_release()} para que el siguiente evento lo reintente.
+	 *
+	 * @param int $order_id Pedido.
+	 * @return list<int> Talleres con plazas liberadas; vacío si no procede o ya se informó.
+	 * @throws RuntimeException Si falla la lectura o la marca.
+	 */
+	public function released( int $order_id ): array {
+		if ( ! ( $this->enabled )() || $order_id < 1 ) {
+			return array();
+		}
+		$order = $this->bookings->order( $order_id );
+		if ( null === $order || ! in_array( $this->classify( $order )['state'], array( self::EXPIRED, self::RELEASED ), true ) ) {
+			return array();
+		}
+		$freed = array();
+		foreach ( $order['lines'] as $line ) {
+			if ( WorkshopBookings::CANCELLED === $line['state'] ) {
+				$freed[ $line['workshop_id'] ] = $line['workshop_id'];
+			}
+		}
+		if ( array() === $freed || ! $this->bookings->claim_notice( $order_id, $this->key( 'released', $order_id, $order ) ) ) {
+			return array();
+		}
+		return array_values( $freed );
+	}
+
+	/**
+	 * Devuelve la marca de {@see self::released()} cuando el aviso a la lista de espera no pudo prepararse.
+	 *
+	 * @param int $order_id Pedido.
+	 * @throws RuntimeException Si falla la lectura o la marca.
+	 */
+	public function forget_release( int $order_id ): void {
+		$order = $this->bookings->order( $order_id );
+		if ( null !== $order ) {
+			$this->bookings->release_notice( $order_id, $this->key( 'released', $order_id, $order ) );
+		}
+	}
+
+	/**
 	 * Una solicitud de cesión sigue la política vigente de Talleres: la ejecuta una asesora, no el chat. No cambia nada.
 	 *
 	 * @param int $order_id Pedido con el cupo confirmado.
@@ -181,7 +225,8 @@ final class OnBookingConfirmed {
 		$states = array_column( $order['lines'], 'state' );
 		$now    = $this->clock->now()->getTimestamp();
 		if ( $order['paid'] ) {
-			if ( in_array( WorkshopBookings::CANCELLED, $states, true ) ) {
+			// Pago acreditado sin plaza: la liberada por Talleres o la que ya no cabe (otro pago se quedó con la última).
+			if ( in_array( WorkshopBookings::CANCELLED, $states, true ) || in_array( WorkshopBookings::FULL, $states, true ) ) {
 				return array(
 					'state'      => self::LATE,
 					'expires_at' => null,
