@@ -367,6 +367,8 @@ final class Module {
 	 * @var bool
 	 */
 	private static bool $widget_hooked = false;
+	/** Si el filtro de pasarelas de la contraentrega ya se enganchó (PAGO02). */
+	private static bool $cod_gate_hooked = false;
 
 	/**
 	 * Mode selected once the theme dependencies are available.
@@ -5381,23 +5383,19 @@ final class Module {
 	}
 
 	/**
-	 * Engancha una sola vez el filtro de pasarelas de la contraentrega. Independiente de la posventa.
+	 * Engancha una sola vez el filtro de pasarelas de la contraentrega, solo si la opción `bsc_chat_cod_gate` vale 1 (se lee una vez
+	 * por arranque). Independiente de la posventa y del módulo; con la opción apagada no registra ningún gancho.
 	 */
 	private static function connect_cod_gate(): void {
-		if ( ! function_exists( 'add_filter' ) ) {
+		if ( self::$cod_gate_hooked || ! function_exists( 'add_filter' ) || ! function_exists( 'get_option' ) || '1' !== (string) get_option( 'bsc_chat_cod_gate', '0' ) ) {
 			return;
 		}
-		try {
-			self::once(
-				'cod_gate_connected',
-				static function (): bool {
-					add_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ), 30, 1 );
-					return true;
-				}
-			);
-		} catch ( Throwable $error ) {
-			self::contain( 'cod_unavailable' );
+		if ( function_exists( 'has_filter' ) && false !== has_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ) ) ) {
+			self::$cod_gate_hooked = true;
+			return;
 		}
+		add_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ), 30, 1 );
+		self::$cod_gate_hooked = true;
 	}
 
 	/**

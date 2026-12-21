@@ -1303,27 +1303,30 @@ function p2g_child(): void {
 		return $gateways;
 	};
 	$all   = array( 'cod' => 1, 'bacs' => 1 );
-	$boot  = static function ( bool $module, string $postsale ) : void {
-		$GLOBALS['p2g']['filters'] = array();
+	$boot  = static function ( bool $module, string $postsale ): void {
 		putenv( 'BSC_CHAT_ENABLED=' . ( $module ? '1' : '0' ) );
 		putenv( 'BSC_CHAT_SIMULATE=1' );
 		putenv( 'BSC_CHAT_POSTSALE=' . $postsale );
 		BSC\Chat\Module::boot();
 	};
-	// Módulo encendido, posventa apagada, compuerta encendida: el filtro existe y oculta cod; bacs queda.
-	$GLOBALS['p2g']['options'] = array( 'bsc_chat_cod_gate' => '1' );
-	$boot( true, '0' );
-	p2_check( 1 === count( $GLOBALS['p2g']['filters']['woocommerce_available_payment_gateways'] ?? array() ), 'Con la posventa apagada el filtro sigue enganchado.' );
-	p2_check( array( 'bacs' => 1 ) === $apply( $all ), 'Posventa apagada y compuerta encendida: sin cod.' );
-	// Módulo apagado: lo mismo.
-	$boot( false, '0' );
-	p2_check( array( 'bacs' => 1 ) === $apply( $all ), 'Módulo apagado y compuerta encendida: sin cod.' );
-	// Sin compuerta: la tienda no cambia.
+	$count = static fn(): int => count( $GLOBALS['p2g']['filters']['woocommerce_available_payment_gateways'] ?? array() );
+	// Con la opción apagada o ausente no se registra ningún gancho, con el módulo encendido o apagado.
 	$GLOBALS['p2g']['options'] = array( 'bsc_chat_cod_gate' => '0' );
 	$boot( true, '0' );
-	p2_check( $all === $apply( $all ), 'Sin la compuerta no se toca nada.' );
+	$boot( false, '0' );
 	$GLOBALS['p2g']['options'] = array();
-	p2_check( $all === $apply( $all ), 'Sin opción tampoco.' );
+	$boot( true, '0' );
+	p2_check( 0 === $count(), 'Sin la opción no hay ningún gancho.' );
+	// Módulo y posventa apagados, opción encendida: el filtro existe, una sola vez aunque se recargue, y oculta cod.
+	$GLOBALS['p2g']['options'] = array( 'bsc_chat_cod_gate' => '1' );
+	$boot( false, '0' );
+	$boot( true, '0' );
+	$boot( false, '0' );
+	p2_check( 1 === $count(), 'Con la opción encendida hay un solo gancho aunque se recargue.' );
+	p2_check( array( 'bacs' => 1 ) === $apply( $all ), 'Posventa apagada y compuerta encendida: sin cod.' );
+	// Si luego se apaga la opción, el filtro decide al ejecutarse y la tienda no cambia.
+	$GLOBALS['p2g']['options'] = array( 'bsc_chat_cod_gate' => '0' );
+	p2_check( $all === $apply( $all ), 'Opción apagada: la tienda no cambia.' );
 	echo "GATE OK\n";
 }
 
