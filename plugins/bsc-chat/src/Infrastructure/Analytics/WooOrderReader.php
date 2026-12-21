@@ -111,6 +111,20 @@ final class WooOrderReader {
 	}
 
 	/**
+	 * Un pedido por identificador, con el mismo contrato que las páginas. Es la lectura del evento verificado de Wompi (PAGO01).
+	 *
+	 * @param int $order_id Pedido.
+	 * @return array<string,mixed>|null Null si no existe o no es un pedido de tienda.
+	 */
+	public function order( int $order_id ): ?array {
+		if ( $order_id < 1 || ! function_exists( 'wc_get_order' ) ) {
+			return null;
+		}
+		$order = wc_get_order( $order_id );
+		return is_object( $order ) && 'shop_order' === $order->get_type() ? $this->safe( $order ) : null;
+	}
+
+	/**
 	 * Valida la página.
 	 *
 	 * @param int $page Página.
@@ -149,10 +163,28 @@ final class WooOrderReader {
 		$out = array();
 		foreach ( $orders as $order ) {
 			if ( is_object( $order ) && 'shop_order' === $order->get_type() ) {
-				$out[] = $this->snapshot( $order );
+				$out[] = $this->safe( $order );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Lectura contenida por pedido: un importe ilegible no aborta la página. El pedido se devuelve marcado `unreadable` y la
+	 * conciliación lo manda a revisión (`amount_unreadable`) sin asentar nada de él.
+	 *
+	 * @param object $order Pedido de WooCommerce.
+	 * @return array<string,mixed>
+	 */
+	private function safe( object $order ): array {
+		try {
+			return $this->snapshot( $order );
+		} catch ( InvalidArgumentException $error ) {
+			return array(
+				'order_id'   => (int) $order->get_id(),
+				'unreadable' => 'amount_unreadable',
+			);
+		}
 	}
 
 	/**
@@ -212,12 +244,60 @@ final class WooOrderReader {
 	}
 
 	/**
-	 * Importe en unidad menor.
+	 * Importe decimal a unidad menor (centavos) con aritmética de cadena: nunca pasa por un flotante. Redondea a medio hacia arriba
+	 * en magnitud («19990.005» → 1999001). Acepta enteros, decimales con punto y miles con coma en grupos de tres («1,234.50»).
 	 *
-	 * @param mixed $amount Importe decimal.
+	 * @param mixed $amount Importe decimal tal como lo guarda WooCommerce.
+	 * @throws InvalidArgumentException Si no es un número decimal sin ambigüedad: un importe dudoso no se asienta.
 	 */
-	private function minor( mixed $amount ): int {
-		return (int) round( (float) $amount * 100 );
+	public function minor( mixed $amount ): int {
+		if ( is_float( $amount ) ) {
+			$amount = rtrim( rtrim( sprintf( '%.8F', $amount ), '0' ), '.' );
+		}
+		if ( is_int( $amount ) ) {
+			$amount = (string) $amount;
+		}
+		$text = is_string( $amount ) ? trim( $amount ) : '';
+		if ( '' === $text && ( null === $amount || '' === $amount ) ) {
+			return 0;
+		}
+		if ( 1 === preg_match( '/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/D', $text ) ) {
+			$text = str_replace( ',', '', $text );
+		}
+		if ( 1 !== preg_match( '/^([+-]?)(\d+)(?:\.(\d+))?$/D', $text, $m ) ) {
+			throw new InvalidArgumentException( 'amount' );
+		}
+		$units = ltrim( $m[2], '0' );
+		$frac  = str_pad( $m[3] ?? '', 3, '0' );
+		$minor = ( '' === $units ? '0' : $units ) . substr( $frac, 0, 2 );
+		if ( (int) $frac[2] >= 5 ) {
+			$minor = self::increment( $minor );
+		}
+		$minor = ltrim( $minor, '0' );
+		if ( '' === $minor ) {
+			return 0;
+		}
+		if ( strlen( $minor ) > 18 ) {
+			throw new InvalidArgumentException( 'amount' );
+		}
+		return ( '-' === $m[1] ? -1 : 1 ) * (int) $minor;
+	}
+
+	/**
+	 * Suma uno a un entero decimal en cadena.
+	 *
+	 * @param string $digits Dígitos.
+	 */
+	private static function increment( string $digits ): string {
+		$chars = str_split( $digits );
+		for ( $i = count( $chars ) - 1; $i >= 0; --$i ) {
+			if ( '9' !== $chars[ $i ] ) {
+				++$chars[ $i ];
+				return implode( '', $chars );
+			}
+			$chars[ $i ] = '0';
+		}
+		return '1' . implode( '', $chars );
 	}
 
 	/**

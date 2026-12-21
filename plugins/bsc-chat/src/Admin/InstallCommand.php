@@ -90,6 +90,36 @@ final class InstallCommand {
 	}
 
 	/**
+	 * Recupera cobros y devoluciones de un rango de días (hasta 90) en el libro. Sin `--yes` solo calcula. No avisa a ninguna clienta:
+	 * recuperar no es confirmar de nuevo. Repetirla no duplica. Escribe constancia en la auditoría.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --from=<fecha>
+	 * : Primer día (`YYYY-MM-DD`, hora de Bogotá).
+	 *
+	 * --to=<fecha>
+	 * : Último día incluido.
+	 *
+	 * [--yes]
+	 * : Autoriza escribir. Sin esto es un cálculo sin efectos.
+	 *
+	 * @param list<string>        $args  Argumentos posicionales (sin uso).
+	 * @param array<string,mixed> $assoc Opciones.
+	 */
+	public function recover_payments( array $args = array(), array $assoc = array() ): void {
+		try {
+			$apply  = ! empty( $assoc['yes'] );
+			$result = Module::recover_payments( (string) ( $assoc['from'] ?? '' ), (string) ( $assoc['to'] ?? '' ), $apply );
+		} catch ( Throwable $error ) {
+			\WP_CLI::error( 'No se pudo recuperar: ' . get_class( $error ) . ( $error instanceof \InvalidArgumentException ? ' (rango inválido o de más de 90 días)' : '' ) );
+			return;
+		}
+		\WP_CLI::line( (string) wp_json_encode( $result ) );
+		\WP_CLI::success( $apply ? 'Recuperación aplicada; no se avisó a ninguna clienta.' : 'Cálculo sin efectos; usa --yes para escribir.' );
+	}
+
+	/**
 	 * Muestra el estado de configuración, esquema, clave y cola, sin valores.
 	 *
 	 * ## OPTIONS

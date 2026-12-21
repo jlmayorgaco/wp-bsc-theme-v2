@@ -77,6 +77,10 @@ components:
         can_pause:
           type: boolean
           description: La persona tiene bsc_chat_configure. La pantalla lo comprueba también al escribir.
+        payments_review:
+          type: integer
+          minimum: 0
+          description: Pagos por revisar (importe distinto, sin prueba, conflicto o devolución retenida). Solo con bsc_chat_configure o bsc_chat_assign; sin permiso no se envía.
         limits:
           type: object
           description: Solo con bsc_chat_configure. Topes de admisión de IA alcanzados hoy y turnos por canal, bolsa, motivo y ámbito.
@@ -158,7 +162,7 @@ components:
       properties:
         code:
           type: string
-          enum: [channel_down, inbound_down, queue_lagging, failed_jobs, review_pending, attention_unavailable, spend_unavailable, budget_near, budget_exhausted, ai_limit_reached]
+          enum: [channel_down, inbound_down, queue_lagging, failed_jobs, review_pending, attention_unavailable, spend_unavailable, budget_near, budget_exhausted, ai_limit_reached, payments_review]
         severity:
           type: string
           enum: [warning, critical]

@@ -59,8 +59,43 @@ final class ReconcilePayments {
 		if ( $start >= $end || $end > $clock || $clock - $start > $span ) {
 			throw new InvalidArgumentException( 'window' );
 		}
-		$report = array(
-			'window'     => array( $from, $until ),
+		$report = $this->blank( array( $from, $until ) );
+		$orders = $this->collect( $from, $until, $report );
+		return $this->settle( $orders, $from, $until, $apply, $report );
+	}
+
+	/**
+	 * Concilia un solo pedido (cobro y todas sus devoluciones) sin ventana de fechas: la ruta del evento verificado de Wompi y
+	 * de la devolución. Con la misma regla y las mismas claves que `reconcile()`, así que repetirla, cruzarla con el barrido
+	 * diario o correrla en dos procesos deja un solo asiento por prueba externa.
+	 *
+	 * @param array<string,mixed> $order Pedido normalizado (contrato de la clase).
+	 * @param bool                $apply Con `false` calcula y no escribe.
+	 * @return array<string,mixed> Informe con la misma forma que `reconcile()`.
+	 */
+	public function reconcile_order( array $order, bool $apply = true ): array {
+		$id     = (int) ( $order['order_id'] ?? 0 );
+		$report = $this->blank( array( '', '' ) );
+		if ( $id < 1 ) {
+			$report['rejected'][] = array(
+				'order_id' => 0,
+				'reason'   => 'order',
+			);
+			return $report;
+		}
+		$report['orders'] = 1;
+		return $this->settle( array( $id => $order ), null, null, $apply, $report );
+	}
+
+	/**
+	 * Informe vacío.
+	 *
+	 * @param array{0:string,1:string} $window Ventana del informe.
+	 * @return array<string,mixed>
+	 */
+	private function blank( array $window ): array {
+		return array(
+			'window'     => $window,
 			'complete'   => true,
 			'orders'     => 0,
 			'notices'    => 0,
@@ -76,8 +111,20 @@ final class ReconcilePayments {
 			'rejected'   => array(),
 			'unassigned' => array(),
 		);
-		$orders = $this->collect( $from, $until, $report );
-		$built  = array();
+	}
+
+	/**
+	 * Construye, deduplica, retiene y asienta los hechos de los pedidos. Sin ventana (`null`) asienta todo lo que pasa la retención.
+	 *
+	 * @param array<int,array<string,mixed>> $orders Pedidos por identificador.
+	 * @param string|null                    $from Inicio inclusivo o null.
+	 * @param string|null                    $until Fin exclusivo o null.
+	 * @param bool                           $apply Escribir o solo contar.
+	 * @param array<string,mixed>            $report Informe en curso.
+	 * @return array<string,mixed>
+	 */
+	private function settle( array $orders, ?string $from, ?string $until, bool $apply, array $report ): array {
+		$built = array();
 		$facts  = array();
 		foreach ( $orders as $id => $order ) {
 			$built[ $id ] = $this->build( $order, $report );
@@ -216,6 +263,16 @@ final class ReconcilePayments {
 		$id     = (int) $order['order_id'];
 		$facts  = array();
 		$lines  = array();
+		if ( isset( $order['unreadable'] ) ) {
+			$report['unverified'][] = array(
+				'order_id' => $id,
+				'reason'   => 'amount_unreadable',
+			);
+			return array(
+				'facts' => array(),
+				'lines' => array(),
+			);
+		}
 		$source = (string) ( $order['source'] ?? '' );
 		$cur    = (string) ( $order['currency'] ?? '' );
 		$total  = (int) ( $order['total_minor'] ?? 0 );
@@ -352,11 +409,11 @@ final class ReconcilePayments {
 	/**
 	 * Indica si un instante cae dentro de `[from, until)`.
 	 *
-	 * @param string $at Instante.
-	 * @param string $from Inicio.
-	 * @param string $until Fin.
+	 * @param string      $at    Instante.
+	 * @param string|null $from  Inicio, o null sin ventana.
+	 * @param string|null $until Fin, o null sin ventana.
 	 */
-	private function inside( string $at, string $from, string $until ): bool {
-		return $at >= $from && $at < $until;
+	private function inside( string $at, ?string $from, ?string $until ): bool {
+		return null === $from || null === $until || ( $at >= $from && $at < $until );
 	}
 }

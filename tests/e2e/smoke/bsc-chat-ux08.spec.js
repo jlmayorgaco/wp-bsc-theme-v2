@@ -189,7 +189,7 @@ async function serve(context, over = {}) {
         with_agent: seen.filter((item) => item.state === 'human' && item.owner_id !== undefined).length,
       } : state.attention;
       const alerts = attention === null ? [{ code: 'attention_unavailable', severity: 'warning', channel: null, target: null }] : (state.alerts || []);
-      return json(200, { mode: state.mode, degraded: false, channels: [], attention, spend: { spent_micro: 0, cap_micro: 1, percent: 0, period: '2026-01-15' }, alerts, can_pause: false });
+      return json(200, { mode: state.mode, degraded: false, channels: [], attention, spend: { spent_micro: 0, cap_micro: 1, percent: 0, period: '2026-01-15' }, alerts, can_pause: false, ...(state.paymentsReview === undefined ? {} : { payments_review: state.paymentsReview }) });
     }
     if (state.status && state.status[endpoint]) return json(state.status[endpoint], {});
     if (endpoint === 'agents') return allowed('bsc_chat_assign') ? json(200, { items: [{ user_id: ME, display_name: 'Marcela (yo)' }, { user_id: 6, display_name: 'Camila Asesora' }] }) : json(403, {});
@@ -370,6 +370,16 @@ test.describe('UX08 · Inicio prioriza el trabajo pendiente', () => {
     await expect(queue(page)).toContainText('13 en espera');
     await expect(home(page).locator('[data-alerts-empty]')).toHaveText('Sin avisos de canales ni de gasto.');
     await expect(home(page)).not.toContainText('Nada pendiente');
+  });
+
+  test('PAGO01: «Pagos por revisar: N» se ve en Inicio con su siguiente paso', async ({ context, page }) => {
+    await serve(context, { ...queueSeed(), alerts: [{ code: 'payments_review', severity: 'warning', channel: null, target: null }], paymentsReview: 3 });
+    await open(page, '#/inicio', { width: 1366, height: 768 }, '[data-view="home"]');
+    const alert = home(page).locator('.bsc-app__alert');
+    await expect(alert).toHaveCount(1);
+    await expect(alert).toContainText('Pagos por revisar: 3.');
+    await expect(alert).toContainText('Revisa las notas privadas de esos pedidos en WooCommerce');
+    await expect(home(page).locator('[data-alerts-empty]')).toHaveCount(0);
   });
 
   test('cero real dice que no hay chats en espera; sin datos o con fallo nunca se convierte en «Nada pendiente»', async ({ context, page }) => {

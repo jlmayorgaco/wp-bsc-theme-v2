@@ -22,6 +22,7 @@ const CAUSES = {
   spend_unavailable: () => 'No se pudo leer el gasto de IA.',
   budget_near: () => 'El gasto de IA está cerca del tope diario.',
   ai_limit_reached: () => 'Se alcanzó un tope de gasto de IA (diario, mensual o de cuenta): el bot deja de usar el modelo y la atención sigue con reglas locales o una asesora.',
+  payments_review: (c, summary) => 'Pagos por revisar: ' + (Number.isInteger(summary && summary.payments_review) ? summary.payments_review : '—') + '. Revisa las notas privadas de esos pedidos en WooCommerce antes de despachar o devolver.',
   budget_exhausted: () => 'Se alcanzó el tope diario de IA: el bot deja de clasificar y la atención pasa a manual.',
 };
 
@@ -213,7 +214,7 @@ export function Home({ config, index, control, client }) {
               return (
                 <li className="bsc-app__alert" data-severity={alert.severity} key={alert.code + ':' + (alert.channel || '') + ':' + position}>
                   <span className="bsc-app__badge">{alert.severity === 'critical' ? 'Urgente' : 'Aviso'}</span>
-                  <span>{CAUSES[alert.code](channelName(alert.channel))}</span>
+                  <span>{CAUSES[alert.code](channelName(alert.channel), summary)}</span>
                   {url ? <a href={url}>{ACTIONS[alert.target] || 'Ver'}</a> : null}
                 </li>
               );

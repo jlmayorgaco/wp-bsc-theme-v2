@@ -40,6 +40,7 @@ use BSC\Chat\Infrastructure\Store\ContactReservations;
 use BSC\Chat\Infrastructure\Store\Delivery as DeliveryStore;
 use BSC\Chat\Infrastructure\Store\ThreadLinks;
 use BSC\Chat\Infrastructure\Store\WooPaid;
+use BSC\Chat\Infrastructure\Store\WooPaymentReviews;
 use BSC\Chat\Application\AfterSales\AskAboutDelivery;
 use BSC\Chat\Application\AfterSales\OpenIssue;
 use BSC\Chat\Application\AfterSales\RecordDeliveryReply;
@@ -176,6 +177,7 @@ use BSC\Chat\Application\Sales\ConfirmSelection;
 use BSC\Chat\Application\Sales\LinkRules;
 use BSC\Chat\Application\Sales\PrepareLink;
 use BSC\Chat\Application\Sales\QuoteCart;
+use BSC\Chat\Application\Sales\ReconcileOrder;
 use BSC\Chat\Application\Sales\RedeemCart;
 use BSC\Chat\Application\Sales\ResolveLink;
 use BSC\Chat\Application\Sales\SalesQueries;
@@ -216,6 +218,7 @@ use BSC\Chat\Application\Analytics\LinkOrder;
 use BSC\Chat\Application\Analytics\LostDemand;
 use BSC\Chat\Application\Analytics\ObjectionReport;
 use BSC\Chat\Application\Analytics\ReconcilePayments;
+use BSC\Chat\Application\Analytics\RecoverPayments;
 use BSC\Chat\Application\Outreach\AutomationQueries;
 use BSC\Chat\Application\Outreach\BuildAudience;
 use BSC\Chat\Application\Outreach\CampaignOutcome;
@@ -2634,7 +2637,9 @@ final class Module {
 						static fn( int $account, int $team ): ?array => self::revision_reader( self::actor( self::current_user() ) )?->attention(),
 						static fn( int $account, int $team ): array => self::spend(),
 						// IA32: resumen de admisión del día (alerta de tope y desglose por canal, motivo y bolsa).
-						static fn(): array => self::usage_ledger()->summary( self::clock()->now()->setTimezone( new DateTimeZone( self::STORE_ZONE ) )->format( 'Y-m-d' ) )
+						static fn(): array => self::usage_ledger()->summary( self::clock()->now()->setTimezone( new DateTimeZone( self::STORE_ZONE ) )->format( 'Y-m-d' ) ),
+						// PAGO01: pagos por revisar, solo para quien configura o supervisa.
+						static fn(): ?int => function_exists( 'user_can' ) && ( user_can( self::current_user(), 'bsc_chat_configure' ) || user_can( self::current_user(), 'bsc_chat_assign' ) ) ? ( new WooPaymentReviews() )->count() : null
 					),
 					self::ACCOUNT,
 					self::TEAM,
@@ -3111,7 +3116,12 @@ final class Module {
 		$reader = new WooOrderReader();
 		$now    = self::clock()->now()->setTimezone( new DateTimeZone( 'UTC' ) );
 		$stamp  = static fn( DateTimeImmutable $at ): string => $at->format( 'Y-m-d H:i:s.u' );
-		( new ReconcilePayments( $store, $reader->paid_page( ... ), $reader->refunded_page( ... ) ) )->reconcile( $stamp( $now->modify( '-2 days' ) ), $stamp( $now ), $stamp( $now ) );
+		$report = ( new ReconcilePayments( $store, $reader->paid_page( ... ), $reader->refunded_page( ... ) ) )->reconcile( $stamp( $now->modify( '-2 days' ) ), $stamp( $now ), $stamp( $now ) );
+		try {
+			self::reconcile_order()->observe( $report );
+		} catch ( Throwable $error ) {
+			self::contain( 'payment_reviews_unavailable' );
+		}
 		( new EraseSubject( new AnalyticsErasureStore( self::db() ), $store ) )->purge( $stamp( $now ) );
 	}
 	/**
@@ -5197,6 +5207,7 @@ final class Module {
 						add_option( 'bsc_chat_tracking_activated_at', (string) time(), '', false );
 					}
 					add_action( 'bsc_wompi_payment_verified', array( self::class, 'on_payment_verified' ), 20, 1 );
+					add_action( 'woocommerce_order_refunded', array( self::class, 'on_order_refunded' ), 95, 1 );
 					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_tracking_saved' ), 10, 2 );
 					add_action( 'bsc_address_change_validated', array( self::class, 'on_address_validated' ), 10, 2 );
 					return true;
@@ -5221,10 +5232,27 @@ final class Module {
 		}
 		try {
 			self::schema_guard();
-			self::on_paid()->handle( (int) $order_id );
+			self::reconcile_order()->paid( (int) $order_id );
 			self::$dirty = true;
 		} catch ( Throwable $error ) {
 			self::contain( 'paid_unavailable' );
+		}
+	}
+
+	/**
+	 * Gancho `woocommerce_order_refunded` (PAGO01): asienta la devolución en el libro, una vez por devolución. No envía mensajes.
+	 *
+	 * @param mixed $order_id Pedido devuelto, parcial o totalmente.
+	 */
+	public static function on_order_refunded( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::postsale_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::reconcile_order()->refunded( (int) $order_id );
+		} catch ( Throwable $error ) {
+			self::contain( 'refund_ledger_unavailable' );
 		}
 	}
 
@@ -5407,6 +5435,68 @@ final class Module {
 			}
 			self::$dirty = true;
 		};
+	}
+
+	/**
+	 * Recuperación explícita de cobros y devoluciones de un rango de días de Bogotá (PAGO01), para `wp bsc-chat recover_payments`.
+	 *
+	 * Reconcilia con las mismas claves que el barrido diario (repetirla no duplica) y no avisa a ninguna clienta: no usa el aviso de
+	 * pago. Escribe solo con la analítica encendida y deja constancia en la auditoría antes de empezar.
+	 *
+	 * @param string $from Primer día, `YYYY-MM-DD`.
+	 * @param string $to Último día incluido, `YYYY-MM-DD`.
+	 * @param bool   $apply Con `false` solo calcula.
+	 * @return array<string,mixed> Conteos sin datos personales.
+	 * @throws RuntimeException Si la analítica está apagada o el esquema no está listo.
+	 * @throws InvalidArgumentException Si el rango no es válido o pasa de 90 días.
+	 */
+	public static function recover_payments( string $from, string $to, bool $apply ): array {
+		if ( 1 !== preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $from ) || 1 !== preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $to ) ) {
+			throw new InvalidArgumentException( 'window' );
+		}
+		if ( ! self::analytics_on() ) {
+			throw new RuntimeException( 'analytics_off' );
+		}
+		self::schema_guard();
+		$zone  = new DateTimeZone( self::STORE_ZONE );
+		$utc   = new DateTimeZone( 'UTC' );
+		$stamp = static fn( DateTimeImmutable $at ): string => $at->setTimezone( $utc )->format( 'Y-m-d H:i:s.u' );
+		$now   = self::clock()->now()->setTimezone( $utc );
+		$start = new DateTimeImmutable( $from . ' 00:00:00', $zone );
+		$end   = ( new DateTimeImmutable( $to . ' 00:00:00', $zone ) )->modify( '+1 day' );
+		if ( $end > $now ) {
+			$end = $now;
+		}
+		$reader = new WooOrderReader();
+		$run    = new RecoverPayments(
+			new ReconcilePayments( self::analytics_store(), $reader->paid_page( ... ), $reader->refunded_page( ... ) ),
+			static fn( array $report ): int => self::reconcile_order()->observe( $report ),
+			static fn( string $a, string $b ) => self::audit()->append( new Change( self::TEAM, 'payments_recover', 1, self::clock()->now(), null, null, self::current_user() > 0 ? self::current_user() : null, 'recover_' . substr( $a, 0, 10 ) . '_' . substr( $b, 0, 10 ) ) )
+		);
+		return $run->run( $stamp( $start ), $stamp( $end ), $stamp( $now ), $apply );
+	}
+
+	/**
+	 * Conciliación del cobro y la devolución de un pedido (PAGO01): libro (solo con la analítica encendida) y aviso de pago.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function reconcile_order(): ReconcileOrder {
+		$service = self::once(
+			'reconcile_order',
+			static function (): ReconcileOrder {
+				$reader = new WooOrderReader();
+				$none   = static fn(): array => array();
+				return new ReconcileOrder(
+					static fn( int $id ): ?array => $reader->order( $id ),
+					self::analytics_on() ? new ReconcilePayments( self::analytics_store(), $none, $none ) : null,
+					static fn( int $id ): string => self::on_paid()->handle( $id ),
+					self::paid_ledger(),
+					new WooPaymentReviews()
+				);
+			}
+		);
+		return $service instanceof ReconcileOrder ? $service : throw new RuntimeException( 'paid_unavailable' );
 	}
 
 	/**

@@ -38,8 +38,9 @@ final readonly class ControlSummary {
 	 * @param Closure         $queue Atención: array{waiting:int,oldest_seconds:int|null,with_agent:int}|null.
 	 * @param Closure         $spend Gasto de IA del día: array{spent_micro:int,cap_micro:int,period?:string}|null.
 	 * @param Closure|null    $limits Admisión del día (IA32): list<array{channel,bag,reason,scope,turns,amount}>. Sin ella no hay alerta ni desglose.
+	 * @param Closure|null    $payments Pagos por revisar (PAGO01): () => int|null. Devuelve null a quien no puede verlos (sin `bsc_chat_configure` ni supervisión); entonces no hay cifra ni alerta.
 	 */
-	public function __construct( private OperationsStore $store, private Closure $queue, private Closure $spend, private ?Closure $limits = null ) {}
+	public function __construct( private OperationsStore $store, private Closure $queue, private Closure $spend, private ?Closure $limits = null, private ?Closure $payments = null ) {}
 
 	/**
 	 * Arma el resumen autorizado del equipo.
@@ -50,7 +51,7 @@ final readonly class ControlSummary {
 	 * @phpstan-param list<string> $channels
 	 * @param string $mode Modo de atención del módulo.
 	 * @param bool   $can_pause Si la persona puede pausar (permiso de configuración).
-	 * @return array{mode:string,degraded:bool,channels:list<array<string,mixed>>,attention:array<string,int|null>|null,spend:array<string,int|string|null>|null,alerts:list<array<string,string|null>>,can_pause:bool,limits?:array<string,mixed>}
+	 * @return array{mode:string,degraded:bool,channels:list<array<string,mixed>>,attention:array<string,int|null>|null,spend:array<string,int|string|null>|null,alerts:list<array<string,string|null>>,can_pause:bool,limits?:array<string,mixed>,payments_review?:int}
 	 * @throws OperationRejected Si el ámbito, un canal o el modo no son válidos.
 	 */
 	public function summarize( int $account, int $team, array $channels, string $mode, bool $can_pause ): array {
@@ -121,6 +122,11 @@ final readonly class ControlSummary {
 		if ( array() !== $reached ) {
 			$alerts[] = self::alert( 'ai_limit_reached', isset( $reached['global:daily'] ) || isset( $reached['global:monthly'] ) ? 'critical' : 'warning', null, 'assistant' );
 		}
+		// PAGO01: pagos que la conciliación retuvo (importe distinto, sin prueba, conflicto o devolución retenida). Solo con permiso.
+		$review = $this->payments_review();
+		if ( null !== $review && $review > 0 ) {
+			$alerts[] = self::alert( 'payments_review', 'warning', null, null );
+		}
 		$degraded = array() !== array_filter( $alerts, static fn( array $a ): bool => in_array( $a['code'], array( 'channel_down', 'inbound_down', 'queue_lagging', 'budget_exhausted' ), true ) );
 		$out = array(
 			'mode'      => $mode,
@@ -131,6 +137,9 @@ final readonly class ControlSummary {
 			'alerts'    => $alerts,
 			'can_pause' => $can_pause,
 		);
+		if ( null !== $review ) {
+			$out['payments_review'] = $review;
+		}
 		// El desglose por canal, motivo y bolsa solo lo ve quien administra (la misma capacidad que pausa).
 		if ( $can_pause && null !== $this->limits ) {
 			$out['limits'] = array(
@@ -139,6 +148,21 @@ final readonly class ControlSummary {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Pagos por revisar, o nulo si no hay fuente, no hay permiso o la lectura falla (sin cifra ni alerta, nunca un cero falso).
+	 */
+	private function payments_review(): ?int {
+		if ( null === $this->payments ) {
+			return null;
+		}
+		try {
+			$count = ( $this->payments )();
+		} catch ( Throwable ) {
+			return null;
+		}
+		return is_int( $count ) && $count >= 0 ? $count : null;
 	}
 
 	/**
