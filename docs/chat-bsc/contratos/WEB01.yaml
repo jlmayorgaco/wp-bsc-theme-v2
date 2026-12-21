@@ -112,8 +112,87 @@ paths:
           description: Límite de frecuencia superado.
         '503':
           description: Almacén no disponible.
+  /web/continue:
+    post:
+      operationId: Web_continue
+      tags:
+        - Web
+      summary: Ofrece y arma la continuidad a WhatsApp (CAN04)
+      description: >-
+        Sin `confirm` solo dice si hay oferta (`available` o `none`) y no emite nada. Con `confirm: true` y una clave UUID nueva por intento
+        devuelve un enlace `https://wa.me/57…?text=…` cuyo texto lleva solo el mensaje aprobado y un código de un solo uso (ocho caracteres,
+        vence en una hora). El enlace no lleva nombre, teléfono, bolsa, asunto ni sesión: la bolsa y el asunto se guardan en el servidor, cifrados
+        y con la misma vida que el código, y solo se entregan si el código se canjea desde un WhatsApp cuyo número coincide con el que la visitante
+        dejó y guardó el servidor. El servidor no envía nada a WhatsApp: la clienta abre el enlace y escribe ella. Límite de 20 por minuto y
+        sesión en la guardia y de 5 enlaces por hora y sesión en el servicio.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebContinue'
+      responses:
+        '200':
+          description: Estado de la continuidad. Si la sesión rotó, `session` trae la nueva.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebContinueResult'
+        '400':
+          description: Cuerpo fuera del contrato, o `confirm` sin clave.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Sin detalle.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible o continuidad no conectada.
 components:
   schemas:
+    WebContinue:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        confirm:
+          type: boolean
+          description: Verdadero para pedir el enlace; falso u omitido solo pregunta si hay oferta.
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: Clave del intento, obligatoria con `confirm`.
+    WebContinueResult:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [available, none, go, rejected]
+        reason:
+          type: string
+          description: Con `rejected`, el motivo (`disabled`, `no_number`, `no_session`, `unavailable`).
+        url:
+          type: string
+          maxLength: 900
+          description: Con `go`, el enlace de WhatsApp. Sin datos personales.
+        expires_in:
+          type: integer
+          description: Con `go`, segundos de vida del código.
+        session:
+          type: string
+          maxLength: 200
+          description: Sesión nueva, solo si rotó.
     WebOpen:
       type: object
       additionalProperties: false

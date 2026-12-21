@@ -13,6 +13,11 @@
  * respuestas se pregunta a `/web/cart/checkout` si la sesión tiene una acción vigente; el estado no trae la dirección. Al pulsar
  * se pide la dirección con la clave del clic y se navega a ella solo si es https, del mismo origen, sin credenciales, consulta
  * ni fragmento y con la forma de un enlace de canje. La dirección no se escribe en el DOM, el almacenamiento ni la consola.
+ *
+ * Continuidad a WhatsApp (CAN04): si el servidor ofrece `/web/continue`, aparece «Seguir por WhatsApp». Es voluntario y en dos
+ * pasos: el primer clic pide el enlace (con un código de un solo uso que vence en una hora) y el segundo, ya con el aviso a la
+ * vista, abre WhatsApp con el mensaje escrito. Nada se envía hasta que la clienta pulse Enviar allí. El enlace solo se abre si es
+ * `https://wa.me/57` + diez dígitos con un único parámetro `text`; el código no se guarda en ningún almacenamiento ni se escribe en el DOM.
  */
 (function (root) {
 	'use strict';
@@ -63,7 +68,15 @@
 		actionBusy: 'Abriendo…',
 		actionRevoked: 'Este enlace de compra ya no está disponible. Escríbele a BSC en este chat y te enviamos uno nuevo.',
 		linkSent: 'Te enviamos tu enlace de compra. Usa el botón «Ir al pago seguro» para revisarlo antes de pagar.',
-		actionFailure: 'No pudimos abrir el pago. Revisa tu conexión y pulsa el botón otra vez.'
+		actionFailure: 'No pudimos abrir el pago. Revisa tu conexión y pulsa el botón otra vez.',
+		waHint: 'Puedes seguir esta conversación por WhatsApp. Llevamos tu bolsa y el producto que miras; no incluimos tu nombre, tu teléfono ni tu dirección.',
+		waAsk: 'Seguir por WhatsApp',
+		waBusy: 'Preparando…',
+		waReady: 'Listo. Se abrirá WhatsApp con un mensaje ya escrito y un código que vale una hora. No enviamos nada hasta que tú pulses Enviar allí.',
+		waOpen: 'Abrir WhatsApp',
+		waExpired: 'El enlace de WhatsApp venció. Pulsa «Seguir por WhatsApp» para pedir otro.',
+		waFailure: 'No pudimos preparar WhatsApp. Revisa tu conexión y pulsa el botón otra vez; tu conversación aquí sigue igual.',
+		waGone: 'Por ahora no podemos seguir por WhatsApp. Puedes seguir escribiendo aquí.'
 	};
 
 	function uuid() {
@@ -113,6 +126,22 @@
 		try { url = new URL(value); } catch (e) { return ''; }
 		if (url.protocol !== 'https:' || url.origin !== root.location.origin || url.username || url.password || url.search || url.hash) return '';
 		return /^\/(?:[A-Za-z0-9._-]+\/)*[a-f0-9]{64}$/.test(url.pathname) ? url.href : '';
+	}
+
+	/**
+	 * Destino de WhatsApp que el navegador puede abrir: https://wa.me/57 + 10 dígitos y un único parámetro `text`, sin credenciales ni
+	 * fragmento. El texto lleva solo el mensaje aprobado y el código; no puede traer marcado. Vacío si no cumple cualquiera.
+	 */
+	function safeWhatsApp(value) {
+		if (typeof value !== 'string' || value.length > 900) return '';
+		let url;
+		try { url = new URL(value); } catch (e) { return ''; }
+		if (url.protocol !== 'https:' || url.host !== 'wa.me' || url.username || url.password || url.hash || !/^\/57[0-9]{10}$/.test(url.pathname)) return '';
+		const keys = Array.from(url.searchParams.keys());
+		if (keys.length !== 1 || keys[0] !== 'text') return '';
+		const text = url.searchParams.get('text') || '';
+		if (!text || text.length > 300 || /<[A-Za-z/!?]/.test(text) || /[\p{Cc}\p{Cf}]/u.test(text.replace(/\n/g, ''))) return '';
+		return url.href;
 	}
 
 	/** La entrega del enlace de compra llega como texto con una forma exacta. Ese texto (y su secreto) no se pinta ni se guarda. */
@@ -174,6 +203,12 @@
 			this.checkRetries = 0;
 			this.going = false;
 			this.goKey = '';
+			// Continuidad a WhatsApp (CAN04): nada de esto se guarda; el destino vive solo en memoria mientras la página sigue abierta.
+			this.waAsked = false;
+			this.waChecking = false;
+			this.waBusy = false;
+			this.waUrl = '';
+			this.waTimer = 0;
 		}
 
 		// ----- Almacenamiento: solo sessionStorage, con un tope de mensajes. -----
@@ -543,6 +578,7 @@
 			root.clearTimeout(this.waitTimer);
 			this.renew = false;
 			this.hideAction();
+			this.hideWhatsApp();
 			try { root.sessionStorage.removeItem(STORE); } catch (e) { /* sin almacenamiento no hay nada que borrar */ }
 			this.alert(TEXT.denied);
 			this.refresh();
@@ -644,6 +680,119 @@
 			this.going = false;
 			this.goKey = '';
 			if (this.go && !this.go.hidden) { this.go.disabled = false; this.go.textContent = TEXT.actionGo; }
+		}
+
+		// ----- Continuidad a WhatsApp (CAN04). -----
+		/** Pregunta una vez por sesión si el servidor ofrece seguir por WhatsApp. Sin ruta, sin sesión o con error no se muestra nada. */
+		async checkWhatsApp() {
+			if (this.denied || !this.session || this.waAsked || this.waChecking || (this.viewer && !this.nonce)) return;
+			this.waChecking = true;
+			const used = this.session;
+			const res = await this.call('continue', { session: used }, true);
+			this.waChecking = false;
+			if (used !== this.session) return;
+			if (res.status === 200 && res.data) {
+				this.take(res.data);
+				this.waAsked = true;
+				if (res.data.status === 'available') this.showWhatsApp();
+			} else if (res.status === 403 || res.status === 404) this.waAsked = true;
+			// Red caída o límite: no se marca como consultado y se vuelve a preguntar con la próxima respuesta.
+		}
+
+		/** La tarjeta se crea solo cuando el servidor ofrece la continuidad: sin oferta no hay nada en el DOM. */
+		buildWhatsApp() {
+			if (this.wbox) return;
+			const wbox = element('div', 'bsc-web__action bsc-web__wa');
+			const whint = element('p', 'bsc-web__notice');
+			const wask = element('button', 'bsc-web__send bsc-web__go', TEXT.waAsk);
+			wask.type = 'button';
+			const wopen = element('button', 'bsc-web__send bsc-web__go', TEXT.waOpen);
+			wopen.type = 'button';
+			wopen.hidden = true;
+			wbox.append(whint, wask, wopen);
+			this.box.after(wbox);
+			Object.assign(this, { wbox, whint, wask, wopen });
+			wask.addEventListener('click', () => this.prepareWhatsApp());
+			wopen.addEventListener('click', () => this.openWhatsApp());
+		}
+
+		showWhatsApp() {
+			this.buildWhatsApp();
+			if (!this.waUrl) this.whint.textContent = TEXT.waHint;
+			this.whint.removeAttribute('role');
+			this.wbox.hidden = false;
+			if (!this.waBusy && !this.waUrl) { this.wask.hidden = false; this.wask.disabled = false; this.wask.textContent = TEXT.waAsk; }
+		}
+
+		hideWhatsApp() {
+			root.clearTimeout(this.waTimer);
+			this.waUrl = '';
+			this.waAsked = false;
+			if (this.wbox) { this.wbox.hidden = true; this.wopen.hidden = true; this.wask.hidden = false; }
+		}
+
+		/** Primer paso: pide el enlace. Una solicitud a la vez, con una clave nueva por intento; no abre nada. */
+		async prepareWhatsApp() {
+			if (this.waBusy || this.denied || !this.session || !this.wbox || this.wbox.hidden) return;
+			this.waBusy = true;
+			this.wask.disabled = true;
+			this.wask.textContent = TEXT.waBusy;
+			this.alert('');
+			const used = this.session;
+			const res = await this.call('continue', { session: used, confirm: true, key: uuid() }, true);
+			this.waBusy = false;
+			if (used !== this.session) return;
+			if (res.status === 200 && res.data) {
+				this.take(res.data);
+				const target = res.data.status === 'go' ? safeWhatsApp(res.data.url) : '';
+				const seconds = res.data.expires_in;
+				if (target && Number.isInteger(seconds) && seconds > 0 && seconds <= 3600) {
+					this.waUrl = target;
+					this.whint.textContent = TEXT.waReady;
+					this.whint.removeAttribute('role');
+					this.wask.hidden = true;
+					this.wopen.hidden = false;
+					this.wopen.disabled = false;
+					root.clearTimeout(this.waTimer);
+					this.waTimer = root.setTimeout(() => this.expireWhatsApp(), seconds * 1000);
+					this.wopen.focus();
+					return;
+				}
+				if (res.data.status === 'rejected') {
+					this.wask.hidden = true;
+					this.wopen.hidden = true;
+					this.whint.textContent = TEXT.waGone;
+					this.whint.setAttribute('role', 'alert');
+					if (this.isOpen) this.input.focus();
+					return;
+				}
+			}
+			// Sin respuesta útil (red, límite, destino inválido): la conversación sigue y se puede reintentar.
+			this.wask.disabled = false;
+			this.wask.textContent = TEXT.waAsk;
+			this.alert(TEXT.waFailure);
+			this.wask.focus();
+		}
+
+		/** Segundo paso: la clienta ya vio el aviso y pulsa; solo entonces se abre WhatsApp, sin dejar referencia a la tienda. */
+		openWhatsApp() {
+			const target = this.waUrl;
+			if (!target || !this.wopen || this.wopen.hidden) return;
+			root.open(target, '_blank', 'noopener,noreferrer');
+		}
+
+		/** El código vale una hora: pasado ese tiempo el destino se descarta y se explica cómo pedir otro. */
+		expireWhatsApp() {
+			this.waUrl = '';
+			if (!this.wbox) return;
+			const hadFocus = this.wopen === doc.activeElement;
+			this.wopen.hidden = true;
+			this.wask.hidden = false;
+			this.wask.disabled = false;
+			this.wask.textContent = TEXT.waAsk;
+			this.whint.textContent = TEXT.waExpired;
+			this.whint.setAttribute('role', 'alert');
+			if (hadFocus && this.isOpen) this.wask.focus();
 		}
 
 		// ----- Envío. -----
@@ -789,6 +938,7 @@
 					if (!this.isOpen) this.unread += fresh.length;
 					this.touch();
 					this.checkAction(fresh.reduce((low, m) => Math.min(low, m.seq), fresh[0].seq) - 1);
+					this.checkWhatsApp();
 				} else this.idle += 1;
 				this.save();
 				this.refresh();
@@ -836,7 +986,7 @@
 			this.build();
 			if (this.session && this.allowed()) this.schedule(0);
 			// Conversación recargada: si ya hubo respuestas, el servidor dice si la acción sigue vigente.
-			if (this.session && this.allowed() && this.items.some((m) => m.from === 'bsc')) this.checkAction(0);
+			if (this.session && this.allowed() && this.items.some((m) => m.from === 'bsc')) { this.checkAction(0); this.checkWhatsApp(); }
 		}
 	}
 

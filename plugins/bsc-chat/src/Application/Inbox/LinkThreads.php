@@ -479,7 +479,8 @@ final class LinkThreads {
 			return 'invalid';
 		}
 		$left = ( $this->contact_phone )( $web );
-		if ( is_string( $left ) && '' !== $left && '+' . self::canonical( $sender->subject ) !== $left ) {
+		// Falla cerrado: sin un teléfono dejado por la visitante (y guardado por el servidor) el código no prueba el número.
+		if ( ! is_string( $left ) || '' === $left || '+' . self::canonical( $sender->subject ) !== $left ) {
 			return 'invalid';
 		}
 		// Los grupos completos de los dos extremos, y el cliente verificado del remitente, no pueden sumar más de una.

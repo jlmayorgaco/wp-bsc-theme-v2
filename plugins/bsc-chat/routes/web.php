@@ -91,4 +91,29 @@ return array(
 			'method' => 'poll',
 		),
 	),
+	array(
+		'operation' => 'Web_continue',
+		'method'    => 'POST',
+		'path'      => '/web/continue',
+		'access'    => 'public',
+		'guard'     => $controller,
+		'status'    => 200,
+		'body'      => array(
+			'session' => $session,
+			'confirm' => array(
+				'type'     => 'bool',
+				'required' => false,
+			),
+			'key'     => array(
+				'type'     => 'string',
+				'min'      => 36,
+				'max'      => 36,
+				'required' => false,
+			),
+		),
+		'handler'   => array(
+			'class'  => $controller,
+			'method' => 'continue',
+		),
+	),
 );

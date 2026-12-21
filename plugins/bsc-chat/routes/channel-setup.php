@@ -22,4 +22,25 @@ return array(
 		'capability' => 'bsc_chat_configure',
 		'status'     => 200,
 	),
+	array(
+		'operation'  => 'ChannelSetup_whatsappNumber',
+		'method'     => 'GET',
+		'path'       => '/channel-setup/whatsapp-number',
+		'capability' => 'bsc_chat_configure',
+		'status'     => 200,
+	),
+	array(
+		'operation'  => 'ChannelSetup_saveWhatsappNumber',
+		'method'     => 'PUT',
+		'path'       => '/channel-setup/whatsapp-number',
+		'capability' => 'bsc_chat_configure',
+		'status'     => 200,
+		'body'       => array(
+			'number' => array(
+				'type' => 'string',
+				'min'  => 0,
+				'max'  => 40,
+			),
+		),
+	),
 );

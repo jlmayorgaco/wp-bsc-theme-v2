@@ -17,9 +17,10 @@ final class PrivacyExporter {
 	/**
 	 * Recibe el servicio de privacidad.
 	 *
-	 * @param Retention $retention Operaciones de privacidad.
+	 * @param Retention    $retention Operaciones de privacidad.
+	 * @param \Closure|null $contacts Contactos y resúmenes de continuidad web de esa titular (CAN04): `fn(string $email): list<array{id:string,label:string,value:string}>`.
 	 */
-	public function __construct( private readonly Retention $retention ) {}
+	public function __construct( private readonly Retention $retention, private readonly ?\Closure $contacts = null ) {}
 
 	/** Registra el filtro explícitamente durante el arranque. */
 	public function register(): void {
@@ -55,6 +56,20 @@ final class PrivacyExporter {
 		$rows = $this->retention->export( $email, $page );
 		$data = array();
 		foreach ( $rows as $row ) {
+			$data[] = array(
+				'group_id'    => 'bsc-chat',
+				'group_label' => 'BSC Chat',
+				'item_id'     => 'bsc-chat-' . $row['id'],
+				'data'        => array(
+					array(
+						'name'  => $row['label'],
+						'value' => $row['value'],
+					),
+				),
+			);
+		}
+		// Los contactos de la web caben en una sola página: se entregan en la primera.
+		foreach ( 1 === $page && null !== $this->contacts ? ( $this->contacts )( $email ) : array() as $row ) {
 			$data[] = array(
 				'group_id'    => 'bsc-chat',
 				'group_label' => 'BSC Chat',

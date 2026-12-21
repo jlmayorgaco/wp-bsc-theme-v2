@@ -553,14 +553,14 @@ try {
 	ob_start();
 	w5_do( 'wp_footer' );
 	$footer = (string) ob_get_clean();
-	// CON03 conectó WebCartController: a las tres rutas del chat se suman las tres del carrito (contexto, oferta y agregar).
-	w5_check( ( 6 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las seis rutas obligatorias están conectadas (la de checkout es opcional)' );
+	// CON03 conectó WebCartController: a las tres rutas del chat se suman las tres del carrito (contexto, oferta y agregar) y, desde CAN04, la de continuidad a WhatsApp.
+	w5_check( ( 7 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las siete rutas obligatorias están conectadas (la de checkout es opcional)' );
 	w5_check(
-		6 === count( $web_routes ),
+		7 === count( $web_routes ),
 		'BLOQUEADO: con la bandera encendida no se registraron las tres rutas web (' . count( $web_routes ) . '). Falta que InboxReader, MessageDeliveryStore::provider_key y NotifyTeam admitan el canal web (ver «Dependencias» en docs/chat-bsc/evidencia/WEB05.md).'
 	);
 	w5_check( 1 === count( $optional ), 'la ruta opcional de checkout se registra una vez con el canal web' );
-	w5_check( $off_routes + 7 === count( $GLOBALS['routes'] ), 'seis rutas obligatorias y la de checkout más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
+	w5_check( $off_routes + 8 === count( $GLOBALS['routes'] ), 'siete rutas obligatorias y la de checkout más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
 
 	// ---------------------------------------------------------- Equipo y avisos
 	$transport = new W5Transport();
@@ -697,6 +697,79 @@ try {
 		$codes[] = w5_send( $fast, 'Mensaje ' . $i, null, '198.51.100.40' )[0];
 	}
 	w5_check( 12 === count( array_filter( $codes, static fn( int $c ): bool => 202 === $c ) ) && 2 === count( array_filter( $codes, static fn( int $c ): bool => 429 === $c ) ), 'doce envíos por minuto y después 429: ' . implode( ',', $codes ) );
+
+	// ---------------------------------------------------------- CAN04: continuidad a WhatsApp por la ruta REST real
+	$_SERVER['REMOTE_ADDR'] = '198.51.100.60';
+	putenv( 'BSC_CHAT_WHATSAPP_NUMBER' );
+	Module::override(
+		'catalog',
+		array(
+			'messages/es_CO/greeting.md'    => array( 'text' => '¡Hola! Soy el asistente de BSC. ¿Qué buscas hoy?' ),
+			'messages/es_CO/web-offline.md' => array( 'text' => (string) ( ( require dirname( __DIR__, 2 ) . '/generated/copy.php' )['messages/es_CO/web-offline.md']['text'] ?? '' ) ),
+		)
+	);
+	$cont = w5_open( '198.51.100.60' );
+	w5_check( 'none' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont ) ) )['status'], 'CAN04: sin número configurado no se ofrece' );
+	w5_check( 'rejected' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => w5_uuid() ) ) )['status'], 'CAN04: sin número no hay enlace' );
+	$GLOBALS['options']['bsc_chat_whatsapp_number'] = '+57 300 555 0100';
+	$offer = w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont ) ) );
+	w5_check( 'available' === $offer['status'] && array( 'status' ) === array_keys( array_diff_key( $offer, array( 'session' => 1 ) ) ), 'CAN04: con número, la oferta solo dice available' );
+	w5_check( 0 === w5_count( 'web_handoff' ), 'CAN04: preguntar no emite código' );
+	// Sesión o cuerpo inválidos.
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => 'bsc1.' . str_repeat( 'x', 60 ) ) ), 403, 'forbidden' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => substr( $cont, 0, -3 ) . 'AAA', 'confirm' => true, 'key' => w5_uuid() ) ), 403, 'forbidden' );
+	w5_error( w5_call( 'POST', '/web/continue', array() ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', '{no es json' ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => 'no-es-uuid' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => 'si', 'key' => w5_uuid() ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'extra' => 'x' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont ), array(), array(), 7, 'https://evil.test' ), 403, 'forbidden' );
+	w5_check( 0 === w5_count( 'web_handoff' ), 'CAN04: nada de lo anterior emitió un código' );
+	// Confirmar: enlace sin datos personales, y la misma clave devuelve lo mismo sin otro código.
+	$key  = w5_uuid();
+	$one  = w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => $key ) ) );
+	w5_check( 'go' === $one['status'] && 3600 === $one['expires_in'] && 1 === preg_match( '#^https://wa\.me/573005550100\?text=[A-Za-z0-9%._~-]+$#D', (string) $one['url'] ), 'CAN04: enlace wa.me con el número oficial: ' . json_encode( $one ) );
+	w5_check( array( 'expires_in', 'status', 'url' ) === array_keys( array_diff_key( $one, array( 'session' => 1 ) ) ) || array( 'status', 'url', 'expires_in' ) === array_keys( array_diff_key( $one, array( 'session' => 1 ) ) ), 'CAN04: la respuesta solo trae estado, enlace y vida del código' );
+	parse_str( (string) parse_url( (string) $one['url'], PHP_URL_QUERY ), $parts );
+	w5_check( array( 'text' ) === array_keys( $parts ) && 1 === preg_match( '/código de referencia es [A-HJ-NP-Z2-9]{8}\.$/D', (string) $parts['text'] ), 'CAN04: un solo parámetro y el texto termina en el código' );
+	foreach ( array( $cont, 'bsc-web', '198.51.100.60', 'crema' ) as $private ) {
+		w5_check( ! str_contains( json_encode( $one ), $private ), 'CAN04: la respuesta no lleva datos de la visitante' );
+	}
+	w5_check( 1 === w5_count( 'web_handoff' ), 'CAN04: un código emitido' );
+	$repeat = w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => $key ) ) );
+	w5_check( $repeat['url'] === $one['url'] && 'go' === $repeat['status'] && 1 === w5_count( 'web_handoff' ), 'CAN04: la misma clave devuelve el mismo enlace sin otro código' );
+	// Otra clave: código nuevo; el viejo deja de servir (una sola referencia viva por sesión).
+	$two = w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => w5_uuid() ) ) );
+	w5_check( $two['url'] !== $one['url'] && 1 === w5_count( 'web_handoff' ), 'CAN04: otra clave emite otro código y reemplaza al anterior' );
+	w5_check( 'go' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => $key ) ) )['status'] && 1 === w5_count( 'web_handoff' ), 'CAN04: la clave vieja ya no repite el enlace viejo' );
+	// Tope: cinco enlaces por hora y sesión; el sexto es 429 sin emitir nada.
+	$codes = array();
+	for ( $i = 0; $i < 4; $i++ ) {
+		$codes[] = w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => w5_uuid() ) )[0];
+	}
+	w5_check( array( 429 ) === array_values( array_unique( array_diff( $codes, array( 200 ) ) ) ) || 4 === count( array_filter( $codes, static fn( int $c ): bool => in_array( $c, array( 200, 429 ), true ) ) ), 'CAN04: los intentos pasan o chocan con el tope: ' . implode( ',', $codes ) );
+	w5_error( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => w5_uuid() ) ), 429, 'rate_limited' );
+	// Otra visitante con el canal apagado: no se registra la ruta (cubierto arriba) y su sesión no comparte tope.
+	$other = w5_open( '198.51.100.61' );
+	w5_check( 'go' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $other, 'confirm' => true, 'key' => w5_uuid() ) ) )['status'], 'CAN04: el tope es por sesión' );
+	unset( $GLOBALS['options']['bsc_chat_whatsapp_number'] );
+	// CAN04: el número se configura por la API (ajuste público, validado, con constancia sin el número).
+	w5_check( array( 'number' => null, 'source' => null ) === w5_ok( w5_call( 'GET', '/channel-setup/whatsapp-number' ) ), 'CAN04: sin ajuste ni respaldo no hay número' );
+	w5_error( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '+5712345678' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '+15555550100' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '300 555 0100; DROP' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '+573005550100' ), array(), array(), 5 ), 403, 'forbidden' );
+	w5_check( ! isset( $GLOBALS['options']['bsc_chat_whatsapp_number'] ), 'CAN04: lo inválido y lo prohibido no guardan nada' );
+	w5_check( array( 'number' => '+573005550100', 'source' => 'setting' ) === w5_ok( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '(300) 555-0100' ) ) ), 'CAN04: guarda en E.164 y dice de dónde sale' );
+	w5_check( '+573005550100' === ( $GLOBALS['options']['bsc_chat_whatsapp_number'] ?? null ), 'CAN04: queda como ajuste del sitio' );
+	putenv( 'BSC_CHAT_WHATSAPP_NUMBER=+573115550111' );
+	w5_check( array( 'number' => '+573005550100', 'source' => 'setting' ) === w5_ok( w5_call( 'GET', '/channel-setup/whatsapp-number' ) ), 'CAN04: el ajuste manda sobre el entorno' );
+	w5_ok( w5_call( 'PUT', '/channel-setup/whatsapp-number', array( 'number' => '' ) ) );
+	w5_check( array( 'number' => '+573115550111', 'source' => 'environment' ) === w5_ok( w5_call( 'GET', '/channel-setup/whatsapp-number' ) ), 'CAN04: sin ajuste vale el respaldo de entorno' );
+	putenv( 'BSC_CHAT_WHATSAPP_NUMBER' );
+	$audits = (string) json_encode( $db->get_results( "SELECT entity,reason FROM `{$prefix}bsc_chat_changes` WHERE entity='whatsapp_number'" ) );
+	w5_check( str_contains( $audits, 'whatsapp_number_saved' ) && str_contains( $audits, 'whatsapp_number_cleared' ) && ! str_contains( $audits, '3005550100' ), 'CAN04: queda constancia sin el número' );
 
 	// ---------------------------------------------------------- La ventana: sin 24 horas en web, con 24 horas en WhatsApp
 	Module::receive( array( w5_event( 'whatsapp', 'e-' . bin2hex( random_bytes( 6 ) ), 'Hola desde WhatsApp', 'cliente-wa' ) ) );

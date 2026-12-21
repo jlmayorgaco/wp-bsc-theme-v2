@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · CAN04 Número público de WhatsApp
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). El número de WhatsApp al que la clienta escribe desde el
+    enlace `wa.me` del chat web. Es un dato público, no un secreto: se guarda como ajuste del sitio (`bsc_chat_whatsapp_number`) y la
+    variable `BSC_CHAT_WHATSAPP_NUMBER` solo sirve de respaldo. Se valida como celular colombiano en E.164 (`+573XXXXXXXXX`); un valor no válido
+    no cambia nada. Cada operación exige `bsc_chat_configure` y nonce de sesión REST. Guardar deja constancia (entidad `whatsapp_number`,
+    acciones `whatsapp_number_saved` y `whatsapp_number_cleared`) sin el número. Vacío quita el ajuste.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /channel-setup/whatsapp-number:
+    get:
+      operationId: ChannelSetup_whatsappNumber
+      tags: [ChannelSetup]
+      summary: Número público vigente y de dónde sale
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/channel-setup.php
+      responses:
+        '200': { description: Número y origen., content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppNumber' } } } }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración. }
+    put:
+      operationId: ChannelSetup_saveWhatsappNumber
+      tags: [ChannelSetup]
+      summary: Guarda, cambia o quita el número público de WhatsApp
+      description: Exige el encabezado Idempotency-Key. Repetir la misma clave con el mismo cuerpo devuelve lo mismo sin escribir ni auditar de nuevo.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/channel-setup.php
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [number]
+              properties:
+                number: { type: string, minLength: 0, maxLength: 40, description: Celular colombiano con o sin +57; vacío lo quita. }
+      responses:
+        '200': { description: Estado tras guardar., content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppNumber' } } } }
+        '400': { description: El número no es un celular colombiano. No se guardó nada. }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin permiso de configuración. }
+        '409': { description: La misma Idempotency-Key llegó con otro cuerpo. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    WhatsAppNumber:
+      type: object
+      additionalProperties: false
+      required: [number, source]
+      properties:
+        number: { type: [string, 'null'], pattern: '^\+573[0-9]{9}$' }
+        source: { type: [string, 'null'], enum: [setting, environment, null] }

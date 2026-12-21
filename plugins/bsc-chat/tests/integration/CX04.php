@@ -339,6 +339,8 @@ function c4_database(): void {
 			'idents'   => array(),
 			'web'      => array(),
 			'phones'   => array(),
+			'unphoned' => array(),
+			'last_number' => null,
 			'customers' => array(),
 			'audit'    => array(),
 			'audit_ok' => true,
@@ -390,12 +392,23 @@ function c4_database(): void {
 			$thread                      = $uuid();
 			$state->sessions[ $sid ]     = $thread;
 			$state->idents[ $thread ]    = new Identity( 'web', 'site', $sid );
+			if ( null === $state->last_number ) {
+				$state->unphoned[] = $thread;
+			} else {
+				$state->phones[ $thread ] = $state->last_number; // El último remitente creado es quien escribe.
+			}
 			$state->web[ $thread ]       = array( 'customer_signed_in' => $signed_in, 'customer_id' => $signed_in ? $customer : null );
 			return array( $sid, $thread );
 		};
 		$wapp = static function ( string $number, ?int $customer = null, string $verified = '2026-12-01T00:00:00' ) use ( $state, $uuid ): array {
 			$thread                   = $uuid();
 			$identity                 = new Identity( 'whatsapp', 'acct', $number, $customer, null === $customer ? null : c4_at( $verified ) );
+			$state->last_number = '+' . preg_replace( '/\D/', '', $number );
+			// CAN04: el código ya no une sin un teléfono guardado. La visitante dejó el número del primer remitente que aparece después de su hilo.
+			foreach ( $state->unphoned as $waiting ) {
+				$state->phones[ $waiting ] ??= '+' . preg_replace( '/\D/', '', $number );
+			}
+			$state->unphoned = array();
 			$state->idents[ $thread ] = $identity;
 			if ( null !== $customer ) {
 				$state->customers[ $customer ][] = array( 'id' => $thread, 'channel' => 'whatsapp' );
@@ -422,6 +435,8 @@ function c4_database(): void {
 			$state->idents    = array();
 			$state->web       = array();
 			$state->phones    = array();
+			$state->unphoned = array();
+			$state->last_number = null;
 			$state->customers = array();
 			$state->audit     = array();
 			$state->audit_ok  = true;
@@ -496,8 +511,9 @@ function c4_database(): void {
 				$result = $svc->from_whatsapp( $wa_thread, $sender, $code( $wa, $sid ) );
 				c4_check( 'rejected' === $result['status'] && 'mismatch' === $result['reason'] && 0 === $rows( 'thread_links' ), 'Dos clientas distintas no se enlazan.' );
 			},
-			'fuerza bruta: tope de canjes fallidos por remitente'            => static function () use ( $svc, $wa, $web, $wapp, $code, $rows, $link, $created, $clock ): void {
-				list( $sid ) = $web();
+			'fuerza bruta: tope de canjes fallidos por remitente'            => static function () use ( $svc, $wa, $web, $wapp, $code, $rows, $link, $created, $clock, $state ): void {
+				list( $sid, $own_thread ) = $web();
+				$state->phones[ $own_thread ] = '+573005550000'; // La dueña del código es «other».
 				list( $attacker, $attacker_thread ) = $wapp( '573001234567' );
 				list( $other, $other_thread ) = $wapp( '573005550000' );
 				$real = $code( $wa, $sid );
@@ -513,7 +529,8 @@ function c4_database(): void {
 				$free = $svc->from_whatsapp( $other_thread, $other, $real );
 				c4_check( 'linked' === $free['status'], 'Otro remitente no se ve afectado.' );
 				$clock->set( $clock->now()->modify( '+3601 seconds' ) );
-				list( $sid2 ) = $web();
+				list( $sid2, $later_thread ) = $web();
+				$state->phones[ $later_thread ] = '+573001234567';
 				$later = $svc->from_whatsapp( $attacker_thread, $attacker, $code( $wa, $sid2 ) );
 				c4_check( 'linked' === $later['status'], 'Pasada la ventana, el remitente vuelve a poder.' );
 				c4_check( 0 === $rows( 'link_attempts' ) - 5, 'El intento exitoso no deja huella nueva.' );
@@ -660,14 +677,15 @@ function c4_database(): void {
 				$relink = $svc->from_whatsapp( $wa_thread, $sender, $code( $wa, $sid ) );
 				c4_check( 'linked' === $relink['status'], 'Tras borrar, una persona puede vincular otra vez.' );
 			},
-			'carrera: dos conexiones por el mismo par'                       => static function () use ( $svc, $svc2, $wa, $wa2, $web, $wapp, $code, $rows ): void {
+			'carrera: dos conexiones por el mismo par'                       => static function () use ( $svc, $svc2, $wa, $wa2, $web, $wapp, $code, $rows, $state ): void {
 				list( , $web_thread ) = $web( 7, true );
 				list( , $wa_thread ) = $wapp( '573001234567', 7 );
 				$first  = $svc2->by_account( $web_thread, $wa_thread );
 				$second = $svc->by_account( $wa_thread, $web_thread );
 				c4_check( 'linked' === $first['status'] && 'rejected' === $second['status'] && 'already' === $second['reason'], 'Decide la clave única: ' . json_encode( array( $first, $second ) ) );
 				c4_check( 1 === $rows( 'thread_links' ), 'Una sola fila.' );
-				list( $sid ) = $web();
+				list( $sid, $own_thread ) = $web();
+				$state->phones[ $own_thread ] = '+573001230001';
 				list( $s1, $t1 ) = $wapp( '573001230001' );
 				list( $s2, $t2 ) = $wapp( '573001230002' );
 				$text = $code( $wa, $sid );
@@ -809,7 +827,7 @@ function c4_database(): void {
 					static fn( string $thread ): ?Identity => $state->idents[ $thread ] ?? null,
 					static fn( string $thread ): ?array => $state->web[ $thread ] ?? null,
 					static fn( int $customer ): array => array(),
-					static fn( string $thread ): ?string => null,
+					static fn( string $thread ): ?string => $state->phones[ $thread ] ?? null,
 					static function ( string $action, int $actor, string $ref ): void {}
 				);
 				$r = $broken->from_whatsapp( $wa_thread, $sender, $code( $wa, $sid ) );

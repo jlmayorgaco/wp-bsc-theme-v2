@@ -60,6 +60,7 @@ final class WebChatController implements PublicGuard {
 		'/bsc-chat/v1/web/sessions' => 'open',
 		'/bsc-chat/v1/web/messages' => 'send',
 		'/bsc-chat/v1/web/poll'     => 'poll',
+		'/bsc-chat/v1/web/continue' => 'continue',
 	);
 
 	/**
@@ -73,6 +74,7 @@ final class WebChatController implements PublicGuard {
 		'open' => array( 10, 600 ),
 		'send' => array( 12, 60 ),
 		'poll' => array( 60, 60 ),
+		'continue' => array( 20, 60 ),
 	);
 
 	/** Ruta de entrada admitida: solo ruta, sin dominio ni consulta. */
@@ -102,6 +104,13 @@ final class WebChatController implements PublicGuard {
 	private readonly ?Closure $hold;
 
 	/**
+	 * CAN04: continuidad a WhatsApp. `fn(string $sid, bool $confirm, ?string $key): array` devuelve el estado (`available`, `none`, `go`, `rejected`).
+	 *
+	 * @var Closure(string,bool,?string):array<string,mixed>|null
+	 */
+	private readonly ?Closure $continue;
+
+	/**
 	 * Orígenes permitidos, en minúsculas y sin barra final.
 	 *
 	 * @var list<string>
@@ -120,6 +129,7 @@ final class WebChatController implements PublicGuard {
 	 * @param array<string,array{0:int,1:int}> $limits Límites propios por cubeta, sobre los de fábrica.
 	 * @param list<string>|null                $origins Orígenes permitidos (`https://tienda.test`). Null los deriva de home_url().
 	 * @param callable|null                    $hold `fn(string $sid): ?string`: si devuelve el aviso, tras recibir el mensaje se deja en la bandeja (CAN03).
+	 * @param callable|null                    $continue `fn(string $sid, bool $confirm, ?string $key): array`: continuidad a WhatsApp (CAN04). Sin él la ruta responde `unavailable`.
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -131,9 +141,11 @@ final class WebChatController implements PublicGuard {
 		private readonly string $account = 'bsc-web',
 		array $limits = array(),
 		?array $origins = null,
-		?callable $hold = null
+		?callable $hold = null,
+		?callable $continue = null
 	) {
-		$this->hold = null === $hold ? null : Closure::fromCallable( $hold );
+		$this->hold     = null === $hold ? null : Closure::fromCallable( $hold );
+		$this->continue = null === $continue ? null : Closure::fromCallable( $continue );
 		$merged = array_replace( self::LIMITS, $limits );
 		foreach ( $merged as $name => $pair ) {
 			if ( ! isset( self::LIMITS[ $name ] ) || ! is_array( $pair ) || 2 !== count( $pair ) || ! is_int( $pair[0] ) || ! is_int( $pair[1] ) || $pair[0] < 1 || $pair[1] < 1 ) {
@@ -316,6 +328,40 @@ final class WebChatController implements PublicGuard {
 			'messages' => $replies,
 			'next'     => array() === $replies ? $after : $replies[ array_key_last( $replies ) ]['seq'],
 		) + $this->rotation( $touched );
+	}
+
+	/**
+	 * Ofrece y arma la continuidad a WhatsApp (CAN04).
+	 *
+	 * Sin `confirm` responde `available` o `none` sin emitir nada. Con `confirm` exige una clave UUID y devuelve `go` con el enlace y los
+	 * segundos de vida del código, o `rejected` con el motivo. El servidor no envía nada a WhatsApp.
+	 *
+	 * @param int                 $actor Siempre 0.
+	 * @param array<string,mixed> $params Marcadores de la ruta (ninguno).
+	 * @param array<string,mixed> $body Cuerpo validado: `session`, `confirm` y `key` opcionales.
+	 * @param array<string,mixed> $query Consulta (ninguna).
+	 * @return array<string,mixed>
+	 * @throws Errors Con `forbidden`, `invalid_request`, `rate_limited` o `unavailable`.
+	 */
+	public function continue( int $actor, array $params, array $body, array $query ): array {
+		$this->assert_enabled();
+		$touched = $this->touch( $body );
+		$confirm = $body['confirm'] ?? false;
+		$key     = $body['key'] ?? null;
+		if ( ! is_bool( $confirm ) || ( null !== $key && ( ! is_string( $key ) || 1 !== preg_match( self::UUID, $key ) ) ) || ( $confirm && null === $key ) ) {
+			throw new Errors( 'invalid_request' );
+		}
+		if ( null === $this->continue ) {
+			throw new Errors( 'unavailable' );
+		}
+		try {
+			$result = ( $this->continue )( $touched['sid'], $confirm, $key );
+		} catch ( Errors $error ) {
+			throw $error;
+		} catch ( Throwable $error ) {
+			throw new Errors( 'unavailable' );
+		}
+		return $result + $this->rotation( $touched );
 	}
 
 	/**

@@ -970,6 +970,36 @@
             ]
         },
         {
+            "operation": "ChannelSetup_whatsappNumber",
+            "contract": [
+                "CAN04.yaml"
+            ],
+            "method": "GET",
+            "path": "/channel-setup/whatsapp-number",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "ChannelSetup_saveWhatsappNumber",
+            "contract": [
+                "CAN04.yaml"
+            ],
+            "method": "PUT",
+            "path": "/channel-setup/whatsapp-number",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
             "operation": "ChannelSetup_checklist",
             "contract": [
                 "ADM14.yaml"
@@ -2107,6 +2137,18 @@
             ],
             "method": "POST",
             "path": "/web/poll",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_continue",
+            "contract": [
+                "WEB01.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/continue",
             "capability": "",
             "access": "public",
             "registered": false,

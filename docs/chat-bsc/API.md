@@ -125,6 +125,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`ADM08.yaml`](contratos/ADM08.yaml) | ADM08 | extension | `Automations_list`, `Automations_update` | `routes/automations.php` |
 | [`ADM11.yaml`](contratos/ADM11.yaml) | ADM11 | extension | `Team_roster`, `Team_settings`, `Team_shift` | `routes/team.php` |
 | [`ADM13.yaml`](contratos/ADM13.yaml) | ADM13 | extension | `Audit_download`, `Audit_erase`, `Audit_export`, `Audit_list`, `Audit_review` | `routes/audit.php` |
+| [`CAN04.yaml`](contratos/CAN04.yaml) | CAN04 | extension | `ChannelSetup_saveWhatsappNumber`, `ChannelSetup_whatsappNumber` | `routes/channel-setup.php` |
 | [`ADM14.yaml`](contratos/ADM14.yaml) | ADM14 | extension | `ChannelSetup_checklist` | `routes/channel-setup.php` |
 | [`ADM18.yaml`](contratos/ADM18.yaml) | ADM18 | extension | `Playbook_draft`, `Playbook_get`, `Playbook_list`, `Playbook_preview`, `Playbook_publish`, `Playbook_unpublish` | `routes/playbook.php` |
 | [`ADM20.yaml`](contratos/ADM20.yaml) | ADM20 | extension | `Providers_delete`, `Providers_generate`, `Providers_save`, `Providers_status` | `routes/providers.php` |
@@ -137,7 +138,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
 | [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_command`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios`, `Simulation_view` | `routes/simulation.php` |
-| [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
+| [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_continue`, `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
 | [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartCheckout`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
 <!-- contratos:fin -->
 

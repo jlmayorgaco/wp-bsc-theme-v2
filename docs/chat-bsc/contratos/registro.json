@@ -136,6 +136,15 @@
       ]
     },
     {
+      "file": "docs/chat-bsc/contratos/CAN04.yaml",
+      "ticket": "CAN04",
+      "kind": "extension",
+      "operations": [
+        "ChannelSetup_saveWhatsappNumber",
+        "ChannelSetup_whatsappNumber"
+      ]
+    },
+    {
       "file": "docs/chat-bsc/contratos/ADM14.yaml",
       "ticket": "ADM14",
       "kind": "extension",
@@ -287,6 +296,7 @@
       "ticket": "WEB01",
       "kind": "extension",
       "operations": [
+        "Web_continue",
         "Web_open",
         "Web_poll",
         "Web_send"
@@ -340,7 +350,9 @@
     },
     "routes/channel-setup.php": {
       "operations": [
-        "ChannelSetup_checklist"
+        "ChannelSetup_checklist",
+        "ChannelSetup_saveWhatsappNumber",
+        "ChannelSetup_whatsappNumber"
       ]
     },
     "routes/control.php": {
@@ -471,6 +483,7 @@
     },
     "routes/web.php": {
       "operations": [
+        "Web_continue",
         "Web_open",
         "Web_poll",
         "Web_send"

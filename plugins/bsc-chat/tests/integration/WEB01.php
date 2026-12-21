@@ -891,7 +891,7 @@ try {
 	}
 	w1_check( 1 === preg_match( '/^openapi: 3\.1\.0\r?$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
 	w1_check( 1 === preg_match( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web\.php\r?$/m', $contract ), 'El contrato apunta al descriptor.' );
-	w1_check( 3 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las tres operaciones se declaran sin sesión de WordPress.' );
+	w1_check( 4 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las cuatro operaciones (con la de continuidad de CAN04) se declaran sin sesión de WordPress.' );
 	foreach ( array( 'sk-', 'secret', 'wpdb', 'password' ) as $leak ) {
 		w1_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 	}

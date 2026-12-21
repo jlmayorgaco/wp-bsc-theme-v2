@@ -63,6 +63,31 @@ final class WooSessionCart implements StoreCart {
 		return $this->ready()->can_buy( $offer, $quantity );
 	}
 
+	/**
+	 * Líneas de la bolsa para el traspaso a WhatsApp: producto, cantidad y nombre, nada más.
+	 *
+	 * No incluye variación, notas, dirección ni token. Si la tienda no puede cargar el carrito devuelve una lista vacía: el
+	 * traspaso sigue sin resumen en vez de fallar.
+	 *
+	 * @return list<array{product_id:int,quantity:int,label:string}>
+	 */
+	public function handoff_lines(): array {
+		try {
+			$lines = $this->ready()->lines();
+		} catch ( RuntimeException $error ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $lines as $line ) {
+			$out[] = array(
+				'product_id' => (int) $line['product_id'],
+				'quantity'   => (int) $line['quantity'],
+				'label'      => (string) $line['label'],
+			);
+		}
+		return $out;
+	}
+
 	/** Copia restaurable del carrito completo. */
 	public function snapshot(): mixed {
 		return $this->ready()->snapshot();

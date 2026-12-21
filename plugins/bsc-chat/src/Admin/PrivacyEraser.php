@@ -19,8 +19,9 @@ final class PrivacyEraser {
 	 *
 	 * @param Retention    $retention Operaciones de privacidad.
 	 * @param \Closure|null $profile Borra el perfil opcional de los pedidos de ese correo: `fn(string $email): int`.
+	 * @param \Closure|null $contacts Borra los contactos y resúmenes de continuidad web de esa titular (CAN04): `fn(string $email): int`.
 	 */
-	public function __construct( private readonly Retention $retention, private readonly ?\Closure $profile = null ) {}
+	public function __construct( private readonly Retention $retention, private readonly ?\Closure $profile = null, private readonly ?\Closure $contacts = null ) {}
 
 	/** Registra el filtro explícitamente durante el arranque. */
 	public function register(): void {
@@ -75,8 +76,9 @@ final class PrivacyEraser {
 		}
 		$count   = $this->retention->erase( $email );
 		$profile = null === $this->profile ? 0 : (int) ( $this->profile )( $email );
+		$web     = null === $this->contacts ? 0 : (int) ( $this->contacts )( $email );
 		return array(
-			'items_removed'  => $count + $profile > 0,
+			'items_removed'  => $count + $profile + $web > 0,
 			'items_retained' => true,
 			'messages'       => array( 'Se conservan bajas y referencias contables.' ),
 			'done'           => $count < Retention::PAGE_SIZE,

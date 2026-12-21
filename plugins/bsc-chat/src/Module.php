@@ -61,6 +61,9 @@ use BSC\Chat\Application\Sales\OnPaid;
 use BSC\Chat\Application\Sales\OnTracking;
 use BSC\Chat\Application\Sales\ResendPayLink;
 use BSC\Chat\Application\Web\ContinueOnWhatsApp;
+use BSC\Chat\Application\Web\LeaveContact;
+use BSC\Chat\Application\Web\RecordHandoffSummary;
+use BSC\Chat\Application\Web\WhatsAppNumber;
 use BSC\Chat\Ports\ContactFacts;
 use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
@@ -271,6 +274,8 @@ use BSC\Chat\Application\Workshops\OnBookingConfirmed;
 use BSC\Chat\Infrastructure\Store\PointsSource;
 use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
 use BSC\Chat\Storefront\CartRoute;
+use BSC\Chat\Infrastructure\Web\ContactVault;
+use BSC\Chat\Infrastructure\Web\HandoffVault;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Infrastructure\Web\WebHold;
@@ -331,6 +336,8 @@ final class Module {
 		'skin_profile' => array( 'profile_cipher' ),
 		'address_requests' => array( 'cipher' ),
 		'special_orders'   => array( 'cipher' ),
+		'web_contacts'     => array( 'contact_cipher' ),
+		'web_handoff'      => array( 'summary_cipher', 'replay_cipher' ),
 	);
 
 	/** Opción con el testigo (HMAC) de la clave de cifrado de esta instalación. Nunca guarda la clave. */
@@ -658,6 +665,8 @@ final class Module {
 		self::$overrides[ $name ] = $value;
 		// Solo se reconstruyen las piezas que capturan el sustituto. El resto sigue compartiendo la misma transacción.
 		unset( self::$services['deliver'], self::$services['process_turn'] );
+		// CAN04: la continuidad a WhatsApp y el canje de códigos capturan el catálogo de textos.
+		unset( self::$services['continue_on_whatsapp'], self::$services['link_threads'] );
 	}
 
 	/**
@@ -1463,7 +1472,7 @@ final class Module {
 			return $exporters;
 		}
 		try {
-			return ( new PrivacyExporter( self::retention() ) )->filter( $exporters );
+			return ( new PrivacyExporter( self::retention(), static fn( string $email ): array => self::privacy_web_contacts( $email, false ) ) )->filter( $exporters );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $exporters;
@@ -1481,11 +1490,62 @@ final class Module {
 			return $erasers;
 		}
 		try {
-			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ) ) )->filter( $erasers );
+			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ), static fn( string $email ): int => count( self::privacy_web_contacts( $email, true ) ) ) )->filter( $erasers );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $erasers;
 		}
+	}
+
+	/**
+	 * Contactos y resúmenes de continuidad web de la titular de un correo confirmado por WordPress (CAN04).
+	 *
+	 * El teléfono sale de lo que la propia titular dejó en la tienda (cuenta y pedidos con ese correo); el correo ya lo confirmó
+	 * WordPress. Nunca se busca por un número escrito por otra persona. Con `$erase` borra y devuelve una fila por contacto borrado.
+	 *
+	 * @param string $email Correo confirmado.
+	 * @param bool   $erase Verdadero para borrar; falso para exportar.
+	 * @return list<array{id:string,label:string,value:string}>
+	 */
+	public static function privacy_web_contacts( string $email, bool $erase ): array {
+		$email = strtolower( trim( $email ) );
+		if ( false === filter_var( $email, FILTER_VALIDATE_EMAIL ) ) {
+			return array();
+		}
+		$phones = array();
+		$user   = function_exists( 'get_user_by' ) ? get_user_by( 'email', $email ) : false;
+		if ( is_object( $user ) && isset( $user->ID ) && function_exists( 'get_user_meta' ) ) {
+			$phones[] = (string) get_user_meta( (int) $user->ID, 'billing_phone', true );
+		}
+		if ( function_exists( 'wc_get_orders' ) ) {
+			foreach ( wc_get_orders( array( 'limit' => 20, 'return' => 'objects', 'billing_email' => $email ) ) as $order ) {
+				$phones[] = (string) $order->get_billing_phone();
+			}
+		}
+		$actor = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		$out   = array();
+		$seen  = array();
+		try {
+			$contacts = self::leave_contact();
+			foreach ( $phones as $raw ) {
+				$normal = LeaveContact::normalize_phone( $raw );
+				if ( null === $normal || isset( $seen[ $normal ] ) ) {
+					continue;
+				}
+				$seen[ $normal ] = true;
+				if ( $erase ) {
+					$count = $contacts->erase( $normal, $actor );
+					for ( $i = 0; $i < $count; ++$i ) {
+						$out[] = array( 'id' => 'erased-' . count( $out ), 'label' => '', 'value' => '' );
+					}
+				} else {
+					$out = array_merge( $out, $contacts->export( $normal, $actor ) );
+				}
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'privacy_unavailable' );
+		}
+		return $out;
 	}
 
 	/**
@@ -1554,6 +1614,8 @@ final class Module {
 				'token'  => $job_id,
 			);
 			try {
+				// CAN04: un código de la web en el mensaje une los hilos si el teléfono coincide; no responde ni envía nada.
+				self::continue_from_whatsapp( $row['thread_id'], $burst['text'] );
 				// IA31: un sí o un no a la petición de permiso de un adjunto se atiende antes que el turno normal.
 				$out = self::media_answer( $thread, $burst['text'] ) ?? self::process_turn()->handle( $row['thread_id'], self::TEAM, $thread->generation, $thread->version, $burst['text'], 'text', $burst['risky'] );
 				if ( 'discarded' !== $out ) {
@@ -3492,7 +3554,7 @@ final class Module {
 				( new FollowupsController( new OutreachQueries( $store ), new CancelFollowup( $store ), new UpdateRules( $store ), self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
 			},
 			'setup_unavailable'     => static function () use ( $routes ): void {
-				( new ChannelSetupController( self::channel_checklist(), self::ACCOUNT, self::TEAM, self::CHANNELS, static fn(): bool => self::web_on() ) )->bind( $routes );
+				( new ChannelSetupController( self::channel_checklist(), self::ACCOUNT, self::TEAM, self::CHANNELS, static fn(): bool => self::web_on(), self::whatsapp_number() ) )->bind( $routes );
 			},
 			'audit_unavailable'     => static function () use ( $routes, $actor ): void {
 				( new AuditController( self::audit_queries(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
@@ -5456,7 +5518,9 @@ final class Module {
 						self::WEB_ACCOUNT,
 						static fn(): bool => self::web_bot_paused(),
 						static fn(): string => self::copy()->render( 'web-hold' )
-					)
+					),
+					// CAN04: continuidad a WhatsApp.
+					static fn( string $sid, bool $confirm, ?string $key ): array => self::web_continue( $sid, $confirm, $key )
 				);
 			}
 		);
@@ -7351,7 +7415,7 @@ final class Module {
 	/**
 	 * Continuidad entre hilos y reconocimiento de la clienta (CX04). Solo `recognise()` está conectado al turno: dice quién es la
 	 * clienta del hilo solo si su identidad está verificada contra una cuenta o su sesión trae un nonce válido. El código de
-	 * WhatsApp aún no está conectado: el canje del código es siempre nulo.
+	 * WhatsApp se conecta por `continue_on_whatsapp()` (CAN04): el código solo une si el teléfono que la visitante dejó coincide.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -7360,22 +7424,7 @@ final class Module {
 			'link_threads',
 			static function (): LinkThreads {
 				$store = new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $sid ): ?array => self::page_context()->current( $sid ), self::TEAM );
-				$codes = new ContinueOnWhatsApp(
-					self::clock(),
-					self::copy(),
-					array(
-						'issue'         => static function (): void {
-							throw new RuntimeException( 'handoff_unavailable' );
-						},
-						'redeem'        => static fn(): ?string => null,
-						'erase_session' => static fn(): int => 0,
-						'purge'         => static fn(): int => 0,
-					),
-					static fn(): bool => false,
-					static fn(): ?string => null,
-					static fn(): bool => false,
-					static fn(): bool => false
-				);
+				$codes = self::continue_on_whatsapp();
 				return new LinkThreads(
 					self::clock(),
 					$codes,
@@ -7384,7 +7433,16 @@ final class Module {
 					$store->identity_of( ... ),
 					$store->session_of( ... ),
 					$store->threads_of_customer( ... ),
-					static fn(): ?string => null,
+					// CAN04: el teléfono que la visitante dejó (E.164, guardado por el servidor). Sin él el código no une.
+					static function ( string $thread ): ?string {
+						try {
+							$contact = self::leave_contact()->contact_for_thread( $thread, self::TEAM );
+						} catch ( Throwable $error ) {
+							return null;
+						}
+						$phone = is_array( $contact ) ? ( $contact['phone'] ?? null ) : null;
+						return is_string( $phone ) && 1 === preg_match( '/^\+57[0-9]{10}$/D', $phone ) ? $phone : null;
+					},
 					$store->audit( ... )
 				);
 			}
@@ -7440,6 +7498,175 @@ final class Module {
 			)
 		);
 		return $reserve instanceof ReserveContact ? $reserve : throw new RuntimeException( 'reserve_unavailable' );
+	}
+
+	/**
+	 * Continuidad del chat web en WhatsApp (CAN04): enlace `wa.me` con código de un solo uso y resumen mínimo.
+	 *
+	 * El número oficial sale del ajuste `bsc_chat_whatsapp_number` (se edita por la API de configuración) y, de respaldo, de `BSC_CHAT_WHATSAPP_NUMBER`; sin él no hay enlace. Los códigos y el resumen viven en
+	 * `HandoffVault`; cada sesión puede pedir cinco enlaces por hora.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function continue_on_whatsapp(): ContinueOnWhatsApp {
+		$codes = self::once(
+			'continue_on_whatsapp',
+			static fn(): ContinueOnWhatsApp => new ContinueOnWhatsApp(
+				self::clock(),
+				self::copy(),
+				( new HandoffVault( self::db(), self::crypto() ) )->ops(),
+				static fn(): bool => self::web_on(),
+				static fn(): ?string => self::whatsapp_number()->current(),
+				static fn( string $sid ): bool => self::web_session_alive( $sid ),
+				static fn( string $sid ): bool => self::web_sessions()->hit( 'handoff', $sid, 5, 3600 )
+			)
+		);
+		return $codes instanceof ContinueOnWhatsApp ? $codes : throw new RuntimeException( 'continue_on_whatsapp_unavailable' );
+	}
+
+	/**
+	 * Número público de WhatsApp (CAN04): ajuste del sitio, no un secreto. Se guarda validado en E.164 con constancia sin el número.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function whatsapp_number(): WhatsAppNumber {
+		$number = self::once(
+			'whatsapp_number',
+			static fn(): WhatsAppNumber => new WhatsAppNumber(
+				static function (): ?string {
+					$value = function_exists( 'get_option' ) ? get_option( 'bsc_chat_whatsapp_number', '' ) : '';
+					return is_string( $value ) && '' !== $value ? $value : null;
+				},
+				static function ( string $value ): void {
+					if ( ! function_exists( 'update_option' ) || ! function_exists( 'delete_option' ) ) {
+						throw new RuntimeException( 'settings_unavailable' );
+					}
+					if ( '' === $value ) {
+						delete_option( 'bsc_chat_whatsapp_number' );
+					} elseif ( false === update_option( 'bsc_chat_whatsapp_number', $value, false ) && get_option( 'bsc_chat_whatsapp_number', '' ) !== $value ) {
+						throw new RuntimeException( 'settings_unavailable' );
+					}
+				},
+				static fn(): ?string => Configuration::value( 'BSC_CHAT_WHATSAPP_NUMBER' ),
+				static function ( int $actor, string $action ): void {
+					self::audit()->append( new Change( self::TEAM, 'whatsapp_number', 1, self::clock()->now(), null, null, $actor > 0 ? $actor : null, $action ) );
+				}
+			)
+		);
+		return $number instanceof WhatsAppNumber ? $number : throw new RuntimeException( 'whatsapp_number_unavailable' );
+	}
+
+	/**
+	 * Contactos que la visitante deja fuera de horario (WEB04). Hoy solo se lee el teléfono guardado para comprobar el código de
+	 * CAN04: ninguna ruta guarda contactos, y el aviso al equipo falla cerrado hasta que se conecte.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function leave_contact(): LeaveContact {
+		$leave = self::once(
+			'leave_contact',
+			static fn(): LeaveContact => new LeaveContact(
+				self::chat(),
+				self::work(),
+				self::clock(),
+				self::copy(),
+				( new ContactVault( self::db(), self::crypto() ) )->ops(),
+				static fn(): bool => self::web_on(),
+				static fn(): ?BusinessHours => null,
+				static fn( string $sid ): bool => self::web_session_alive( $sid ),
+				static fn( string $sid ): bool => self::web_sessions()->hit( 'contact', $sid, 5, 3600 ),
+				static function (): void {
+					throw new RuntimeException( 'contact_notice_unavailable' );
+				},
+				static fn(): string => '',
+				static function ( string $action, int $actor, int $count ): void {
+					self::audit()->append( new Change( self::TEAM, 'web_contact', 1, self::clock()->now(), null, null, $actor > 0 ? $actor : null, substr( $action, 0, 40 ) . ':' . $count ) );
+				},
+				self::WEB_ACCOUNT
+			)
+		);
+		return $leave instanceof LeaveContact ? $leave : throw new RuntimeException( 'leave_contact_unavailable' );
+	}
+
+	/**
+	 * Ruta `POST /web/continue` (CAN04). Sin `confirm` solo dice si hay oferta; con `confirm` arma el enlace con el código y el resumen
+	 * (bolsa de la tienda y asunto de la página). Nada se envía a WhatsApp: la clienta abre el enlace y escribe ella.
+	 *
+	 * @param string      $sid Sesión de la visitante, ya verificada por la guardia.
+	 * @param bool        $confirm Si pide el enlace.
+	 * @param string|null $key Clave del intento (ya validada como UUID).
+	 * @return array{status:string,reason?:string,url?:string,expires_in?:int}
+	 * @throws Errors Con `rate_limited` si la sesión superó su tope, o `unavailable`.
+	 */
+	private static function web_continue( string $sid, bool $confirm, ?string $key ): array {
+		try {
+			$codes = self::continue_on_whatsapp();
+			if ( ! $confirm ) {
+				return array( 'status' => $codes->available( $sid ) ? 'available' : 'none' );
+			}
+			$vault = new HandoffVault( self::db(), self::crypto() );
+			$now   = self::clock()->now();
+			// Misma clave, mismo resultado: repetir el clic no emite otro código ni gasta otro intento.
+			$again = null === $key ? null : $vault->recall( $sid, $key, $now );
+			$saved = is_string( $again ) ? json_decode( $again, true ) : null;
+			if ( is_array( $saved ) && is_string( $saved['url'] ?? null ) && is_int( $saved['expires_at'] ?? null ) && $saved['expires_at'] > $now->getTimestamp() ) {
+				return array(
+					'status'     => 'go',
+					'url'        => $saved['url'],
+					'expires_in' => min( ContinueOnWhatsApp::CODE_TTL, $saved['expires_at'] - $now->getTimestamp() ),
+				);
+			}
+			$subject = self::page_context()->current( $sid )['label'] ?? null;
+			$result  = $codes->link( $sid, true, ( new WooSessionCart() )->handoff_lines(), is_string( $subject ) ? $subject : null );
+			if ( 'ok' === $result['status'] && is_string( $result['url'] ) && is_int( $result['expires_in'] ) && null !== $key ) {
+				try {
+					$vault->remember( $sid, $key, (string) json_encode( array( 'url' => $result['url'], 'expires_at' => $now->getTimestamp() + $result['expires_in'] ) ) );
+				} catch ( Throwable $error ) {
+					unset( $error ); // Sin memoria de la clave el clic sigue valiendo; repetirlo emitiría otro código.
+				}
+			}
+		} catch ( Throwable $error ) {
+			throw new Errors( 'unavailable' );
+		}
+		if ( 'ok' === $result['status'] && is_string( $result['url'] ) && is_int( $result['expires_in'] ) ) {
+			return array(
+				'status'     => 'go',
+				'url'        => $result['url'],
+				'expires_in' => $result['expires_in'],
+			);
+		}
+		if ( 'rate_limited' === $result['reason'] ) {
+			throw new Errors( 'rate_limited' );
+		}
+		return array(
+			'status' => 'rejected',
+			'reason' => $result['reason'],
+		);
+	}
+
+	/**
+	 * CAN04: si el mensaje de WhatsApp trae un código de la web, intenta unir los hilos y, solo si el vínculo queda comprobado, deja el
+	 * resumen como aviso interno del hilo de WhatsApp (`RecordHandoffSummary`). No responde nada a la clienta ni envía mensajes: el turno sigue su curso normal. Un fallo aquí
+	 * no cambia el turno.
+	 *
+	 * @param string $thread_id Hilo de WhatsApp.
+	 * @param string $text Texto de la ráfaga.
+	 */
+	private static function continue_from_whatsapp( string $thread_id, #[SensitiveParameter] string $text ): void {
+		try {
+			$identity = ( new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $sid ): ?array => null, self::TEAM ) )->identity_of( $thread_id );
+			if ( null === $identity || 'whatsapp' !== $identity->channel ) {
+				return;
+			}
+			$result  = self::link_threads()->from_whatsapp( $thread_id, $identity, $text );
+			$handoff = self::continue_on_whatsapp()->claim_summary( $result );
+			// Aviso interno en el hilo de WhatsApp: lo ve el equipo en la bandeja y no se envía a la clienta.
+			if ( null !== $handoff ) {
+				( new RecordHandoffSummary( self::chat() ) )->record( $thread_id, self::TEAM, $handoff['summary'] );
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'handoff_unavailable' );
+		}
 	}
 
 	/**
