@@ -6,6 +6,8 @@ import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress
 import { uuid } from '../../api.js';
 import { ApiState, Loading } from '../../shell/States.jsx';
 import { FatalState, Heading, Modal, Notice, TabPanel, Tabs, clip, createAttempts, fatalKind, when } from './common.jsx';
+import { Recovered, Stepper } from './steps.jsx';
+import { clearStepDraft, listStepDrafts, readStepDraft, writeStepDraft } from './stepDrafts.js';
 
 const TOPICS = { envios: 'Envíos', devoluciones: 'Devoluciones', bubble_points: 'Bubble Points', pagos: 'Pagos', talleres: 'Talleres', producto: 'Producto' };
 const GAP_STATES = { open: 'Abierta', resolved: 'Resuelta', dismissed: 'Descartada' };
@@ -13,6 +15,23 @@ const PAGE = 25;
 const TABS = [{ id: 'entries', label: 'Respuestas' }, { id: 'gaps', label: 'Preguntas sin respuesta' }];
 const EMPTY_LIST = { items: [], next: null, loaded: false, error: '' };
 const BLANK = { topic: 'envios', title: '', body: '', source: '', valid_from: '', valid_until: '' };
+// UX09: la entrada se redacta en tres pasos (redacción, fuente y vigencia, revisión) y lo escrito queda en un borrador de la pestaña.
+const ED_STEPS = ['Redacción', 'Fuente y vigencia', 'Revisar y guardar'];
+const STEP_OF = { topic: 0, title: 0, body: 0, source: 1, valid_from: 1, valid_until: 1 };
+const FIELD_KEYS = Object.keys(BLANK);
+const draftScope = (kind, id) => 'knowledge:' + kind + (id === null || id === undefined ? '' : ':' + id);
+/** Un borrador guardado solo se acepta con todos los campos de texto y un paso válido. */
+function cleanDraft(saved) {
+  if (!saved || typeof saved !== 'object' || !saved.fields || typeof saved.fields !== 'object') return null;
+  const fields = {};
+  for (const key of FIELD_KEYS) {
+    if (typeof saved.fields[key] !== 'string') return null;
+    fields[key] = saved.fields[key];
+  }
+  if (!Object.prototype.hasOwnProperty.call(TOPICS, fields.topic)) fields.topic = 'envios';
+  const step = Number.isInteger(saved.step) && saved.step >= 0 && saved.step < ED_STEPS.length ? saved.step : 0;
+  return { fields, step, gap: saved.gap && Number.isInteger(saved.gap.id) ? { id: saved.gap.id, sample: String(saved.gap.sample || ''), topic: String(saved.gap.topic || '') } : null };
+}
 const TARGET = { draft: 'draft', publish: 'published', save_published: 'published', unpublish: 'draft' };
 
 const topicName = (topic) => TOPICS[topic] || topic;
@@ -47,6 +66,10 @@ export function Knowledge({ config, client }) {
   const [fields, setFields] = useState(BLANK);
   const [edNotice, setEdNotice] = useState(null);
   const [invalidField, setInvalidField] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [edStep, setEdStep] = useState(0);
+  const [recovered, setRecovered] = useState(false);
+  const [pending, setPending] = useState(() => listStepDrafts(config.userId, 'knowledge:'));
   const [confirm, setConfirm] = useState(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
@@ -65,12 +88,38 @@ export function Knowledge({ config, client }) {
   const ed = useRef(null);
   const asking = useRef(null);
   const root = useRef(null);
+  const stepRef = useRef(0);
+  const noKeep = useRef(false);
+  const lastStep = useRef(0);
+  const userId = config.userId;
 
   const setField = (patch) => {
     fieldsRef.current = { ...fieldsRef.current, ...patch };
     setFields(fieldsRef.current);
     if (invalidField) setInvalidField('');
+    const names = Object.keys(patch).filter((name) => fieldErrors[name]);
+    if (names.length) setFieldErrors((now) => { const next = { ...now }; names.forEach((name) => delete next[name]); return next; });
+    saveDraft();
   };
+  // El borrador de la pestaña sigue a lo escrito; si coincide con lo guardado en el servidor y no se ha avanzado, se quita.
+  function saveDraft() {
+    const mine = ed.current;
+    if (!mine || fatalRef.current || noKeep.current) return;
+    if (!dirty() && stepRef.current === 0) { clearStepDraft(userId, mine.scope); return; }
+    const gap = mine.gap !== null ? { id: mine.gap, sample: mine.sample, topic: fieldsRef.current.topic } : null;
+    writeStepDraft(userId, mine.scope, { fields: fieldsRef.current, step: stepRef.current, gap, title: fieldsRef.current.title.trim().slice(0, 80) });
+  }
+  const refreshPending = () => setPending(listStepDrafts(userId, 'knowledge:'));
+  function goStep(index, focusName) {
+    stepRef.current = index;
+    setEdStep(index);
+    saveDraft();
+    window.setTimeout(() => {
+      const scope = root.current ? root.current.querySelector('dialog[open]') : null;
+      const target = scope ? scope.querySelector(focusName ? '[data-field="' + focusName + '"]' : '[data-step-title]') : null;
+      if (target) target.focus();
+    }, 0);
+  }
   const setBusyBoth = (value) => { busyRef.current = value; setBusy(value); };
   const say = (text) => setStatus(text);
 
@@ -79,6 +128,7 @@ export function Knowledge({ config, client }) {
     const kind = fatalKind(error);
     if (!kind) return false;
     fatalRef.current = kind;
+    if (kind === 'forbidden') listStepDrafts(config.userId, 'knowledge:').forEach((item) => clearStepDraft(config.userId, item.scope));
     setFatal(kind);
     Object.values(aborts.current).forEach((controller) => controller && controller.abort());
     if (asking.current) { asking.current.resolve(false); asking.current = null; setConfirm(null); }
@@ -175,9 +225,19 @@ export function Knowledge({ config, client }) {
     const next = entry
       ? { topic: entry.topic, title: entry.title, body: entry.body, source: entry.source || '', valid_from: entry.valid_from || '', valid_until: entry.valid_until || '' }
       : { ...BLANK, topic: linkedGap && TOPICS[linkedGap.topic] ? linkedGap.topic : 'envios' };
-    fieldsRef.current = next;
-    setFields(next);
-    ed.current = { entry: entry || null, id: entry ? entry.id : null, version: entry ? entry.version : null, gap: linkedGap ? linkedGap.id : null, sample: linkedGap ? linkedGap.sample : '', last: 'draft', askAgain: false, initial: JSON.stringify(valuesOf(next)), key: null, sent: null, keyConflict: false };
+    noKeep.current = false;
+    const scope = entry ? draftScope('entry', entry.id) : (linkedGap ? draftScope('gap', linkedGap.id) : draftScope('new'));
+    const saved = cleanDraft(readStepDraft(userId, scope));
+    const resumed = saved !== null && JSON.stringify(valuesOf(saved.fields)) !== JSON.stringify(valuesOf(next));
+    const shown = resumed ? saved.fields : next;
+    fieldsRef.current = shown;
+    setFields(shown);
+    stepRef.current = resumed ? saved.step : 0;
+    lastStep.current = stepRef.current;
+    setEdStep(stepRef.current);
+    setRecovered(resumed);
+    setFieldErrors({});
+    ed.current = { scope, entry: entry || null, id: entry ? entry.id : null, version: entry ? entry.version : null, gap: linkedGap ? linkedGap.id : null, sample: linkedGap ? linkedGap.sample : '', last: 'draft', askAgain: false, initial: JSON.stringify(valuesOf(next)), key: null, sent: null, keyConflict: false };
     setEdNotice(null);
     setInvalidField('');
     setEditorOpen(true);
@@ -196,10 +256,57 @@ export function Knowledge({ config, client }) {
       if (error.status === 404) reload();
     }
   }
+  // Cerrar el editor resuelve lo escrito (se guardó, se descartó con confirmación o no había cambios): el borrador se va.
   function closeEditor() {
+    if (ed.current) clearStepDraft(userId, ed.current.scope);
     ed.current = null;
     setEditorOpen(false);
     setEdNotice(null);
+    setFieldErrors({});
+    setRecovered(false);
+    refreshPending();
+  }
+  function discardRecovered() {
+    const mine = ed.current;
+    if (!mine) return;
+    const base = mine.entry
+      ? { topic: mine.entry.topic, title: mine.entry.title, body: mine.entry.body, source: mine.entry.source || '', valid_from: mine.entry.valid_from || '', valid_until: mine.entry.valid_until || '' }
+      : { ...BLANK, topic: mine.gap !== null && TOPICS[fieldsRef.current.topic] ? fieldsRef.current.topic : 'envios' };
+    fieldsRef.current = base;
+    setFields(base);
+    setRecovered(false);
+    setFieldErrors({});
+    clearStepDraft(userId, mine.scope);
+    goStep(0, 'title');
+  }
+  async function resume(item) {
+    if (fatalRef.current || ed.current) return;
+    const parts = item.scope.split(':');
+    if (parts[1] === 'new') { openEditor({}); return; }
+    if (parts[1] === 'gap') {
+      const saved = cleanDraft(item.data);
+      if (saved && saved.gap) { openEditor({ gap: { id: saved.gap.id, sample: saved.gap.sample, topic: saved.gap.topic, state: 'open' } }); return; }
+    }
+    if (parts[1] === 'entry') {
+      const id = Number(parts[2]);
+      const cached = known.current.get(id);
+      if (cached) { openEditor({ entry: cached }); return; }
+      try {
+        const entry = await client.get('knowledge/' + id);
+        known.current.set(entry.id, entry);
+        openEditor({ entry });
+      } catch (error) {
+        if (deny(error)) return;
+        if (error.status === 404) { clearStepDraft(userId, item.scope); refreshPending(); setNotice({ text: 'La entrada de ese borrador ya no existe. Se descartó lo que habías escrito.' }); return; }
+        setNotice({ text: 'No se pudo abrir la entrada. Tu borrador sigue guardado en esta pestaña; inténtalo de nuevo.' });
+      }
+    }
+  }
+  function dropPending(item) {
+    clearStepDraft(userId, item.scope);
+    refreshPending();
+    const add = root.current ? root.current.querySelector('[data-new]') : null;
+    if (add) add.focus();
   }
   const dirty = () => ed.current !== null && JSON.stringify(valuesOf(fieldsRef.current)) !== ed.current.initial;
   async function cancelEditor() {
@@ -208,12 +315,35 @@ export function Knowledge({ config, client }) {
     closeEditor();
   }
   function invalid(name, text) {
-    setEdNotice({ text });
+    setEdNotice({ text, validation: true });
     setInvalidField(name);
+    setFieldErrors({ [name]: text });
+    // La validación vive junto al campo: si está en otro paso, se va a ese paso y se enfoca el campo.
+    stepRef.current = STEP_OF[name];
+    setEdStep(STEP_OF[name]);
+    saveDraft();
     window.setTimeout(() => {
       const input = root.current ? root.current.querySelector('dialog [data-field="' + name + '"]') : null;
       if (input) input.focus();
     }, 0);
+  }
+  /** Revisa los campos de un paso antes de avanzar. Devuelve true si se puede seguir. */
+  function checkStep(index) {
+    const v = valuesOf(fieldsRef.current);
+    // Solo se retira el aviso de una validación anterior: un conflicto o un fallo de red sigue a la vista al cambiar de paso.
+    setEdNotice((now) => (now && now.validation ? null : now));
+    setInvalidField('');
+    if (index === 0) {
+      if (v.title === '') { invalid('title', 'Escribe un título.'); return false; }
+      if (v.body === '') { invalid('body', 'Escribe la respuesta.'); return false; }
+    }
+    if (index === 1 && v.valid_from && v.valid_until && v.valid_until < v.valid_from) { invalid('valid_until', 'La fecha final no puede ser anterior a la inicial.'); return false; }
+    setFieldErrors({});
+    return true;
+  }
+  function nextStep() {
+    if (busyRef.current || !checkStep(stepRef.current)) return;
+    goStep(Math.min(stepRef.current + 1, ED_STEPS.length - 1));
   }
   function confirmText(mine, target, title) {
     const published = mine.entry !== null && mine.entry.status === 'published';
@@ -285,7 +415,12 @@ export function Knowledge({ config, client }) {
       }
     }
     if (error.status === 404) return setEdNotice({ text: mine.gap !== null ? 'La entrada o la pregunta de origen ya no existe. Tu texto sigue aquí.' : 'Esta entrada ya no existe. Tu texto sigue aquí.', discard: true });
-    if (error.status === 403) return setEdNotice({ text: 'Sin permiso para guardar: tu permiso cambió. Tu texto sigue aquí.' });
+    if (error.status === 403) {
+      // Sin permiso el texto sigue en pantalla para copiarlo, pero ya no se conserva en la pestaña (SEC04).
+      noKeep.current = true;
+      clearStepDraft(userId, mine.scope);
+      return setEdNotice({ text: 'Sin permiso para guardar: tu permiso cambió. Tu texto sigue aquí.' });
+    }
     if (error.status === 400) return setEdNotice({ text: 'El servidor rechazó el cambio. El texto es plano: no se admiten etiquetas ni marcas HTML, y publicar exige fuente. Tu texto sigue aquí.' });
     return setEdNotice({ text: 'No se pudo guardar. Tu texto sigue aquí.', retry: true });
   }
@@ -403,6 +538,23 @@ export function Knowledge({ config, client }) {
         </Notice>
       ) : null}
       <div hidden={mainHidden} data-main>
+        {!fatal && !editorOpen && pending.length ? (
+          <ul className="bsc-steps__pending" data-pending-drafts aria-label="Borradores sin terminar">
+            {pending.map((item) => {
+              const saved = cleanDraft(item.data);
+              const title = saved && saved.fields.title.trim() ? '«' + clip(saved.fields.title.trim(), 60) + '»' : 'sin título';
+              return (
+                <li className="bsc-app__manual" data-pending-draft={item.scope} key={item.scope}>
+                  <p>{'Tienes una entrada sin terminar: ' + title + '. Sigue guardada en esta pestaña; no se ha publicado.'}</p>
+                  <div className="bsc-asst__actions">
+                    <button type="button" className="bsc-app__button" data-pending-discard onClick={() => dropPending(item)}>Descartar</button>
+                    <button type="button" className="bsc-app__button bsc-app__button--solid" data-pending-resume disabled={busy} onClick={() => resume(item)}>Continuar</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         <Tabs label="Conocimiento" idPrefix="bsc-knowledge" tabs={TABS} current={tab} onChange={setTab} />
         {initialLoading ? <Loading text="Cargando las entradas…" /> : null}
         <TabPanel idPrefix="bsc-knowledge" id="entries" current={tab}>
@@ -524,38 +676,67 @@ export function Knowledge({ config, client }) {
         <form data-editor-form noValidate onSubmit={(e) => e.preventDefault()}>
           <h2 id="bsc-knowledge-editor-title">{ed.current && ed.current.entry ? 'Editar entrada' : 'Nueva entrada'}</h2>
           {ed.current && ed.current.gap !== null ? <p className="bsc-asst__origin" data-origin><strong>Pregunta de origen:</strong> <span>{ed.current.sample}</span></p> : null}
-          <div className="bsc-asst__field">
-            <label htmlFor="bsc-knowledge-topic">Tema</label>
-            <select id="bsc-knowledge-topic" data-field="topic" disabled={readOnly} value={fields.topic} onChange={(e) => setField({ topic: e.target.value })}>
-              {Object.entries(TOPICS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-            </select>
-          </div>
-          <div className="bsc-asst__field">
-            <label htmlFor="bsc-knowledge-title">Título</label>
-            <input id="bsc-knowledge-title" type="text" maxLength="400" autoComplete="off" aria-describedby="bsc-knowledge-title-hint" aria-invalid={invalidField === 'title' ? 'true' : undefined} data-field="title" readOnly={readOnly} value={fields.title} onChange={(e) => setField({ title: e.target.value })} />
-            <small id="bsc-knowledge-title-hint">Texto plano de una línea; se recorta a 120 caracteres.</small>
-          </div>
-          <div className="bsc-asst__field">
-            <label htmlFor="bsc-knowledge-body">Respuesta</label>
-            <textarea id="bsc-knowledge-body" rows="6" maxLength="4000" aria-describedby="bsc-knowledge-body-hint" aria-invalid={invalidField === 'body' ? 'true' : undefined} data-field="body" readOnly={readOnly} value={fields.body} onChange={(e) => setField({ body: e.target.value })} />
-            <small id="bsc-knowledge-body-hint">Texto plano, sin etiquetas HTML; se recorta a 1200 caracteres.</small>
-          </div>
-          <div className="bsc-asst__field">
-            <label htmlFor="bsc-knowledge-source">Fuente</label>
-            <input id="bsc-knowledge-source" type="text" maxLength="600" autoComplete="off" aria-describedby="bsc-knowledge-source-hint" aria-invalid={invalidField === 'source' ? 'true' : undefined} data-field="source" readOnly={readOnly} value={fields.source} onChange={(e) => setField({ source: e.target.value })} />
-            <small id="bsc-knowledge-source-hint">Obligatoria para publicar. Dónde consta esta respuesta.</small>
-          </div>
-          <div className="bsc-asst__dates">
-            <div className="bsc-asst__field">
-              <label htmlFor="bsc-knowledge-from">Vigente desde</label>
-              <input id="bsc-knowledge-from" type="date" data-field="valid_from" readOnly={readOnly} value={fields.valid_from} onChange={(e) => setField({ valid_from: e.target.value })} />
-            </div>
-            <div className="bsc-asst__field">
-              <label htmlFor="bsc-knowledge-until">Vigente hasta</label>
-              <input id="bsc-knowledge-until" type="date" aria-describedby="bsc-knowledge-until-hint" aria-invalid={invalidField === 'valid_until' ? 'true' : undefined} data-field="valid_until" readOnly={readOnly} value={fields.valid_until} onChange={(e) => setField({ valid_until: e.target.value })} />
-            </div>
-          </div>
-          <small id="bsc-knowledge-until-hint">Fechas de Colombia; el último día cuenta. Vacío: sin límite.</small>
+          <Stepper steps={ED_STEPS} current={edStep} label="Pasos de la entrada" onGo={(index) => goStep(index)} disabled={busy} />
+          {recovered ? <Recovered onDiscard={discardRecovered} disabled={busy}>Recuperamos lo que habías escrito en esta pestaña. Nada se ha guardado ni publicado todavía.</Recovered> : null}
+          {edStep === 0 ? (
+            <section data-panel="write" aria-labelledby="bsc-knowledge-step-write">
+              <h3 id="bsc-knowledge-step-write" tabIndex="-1" data-step-title>1. Redacción</h3>
+              <div className="bsc-asst__field">
+                <label htmlFor="bsc-knowledge-topic">Tema</label>
+                <select id="bsc-knowledge-topic" data-field="topic" disabled={readOnly} value={fields.topic} onChange={(e) => setField({ topic: e.target.value })}>
+                  {Object.entries(TOPICS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="bsc-asst__field">
+                <label htmlFor="bsc-knowledge-title">Título</label>
+                <input id="bsc-knowledge-title" type="text" maxLength="400" autoComplete="off" aria-describedby={'bsc-knowledge-title-hint' + (fieldErrors.title ? ' bsc-knowledge-title-error' : '')} aria-invalid={invalidField === 'title' ? 'true' : undefined} data-field="title" readOnly={readOnly} value={fields.title} onChange={(e) => setField({ title: e.target.value })} />
+                <small id="bsc-knowledge-title-hint">Texto plano de una línea; se recorta a 120 caracteres.</small>
+                {fieldErrors.title ? <p className="bsc-steps__invalid" id="bsc-knowledge-title-error" data-error-for="title">{fieldErrors.title}</p> : null}
+              </div>
+              <div className="bsc-asst__field">
+                <label htmlFor="bsc-knowledge-body">Respuesta</label>
+                <textarea id="bsc-knowledge-body" rows="6" maxLength="4000" aria-describedby={'bsc-knowledge-body-hint' + (fieldErrors.body ? ' bsc-knowledge-body-error' : '')} aria-invalid={invalidField === 'body' ? 'true' : undefined} data-field="body" readOnly={readOnly} value={fields.body} onChange={(e) => setField({ body: e.target.value })} />
+                <small id="bsc-knowledge-body-hint">Texto plano, sin etiquetas HTML; se recorta a 1200 caracteres.</small>
+                {fieldErrors.body ? <p className="bsc-steps__invalid" id="bsc-knowledge-body-error" data-error-for="body">{fieldErrors.body}</p> : null}
+              </div>
+            </section>
+          ) : null}
+          {edStep === 1 ? (
+            <section data-panel="source" aria-labelledby="bsc-knowledge-step-source">
+              <h3 id="bsc-knowledge-step-source" tabIndex="-1" data-step-title>2. Fuente y vigencia</h3>
+              <div className="bsc-asst__field">
+                <label htmlFor="bsc-knowledge-source">Fuente</label>
+                <input id="bsc-knowledge-source" type="text" maxLength="600" autoComplete="off" aria-describedby={'bsc-knowledge-source-hint' + (fieldErrors.source ? ' bsc-knowledge-source-error' : '')} aria-invalid={invalidField === 'source' ? 'true' : undefined} data-field="source" readOnly={readOnly} value={fields.source} onChange={(e) => setField({ source: e.target.value })} />
+                <small id="bsc-knowledge-source-hint">Obligatoria para publicar. Dónde consta esta respuesta.</small>
+                {fieldErrors.source ? <p className="bsc-steps__invalid" id="bsc-knowledge-source-error" data-error-for="source">{fieldErrors.source}</p> : null}
+              </div>
+              <div className="bsc-asst__dates">
+                <div className="bsc-asst__field">
+                  <label htmlFor="bsc-knowledge-from">Vigente desde</label>
+                  <input id="bsc-knowledge-from" type="date" data-field="valid_from" readOnly={readOnly} value={fields.valid_from} onChange={(e) => setField({ valid_from: e.target.value })} />
+                </div>
+                <div className="bsc-asst__field">
+                  <label htmlFor="bsc-knowledge-until">Vigente hasta</label>
+                  <input id="bsc-knowledge-until" type="date" aria-describedby={'bsc-knowledge-until-hint' + (fieldErrors.valid_until ? ' bsc-knowledge-until-error' : '')} aria-invalid={invalidField === 'valid_until' ? 'true' : undefined} data-field="valid_until" readOnly={readOnly} value={fields.valid_until} onChange={(e) => setField({ valid_until: e.target.value })} />
+                </div>
+              </div>
+              <small id="bsc-knowledge-until-hint">Fechas de Colombia; el último día cuenta. Vacío: sin límite.</small>
+              {fieldErrors.valid_until ? <p className="bsc-steps__invalid" id="bsc-knowledge-until-error" data-error-for="valid_until">{fieldErrors.valid_until}</p> : null}
+            </section>
+          ) : null}
+          {edStep === 2 ? (
+            <section data-panel="review" aria-labelledby="bsc-knowledge-step-review">
+              <h3 id="bsc-knowledge-step-review" tabIndex="-1" data-step-title>3. Revisar y guardar</h3>
+              <dl className="bsc-steps__review" data-review>
+                <div><dt>Tema</dt><dd>{topicName(fields.topic)}</dd></div>
+                <div><dt>Título</dt><dd>{fields.title.trim() || 'Falta el título'}</dd></div>
+                <div><dt>Respuesta</dt><dd>{fields.body.trim() ? clip(fields.body.trim(), 240) : 'Falta la respuesta'}</dd></div>
+                <div><dt>Fuente</dt><dd>{fields.source.trim() || 'Sin fuente (no se puede publicar)'}</dd></div>
+                <div><dt>Vigencia</dt><dd>{validity(fields)}</dd></div>
+              </dl>
+              <p className="bsc-asst__hint">{published ? 'Guardar cambios publica el texto nuevo de inmediato. Pasar a borrador hace que el asistente deje de usar esta respuesta.' : 'Guardar borrador no cambia lo que dice el asistente. Publicar sí: te pedirá confirmar.'}</p>
+            </section>
+          ) : null}
           {edNotice ? (
             <Notice
               data-editor-notice
@@ -579,9 +760,11 @@ export function Knowledge({ config, client }) {
               ) : null}
             </Notice>
           ) : null}
-          <div className="bsc-asst__actions">
+          <div className="bsc-asst__actions bsc-steps__nav">
             <button type="button" className="bsc-app__button" data-editor-cancel onClick={cancelEditor}>Cancelar</button>
-            {published ? (
+            {edStep > 0 ? <button type="button" className="bsc-app__button" data-prev disabled={busy} onClick={() => goStep(edStep - 1)}>Anterior</button> : null}
+            {edStep < ED_STEPS.length - 1 ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-next disabled={busy} onClick={nextStep}>Siguiente</button> : null}
+            {edStep === ED_STEPS.length - 1 ? (published ? (
               <>
                 <button type="button" className="bsc-app__button" data-editor-action="save_published" disabled={busy || readOnly} onClick={() => saveEntry(TARGET.save_published, false)}>Guardar cambios</button>
                 <button type="button" className="bsc-app__button bsc-app__button--solid" data-editor-action="unpublish" disabled={busy || readOnly} onClick={() => saveEntry(TARGET.unpublish, false)}>Pasar a borrador</button>
@@ -591,7 +774,7 @@ export function Knowledge({ config, client }) {
                 <button type="button" className="bsc-app__button" data-editor-action="draft" disabled={busy || readOnly} onClick={() => saveEntry(TARGET.draft, false)}>Guardar borrador</button>
                 <button type="button" className="bsc-app__button bsc-app__button--solid" data-editor-action="publish" disabled={busy || readOnly} onClick={() => saveEntry(TARGET.publish, false)}>Publicar</button>
               </>
-            )}
+            )) : null}
           </div>
         </form>
       </Modal>

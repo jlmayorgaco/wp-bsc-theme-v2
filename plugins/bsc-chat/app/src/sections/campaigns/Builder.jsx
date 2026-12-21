@@ -5,6 +5,8 @@
 // Cada escritura lleva versión (si aplica) y una clave de idempotencia que se repite al reintentar; un 4xx la libera.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
+import { Recovered, StepProgress } from '../assistant/steps.jsx';
+import { clearStepDraft, readStepDraft, writeStepDraft } from '../assistant/stepDrafts.js';
 
 const BAJA = 'Responde BAJA si no quieres recibir más mensajes.';
 const RECIPES = [
@@ -31,6 +33,23 @@ const STEPS = ['Cuándo', 'A quién', 'Qué mensaje', 'Límites y revisión'];
 const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
 const SKIPS = { permission_missing: 'sin autorización vigente', purchased: 'compraron después', agenda_rejected: 'rechazadas por la agenda' };
 const DAY = 86400000;
+// UX09: lo escrito se guarda en esta pestaña (sessionStorage, por persona) y la purga de la sesión lo borra.
+const DRAFT = 'campaign:new';
+const BLANK = { recipe: '', name: '', date: '', time: '10:00', kind: 'lapsed', days: '90', productId: '', categoryId: '', body: '' };
+
+/** Un borrador guardado solo se acepta con todos los campos de texto y un paso entre 0 y 3. */
+function restoreDraft(userId, signature) {
+  const saved = readStepDraft(userId, DRAFT);
+  if (!saved || saved.season !== signature || !saved.form || typeof saved.form !== 'object') return null;
+  const form = {};
+  for (const key of Object.keys(BLANK)) {
+    if (typeof saved.form[key] !== 'string') return null;
+    form[key] = saved.form[key];
+  }
+  if (form.kind !== '' && !Object.prototype.hasOwnProperty.call(KINDS, form.kind)) return null;
+  const step = Number.isInteger(saved.step) && saved.step >= 0 && saved.step <= 3 ? saved.step : 0;
+  return { form, step };
+}
 
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 const people = (size) => (size === 1 ? '1 persona' : size + ' personas');
@@ -130,8 +149,13 @@ const describe = (id, error, hint) => [error ? id + '-error' : '', hint ? id + '
 
 export function Builder({ config, client, focus }) {
   const [season] = useState(() => seasonFromHash(config));
-  const [form, setForm] = useState(() => (season ? seasonForm(season) : { recipe: '', name: '', date: '', time: '10:00', kind: 'lapsed', days: '90', productId: '', categoryId: '', body: '' }));
-  const [step, setStep] = useState(0);
+  const signature = season ? season.key + ':' + season.date : '';
+  const [restored] = useState(() => restoreDraft(config.userId, signature));
+  const fresh = useRef(null);
+  if (fresh.current === null) fresh.current = season ? seasonForm(season) : BLANK;
+  const [form, setForm] = useState(() => (restored ? restored.form : fresh.current));
+  const [step, setStep] = useState(restored ? restored.step : 0);
+  const [recovered, setRecovered] = useState(Boolean(restored));
   const [errors, setErrors] = useState({});
   const [campaign, setCampaign] = useState(null);
   const [audience, setAudience] = useState(null);
@@ -166,7 +190,23 @@ export function Builder({ config, client, focus }) {
     if (target) target.focus();
   }, [step, campaign === null]);
 
+  // Cada cambio de texto o de paso queda en el borrador; si todo vuelve al inicio, el borrador se quita.
+  useEffect(() => {
+    if (campaign || fatal || blocked.current) return;
+    if (step === 0 && JSON.stringify(form) === JSON.stringify(fresh.current)) clearStepDraft(config.userId, DRAFT);
+    else writeStepDraft(config.userId, DRAFT, { season: signature, step, form });
+  }, [form, step, campaign, fatal]);
+
   const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
+
+  function discard() {
+    clearStepDraft(config.userId, DRAFT);
+    setForm(fresh.current);
+    setStep(0);
+    setErrors({});
+    setFailure('');
+    setRecovered(false);
+  }
 
   function pickRecipe(recipe) {
     set({ recipe: recipe.id, kind: recipe.kind, days: String(recipe.days), name: form.name || recipe.name, body: recipe.body, productId: '', categoryId: '' });
@@ -189,6 +229,8 @@ export function Builder({ config, client, focus }) {
     const kind = fatalKind(error);
     if (!kind) return false;
     blocked.current = kind;
+    // Sin permiso la persona ya no puede conservar lo escrito (SEC04); con la sesión vencida sí, para recuperarlo al volver.
+    if (kind === 'forbidden') clearStepDraft(config.userId, DRAFT);
     setFatal(kind);
     return true;
   }
@@ -242,11 +284,31 @@ export function Builder({ config, client, focus }) {
     }
   }
 
+  /** Antes de crear se revisan los tres pasos de texto: un borrador recuperado puede traer una fecha ya vencida. */
+  function createChecked() {
+    for (let index = 0; index < 3; index += 1) {
+      const found = validate(index, form);
+      if (Object.keys(found).length) {
+        setStep(index);
+        setErrors(found);
+        const first = Object.keys(found)[0];
+        window.setTimeout(() => {
+          const field = root.current ? root.current.querySelector('#bsc-cmp-' + first) : null;
+          if (field) field.focus();
+        }, 0);
+        return;
+      }
+    }
+    create();
+  }
+
   const create = () => write('create', {
     body: payload(form),
     invalid: 'El servidor rechazó la campaña: revisa nombre, hora, segmento y que el texto incluya BAJA.',
     send: (options) => client.post('campaigns', payload(form), options),
     done: (created) => {
+      clearStepDraft(config.userId, DRAFT);
+      setRecovered(false);
       setCampaign(created);
       setNote('Borrador creado. Falta armar la audiencia y programar.');
     },
@@ -333,6 +395,8 @@ export function Builder({ config, client, focus }) {
         </section>
       ) : (
         <div className="bsc-bld__form" data-form="">
+          {recovered ? <Recovered onDiscard={discard} disabled={busy}>Recuperamos lo que habías escrito en esta pestaña. Sigue donde lo dejaste o empieza de cero.</Recovered> : null}
+          <StepProgress steps={STEPS} current={step} />
           <ol className="bsc-bld__steps" aria-label="Pasos de la campaña">
             {STEPS.map((label, index) => (
               <li key={label} aria-current={index === step ? 'step' : undefined} data-step={index + 1} data-done={index < step ? 'true' : 'false'}>
@@ -439,8 +503,9 @@ export function Builder({ config, client, focus }) {
           <div className="bsc-aut__actions bsc-bld__nav">
             {step > 0 ? <button type="button" className="bsc-app__button" data-prev="" disabled={busy} onClick={() => { setErrors({}); setFailure(''); setStep(step - 1); }}>Anterior</button> : null}
             {step < 3 ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-next="" onClick={next}>Siguiente</button> : null}
-            {step === 3 ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-create="" disabled={busy} onClick={create}>Crear borrador</button> : null}
+            {step === 3 ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-create="" disabled={busy} onClick={createChecked}>Crear borrador</button> : null}
           </div>
+          <p className="bsc-aut__hint" data-draft-note="">Lo que escribes se guarda en esta pestaña mientras la sesión siga abierta. Nada se publica hasta que programes la campaña.</p>
         </div>
       )}
 

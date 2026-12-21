@@ -8,6 +8,8 @@ import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { uuid } from '../../api.js';
 import { FatalState, Heading, Modal, Notice, fatalKind } from '../assistant/common.jsx';
 import { clock, whenYear } from './format.js';
+import { StepProgress } from '../assistant/steps.jsx';
+import { clearStepDraft, readStepDraft, writeStepDraft } from '../assistant/stepDrafts.js';
 
 const ENTITIES = {
   thread: 'Conversación', message: 'Mensaje', note: 'Nota', cart: 'Bolsa', delivery: 'Envío', privacy: 'Privacidad',
@@ -30,6 +32,19 @@ const FILTER_ENTITIES = [
 const PAGE = 50;
 const CONFIRM_WORD = 'BORRAR';
 const BLANK = { actor: '', entity: '', action: '', from: '', to: '' };
+// UX09: solo los filtros del registro se recuerdan en la pestaña. El correo de la clienta nunca: es un dato personal.
+const DRAFT = 'privacy:filters';
+const STEPS = ['Escribir el correo', 'Revisar los datos', 'Exportar o borrar'];
+function restoreFilters(userId) {
+  const saved = readStepDraft(userId, DRAFT);
+  if (!saved || !saved.form || typeof saved.form !== 'object') return null;
+  const form = {};
+  for (const key of Object.keys(BLANK)) {
+    if (typeof saved.form[key] !== 'string' || saved.form[key].length > 64) return null;
+    form[key] = saved.form[key];
+  }
+  return JSON.stringify(form) === JSON.stringify(BLANK) ? null : form;
+}
 
 // Colombia no cambia de hora: un día local empieza a las 05:00 UTC.
 function dayStart(value, plusDays) {
@@ -83,7 +98,8 @@ export function Privacy({ config, client }) {
   const [firstFailed, setFirstFailed] = useState(false);
   const [listBusy, setListBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const [form, setForm] = useState(BLANK);
+  const [restored] = useState(() => restoreFilters(config.userId));
+  const [form, setForm] = useState(restored || BLANK);
   const [filterNote, setFilterNote] = useState('');
   // Privacidad.
   const [privacyOn, setPrivacyOn] = useState(canPrivacy);
@@ -115,6 +131,7 @@ export function Privacy({ config, client }) {
 
   function lock(kind, text) {
     fatalRef.current = kind;
+    if (kind === 'forbidden') clearStepDraft(config.userId, DRAFT);
     if (controller.current) controller.current.abort();
     setFatal({ kind, text });
   }
@@ -176,9 +193,22 @@ export function Privacy({ config, client }) {
   }
   useEffect(() => {
     alive.current = true;
+    if (restored) {
+      const parsed = readFilters(restored);
+      if (parsed.error) setFilterNote(parsed.error);
+      else activeRef.current = parsed.query;
+      setStatus('Recuperamos los filtros que tenías en esta pestaña.');
+    }
     load();
     return () => { alive.current = false; if (controller.current) controller.current.abort(); };
   }, []);
+
+  // Los filtros escritos quedan en el borrador de la pestaña; vacíos, se quita.
+  useEffect(() => {
+    if (fatal) return;
+    if (JSON.stringify(form) === JSON.stringify(BLANK)) clearStepDraft(config.userId, DRAFT);
+    else writeStepDraft(config.userId, DRAFT, { form });
+  }, [form, fatal]);
 
   function search(event) {
     event.preventDefault();
@@ -471,6 +501,7 @@ export function Privacy({ config, client }) {
         <section className="bsc-set__block" aria-labelledby="bsc-privacy-tools" data-privacy-block>
           <h2 id="bsc-privacy-tools">Datos de una clienta</h2>
           <p className="bsc-set__hint">Primero revisa qué hay: la revisión cuenta los datos sin mostrarlos. Exportar y borrar quedan en el registro. La exportación se descarga una sola vez, vence a los 15 minutos y nunca se envía por los canales del chat.</p>
+          <StepProgress steps={STEPS} current={review ? 2 : (privBusy && !exportInfo && reviewStatus === 'Revisando…' ? 1 : 0)} />
           <form className="bsc-set__review" data-review noValidate onSubmit={runReview}>
             <label>Correo de la clienta
               <input
@@ -493,7 +524,7 @@ export function Privacy({ config, client }) {
             </label>
             <button type="submit" className="bsc-app__button bsc-app__button--solid" data-review-go="" disabled={privBusy}>Revisar datos</button>
           </form>
-          <p className="bsc-set__hint" id="bsc-privacy-email-help">Escribe el correo con el que compró o escribió. La revisión no muestra mensajes.</p>
+          <p className="bsc-set__hint" id="bsc-privacy-email-help">Escribe el correo con el que compró o escribió. La revisión no muestra mensajes. El correo no se guarda en el navegador: si recargas, se escribe de nuevo.</p>
           <p className="bsc-set__result" data-review-status role="status" aria-live="polite">{reviewStatus}</p>
           {review ? (
             <div data-found>

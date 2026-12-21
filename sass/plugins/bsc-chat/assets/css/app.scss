@@ -4,6 +4,7 @@
 @use 'controls';
 @use '_inbox' as inbox;
 @use 'sections';
+@use 'steps';
 
 // Aplicación de Chat BSC dentro de wp-admin (APP01).
 //
@@ -40,6 +41,7 @@ $focus: var(--bsc-app-focus);
 	@include base.shell;
 	@include inbox.inbox;
 	@include sections.sections;
+	@include steps.layout;
 
 	@include workspace.layout;
 

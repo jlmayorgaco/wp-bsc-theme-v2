@@ -1,0 +1,185 @@
+// UX09 · Pasos recuperables de los ajustes largos (Privacidad, Conocimiento, Guías de venta y Constructor de campañas).
+// Mismo lenguaje que Conversaciones: tokens `--bsc-app-*`, línea fina, rosa solo para el paso actual. Se incluye dentro de
+// #bsc-chat-app con `@include steps.layout;` (app.scss no lo incluye todavía: lo cablea quien recompila).
+@mixin layout {
+	.bsc-steps__progress {
+		margin: var(--bsc-app-space-3) 0 var(--bsc-app-space-2);
+	}
+
+	.bsc-steps__now {
+		margin: 0 0 var(--bsc-app-space-2);
+		color: var(--bsc-app-ink);
+		font-size: var(--bsc-app-fs-sm);
+		font-weight: 700;
+	}
+
+	.bsc-steps__bar {
+		height: 6px;
+		overflow: hidden;
+		border: var(--bsc-app-bw) solid var(--bsc-app-line);
+		border-radius: var(--bsc-app-radius-pill);
+		background: var(--bsc-app-surface);
+
+		span {
+			display: block;
+			height: 100%;
+			background: var(--bsc-app-pink);
+			transition: width 0.2s ease;
+		}
+	}
+
+	.bsc-steps__list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-5);
+		margin: var(--bsc-app-space-2) 0 var(--bsc-app-space-4);
+		padding: 0;
+		list-style: none;
+
+		li {
+			color: var(--bsc-app-muted);
+			font-size: var(--bsc-app-fs-sm);
+		}
+
+		li[aria-current="step"] {
+			color: var(--bsc-app-ink);
+			font-weight: 700;
+			box-shadow: inset 0 -3px var(--bsc-app-pink);
+		}
+
+		li[data-state="done"] {
+			color: var(--bsc-app-ink);
+		}
+
+		span[aria-hidden="true"] {
+			display: inline-grid;
+			place-items: center;
+			width: 22px;
+			height: 22px;
+			border: var(--bsc-app-bw-strong) solid currentcolor;
+			border-radius: 50%;
+			font-size: var(--bsc-app-fs-xs);
+		}
+	}
+
+	.bsc-steps__go {
+		min-height: var(--bsc-app-touch);
+		padding: 0 var(--bsc-app-space-1);
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: var(--bsc-app-focus-width) solid var(--bsc-app-focus);
+			outline-offset: var(--bsc-app-focus-offset);
+		}
+	}
+
+	.bsc-steps__recovered,
+	.bsc-steps__pending li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		margin: var(--bsc-app-space-3) 0;
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		border: var(--bsc-app-bw) solid var(--bsc-app-line);
+		border-left: 4px solid var(--bsc-app-pink);
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
+
+		p {
+			flex: 1 1 240px;
+			margin: 0;
+		}
+	}
+
+	.bsc-steps__pending {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.bsc-steps__invalid {
+		margin: var(--bsc-app-space-1) 0 0;
+		color: var(--bsc-app-danger);
+		font-weight: 700;
+	}
+
+	.bsc-steps__review {
+		display: grid;
+		grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		margin: 0 0 var(--bsc-app-space-3);
+		overflow-wrap: anywhere;
+
+		dt {
+			color: var(--bsc-app-muted);
+		}
+
+		dd {
+			margin: 0;
+		}
+	}
+
+	.bsc-steps__jump {
+		min-height: 32px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	// La botonera del paso queda al alcance del pulgar dentro del diálogo, sin recorrer los campos.
+	dialog .bsc-steps__nav {
+		position: sticky;
+		bottom: 0;
+		margin-top: var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-2) 0;
+		border-top: var(--bsc-app-bw) solid var(--bsc-app-line);
+		background: var(--bsc-app-panel);
+	}
+
+	// En el constructor la botonera acompaña al paso: la acción siempre está al alcance sin recorrer límites ni vista previa.
+	.bsc-bld__nav {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		margin-top: var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-2) 0;
+		border-top: var(--bsc-app-bw) solid var(--bsc-app-line);
+		background: var(--bsc-app-surface);
+	}
+
+	@container bscapp (max-width: 520px) {
+		.bsc-steps__list {
+			gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		}
+
+		.bsc-steps__list li:not([aria-current="step"]) .bsc-steps__go,
+		.bsc-steps__list li:not([aria-current="step"]) .bsc-steps__label {
+			font-size: 0;
+		}
+
+		.bsc-steps__list li:not([aria-current="step"]) span[aria-hidden="true"] {
+			font-size: var(--bsc-app-fs-xs);
+		}
+
+		.bsc-steps__review {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.bsc-steps__bar span {
+			transition: none;
+		}
+	}
+}

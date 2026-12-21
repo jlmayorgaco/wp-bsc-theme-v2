@@ -1,5 +1,6 @@
 // Datos puros de Conversaciones (APP02): agrupar, filtrar, mezclar y dar formato. Sin React ni red.
 // Reglas tomadas de assets/js/inbox.js, thread.js, store.js y app.js de la bandeja PHP.
+import { clearStepDrafts } from '../assistant/stepDrafts.js';
 
 export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Web' };
 export const STATE_NAMES = { waiting: 'Por revisar', human: 'En atención', bot: 'Con el bot', resolved: 'Resuelta' };
@@ -345,6 +346,8 @@ export function purgeSession(session) {
   // UX10: el filtro propio es de la persona, no de la sesión de la demostración: solo la sesión de la tienda lo borra.
   if (session.userId > 0 && !session.demo) clearMine(session.userId);
 }
+  // UX09: los borradores de los ajustes largos (sessionStorage) también son de la persona: la purga los borra.
+  if (session.userId > 0 && !session.demo) clearStepDrafts(session.userId);
 
 /** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */
 export function purgeThreadDrafts(session, threadId) {

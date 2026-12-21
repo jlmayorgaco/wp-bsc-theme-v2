@@ -5,6 +5,8 @@ import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress
 import { uuid } from '../../api.js';
 import { ApiState, Loading } from '../../shell/States.jsx';
 import { FatalState, Heading, Modal, Notice, createAttempts, fatalKind, points, when } from './common.jsx';
+import { Recovered, Stepper } from './steps.jsx';
+import { clearStepDraft, listStepDrafts, readStepDraft, writeStepDraft } from './stepDrafts.js';
 
 const NAMES = {
   stock: 'Precio y stock', explore: 'Asesoría de rutina', price_concern: 'Dudas de precio', compare_sizes: 'Comparar tallas',
@@ -65,6 +67,10 @@ function stateOf(guide) {
   return 'Sin guía';
 }
 
+// UX09: la guía se arma en cuatro pasos (estilo, qué decir, reglas y notas, revisar y aplicar). Lo escrito queda en un borrador de la pestaña.
+const ED_STEPS = ['Estilo', 'Qué decir', 'Reglas y notas', 'Revisar y aplicar'];
+const STEP_OF = { tone: 0, emoji: 0, length: 0, highlight: 1, situations: 1, priorities: 1, ask: 2, escalate: 2, restrict: 2, avoid: 2, context: 2 };
+const draftScope = (intent) => 'playbook:' + intent;
 const BLANK = { tone: 'inherit', emoji: 'inherit', length: 'inherit', highlight: [], priorities: [], escalate: [], restrict: [], situations: [], ask: [], avoid: '', context: '' };
 
 function formOf(draft) {
@@ -85,7 +91,26 @@ function bodyOf(form, orders) {
   };
 }
 
+/** Un borrador guardado solo se acepta con la forma exacta de una guía en edición y un paso válido. */
+function cleanDraft(saved) {
+  if (!saved || typeof saved !== 'object' || !saved.form || typeof saved.form !== 'object') return null;
+  const form = {};
+  for (const key of Object.keys(BLANK)) {
+    const value = saved.form[key];
+    if (Array.isArray(BLANK[key])) {
+      if (!Array.isArray(value) || value.length > 40 || !value.every((item) => typeof item === 'string' && item.length <= 64)) return null;
+      form[key] = value.slice();
+    } else {
+      if (typeof value !== 'string' || value.length > 4000) return null;
+      form[key] = value;
+    }
+  }
+  const step = Number.isInteger(saved.step) && saved.step >= 0 && saved.step < ED_STEPS.length ? saved.step : 0;
+  return { form, step };
+}
+
 export function Playbook({ config, client }) {
+  const userId = config.userId;
   const extra = config.assistant || {};
   const asks = extra.asks || {};
   const terms = Object.fromEntries((Array.isArray(extra.terms) ? extra.terms : []).map((term) => [String(term.id), term.name]));
@@ -108,8 +133,13 @@ export function Playbook({ config, client }) {
   const [edNotice, setEdNotice] = useState(null);
   const [preview, setPreview] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [edStep, setEdStep] = useState(0);
+  const [recovered, setRecovered] = useState(false);
+  const [pending, setPending] = useState(() => listStepDrafts(config.userId, 'playbook:'));
   const [, bump] = useState(0);
 
+  const stepRef = useRef(0);
+  const noKeep = useRef(false);
   const busyRef = useRef(false);
   const fatalRef = useRef(null);
   const formRef = useRef(BLANK);
@@ -126,12 +156,44 @@ export function Playbook({ config, client }) {
   const say = (text) => setStatus(text);
   const values = () => bodyOf(formRef.current, optionsRef.current);
   const dirty = () => ed.current !== null && JSON.stringify(values()) !== ed.current.initial;
-  const patch = (change) => { formRef.current = { ...formRef.current, ...change }; setForm(formRef.current); };
+  function keepDraft() {
+    const mine = ed.current;
+    if (!mine || fatalRef.current || noKeep.current) return;
+    if (!dirty() && stepRef.current === 0) { clearStepDraft(userId, draftScope(mine.intent)); return; }
+    writeStepDraft(userId, draftScope(mine.intent), { form: formRef.current, step: stepRef.current });
+  }
+  const patch = (change) => { formRef.current = { ...formRef.current, ...change }; setForm(formRef.current); keepDraft(); };
+  const refreshPending = () => setPending(listStepDrafts(userId, 'playbook:'));
+  function goStep(index, focusSelector) {
+    stepRef.current = index;
+    setEdStep(index);
+    keepDraft();
+    window.setTimeout(() => {
+      const scope = root.current ? root.current.querySelector('dialog[open]') : null;
+      const target = scope ? scope.querySelector(focusSelector || '[data-step-title]') : null;
+      if (target) target.focus({ preventScroll: true });
+    }, 0);
+  }
+  function discardRecovered() {
+    const mine = ed.current;
+    if (!mine) return;
+    const base = formOf(mine.draft);
+    formRef.current = base;
+    setForm(base);
+    setRecovered(false);
+    clearStepDraft(userId, draftScope(mine.intent));
+    goStep(0, '[data-field="tone"]');
+  }
+  const fieldSelector = (field) => '[data-field="' + field + '"], [data-group-field="' + field + '"] input';
+  function goField(field) {
+    goStep(STEP_OF[field] === undefined ? 3 : STEP_OF[field], STEP_OF[field] === undefined ? undefined : fieldSelector(field));
+  }
 
   function deny(error) {
     const kind = fatalKind(error);
     if (!kind) return false;
     fatalRef.current = kind;
+    if (kind === 'forbidden') listStepDrafts(config.userId, 'playbook:').forEach((item) => clearStepDraft(config.userId, item.scope));
     setFatal(kind);
     if (listing.current) listing.current.abort();
     if (previewing.current) previewing.current.abort();
@@ -205,16 +267,27 @@ export function Playbook({ config, client }) {
   // ---- Editor ----
   function openEditor(guide) {
     if (fatalRef.current || ed.current) return;
-    const next = formOf(guide.draft);
+    noKeep.current = false;
+    const base = formOf(guide.draft);
+    const saved = cleanDraft(readStepDraft(userId, draftScope(guide.intent)));
+    const resumed = saved !== null && JSON.stringify(bodyOf(saved.form, optionsRef.current)) !== JSON.stringify(bodyOf(base, optionsRef.current));
+    const next = resumed ? saved.form : base;
     formRef.current = next;
     setForm(next);
-    ed.current = { intent: guide.intent, draft: guide.draft, live: guide.live, version: guide.draft ? guide.draft.version : 0, last: 'draft', askAgain: false, initial: JSON.stringify(bodyOf(next, optionsRef.current)) };
+    stepRef.current = resumed ? saved.step : 0;
+    setEdStep(stepRef.current);
+    setRecovered(resumed);
+    ed.current = { intent: guide.intent, draft: guide.draft, live: guide.live, version: guide.draft ? guide.draft.version : 0, last: 'draft', askAgain: false, initial: JSON.stringify(bodyOf(base, optionsRef.current)) };
     setEdNotice(null);
     setPreview(null);
     setEditorOpen(true);
   }
+  // Cerrar el editor resuelve lo escrito (se guardó, se descartó con confirmación o no había cambios): el borrador se va.
   function closeEditor() {
+    if (ed.current) clearStepDraft(userId, draftScope(ed.current.intent));
     ed.current = null;
+    setRecovered(false);
+    refreshPending();
     if (previewing.current) previewing.current.abort();
     setEditorOpen(false);
     setEdNotice(null);
@@ -240,11 +313,7 @@ export function Playbook({ config, client }) {
     if (!focus || result.ok) return;
     const first = result.problems.map((problem) => problem.field).find((field) => field !== '*');
     if (!first) return;
-    window.setTimeout(() => {
-      const scope = root.current ? root.current.querySelector('dialog') : null;
-      const target = scope ? scope.querySelector('[data-field="' + first + '"], [data-group-field="' + first + '"] input') : null;
-      if (target) target.focus({ preventScroll: true });
-    }, 0);
+    goField(first);
   }
   async function previewOnly() {
     const mine = ed.current;
@@ -296,7 +365,12 @@ export function Playbook({ config, client }) {
       return setEdNotice({ text: 'El servidor rechazó la guía y no se publicó. Corrige lo marcado y vuelve a intentarlo. Tu texto sigue aquí.' });
     }
     if (error.status === 404) return setEdNotice({ text: 'Este tipo de pregunta ya no existe. Tu texto sigue aquí.', discard: true });
-    if (error.status === 403) return setEdNotice({ text: 'Sin permiso para guardar o publicar guías: tu permiso cambió. Tu texto sigue aquí.' });
+    if (error.status === 403) {
+      // Sin permiso el texto sigue en pantalla para copiarlo, pero ya no se conserva en la pestaña (SEC04).
+      noKeep.current = true;
+      clearStepDraft(userId, draftScope(mine.intent));
+      return setEdNotice({ text: 'Sin permiso para guardar o publicar guías: tu permiso cambió. Tu texto sigue aquí.' });
+    }
     if (error.status === 400) return setEdNotice({ text: 'El servidor rechazó el texto: pasa del límite o trae caracteres que no se admiten. Tu texto sigue aquí.' });
     return setEdNotice({ text: stepFailure(step), retry: true });
   }
@@ -461,6 +535,24 @@ export function Playbook({ config, client }) {
       ) : null}
       {!fatal && phase === 'loading' ? <Loading text="Cargando las guías…" /> : null}
       {!fatal && phase === 'error' ? <ApiState error={loadError} config={config} subject="las guías" onRetry={() => { setPhase('loading'); load(); }} /> : null}
+      {!fatal && phase === 'ready' && !editorOpen && pending.length ? (
+        <ul className="bsc-steps__pending" data-pending-drafts aria-label="Guías sin terminar">
+          {pending.map((item) => {
+            const intent = item.scope.slice('playbook:'.length);
+            const guide = guides.find((entry) => entry.intent === intent);
+            if (!guide) return null;
+            return (
+              <li className="bsc-app__manual" data-pending-draft={item.scope} key={item.scope}>
+                <p>{'Tienes una guía sin terminar: «' + name(intent) + '». Sigue guardada en esta pestaña; no se ha publicado.'}</p>
+                <div className="bsc-asst__actions">
+                  <button type="button" className="bsc-app__button" data-pending-discard onClick={() => { clearStepDraft(userId, item.scope); refreshPending(); }}>Descartar</button>
+                  <button type="button" className="bsc-app__button bsc-app__button--solid" data-pending-resume disabled={busy} onClick={() => openEditor(guide)}>Continuar</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {!fatal && phase === 'ready' ? (
         <ul className="bsc-asst__list" data-guides aria-label="Guías por tipo de pregunta">
           {guides.map((guide) => {
@@ -491,33 +583,58 @@ export function Playbook({ config, client }) {
           <p className="bsc-asst__meta" data-editor-meta>
             {mine ? [mine.draft ? 'Borrador versión ' + mine.draft.version + ', guardado ' + when(mine.draft.updated_at) + '.' : 'Todavía no hay borrador.', mine.live ? 'Publicada: versión ' + mine.live.number + '.' : 'Sin guía publicada.'].join(' ') : ''}
           </p>
-          {Object.entries(SELECTS).map(([key, select]) => (
-            <div className="bsc-asst__field" key={key}>
-              <label htmlFor={'bsc-playbook-' + key}>{select.label}</label>
-              <select id={'bsc-playbook-' + key} data-field={key} aria-describedby={described(key, 'bsc-playbook-' + key + '-hint')} aria-invalid={marked(key) ? 'true' : undefined} disabled={readOnly} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })}>
-                {Object.entries(select.options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-              </select>
-              <small id={'bsc-playbook-' + key + '-hint'}>{select.hint}</small>
-            </div>
-          ))}
-          {GROUP_ORDER.map((group) => checkGroup(group, GROUPS[group].label, GROUPS[group].hint, boxList(group), group === 'ask'))}
-          {checkGroup('priorities', 'Categorías o marcas a priorizar', 'Se eligen de la tienda, hasta 5.', (
-            options.priorities.length === 0
-              ? <p className="bsc-asst__hint">La tienda no tiene categorías para elegir.</p>
-              : <div className="bsc-asst__terms" tabIndex="0" role="group" aria-label="Categorías y marcas de la tienda">{boxList('priorities')}</div>
-          ), true)}
-          {Object.entries(TEXTS).map(([key, field]) => {
-            const used = key === 'context' ? points(form.context) : lines(form.avoid).length;
-            return (
+          <Stepper steps={ED_STEPS} current={edStep} label="Pasos de la guía" onGo={(index) => goStep(index)} disabled={busy} />
+          {recovered ? <Recovered onDiscard={discardRecovered} disabled={busy}>Recuperamos lo que habías escrito en esta pestaña. Nada se ha guardado ni publicado todavía.</Recovered> : null}
+          {edStep === 0 ? (
+            <section data-panel="style" aria-labelledby="bsc-playbook-step-style">
+              <h3 id="bsc-playbook-step-style" tabIndex="-1" data-step-title>1. Estilo</h3>
+            {Object.entries(SELECTS).map(([key, select]) => (
               <div className="bsc-asst__field" key={key}>
-                <label htmlFor={'bsc-playbook-' + key}>{field.label}</label>
-                <textarea id={'bsc-playbook-' + key} rows={field.rows} data-field={key} aria-describedby={described(key, 'bsc-playbook-' + key + '-hint')} aria-invalid={marked(key) ? 'true' : undefined} readOnly={readOnly} value={form[key]}
-                  onChange={(e) => patch({ [key]: key === 'context' ? Array.from(e.target.value).slice(0, LIMITS.context).join('') : e.target.value })} />
-                <small id={'bsc-playbook-' + key + '-hint'}>{field.hint + ' '}<span data-count={key}>{used + ' de ' + field.max + ' ' + field.unit + '.'}</span></small>
+                <label htmlFor={'bsc-playbook-' + key}>{select.label}</label>
+                <select id={'bsc-playbook-' + key} data-field={key} aria-describedby={described(key, 'bsc-playbook-' + key + '-hint')} aria-invalid={marked(key) ? 'true' : undefined} disabled={readOnly} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })}>
+                  {Object.entries(select.options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                </select>
+                <small id={'bsc-playbook-' + key + '-hint'}>{select.hint}</small>
               </div>
-            );
-          })}
-          {mine && mine.live ? (
+            ))}
+            </section>
+          ) : null}
+          {edStep === 1 ? (
+            <section data-panel="say" aria-labelledby="bsc-playbook-step-say">
+              <h3 id="bsc-playbook-step-say" tabIndex="-1" data-step-title>2. Qué decir</h3>
+            {['highlight', 'situations'].map((group) => checkGroup(group, GROUPS[group].label, GROUPS[group].hint, boxList(group), false))}
+            {checkGroup('priorities', 'Categorías o marcas a priorizar', 'Se eligen de la tienda, hasta 5.', (
+              options.priorities.length === 0
+                ? <p className="bsc-asst__hint">La tienda no tiene categorías para elegir.</p>
+                : <div className="bsc-asst__terms" tabIndex="0" role="group" aria-label="Categorías y marcas de la tienda">{boxList('priorities')}</div>
+            ), true)}
+            </section>
+          ) : null}
+          {edStep === 2 ? (
+            <section data-panel="rules" aria-labelledby="bsc-playbook-step-rules">
+              <h3 id="bsc-playbook-step-rules" tabIndex="-1" data-step-title>3. Reglas y notas</h3>
+            {['ask', 'escalate', 'restrict'].map((group) => checkGroup(group, GROUPS[group].label, GROUPS[group].hint, boxList(group), group === 'ask'))}
+            {Object.entries(TEXTS).map(([key, field]) => {
+              const used = key === 'context' ? points(form.context) : lines(form.avoid).length;
+              return (
+                <div className="bsc-asst__field" key={key}>
+                  <label htmlFor={'bsc-playbook-' + key}>{field.label}</label>
+                  <textarea id={'bsc-playbook-' + key} rows={field.rows} data-field={key} aria-describedby={described(key, 'bsc-playbook-' + key + '-hint')} aria-invalid={marked(key) ? 'true' : undefined} readOnly={readOnly} value={form[key]}
+                    onChange={(e) => patch({ [key]: key === 'context' ? Array.from(e.target.value).slice(0, LIMITS.context).join('') : e.target.value })} />
+                  <small id={'bsc-playbook-' + key + '-hint'}>{field.hint + ' '}<span data-count={key}>{used + ' de ' + field.max + ' ' + field.unit + '.'}</span></small>
+                </div>
+              );
+            })}
+            </section>
+          ) : null}
+          {edStep === 3 ? (
+            <section data-panel="review" aria-labelledby="bsc-playbook-step-review">
+              <h3 id="bsc-playbook-step-review" tabIndex="-1" data-step-title>4. Revisar y aplicar</h3>
+              <dl className="bsc-steps__review" data-review>{summary(values())}</dl>
+              <p className="bsc-asst__hint">Vista previa y Guardar borrador no cambian lo que dice el asistente. Publicar sí: primero se revisa la guía y te pedirá confirmar.</p>
+            </section>
+          ) : null}
+          {edStep === 3 && mine && mine.live ? (
             <details className="bsc-asst__live" data-live>
               <summary data-live-summary>{'Versión publicada ' + mine.live.number}</summary>
               <dl data-live-body>{summary(mine.live)}</dl>
@@ -537,7 +654,7 @@ export function Playbook({ config, client }) {
               {edNotice.current ? <details data-current open><summary>Versión guardada por la otra persona</summary><dl data-current-body>{summary(edNotice.current)}</dl></details> : null}
             </Notice>
           ) : null}
-          {preview ? (
+          {preview && edStep === 3 ? (
             <section className="bsc-asst__preview-box" data-preview aria-labelledby="bsc-playbook-preview-title">
               <h3 id="bsc-playbook-preview-title">Vista previa</h3>
               <div data-preview-body role="status" aria-live="polite">
@@ -570,18 +687,24 @@ export function Playbook({ config, client }) {
                 ) : (
                   <>
                     <p className="bsc-asst__found">No se puede publicar todavía. Corrige lo siguiente y vuelve a probar:</p>
-                    <ul className="bsc-asst__problems">{problems.map((problem, index) => <li id={'bsc-playbook-problem-' + index} key={index}>{problemLine(problem)}</li>)}</ul>
+                    <ul className="bsc-asst__problems">{problems.map((problem, index) => <li id={'bsc-playbook-problem-' + index} key={index}>{problemLine(problem)}{problem.field !== '*' && STEP_OF[problem.field] !== undefined ? <> <button type="button" className="bsc-steps__jump" data-jump={problem.field} onClick={() => goField(problem.field)}>Ir al campo</button></> : null}</li>)}</ul>
                   </>
                 )}
               </div>
             </section>
           ) : null}
-          <div className="bsc-asst__actions">
+          <div className="bsc-asst__actions bsc-steps__nav">
             <button type="button" className="bsc-app__button" data-editor-cancel onClick={cancelEditor}>Cancelar</button>
-            <button type="button" className="bsc-app__button" data-editor-action="preview" disabled={busy || readOnly} onClick={previewOnly}>Vista previa</button>
-            <button type="button" className="bsc-app__button" data-editor-action="draft" disabled={busy || readOnly} onClick={saveDraft}>Guardar borrador</button>
-            <button type="button" className="bsc-app__button bsc-app__button--solid" data-editor-action="publish" disabled={busy || readOnly} onClick={() => publish(false)}>Publicar</button>
-            {mine && mine.live ? <button type="button" className="bsc-app__button" data-editor-action="unpublish" disabled={busy || readOnly} onClick={() => unpublish(false)}>Despublicar</button> : null}
+            {edStep > 0 ? <button type="button" className="bsc-app__button" data-prev disabled={busy} onClick={() => goStep(edStep - 1)}>Anterior</button> : null}
+            {edStep < ED_STEPS.length - 1 ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-next disabled={busy} onClick={() => goStep(edStep + 1)}>Siguiente</button> : null}
+            {edStep === ED_STEPS.length - 1 ? (
+              <>
+                <button type="button" className="bsc-app__button" data-editor-action="preview" disabled={busy || readOnly} onClick={previewOnly}>Vista previa</button>
+                <button type="button" className="bsc-app__button" data-editor-action="draft" disabled={busy || readOnly} onClick={saveDraft}>Guardar borrador</button>
+                <button type="button" className="bsc-app__button bsc-app__button--solid" data-editor-action="publish" disabled={busy || readOnly} onClick={() => publish(false)}>Publicar</button>
+                {mine && mine.live ? <button type="button" className="bsc-app__button" data-editor-action="unpublish" disabled={busy || readOnly} onClick={() => unpublish(false)}>Despublicar</button> : null}
+              </>
+            ) : null}
           </div>
         </form>
       </Modal>

@@ -338,6 +338,9 @@ async function shot(page, info, name) {
 }
 
 const hash = (page) => page.evaluate(() => window.location.hash);
+// UX09: los editores de Conocimiento y de Guías van por pasos. `next` avanza n pasos; `step` va a un paso ya hecho.
+const next = async (page, n = 1) => { for (let i = 0; i < n; i += 1) await page.locator('dialog[open] [data-next]').click(); };
+const step = (page, n) => page.locator('dialog[open] [data-go-step="' + n + '"]').click();
 const status = (page) => page.locator('[data-status]').first();
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -531,18 +534,22 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     // Nueva entrada: validaciones sin llamar al servidor.
     await page.locator('[data-new]').click();
     await expect(page.locator('dialog[open] [data-field="title"]')).toBeFocused();
-    await page.locator('dialog [data-editor-action="publish"]').click();
+    await next(page);
     await expect(page.locator('[data-editor-notice]')).toContainText('Escribe un título.');
+    await expect(page.locator('[data-error-for="title"]')).toHaveText('Escribe un título.');
     await page.locator('dialog [data-field="title"]').fill('Envíos a Medellín');
     await page.locator('dialog [data-field="body"]').fill('Medellín recibe en dos días hábiles.');
+    await next(page, 2);
     await page.locator('dialog [data-editor-action="publish"]').click();
     await expect(page.locator('[data-editor-notice]')).toContainText('Para publicar indica la fuente');
+    await expect(page.locator('[data-error-for="source"]')).toBeVisible();
     await page.locator('dialog [data-field="source"]').fill('Política de envíos');
     await page.locator('dialog [data-field="valid_from"]').fill('2026-02-01');
     await page.locator('dialog [data-field="valid_until"]').fill('2026-01-01');
-    await page.locator('dialog [data-editor-action="draft"]').click();
+    await next(page);
     await expect(page.locator('[data-editor-notice]')).toContainText('La fecha final no puede ser anterior');
     await page.locator('dialog [data-field="valid_until"]').fill('2026-12-31');
+    await next(page);
     expect(writes(state, 'knowledge')).toHaveLength(0);
     await shot(page, info, 'app03-1440-conocimiento-editor');
     // Publicar pide confirmar; cancelar no escribe.
@@ -579,13 +586,17 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await open(page, '#/asistente/conocimiento');
     await page.getByRole('button', { name: 'Editar «Plazo de envío a Bogotá»' }).click();
     await page.locator('dialog [data-field="body"]').fill('Mi texto: Bogotá recibe el mismo día.');
+    await next(page, 2);
     // Otra persona guarda antes.
     Object.assign(state.entries[0], { body: 'Texto de la otra persona.', version: 2 });
     await page.locator('dialog [data-editor-action="save_published"]').click();
     await page.locator('[data-confirm-ok]').click();
     await expect(page.locator('[data-editor-notice]')).toContainText('Otra persona guardó antes que tú');
     await expect(page.locator('[data-current]')).toContainText('Texto de la otra persona.');
+    await expect(page.locator('dialog [data-review]')).toContainText('Mi texto: Bogotá recibe el mismo día.');
+    await step(page, 1);
     await expect(page.locator('dialog [data-field="body"]')).toHaveValue('Mi texto: Bogotá recibe el mismo día.');
+    await next(page, 2);
     await shot(page, info, 'app03-1440-conocimiento-conflicto');
     await page.getByRole('button', { name: 'Guardar sobre la versión actual' }).click();
     await page.locator('[data-confirm-ok]').click();
@@ -600,6 +611,7 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await page.locator('[data-new]').click();
     await page.locator('dialog [data-field="title"]').fill('Entrada única');
     await page.locator('dialog [data-field="body"]').fill('Texto de la entrada única.');
+    await next(page, 2);
     state.lose = 'knowledge';
     await page.locator('dialog [data-editor-action="draft"]').dblclick();
     await expect(page.locator('[data-editor-notice]')).toContainText('No se pudo guardar. Tu texto sigue aquí.');
@@ -626,6 +638,7 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await expect(page.locator('dialog [data-field="topic"]')).toHaveValue('envios');
     await page.locator('dialog [data-field="title"]').fill('Envíos a Leticia');
     await page.locator('dialog [data-field="body"]').fill('Leticia se atiende por transportadora aérea.');
+    await next(page, 2);
     await page.locator('dialog [data-editor-action="draft"]').click();
     await expect(status(page)).toHaveText('Borrador guardado.');
     expect(writes(state, 'knowledge')[0].body.gap).toBe(11);
@@ -645,11 +658,13 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await page.locator('[data-new]').click();
     await page.locator('dialog [data-field="title"]').fill('Texto que no se pierde');
     await page.locator('dialog [data-field="body"]').fill('Cuerpo escrito.');
+    await next(page, 2);
     state.status['POST knowledge'] = { status: 401 };
     await page.locator('dialog [data-editor-action="draft"]').click();
     await expect(page.locator('dialog [data-editor-notice]')).toContainText('Sesión vencida');
-    await expect(page.locator('dialog [data-field="title"]')).toHaveValue('Texto que no se pierde');
     await expect(page.locator('dialog [data-editor-action="draft"]')).toBeDisabled();
+    await step(page, 1);
+    await expect(page.locator('dialog [data-field="title"]')).toHaveValue('Texto que no se pierde');
     await expect(page.locator('[data-main]')).toBeHidden();
     await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
   });
@@ -662,12 +677,14 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await expect(page.locator('[data-guide="explore"] .bsc-asst__badge')).toHaveText('Sin guía');
     await page.getByRole('button', { name: 'Editar guía de «Asesoría de rutina»' }).click();
     await expect(page.locator('dialog [data-field="tone"]')).toBeFocused();
-    // Vacía: no se puede publicar.
+    // Vacía: no se puede publicar (la revisión y las acciones están en el paso 4).
+    await next(page, 3);
     await page.locator('dialog [data-editor-action="publish"]').click();
     await expect(page.locator('[data-preview-body]')).toContainText('La guía está vacía');
     await expect(page.locator('[data-confirm-title]')).toBeHidden();
     expect(writes(state, 'playbook/explore/publish')).toHaveLength(0);
-    // Límites de casillas y contadores.
+    // Límites de casillas y contadores (las preguntas, las reglas y las frases están en el paso 3).
+    await step(page, 3);
     await page.locator('dialog [data-group="ask"][value="skin_type"]').check();
     await page.locator('dialog [data-group="ask"][value="first_goal"]').check();
     await page.locator('dialog [data-group="ask"][value="sensitivity"]').check();
@@ -676,11 +693,16 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await expect(page.locator('[data-count="ask"]')).toContainText('3 de 3 elegidas.');
     await page.locator('dialog [data-field="avoid"]').fill('https://malo.test\notra');
     await expect(page.locator('[data-count="avoid"]')).toContainText('2 de 10 frases.');
+    await next(page);
     await page.locator('dialog [data-editor-action="preview"]').click();
     await expect(page.locator('.bsc-asst__problems')).toContainText('Frases a evitar, frase 1: «https» trae un dato concreto');
+    await page.locator('dialog [data-jump="avoid"]').click();
     await expect(page.locator('dialog [data-field="avoid"]')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('dialog [data-field="avoid"]')).toBeFocused();
     await page.locator('dialog [data-field="avoid"]').fill('frase prohibida');
+    await step(page, 1);
     await page.locator('dialog [data-field="tone"]').selectOption('brief');
+    await next(page, 3);
     await page.locator('dialog [data-editor-action="preview"]').click();
     await expect(page.locator('[data-preview-body]')).toContainText('Lo que recibe el asistente');
     await expect(page.locator('[data-preview-body]')).toContainText('1. ¿Pregunta skin_type?');
@@ -694,6 +716,7 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     expect(writes(state, 'playbook/explore/publish')[0].body).toEqual({ version: 1 });
     // Despublicar pide confirmar y vuelve a «Sin guía».
     await page.getByRole('button', { name: 'Editar guía de «Asesoría de rutina»' }).click();
+    await next(page, 3);
     await page.locator('dialog [data-editor-action="unpublish"]').click();
     await page.locator('[data-confirm-ok]').click();
     await expect(status(page)).toHaveText('Guía despublicada.');
@@ -704,16 +727,23 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     const state = await serve(context);
     await open(page, '#/asistente/guias');
     await page.getByRole('button', { name: 'Editar guía de «Precio y stock»' }).click();
+    await next(page, 2);
     await page.locator('dialog [data-field="context"]').fill('Mi nota del equipo');
+    await step(page, 1);
     await page.locator('dialog [data-field="tone"]').selectOption('professional');
+    await next(page, 3);
     // Otra persona guarda un borrador nuevo antes.
     state.playbook[0].draft = { ...state.playbook[0].draft, version: 3, context: 'Nota de la otra persona', tone: 'enthusiastic' };
     await page.locator('dialog [data-editor-action="draft"]').click();
     await expect(page.locator('[data-editor-notice]')).toContainText('Otra persona guardó antes que tú');
     await expect(page.locator('[data-current]')).toContainText('Nota de la otra persona');
     await expect(page.locator('[data-current]')).toContainText('Entusiasta');
+    await expect(page.locator('dialog [data-review]')).toContainText('Mi nota del equipo');
+    await step(page, 3);
     await expect(page.locator('dialog [data-field="context"]')).toHaveValue('Mi nota del equipo');
+    await step(page, 1);
     await expect(page.locator('dialog [data-field="tone"]')).toHaveValue('professional');
+    await next(page, 3);
     await shot(page, info, 'app03-1440-guias-conflicto');
     await page.getByRole('button', { name: 'Guardar sobre la versión actual' }).click();
     await expect(status(page)).toHaveText('Borrador guardado.');
