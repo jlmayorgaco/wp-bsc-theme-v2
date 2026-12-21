@@ -137,7 +137,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
 | [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_command`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios`, `Simulation_view` | `routes/simulation.php` |
 | [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
-| [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
+| [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartCheckout`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
 <!-- contratos:fin -->
 
 Cobertura. La base cubre las 39 operaciones de [openapi.yaml](openapi.yaml): 35 de `Routes::OPERATIONS` y 4 de `WebhookController`. Las rutas montadas por `routes/*.php` son aparte: cada archivo de rutas debe tener su contrato en la tabla anterior. Un archivo de rutas sin contrato, o con operaciones que su contrato no declara, es una ruta huérfana.

@@ -8,6 +8,11 @@
  * Rendimiento: el script es diferido y al cargarse no hace nada visible ni de red. La hoja y la burbuja aparecen cuando
  * la página queda en reposo (requestIdleCallback) o en la primera interacción, lo que ocurra antes. El chat no se
  * consulta hasta que la visitante envía su primer mensaje, o hasta que recarga una conversación ya empezada.
+ *
+ * Acción de checkout (VENTA06): el botón de pago lo decide el servidor, nunca el texto de la conversación. Tras recibir
+ * respuestas se pregunta a `/web/cart/checkout` si la sesión tiene una acción vigente; el estado no trae la dirección. Al pulsar
+ * se pide la dirección con la clave del clic y se navega a ella solo si es https, del mismo origen, sin credenciales, consulta
+ * ni fragmento y con la forma de un enlace de canje. La dirección no se escribe en el DOM, el almacenamiento ni la consola.
  */
 (function (root) {
 	'use strict';
@@ -52,7 +57,13 @@
 		pause: 'Espera unos segundos antes de volver a intentarlo.',
 		denied: 'El chat no está disponible en este momento. Vuelve a intentarlo más tarde.',
 		new1: ' mensaje nuevo',
-		newN: ' mensajes nuevos'
+		newN: ' mensajes nuevos',
+		actionHint: 'Tu pedido está listo. Lo revisarás en la tienda antes de pagar.',
+		actionGo: 'Ir al pago seguro',
+		actionBusy: 'Abriendo…',
+		actionRevoked: 'Este enlace de compra ya no está disponible. Escríbele a BSC en este chat y te enviamos uno nuevo.',
+		linkSent: 'Te enviamos tu enlace de compra. Usa el botón «Ir al pago seguro» para revisarlo antes de pagar.',
+		actionFailure: 'No pudimos abrir el pago. Revisa tu conexión y pulsa el botón otra vez.'
 	};
 
 	function uuid() {
@@ -90,6 +101,24 @@
 		if (/<[A-Za-z/!?]/.test(text)) return 'markup';
 		if (/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(text.replace(/[\n\t]/g, ''))) return 'chars';
 		return '';
+	}
+
+	/**
+	 * Destino que el navegador puede abrir: https, del mismo origen que la tienda, sin credenciales, consulta ni fragmento, y con
+	 * la forma de un enlace de canje (el último tramo es un secreto de 64 hexadecimales). Vacío si no cumple cualquiera.
+	 */
+	function safeTarget(value) {
+		if (typeof value !== 'string' || value.length > 300) return '';
+		let url;
+		try { url = new URL(value); } catch (e) { return ''; }
+		if (url.protocol !== 'https:' || url.origin !== root.location.origin || url.username || url.password || url.search || url.hash) return '';
+		return /^\/(?:[A-Za-z0-9._-]+\/)*[a-f0-9]{64}$/.test(url.pathname) ? url.href : '';
+	}
+
+	/** La entrega del enlace de compra llega como texto con una forma exacta. Ese texto (y su secreto) no se pinta ni se guarda. */
+	function hideLink(text) {
+		const match = /^Enlace de compra BSC: (https:\/\/\S+)$/.exec(text);
+		return match && safeTarget(match[1]) ? TEXT.linkSent : text;
 	}
 
 	/** Ruta de la página que acepta el contrato: sin dominio ni consulta y con el alfabeto permitido. */
@@ -137,6 +166,14 @@
 			this.shownStatus = null;
 			this.renew = false;
 			this.renewals = 0;
+			// Acción de checkout (VENTA06): nada de esto se guarda; tras recargar se vuelve a preguntar al servidor.
+			this.actionAfter = 0;
+			this.actionTimer = 0;
+			this.checking = false;
+			this.recheck = -1;
+			this.checkRetries = 0;
+			this.going = false;
+			this.goKey = '';
 		}
 
 		// ----- Almacenamiento: solo sessionStorage, con un tope de mensajes. -----
@@ -206,6 +243,13 @@
 			log.setAttribute('aria-label', 'Mensajes');
 			const empty = element('p', 'bsc-web__empty', TEXT.empty);
 			log.appendChild(empty);
+			const box = element('div', 'bsc-web__action');
+			box.hidden = true;
+			const hint = element('p', 'bsc-web__notice');
+			const go = element('button', 'bsc-web__send bsc-web__go', TEXT.actionGo);
+			go.type = 'button';
+			go.hidden = true;
+			box.append(hint, go);
 			const status = element('p', 'bsc-web__status');
 			status.setAttribute('role', 'status');
 			const form = element('form', 'bsc-web__form');
@@ -224,12 +268,15 @@
 			const send = element('button', 'bsc-web__send', TEXT.send);
 			send.type = 'submit';
 			form.append(field, send);
-			dialog.append(head, notice, log, status, form);
+			dialog.append(head, notice, log, box, status, form);
 			this.host.append(launcher, dialog);
-			Object.assign(this, { launcher, badge, dialog, close, log, empty, status, form, input, count, send });
+			Object.assign(this, { launcher, badge, dialog, close, log, empty, status, form, input, count, send, box, hint, go });
 
 			launcher.addEventListener('click', () => (this.isOpen ? this.closeWindow() : this.openWindow()));
 			close.addEventListener('click', () => this.closeWindow());
+			go.addEventListener('click', () => this.follow());
+			// Al volver con el botón Atrás la página puede venir de la memoria: el clic anterior ya no está en curso.
+			root.addEventListener('pageshow', (event) => { if (event.persisted) this.release(); });
 			form.addEventListener('submit', (event) => { event.preventDefault(); this.submit(); });
 			input.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.submit(); }
@@ -432,7 +479,7 @@
 			let response;
 			try {
 				const headers = { 'Content-Type': 'application/json' };
-				if (signed) headers['X-WP-Nonce'] = this.nonce;
+				if (signed && this.nonce) headers['X-WP-Nonce'] = this.nonce;
 				response = await root.fetch(this.url(path), {
 					method: 'POST', credentials: signed ? 'same-origin' : 'omit', cache: 'no-store', redirect: 'error',
 					headers, body: JSON.stringify(body)
@@ -495,10 +542,108 @@
 			root.clearTimeout(this.timer);
 			root.clearTimeout(this.waitTimer);
 			this.renew = false;
+			this.hideAction();
 			try { root.sessionStorage.removeItem(STORE); } catch (e) { /* sin almacenamiento no hay nada que borrar */ }
 			this.alert(TEXT.denied);
 			this.refresh();
 			if (this.isOpen) this.close.focus();
+		}
+
+		// ----- Acción de checkout (VENTA06). -----
+		/** Pregunta al servidor si la sesión tiene una acción vigente. Una a la vez; si llega otra mientras tanto, se repite con el cursor más bajo. */
+		async checkAction(after) {
+			if (this.denied || !this.session || (this.viewer && !this.nonce)) return;
+			if (this.checking) { this.recheck = this.recheck < 0 ? after : Math.min(this.recheck, after); return; }
+			this.checking = true;
+			const used = this.session;
+			const cursor = Math.max(0, after);
+			const res = await this.call('cart/checkout', { session: used, after: cursor }, true);
+			this.checking = false;
+			if (used === this.session && res.status === 200 && res.data) {
+				this.take(res.data);
+				const state = res.data.status;
+				if (state === 'ready' && Number.isInteger(res.data.expires_in) && res.data.expires_in > 0 && res.data.expires_in <= 900) this.showAction(res.data.expires_in, cursor);
+				else if (state === 'revoked') this.showRevoked();
+				// 'none' no retira una acción ya mostrada: puede haberse pedido con un cursor posterior al enlace.
+			}
+			if ((res.status === 0 || res.status === 429 || res.status >= 500) && this.checkRetries < 3 && !this.denied) {
+				this.checkRetries += 1;
+				root.setTimeout(() => this.checkAction(cursor), 4000 * this.checkRetries);
+			} else if (res.status === 200) this.checkRetries = 0;
+			if (this.recheck >= 0) { const next = this.recheck; this.recheck = -1; this.checkAction(next); }
+		}
+
+		showAction(seconds, cursor) {
+			this.actionAfter = cursor;
+			this.hint.textContent = TEXT.actionHint;
+			this.hint.removeAttribute('role');
+			this.go.hidden = false;
+			if (!this.going) { this.go.disabled = false; this.go.textContent = TEXT.actionGo; }
+			this.box.hidden = false;
+			root.clearTimeout(this.actionTimer);
+			this.actionTimer = root.setTimeout(() => this.showRevoked(), seconds * 1000);
+		}
+
+		/** Enlace vencido, canjeado o retirado: el botón se quita y se explica cómo pedir otro. */
+		showRevoked() {
+			root.clearTimeout(this.actionTimer);
+			// Un botón que se deshabilita pierde el foco: `going` indica que la persona lo estaba usando.
+			const hadFocus = this.go === doc.activeElement || this.going;
+			this.going = false;
+			this.goKey = '';
+			this.hint.textContent = TEXT.actionRevoked;
+			this.hint.setAttribute('role', 'alert');
+			this.go.hidden = true;
+			this.box.hidden = false;
+			if (hadFocus && this.isOpen) this.input.focus();
+		}
+
+		hideAction() {
+			root.clearTimeout(this.actionTimer);
+			if (this.box) { this.box.hidden = true; this.go.hidden = true; }
+		}
+
+		/** El clic en el botón: una sola solicitud en curso y una clave nueva por intento. */
+		async follow() {
+			if (this.going || this.denied || !this.session || this.box.hidden || this.go.hidden) return;
+			this.going = true;
+			this.go.disabled = true;
+			this.go.textContent = TEXT.actionBusy;
+			this.alert('');
+			const key = uuid();
+			this.goKey = key;
+			const used = this.session;
+			const res = await this.call('cart/checkout', { session: used, confirm: true, key, after: this.actionAfter }, true);
+			if (used === this.session && res.status === 200 && res.data) {
+				this.take(res.data);
+				const state = res.data.status;
+				if (state === 'go') {
+					const target = safeTarget(res.data.url);
+					if (target) {
+						// Se queda deshabilitado mientras el navegador cambia de página.
+						root.location.assign(target);
+						return;
+					}
+				} else if (state === 'repeated') {
+					// Un clic anterior ya lo pidió: se espera un momento y se permite un clic nuevo.
+					root.setTimeout(() => this.release(), 3000);
+					return;
+				} else if (state === 'revoked' || state === 'none') {
+					this.showRevoked();
+					return;
+				}
+			}
+			// Sin respuesta útil (red, límite, destino inválido): se puede reintentar con otra clave.
+			this.release();
+			this.alert(TEXT.actionFailure);
+			this.go.focus();
+		}
+
+		/** Deja el botón listo para otro intento. */
+		release() {
+			this.going = false;
+			this.goKey = '';
+			if (this.go && !this.go.hidden) { this.go.disabled = false; this.go.textContent = TEXT.actionGo; }
 		}
 
 		// ----- Envío. -----
@@ -633,7 +778,7 @@
 				this.renewals = 0;
 				this.reconnecting = false;
 				const fresh = res.data.messages.filter((m) => m && Number.isInteger(m.seq) && m.seq > this.after && typeof m.text === 'string');
-				fresh.forEach((m) => { this.add('bsc', m.text, { seq: m.seq }); });
+				fresh.forEach((m) => { this.add('bsc', hideLink(m.text), { seq: m.seq }); });
 				const next = Number.isInteger(res.data.next) ? res.data.next : this.after;
 				this.after = Math.max(next, fresh.reduce((top, m) => Math.max(top, m.seq), this.after));
 				if (fresh.length) {
@@ -643,6 +788,7 @@
 					root.clearTimeout(this.waitTimer);
 					if (!this.isOpen) this.unread += fresh.length;
 					this.touch();
+					this.checkAction(fresh.reduce((low, m) => Math.min(low, m.seq), fresh[0].seq) - 1);
 				} else this.idle += 1;
 				this.save();
 				this.refresh();
@@ -689,6 +835,8 @@
 		start() {
 			this.build();
 			if (this.session && this.allowed()) this.schedule(0);
+			// Conversación recargada: si ya hubo respuestas, el servidor dice si la acción sigue vigente.
+			if (this.session && this.allowed() && this.items.some((m) => m.from === 'bsc')) this.checkAction(0);
 		}
 	}
 

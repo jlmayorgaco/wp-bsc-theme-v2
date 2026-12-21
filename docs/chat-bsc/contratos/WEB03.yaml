@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: BSC Conversaciones · WEB03 Contexto de página, carrito y sesión
-  version: 0.2.1
+  version: 0.3.0
   description: >-
-    Ampliación versionada del contrato base (openapi.yaml, que no se modifica) y de WEB01. Tres rutas públicas
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica) y de WEB01. Cuatro rutas públicas
     para la visitante anónima de la tienda: decir qué página mira (producto o categoría, por identificador), pedir
     la oferta vigente de una línea y, con su confirmación explícita, agregarla al carrito de WooCommerce de su
     sesión de tienda. No hay sesión de WordPress ni capacidad: la autorización es la sesión firmada del chat
@@ -145,8 +145,94 @@ paths:
           description: Límite de frecuencia superado.
         '503':
           description: La tienda no pudo agregar (el carrito queda como estaba) o no hay carrito de la tienda.
+  /web/cart/checkout:
+    post:
+      operationId: Web_cartCheckout
+      tags:
+        - Web
+      summary: Estado y entrega de la acción de checkout de la sesión (VENTA06)
+      description: >-
+        Sin `confirm` informa si la sesión tiene una acción vigente (`none`, `ready` o `revoked`) y nunca devuelve la
+        dirección. Con `confirm: true` y la `key` del clic entrega la dirección una sola vez (`go`; la misma clave
+        otra vez da `repeated` sin dirección). La dirección sale solo de la bandeja de la propia sesión (la última
+        entrega del enlace de compra, con la base HTTPS configurada por el servidor) y se revalida en cada petición contra el
+        registro de canje: vencida (15 min desde la entrega), canjeada por otra sesión de tienda o retirada es
+        `revoked`. El cuerpo no puede nombrar una dirección ni un host; `after` solo acota la lectura de la bandeja. La
+        dirección no lleva datos personales. El cliente no debe registrarla ni guardarla. Límite de 20 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutInput'
+      responses:
+        '200':
+          description: Estado de la acción.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResult'
+        '400':
+          description: Clave que no es UUID, cursor fuera de rango o campo de más.
+        '403':
+          description: Sesión inválida, vencida o revocada, origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén, registro de canje o enlace de compra no disponibles.
 components:
   schemas:
+    CheckoutInput:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        confirm:
+          type: boolean
+          description: Verdadero solo por un clic de la visitante. Falso o ausente solo consulta el estado.
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: "Clave del clic. Con `confirm: true` es obligatoria."
+        after:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+          description: Cursor de la bandeja desde el que se busca el enlace.
+    CheckoutResult:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - none
+            - ready
+            - revoked
+            - go
+            - repeated
+        expires_in:
+          type: integer
+          description: Segundos de vida que le quedan a la acción (solo `ready`).
+        url:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: Solo `go`. Dirección de canje HTTPS de la tienda, sin datos personales.
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
     Session:
       type: string
       minLength: 20

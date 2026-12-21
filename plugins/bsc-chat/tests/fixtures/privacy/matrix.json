@@ -1915,6 +1915,18 @@
             "scope": "public"
         },
         {
+            "operation": "Web_cartCheckout",
+            "contract": [
+                "WEB03.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/cart/checkout",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
             "operation": "Web_open",
             "contract": [
                 "WEB01.yaml"

@@ -281,6 +281,7 @@
       "kind": "extension",
       "operations": [
         "Web_cartAdd",
+        "Web_cartCheckout",
         "Web_cartOffer",
         "Web_context"
       ]
@@ -432,6 +433,7 @@
     "routes/web-cart.php": {
       "operations": [
         "Web_cartAdd",
+        "Web_cartCheckout",
         "Web_cartOffer",
         "Web_context"
       ]

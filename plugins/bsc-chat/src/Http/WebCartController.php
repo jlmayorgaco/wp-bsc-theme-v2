@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Http;
 
 use BSC\Chat\Application\Web\AddToCart;
+use BSC\Chat\Application\Web\CheckoutAction;
 use BSC\Chat\Application\Web\PageContext;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use Closure;
@@ -52,6 +53,7 @@ final class WebCartController implements PublicGuard {
 		'/bsc-chat/v1/web/context'    => array( 'context', 'cartctx' ),
 		'/bsc-chat/v1/web/cart/offer' => array( 'offer', 'cartoffer' ),
 		'/bsc-chat/v1/web/cart/items' => array( 'add', 'cartadd' ),
+		'/bsc-chat/v1/web/cart/checkout' => array( 'checkout', 'cartgo' ),
 	);
 
 	/** Límites por defecto: operaciones y segundos de ventana. `cartip` cubre todas las rutas. */
@@ -60,6 +62,7 @@ final class WebCartController implements PublicGuard {
 		'cartctx'   => array( 30, 60 ),
 		'cartoffer' => array( 30, 60 ),
 		'cartadd'   => array( 12, 60 ),
+		'cartgo'    => array( 20, 60 ),
 	);
 
 	/**
@@ -117,6 +120,7 @@ final class WebCartController implements PublicGuard {
 	 * @param Closure|null                     $login_cookie `fn(): bool`: hay cookie `wordpress_logged_in_*`. Por defecto mira `$_COOKIE` por el nombre exacto.
 	 * @param Closure|null                     $nonce_ok `fn(string): bool`: el nonce vale para `wp_rest`. Por defecto `wp_verify_nonce`.
 	 * @param Closure|null                     $user_id `fn(): int`: usuario fijado por WordPress. Por defecto `get_current_user_id`.
+	 * @param CheckoutAction|null              $checkout Acción de checkout del widget (VENTA06). Sin ella la ruta responde `unavailable`.
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -129,7 +133,8 @@ final class WebCartController implements PublicGuard {
 		?array $origins = null,
 		?Closure $login_cookie = null,
 		?Closure $nonce_ok = null,
-		?Closure $user_id = null
+		?Closure $user_id = null,
+		private readonly ?CheckoutAction $checkout = null
 	) {
 		$merged = array_replace( self::LIMITS, $limits );
 		foreach ( $merged as $name => $pair ) {
@@ -322,6 +327,32 @@ final class WebCartController implements PublicGuard {
 			);
 		}
 		return $out + $this->rotation( $touched );
+	}
+
+	/**
+	 * Estado y entrega de la acción de checkout de la sesión (VENTA06).
+	 *
+	 * Sin `confirm` solo informa (`none`, `ready`, `revoked`) y nunca devuelve la dirección. Con `confirm` verdadero y la
+	 * clave del clic la entrega una sola vez (`go`, o `repeated`). La dirección la fija el servidor desde la bandeja de
+	 * la propia sesión: el cuerpo no puede nombrarla. El secreto no se registra: ni en errores ni en la respuesta de estado.
+	 *
+	 * @param int                 $actor Siempre 0.
+	 * @param array<string,mixed> $params Marcadores de la ruta (ninguno).
+	 * @param array<string,mixed> $body Cuerpo validado: `session` y opcionales `confirm`, `key`, `after`.
+	 * @param array<string,mixed> $query Consulta (ninguna).
+	 * @return array<string,mixed> `status`, `expires_in` o `url` y, si la sesión rotó, la `session` nueva.
+	 * @throws Errors Con `forbidden` o `unavailable`.
+	 */
+	public function checkout( int $actor, array $params, array $body, array $query ): array {
+		$this->assert_enabled();
+		if ( null === $this->checkout ) {
+			throw new Errors( 'unavailable' );
+		}
+		$touched = $this->touch( $body );
+		$result  = true === ( $body['confirm'] ?? false )
+			? $this->checkout->go( $touched['sid'], $body['key'] ?? null, $body['after'] ?? null )
+			: $this->checkout->preview( $touched['sid'], $body['after'] ?? null );
+		return $result + $this->rotation( $touched );
 	}
 
 	/**

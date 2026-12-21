@@ -2,7 +2,7 @@
 /**
  * Descriptor de las rutas públicas de contexto de página y carrito del chat web (WEB03).
  *
- * Las tres son públicas: sin sesión de WordPress ni capacidad. La guardia y el manejador son
+ * Las cuatro son públicas: sin sesión de WordPress ni capacidad. La guardia y el manejador son
  * `WebCartController`: exige la sesión firmada del chat (WEB01) en el cuerpo, un origen del propio sitio,
  * límite de frecuencia por IP y por sesión, y no atiende nada con el módulo o el canal web apagados. El carrito
  * es el de la sesión de WooCommerce de la petición (su cookie); el cuerpo no puede nombrar uno. Contrato en
@@ -115,6 +115,37 @@ return array(
 		'handler'   => array(
 			'class'  => $controller,
 			'method' => 'add',
+		),
+	),
+	array(
+		'operation' => 'Web_cartCheckout',
+		'method'    => 'POST',
+		'path'      => '/web/cart/checkout',
+		'access'    => 'public',
+		'guard'     => $controller,
+		'status'    => 200,
+		'body'      => array(
+			'session' => $session,
+			'confirm' => array(
+				'type'     => 'bool',
+				'required' => false,
+			),
+			'key'     => array(
+				'type'     => 'string',
+				'min'      => 36,
+				'max'      => 36,
+				'required' => false,
+			),
+			'after'   => array(
+				'type'     => 'int',
+				'min'      => 0,
+				'max'      => 1000000000,
+				'required' => false,
+			),
+		),
+		'handler'   => array(
+			'class'  => $controller,
+			'method' => 'checkout',
 		),
 	),
 );

@@ -181,9 +181,11 @@ use BSC\Chat\Application\Sales\ResolveLink;
 use BSC\Chat\Application\Sales\SalesQueries;
 use BSC\Chat\Application\Sales\ShareLink;
 use BSC\Chat\Application\Web\AddToCart;
+use BSC\Chat\Application\Web\CheckoutAction;
 use BSC\Chat\Application\Web\PageContext;
 use BSC\Chat\Domain\Sales\LinkContext;
 use BSC\Chat\Domain\Sales\ProductOffer;
+use BSC\Chat\Domain\Sales\Redemption;
 use BSC\Chat\Http\CartPage;
 use BSC\Chat\Http\LinkController;
 use BSC\Chat\Http\SalesController;
@@ -5128,6 +5130,19 @@ final class Module {
 					static fn( string $data ): string => bin2hex( $crypto->fingerprint( $data, 'web_cart_ticket' ) ),
 					static fn( string $subject ): bool => $sessions->hit( 'cartkey', $subject, 1, 30 )
 				);
+				// VENTA06: la acción de checkout del widget solo existe con el enlace de compra encendido y la clave del módulo.
+				$action = null;
+				if ( self::checkout_link_on() && null !== Secrets::get( 'encryption' ) ) {
+					$redeem = new RedeemCart( new RedeemLinks( self::db(), self::work(), self::describe( ... ) ), new WooCheckout(), new BscCatalog(), $clock );
+					$web    = self::web_channel();
+					$action = new CheckoutAction(
+						static fn( string $sid, int $after, int $before, int $limit ): array => $web->recent( $sid, $after, $before, $limit ),
+						static fn( string $token ): bool => Redemption::UNAVAILABLE !== $redeem->preview( $token )->status,
+						static fn( string $subject ): bool => $sessions->hit( 'cartclick', $subject, 1, 30 ),
+						$clock,
+						self::redeem_base()
+					);
+				}
 				return new WebCartController(
 					$sessions,
 					$context,
@@ -5136,7 +5151,13 @@ final class Module {
 					static function (): ?string {
 						$ip = self::web_remote_ip();
 						return is_string( $ip ) ? $ip : null;
-					}
+					},
+					array(),
+					null,
+					null,
+					null,
+					null,
+					$action
 				);
 			}
 		);

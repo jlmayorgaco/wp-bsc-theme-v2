@@ -1258,14 +1258,14 @@ $cases = array(
 		}
 		w3_check( 5 === $found['accepted']['Web_cartOffer']['body']['quantity']['max'] && 36 === $found['accepted']['Web_cartAdd']['body']['key']['min'], 'El contrato limita cantidad y exige UUID.' );
 		w3_check( array( 'product', 'category' ) === $found['accepted']['Web_context']['body']['kind']['values'], 'Solo producto o categoría.' );
-		w3_check( 3 === count( array_filter( array_keys( $w->routes ), static fn( string $k ): bool => str_contains( $k, '/web/' ) ) ), 'Con el resolvedor del módulo se registran estas tres rutas web (las de WEB01 quedan fuera del resolvedor de la prueba).' );
+		w3_check( 4 === count( array_filter( array_keys( $w->routes ), static fn( string $k ): bool => str_contains( $k, '/web/' ) ) ), 'Con el resolvedor del módulo se registran estas cuatro rutas web (las de WEB01 quedan fuera del resolvedor de la prueba).' );
 		$contract = (string) file_get_contents( dirname( $module, 2 ) . '/docs/chat-bsc/contratos/WEB03.yaml' );
 		foreach ( array_keys( $ids ) as $id ) {
 			w3_check( 1 === preg_match( '/^\s+operationId: ' . $id . '\r?$/m', $contract ), "El contrato declara {$id}." );
 		}
 		w3_check( 1 === preg_match( '/^openapi: 3\.1\.0\r?$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
-		w3_check( 3 === preg_match_all( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web-cart\.php\r?$/m', $contract ), 'Cada operación apunta al descriptor.' );
-		w3_check( 3 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las tres se declaran sin sesión de WordPress.' );
+		w3_check( 4 === preg_match_all( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web-cart\.php\r?$/m', $contract ), 'Cada operación apunta al descriptor.' );
+		w3_check( 4 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las cuatro se declaran sin sesión de WordPress.' );
 		foreach ( array( 'sk-', 'secret', 'wpdb', 'password', 'wc_session', 'cart_id', 'customer_id' ) as $leak ) {
 			w3_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 		}

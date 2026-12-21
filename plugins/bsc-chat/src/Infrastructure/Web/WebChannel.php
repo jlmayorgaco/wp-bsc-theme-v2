@@ -34,6 +34,12 @@ final class WebChannel implements ChannelAdapter {
 	/** Máximo de caracteres de una respuesta. */
 	public const MAX_REPLY = 2000;
 
+	/** Texto que sustituye en la consulta pública la entrega del enlace de compra: el secreto no sale por `/web/poll` (VENTA06). */
+	public const LINK_MARKER = 'Tu enlace de pago está listo. Usa el botón «Ir al pago seguro» para revisarlo antes de pagar.';
+
+	/** Forma exacta con la que `ResolveLink` entrega el enlace: prefijo, dirección HTTPS y secreto de 64 hexadecimales. */
+	private const LINK_SHAPE = '~^Enlace de compra BSC: https://[a-zA-Z0-9.-]{1,253}(?::[0-9]{1,5})?/(?:[a-zA-Z0-9._/-]+/)?[a-f0-9]{64}$~D';
+
 	/**
 	 * Tabla de sesiones.
 	 *
@@ -147,7 +153,8 @@ final class WebChannel implements ChannelAdapter {
 	}
 
 	/**
-	 * Respuestas de una sola sesión posteriores a un cursor.
+	 * Respuestas de una sola sesión posteriores a un cursor. La entrega del enlace de compra se devuelve como `LINK_MARKER`:
+	 * el secreto solo lo lee `recent()`, para la ruta de checkout.
 	 *
 	 * @param string $sid Sesión ya verificada.
 	 * @param int    $after Última secuencia que la visitante ya tiene.
@@ -168,11 +175,51 @@ final class WebChannel implements ChannelAdapter {
 		foreach ( $rows as $row ) {
 			$out[] = array(
 				'seq'  => (int) $row['seq'],
+				'text' => self::mask( $this->crypto->decrypt( (string) $row['body_cipher'], 'web_out:' . $sid . ':' . (int) $row['seq'] ) ),
+				'at'   => (int) $row['created_at'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Respuestas más recientes primero, SIN enmascarar. Solo para la ruta de checkout, que busca la última entrega del enlace.
+	 *
+	 * @param string $sid Sesión ya verificada.
+	 * @param int    $after Solo secuencias mayores.
+	 * @param int    $before Solo secuencias menores (0 = sin tope).
+	 * @param int    $limit Máximo de respuestas.
+	 * @return list<array{seq:int,text:string,at:int}>
+	 * @throws InvalidArgumentException Si los parámetros no son válidos.
+	 * @throws RuntimeException Si el almacén falla o una respuesta no se puede autenticar.
+	 */
+	public function recent( string $sid, int $after, int $before, int $limit = 100 ): array {
+		if ( 1 !== preg_match( '/^[0-9a-f]{32}$/D', $sid ) || $after < 0 || $before < 0 || $limit < 1 || $limit > 100 ) {
+			throw new InvalidArgumentException( 'invalid_request' );
+		}
+		$cap  = $before > 0 ? ' AND seq<' . $before : '';
+		$rows = $this->db->get_results( $this->db->prepare( "SELECT seq,body_cipher,created_at FROM `{$this->outbox}` WHERE sid=%s AND seq>%d{$cap} ORDER BY seq DESC LIMIT {$limit}", $sid, $after ), ARRAY_A );
+		if ( '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'web_outbox_unavailable' );
+		}
+		$out = array();
+		foreach ( $rows as $row ) {
+			$out[] = array(
+				'seq'  => (int) $row['seq'],
 				'text' => $this->crypto->decrypt( (string) $row['body_cipher'], 'web_out:' . $sid . ':' . (int) $row['seq'] ),
 				'at'   => (int) $row['created_at'],
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Sustituye la entrega del enlace de compra por su marcador.
+	 *
+	 * @param string $text Texto descifrado.
+	 */
+	private static function mask( #[SensitiveParameter] string $text ): string {
+		return 1 === preg_match( self::LINK_SHAPE, $text ) ? self::LINK_MARKER : $text;
 	}
 
 	/**

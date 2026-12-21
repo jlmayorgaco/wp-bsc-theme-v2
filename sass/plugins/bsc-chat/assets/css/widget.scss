@@ -323,6 +323,33 @@ body:has([data-bsc-cookie-panel]:not([hidden])) .bsc-web__launcher {
 	}
 }
 
+// Acción de checkout (VENTA06): tarjeta entre el registro y el estado, con el botón a todo el ancho y objetivo táctil de 48 px.
+.bsc-web__action {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0 16px 8px;
+	padding: 12px;
+	background: var(--bsc-web-info);
+	border-inline-start: 4px solid var(--bsc-web-ink);
+	border-radius: 8px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	.bsc-web__notice {
+		padding: 0;
+		background: transparent;
+	}
+
+	.bsc-web__go {
+		width: 100%;
+		min-height: 48px;
+	}
+}
+
 .bsc-web__input:disabled {
 	color: #5c5a59;
 	cursor: not-allowed;
