@@ -345,9 +345,9 @@ export function purgeSession(session) {
   if (session.filters) Object.assign(session.filters, { term: '', channel: '', state: '' });
   // UX10: el filtro propio es de la persona, no de la sesión de la demostración: solo la sesión de la tienda lo borra.
   if (session.userId > 0 && !session.demo) clearMine(session.userId);
-}
   // UX09: los borradores de los ajustes largos (sessionStorage) también son de la persona: la purga los borra.
   if (session.userId > 0 && !session.demo) clearStepDrafts(session.userId);
+}
 
 /** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */
 export function purgeThreadDrafts(session, threadId) {
