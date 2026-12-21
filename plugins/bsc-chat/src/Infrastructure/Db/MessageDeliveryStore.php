@@ -309,6 +309,60 @@ final class MessageDeliveryStore implements StorePort {
 	}
 
 	/**
+	 * CAN05: mensajes de un hilo cuyo estado de entrega cambió después de un punto del registro de cambios, aunque sean antiguos.
+	 *
+	 * Solo lectura y sin contenido: devuelve secuencias. Quien la use debe haber autorizado el hilo y leer el mensaje por la
+	 * lectura autorizada. `head` es el último cambio del equipo en el instante de la lectura (el siguiente cursor).
+	 *
+	 * @param int      $team Equipo.
+	 * @param string   $thread Hilo.
+	 * @param int|null $after Último cambio ya recuperado; null solo pide `head`.
+	 * @param int      $limit Máximo de secuencias; si hay más, `truncated` es verdadero.
+	 * @return array{head:int,sequences:list<int>,truncated:bool}
+	 * @throws InvalidArgumentException Si el hilo o el límite no son válidos.
+	 * @throws RuntimeException Si la lectura falla.
+	 */
+	public function delivery_changes( int $team, string $thread, ?int $after, int $limit = 100 ): array {
+		$this->validate_id( $thread );
+		if ( $team < 1 || $limit < 1 || $limit > 500 || ( null !== $after && $after < 0 ) ) {
+			throw new InvalidArgumentException( 'invalid_delivery_window' );
+		}
+		$c    = $this->prefix . 'changes';
+		$m    = $this->prefix . 'messages';
+		$top  = $this->one( $this->db->prepare( "SELECT COALESCE(MAX(change_id),0) AS head FROM {$c} WHERE team_id=%d", $team ) );
+		$head = (int) ( $top['head'] ?? 0 );
+		if ( null === $after || $after >= $head ) {
+			return array(
+				'head'      => max( $head, (int) $after ),
+				'sequences' => array(),
+				'truncated' => false,
+			);
+		}
+		$rows = $this->db->get_results(
+			$this->db->prepare(
+				"SELECT DISTINCT m.sequence_no FROM {$c} c JOIN {$m} m ON m.id=c.ref_id AND m.thread_id=c.thread_id
+				WHERE c.team_id=%d AND c.thread_id=%s AND c.entity='delivery' AND c.change_id>%d AND c.change_id<=%d
+				ORDER BY m.sequence_no DESC LIMIT %d",
+				$team,
+				$thread,
+				$after,
+				$head,
+				$limit + 1
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) || '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'delivery_changes_read_failed' );
+		}
+		$sequences = array_map( static fn( array $row ): int => (int) $row['sequence_no'], $rows );
+		return array(
+			'head'      => $head,
+			'sequences' => array_slice( $sequences, 0, $limit ),
+			'truncated' => count( $sequences ) > $limit,
+		);
+	}
+
+	/**
 	 * CAN03: motivo visible de una salida cancelada justo antes del transporte. Se calcula con el estado leído bajo el bloqueo del
 	 * hilo, el mismo que decidió la cancelación, y no incluye contenido del mensaje.
 	 *

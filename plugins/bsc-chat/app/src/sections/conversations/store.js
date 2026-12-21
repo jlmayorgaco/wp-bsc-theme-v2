@@ -163,16 +163,52 @@ export function buildGroups(threads, { term = '', channel = '', state = '', user
   }).filter((group) => group.items.length > 0);
 }
 
+// CAN05: orden de los acuses. Una lectura que llega tarde (o un eco fuera de orden) nunca baja un mensaje de «entregado» a «aceptado».
+const DELIVERY_RANK = { pending: 0, received: 0, in_flight: 1, accepted: 2, delivered: 3, read: 4 };
+
+/** Elige entre el renglón conocido y el recibido para la misma secuencia, sin retroceder el estado de entrega (misma regla que el servidor). */
+export function settleDelivery(current, incoming) {
+  const before = DELIVERY_RANK[current.delivery];
+  const after = DELIVERY_RANK[incoming.delivery];
+  if (before === undefined || after === undefined) {
+    if ((incoming.delivery === 'failed' || incoming.delivery === 'uncertain') && before >= 2) return current;
+    if (current.delivery === 'failed' && incoming.delivery === 'uncertain') return current;
+    return incoming;
+  }
+  return after < before ? current : incoming;
+}
+
 /** Mensajes por secuencia, sin notas (las notas van por otra ruta) y con los que no traen secuencia al final. */
 export function mergeMessages(first, second) {
   const bySequence = new Map();
   const loose = [];
   for (const item of [...first, ...second]) {
     if (!item || item.kind === 'note') continue;
-    if (Number.isInteger(item.sequence)) bySequence.set(item.sequence, item);
+    if (Number.isInteger(item.sequence)) bySequence.set(item.sequence, bySequence.has(item.sequence) ? settleDelivery(bySequence.get(item.sequence), item) : item);
     else loose.push(item);
   }
   return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence).concat(loose);
+}
+
+/** CAN05: texto visible cuando la recuperación no pudo unir la conversación (sin prometer historial que el registro no tiene). */
+export const GAP_NOTICE = 'Faltan mensajes intermedios de esta conversación: no están en el registro de BSC y el canal no los entrega de nuevo.';
+
+/** CAN05: estado de la conexión que ve la asesora: sin red, o con red pero sin haber confirmado aún lo último. */
+export const LINK_TEXT = {
+  offline: 'Sin conexión. Tu texto se conserva; si ya lo enviaste, se confirmará una sola vez al volver la red.',
+  reconnecting: 'Reconectando… Se está recuperando lo que llegó mientras no había conexión.',
+};
+export const linkState = (online, recovering) => (!online ? 'offline' : (recovering ? 'reconnecting' : ''));
+
+/**
+ * CAN05: aplica una página de recuperación al historial en pantalla. Une por secuencia sin duplicar ni retroceder acuses; con hueco
+ * (cursor vencido o demasiada distancia) sustituye lo mostrado por lo recuperado y lo indica.
+ * @returns {{items:Array, next:(string|null|undefined), gap:boolean}} `next` indefinido: conservar el actual.
+ */
+export function applySync(items, page) {
+  const incoming = (page && page.items) || [];
+  if (page && page.gap === true) return { items: mergeMessages([], incoming), next: page.next_cursor || null, gap: true };
+  return { items: mergeMessages(items, incoming), next: undefined, gap: false };
 }
 
 /**
@@ -335,13 +371,15 @@ export function createSession(userId, demo = false) {
   const id = Number(userId);
   const valid = Number.isSafeInteger(id) && id > 0;
   const filters = { term: '', channel: '', state: '' };
-  return valid ? { userId: id, demo, drafts: new Map(), pending: new Map(), filters } : { userId: 0, drafts: new NullMap(), pending: new NullMap(), filters };
+  // CAN05: `sync` guarda, por hilo, el cursor opaco de recuperación (solo memoria, como los borradores).
+  return valid ? { userId: id, demo, drafts: new Map(), pending: new Map(), sync: new Map(), filters } : { userId: 0, drafts: new NullMap(), pending: new NullMap(), sync: new NullMap(), filters };
 }
 
 export function purgeSession(session) {
   if (!session) return;
   session.drafts.clear();
   session.pending.clear();
+  if (session.sync) session.sync.clear();
   if (session.filters) Object.assign(session.filters, { term: '', channel: '', state: '' });
   // UX10: el filtro propio es de la persona, no de la sesión de la demostración: solo la sesión de la tienda lo borra.
   if (session.userId > 0 && !session.demo) clearMine(session.userId);
@@ -352,6 +390,7 @@ export function purgeSession(session) {
 /** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */
 export function purgeThreadDrafts(session, threadId) {
   if (!session) return;
+  if (session.sync) session.sync.delete(threadId); // CAN05: el cursor de recuperación es del hilo y de la persona
   [session.drafts, session.pending].forEach((map) => {
     [...map.keys()].filter((key) => String(key).startsWith(threadId + ':')).forEach((key) => map.delete(key));
   });

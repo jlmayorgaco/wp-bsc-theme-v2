@@ -13,6 +13,7 @@ use BSC\Chat\Application\Data\Actor;
 use BSC\Chat\Application\Inbox\InboxQueries;
 use BSC\Chat\Application\Inbox\MarkRead;
 use BSC\Chat\Application\Inbox\SendReply;
+use BSC\Chat\Application\Inbox\SyncConversation;
 use BSC\Chat\Application\Inbox\Transfer;
 use BSC\Chat\Domain\Inbox\Message;
 use Closure;
@@ -51,6 +52,7 @@ final class InboxController {
 	 * @param callable     $actor Resuelve Actor vigente a partir del usuario.
 	 * @param callable     $scope Resuelve ámbito vigente por usuario, parámetros y cuerpo.
 	 * @param callable|null $revision Huella autorizada de la lista: recibe Actor y filtros y devuelve texto o null.
+	 * @param SyncConversation|null $sync CAN05: recuperación incremental por cursor opaco; sin ella `sync` se rechaza.
 	 */
 	public function __construct(
 		private readonly Routes $routes,
@@ -60,7 +62,8 @@ final class InboxController {
 		private readonly SendReply $reply,
 		callable $actor,
 		callable $scope,
-		?callable $revision = null
+		?callable $revision = null,
+		private readonly ?SyncConversation $sync = null
 	) {
 		$this->actor = Closure::fromCallable( $actor );
 		$this->scope = Closure::fromCallable( $scope );
@@ -135,6 +138,12 @@ final class InboxController {
 			case 'get':
 				return $this->queries->get( $actor, $id );
 			case 'history':
+				if ( isset( $query['sync'] ) ) {
+					if ( null === $this->sync ) {
+						throw new Errors( 'invalid_request' );
+					}
+					return $this->sync->handle( $actor, $id, (string) $query['sync'] );
+				}
 				return $this->queries->history( $actor, $id, $before, $limit );
 			case 'seen':
 				return $this->read->handle( $actor, $id, $body['sequence'] );
@@ -240,6 +249,12 @@ final class InboxController {
 			$page = array( 'items' => array_map( array( self::class, 'project_item' ), $result['items'] ) );
 			if ( isset( $result['next_cursor'] ) ) {
 				$page['next_cursor'] = $result['next_cursor'];
+			}
+			// CAN05: cursor de recuperación y marcas de instantánea / hueco.
+			foreach ( array( 'cursor', 'snapshot', 'gap' ) as $field ) {
+				if ( isset( $result[ $field ] ) ) {
+					$page[ $field ] = $result[ $field ];
+				}
 			}
 			return $page;
 		}

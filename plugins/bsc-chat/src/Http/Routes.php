@@ -682,7 +682,8 @@ final class Routes {
 		$fields = null !== $declared ? $declared : match ( $operation ) {
 			'Inbox_list' => array( 'cursor', 'limit', 'channel', 'state', 'query', 'mine' ),
 			'Inbox_changes', 'Sales_orders', 'Assistant_get' => array( 'cursor', 'limit' ),
-			'Inbox_history', 'Notes_list' => array( 'before', 'limit' ),
+			'Inbox_history' => array( 'before', 'limit', 'sync' ),
+			'Notes_list' => array( 'before', 'limit' ),
 			'Sales_search' => array( 'query', 'cursor', 'limit' ),
 			'Followups_list' => array( 'cursor', 'limit', 'channel', 'status' ),
 			default => array(),
@@ -702,6 +703,12 @@ final class Routes {
 				case 'before':
 					if ( ! ( is_int( $value ) || ( is_string( $value ) && ctype_digit( $value ) ) )
 						|| (int) $value < 1 || ( 'limit' === $field && (int) $value > ( 'Campaigns_list' === $operation ? 100 : 50 ) ) ) {
+						return false;
+					}
+					break;
+				case 'sync':
+					// CAN05: cursor opaco de recuperación (o `start`); solo caracteres de un token firmado.
+					if ( ! is_string( $value ) || 1 !== preg_match( '/^[A-Za-z0-9._-]{1,200}$/', $value ) ) {
 						return false;
 					}
 					break;

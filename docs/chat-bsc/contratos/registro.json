@@ -234,6 +234,14 @@
       "note": "Sin rutas HTTP (paths vacío): puertos y configuración de transcripción."
     },
     {
+      "file": "docs/chat-bsc/contratos/Sincronizacion.yaml",
+      "ticket": "CAN05",
+      "kind": "schema",
+      "operations": [],
+      "extends": "Inbox_history",
+      "note": "Sin rutas nuevas: fija la recuperación incremental de GET /threads/{thread_id}/messages?sync=."
+    },
+    {
       "file": "docs/chat-bsc/contratos/InboxPage.yaml",
       "ticket": "PERF03",
       "kind": "schema",

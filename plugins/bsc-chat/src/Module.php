@@ -91,6 +91,7 @@ use BSC\Chat\Application\Inbox\MarkRead;
 use BSC\Chat\Application\Inbox\ProcessEvent;
 use BSC\Chat\Application\Inbox\QuickReplies;
 use BSC\Chat\Application\Inbox\SendReply;
+use BSC\Chat\Application\Inbox\SyncConversation;
 use BSC\Chat\Application\Inbox\Snooze;
 use BSC\Chat\Application\Inbox\Tags;
 use BSC\Chat\Application\Inbox\Transfer;
@@ -963,7 +964,7 @@ final class Module {
 					self::$dirty = true;
 				}
 			);
-			( new InboxController( $routes, $queries, $read, $transfer, $reply, $actor, $scope, static fn( Actor $who, array $filters ): ?string => self::inbox_revision( $who, $filters ) ) )->bind();
+			( new InboxController( $routes, $queries, $read, $transfer, $reply, $actor, $scope, static fn( Actor $who, array $filters ): ?string => self::inbox_revision( $who, $filters ), new SyncConversation( $queries, self::cursor_key(), static fn( int $team, string $thread, ?int $after ): array => ( new MessageDeliveryStore( self::db(), self::work(), self::chat(), self::crypto(), self::audit(), static fn(): array => array() ) )->delivery_changes( $team, $thread, $after ) ) ) )->bind();
 			( new NotesController( $routes, new AddNote( $chat, $work, $policy->allows( ... ) ), $queries, $actor, $scope ) )->bind();
 			$config = self::config();
 			( new AssistantController(

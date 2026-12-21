@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { SEARCH_DEBOUNCE_MS, cleanFilters, clearMine, readMine, writeMine, STATE_NAMES, appendResults, buildGroups, cartChanges, cartFacts, dropSearchItem, dropThreads, emptyCart, emptyHistory, emptySearch, isSearching, mergeMessages, mergeThreads, needsRecheck, overlayResults, refineResults, searchParams, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
+import { SEARCH_DEBOUNCE_MS, cleanFilters, clearMine, readMine, writeMine, STATE_NAMES, appendResults, buildGroups, cartChanges, cartFacts, dropSearchItem, dropThreads, emptyCart, emptyHistory, emptySearch, GAP_NOTICE, LINK_TEXT, applySync, isSearching, linkState, mergeMessages, mergeThreads, needsRecheck, overlayResults, refineResults, searchParams, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -110,8 +110,11 @@ export function Inbox({ config, client, live, route, session }) {
   threadsRef.current = threads;
   const drafts = useRef(session.drafts);
   const pending = useRef(session.pending);
+  // CAN05: cursor de recuperación por hilo (memoria de la sesión) y ticket de la lectura de historial más reciente.
+  const syncCursors = useRef(session.sync);
+  const readTicket = useRef(0);
   // Otra persona (otra sesión de memoria): se deja de apuntar a los mapas de la anterior.
-  useEffect(() => { drafts.current = session.drafts; pending.current = session.pending; }, [session]);
+  useEffect(() => { drafts.current = session.drafts; pending.current = session.pending; syncCursors.current = session.sync; }, [session]);
   const baselines = useRef({});
   const idRef = useRef(id);
   idRef.current = id;
@@ -143,6 +146,7 @@ export function Inbox({ config, client, live, route, session }) {
   const purge = useCallback(() => {
     drafts.current.clear();
     pending.current.clear();
+    syncCursors.current.clear();
     setDraftRev((now) => now + 1);
   }, []);
   const merge = useCallback((items) => setThreads((current) => mergeThreads(current, items)), []);
@@ -151,7 +155,7 @@ export function Inbox({ config, client, live, route, session }) {
   const dropThread = useCallback((threadId) => {
     setThreads((current) => dropThreads(current, [threadId]));
     setSearch((current) => dropSearchItem(current, threadId));
-    purgeThreadDrafts({ drafts: drafts.current, pending: pending.current }, threadId);
+    purgeThreadDrafts({ drafts: drafts.current, pending: pending.current, sync: syncCursors.current }, threadId);
     setDraftRev((now) => now + 1);
     if (baselines.current) delete baselines.current[threadId];
     if (idRef.current === threadId) {
@@ -212,6 +216,7 @@ export function Inbox({ config, client, live, route, session }) {
     return live.subscribe('inbox', (event) => {
       if (event.type === 'data') {
         setFatal(null);
+        setRecovering(false);
         setThreads((current) => reconcileThreads(current, event.data.items || [], !event.data.next_cursor && !moreLoaded.current));
         if (!moreLoaded.current) setNext(event.data.next_cursor || null);
         setStatus('ready');
@@ -219,6 +224,7 @@ export function Inbox({ config, client, live, route, session }) {
         fail(event.error);
       } else {
         setStatus((now) => (now === 'ready' ? now : 'error'));
+        setRecovering(true);
       }
     });
   }, [live, demo, merge, fail]);
@@ -303,16 +309,24 @@ export function Inbox({ config, client, live, route, session }) {
   const loadHistory = useCallback(async (threadId, signal, refresh) => {
     if (fatalRef.current === 'forbidden') return;
     const born = epochRef.current;
+    // CAN05: solo la lectura más reciente se aplica (una respuesta lenta no pisa a una posterior). Con cursor se pide lo ocurrido
+    // desde la última lectura; el servidor repite un solape para refrescar acuses y, si no puede unir, responde con una instantánea.
+    const ticket = ++readTicket.current;
+    const cursor = refresh ? syncCursors.current.get(threadId) : '';
     try {
-      const page = await apiRef.current.get('threads/' + encodeURIComponent(threadId) + '/messages', { query: { limit: PAGE }, signal });
-      if (born !== epochRef.current) return;
+      const page = await apiRef.current.get('threads/' + encodeURIComponent(threadId) + '/messages', { query: { limit: PAGE, sync: cursor || 'start' }, signal });
+      if (born !== epochRef.current || ticket !== readTicket.current) return;
+      if (typeof page.cursor === 'string') syncCursors.current.set(threadId, page.cursor);
       setHistory((now) => {
         if (now.id !== threadId) return now;
-        const items = refresh ? mergeMessages(now.items, page.items || []) : mergeMessages([], page.items || []);
-        return { ...now, status: 'ready', items, next: refresh ? now.next : (page.next_cursor || null) };
+        // Sin historial listo (primera lectura o reintento tras un error) la instantánea es el historial.
+        if (!refresh || now.status !== 'ready') return { ...now, status: 'ready', items: mergeMessages([], page.items || []), next: page.next_cursor || null };
+        const merged = applySync(now.items, page);
+        return { ...now, status: 'ready', items: merged.items, next: merged.next === undefined ? now.next : merged.next, gap: merged.gap || now.gap === true };
       });
+      if (page.gap === true) announce(GAP_NOTICE);
     } catch (error) {
-      if (born !== epochRef.current || (error && error.name === 'AbortError')) return;
+      if (born !== epochRef.current || ticket !== readTicket.current || (error && error.name === 'AbortError')) return;
       if (error && error.status === 404) { dropThread(threadId); return; }
       if (fail(error)) return;
       if (!refresh) setHistory((now) => (now.id === threadId ? { ...now, status: 'error' } : now));
@@ -454,9 +468,50 @@ export function Inbox({ config, client, live, route, session }) {
   useEffect(() => {
     if (onlineFirst.current) { onlineFirst.current = false; return; }
     if (!online) return;
-    if (!demo) live.refresh('inbox');
-    if (id) { loadHistory(id, undefined, true); loadCart(); }
+    reconnect();
   }, [online]);
+
+  // CAN05: «reconectando» dura hasta que la lista, el historial (por cursor) y la bolsa se releyeron.
+  const [recovering, setRecovering] = useState(false);
+  const link = linkState(online, recovering);
+  const reconnect = async () => {
+    const born = epochRef.current;
+    setRecovering(true);
+    await Promise.allSettled([
+      demo ? Promise.resolve(null) : live.refresh('inbox'),
+      id ? loadHistory(id, undefined, true) : null,
+      id ? loadCart() : null,
+    ]);
+    if (born !== epochRef.current) { setRecovering(false); return; }
+    await resendUncertain(born);
+    setRecovering(false);
+  };
+  // El envío que se cortó a medias se confirma con su misma clave (el servidor devuelve lo ya guardado o rechaza por versión: nunca duplica).
+  // Solo sale si el hilo sigue en atención y es mío (CAN03) y el texto del editor es el mismo; si no, el borrador se queda como está.
+  const resendUncertain = async (born) => {
+    const threadId = idRef.current;
+    const command = threadId ? pending.current.get(threadId + ':reply') : null;
+    if (!command || !command.uncertain) return;
+    // El estado se pide al servidor justo ahora: la lista en vivo solo trae la primera página y lo guardado puede ser viejo.
+    let thread = null;
+    try {
+      thread = await apiRef.current.get('threads/' + encodeURIComponent(threadId));
+    } catch (error) {
+      if (born !== epochRef.current) return;
+      if (error && error.status === 404) dropThread(threadId); else fail(error);
+      return;
+    }
+    if (born !== epochRef.current || idRef.current !== threadId) return;
+    merge([thread]);
+    if (thread.state !== 'human' || String(thread.owner_id) !== String(userId)) {
+      announce('Otra persona cambió este chat mientras no había conexión. Tu borrador se conserva sin enviarse.');
+      return;
+    }
+    const form = rowsRoot.current ? rowsRoot.current.querySelector('.bsc-conv__form:not(.bsc-conv__form--note)') : null;
+    const field = form ? form.querySelector('textarea') : null;
+    if (!form || !field || field.value.trim() !== command.text || busyRef.current[threadId]) return;
+    form.requestSubmit();
+  };
 
   // Foco al cambiar de nivel (no en la primera pintura).
   useEffect(() => {
@@ -649,6 +704,7 @@ export function Inbox({ config, client, live, route, session }) {
       command = known && known.text === options.text ? known : { text: options.text, key: uuid(), data: { ...body, version: thread.version, text: options.text } };
       pending.current.set(textKey, command);
     }
+    if (command) command.uncertain = false;
     const data = command ? command.data : { ...body, version: thread.version };
     setBusy(threadId, true);
     announce('Procesando…');
@@ -698,6 +754,8 @@ export function Inbox({ config, client, live, route, session }) {
         return { ok: false, failure: 'La ventana de respuesta de este chat cerró; no se envió el mensaje. Tu borrador se conserva.' };
       }
       announce('Operación sin confirmar.');
+      // CAN05: no se sabe si el servidor lo aplicó. Al volver la red se confirma con la misma clave antes de que nadie repita.
+      if (command) command.uncertain = true;
       if (kind === 'offline' && window.navigator.onLine === false) return { ok: false, failure: 'Sin conexión. Tu texto sigue aquí; reintenta con el mismo botón sin duplicar.' };
       if (textKey) loadHistory(threadId, undefined, true);
       return { ok: false, failure: textKey ? 'No se confirmó el envío. Tu texto sigue aquí; reintenta con el mismo botón sin duplicar.' : 'No se confirmó la operación. Revisa el historial antes de reintentar.' };
@@ -863,6 +921,10 @@ export function Inbox({ config, client, live, route, session }) {
           onConfirm={() => { baselines.current[id] = cartFacts(cart.data); setCart((now) => ({ ...now, changes: {}, before: baselines.current[id] })); setConfirmed(true); }}
           onRetry={loadCart}
         />
+      </div>
+      <div role="status" aria-live="polite" data-conv-link-region>
+        {link ? <p className="bsc-conv__demo" data-conv-link={link}>{LINK_TEXT[link]}</p> : null}
+        {selected && history.id === selected.id && history.gap ? <p className="bsc-conv__demo" data-conv-gap>{GAP_NOTICE}</p> : null}
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-conv-status>{announcement}</p>
     </div>

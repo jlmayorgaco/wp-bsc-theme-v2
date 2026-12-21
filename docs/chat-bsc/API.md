@@ -134,6 +134,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`IA27.yaml`](contratos/IA27.yaml) | IA27 | extension | `Scripts_approve`, `Scripts_compare`, `Scripts_draft`, `Scripts_get`, `Scripts_list`, `Scripts_preview`, `Scripts_publish`, `Scripts_retire`, `Scripts_revert`, `Scripts_revoke` | `routes/scripts.php` |
 | [`IA23.yaml`](contratos/IA23.yaml) | IA23 | internal | — | — |
 | [`InboxPage.yaml`](contratos/InboxPage.yaml) | PERF03 | schema | — | — |
+| [`Sincronizacion.yaml`](contratos/Sincronizacion.yaml) | CAN05 | schema | — | — |
 | [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |
 | [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
@@ -146,5 +147,5 @@ Cobertura. La base cubre las 39 operaciones de [openapi.yaml](openapi.yaml): 35 
 
 - **Públicas sin sesión de WordPress.** Los 4 webhooks (firma HMAC de Meta, `security` propia) y las rutas `/web/*` (guardia `WebChatController` y `WebCartController`, límite de frecuencia). Nunca llevan capacidad.
 - **Condicionales.** `routes/simulation.php` solo se monta con `BSC_CHAT_SIMULATION_RUNS` encendida y exige la capacidad propia `bsc_chat_simulate`; apagada, responde 404. Las rutas `/web/*` solo se montan con el canal Web encendido.
-- **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción) e `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03).
+- **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción), `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03) y `Sincronizacion.yaml` (recuperación por cursor de `GET /threads/{thread_id}/messages?sync=`, CAN05).
 - **Retiradas.** Ninguna operación está retirada. Si se retira una, va en `retired` del registro y el verificador exige que ya no esté montada ni documentada.

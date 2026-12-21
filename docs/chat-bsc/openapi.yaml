@@ -230,6 +230,13 @@ paths:
             minimum: 1
             maximum: 50
             default: 25
+        - in: query
+          name: sync
+          required: false
+          description: CAN05. Cursor opaco de recuperación (o `start`). Devuelve lo posterior al cursor con un solape para refrescar acuses; ver contratos/Sincronizacion.yaml.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._-]{1,200}$'
       responses:
         '200':
           description: Resultado limitado por rol y equipo.
@@ -2697,6 +2704,17 @@ components:
           type: string
           minLength: 1
           maxLength: 512
+        cursor:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: CAN05. Solo con `sync`. Posición firmada para la próxima recuperación.
+        snapshot:
+          type: boolean
+          description: CAN05. Solo con `sync`. Verdadero si la respuesta es una instantánea de lo más reciente y no una continuación.
+        gap:
+          type: boolean
+          description: CAN05. Solo con `sync`. Verdadero si quedó historia intermedia fuera y no se pudo unir con lo mostrado.
       required:
         - items
     ProductPage:
