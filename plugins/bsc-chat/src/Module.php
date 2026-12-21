@@ -21,6 +21,9 @@ use BSC\Chat\Application\Assistant\ApplyPlaybook;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
 use BSC\Chat\Application\Assistant\ComposeReply;
 use BSC\Chat\Application\Assistant\GuardBudget;
+use BSC\Chat\Application\Assistant\HandleMedia;
+use BSC\Chat\Application\Assistant\MediaReview;
+use BSC\Chat\Application\Assistant\TranscribeVoice;
 use BSC\Chat\Application\Assistant\ThreadMemory;
 use BSC\Chat\Application\Assistant\Tools\CatalogTool;
 use BSC\Chat\Application\Assistant\Tools\KnowledgeTool;
@@ -164,6 +167,9 @@ use BSC\Chat\Infrastructure\Db\TeamStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
+use BSC\Chat\Infrastructure\Meta\MediaFetcher;
+use BSC\Chat\Infrastructure\AI\SpeechTranscriber;
+use BSC\Chat\Domain\Inbox\MediaKind;
 use BSC\Chat\Infrastructure\Meta\GraphHttp;
 use BSC\Chat\Infrastructure\Meta\Instagram as MetaInstagram;
 use BSC\Chat\Infrastructure\Meta\InstagramCredentials as MetaInstagramCredentials;
@@ -270,7 +276,11 @@ use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Infrastructure\Web\WebHold;
 use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy as ChannelPolicyPort;
+use BSC\Chat\Ports\AudioSource;
 use BSC\Chat\Ports\Clock;
+use BSC\Chat\Ports\ImageSource;
+use BSC\Chat\Ports\MediaAnalyzer;
+use BSC\Chat\Ports\Transcriber;
 use BSC\Chat\Ports\EventStore as EventStorePort;
 use BSC\Chat\Ports\ReplyComposer;
 use BSC\Chat\Storefront\Widget;
@@ -330,7 +340,7 @@ final class Module {
 	/** Grupo de Action Scheduler y ganchos propios. */
 	private const GROUP = 'bsc-chat';
 	/** Tipos de trabajo que este módulo despacha. Los demás (p. ej. seguimiento) los atenderá su propio consumidor. */
-	private const JOB_KINDS = array( 'meta_ingest_whatsapp', 'meta_ingest_instagram', 'web_ingest', 'assistant.turn', 'message.send' );
+	private const JOB_KINDS = array( 'meta_ingest_whatsapp', 'meta_ingest_instagram', 'web_ingest', 'assistant.turn', 'assistant.media', 'message.send' );
 	/** Cuenta interna del canal web: no es de un proveedor, así que no sale de la configuración ni del entorno. */
 	private const WEB_ACCOUNT = 'bsc-web';
 	/** Canales del equipo: los que el Centro de control resume y la pausa detiene. */
@@ -440,6 +450,13 @@ final class Module {
 	 * @var list<array{job:string,due:int}>
 	 */
 	private static array $turn_later = array();
+
+	/**
+	 * Evento que se está procesando en un trabajo de ingreso (IA31): enlaza un adjunto con su trabajo de revisión.
+	 *
+	 * @var string|null
+	 */
+	private static ?string $ingest_event = null;
 
 	/**
 	 * Hay trabajos nuevos por planificar al terminar la petición.
@@ -607,6 +624,25 @@ final class Module {
 	public static function override( string $name, mixed $value ): void {
 		if ( 'simulation' !== self::$mode ) {
 			throw new LogicException( 'override_not_allowed' );
+		}
+		// IA31: dobles de la descarga de audio e imagen, la transcripción, la visión y el catálogo de la foto. Solo existen en simulación.
+		if ( in_array( $name, array( 'media_audio', 'media_images', 'media_transcriber', 'media_analyzer', 'media_ground' ), true ) ) {
+			$types = array(
+				'media_audio'       => AudioSource::class,
+				'media_images'      => ImageSource::class,
+				'media_transcriber' => Transcriber::class,
+				'media_analyzer'    => MediaAnalyzer::class,
+			);
+			if ( null !== $value && ! ( 'media_ground' === $name ? is_callable( $value ) : $value instanceof $types[ $name ] ) ) {
+				throw new InvalidArgumentException( 'invalid_override' );
+			}
+			if ( null === $value ) {
+				unset( self::$overrides[ $name ] );
+			} else {
+				self::$overrides[ $name ] = $value;
+			}
+			unset( self::$services['media_review'], self::$services['media_plain'], self::$services['media_voice'] );
+			return;
 		}
 		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock', 'meta', 'meta_instagram', 'http' ), true ) ) {
 			unset( self::$overrides[ $name ] );
@@ -1462,8 +1498,13 @@ final class Module {
 	 */
 	private static function handle_job( array $row, string $job_id, callable $begin ): string {
 		if ( str_starts_with( $row['kind'], 'meta_ingest_' ) ) {
-			foreach ( self::events()->batches( array( $row['ref_id'] ) ) as $batch ) {
-				self::process_event()->handle( $batch );
+			self::$ingest_event = $row['ref_id'];
+			try {
+				foreach ( self::events()->batches( array( $row['ref_id'] ) ) as $batch ) {
+					self::process_event()->handle( $batch );
+				}
+			} finally {
+				self::$ingest_event = null;
 			}
 			self::drain_receipts();
 			self::$dirty = true;
@@ -1481,6 +1522,9 @@ final class Module {
 			}
 			self::$dirty = true;
 			return 'done';
+		}
+		if ( 'assistant.media' === $row['kind'] ) {
+			return self::run_media_job( $row );
 		}
 		if ( 'assistant.turn' === $row['kind'] ) {
 			if ( null === $row['thread_id'] || null === $row['generation'] || null === $row['version'] ) {
@@ -1510,7 +1554,8 @@ final class Module {
 				'token'  => $job_id,
 			);
 			try {
-				$out = self::process_turn()->handle( $row['thread_id'], self::TEAM, $thread->generation, $thread->version, $burst['text'], 'text', $burst['risky'] );
+				// IA31: un sí o un no a la petición de permiso de un adjunto se atiende antes que el turno normal.
+				$out = self::media_answer( $thread, $burst['text'] ) ?? self::process_turn()->handle( $row['thread_id'], self::TEAM, $thread->generation, $thread->version, $burst['text'], 'text', $burst['risky'] );
 				if ( 'discarded' !== $out ) {
 					// Un camino con su propia transacción (venta, baja) también deja cubiertos los mensajes, sin pisar los ya marcados.
 					$turns->release( $row['thread_id'], $burst['ids'], $job_id );
@@ -1974,6 +2019,10 @@ final class Module {
 				self::receipts()->record( $item );
 			},
 			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer, $turns ): void {
+				// IA31: una nota de voz o una foto de WhatsApp con referencia pasa primero por la revisión de adjuntos (permiso, límites, alternativa).
+				if ( self::media_job( $thread, $item ) ) {
+					return;
+				}
 				$transfer->request_from_turn( $thread, 'needs_review' );
 				// El hilo pasa a una persona: nada de lo anterior se contesta después como turno del bot.
 				$turns->close( $thread->id );
@@ -2124,6 +2173,394 @@ final class Module {
 	private static function usage_ledger(): UsageStore {
 		$ledger = self::once( 'usage_ledger', static fn(): UsageStore => new UsageStore( self::db(), self::work(), self::crypto() ) );
 		return $ledger instanceof UsageStore ? $ledger : throw new RuntimeException( 'usage_ledger_unavailable' );
+	}
+
+	/**
+	 * IA31: encola la revisión de una foto o nota de voz de WhatsApp dentro de la transacción del ingreso.
+	 *
+	 * Sin trabajo (sin referencia, otro canal o fuera de un ingreso real) devuelve falso y el hecho sigue el camino de siempre:
+	 * pasa a una persona. El trabajo es único por evento, así que una segunda entrega no lo duplica.
+	 *
+	 * @param Conversation $thread Hilo con el adjunto ya registrado.
+	 * @param ChannelEvent $item Hecho que pide revisión.
+	 */
+	private static function media_job( Conversation $thread, #[SensitiveParameter] ChannelEvent $item ): bool {
+		$event = self::$ingest_event;
+		if ( null === $event || 'whatsapp' !== $item->event->channel || ! in_array( $item->kind, array( EventCodec::VOICE_KIND, 'message.image' ), true ) ) {
+			return false;
+		}
+		$ref = EventCodec::VOICE_KIND === $item->kind ? ( $item->metadata[ EventCodec::AUDIO_REF ] ?? null ) : ( $item->metadata[ MediaReview::IMAGE_REF ] ?? null );
+		if ( ! is_string( $ref ) || '' === $ref ) {
+			return false;
+		}
+		try {
+			$db   = self::db();
+			$jobs = $db->prefix . 'bsc_chat_jobs';
+			$conn = self::work()->connection_id();
+			$sql  = $db->prepare(
+				"INSERT INTO `{$jobs}` (id,dedupe_key,thread_id,kind,ref_id,generation,version,state,due_at,created_at) SELECT %s,UNHEX(%s),%s,'assistant.media',%s,%d,%d,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6) WHERE CONNECTION_ID()={$conn} ON DUPLICATE KEY UPDATE id=id",
+				wp_generate_uuid4(),
+				hash( 'sha256', 'media:' . $event ),
+				$thread->id,
+				$event,
+				$thread->generation,
+				$thread->version
+			);
+			if ( false === $db->query( $sql ) ) {
+				return false;
+			}
+		} catch ( Throwable $error ) {
+			return false;
+		}
+		self::$dirty = true;
+		return true;
+	}
+
+	/**
+	 * IA31: revisa el adjunto de un trabajo `assistant.media`.
+	 *
+	 * Cualquier falla pasa el hilo a una persona: un adjunto nunca queda sin atender.
+	 *
+	 * @param array{kind:string,ref_id:string,thread_id:?string,generation:?int,version:?int} $row Trabajo.
+	 * @return string Resultado para la cola.
+	 */
+	private static function run_media_job( array $row ): string {
+		$id     = $row['thread_id'];
+		$thread = null === $id ? null : self::chat()->get( $id, self::TEAM );
+		if ( null === $id || null === $thread ) {
+			return 'done';
+		}
+		self::$turn_event  = $row['ref_id'];
+		self::$turn_thread = $id;
+		try {
+			$source = self::media_source( $row['ref_id'] );
+			$kind   = null === $source ? MediaKind::Unknown : ( EventCodec::VOICE_KIND === $source['kind'] ? MediaKind::Voice : MediaKind::Image );
+			if ( null === $source ) {
+				// El hecho ya no está (retención): no hay qué revisar, se atiende como un adjunto sin referencia.
+				self::media_plain()->handle( $id, self::TEAM, $thread->generation, $thread->version, MediaKind::Image, $row['ref_id'] );
+			} else {
+				self::media_review()->receive( $id, self::TEAM, $thread->generation, $thread->version, $kind, $row['ref_id'], $source['channel'], $source['ref'], $source['seconds'], $source['size'], $source['mime'] );
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'media_unavailable' );
+			try {
+				$current = self::chat()->get( $id, self::TEAM );
+				if ( null !== $current && ConversationState::Bot === $current->state ) {
+					self::transfer()->request_from_turn( $current, 'needs_review' );
+				}
+			} catch ( Throwable $inner ) {
+				self::contain( 'media_handoff_unavailable' );
+			}
+		} finally {
+			self::$turn_event  = null;
+			self::$turn_thread = null;
+		}
+		self::$dirty = true;
+		return 'done';
+	}
+
+	/**
+	 * IA31: referencia del medio de un evento ya procesado. El archivo nunca se guarda: solo esta referencia, cifrada con el hecho.
+	 *
+	 * @param string $event_id Evento interno.
+	 * @return array{kind:string,channel:string,ref:string,seconds:?float,size:?int,mime:?string}|null
+	 */
+	private static function media_source( string $event_id ): ?array {
+		try {
+			$db  = self::db();
+			$row = $db->get_row( $db->prepare( "SELECT HEX(dedupe_key) AS fingerprint,payload_cipher FROM `{$db->prefix}bsc_chat_events` WHERE id=%s", $event_id ), ARRAY_A );
+			if ( ! is_array( $row ) || ! is_string( $row['payload_cipher'] ?? null ) || '' === $row['payload_cipher'] ) {
+				return null;
+			}
+			$item = EventCodec::decode( self::crypto()->decrypt( $row['payload_cipher'], 'event:' . strtolower( $row['fingerprint'] ) ) );
+		} catch ( Throwable $error ) {
+			return null;
+		}
+		$voice = EventCodec::voice_ref( $item );
+		if ( null !== $voice ) {
+			return array(
+				'kind'    => EventCodec::VOICE_KIND,
+				'channel' => $item->event->channel,
+				'ref'     => $voice['ref'],
+				'seconds' => $voice['seconds'],
+				'size'    => null,
+				'mime'    => null,
+			);
+		}
+		$ref = $item->metadata[ MediaReview::IMAGE_REF ] ?? null;
+		if ( 'message.image' !== $item->kind || ! is_string( $ref ) || '' === $ref ) {
+			return null;
+		}
+		$size = $item->metadata[ MediaReview::IMAGE_SIZE ] ?? null;
+		return array(
+			'kind'    => 'message.image',
+			'channel' => $item->event->channel,
+			'ref'     => $ref,
+			'seconds' => null,
+			'size'    => is_string( $size ) && 1 === preg_match( '/^[0-9]{1,9}$/D', $size ) ? (int) $size : null,
+			'mime'    => $item->metadata[ MediaReview::IMAGE_MIME ] ?? null,
+		);
+	}
+
+	/**
+	 * IA31: atiende la respuesta de la clienta a una petición de permiso pendiente.
+	 *
+	 * @param Conversation $thread Hilo vigente del turno.
+	 * @param string       $text Texto consolidado de la clienta.
+	 * @return string|null Resultado, o nulo si no hay permiso pendiente y el turno sigue normal.
+	 */
+	private static function media_answer( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( ! self::media_any() ) {
+			return null;
+		}
+		try {
+			return self::media_review()->answer( $thread->id, self::TEAM, $thread->generation, $text );
+		} catch ( Throwable $error ) {
+			self::contain( 'media_unavailable' );
+			return null;
+		}
+	}
+
+	/**
+	 * IA31: indica si el análisis de voz o de fotos está encendido.
+	 *
+	 * Voz: simulación con transcriptor y audio de ensayo, o modo supervisado con `BSC_CHAT_VOICE_ENABLED`, la clave del
+	 * transcriptor, el token de Meta y topes explícitos de gasto. Fotos: solo con un proveedor de visión conectado (hoy, un doble
+	 * de ensayo): sin él, la foto sigue el camino de siempre.
+	 *
+	 * @param string|null $name `voice`, `image` o nulo para cualquiera.
+	 */
+	private static function media_any( ?string $name = null ): bool {
+		$voice = static fn(): bool => null !== self::media_voice_parts();
+		$image = static fn(): bool => null !== self::media_image_parts();
+		return match ( $name ) {
+			'voice' => $voice(),
+			'image' => $image(),
+			default => $voice() || $image(),
+		};
+	}
+
+	/**
+	 * IA31: piezas de la voz (descarga, transcriptor y presupuesto), o nulo si no está encendida.
+	 *
+	 * @return array{source:AudioSource,transcriber:Transcriber,budget:GuardBudget,model:string}|null
+	 */
+	private static function media_voice_parts(): ?array {
+		$parts = self::once(
+			'media_voice',
+			static function (): array|false {
+				try {
+					if ( 'simulation' === self::$mode ) {
+						$source      = self::$overrides['media_audio'] ?? null;
+						$transcriber = self::$overrides['media_transcriber'] ?? null;
+						$budget      = GuardBudget::explicit( '5000000', new DateTimeZone( self::STORE_ZONE ) );
+						return $source instanceof AudioSource && $transcriber instanceof Transcriber && null !== $budget ? array(
+							'source'      => $source,
+							'transcriber' => $transcriber,
+							'budget'      => $budget,
+							'model'       => 'speech-test',
+						) : false;
+					}
+					$token = Secrets::get( 'meta_token' );
+					$key   = SpeechTranscriber::key_from_secrets();
+					$base  = Configuration::value( 'BSC_CHAT_TRANSCRIBER_URL' );
+					$model = Configuration::value( 'BSC_CHAT_TRANSCRIBER_MODEL' );
+					$cap   = GuardBudget::explicit( Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' ), new DateTimeZone( self::STORE_ZONE ) );
+					$flag  = Configuration::flag( 'BSC_CHAT_VOICE_ENABLED' )['value'];
+					if ( 'supervised' !== self::$mode || ! $flag || null === $token || null === $key || null === $base || null === $model || null === $cap || ! function_exists( 'wp_remote_get' ) || ! function_exists( 'wp_remote_post' ) ) {
+						return false;
+					}
+					return array(
+						'source'      => new MediaFetcher( $token, (string) Configuration::value( 'BSC_CHAT_META_GRAPH_VERSION' ), static fn( string $url, array $args ): mixed => wp_remote_get( $url, $args ), 4194304, 10 ),
+						'transcriber' => new SpeechTranscriber( $key, $base, $model, static fn( string $url, array $args ): mixed => wp_remote_post( $url, $args ), 4194304 ),
+						'budget'      => $cap,
+						'model'       => $model,
+					);
+				} catch ( Throwable $error ) {
+					return false;
+				}
+			}
+		);
+		return is_array( $parts ) ? $parts : null;
+	}
+
+	/**
+	 * IA31: piezas de la revisión de fotos (descarga, visión y presupuesto), o nulo si no hay proveedor de visión.
+	 *
+	 * @return array{source:ImageSource,analyzer:MediaAnalyzer,budget:GuardBudget}|null
+	 */
+	private static function media_image_parts(): ?array {
+		$analyzer = self::$overrides['media_analyzer'] ?? null;
+		$source   = self::$overrides['media_images'] ?? null;
+		if ( 'simulation' !== self::$mode || ! $analyzer instanceof MediaAnalyzer || ! $source instanceof ImageSource ) {
+			// Producción: no hay adaptador de visión aprobado todavía. La foto sigue el camino de siempre (plantilla y asesora).
+			return null;
+		}
+		$budget = GuardBudget::explicit( '5000000', new DateTimeZone( self::STORE_ZONE ) );
+		return null === $budget ? null : array(
+			'source'   => $source,
+			'analyzer' => $analyzer,
+			'budget'   => $budget,
+		);
+	}
+
+	/**
+	 * IA31: camino sin proveedor para una foto o una nota de voz: plantilla aprobada y traspaso (IA16).
+	 *
+	 * @param bool $with_voice Con la transcripción, solo para después del permiso.
+	 */
+	private static function media_handler( bool $with_voice ): ?HandleMedia {
+		$voice = $with_voice ? self::media_voice_parts() : null;
+		if ( $with_voice && null === $voice ) {
+			return null;
+		}
+		$transcribe = null;
+		if ( null !== $voice ) {
+			$budget     = $voice['budget'];
+			$transcribe = new TranscribeVoice(
+				$voice['source'],
+				$voice['transcriber'],
+				HandleMedia::voice_usage( self::usage_ledger() ),
+				self::clock(),
+				$budget,
+				static fn( string $channel ): bool => 'whatsapp' === $channel,
+				100,
+				90,
+				4194304,
+				0.5,
+				$voice['model'],
+				'voice-1'
+			);
+		}
+		$replies = self::replies();
+		return new HandleMedia(
+			self::chat(),
+			self::work(),
+			self::clock(),
+			static fn( string $key ): string => self::copy()->render( $key ),
+			static fn( Conversation $thread ): bool => true,
+			static function ( Conversation $thread, string $event ) use ( $replies ): void {
+				$replies->enqueue_courtesy( $thread, $event );
+				self::$dirty = true;
+			},
+			static function ( Conversation $thread ): void {
+				self::queue_notice( $thread );
+			},
+			self::media_automatic(),
+			$transcribe,
+			null === $transcribe ? null : static function ( string $thread, int $team, int $generation, int $version, string $text, string $origin ): string {
+				$before          = self::$turn_text;
+				self::$turn_text = $text;
+				try {
+					return self::process_turn()->handle( $thread, $team, $generation, $version, $text, $origin );
+				} finally {
+					self::$turn_text = $before;
+				}
+			}
+		);
+	}
+
+	/**
+	 * IA31: indica si el bot puede escribirle por su cuenta a la clienta en el canal de los adjuntos.
+	 *
+	 * Sin envío automático no se pide permiso: pedirlo como sugerencia dejaría una petición que la clienta nunca vio.
+	 */
+	private static function media_automatic(): bool {
+		if ( 'simulation' === self::$mode ) {
+			return self::simulated_drafted();
+		}
+		try {
+			return AutonomyLevel::Suggest !== self::autonomy_policy()->level( Intent::Greet->value, 'whatsapp' );
+		} catch ( Throwable $error ) {
+			return false;
+		}
+	}
+
+	/** IA31: manejador de adjuntos sin proveedor. */
+	private static function media_plain(): HandleMedia {
+		$plain = self::once( 'media_plain', static fn(): ?HandleMedia => self::media_handler( false ) );
+		return $plain instanceof HandleMedia ? $plain : throw new RuntimeException( 'media_unavailable' );
+	}
+
+	/**
+	 * IA31: revisión de fotos y notas de voz con permiso y alternativa.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function media_review(): MediaReview {
+		$review = self::once(
+			'media_review',
+			static function (): MediaReview {
+				$copy  = self::copy();
+				$image = self::media_image_parts();
+				$ground = self::$overrides['media_ground'] ?? null;
+				return new MediaReview(
+					self::chat(),
+					self::work(),
+					self::clock(),
+					self::media_plain(),
+					self::media_handler( true ),
+					static fn( string $key, array $variables = array() ): string => $copy->render( $key, $variables ),
+					static fn( Conversation $thread ): bool => true,
+					static function ( Conversation $thread ): void {
+						self::replies()->enqueue_bot( $thread );
+						self::$dirty = true;
+					},
+					static function ( Conversation $thread ): void {
+						self::queue_notice( $thread );
+					},
+					static fn( string $name ): bool => self::media_any( $name ),
+					static function ( string $channel, string $thread, string $operation ): bool {
+						// Cuotas de IA32 (ritmo, repeticiones y adjuntos por turno). El gasto lo reserva la revisión, una sola vez por adjunto.
+						$decision = self::admission()->admit( $channel, $thread, $operation, '', 1, false );
+						return in_array( $decision['action'], array( Admission::LOCAL, Admission::MODEL ), true );
+					},
+					static function ( string $text, array $labels ): bool {
+						// Lo leído por el proveedor solo puede nombrar lo que se mostró: los nombres del catálogo entran como marcadores y lo demás
+						// se revisa tal cual (comillas aparte, que son las de la plantilla), así que la guardia no deja pasar precios, salud ni promesas.
+						$draft = str_replace( array( '«', '»' ), '', $text );
+						$items = array();
+						foreach ( array_values( $labels ) as $i => $label ) {
+							$draft   = str_replace( $label, '[[name:p' . ( $i + 1 ) . ']]', $draft );
+							$items[] = array(
+								'ref'         => 'p' . ( $i + 1 ),
+								'kind'        => 'product',
+								'label'       => $label,
+								'price_cents' => null,
+								'available'   => null,
+							);
+						}
+						return true === ( new GroundingGuard() )->check( $draft, array( array( 'items' => $items ) ) )['ok'];
+					},
+					static function ( string $candidate ) use ( $ground ): ?string {
+						if ( is_callable( $ground ) ) {
+							$label = $ground( $candidate );
+							return is_string( $label ) && '' !== $label ? $label : null;
+						}
+						foreach ( ( new BscCatalog() )->search_with_availability( $candidate ) as $offer ) {
+							if ( 0 === strcasecmp( trim( $candidate ), $offer->label ) || str_contains( mb_strtolower( $offer->label ), mb_strtolower( trim( $candidate ) ) ) ) {
+								return $offer->label;
+							}
+						}
+						return null;
+					},
+					static function ( string $event ): ?array {
+						$source = self::media_source( $event );
+						return null === $source ? null : array(
+							'ref'     => $source['ref'],
+							'channel' => $source['channel'],
+							'seconds' => $source['seconds'],
+						);
+					},
+					self::media_automatic(),
+					$image['source'] ?? null,
+					$image['analyzer'] ?? null,
+					self::usage_ledger(),
+					$image['budget'] ?? null
+				);
+			}
+		);
+		return $review instanceof MediaReview ? $review : throw new RuntimeException( 'media_unavailable' );
 	}
 
 	/**

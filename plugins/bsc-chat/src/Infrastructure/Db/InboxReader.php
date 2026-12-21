@@ -316,11 +316,11 @@ final readonly class InboxReader {
 			return array();
 		}
 		$p      = $this->prefix;
-		$view   = $notes ? "m.kind='note' AND m.delivery='internal'" : "m.delivery<>'internal' AND m.kind NOT IN ('note','event')";
+		$view   = $notes ? "m.kind='note' AND m.delivery='internal'" : "(m.delivery<>'internal' AND m.kind NOT IN ('note','event')) OR (m.kind='event' AND m.delivery='internal')";
 		$sql    = $this->db->prepare(
 			"SELECT m.*,m.id AS message_id,m.sequence_no AS message_sequence FROM {$p}messages m
 			JOIN {$p}threads t ON t.id=m.thread_id JOIN {$p}identities i ON i.id=t.identity_id
-			WHERE t.team_id=%d AND t.id=%s AND {$this->accounts} AND {$view} AND m.sequence_no<%d
+			WHERE t.team_id=%d AND t.id=%s AND {$this->accounts} AND ({$view}) AND m.sequence_no<%d
 			ORDER BY m.sequence_no DESC LIMIT %d",
 			$team,
 			$id,

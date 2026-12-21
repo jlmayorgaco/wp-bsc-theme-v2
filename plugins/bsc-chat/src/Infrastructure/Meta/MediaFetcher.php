@@ -1,6 +1,6 @@
 <?php
 /**
- * Descarga acotada de audio de WhatsApp e Instagram.
+ * Descarga acotada de audio de WhatsApp e Instagram, e imágenes de WhatsApp (IA31).
  *
  * @package BSC\Chat
  */
@@ -11,6 +11,8 @@ namespace BSC\Chat\Infrastructure\Meta;
 
 use BSC\Chat\Ports\AudioClip;
 use BSC\Chat\Ports\AudioSource;
+use BSC\Chat\Ports\ImageClip;
+use BSC\Chat\Ports\ImageSource;
 use BSC\Chat\Ports\TranscriptionFailure;
 use Closure;
 use InvalidArgumentException;
@@ -25,7 +27,7 @@ use Throwable;
  * En ambos casos solo se contacta una lista cerrada de hosts de Meta, siempre por https, sin seguir
  * redirecciones automáticamente: cada salto se revalida contra la lista.
  */
-final class MediaFetcher implements AudioSource {
+final class MediaFetcher implements AudioSource, ImageSource {
 	private const GRAPH_HOST  = 'graph.facebook.com';
 	private const EXACT_HOSTS = array( 'graph.facebook.com', 'lookaside.fbsbx.com' );
 	private const SUFFIXES    = array( '.fbcdn.net', '.whatsapp.net', '.cdninstagram.com' );
@@ -33,6 +35,8 @@ final class MediaFetcher implements AudioSource {
 	private const TOKEN_HOSTS = array( 'graph.facebook.com', 'lookaside.fbsbx.com' );
 	private const MAX_HOPS    = 3;
 	private const META_LIMIT  = 8192;
+	/** Firmas de contenido que nunca son audio ni imagen aunque el canal declare otra cosa: ejecutables, páginas, scripts, comprimidos, PDF. */
+	private const DANGEROUS = array( "MZ", "\x7FELF", "#!/", "PK\x03\x04", "%PDF", "<?", "<!", "<h", "<H", "<s", "<S", "GIF8", "\x1F\x8B", "Rar!", "7z\xBC\xAF" );
 
 	/**
 	 * Reloj monotónico en nanosegundos.
@@ -50,6 +54,7 @@ final class MediaFetcher implements AudioSource {
 	 * @param int          $max_bytes Tamaño máximo del audio.
 	 * @param int          $timeout Segundos máximos por solicitud.
 	 * @param Closure|null $clock Reloj monotónico en nanosegundos, para pruebas.
+	 * @param int          $max_image_bytes Tamaño máximo de una imagen.
 	 * @throws InvalidArgumentException Si la configuración es inválida; el mensaje no repite ningún valor.
 	 */
 	public function __construct(
@@ -58,9 +63,10 @@ final class MediaFetcher implements AudioSource {
 		private readonly Closure $get,
 		private readonly int $max_bytes = 1048576,
 		private readonly int $timeout = 10,
-		?Closure $clock = null
+		?Closure $clock = null,
+		private readonly int $max_image_bytes = 4194304
 	) {
-		if ( 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $version ) || $max_bytes < 1 || $timeout < 1 || $timeout > 60 ) {
+		if ( 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $version ) || $max_bytes < 1 || $timeout < 1 || $timeout > 60 || $max_image_bytes < 1 ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
 		}
 		$this->clock = $clock ?? static fn(): int => hrtime( true );
@@ -73,19 +79,48 @@ final class MediaFetcher implements AudioSource {
 	 * @param string $ref Id de medio de Graph (WhatsApp) o URL directa del evento (Instagram).
 	 */
 	public function fetch( string $channel, #[SensitiveParameter] string $ref ): AudioClip|TranscriptionFailure {
+		$result = $this->get_media( $channel, $ref, false );
+		return $result instanceof ImageClip ? TranscriptionFailure::BadFormat : $result;
+	}
+
+	/**
+	 * Descarga la imagen o devuelve el motivo del rechazo. No lanza.
+	 *
+	 * El tipo se deduce de los bytes, no de lo que declare Meta: una imagen cuyo contenido no coincide con el tipo anunciado, o que
+	 * sea SVG, GIF, HTML, un script o un ejecutable, se rechaza. Instagram no entrega imágenes por aquí (CAN02).
+	 *
+	 * @param string $channel Solo whatsapp.
+	 * @param string $ref Id de medio de Graph.
+	 */
+	public function fetch_image( string $channel, #[SensitiveParameter] string $ref ): ImageClip|TranscriptionFailure {
+		if ( 'whatsapp' !== $channel ) {
+			return TranscriptionFailure::FetchFailed;
+		}
+		$result = $this->get_media( $channel, $ref, true );
+		return $result instanceof AudioClip ? TranscriptionFailure::BadFormat : $result;
+	}
+
+	/**
+	 * Resuelve la descarga de un medio de audio o de imagen.
+	 *
+	 * @param string $channel whatsapp o instagram.
+	 * @param string $ref Referencia del medio.
+	 * @param bool   $image Si se pide una imagen.
+	 */
+	private function get_media( string $channel, #[SensitiveParameter] string $ref, bool $image ): AudioClip|ImageClip|TranscriptionFailure {
 		try {
 			if ( 'whatsapp' === $channel ) {
 				if ( 1 !== preg_match( '/^[0-9]{1,40}$/D', $ref ) || '' === $this->token || preg_match( '/[\x00-\x20\x7f]/', $this->token ) ) {
 					return TranscriptionFailure::FetchFailed;
 				}
-				$meta = $this->metadata( $ref );
+				$meta = $this->metadata( $ref, $image );
 				if ( $meta instanceof TranscriptionFailure ) {
 					return $meta;
 				}
-				return $this->download( $meta['url'], true );
+				return $this->download( $meta['url'], true, $image );
 			}
 			if ( 'instagram' === $channel ) {
-				return $this->download( $ref, false );
+				return $image ? TranscriptionFailure::FetchFailed : $this->download( $ref, false, false );
 			}
 			return TranscriptionFailure::FetchFailed;
 		} catch ( Throwable $error ) {
@@ -98,9 +133,10 @@ final class MediaFetcher implements AudioSource {
 	 * Consulta la URL del medio en la Graph API y valida lo que declara.
 	 *
 	 * @param string $media_id Id numérico del medio.
+	 * @param bool   $image Si el medio esperado es una imagen.
 	 * @return array{url:string,mime:string}|TranscriptionFailure
 	 */
-	private function metadata( string $media_id ): array|TranscriptionFailure {
+	private function metadata( string $media_id, bool $image = false ): array|TranscriptionFailure {
 		$response = $this->request( 'https://' . self::GRAPH_HOST . '/' . $this->version . '/' . $media_id, true, self::META_LIMIT );
 		if ( $response instanceof TranscriptionFailure ) {
 			return $response;
@@ -119,19 +155,20 @@ final class MediaFetcher implements AudioSource {
 		if ( null === self::host( $url ) ) {
 			return TranscriptionFailure::BadHost;
 		}
-		if ( ! is_string( $mime ) || ! AudioClip::is_allowed( $mime ) ) {
+		if ( ! is_string( $mime ) || ! ( $image ? ImageClip::is_allowed( $mime ) : AudioClip::is_allowed( $mime ) ) ) {
 			return TranscriptionFailure::BadFormat;
 		}
+		$limit = $image ? $this->max_image_bytes : $this->max_bytes;
 		// El tamaño declarado se comprueba antes de pedir el cuerpo; el real se comprueba al leerlo.
 		// Solo un entero decimal (número o cadena de dígitos) es un tamaño declarado. Un float, hexadecimal,
 		// negativo, con espacios o de otro tipo se ignora de forma explícita: manda el tamaño real al leer.
 		$declared = is_int( $size ) ? $size : ( is_string( $size ) && 1 === preg_match( '/^[0-9]{1,12}$/D', $size ) ? (int) $size : null );
-		if ( null !== $declared && $declared > $this->max_bytes ) {
+		if ( null !== $declared && $declared > $limit ) {
 			return TranscriptionFailure::TooLarge;
 		}
 		return array(
 			'url'  => $url,
-			'mime' => AudioClip::base_type( $mime ),
+			'mime' => $image ? ImageClip::base_type( $mime ) : AudioClip::base_type( $mime ),
 		);
 	}
 
@@ -141,8 +178,9 @@ final class MediaFetcher implements AudioSource {
 	 * @param string $url URL inicial.
 	 * @param bool   $with_token Si los hosts que lo exigen reciben el token (WhatsApp sí, Instagram no).
 	 */
-	private function download( #[SensitiveParameter] string $url, bool $with_token ): AudioClip|TranscriptionFailure {
+	private function download( #[SensitiveParameter] string $url, bool $with_token, bool $image = false ): AudioClip|ImageClip|TranscriptionFailure {
 		$first = null;
+		$max   = $image ? $this->max_image_bytes : $this->max_bytes;
 		for ( $hop = 0; $hop <= self::MAX_HOPS; $hop++ ) {
 			$host = self::host( $url );
 			if ( null === $host ) {
@@ -150,7 +188,7 @@ final class MediaFetcher implements AudioSource {
 			}
 			// El token solo viaja al host del primer salto, nunca a otro host aunque esté en la lista.
 			$first  ??= $host;
-			$response = $this->request( $url, $with_token && $host === $first && in_array( $host, self::TOKEN_HOSTS, true ), $this->max_bytes + 1, true );
+			$response = $this->request( $url, $with_token && $host === $first && in_array( $host, self::TOKEN_HOSTS, true ), $max + 1, true, $image );
 			if ( $response instanceof TranscriptionFailure ) {
 				return $response;
 			}
@@ -164,19 +202,33 @@ final class MediaFetcher implements AudioSource {
 				continue;
 			}
 			$type = self::header( $response['headers'], 'content-type' );
-			if ( null === $type || ! AudioClip::is_allowed( $type ) ) {
+			if ( null === $type || ! ( $image ? ImageClip::is_allowed( $type ) : AudioClip::is_allowed( $type ) ) ) {
 				return TranscriptionFailure::BadFormat;
 			}
 			$length = self::header( $response['headers'], 'content-length' );
-			if ( null !== $length && is_numeric( $length ) && (int) $length > $this->max_bytes ) {
+			if ( null !== $length && is_numeric( $length ) && (int) $length > $max ) {
 				return TranscriptionFailure::TooLarge;
 			}
 			$body = (string) $response['body'];
-			if ( strlen( $body ) > $this->max_bytes ) {
+			if ( strlen( $body ) > $max ) {
 				return TranscriptionFailure::TooLarge;
 			}
 			if ( '' === $body ) {
 				return TranscriptionFailure::FetchFailed;
+			}
+			// El tipo real sale del contenido: una firma peligrosa o que no coincide con lo declarado se rechaza.
+			foreach ( self::DANGEROUS as $signature ) {
+				if ( str_starts_with( $body, $signature ) ) {
+					return TranscriptionFailure::BadFormat;
+				}
+			}
+			if ( $image ) {
+				$real = ImageClip::sniff( $body );
+				return null === $real || $real !== ImageClip::base_type( $type ) ? TranscriptionFailure::BadFormat : new ImageClip( $body, $real );
+			}
+			// Una imagen con tipo de audio tampoco es audio.
+			if ( null !== ImageClip::sniff( $body ) ) {
+				return TranscriptionFailure::BadFormat;
 			}
 			return new AudioClip( $body, AudioClip::base_type( $type ) );
 		}
@@ -190,10 +242,11 @@ final class MediaFetcher implements AudioSource {
 	 * @param bool   $auth Si se envía el token.
 	 * @param int    $limit Máximo de bytes de cuerpo que se lee.
 	 * @param bool   $media Si la respuesta puede ser una redirección que el llamador resuelve.
+	 * @param bool   $image Si el medio es una imagen (solo cambia la cabecera Accept).
 	 * @return array{code:int,headers:mixed,body:string}|TranscriptionFailure
 	 */
-	private function request( #[SensitiveParameter] string $url, bool $auth, int $limit, bool $media = false ): array|TranscriptionFailure {
-		$headers = array( 'Accept' => $media ? 'audio/*' : 'application/json' );
+	private function request( #[SensitiveParameter] string $url, bool $auth, int $limit, bool $media = false, bool $image = false ): array|TranscriptionFailure {
+		$headers = array( 'Accept' => $media ? ( $image ? 'image/*' : 'audio/*' ) : 'application/json' );
 		if ( $auth ) {
 			$headers['Authorization'] = 'Bearer ' . $this->token;
 		}

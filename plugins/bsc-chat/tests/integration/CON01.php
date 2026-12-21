@@ -53,6 +53,8 @@ function c1_check( bool $ok, string $message ): void {
 function c1_examples(): array {
 	return array(
 		'name'          => 'Laura',
+		'what'          => 'tu foto',
+		'item'          => 'ese producto',
 		'product'       => 'ese producto',
 		'price'         => 'ese valor',
 		'quantity'      => 'esa cantidad',

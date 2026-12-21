@@ -66,6 +66,10 @@ const CANCEL = {
   authorization_denied: 'la respuesta ya no estaba autorizada',
 };
 
+// IA31: marcas internas de los adjuntos (permiso, revisión, transcripción). La asesora ve el estado, nunca la marca ni un enlace al medio.
+const MEDIA_MARK = /\s*\[media:(voice|image):([a-z]+):[0-9a-f-]{36}(?::[0-9]+)?\]/;
+const OTHER_MARK = /\s*\[(?:media_consent:granted|auto_transcript:[0-9a-f]{12}|voice_(?:claim|wait):[0-9a-f]{12})\]/g;
+
 function Message({ message, covered, answeredBy, burst }) {
   const date = new Date(message.at);
   const valid = !Number.isNaN(date.getTime());
@@ -81,15 +85,18 @@ function Message({ message, covered, answeredBy, burst }) {
   const failed = outgoing && message.delivery === 'failed';
   const uncertain = message.delivery === 'uncertain';
   const cancelled = outgoing && message.delivery === 'cancelled';
+  const media = event ? MEDIA_MARK.exec(message.body || '') : null;
+  const transcript = event && /\[auto_transcript:/.test(message.body || '');
+  const text = event ? String(message.body || '').replace(MEDIA_MARK, '').replace(OTHER_MARK, '').trim() : message.body || '';
   const why = cancelled ? 'No se envió' + (CANCEL[message.cancel_reason] ? ': ' + CANCEL[message.cancel_reason] : '') : '';
   return (
-    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
+    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '') + (media ? ' bsc-conv__message--media' : '')} data-media-kind={media ? media[1] : undefined} data-media-state={media ? media[2] : undefined} data-transcript={transcript ? 'auto' : undefined} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
       <div className="bsc-conv__bubble">
         {event ? <strong>Aviso interno · </strong> : null}
         {message.kind === 'photo' ? <p className="bsc-conv__channel">Imagen no disponible.</p> : null}
         {message.kind === 'product' ? <strong>Producto</strong> : null}
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
-        <span>{message.kind === 'link' ? 'Enlace de compra' : message.body || ''}</span>
+        <span>{message.kind === 'link' ? 'Enlace de compra' : text}</span>
       </div>
       <span className={'bsc-conv__time' + (uncertain || failed || cancelled ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status + cover + included}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{cancelled ? <span data-state="cancelled" data-reason={message.cancel_reason || undefined}>{' · ' + why}</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
     </div>

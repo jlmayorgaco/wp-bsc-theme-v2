@@ -125,7 +125,8 @@ final class TranscribeVoice {
 		try {
 			$clip = $this->source->fetch( $channel, $ref );
 			if ( $clip instanceof AudioClip ) {
-				if ( ! AudioClip::is_allowed( $clip->mime ) ) {
+				// IA31: el tipo real sale del contenido; un ejecutable, una página o un archivo comprimido con tipo de audio se rechaza.
+				if ( ! AudioClip::is_allowed( $clip->mime ) || self::unsafe( $clip->bytes ) ) {
 					$clip = TranscriptionFailure::BadFormat;
 				} elseif ( $clip->size > $this->max_bytes ) {
 					$clip = TranscriptionFailure::TooLarge;
@@ -178,6 +179,20 @@ final class TranscribeVoice {
 			return VoiceOutcome::fallback( TranscriptionFailure::LanguageMismatch );
 		}
 		return $this->is_reliable( $transcription ) ? VoiceOutcome::text( $transcription ) : VoiceOutcome::fallback( TranscriptionFailure::LowConfidence );
+	}
+
+	/**
+	 * Indica si los bytes empiezan con la firma de algo que no es audio: ejecutable, script, página, PDF, comprimido, imagen.
+	 *
+	 * @param string $bytes Contenido descargado.
+	 */
+	private static function unsafe( #[\SensitiveParameter] string $bytes ): bool {
+		foreach ( array( 'MZ', "\x7FELF", '#!/', "PK\x03\x04", '%PDF', '<?', '<!', '<h', '<H', '<s', '<S', 'GIF8', "\x89PNG", "\xFF\xD8\xFF", "\x1F\x8B", 'Rar!' ) as $signature ) {
+			if ( str_starts_with( $bytes, $signature ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

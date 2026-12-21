@@ -1,0 +1,1 @@
+Para revisar {{what}}, el contenido se envía a un servicio externo de análisis, que lo procesa y no lo conserva. ¿Me das tu permiso? Respóndeme sí o no. Si prefieres, cuéntame por escrito qué necesitas o pide una asesora.

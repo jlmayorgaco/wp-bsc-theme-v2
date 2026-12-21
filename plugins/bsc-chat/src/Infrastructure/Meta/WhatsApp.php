@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\Meta;
 
+use BSC\Chat\Application\Assistant\MediaReview;
 use BSC\Chat\Application\Data\ChannelEvent;
 use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Domain\Inbox\Delivery;
@@ -60,7 +61,22 @@ final readonly class WhatsApp implements BatchAdapter {
 							$meta[ $key ] = $ref;
 						}
 					}
-					$events[] = new ChannelEvent( $event, $valid ? 'message.text' : 'message.unsupported', $valid ? $body : null, $valid, ! $valid, $meta );
+					// IA31: una nota de voz o una foto con id de medio conservan solo esa referencia (cifrada con el hecho), sin el archivo.
+					$kind = 'message.unsupported';
+					if ( $valid ) {
+						$kind = 'message.text';
+					} elseif ( 'audio' === $type && is_string( $message['audio']['id'] ?? null ) && 1 === preg_match( '/^[0-9]{1,40}$/D', $message['audio']['id'] ) ) {
+						$kind                         = EventCodec::VOICE_KIND;
+						$meta[ EventCodec::AUDIO_REF ] = $message['audio']['id'];
+					} elseif ( 'image' === $type && is_string( $message['image']['id'] ?? null ) && 1 === preg_match( '/^[0-9]{1,40}$/D', $message['image']['id'] ) ) {
+						$kind                              = 'message.image';
+						$meta[ MediaReview::IMAGE_REF ]    = $message['image']['id'];
+						$mime                              = $message['image']['mime_type'] ?? null;
+						if ( is_string( $mime ) && 1 === preg_match( '#^[a-z]{1,16}/[a-z0-9.+-]{1,32}$#D', $mime ) ) {
+							$meta[ MediaReview::IMAGE_MIME ] = $mime;
+						}
+					}
+					$events[] = new ChannelEvent( $event, $kind, $valid ? $body : null, $valid, ! $valid, $meta );
 				}
 				foreach ( $this->items( $value['statuses'] ?? array() ) as $status ) {
 					$name     = $status['status'] ?? null;

@@ -1898,6 +1898,10 @@ components:
             - template
             - unsupported
         body:
+          description: >-
+            IA31. Con `author=system`, `kind=event` y `delivery=internal` es el aviso de un adjunto, solo para quien tiene
+            `bsc_chat_read`: texto breve más una marca `[media:voice|image:<estado>:<evento>]` o `[auto_transcript:<etiqueta>]`.
+            Nunca trae direcciones del medio ni la transcripción, y los demás avisos internos no salen.
           type: string
           minLength: 1
           maxLength: 2000

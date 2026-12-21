@@ -336,8 +336,12 @@ final class InboxQueries {
 		$rows = array();
 		foreach ( ( $this->messages )( $actor->team_id, $id, $before, $limit + 1, $notes ) as $row ) {
 			$message = $row['message'];
-			if ( ! $message instanceof Message || ( $notes ? ! $message->is_note() : $message->is_internal() )
-				|| ( null !== $before && $message->sequence_no >= $before ) ) {
+			if ( ! $message instanceof Message || ( null !== $before && $message->sequence_no >= $before ) ) {
+				continue;
+			}
+			// IA31: el personal con permiso de lectura ve el estado de los adjuntos; nunca otro aviso interno.
+			$attachment = ! $notes && 'event' === $message->kind ? self::attachment_notice( $message->body ) : null;
+			if ( $notes ? ! $message->is_note() : ( $message->is_internal() && null === $attachment ) ) {
 				continue;
 			}
 			$item = array(
@@ -346,7 +350,7 @@ final class InboxQueries {
 				'sequence'  => $message->sequence_no,
 				'author'    => $message->author,
 				'kind'      => $message->kind,
-				'body'      => $message->body,
+				'body'      => $attachment ?? $message->body,
 				'delivery'  => $message->delivery->value,
 				'at'        => $row['at'],
 			);
@@ -366,6 +370,23 @@ final class InboxQueries {
 			$page['next_cursor'] = (string) $rows[ $limit - 1 ]['key'];
 		}
 		return $page;
+	}
+
+	/**
+	 * Aviso interno de un adjunto, reducido a su texto y su marca de estado.
+	 *
+	 * Descarta cualquier otro aviso interno y cualquier texto con dirección; la transcripción no viaja aquí.
+	 *
+	 * @param string $body Texto interno guardado.
+	 */
+	private static function attachment_notice( string $body ): ?string {
+		$mark = '/\[(?:media:(?:voice|image):[a-z]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::[0-9]+)?|auto_transcript:[0-9a-f]{12})\]/';
+		if ( 1 !== preg_match( $mark, $body, $found ) || 1 === preg_match( '#[a-z][a-z0-9+.-]*://|www\.#i', $body ) ) {
+			return null;
+		}
+		$text = trim( (string) preg_replace( '/\s*\[[a-z_]+:[^\]]*\]/', '', $body ) );
+		$text = mb_substr( '' === $text ? 'Adjunto' : $text, 0, 120 );
+		return $text . ' ' . $found[0];
 	}
 
 	/**
