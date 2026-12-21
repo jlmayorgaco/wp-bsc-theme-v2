@@ -402,6 +402,47 @@ test.describe('SIM09 · ocho secciones sobre una sesión demo aislada', () => {
     expect(state.external).toEqual([]);
   });
 
+  test('UX10: en la demostración no se aplica ni se guarda el filtro propio y el real sigue intacto al salir', async ({ page, context }) => {
+    const state = await serve(context, sim);
+    const keys = () => page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('bsc-chat:filter:')).sort());
+    const mine = () => page.evaluate((key) => window.localStorage.getItem(key), 'bsc-chat:filter:' + ME);
+    await open(page, '#/conversaciones');
+    await expect(page.locator('.bsc-conv__row', { hasText: REAL })).toBeVisible();
+    // 1. Un filtro real guardado.
+    await page.getByRole('combobox', { name: 'Canal' }).selectOption('whatsapp');
+    await page.getByRole('button', { name: 'Guardar como mi filtro' }).click();
+    const real = await mine();
+    expect(JSON.parse(real)).toEqual({ v: 1, channel: 'whatsapp', state: '' });
+    const before = await keys();
+    await page.reload();
+    await expect(page.locator('.bsc-conv__row', { hasText: REAL })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Usar mi filtro/ })).toBeVisible();
+
+    // 2-3. En la demostración no se ofrece ni se aplica el real, y guardar está desactivado y no escribe nada.
+    await enter(page);
+    await expect(banner(page)).toContainText('Demostración');
+    await expect(page.locator('.bsc-conv__row').first()).toBeVisible();
+    await expect(page.locator('[data-mine-use], [data-mine-forget]')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Canal' })).toHaveValue('');
+    await page.getByRole('combobox', { name: 'Canal' }).selectOption('instagram');
+    await page.getByLabel('Estado').selectOption('human');
+    const save = page.getByRole('button', { name: 'Guardar como mi filtro' });
+    await expect(save).toBeDisabled();
+    await expect(page.locator('[data-mine-off]')).toContainText('En la demostración no se guarda');
+    await save.click({ force: true }).catch(() => {});
+    expect(await keys()).toEqual(before);
+    expect(await mine()).toBe(real);
+
+    // 4. Salir: nada nuevo y el filtro real, intacto y de nuevo disponible.
+    await leave(page);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page.locator('.bsc-conv__row', { hasText: REAL })).toBeVisible();
+    expect(await keys()).toEqual(before);
+    expect(await mine()).toBe(real);
+    await expect(page.getByRole('button', { name: /Usar mi filtro/ })).toBeVisible();
+    expect(state.external).toEqual([]);
+  });
+
   test('pausa y campaña solo producen efectos en la simulación (el pago de prueba lo cubre SIM09.php)', async ({ page, context }) => {
     test.setTimeout(120000);
     const state = await serve(context, sim);

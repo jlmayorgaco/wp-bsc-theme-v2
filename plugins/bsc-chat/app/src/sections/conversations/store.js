@@ -274,6 +274,52 @@ export function dateTime(value) {
 export const PAYMENT = { pending: 'Pago pendiente', paid: 'Pago acreditado', failed: 'Pago fallido', review: 'Pago en revisión', refunded: 'Pago reembolsado' };
 export const ORDER_STATE = { pending: 'Pendiente de pago', processing: 'En proceso', 'on-hold': 'En espera', completed: 'Completado', cancelled: 'Cancelado', refunded: 'Reembolsado', failed: 'Fallido' };
 
+// UX10: filtro personal. Solo canal y estado, valores conocidos (nunca el texto buscado, que puede ser un nombre de clienta).
+// Vive en localStorage bajo la clave de la persona; lo que no tenga exactamente esa forma se descarta y se borra.
+const MINE_KEY = 'bsc-chat:filter:';
+const known = (map, value) => (typeof value === 'string' && Object.prototype.hasOwnProperty.call(map, value) ? value : '');
+
+/** Filtros seguros: canal y estado solo con valores conocidos, texto como cadena acotada. Lo corrupto queda vacío. */
+export function cleanFilters(value) {
+  const source = value && typeof value === 'object' ? value : {};
+  return { term: typeof source.term === 'string' ? source.term.slice(0, 128) : '', channel: known(CHANNELS, source.channel), state: known(STATE_NAMES, source.state) };
+}
+
+function storage() {
+  try { return window.localStorage; } catch (error) { return null; }
+}
+
+export function clearMine(userId) {
+  const store = storage();
+  if (store && Number(userId) > 0) { try { store.removeItem(MINE_KEY + Number(userId)); } catch (error) { /* sin almacenamiento */ } }
+}
+
+/** @returns {{channel:string, state:string}|null} */
+export function readMine(userId) {
+  const store = storage();
+  if (!store || !(Number(userId) > 0)) return null;
+  let raw = null;
+  try { raw = store.getItem(MINE_KEY + Number(userId)); } catch (error) { return null; }
+  if (raw === null) return null;
+  let value = null;
+  try { value = JSON.parse(raw); } catch (error) { value = null; }
+  const keys = value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).sort().join(',') : '';
+  const valid = keys === 'channel,state,v' && value.v === 1
+    && (value.channel === '' || known(CHANNELS, value.channel)) && (value.state === '' || known(STATE_NAMES, value.state))
+    && (value.channel !== '' || value.state !== '');
+  if (!valid) { clearMine(userId); return null; }
+  return { channel: value.channel, state: value.state };
+}
+
+export function writeMine(userId, filters) {
+  const store = storage();
+  const clean = cleanFilters(filters);
+  if (!store || !(Number(userId) > 0) || (!clean.channel && !clean.state)) return null;
+  const mine = { channel: clean.channel, state: clean.state };
+  try { store.setItem(MINE_KEY + Number(userId), JSON.stringify({ v: 1, ...mine })); } catch (error) { return null; }
+  return mine;
+}
+
 /** Mapa que ignora toda escritura: sesión sin identidad válida, nada se retiene. */
 class NullMap extends Map {
   set() { return this; }
@@ -284,11 +330,11 @@ class NullMap extends Map {
  * localStorage ni servidor, y no sobreviven a recargar. Dentro, la clave es `hilo:modo`.
  * Sin una identidad válida (0, vacío, no numérica) no se retiene nada.
  */
-export function createSession(userId) {
+export function createSession(userId, demo = false) {
   const id = Number(userId);
   const valid = Number.isSafeInteger(id) && id > 0;
   const filters = { term: '', channel: '', state: '' };
-  return valid ? { userId: id, drafts: new Map(), pending: new Map(), filters } : { userId: 0, drafts: new NullMap(), pending: new NullMap(), filters };
+  return valid ? { userId: id, demo, drafts: new Map(), pending: new Map(), filters } : { userId: 0, drafts: new NullMap(), pending: new NullMap(), filters };
 }
 
 export function purgeSession(session) {
@@ -296,6 +342,8 @@ export function purgeSession(session) {
   session.drafts.clear();
   session.pending.clear();
   if (session.filters) Object.assign(session.filters, { term: '', channel: '', state: '' });
+  // UX10: el filtro propio es de la persona, no de la sesión de la demostración: solo la sesión de la tienda lo borra.
+  if (session.userId > 0 && !session.demo) clearMine(session.userId);
 }
 
 /** Borra lo escrito para un solo hilo (la clave es `hilo:modo`). Lo de otros hilos se queda. */

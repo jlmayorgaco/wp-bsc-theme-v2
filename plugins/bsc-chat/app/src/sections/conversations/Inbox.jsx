@@ -17,7 +17,7 @@ import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
 import { createDemoClient } from './demo.js';
-import { SEARCH_DEBOUNCE_MS, STATE_NAMES, appendResults, buildGroups, cartChanges, cartFacts, dropSearchItem, dropThreads, emptyCart, emptyHistory, emptySearch, isSearching, mergeMessages, mergeThreads, needsRecheck, overlayResults, refineResults, searchParams, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
+import { SEARCH_DEBOUNCE_MS, cleanFilters, clearMine, readMine, writeMine, STATE_NAMES, appendResults, buildGroups, cartChanges, cartFacts, dropSearchItem, dropThreads, emptyCart, emptyHistory, emptySearch, isSearching, mergeMessages, mergeThreads, needsRecheck, overlayResults, refineResults, searchParams, VERIFY_TIMEOUT_MS, parseRoute, pathFor, purgeThreadDrafts, reconcileThreads, shouldPollCart } from './store.js';
 
 const PAGE = 50;
 const TAKEN = 'Otra asesora tomó este chat primero. Tu borrador se conserva en este hilo; no se puede enviar desde aquí.';
@@ -64,7 +64,14 @@ export function Inbox({ config, client, live, route, session }) {
   const [next, setNext] = useState(null);
   // UX08: los filtros y la búsqueda viven en la sesión de la aplicación (en memoria): sobreviven a abrir un hilo, volver con
   // «Atrás» o pasar por Inicio, y se borran con la purga de SEC04 (`purgeSession`).
-  const [filters, setFilters] = useState(() => ({ ...session.filters }));
+  const [filters, setFilters] = useState(() => cleanFilters(session.filters));
+  // UX10: filtro personal (solo canal y estado). Lo que esté corrupto en el almacenamiento se descarta al leerlo.
+  // En la demostración (la local de esta vista o la de SIM09) no se lee ni se guarda nada: la clave real es de la tienda.
+  const inDemo = Boolean(demo || session.demo);
+  const [mine, setMine] = useState(() => (inDemo ? null : readMine(userId)));
+  useEffect(() => { setMine(inDemo ? null : readMine(userId)); }, [userId, inDemo]);
+  const saveMine = () => { if (!inDemo) setMine(writeMine(userId, filters) || readMine(userId)); };
+  const forgetMine = () => { if (inDemo) return; clearMine(userId); setMine(null); };
   useEffect(() => { if (session.userId > 0) Object.assign(session.filters, filters); }, [session, filters]);
   const canTeam = can('assign');
   // UX12: con texto o canal, la lista sale de una búsqueda en el servidor (solo nombre del contacto), aparte de `threads`.
@@ -178,6 +185,8 @@ export function Inbox({ config, client, live, route, session }) {
     setNotices({});
     setAnnouncement('');
     setFilters({ term: '', channel: '', state: '' });
+    clearMine(userId);
+    setMine(null);
     if (moreController.current) moreController.current.abort();
     setSearch(emptySearch());
     setDemo(null);
@@ -185,7 +194,7 @@ export function Inbox({ config, client, live, route, session }) {
     setStalled(false);
     setEpoch(epochRef.current);
     live.purge();
-  }, [live, purge]);
+  }, [live, purge, userId]);
   const fail = useCallback((error) => {
     const kind = classify(error);
     if (kind === 'forbidden' || kind === 'session') {
@@ -495,6 +504,39 @@ export function Inbox({ config, client, live, route, session }) {
 
   const open = (threadId) => navigate(pathFor(threadId));
 
+  // UX10: atajos de la vista. Viven en la raíz de Conversaciones (no en document), solo con modificador Alt o con Esc, y nunca
+  // actúan si el foco está en un campo editable, si hay un panel o diálogo abierto o si otro control ya atendió la tecla.
+  const shortcuts = useRef(null);
+  useEffect(() => {
+    const root = rowsRoot.current;
+    if (!root) return undefined;
+    const editable = (node) => Boolean(node && node.closest && (node.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="searchbox"], [role="listbox"], [role="spinbutton"]')
+      || node.isContentEditable));
+    const onKey = (event) => {
+      const now = shortcuts.current;
+      if (!now || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (editable(event.target) || editable(document.activeElement)) return;
+      if (event.key === 'Escape' && !event.altKey) {
+        if (root.querySelector('.bsc-conv__panel, .bsc-conv__options, [role="dialog"], [aria-modal="true"]') || now.view === 'list') return;
+        event.preventDefault();
+        now.back();
+      } else if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        const ids = Array.from(root.querySelectorAll('.bsc-conv__list .bsc-conv__row')).map((node) => node.getAttribute('data-id'));
+        const at = ids.indexOf(now.id);
+        const target = event.key === 'ArrowDown' ? ids[at + 1] : (at > 0 ? ids[at - 1] : (at < 0 ? ids[ids.length - 1] : undefined));
+        event.preventDefault();
+        if (target) now.open(target); else now.say(event.key === 'ArrowDown' ? 'No hay una conversación siguiente.' : 'No hay una conversación anterior.');
+      }
+    };
+    root.addEventListener('keydown', onKey);
+    return () => root.removeEventListener('keydown', onKey);
+  }, [locked, epoch, Boolean(id)]);
+
+  // «Siguiente pendiente»: el siguiente chat por revisar de la cola viva. Solo lo abre; tomarlo sigue siendo una acción aparte.
+  const queue = ((searchGroups || groups).find((group) => group.key === 'waiting') || { items: [] }).items;
+  const queueAt = queue.findIndex((item) => item.id === id);
+  const nextPending = id && !verifying ? (queueAt >= 0 ? queue[queueAt + 1] : queue[0]) || null : null;
+
   const markSeen = useCallback(async (threadId, sequence) => {
     if (fatalRef.current === 'forbidden') return;
     const born = epochRef.current;
@@ -691,6 +733,7 @@ export function Inbox({ config, client, live, route, session }) {
     navigate(pathFor(id, true));
     loadCart();
   };
+  shortcuts.current = { view, id, open, say: announce, back: () => { if (view === 'detail') closeBag(); else up(pathFor('')); } };
   const simulation = config.mode === 'simulation';
   const hideBag = view !== 'detail' && (!id || !can('sell') || id === closedBag);
 
@@ -710,6 +753,7 @@ export function Inbox({ config, client, live, route, session }) {
         owner={selected.state === 'human' && String(selected.owner_id) === String(userId)}
         quantity={cart.id === id ? cart.data?.lines?.reduce((sum, line) => sum + line.quantity, 0) : 0}
         onBag={openBag}
+        onNext={nextPending ? () => open(nextPending.id) : null}
         onOlder={olderMessages}
         onRetry={() => { setHistory({ id: selected.id, status: 'loading', items: [], next: null, loadingOlder: false }); loadHistory(selected.id, undefined, false); }}
         onSeen={markSeen}
@@ -793,6 +837,10 @@ export function Inbox({ config, client, live, route, session }) {
           onMore={searching ? searchMore : more}
           filters={filters}
           setFilters={setFilters}
+          mine={inDemo ? null : mine}
+          onSaveMine={inDemo ? null : saveMine}
+          onForgetMine={inDemo ? null : forgetMine}
+          mineOff={inDemo ? 'En la demostración no se guarda ni se lee tu filtro propio.' : ''}
         />
         {thread}
         <Cart

@@ -170,7 +170,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
   const lastDemoSession = useRef(null);
   const demoSession = useMemo(() => {
     purgeSession(lastDemoSession.current);
-    lastDemoSession.current = demo ? createSession(config.userId) : null;
+    lastDemoSession.current = demo ? createSession(config.userId, true) : null;
     return lastDemoSession.current;
   }, [config.userId, demo ? demo.run_id : '']);
   const session = demo ? demoSession : storeSession;

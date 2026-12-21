@@ -90,7 +90,7 @@ function Message({ message, covered, answeredBy, burst }) {
  * @param {{thread:object, history:object, titleRef:object, canSell:boolean, onBack:Function, onBag:Function,
  *   onOlder:Function, onRetry:Function, onSeen:Function}} props
  */
-export function Thread({ thread, history, titleRef, canSell, quantity, owner, onBack, onBag, onOlder, onRetry, onSeen, children }) {
+export function Thread({ thread, history, titleRef, canSell, quantity, owner, onBack, onBag, onNext, onOlder, onRetry, onSeen, children }) {
   const scroller = useRef(null);
   const atEnd = useRef(true);
   const last = useRef({ id: '', first: 0, last: 0, height: 0 });
@@ -201,6 +201,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
           <h2 tabIndex="-1" ref={titleRef}>{labelOf(thread)}</h2>
           <span className="bsc-conv__channel">{channelName(thread.channel)}{owner ? ' · Contigo' : ''}</span>
         </div>
+        {onNext ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__next" data-next-pending onClick={onNext} title="Abre el siguiente chat por revisar sin tomarlo">Siguiente pendiente</button> : null}
         {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag} aria-label="Bolsa"><Icon name="bag" /><span>Bolsa</span>{quantity > 0 ? <b>{quantity}</b> : null}</button> : null}
       </div>
       <div className="bsc-conv__history-wrap">

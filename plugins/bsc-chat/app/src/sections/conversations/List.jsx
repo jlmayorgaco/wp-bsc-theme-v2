@@ -127,7 +127,7 @@ function Row({ thread, name, selected, onOpen }) {
  *   search:{active:boolean, status:string, loadingMore:boolean}, onSearchRetry:Function}} props
  * `search` describe la búsqueda en el servidor (UX12): `status` es idle | loading | ready | error.
  */
-export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filters, setFilters, search = { active: false, status: 'idle', loadingMore: false }, onSearchRetry }) {
+export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filters, setFilters, search = { active: false, status: 'idle', loadingMore: false }, onSearchRetry, mine = null, onSaveMine, onForgetMine, mineOff = '' }) {
   const [collapsed, setCollapsed] = useState(() => new Set(['resolved']));
   const searchInput = useRef(null);
   const { term, channel, state } = filters;
@@ -159,6 +159,29 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
     setFilters({ term: '', channel: '', state: '' });
     if (searchInput.current) searchInput.current.focus();
   };
+
+  // UX10: con el foco en una fila, las flechas recorren la cola y Inicio/Fin saltan a los extremos. Solo actúan con el foco
+  // dentro de la lista (no son atajos globales) y nunca con modificadores, así no chocan con el navegador ni el lector.
+  const onRowsKey = (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const current = event.target && event.target.closest ? event.target.closest('.bsc-conv__row') : null;
+    if (!current || !rows.current) return;
+    const all = Array.from(rows.current.querySelectorAll('.bsc-conv__row'));
+    const at = all.indexOf(current);
+    let target = null;
+    if (event.key === 'Home') target = all[0];
+    else if (event.key === 'End') target = all[all.length - 1];
+    else target = all[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    if (target) target.focus();
+  };
+
+  const same = (a, b) => Boolean(a && b && a.channel === b.channel && a.state === b.state);
+  const current = { channel, state };
+  const canSave = Boolean(onSaveMine && (channel || state) && !same(mine, current));
+  const canUse = Boolean(mine && !same(mine, current));
+  const mineLabel = mine ? [mine.channel ? CHANNELS[mine.channel] : '', mine.state ? STATE_NAMES[mine.state] : ''].filter(Boolean).join(' · ') : '';
 
   let body;
   if (search.active && search.status === 'error') {
@@ -240,8 +263,30 @@ export function List({ groups, status, selectedId, onOpen, onRetry, onMore, filt
             <input ref={searchInput} type="search" placeholder="Buscar conversación" maxLength="128" aria-describedby="bsc-conv-search-fields" title={SEARCH_FIELDS} value={term} onChange={(event) => setFilters({ term: event.target.value, channel, state })} />
           </label>
         </div>
+        {mineOff && (channel || state) ? (
+          <div className="bsc-conv__mine" data-mine>
+            <button type="button" className="bsc-conv__button bsc-conv__button--secondary" data-mine-save disabled aria-describedby="bsc-conv-mine-off">Guardar como mi filtro</button>
+            <span id="bsc-conv-mine-off" className="bsc-conv__empty" data-mine-off>{mineOff}</span>
+          </div>
+        ) : null}
+        {canSave || canUse || mine ? (
+          <div className="bsc-conv__mine" data-mine>
+            {canUse ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" data-mine-use onClick={() => setFilters({ term, channel: mine.channel, state: mine.state })}>Usar mi filtro ({mineLabel})</button> : null}
+            {canSave ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" data-mine-save onClick={onSaveMine}>Guardar como mi filtro</button> : null}
+            {mine ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary" data-mine-forget onClick={onForgetMine}>Olvidar mi filtro</button> : null}
+          </div>
+        ) : null}
+        <details className="bsc-conv__shortcuts" data-shortcuts>
+          <summary>Atajos de teclado</summary>
+          <ul>
+            <li><kbd>↓</kbd> <kbd>↑</kbd> con el foco en una conversación de la lista: pasa a la siguiente o a la anterior. <kbd>Inicio</kbd> y <kbd>Fin</kbd>: primera y última. <kbd>Enter</kbd>: abrir.</li>
+            <li><kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd>: abrir la conversación siguiente o anterior de la lista.</li>
+            <li><kbd>Esc</kbd>: volver a la lista, con el foco en la misma conversación.</li>
+            <li>Al escribir en un campo (búsqueda, respuesta, nota) ningún atajo actúa.</li>
+          </ul>
+        </details>
       </div>
-      <div className="bsc-conv__rows" data-rows ref={rows} aria-busy={search.active && search.status === 'loading' ? 'true' : undefined} onScroll={(event) => { if (!activeNow.current) lastTop.current = event.currentTarget.scrollTop; }}>{body}</div>
+      <div className="bsc-conv__rows" data-rows ref={rows} onKeyDown={onRowsKey} aria-busy={search.active && search.status === 'loading' ? 'true' : undefined} onScroll={(event) => { if (!activeNow.current) lastTop.current = event.currentTarget.scrollTop; }}>{body}</div>
     </section>
   );
 }
