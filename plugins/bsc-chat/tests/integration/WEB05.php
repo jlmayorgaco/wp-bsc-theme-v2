@@ -545,18 +545,22 @@ try {
 	$GLOBALS['routes'] = array();
 	w5_do( 'after_setup_theme' );
 	w5_do( 'rest_api_init' );
-	$web_routes = array_filter( array_keys( $GLOBALS['routes'] ), static fn( string $r ): bool => str_contains( $r, '/web/' ) );
+	$all_web    = array_filter( array_keys( $GLOBALS['routes'] ), static fn( string $r ): bool => str_contains( $r, '/web/' ) );
+	// VENTA06: la ruta de checkout es opcional (sin BSC_CHAT_CHECKOUT_LINK responde 503 sin conceder nada): no condiciona el widget.
+	$optional   = array_filter( $all_web, static fn( string $r ): bool => str_ends_with( $r, '/web/cart/checkout' ) );
+	$web_routes = array_diff( $all_web, $optional );
 	w5_check( isset( $GLOBALS['hooks']['wp_enqueue_scripts'], $GLOBALS['hooks']['wp_footer'] ), 'el widget se registra con el canal encendido' );
 	ob_start();
 	w5_do( 'wp_footer' );
 	$footer = (string) ob_get_clean();
 	// CON03 conectó WebCartController: a las tres rutas del chat se suman las tres del carrito (contexto, oferta y agregar).
-	w5_check( ( 6 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las tres rutas están conectadas' );
+	w5_check( ( 6 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las seis rutas obligatorias están conectadas (la de checkout es opcional)' );
 	w5_check(
 		6 === count( $web_routes ),
 		'BLOQUEADO: con la bandera encendida no se registraron las tres rutas web (' . count( $web_routes ) . '). Falta que InboxReader, MessageDeliveryStore::provider_key y NotifyTeam admitan el canal web (ver «Dependencias» en docs/chat-bsc/evidencia/WEB05.md).'
 	);
-	w5_check( $off_routes + 6 === count( $GLOBALS['routes'] ), 'seis rutas más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
+	w5_check( 1 === count( $optional ), 'la ruta opcional de checkout se registra una vez con el canal web' );
+	w5_check( $off_routes + 7 === count( $GLOBALS['routes'] ), 'seis rutas obligatorias y la de checkout más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
 
 	// ---------------------------------------------------------- Equipo y avisos
 	$transport = new W5Transport();
