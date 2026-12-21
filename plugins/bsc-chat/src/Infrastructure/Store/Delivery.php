@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Store;
 
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
+use BSC\Chat\Ports\CarrierGateway;
 use BSC\Chat\Ports\DeliveryLedger;
+use BSC\Chat\Ports\ShipmentLedger;
 use Closure;
 use InvalidArgumentException;
 use RuntimeException;
@@ -22,16 +24,25 @@ use wpdb;
  * Lee el pedido y la titularidad con `Tracking` (la misma lectura de POS01, sin duplicarla) y escribe solo en filas de
  * `bsc_chat_events` de clase `order.delivery` (una por pedido) y `order.delivery.case` (una por pedido y motivo), y en las marcas
  * y notas propias del pedido. La marca de caso abierto es la de `Tracking::open_case()`: la misma que consulta
- * `OnTracking::promotions_suspended()`. No lee correo, teléfono ni dirección, no toca el estado del pedido, no envía correo y no
- * llama a ninguna red. Ningún procesador de eventos toma estas filas (`state` es `asked`, `received`, `issue` u `open`).
+ * `OnTracking::promotions_suspended()`. No lee correo, no toca el estado del pedido, no envía correo y no llama a ninguna red.
+ * Ningún procesador de eventos toma estas filas (`state` es `asked`, `received`, `issue`, `open`, `requested`, `issued`, `picked_up`,
+ * `in_transit` o `delivered`).
+ *
+ * ENV01 (`ShipmentLedger`): una fila `order.shipment` por pedido que solo avanza y fija la huella de la guía, y una fila
+ * `order.shipment.review` por pedido y motivo. `ship_facts()` lee la dirección y el teléfono solo para decir si están completos y
+ * armar el envío de la transportadora; nunca los devuelve a la evidencia ni a las notas.
  */
-final class Delivery implements DeliveryLedger {
+final class Delivery implements DeliveryLedger, ShipmentLedger {
 	/** Clase de la fila del ciclo de pregunta. */
 	public const KIND = 'order.delivery';
 	/** Clase de la fila de cada caso. */
 	public const CASE_KIND = 'order.delivery.case';
 	/** Marca del pedido con el origen de la confirmación de recepción. */
 	public const ORIGIN_META = '_bsc_chat_delivery_origin';
+	/** Clase de la fila del despacho (ENV01), una por pedido. */
+	public const SHIP_KIND = 'order.shipment';
+	/** Clase de la fila de cada motivo de revisión del despacho. */
+	public const SHIP_REVIEW_KIND = 'order.shipment.review';
 
 	/** Días que se conserva una fila antes de que la retención del módulo pueda borrarla. */
 	private const RETENTION_DAYS = 400;
@@ -342,6 +353,280 @@ final class Delivery implements DeliveryLedger {
 			$more = count( $found ) < $limit && count( $ids ) >= self::PAGE;
 		}
 		return $found;
+	}
+
+	/**
+	 * Transportadora del despacho (ENV01). Hoy solo existe la de ensayo, que no usa red y nunca es real (`live()` es falso): el despacho
+	 * sigue en modo manual hasta que Operaciones confirme un contrato y se añada aquí su adaptador. `Module` no elige adaptador.
+	 */
+	public static function carrier(): CarrierGateway {
+		return new CarrierSandbox();
+	}
+
+	/**
+	 * Hechos del pedido para decidir el despacho. Solo lectura: nunca devuelve nombre, teléfono ni dirección, solo si están completos.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	public function ship_facts( int $order_id ): ?array {
+		$read = $this->tracking->order( $order_id );
+		$wc   = null === $read ? null : $this->writable( $order_id );
+		if ( null === $read || null === $wc ) {
+			return null;
+		}
+		$wc->read_meta_data( true );
+		$text   = static fn( string $method ): string => method_exists( $wc, $method ) ? trim( (string) $wc->$method() ) : '';
+		$line   = '' !== $text( 'get_shipping_address_1' ) ? $text( 'get_shipping_address_1' ) : $text( 'get_billing_address_1' );
+		$city   = '' !== $text( 'get_shipping_city' ) ? $text( 'get_shipping_city' ) : $text( 'get_billing_city' );
+		$region = '' !== $text( 'get_shipping_state' ) ? $text( 'get_shipping_state' ) : $text( 'get_billing_state' );
+		$phone  = (string) preg_replace( '/\D+/', '', $text( 'get_billing_phone' ) );
+		$phone  = strlen( $phone ) > 10 ? substr( $phone, -10 ) : $phone;
+		$name   = '' !== $text( 'get_shipping_first_name' ) ? trim( $text( 'get_shipping_first_name' ) . ' ' . $text( 'get_shipping_last_name' ) ) : trim( $text( 'get_billing_first_name' ) . ' ' . $text( 'get_billing_last_name' ) );
+		$hold   = (string) $wc->get_meta( WooCheckout::HOLD, true );
+		$total  = (int) round( (float) ( method_exists( $wc, 'get_total' ) ? $wc->get_total() : 0 ) );
+		$method = method_exists( $wc, 'get_payment_method' ) ? (string) $wc->get_payment_method() : '';
+		return array(
+			'id'              => $order_id,
+			'status'          => $read['status'],
+			'kind'            => $read['kind'],
+			'customer_id'     => $read['customer_id'],
+			'thread_mark'     => $read['thread_mark'],
+			'method'          => $method,
+			'paid'            => $read['paid'],
+			'cod_state'       => (string) $wc->get_meta( CodConfirmations::META_STATE, true ),
+			'payment_review'  => '' !== (string) $wc->get_meta( '_bsc_payment_review_required', true ),
+			'stock_review'    => '' !== (string) $wc->get_meta( '_bsc_stock_review_required', true ),
+			'address_ok'      => strlen( $line ) >= 5 && '' !== $city && '' !== $region && 10 === strlen( $phone ),
+			'address_blocked' => null !== $this->tracking->address_change( $order_id ) || ( '' !== $hold && $hold !== (string) $wc->get_meta( WooCheckout::RELEASE, true ) ),
+			'case_open'       => $read['case_open'],
+			'code'            => $read['code'],
+			'link'            => $read['link'],
+			'shipment'        => array(
+				'city_code'      => (string) $wc->get_meta( '_bsc_city_code', true ),
+				'recipient_name' => $name,
+				'phone'          => $phone,
+				'address'        => $line,
+				'declared_value' => max( 0, $total ),
+				'weight_grams'   => max( 100, (int) $wc->get_meta( '_bsc_weight_grams', true ) ),
+				'pieces'         => 1,
+				'cod_amount'     => 'cod' === $method ? max( 0, $total ) : 0,
+			),
+		);
+	}
+
+	/**
+	 * Fila del despacho del pedido.
+	 *
+	 * @param int $order_id Pedido.
+	 * @return array{state:string,key:string}|null
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function ship_row( int $order_id ): ?array {
+		if ( $order_id < 1 ) {
+			return null;
+		}
+		$row = $this->db->get_row(
+			$this->db->prepare( "SELECT state,LOWER(HEX(body_digest)) AS digest FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) AND kind=%s", self::ship_key( $order_id ), self::SHIP_KIND ),
+			ARRAY_A
+		);
+		if ( '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'shipment_read_failed' );
+		}
+		return null === $row ? null : array(
+			'state' => (string) $row['state'],
+			'key'   => (string) ( $row['digest'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Crea la solicitud de guía, una por pedido.
+	 *
+	 * @param int         $order_id Pedido.
+	 * @param string|null $thread_id Hilo.
+	 * @throws InvalidArgumentException Si los datos no son válidos.
+	 */
+	public function ship_request( int $order_id, ?string $thread_id ): string {
+		if ( $order_id < 1 || ( null !== $thread_id && 1 !== preg_match( '/^[A-Za-z0-9-]{36}$/D', $thread_id ) ) ) {
+			throw new InvalidArgumentException( 'invalid_shipment_request' );
+		}
+		return $this->once_row( self::ship_key( $order_id ), self::SHIP_KIND, 'requested', $thread_id, null ) ? self::CREATED : self::EXISTS;
+	}
+
+	/**
+	 * Avanza el estado con una escritura condicional. La guía se fija la primera vez y no se reemplaza.
+	 *
+	 * @param int    $order_id Pedido.
+	 * @param string $state Estado de `FLOW`.
+	 * @param string $key Huella de la guía.
+	 * @throws InvalidArgumentException Si los datos no son válidos.
+	 */
+	public function ship_advance( int $order_id, string $state, string $key ): string {
+		$to = array_search( $state, self::FLOW, true );
+		if ( $order_id < 1 || false === $to || 1 !== preg_match( '/^[0-9a-f]{64}$/D', $key ) ) {
+			throw new InvalidArgumentException( 'invalid_shipment_advance' );
+		}
+		return $this->work->run_or_join(
+			function () use ( $order_id, $state, $key, $to ): string {
+				$lower = "'" . implode( "','", array_slice( self::FLOW, 0, (int) $to ) ) . "'";
+				$done  = $this->db->query(
+					$this->db->prepare(
+						"UPDATE `{$this->events}` SET state=%s,body_digest=UNHEX(%s),occurred_at=UTC_TIMESTAMP(6) WHERE dedupe_key=UNHEX(%s) AND kind=%s AND state IN ({$lower}) AND (body_digest IS NULL OR body_digest=UNHEX(%s))",
+						$state,
+						$key,
+						self::ship_key( $order_id ),
+						self::SHIP_KIND,
+						$key
+					)
+				);
+				if ( false === $done ) {
+					throw new RuntimeException( 'shipment_write_failed' );
+				}
+				if ( (int) $done > 0 ) {
+					return self::ADVANCED;
+				}
+				$row = $this->db->get_row( $this->db->prepare( "SELECT state,LOWER(HEX(body_digest)) AS digest FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) AND kind=%s FOR UPDATE", self::ship_key( $order_id ), self::SHIP_KIND ), ARRAY_A );
+				if ( '' !== $this->db->last_error ) {
+					throw new RuntimeException( 'shipment_read_failed' );
+				}
+				if ( null === $row ) {
+					return self::ABSENT;
+				}
+				if ( '' !== (string) ( $row['digest'] ?? '' ) && (string) $row['digest'] !== $key ) {
+					return self::DIFFERENT;
+				}
+				$at = array_search( (string) $row['state'], self::FLOW, true );
+				return false !== $at && $at === $to ? self::EXISTS : self::STALE;
+			}
+		);
+	}
+
+	/**
+	 * Registra un motivo de revisión, una vez por pedido y motivo.
+	 *
+	 * @param int         $order_id Pedido.
+	 * @param string      $reason Motivo.
+	 * @param string|null $thread_id Hilo.
+	 * @throws InvalidArgumentException Si los datos no son válidos.
+	 */
+	public function ship_review( int $order_id, string $reason, ?string $thread_id ): string {
+		if ( $order_id < 1 || 1 !== preg_match( '/^[a-z][a-z0-9_]{0,31}$/D', $reason ) || ( null !== $thread_id && 1 !== preg_match( '/^[A-Za-z0-9-]{36}$/D', $thread_id ) ) ) {
+			throw new InvalidArgumentException( 'invalid_shipment_review' );
+		}
+		return $this->once_row( hash( 'sha256', 'bsc-chat-ship-review|' . $order_id . '|' . $reason ), self::SHIP_REVIEW_KIND, 'open', $thread_id, self::ship_key( $order_id ) ) ? self::CREATED : self::EXISTS;
+	}
+
+	/**
+	 * Pedidos del chat sin solicitud de despacho que valen una lectura.
+	 *
+	 * @param int     $limit Máximo de pedidos.
+	 * @param int     $days Antigüedad máxima, en días.
+	 * @param Closure $due_of Recibe los hechos del pedido.
+	 * @return list<int>
+	 * @throws InvalidArgumentException Si la ventana no es válida.
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function ship_candidates( int $limit, int $days, Closure $due_of ): array {
+		if ( $limit < 1 || $limit > 200 || $days < 1 || $days > 60 ) {
+			throw new InvalidArgumentException( 'invalid_sweep_window' );
+		}
+		$found = array();
+		$reads = 0;
+		$more  = true;
+		for ( $page = 0; $page < self::PAGES && $more && $reads < $this->max_reads; ++$page ) {
+			$ids = $this->db->get_col(
+				$this->db->prepare(
+					"SELECT o.order_id FROM `{$this->p}orders` o LEFT JOIN `{$this->events}` e ON e.dedupe_key=UNHEX(SHA2(CONCAT('bsc-chat-ship-order|',o.order_id),256)) AND e.kind=%s WHERE o.requires_review=0 AND o.updated_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL %d DAY) AND e.id IS NULL ORDER BY o.updated_at DESC,o.order_id DESC LIMIT %d OFFSET %d",
+					self::SHIP_KIND,
+					$days,
+					self::PAGE,
+					$page * self::PAGE
+				)
+			);
+			if ( '' !== $this->db->last_error ) {
+				throw new RuntimeException( 'shipment_read_failed' );
+			}
+			foreach ( $ids as $id ) {
+				if ( $reads >= $this->max_reads ) {
+					break;
+				}
+				++$reads;
+				$facts = $this->ship_facts( (int) $id );
+				if ( null !== $facts && true === $due_of( $facts ) ) {
+					$found[] = (int) $id;
+					if ( count( $found ) >= $limit ) {
+						break;
+					}
+				}
+			}
+			$more = count( $found ) < $limit && count( $ids ) >= self::PAGE;
+		}
+		return $found;
+	}
+
+	/**
+	 * Pedidos con despacho abierto (sin entregar) de los últimos 30 días.
+	 *
+	 * @param int $limit Máximo de pedidos (1 a 200).
+	 * @return list<int>
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function ship_open( int $limit ): array {
+		$ids = $this->db->get_col(
+			$this->db->prepare(
+				"SELECT o.order_id FROM `{$this->p}orders` o JOIN `{$this->events}` e ON e.dedupe_key=UNHEX(SHA2(CONCAT('bsc-chat-ship-order|',o.order_id),256)) AND e.kind=%s WHERE e.state IN ('requested','issued','picked_up','in_transit') AND e.received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 DAY) ORDER BY e.received_at DESC,o.order_id DESC LIMIT %d",
+				self::SHIP_KIND,
+				max( 1, min( 200, $limit ) )
+			)
+		);
+		if ( '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'shipment_read_failed' );
+		}
+		return array_map( 'intval', $ids );
+	}
+
+	/**
+	 * Inserta una fila única por clave sin cambiarla si ya existe. Una ficha propia en `result_ref` distingue la inserción propia de
+	 * la ajena aunque dos procesos corran a la vez.
+	 *
+	 * @param string      $dedupe Clave hexadecimal de 64 caracteres.
+	 * @param string      $kind Clase de la fila.
+	 * @param string      $state Estado inicial.
+	 * @param string|null $thread_id Hilo, o null.
+	 * @param string|null $digest Resumen hexadecimal de 64 caracteres, o null.
+	 * @return bool Verdadero si esta llamada creó la fila.
+	 * @throws RuntimeException Si falla la escritura.
+	 */
+	private function once_row( string $dedupe, string $kind, string $state, ?string $thread_id, ?string $digest ): bool {
+		return $this->work->run_or_join(
+			function () use ( $dedupe, $kind, $state, $thread_id, $digest ): bool {
+				$token = self::uuid();
+				$done  = $this->db->query(
+					$this->db->prepare(
+						'INSERT INTO `' . $this->events . '` (id,dedupe_key,kind,thread_id,body_digest,result_ref,state,received_at,occurred_at,expires_at) VALUES (%s,UNHEX(%s),%s,'
+						. ( null === $thread_id ? 'NULL' : '%s' ) . ',' . ( null === $digest ? 'NULL' : 'UNHEX(%s)' )
+						. ',%s,%s,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL %d DAY)) ON DUPLICATE KEY UPDATE result_ref=result_ref',
+						...array_merge( array( self::uuid(), $dedupe, $kind ), null === $thread_id ? array() : array( $thread_id ), null === $digest ? array() : array( $digest ), array( $token, $state, self::RETENTION_DAYS ) )
+					)
+				);
+				if ( false === $done ) {
+					throw new RuntimeException( 'shipment_write_failed' );
+				}
+				$mine = $this->db->get_var( $this->db->prepare( "SELECT result_ref FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) AND kind=%s FOR UPDATE", $dedupe, $kind ) );
+				if ( '' !== $this->db->last_error || null === $mine ) {
+					throw new RuntimeException( 'shipment_write_failed' );
+				}
+				return $mine === $token;
+			}
+		);
+	}
+
+	/**
+	 * Clave que agrupa la fila de despacho de un pedido sin guardar su número.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	private static function ship_key( int $order_id ): string {
+		return hash( 'sha256', 'bsc-chat-ship-order|' . $order_id );
 	}
 
 	/**

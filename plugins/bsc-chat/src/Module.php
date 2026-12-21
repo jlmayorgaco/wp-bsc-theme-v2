@@ -53,6 +53,7 @@ use BSC\Chat\Infrastructure\Store\WooPaid;
 use BSC\Chat\Infrastructure\Store\WooPaymentReviews;
 use BSC\Chat\Application\AfterSales\AskAboutDelivery;
 use BSC\Chat\Application\AfterSales\OpenIssue;
+use BSC\Chat\Application\AfterSales\PrepareShipment;
 use BSC\Chat\Application\AfterSales\RecordDeliveryReply;
 use BSC\Chat\Application\Inbox\LinkThreads;
 use BSC\Chat\Application\Outreach\ReserveContact;
@@ -4742,6 +4743,13 @@ final class Module {
 					self::$dirty = true;
 				}
 			},
+			'shipment_unavailable' => static function (): void {
+				// Preparación del despacho y conciliación de guías (ENV01). Solo con su interruptor encendido.
+				if ( self::ship_on() ) {
+					self::prepare_shipment()->sweep();
+					self::$dirty = true;
+				}
+			},
 			'reserve_unavailable' => static function (): void {
 				// Reservas de contacto que un proceso caído dejó abiertas (OUT03).
 				if ( self::postsale_on() ) {
@@ -6202,6 +6210,12 @@ final class Module {
 					add_action( 'bsc_wompi_payment_verified', array( self::class, 'on_payment_verified' ), 20, 1 );
 					add_action( 'woocommerce_order_refunded', array( self::class, 'on_order_refunded' ), 95, 1 );
 					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_tracking_saved' ), 10, 2 );
+					if ( self::ship_on() ) {
+						// ENV01: la conciliación corre antes del aviso de la guía (prioridad 10) para que una revisión lo suspenda.
+						add_action( 'bsc_order_tracking_saved', array( self::class, 'on_ship_guide' ), 5, 1 );
+						add_action( 'woocommerce_order_status_processing', array( self::class, 'on_ship_order' ), 30, 1 );
+						add_action( 'bsc_wompi_payment_verified', array( self::class, 'on_ship_order' ), 30, 1 );
+					}
 					add_action( 'woocommerce_order_status_processing', array( self::class, 'on_cod_order' ), 20, 1 );
 					add_action( 'woocommerce_order_status_on-hold', array( self::class, 'on_cod_order' ), 20, 1 );
 					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_cod_order' ), 20, 1 );
@@ -6418,6 +6432,69 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'workshops_unavailable' );
 		}
+	}
+
+	/**
+	 * Gancho `bsc_order_tracking_saved` (prioridad 5, ENV01): concilia la guía guardada antes de que `on_tracking_saved` la avise.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_ship_guide( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::prepare_shipment()->reconcile( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'shipment_unavailable' );
+		}
+	}
+
+	/**
+	 * Ganchos de pedido en proceso y pago verificado (ENV01): prepara el despacho si el pedido ya es apto.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_ship_order( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::prepare_shipment()->prepare( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'shipment_unavailable' );
+		}
+	}
+
+	/**
+	 * Interruptor de la preparación del despacho (ENV01): necesita la posventa encendida y la opción `bsc_chat_ship_prepare_on` en
+	 * `1`. Apagado no se cuelga ningún gancho ni corre el barrido.
+	 */
+	private static function ship_on(): bool {
+		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_ship_prepare_on', '0' );
+	}
+
+	/**
+	 * Preparación del despacho (ENV01). La transportadora es la de ensayo: sin un adaptador real (`live()`) y sin la opción
+	 * `bsc_chat_carrier_contract_confirmed` en `1` el modo es manual y la guía la ingresa una persona en Pedidos BSC.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function prepare_shipment(): PrepareShipment {
+		$service = self::once(
+			'prepare_shipment',
+			static fn(): PrepareShipment => new PrepareShipment(
+				self::delivery(),
+				DeliveryStore::carrier(),
+				static fn(): bool => self::ship_on(),
+				static fn(): bool => function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_carrier_contract_confirmed', '0' )
+			)
+		);
+		return $service instanceof PrepareShipment ? $service : throw new RuntimeException( 'shipment_unavailable' );
 	}
 
 	/**
