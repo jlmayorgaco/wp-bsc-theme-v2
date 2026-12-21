@@ -10,14 +10,22 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Store;
 
 use BSC\Chat\Domain\Sales\ProductOffer;
+use BSC\Chat\Ports\CheckoutData;
 use BSC\Chat\Ports\StoreCart;
 use RuntimeException;
+use Throwable;
 use WC_Cart;
 
-/** Adaptador sobre WC()->cart. No crea pedidos, no cobra y no reserva stock. */
-final class WooCheckout implements StoreCart {
+/**
+ * Adaptador sobre WC()->cart. No crea pedidos, no cobra y no reserva stock.
+ * Lee el envío que WooCommerce ya calculó con los campos obligatorios de la tienda; la dirección nunca sale de aquí.
+ */
+final class WooCheckout implements StoreCart, CheckoutData {
 	private const MARKER  = 'bsc_chat_applied_links';
 	private const PENDING = 'bsc_chat_pending_links';
+	private const SHIPPED = 'bsc_chat_shipping_seen';
+	public const HOLD     = '_bsc_chat_shipping_hold';
+	public const RELEASE  = '_bsc_chat_shipping_release';
 
 	/**
 	 * Obtiene el carrito vivo o falla de forma cerrada.
@@ -213,5 +221,106 @@ final class WooCheckout implements StoreCart {
 		$this->cart();
 		$marks = (array) WC()->session->get( self::MARKER, array() );
 		return ! empty( $marks[ $link_id ] );
+	}
+
+	/**
+	 * Tarifa de envío ya calculada por WooCommerce (con impuesto) y huella protegida del destino.
+	 * No recalcula: durante el checkout WooCommerce actualiza cliente y totales antes de validar.
+	 *
+	 * @return array{cents:int,place:string}|null Null si no se puede leer.
+	 */
+	public function shipping(): ?array {
+		try {
+			$cart = $this->cart();
+			if ( ! method_exists( $cart, 'needs_shipping' ) || ! $cart->needs_shipping() ) {
+				return array(
+					'cents' => 0,
+					'place' => '',
+				);
+			}
+			$totals = $cart->get_totals();
+			$cents  = (int) round( ( (float) ( $totals['shipping_total'] ?? 0 ) + (float) ( $totals['shipping_tax'] ?? 0 ) ) * 100 );
+			$woo    = WC();
+			$place  = '';
+			if ( is_object( $woo->customer ) ) {
+				$parts = array(
+					(string) $woo->customer->get_shipping_country(),
+					(string) $woo->customer->get_shipping_state(),
+					(string) $woo->customer->get_shipping_city(),
+					(string) $woo->customer->get_shipping_postcode(),
+					(string) $woo->customer->get_shipping_address_1(),
+				);
+				$place = hash_hmac( 'sha256', strtolower( trim( implode( '|', $parts ) ) ), 'bsc-chat-shipping|' . wp_salt( 'auth' ) );
+			}
+			return array(
+				'cents' => max( 0, $cents ),
+				'place' => $place,
+			);
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Último envío visto por la sesión: solo centavos y huella, nunca la dirección.
+	 *
+	 * @param string $session Huella de la sesión de tienda.
+	 * @return array{cents:int,place:string}|null
+	 */
+	public function seen( string $session ): ?array {
+		$this->cart();
+		$all = (array) WC()->session->get( self::SHIPPED, array() );
+		$row = $all[ $session ] ?? null;
+		return is_array( $row ) && isset( $row['cents'], $row['place'] ) && is_int( $row['cents'] ) && is_string( $row['place'] )
+			? array(
+				'cents' => $row['cents'],
+				'place' => $row['place'],
+			)
+			: null;
+	}
+
+	/**
+	 * Marca el pedido con la tarifa que espera revisión (solo centavos).
+	 *
+	 * @param int $order_id Pedido pendiente de pago.
+	 * @param int $cents Tarifa en centavos.
+	 */
+	public function hold( int $order_id, int $cents ): void {
+		$order = $order_id > 0 ? wc_get_order( $order_id ) : null;
+		if ( is_object( $order ) && (string) $cents !== (string) $order->get_meta( self::HOLD ) ) {
+			$order->update_meta_data( self::HOLD, (string) $cents );
+			$order->save();
+		}
+	}
+
+	/**
+	 * Una persona autorizada liberó esta tarifa exacta.
+	 *
+	 * @param int $order_id Pedido pendiente de pago.
+	 * @param int $cents Tarifa vigente en centavos.
+	 */
+	public function released( int $order_id, int $cents ): bool {
+		$order = $order_id > 0 ? wc_get_order( $order_id ) : null;
+		return is_object( $order ) && (string) $cents === (string) $order->get_meta( self::RELEASE );
+	}
+
+	/**
+	 * Recuerda el envío visto. Solo la última entrada por sesión.
+	 *
+	 * @param string $session Huella de la sesión de tienda.
+	 * @param int    $cents Tarifa en centavos.
+	 * @param string $place Huella protegida del destino.
+	 */
+	public function remember( string $session, int $cents, string $place ): void {
+		$this->cart();
+		WC()->session->set(
+			self::SHIPPED,
+			array(
+				$session => array(
+					'cents' => $cents,
+					'place' => $place,
+				),
+			)
+		);
 	}
 }

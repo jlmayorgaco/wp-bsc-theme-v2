@@ -1138,7 +1138,7 @@ final class Module {
 			return $erasers;
 		}
 		try {
-			return ( new PrivacyEraser( self::retention() ) )->filter( $erasers );
+			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ) ) )->filter( $erasers );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $erasers;
@@ -4496,6 +4496,7 @@ final class Module {
 					$host = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
 					( new CartRoute( static fn(): CartPage => self::cart_page(), get_template_directory_uri() . '/plugins/bsc-chat/assets/css/customer.css', '' === $host ? '/' : $host ) )->register();
 					( new WooOrders( self::db(), self::work() ) )->register( self::bind_order() );
+					self::connect_profile();
 					return true;
 				}
 			);
@@ -4520,7 +4521,8 @@ final class Module {
 					new WooCheckout(),
 					static fn(): bool => self::checkout_link_on(),
 					static fn(): bool => WooOrders::is_classic_request(),
-					static fn(): string => wp_generate_uuid4()
+					static fn(): string => wp_generate_uuid4(),
+					static fn( string $thread, int $order ) => self::shipping_hold_alert( $thread, $order )
 				);
 			}
 		);
@@ -4689,6 +4691,47 @@ final class Module {
 		);
 		$sales->bind( $routes );
 		$links->bind( $routes );
+	}
+
+	/**
+	 * Perfil opcional tras el pago (VENTA08): casilla sin marcar, desafío por correo una sola vez y vínculo con la cuenta
+	 * autenticada. Estado y desafío viven en metadatos del pedido; nunca busca cuentas por correo ni por nombre.
+	 */
+	private static function connect_profile(): void {
+		$key     = hash( 'sha256', 'bsc-chat-profile|' . wp_salt( 'auth' ) );
+		$clock   = static fn(): int => time();
+		\BSC\Chat\Infrastructure\Store\WooProfile::connect(
+			$key,
+			static fn(): bool => self::bind_order()->linked_session(),
+			static fn(): bool => isset( $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ] ) && 'yes' === $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ], // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce valida el nonce del checkout antes de crear el pedido.
+			static fn( string $to, string $subject, string $body ): bool => (bool) wp_mail( $to, $subject, $body ),
+			$clock,
+			home_url( '/verificar-chat/' ),
+			self::db()
+		);
+		( new \BSC\Chat\Infrastructure\Store\ShippingRelease( static fn( int $user ): bool => user_can( $user, 'bsc_chat_assign' ) ) )->register();
+	}
+
+	/**
+	 * Aviso al equipo de un pedido en revisión de envío (VENTA08). Reutiliza el canal de avisos de supervisión: solo dice que
+	 * una clienta espera, sin dirección ni monto. Una vez por pedido y nunca falla el checkout.
+	 *
+	 * @param string $thread Hilo.
+	 * @param int    $order Pedido pendiente de pago.
+	 */
+	private static function shipping_hold_alert( string $thread, int $order ): void {
+		try {
+			if ( ! self::claim( 'ship-hold:' . $order ) ) {
+				return;
+			}
+			$db   = self::db();
+			$team = (int) $db->get_var( $db->prepare( "SELECT team_id FROM `{$db->prefix}bsc_chat_threads` WHERE id=%s", $thread ) );
+			if ( $team > 0 ) {
+				self::alert_supervisors( $team, $thread );
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'shipping_hold_alert_unavailable' );
+		}
 	}
 
 	/**

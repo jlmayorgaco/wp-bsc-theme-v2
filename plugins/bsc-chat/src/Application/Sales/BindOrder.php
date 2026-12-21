@@ -13,6 +13,7 @@ namespace BSC\Chat\Application\Sales;
 
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Domain\Sales\OrderLink;
+use BSC\Chat\Ports\CheckoutData;
 use BSC\Chat\Ports\OrderStore;
 use BSC\Chat\Ports\StoreCart;
 use Closure;
@@ -36,6 +37,10 @@ final readonly class BindOrder {
 	public const BOUND    = 'bound';
 	public const PAYING   = 'paying';
 	public const CHANGED  = 'quote_changed';
+	/** La tarifa de envío cambió desde la última vista: se muestra el total nuevo y se pide confirmar de nuevo. */
+	public const REVIEW = 'shipping_review';
+	/** La tarifa cambió con un pedido ya creado y pendiente de pago: no se reutiliza sin revisión de una persona. */
+	public const HOLD = 'shipping_hold';
 
 	/**
 	 * Reúne los puertos y las dos barreras de configuración.
@@ -45,13 +50,15 @@ final readonly class BindOrder {
 	 * @param Closure    $enabled Interruptor del módulo. Apagado por defecto, se lee en cada llamada.
 	 * @param Closure    $classic Verdadero solo en una petición del checkout clásico; falso en Blocks y Store API.
 	 * @param Closure    $uuid Generador de identificadores.
+	 * @param Closure|null $held Aviso al equipo cuando un pedido queda en revisión de envío: `fn(string $thread, int $order): void`. Sin direcciones ni montos.
 	 */
 	public function __construct(
 		private OrderStore $orders,
 		private StoreCart $cart,
 		private Closure $enabled,
 		private Closure $classic,
-		private Closure $uuid
+		private Closure $uuid,
+		private ?Closure $held = null
 	) {}
 
 	/**
@@ -87,6 +94,7 @@ final readonly class BindOrder {
 			if ( OrderStore::STALE === $status ) {
 				return self::CONFLICT;
 			}
+			$reuse = OrderStore::READY !== $status;
 			if ( OrderStore::BOUND === $status ) {
 				// Mismo criterio que stamp(): solo el pedido pendiente de la sesión puede reutilizarse o reemplazarse.
 				// Solo el pedido pendiente de la sesión, y solo si aún admite pago, se reutiliza o se reemplaza.
@@ -101,10 +109,54 @@ final readonly class BindOrder {
 					return self::BUSY;
 				}
 			}
+			$shipping = $this->shipping( $me, $reuse, $link, $awaiting );
+			if ( self::NONE !== $shipping ) {
+				return $shipping;
+			}
 		} catch ( Throwable $error ) {
 			return self::NONE;
 		}
 		return self::READY;
+	}
+
+	/**
+	 * Envío antes del pago: si la tarifa cambió desde la última vez, el total que la clienta aceptó ya no vale.
+	 * Con pedido nuevo se avisa una vez y se recuerda la tarifa nueva (el reintento, ya con el total a la vista, pasa).
+	 * Con un pedido pendiente de pago por reutilizar, el cambio exige revisión: no se recuerda, no se reutiliza solo.
+	 * Cambiar de dirección sin cambiar la tarifa no altera nada. Solo se comparan centavos y una huella del destino.
+	 *
+	 * @param string $me Huella de la sesión.
+	 * @param bool   $reuse Verdadero si ya existe un pedido o un intento vinculado.
+	 * @param OrderLink $link Intención viva.
+	 * @param int    $awaiting Pedido pendiente de pago por reutilizar, o cero.
+	 * @return string NONE si no hay objeción, REVIEW o HOLD.
+	 */
+	private function shipping( string $me, bool $reuse, OrderLink $link, int $awaiting ): string {
+		if ( ! $this->cart instanceof CheckoutData ) {
+			return self::NONE;
+		}
+		$now = $this->cart->shipping();
+		if ( null === $now ) {
+			return self::NONE;
+		}
+		$seen = $this->cart->seen( $me );
+		if ( null === $seen || $seen['cents'] === $now['cents'] ) {
+			if ( null === $seen || $seen['place'] !== $now['place'] ) {
+				$this->cart->remember( $me, $now['cents'], $now['place'] );
+			}
+			return self::NONE;
+		}
+		if ( $reuse ) {
+			// Una persona autorizada puede liberar esta tarifa exacta; mientras tanto el pedido se marca y se avisa al equipo.
+			if ( $awaiting > 0 && $this->cart->released( $awaiting, $now['cents'] ) ) {
+				$this->cart->remember( $me, $now['cents'], $now['place'] );
+				return self::NONE;
+			}
+			$this->raise( $link->thread_id, $awaiting, $now['cents'] );
+			return self::HOLD;
+		}
+		$this->cart->remember( $me, $now['cents'], $now['place'] );
+		return self::REVIEW;
 	}
 
 	/**
@@ -264,6 +316,43 @@ final readonly class BindOrder {
 			return ( $this->enabled )() ? $this->orders->recover_stale() : 0;
 		} catch ( Throwable $error ) {
 			return 0;
+		}
+	}
+
+	/**
+	 * Constancia y aviso de una revisión de envío. Nunca falla ni lleva direcciones ni montos al aviso.
+	 *
+	 * @param string $thread Hilo.
+	 * @param int    $order_id Pedido pendiente de pago.
+	 * @param int    $cents Tarifa en centavos, solo para el pedido.
+	 */
+	private function raise( string $thread, int $order_id, int $cents ): void {
+		try {
+			if ( $this->cart instanceof CheckoutData && $order_id > 0 ) {
+				$this->cart->hold( $order_id, $cents );
+			}
+			if ( null !== $this->held ) {
+				( $this->held )( $thread, $order_id );
+			}
+		} catch ( Throwable $error ) {
+			unset( $error );
+		}
+	}
+
+	/**
+	 * ¿Esta sesión de tienda viene de un enlace del chat y aún cubre lo cotizado? Decide si se ofrece el perfil opcional.
+	 * Solo lecturas; cualquier fallo responde que no.
+	 */
+	public function linked_session(): bool {
+		$me = $this->session();
+		if ( '' === $me ) {
+			return false;
+		}
+		try {
+			$link = $this->resolve( $me, 0 );
+			return null !== $link && $link->is_covered_by( $this->cart->lines() );
+		} catch ( Throwable $error ) {
+			return false;
 		}
 	}
 

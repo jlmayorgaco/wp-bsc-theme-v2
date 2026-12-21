@@ -37,6 +37,8 @@ final class WooOrders implements OrderStore {
 		BindOrder::FOREIGN  => 'Este enlace de compra se abrió desde otra sesión. Pide uno nuevo a tu asesora.',
 		BindOrder::BOUND    => 'Esta cotización ya tiene un pedido. Revisa tu correo o pide una cotización nueva.',
 		BindOrder::PAYING   => 'Tienes un pago en proceso para esta compra; espera la confirmación o escríbenos.',
+		BindOrder::REVIEW   => 'El envío a esta dirección tiene otro valor. Revisa el total actualizado y confirma de nuevo.',
+		BindOrder::HOLD     => 'Cambiaste el destino de un pedido que ya espera pago y el envío cambia de valor. Escríbenos por WhatsApp para revisarlo antes de pagar.',
 		'generic'           => 'No pudimos confirmar tu pedido. Intenta de nuevo en unos minutos o escríbenos por WhatsApp.',
 	);
 

@@ -17,9 +17,10 @@ final class PrivacyEraser {
 	/**
 	 * Recibe el servicio de privacidad.
 	 *
-	 * @param Retention $retention Operaciones de privacidad.
+	 * @param Retention    $retention Operaciones de privacidad.
+	 * @param \Closure|null $profile Borra el perfil opcional de los pedidos de ese correo: `fn(string $email): int`.
 	 */
-	public function __construct( private readonly Retention $retention ) {}
+	public function __construct( private readonly Retention $retention, private readonly ?\Closure $profile = null ) {}
 
 	/** Registra el filtro explícitamente durante el arranque. */
 	public function register(): void {
@@ -72,9 +73,10 @@ final class PrivacyEraser {
 		if ( ! current_user_can( 'manage_privacy_options' ) || $page < 1 ) {
 			throw new RuntimeException( 'privacy_forbidden' );
 		}
-		$count = $this->retention->erase( $email );
+		$count   = $this->retention->erase( $email );
+		$profile = null === $this->profile ? 0 : (int) ( $this->profile )( $email );
 		return array(
-			'items_removed'  => $count > 0,
+			'items_removed'  => $count + $profile > 0,
 			'items_retained' => true,
 			'messages'       => array( 'Se conservan bajas y referencias contables.' ),
 			'done'           => $count < Retention::PAGE_SIZE,
