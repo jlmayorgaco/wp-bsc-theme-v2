@@ -29,7 +29,7 @@ paths:
         '403': { description: Sin permiso. }
   /providers/{provider}:
     parameters:
-      - { name: provider, in: path, required: true, schema: { type: string, enum: [deepseek, openai, anthropic, gemini, transcriber, meta_token, meta_app, meta_verify] } }
+      - { name: provider, in: path, required: true, schema: { type: string, enum: [deepseek, openai, anthropic, gemini, transcriber, meta_token, meta_app, meta_verify, meta_ig_token, meta_ig_app, meta_ig_verify] } }
     put:
       operationId: Providers_save
       summary: Guarda o reemplaza la clave en el archivo. Repetir el mismo valor no cambia nada ni audita.

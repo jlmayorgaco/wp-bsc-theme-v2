@@ -45,7 +45,7 @@ final class WindowStatus {
 	 * @return array{channel:string,state:string,can_send:string,closes_at:?string,seconds_left:?int,reason:string}
 	 * @throws InvalidArgumentException Si el canal no existe.
 	 */
-	public function for_thread( string $channel, string $account, string $sender, ?DateTimeImmutable $last_inbound ): array {
+	public function for_thread( string $channel, string $account, string $sender, ?DateTimeImmutable $last_inbound, ?DateTimeImmutable $comment_at = null ): array {
 		$channel = strtolower( trim( $channel ) );
 		if ( 'web' === $channel ) {
 			return $this->build( $channel, 'none', 'text', null, null, 'no_window' );
@@ -63,6 +63,15 @@ final class WindowStatus {
 				'private' => true,
 			);
 		}
+		// CAN02: el último comentario sin responder habilita, solo a una persona, una respuesta privada.
+		if ( null !== $comment_at ) {
+			$events[] = array(
+				'event'   => new InboundEvent( $channel, $account, $sender, 'window-status-comment', 'window-status-comment', $comment_at->setTimezone( new DateTimeZone( 'UTC' ) ) ),
+				'kind'    => 'comment',
+				'echo'    => false,
+				'private' => true,
+			);
+		}
 		// El permiso no cambia la ventana: se consulta con un permiso de servicio vigente y sin plantilla.
 		$grant    = array(
 			'channel' => $channel,
@@ -70,6 +79,8 @@ final class WindowStatus {
 			'sender'  => $sender,
 			'purpose' => 'service',
 			'granted' => true,
+			// La bandeja describe lo que puede hacer una asesora: la política decide si su respuesta tiene un plazo ampliado.
+			'human'   => true,
 		);
 		$decision = $this->policy->decide( $channel, $account, $sender, 'service', null, $grant, $events );
 		if ( 'unknown_policy' === $decision['reason'] ) {
@@ -81,6 +92,10 @@ final class WindowStatus {
 		$closes  = null === $close ? null : $close->format( self::FORMAT );
 		if ( ! $decision['allowed'] ) {
 			return $this->build( $channel, 'closed', 'whatsapp' === $channel ? 'template' : 'none', $closes, 0, $decision['reason'] );
+		}
+		if ( in_array( $decision['reason'], array( 'human_agent', 'private_reply' ), true ) ) {
+			// Plazo ampliado de una persona: no hay cuenta atrás de 24 h que mostrar.
+			return $this->build( $channel, 'open', 'text', null, null, $decision['reason'] );
 		}
 		$left  = null === $close ? null : max( 0, $close->getTimestamp() - $this->clock->now()->getTimestamp() );
 		$state = null !== $left && $left <= self::CLOSING_SECONDS ? 'closing' : 'open';

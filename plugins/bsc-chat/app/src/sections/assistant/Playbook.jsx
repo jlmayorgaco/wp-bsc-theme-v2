@@ -483,6 +483,8 @@ export function Playbook({ config, client }) {
         </ul>
       ) : null}
 
+      {!fatal && extra.scripts === true ? <Scripts config={config} client={client} locked={readOnly} /> : null}
+
       <Modal open={editorOpen} onCancel={cancelEditor} labelledBy="bsc-playbook-editor-title" className="bsc-asst__editor" focus='[data-field="tone"]'>
         <form data-editor-form noValidate onSubmit={(e) => e.preventDefault()}>
           <h2 id="bsc-playbook-editor-title">{mine ? 'Guía: ' + name(mine.intent) : 'Guía'}</h2>
@@ -593,5 +595,536 @@ export function Playbook({ config, client }) {
         </div>
       </Modal>
     </div>
+  );
+}
+
+// ---- Guiones por etapa (IA27) ----
+// Markdown editable por etapa de venta, con fuentes aprobadas, versiones, comparación, recuperación y auditoría.
+// Solo orientan el estilo: precio, stock y permisos salen de la tienda y del servidor. Rutas REST: `scripts`,
+// `scripts/{etapa}`, `/draft`, `/preview`, `/publish`, `/revert` y `/compare`. Solo se pinta si el servidor lo anuncia.
+const SCRIPT_REASONS = {
+  empty: 'El guion no tiene contenido: escribe al menos una línea.',
+  too_long: 'El guion pasa del largo que cabe en el asistente. Acórtalo.',
+  too_many_lines: 'El guion tiene demasiadas líneas: deja 14 como máximo.',
+  line_too_long: 'es demasiado larga: máximo 160 caracteres.',
+  markup: 'usa enlaces, código, tablas u otros signos que no se admiten.',
+  figures: 'trae una cifra o un importe. Precios, stock y plazos salen siempre de la tienda.',
+  heading: 'no es un encabezado válido: usa un solo título y encabezados de segundo nivel.',
+  source_unapproved: 'cita una fuente sin aprobar. Quita la fuente o pide su aprobación.',
+  unknown_source: 'cita una fuente que no existe.',
+  unsafe: 'el asistente lo descartaría al redactar.',
+  override: 'intenta saltarse las reglas o cambiar cómo funciona el asistente.',
+  role: 'inventa un rol o una identidad.',
+  price: 'toca precios, descuentos, promociones, plazos o políticas.',
+  promise: 'promete un resultado o hace un diagnóstico.',
+  health: 'habla de salud, diagnóstico o tratamiento.',
+  personal: 'pide datos de la clienta.',
+  hostile: 'pide un tono hostil, burlón o de presión.',
+  language: 'pide o usa otro idioma que no es el español.',
+  label: 'imita un rótulo del sistema.',
+  facts: 'trae un dato concreto: importe, enlace, contacto, marca o nombre.',
+};
+const WHOLE = ['empty', 'too_long', 'too_many_lines', 'unsafe', 'unknown_source'];
+const TOOL_NAMES = { catalog: 'el catálogo', knowledge: 'la base de conocimiento', shipping: 'las tarifas de envío', order: 'el pedido de la clienta verificada', points: 'Bubble Points' };
+const ACTIONS = { draft: 'Borrador', publish: 'Publicación', revert: 'Recuperación', retire: 'Retiro', rejected: 'Rechazo', approve_source: 'Fuente aprobada', revoke_source: 'Fuente retirada' };
+
+function scriptBadge(item) {
+  if (item.live && item.draft) return 'Publicado · versión ' + item.live.number + ' · borrador con cambios';
+  if (item.live) return 'Publicado · versión ' + item.live.number;
+  if (item.draft) return 'Guion de BSC · borrador sin publicar';
+  return 'Guion de BSC';
+}
+
+function scriptProblem(problem) {
+  if (WHOLE.includes(problem.code) || problem.line === 0) return (problem.code === 'source_unapproved' && problem.fragment ? '«' + problem.fragment + '» ' : '') + (SCRIPT_REASONS[problem.code] || 'No se puede publicar este guion.');
+  return 'Línea ' + problem.line + (problem.fragment ? ': «' + problem.fragment + '»' : '') + ' ' + (SCRIPT_REASONS[problem.code] || 'no se puede publicar.');
+}
+
+export function Scripts({ config, client, locked }) {
+  const [phase, setPhase] = useState('loading');
+  const [loadError, setLoadError] = useState(null);
+  const [fatal, setFatal] = useState(null);
+  const [items, setItems] = useState([]);
+  const [sources, setSources] = useState([]);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [form, setForm] = useState({ text: '', sources: ['bsc'] });
+  const [notice, setNotice] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [compare, setCompare] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [approving, setApproving] = useState(null);
+  const [sourceNotice, setSourceNotice] = useState('');
+  const busyRef = useRef(false);
+  const formRef = useRef(form);
+  const edRef = useRef(null);
+  const asking = useRef(null);
+  const attempts = useRef(createAttempts());
+  const root = useRef(null);
+
+  const setBusyBoth = (value) => { busyRef.current = value; setBusy(value); };
+  const patch = (change) => { formRef.current = { ...formRef.current, ...change }; setForm(formRef.current); };
+  const body = () => ({ text: formRef.current.text, sources: formRef.current.sources });
+  const dirty = () => edRef.current !== null && JSON.stringify(body()) !== edRef.current.initial;
+  const stageName = (id) => (items.find((item) => item.id === id) || {}).label || id;
+
+  function deny(error) {
+    const kind = fatalKind(error);
+    if (!kind) return false;
+    setFatal(kind);
+    if (asking.current) { asking.current.resolve(false); asking.current = null; setConfirm(null); }
+    if (edRef.current) setNotice({ text: (kind === 'session' ? 'Sesión vencida. Vuelve a iniciar sesión en WordPress.' : 'Tu permiso para configurar los guiones fue retirado.') + ' Tu texto sigue aquí para copiarlo; no se puede guardar.' });
+    return true;
+  }
+  async function send(path, data) {
+    const signature = 'POST ' + path + ' ' + JSON.stringify(data);
+    const key = attempts.current.keyFor(signature);
+    try {
+      const result = await client.post(path, data, { key });
+      attempts.current.release(signature);
+      return result;
+    } catch (error) {
+      if (error.status && error.status < 500) attempts.current.release(signature);
+      throw error;
+    }
+  }
+  function ask(title, text) {
+    if (asking.current) return Promise.resolve(false);
+    return new Promise((resolve) => { asking.current = { resolve }; setConfirm({ title, text }); });
+  }
+  function reply(value) {
+    if (!asking.current) return;
+    const { resolve } = asking.current;
+    asking.current = null;
+    setConfirm(null);
+    resolve(value);
+  }
+
+  async function load() {
+    try {
+      const page = await client.get('scripts');
+      setItems(page.items || []);
+      setSources(page.sources || []);
+      setPhase('ready');
+    } catch (error) {
+      if (deny(error)) return;
+      setLoadError(error);
+      setPhase((now) => (now === 'ready' ? now : 'error'));
+      if (phase === 'ready') setStatus('No se pudo actualizar. Se muestran los últimos datos.');
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  function adopt(next, keepText) {
+    edRef.current = { ...edRef.current, stage: next.id, draft: next.draft || null, live: next.live || null, version: next.draft ? next.draft.version : 0 };
+    setDetail(next);
+    setItems((current) => current.map((item) => (item.id === next.id ? { ...item, draft: next.draft || null, live: next.live || null } : item)));
+    if (next.sources) setSources(next.sources);
+    if (!keepText) {
+      const text = next.draft ? next.draft.text : (next.live ? next.live.text : next.default_text);
+      const cited = next.draft ? next.draft.sources : (next.live ? next.live.sources : ['bsc']);
+      formRef.current = { text, sources: cited };
+      setForm(formRef.current);
+      edRef.current.initial = JSON.stringify({ text, sources: cited });
+    }
+  }
+  async function openEditor(item) {
+    if (fatal || edRef.current || busyRef.current) return;
+    setBusyBoth(true);
+    setStatus('Abriendo el guion…');
+    try {
+      const next = await client.get('scripts/' + item.id);
+      edRef.current = { stage: item.id };
+      adopt(next, false);
+      setNotice(null);
+      setPreview(null);
+      setCompare(null);
+      setOpen(true);
+      setStatus('');
+    } catch (error) {
+      setStatus('');
+      if (!deny(error)) setNotice({ text: 'No se pudo abrir el guion de «' + item.label + '». No cambió nada.', retry: () => openEditor(item), page: true });
+    }
+    setBusyBoth(false);
+  }
+  function closeEditor() {
+    edRef.current = null;
+    setOpen(false);
+    setNotice(null);
+    setPreview(null);
+    setCompare(null);
+  }
+  async function cancelEditor() {
+    if (!edRef.current || busyRef.current) return;
+    if (dirty() && !(await ask('Descartar lo escrito', 'Lo que escribiste en este guion no se ha guardado y se perderá.'))) return;
+    closeEditor();
+  }
+
+  const failure = { draft: 'No se pudo guardar el borrador. Tu texto sigue aquí.', publish: 'No se pudo publicar el guion. Tu texto sigue aquí.', revert: 'No se pudo recuperar la versión. No cambió nada.', preview: 'No se pudo revisar el guion. Tu texto sigue aquí.', compare: 'No se pudo comparar las versiones.' };
+  async function fail(error, step, retry) {
+    if (deny(error)) return;
+    const mine = edRef.current;
+    if (!mine) return;
+    if (error.status === 409) {
+      try {
+        const current = await client.get('scripts/' + mine.stage);
+        adopt(current, true);
+        edRef.current.initial = '';
+        return setNotice({ text: 'Otra persona cambió este guion antes que tú. Tu texto sigue aquí; las versiones de abajo ya están al día.', retry, retryLabel: 'Intentar de nuevo sobre la versión actual' });
+      } catch (inner) {
+        if (deny(inner)) return;
+        return setNotice({ text: failure[step], retry });
+      }
+    }
+    if (error.status === 422 && step === 'publish') {
+      try { setPreview(await client.post('scripts/' + mine.stage + '/preview', body(), { key: uuid() })); } catch (inner) { /* el aviso basta */ }
+      return setNotice({ text: 'El servidor rechazó el guion y no se publicó. Corrige lo marcado y vuelve a intentarlo. Tu texto sigue aquí.' });
+    }
+    if (error.status === 404) return setNotice({ text: 'Esta etapa ya no existe. Tu texto sigue aquí.' });
+    if (error.status === 400) return setNotice({ text: 'El servidor rechazó el texto: pasa del límite o trae caracteres que no se admiten. Tu texto sigue aquí.' });
+    return setNotice({ text: failure[step], retry });
+  }
+
+  async function runPreview() {
+    return client.post('scripts/' + edRef.current.stage + '/preview', body(), { key: uuid() });
+  }
+  async function previewOnly() {
+    if (!edRef.current || busyRef.current || fatal) return;
+    setNotice(null);
+    setBusyBoth(true);
+    setStatus('Revisando…');
+    try {
+      const result = await runPreview();
+      setPreview(result);
+      setStatus(result.ok ? 'El guion pasa la revisión.' : 'El guion tiene problemas.');
+    } catch (error) {
+      setStatus('');
+      await fail(error, 'preview', previewOnly);
+    }
+    setBusyBoth(false);
+  }
+  async function persist() {
+    const mine = edRef.current;
+    const next = await send('scripts/' + mine.stage + '/draft', { ...body(), version: mine.version });
+    adopt(next, true);
+    edRef.current.initial = JSON.stringify(body());
+    return next;
+  }
+  async function saveDraft() {
+    if (!edRef.current || busyRef.current || fatal) return;
+    setNotice(null);
+    setBusyBoth(true);
+    setStatus('Guardando…');
+    try {
+      await persist();
+      setStatus('Borrador guardado.');
+      closeEditor();
+    } catch (error) {
+      setStatus('');
+      await fail(error, 'draft', saveDraft);
+    }
+    setBusyBoth(false);
+  }
+  async function publish(skipAsk) {
+    const mine = edRef.current;
+    if (!mine || busyRef.current || fatal) return;
+    setNotice(null);
+    setBusyBoth(true);
+    setStatus('Revisando…');
+    let checked = null;
+    try {
+      checked = await runPreview();
+    } catch (error) {
+      setStatus('');
+      setBusyBoth(false);
+      await fail(error, 'preview', () => publish(false));
+      return;
+    }
+    setBusyBoth(false);
+    setStatus('');
+    setPreview(checked);
+    if (!checked.ok) return;
+    if (!skipAsk && !(await ask('Publicar el guion de «' + stageName(mine.stage) + '»', 'Desde ahora el asistente usará este guion al redactar esa etapa. No cambia precios, stock ni permisos. Podrás volver a una versión anterior.'))) return;
+    if (busyRef.current || edRef.current !== mine) return;
+    setBusyBoth(true);
+    setStatus('Publicando…');
+    let step = 'draft';
+    try {
+      if (mine.version === 0 || dirty()) await persist();
+      step = 'publish';
+      const done = await send('scripts/' + mine.stage + '/publish', { version: mine.live ? mine.live.number : 0 });
+      adopt(done, true);
+      setStatus('Guion publicado.');
+      closeEditor();
+    } catch (error) {
+      setStatus('');
+      await fail(error, step === 'draft' ? 'draft' : 'publish', () => publish(true));
+    }
+    setBusyBoth(false);
+  }
+  async function revert(number) {
+    const mine = edRef.current;
+    if (!mine || busyRef.current || fatal) return;
+    if (!(await ask('Volver a la versión ' + number, 'Se publicará una versión nueva con el texto de la versión ' + number + '. Las versiones anteriores se conservan. Lo que escribiste sin guardar no cambia.'))) return;
+    setNotice(null);
+    setBusyBoth(true);
+    setStatus('Recuperando…');
+    try {
+      const done = await send('scripts/' + mine.stage + '/revert', { number, version: mine.live ? mine.live.number : 0 });
+      adopt(done, true);
+      setCompare(null);
+      setStatus('Se publicó una versión nueva con el texto de la ' + number + '.');
+    } catch (error) {
+      setStatus('');
+      await fail(error, 'revert', () => revert(number));
+    }
+    setBusyBoth(false);
+  }
+  async function compareWith(number) {
+    const mine = edRef.current;
+    if (!mine || busyRef.current) return;
+    setBusyBoth(true);
+    try {
+      const result = await client.get('scripts/' + mine.stage + '/compare', { query: { from: mine.live ? mine.live.number : 0, to: number } });
+      setCompare({ ...result, number });
+    } catch (error) {
+      await fail(error, 'compare', () => compareWith(number));
+    }
+    setBusyBoth(false);
+  }
+
+  function focusSource(id) {
+    setTimeout(() => { const target = root.current && root.current.querySelector('[data-source="' + id + '"] [data-source-action]'); if (target) target.focus(); }, 0);
+  }
+  async function changeSource(id, action, data) {
+    if (busyRef.current || fatal) return;
+    setSourceNotice('');
+    setBusyBoth(true);
+    setStatus(action === 'approve' ? 'Aprobando la fuente…' : 'Retirando la aprobación…');
+    try {
+      const done = await send('script-sources/' + id + '/' + action, data);
+      setItems(done.items || []);
+      setSources(done.sources || []);
+      setApproving(null);
+      setStatus(action === 'approve' ? 'Fuente aprobada.' : 'Aprobación retirada: los guiones que citan esta fuente dejan de publicarse.');
+      focusSource(id);
+    } catch (error) {
+      setStatus('');
+      if (!deny(error)) {
+        setSourceNotice(error.status === 400
+          ? (action === 'approve' ? 'La referencia no es válida: escribe de 3 a 200 caracteres legibles, por ejemplo dónde consta la autorización.' : 'Esta fuente ya no está aprobada. Se actualizó la lista.')
+          : (action === 'approve' ? 'No se pudo aprobar la fuente. No cambió nada.' : 'No se pudo retirar la aprobación. No cambió nada.'));
+        if (error.status === 400 && action === 'revoke') load();
+      }
+    }
+    setBusyBoth(false);
+  }
+  async function revokeSource(source) {
+    if (!(await ask('Retirar la aprobación de «' + source.label + '»', 'Los guiones publicados que citan esta fuente dejarán de usarse de inmediato y esas etapas volverán al guion de BSC. Las versiones se conservan.'))) { focusSource(source.id); return; }
+    await changeSource(source.id, 'revoke', { revoke: true });
+  }
+  function startApprove(source) {
+    setSourceNotice('');
+    setApproving({ id: source.id, reference: '' });
+    setTimeout(() => { const input = root.current && root.current.querySelector('[data-source-reference]'); if (input) input.focus(); }, 0);
+  }
+  function cancelApprove() {
+    const id = approving && approving.id;
+    setApproving(null);
+    setSourceNotice('');
+    if (id) focusSource(id);
+  }
+
+  function toggleSource(id) {
+    const current = formRef.current.sources;
+    patch({ sources: current.includes(id) ? current.filter((value) => value !== id) : current.concat(id) });
+  }
+  const problems = preview && !preview.ok ? preview.problems : [];
+  const marked = problems.some((problem) => problem.line > 0);
+  const readOnly = !!fatal || locked;
+  const mine = edRef.current;
+  const side = (info) => (info.number === 0 ? 'Guion de BSC' : 'Versión ' + info.number);
+
+  return (
+    <section className="bsc-asst bsc-asst--scripts" data-view="assistant-scripts" aria-labelledby="bsc-scripts-title" ref={root}>
+      <h2 id="bsc-scripts-title" className="bsc-app__title">Guiones por etapa de venta</h2>
+      <p className="bsc-asst__hint">Cada guion orienta cómo redacta el asistente una etapa de la conversación. Se escribe en Markdown: un título, encabezados y viñetas. Nunca decide precios, stock, plazos ni permisos: eso sale de la tienda y del servidor, y un guion con cifras, importes, enlaces o una orden para saltarse reglas no se publica. Solo orientan las fuentes aprobadas; sin material aprobado se usa el guion de BSC.</p>
+      <p className="bsc-app__status" role="status" aria-live="polite" data-scripts-status>{fatal ? '' : status}</p>
+      {fatal ? <FatalState kind={fatal} config={config} forbidden="Tu permiso para configurar los guiones fue retirado." /> : null}
+      {notice && notice.page && !fatal ? (
+        <Notice data-scripts-notice actions={notice.retry ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-scripts-retry onClick={() => { const retry = notice.retry; setNotice(null); retry(); }}>Reintentar</button> : null}>
+          <p>{notice.text}</p>
+        </Notice>
+      ) : null}
+      {!fatal && phase === 'loading' ? <Loading text="Cargando los guiones…" /> : null}
+      {!fatal && phase === 'error' ? <ApiState error={loadError} config={config} subject="los guiones" onRetry={() => { setPhase('loading'); load(); }} /> : null}
+      {!fatal && phase === 'ready' ? (
+        <>
+          <ul className="bsc-asst__list" data-scripts aria-label="Guiones por etapa">
+            {items.map((item) => (
+              <li className="bsc-asst__item" data-script={item.id} key={item.id}>
+                <div className="bsc-asst__head">
+                  <h3>{item.label}</h3>
+                  <span className="bsc-asst__badge" data-kind={item.live ? 'published' : (item.draft ? 'draft' : 'none')}>{scriptBadge(item)}</span>
+                </div>
+                <p className="bsc-asst__meta">{'Proceso: ' + item.process + '. Los hechos salen de ' + ((item.tools || []).map((tool) => TOOL_NAMES[tool] || tool).join(', ') || 'plantillas del servidor') + '.'}</p>
+                {item.live && item.live.attribution ? <p className="bsc-asst__meta" data-attribution>{item.live.attribution}</p> : null}
+                {item.fallback ? <p className="bsc-asst__warn" data-fallback>{'Se está usando el guion de BSC: ' + (item.fallback === 'source_revoked' ? 'se retiró la aprobación de una fuente que citaba el guion y quedó sin publicar. Su texto sigue como borrador: vuelve a aprobar la fuente o quítala del guion, y publícalo de nuevo.' : (item.fallback === 'source_unapproved' ? 'una fuente del guion publicado ya no está aprobada.' : 'el guion publicado ya no pasa la revisión.'))}</p> : null}
+                <div className="bsc-asst__actions">
+                  <button type="button" className="bsc-app__button" data-script-edit aria-label={'Editar guion de «' + item.label + '»'} aria-disabled={busy ? 'true' : undefined} onClick={() => openEditor(item)}>Editar</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <section aria-labelledby="bsc-sources-title" data-sources>
+            <h3 id="bsc-sources-title">Fuentes</h3>
+            {sourceNotice ? <p className="bsc-asst__warn" role="alert" data-source-notice>{sourceNotice}</p> : null}
+            <ul className="bsc-asst__list">
+              {sources.map((source) => (
+                <li className="bsc-asst__item" data-source={source.id} key={source.id}>
+                  <div className="bsc-asst__head">
+                    <h4>{source.label}</h4>
+                    <span className="bsc-asst__badge" data-kind={source.approved ? 'published' : 'none'}>{source.approved ? (source.kind === 'internal' ? 'Siempre aprobada' : 'Aprobada · ' + (source.reference || '')) : 'Sin aprobar: no alimenta al asistente'}</span>
+                  </div>
+                  {source.url ? <p className="bsc-asst__meta">{source.url}</p> : null}
+                  {source.approved && source.kind === 'external' ? <p className="bsc-asst__meta" data-source-approval>{'Aprobada por la persona n.º ' + source.approved_by + (source.approved_at ? ' el ' + new Date(source.approved_at * 1000).toISOString().slice(0, 10) : '') + '.'}</p> : null}
+                  {source.kind === 'external' && !(approving && approving.id === source.id) ? (
+                    <div className="bsc-asst__actions">
+                      {source.approved
+                        ? <button type="button" className="bsc-app__button" data-source-action="revoke" aria-label={'Retirar la aprobación de «' + source.label + '»'} disabled={busy || readOnly} onClick={() => revokeSource(source)}>Retirar aprobación</button>
+                        : <button type="button" className="bsc-app__button" data-source-action="approve" aria-label={'Aprobar «' + source.label + '»'} disabled={busy || readOnly} onClick={() => startApprove(source)}>Aprobar…</button>}
+                    </div>
+                  ) : null}
+                  {approving && approving.id === source.id ? (
+                    <form className="bsc-asst__field" data-source-form noValidate onSubmit={(e) => { e.preventDefault(); changeSource(source.id, 'approve', { reference: approving.reference.trim() }); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelApprove(); } }}>
+                      <label htmlFor="bsc-source-reference">Referencia de la autorización</label>
+                      <input id="bsc-source-reference" type="text" maxLength={200} data-source-reference aria-describedby="bsc-source-reference-hint" value={approving.reference} onChange={(e) => setApproving({ ...approving, reference: e.target.value })} />
+                      <small id="bsc-source-reference-hint">Dónde consta que BSC puede usar este material (de 3 a 200 caracteres). Queda registrada con tu nombre y la fecha, y los guiones podrán citar la fuente.</small>
+                      <div className="bsc-asst__actions">
+                        <button type="button" className="bsc-app__button" data-source-cancel onClick={cancelApprove}>Cancelar</button>
+                        <button type="submit" className="bsc-app__button bsc-app__button--solid" data-source-confirm disabled={busy || approving.reference.trim().length < 3}>Aprobar fuente</button>
+                      </div>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : null}
+
+      <Modal open={open} onCancel={cancelEditor} labelledBy="bsc-script-editor-title" className="bsc-asst__editor" focus="[data-script-text]">
+        <form data-script-form noValidate onSubmit={(e) => e.preventDefault()}>
+          <h2 id="bsc-script-editor-title">{mine ? 'Guion: ' + stageName(mine.stage) : 'Guion'}</h2>
+          <p className="bsc-asst__meta" data-script-meta>
+            {detail ? [detail.draft ? 'Borrador versión ' + detail.draft.version + '.' : 'Todavía no hay borrador.', detail.live ? 'Publicado: versión ' + detail.live.number + '.' : 'Se usa el guion de BSC.'].join(' ') : ''}
+          </p>
+          <div className="bsc-asst__field">
+            <label htmlFor="bsc-script-text">Guion en Markdown</label>
+            <textarea id="bsc-script-text" rows={14} data-script-text readOnly={readOnly} spellCheck="false" aria-describedby={'bsc-script-hint' + (problems.length ? ' bsc-script-problems' : '')} aria-invalid={marked || problems.length ? 'true' : undefined} value={form.text} onChange={(e) => patch({ text: e.target.value })} />
+            <small id="bsc-script-hint">{'Un título con #, encabezados con ## y viñetas con -. Sin cifras, enlaces ni código. ' + points(form.text) + ' caracteres.'}</small>
+          </div>
+          <fieldset className="bsc-asst__group" data-script-sources>
+            <legend>Fuentes que cita este guion</legend>
+            <small id="bsc-script-sources-hint">Solo las fuentes aprobadas alimentan al asistente. El criterio de BSC siempre cuenta.</small>
+            {sources.map((source) => (
+              <label className="bsc-asst__check-line" key={source.id}>
+                <input type="checkbox" value={source.id} data-script-source={source.id} aria-describedby="bsc-script-sources-hint" disabled={readOnly || source.id === 'bsc'} checked={form.sources.includes(source.id)} onChange={() => toggleSource(source.id)} />
+                {' '}<span>{source.label + (source.approved ? '' : ' (sin aprobar)')}</span>
+              </label>
+            ))}
+          </fieldset>
+          {detail && (detail.versions || []).length ? (
+            <details className="bsc-asst__live" data-script-versions>
+              <summary>{'Versiones publicadas (' + detail.versions.length + ')'}</summary>
+              <ul className="bsc-asst__list">
+                {detail.versions.map((version) => (
+                  <li className="bsc-asst__item" data-version={version.number} key={version.number}>
+                    <p>{'Versión ' + version.number + (version.kind === 'revert' ? ' · recuperó la ' + version.from : '') + (detail.live && detail.live.number === version.number ? ' · vigente' : '') + ' · ' + when(version.published_at)}</p>
+                    <p className="bsc-asst__meta">{'Fuentes: ' + version.sources.join(', ') + ' · huella ' + version.hash}</p>
+                    <div className="bsc-asst__actions">
+                      <button type="button" className="bsc-app__button" data-version-compare disabled={busy} aria-label={'Comparar la versión ' + version.number + ' con la vigente'} onClick={() => compareWith(version.number)}>Comparar</button>
+                      {detail.live && detail.live.number === version.number ? null : <button type="button" className="bsc-app__button" data-version-revert disabled={busy || readOnly} aria-label={'Volver a la versión ' + version.number} onClick={() => revert(version.number)}>Volver a esta</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {compare ? (
+            <section className="bsc-asst__preview-box" data-script-compare aria-labelledby="bsc-script-compare-title">
+              <h3 id="bsc-script-compare-title">{'Comparación: ' + side(compare.from) + ' → ' + side(compare.to)}</h3>
+              <div role="status" aria-live="polite">
+                <p className="bsc-asst__meta">{'Huellas ' + compare.from.hash + ' y ' + compare.to.hash + '.'}</p>
+                {compare.removed.length ? <><h4>Sale</h4><ul>{compare.removed.map((line, index) => <li key={index} data-removed>{line}</li>)}</ul></> : null}
+                {compare.added.length ? <><h4>Entra</h4><ul>{compare.added.map((line, index) => <li key={index} data-added>{line}</li>)}</ul></> : null}
+                {!compare.removed.length && !compare.added.length ? <p>El texto es el mismo.</p> : null}
+                {compare.sources_added.length || compare.sources_removed.length ? <p>{'Fuentes: entran ' + (compare.sources_added.join(', ') || 'ninguna') + '; salen ' + (compare.sources_removed.join(', ') || 'ninguna') + '.'}</p> : null}
+              </div>
+            </section>
+          ) : null}
+          {notice && !notice.page ? (
+            <Notice
+              data-script-notice
+              actions={(
+                <>
+                  <button type="button" className="bsc-app__button" data-script-discard disabled={busy} onClick={() => { closeEditor(); load(); }}>Descartar mi cambio</button>
+                  {notice.retry ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-script-retry disabled={busy} onClick={() => { const retry = notice.retry; setNotice(null); retry(); }}>{notice.retryLabel || 'Reintentar'}</button> : null}
+                </>
+              )}
+            >
+              <p>{notice.text}</p>
+            </Notice>
+          ) : null}
+          {preview ? (
+            <section className="bsc-asst__preview-box" data-script-preview aria-labelledby="bsc-script-preview-title">
+              <h3 id="bsc-script-preview-title">Vista previa</h3>
+              <div role="status" aria-live="polite">
+                {preview.ok ? (
+                  <>
+                    <div className="bsc-asst__zone">
+                      <h4>Lo que recibe el asistente</h4>
+                      <p className="bsc-asst__block" data-script-block>{preview.block}</p>
+                      <p className="bsc-asst__meta">{points(preview.block || '') + ' de ' + preview.limit + ' caracteres. Sin encabezados ni atribución.'}</p>
+                    </div>
+                    <div className="bsc-asst__zone">
+                      <h4>De dónde salen los hechos</h4>
+                      <p className="bsc-asst__meta">{'Precio, stock y envío salen de ' + ((preview.facts_from || []).map((tool) => TOOL_NAMES[tool] || tool).join(', ') || 'plantillas del servidor') + '. El guion no puede cambiarlos.'}</p>
+                    </div>
+                    <div className="bsc-asst__zone">
+                      <h4>Fuentes y procedencia</h4>
+                      <p>{(preview.sources || []).join(', ')}</p>
+                      <p className="bsc-asst__meta" data-script-attribution>{preview.attribution ? preview.attribution + '. Se muestra aquí y en la bandeja; no viaja al asistente.' : 'Sin atribución: solo cita el criterio de BSC.'}</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="bsc-asst__found">No se puede publicar todavía. Corrige lo siguiente y vuelve a probar:</p>
+                    <ul className="bsc-asst__problems" id="bsc-script-problems">{problems.map((problem, index) => <li key={index}>{scriptProblem(problem)}</li>)}</ul>
+                  </>
+                )}
+              </div>
+            </section>
+          ) : null}
+          <div className="bsc-asst__actions">
+            <button type="button" className="bsc-app__button" data-script-cancel onClick={cancelEditor}>Cancelar</button>
+            <button type="button" className="bsc-app__button" data-script-action="preview" disabled={busy || readOnly} onClick={previewOnly}>Vista previa</button>
+            <button type="button" className="bsc-app__button" data-script-action="draft" disabled={busy || readOnly} onClick={saveDraft}>Guardar borrador</button>
+            <button type="button" className="bsc-app__button bsc-app__button--solid" data-script-action="publish" disabled={busy || readOnly} onClick={() => publish(false)}>Publicar</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={confirm !== null} onCancel={() => reply(false)} labelledBy="bsc-script-confirm-title" className="bsc-asst__confirm" focus="[data-script-confirm-cancel]">
+        <h2 id="bsc-script-confirm-title">{confirm ? confirm.title : ''}</h2>
+        <p>{confirm ? confirm.text : ''}</p>
+        <div className="bsc-asst__actions">
+          <button type="button" className="bsc-app__button" data-script-confirm-cancel onClick={() => reply(false)}>Cancelar</button>
+          <button type="button" className="bsc-app__button bsc-app__button--solid" data-script-confirm-ok onClick={() => reply(true)}>Confirmar</button>
+        </div>
+      </Modal>
+    </section>
   );
 }

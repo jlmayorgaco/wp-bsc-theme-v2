@@ -459,7 +459,7 @@ try {
 			adm20_same( adm20_provider( $status, 'deepseek' )['source'], 'none', 'origen ninguno' );
 			adm20_same( $status['file']['writable'], true, 'el archivo por omisión se puede escribir' );
 			adm20_same( $status['file']['reason'], null, 'sin motivo de rechazo' );
-			adm20_same( array_column( $status['providers'], 'id' ), array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' ), 'la lista cerrada y su orden' );
+			adm20_same( array_column( $status['providers'], 'id' ), array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' ), 'la lista cerrada y su orden' );
 			adm20_same( adm20_provider( $status, 'deepseek' )['name'], 'BSC_CHAT_DEEPSEEK_KEY', 'nombre de la variable' );
 			adm20_same( adm20_provider( $status, 'openai' )['connected'], false, 'OpenAI aún no tiene adaptador' );
 			adm20_same( adm20_provider( $status, 'deepseek' )['connected'], true, 'DeepSeek sí tiene adaptador' );

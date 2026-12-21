@@ -94,6 +94,9 @@ function seed() {
     provider('meta_token', 'BSC_CHAT_META_TOKEN'),
     provider('meta_app', 'BSC_CHAT_META_APP_SECRET'),
     provider('meta_verify', 'BSC_CHAT_META_VERIFY_TOKEN'),
+    provider('meta_ig_token', 'BSC_CHAT_META_IG_TOKEN'),
+    provider('meta_ig_app', 'BSC_CHAT_META_IG_APP_SECRET'),
+    provider('meta_ig_verify', 'BSC_CHAT_META_IG_VERIFY_TOKEN'),
   ];
   const encryption = { name: 'BSC_CHAT_ENCRYPTION_KEY', configured: true, source: 'env', usable: true, updated_at: null, mismatch: false, lost: false, can_generate: false };
   const file = { path: '/srv/sintetico/bsc-chat.env', writable: true, reason: null };
@@ -205,7 +208,7 @@ test.describe('SEC02 · secretos protegidos y rotación verificable', () => {
       await expect(row.locator('[data-purpose]')).toHaveText('Permite que el asistente redacte respuestas con DeepSeek.');
       await expect(row.locator('[data-tech]')).toHaveText('Nombre técnico en el servidor: BSC_CHAT_DEEPSEEK_KEY');
       // El nombre interno no encabeza nada: ni el título, ni el estado, ni el propósito.
-      for (const id of ['deepseek', 'meta_token', 'meta_app', 'meta_verify', 'transcriber']) {
+      for (const id of ['deepseek', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify', 'transcriber']) {
         const card = provider(page, id);
         expect(await card.getByRole('heading', { level: 3 }).innerText()).not.toMatch(/BSC_CHAT_/);
         expect(await card.locator('[data-purpose]').innerText()).not.toMatch(/BSC_CHAT_/);
@@ -316,6 +319,32 @@ test.describe('SEC02 · secretos protegidos y rotación verificable', () => {
     await expect(page.locator('[data-providers]')).toBeVisible();
     await expectNoKey(page, state);
     expect(JSON.stringify(writes(state).map((c) => ({ ...c, body: undefined })))).not.toContain(NEW);
+    expect(state.foreign).toEqual([]);
+  });
+
+  test('CAN02: Instagram pide sus tres claves propias, con el mismo diseño que WhatsApp, y se guardan sin mezclarse', async ({ context, page }) => {
+    const state = await serve(context);
+    await open(page, SMALL[0]);
+    const ids = ['meta_ig_token', 'meta_ig_app', 'meta_ig_verify'];
+    const labels = ['Instagram · token de acceso', 'Instagram · secreto de la aplicación', 'Instagram · token de verificación'];
+    for (const [i, id] of ids.entries()) {
+      const row = provider(page, id);
+      await expect(row.getByRole('heading', { level: 3 })).toHaveText(labels[i]);
+      await expect(row.locator('[data-purpose]')).toContainText('Instagram');
+      await expect(row.locator('[data-input]')).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Guardar' })).toBeVisible();
+      expect(await row.locator('[data-purpose]').innerText()).not.toMatch(/BSC_CHAT_/);
+    }
+    await expect(provider(page, 'meta_token').getByRole('heading', { level: 3 })).toHaveText('WhatsApp · token de acceso');
+    await expect(provider(page, 'meta_ig_token').locator('[data-tech]')).toHaveText('Nombre técnico en el servidor: BSC_CHAT_META_IG_TOKEN');
+    const row = provider(page, 'meta_ig_token');
+    await row.locator('[data-input]').fill(NEW);
+    await row.getByRole('button', { name: 'Guardar' }).click();
+    await expect(row.locator('[data-state-text]')).toContainText('termina en ••••' + NEW.slice(-4));
+    // Guardar la de Instagram no toca la de WhatsApp.
+    await expect(provider(page, 'meta_token').locator('[data-state-text]')).not.toContainText('termina en');
+    expect(writes(state).map((c) => c.endpoint)).toEqual(['providers/meta_ig_token']);
+    await expectNoKey(page, state, [NEW]);
     expect(state.foreign).toEqual([]);
   });
 

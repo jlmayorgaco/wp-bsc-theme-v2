@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\AI;
 
+use BSC\Chat\Application\Assistant\ProtectedTopics;
 use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
 use BSC\Chat\Domain\Sales\RoutineQuestion;
 
@@ -25,6 +26,8 @@ use BSC\Chat\Domain\Sales\RoutineQuestion;
  * - plazos, envíos, devoluciones, cambios, garantías, gratuidad, puntos, medios de pago y promesas;
  * - afirmaciones de salud o terapéuticas;
  * - enlaces, correos y teléfonos;
+ * - estados de pago o de pedido, permisos concedidos, descuentos o envío gratis y existencias que no vengan del servidor
+ *   (léxico de `ProtectedTopics`, el mismo de la revisión de guiones);
  * - eco de instrucciones.
  *
  * Además cada precio debe pertenecer al producto nombrado a su lado y la disponibilidad dicha debe ser la del
@@ -74,7 +77,7 @@ final class GroundingGuard {
 
 	/** Presencia de existencias dicha a mano. */
 	private const SOLD = '/\b(?:agotad\w*|sin stock|sin existencias|no (?:esta|hay|queda\w*)\s+(?:\w+\s+)?disponible)\b/u';
-	private const OPEN = '/\b(?:disponibl\w*|en stock|hay existencias|hay stock|quedan?)\b/u';
+	private const OPEN = '/\b(?:disponib\w*|en stock|hay existencias|hay stock|hay inventario|existencias|quedan?)\b/u';
 
 	/** Palabras que abren una oración sin ser un nombre: conversación común. Sin acentos y en minúsculas. */
 	private const COMMON = 'hola holi buenas buenos buen buena saludos claro listo genial excelente perfecto perfecta estupendo estupenda entiendo comprendo lamento gracias ok vale si no con para por pero porque y o aqui alla ahora luego despues entonces primero segundo ademas tambien cuando donde como cual cuales cuanto cuanta cuantos cuantas que quien quienes cuentame cuenta dime dinos mira ten tengo tienes tiene tenemos tienen puedo puedes puede podemos podrias podria quiero quieres quiere quisieras quisiera necesito necesitas necesita buscas busca busco prefieres prefiere usas usa uso uso estoy estas esta estamos estan es son soy eres somos hay habia ya aun todavia solo siempre nunca casi mucho muy bastante en de del la el los las un una unos unas al lo le les se su sus mi mis tu tus te me nos nuestra nuestro nuestras nuestros esta este esto eso esa ese estos esas cada todo toda todos todas ni sin sobre segun hasta desde entre hacia durante bienvenida bienvenido cuidate tranquila tranquilo disculpa perdon favor manana noche tarde dia dias semana rutina piel mejor ideal tambien escribenos escribeme llamanos cuentanos recuerda ten cuenta queremos quieres vamos veamos revisemos armemos empecemos dejame permitime avisame confirmame sabes sabias conoces cuentas tienes algun alguna algo nada nadie alguien eso asi entonces sera seria seras pronto cuando compra compralo elige escoge agrega anade pide prueba aplica combina empieza complementa agenda separa reserva revisa lleva mira aqui alli mil cuesta cuestan vale valen sale salen viene vienen queda quedan sirve sirven ayuda ayudo ayudamos';
@@ -117,7 +120,7 @@ final class GroundingGuard {
 		}
 		$norm  = ToolRegistry::normalize( $bare );
 		$fold  = RoutineQuestion::fold( $norm );
-		$found = array_merge( $found, $this->facts( $norm, $fold ), $this->names( $norm, $fold, $items, $context ) );
+		$found = array_merge( $found, $this->facts( $norm, $fold ), $this->names( $norm, $fold, $items, $context ), $this->claims( $bare, $items ) );
 		return array(
 			'ok'         => array() === $found,
 			'violations' => array_values( array_unique( $found ) ),
@@ -276,6 +279,74 @@ final class GroundingGuard {
 			$found[] = 'injection';
 		}
 		return $found;
+	}
+
+	/**
+	 * Afirmaciones sobre temas protegidos en el texto libre, con el léxico de `ProtectedTopics` (el mismo de la revisión de guiones).
+	 * Un estado de pago o de pedido (pagado, aprobado, confirmado, reembolsado) solo puede decirse si el turno trae un pedido del
+	 * servidor; un permiso concedido, un descuento o un envío gratis, nunca en texto libre; la disponibilidad que no verificó
+	 * `stock()` tampoco. Las frases con marcador viajan con su hecho del catálogo y no se tocan. Una pregunta, una explicación o lo
+	 * que calcula la tienda no son afirmaciones.
+	 *
+	 * @param string                            $bare Texto con los marcadores sustituidos.
+	 * @param array<string,array<string,mixed>> $items Elementos por referencia.
+	 * @return list<string>
+	 */
+	private function claims( string $bare, array $items ): array {
+		$found = array();
+		foreach ( (array) preg_split( '/(?<=[.!?])\s+|\n+/u', $bare ) as $sentence ) {
+			$sentence = (string) $sentence;
+			if ( ! str_contains( $sentence, '?' ) && ! $this->backed_status( $sentence, $items ) ) {
+				$found[] = 'status';
+			}
+			$topics = ProtectedTopics::claims( $sentence );
+			if ( array() === $topics ) {
+				continue;
+			}
+			$marked = str_contains( $sentence, self::SLOT );
+			if ( in_array( 'permissions', $topics, true ) ) {
+				$found[] = 'permission';
+			}
+			if ( in_array( 'price', $topics, true ) && ! $marked ) {
+				$found[] = 'policy';
+			}
+			// La disponibilidad dicha con verbo la verifica `stock()`; aquí, una cantidad en palabras («veinte unidades») sin respaldo.
+			if ( ! $marked && in_array( 'stock', $topics, true ) && ProtectedTopics::quantity( $sentence ) ) {
+				$found[] = 'stock';
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Un estado de pedido o de pago dicho por el modelo (confirmado, creado, registrado, recibido, aprobado, pagado, reembolsado)
+	 * solo sale si los hechos del turno traen ese pedido con ese estado: un ítem `order` con `order_number` y `order_state`, que
+	 * salen del servidor (`OrderTool`) y no del texto. Si la frase cita un número, debe ser el del pedido; si no, basta un pedido
+	 * con ese estado. Un ítem sin esos campos no respalda nada.
+	 *
+	 * @param string                            $sentence Oración con marcadores sustituidos.
+	 * @param array<string,array<string,mixed>> $items Elementos por referencia.
+	 */
+	private function backed_status( string $sentence, array $items ): bool {
+		$claimed = ProtectedTopics::statuses_of( $sentence );
+		if ( array() === $claimed ) {
+			return true;
+		}
+		$number = ProtectedTopics::order_number( $sentence );
+		foreach ( $items as $item ) {
+			if ( 'order' !== ( $item['kind'] ?? null ) ) {
+				continue;
+			}
+			if ( ! isset( $item['order_number'] ) || ! is_array( $item['order_state'] ?? null ) ) {
+				continue;
+			}
+			$has    = (string) $item['order_number'];
+			$status = array_map( 'strval', $item['order_state'] );
+			if ( ( null === $number || $number === $has ) && array() === array_diff( $claimed, $status ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

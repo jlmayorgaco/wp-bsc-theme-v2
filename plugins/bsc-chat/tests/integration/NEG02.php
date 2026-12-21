@@ -35,6 +35,7 @@ foreach ( array(
 	'Domain/Knowledge/Compatibility',
 	'Ports/ReplyComposer',
 	'Application/Assistant/Tools/ToolRegistry',
+	'Application/Assistant/ProtectedTopics',
 	'Application/Knowledge/RoutineOrder',
 	'Application/Knowledge/CheckCompatibility',
 	'Application/Sales/FreeShippingGap',

@@ -120,6 +120,57 @@ final class ProcessEvent {
 	}
 
 	/**
+	 * CAN02: entrada visible de un hecho de Instagram que pide revisión, o null si no corresponde (otros canales no cambian).
+	 *
+	 * @param ChannelEvent $item Hecho que pide revisión.
+	 * @return array{kind:string,body:string}|null
+	 */
+	private static function review_entry( ChannelEvent $item ): ?array {
+		if ( 'instagram' !== $item->event->channel ) {
+			return null;
+		}
+		$types = array(
+			'image'         => 'Imagen',
+			'video'         => 'Video',
+			'audio'         => 'Audio',
+			'file'          => 'Archivo',
+			'share'         => 'Publicación compartida',
+			'story_mention' => 'Mención en historia',
+			'ig_reel'       => 'Reel',
+			'reel'          => 'Reel',
+			'like_heart'    => 'Corazón',
+			'location'      => 'Ubicación',
+			'template'      => 'Plantilla',
+		);
+		$text  = null === $item->text ? '' : trim( preg_replace( '/\s+/u', ' ', $item->text ) ?? '' );
+		$text  = '' === $text ? '' : ' «' . mb_substr( $text, 0, 1200 ) . '»';
+		$note  = ' Ábrelo en Instagram: el medio no se descarga aquí.';
+		return match ( $item->kind ) {
+			'story.reply' => array(
+				'kind' => 'text',
+				'body' => 'Respuesta a una historia.' . $text,
+			),
+			'comment' => array(
+				'kind' => 'text',
+				'body' => 'Comentario público.' . $text . ' Se puede contestar en privado una sola vez, durante siete días.',
+			),
+			'story.mention' => array(
+				'kind' => 'unsupported',
+				'body' => 'Mención en historia.' . $note,
+			),
+			'message.attachment' => array(
+				'kind' => 'unsupported',
+				'body' => ( $types[ $item->metadata['attachment_type'] ?? '' ] ?? 'Adjunto' ) . '.' . $note,
+			),
+			'message.unsupported', 'unsupported' => array(
+				'kind' => 'unsupported',
+				'body' => 'Mensaje de un tipo que Instagram no entrega.' . $note,
+			),
+			default => null,
+		};
+	}
+
+	/**
 	 * Procesa una ráfaga en orden local de recepción. Una baja o derivación
 	 * impide generar respuestas para toda la ráfaga.
 	 *
@@ -146,7 +197,8 @@ final class ProcessEvent {
 					return;
 				}
 				foreach ( $items as $item ) {
-					if ( str_starts_with( $item->kind, 'status.' ) ) {
+					// CAN02: el eco de Instagram también concilia (por mid) un envío cuyo resultado quedó incierto.
+					if ( str_starts_with( $item->kind, 'status.' ) || ( 'message.echo' === $item->kind && 'instagram' === $item->event->channel ) ) {
 						( $this->delivery )( $item );
 					}
 				}
@@ -165,6 +217,11 @@ final class ProcessEvent {
 				foreach ( $items as $item ) {
 					if ( ! $item->opens_turn ) {
 						if ( ( $item->needs_review || in_array( $item->kind, array( 'comment', 'unsupported' ), true ) ) && ( $this->fresh )( $thread, $item ) ) {
+							// CAN02: la asesora ve por qué la llamaron: el tipo, el texto si lo hay y una nota, nunca la URL del medio.
+							$entry = self::review_entry( $item );
+							if ( null !== $entry ) {
+								$thread = $this->store->append( $thread->id, $team, new Message( $thread->sequence_no + 1, 'customer', $entry['kind'], $entry['body'], Delivery::Received ), $thread->version );
+							}
 							( $this->review )( $thread, $item );
 							$thread = $this->store->get( $thread->id, $team ) ?? throw new \RuntimeException( 'thread_not_found' );
 							$stop   = true;

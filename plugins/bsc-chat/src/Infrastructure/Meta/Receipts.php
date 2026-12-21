@@ -46,6 +46,8 @@ final class Receipts {
 		'status.delivered' => 'delivered',
 		'status.read'      => 'read',
 		'status.failed'    => 'failed',
+		// CAN02: el eco de Instagram es la copia de un mensaje saliente que Meta ya aceptó.
+		'message.echo'     => 'accepted',
 	);
 
 	/** Orden de los acuses para quedarse con el más avanzado de los aparcados. */
@@ -71,6 +73,13 @@ final class Receipts {
 	private Closure $changed;
 
 	/**
+	 * CAN02: busca el envío incierto que un eco de Instagram confirma (canal, cuenta, destinatario, texto) y devuelve su ID o null.
+	 *
+	 * @var Closure(string,string,string,string):?string|null
+	 */
+	private ?Closure $echo;
+
+	/**
 	 * Recibe las dependencias.
 	 *
 	 * @param wpdb       $db Conexión compartida con la unidad de trabajo.
@@ -88,13 +97,15 @@ final class Receipts {
 		private readonly UnitOfWork $work,
 		callable $key,
 		callable $changed,
-		private readonly mixed $now
+		private readonly mixed $now,
+		?callable $echo = null
 	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,46}$/D', $db->prefix ) || ! is_callable( $now ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
 		}
 		$this->key     = Closure::fromCallable( $key );
 		$this->changed = Closure::fromCallable( $changed );
+		$this->echo    = null === $echo ? null : Closure::fromCallable( $echo );
 	}
 
 	/**
@@ -105,11 +116,19 @@ final class Receipts {
 	 */
 	public function record( ChannelEvent $item ): bool {
 		$value = self::KINDS[ $item->kind ] ?? null;
-		if ( null === $value || 'whatsapp' !== $item->event->channel ) {
+		$echo  = 'message.echo' === $item->kind;
+		if ( null === $value || ! in_array( $item->event->channel, array( 'whatsapp', 'instagram' ), true ) || ( $echo && 'instagram' !== $item->event->channel ) ) {
 			return false;
 		}
 		$key = ( $this->key )( $item->event->channel, $item->event->account, $item->event->message_id );
 		$receipt = Delivery::from( $value );
+		if ( $echo ) {
+			// Un eco nunca se aparca: si no confirma un envío conocido, es una respuesta desde la aplicación nativa y no hay nada que aplicar.
+			if ( ! $this->apply_key( $key, $receipt ) ) {
+				$this->reconcile_echo( $item, $key, $receipt );
+			}
+			return true;
+		}
 		if ( ! $this->apply_key( $key, $receipt ) && ! $this->reconcile_job( $item->metadata['callback'] ?? null, $key, $receipt ) ) {
 			$this->park( $key, $value );
 		}
@@ -222,6 +241,39 @@ final class Receipts {
 				}
 				$this->announce( (string) $row['thread_id'], (string) $row['id'] );
 				return true;
+			}
+		);
+	}
+
+	/**
+	 * Un eco con el mid y el texto de un único envío incierto del mismo destinatario lo confirma y le da su ID de proveedor.
+	 *
+	 * @param ChannelEvent $item Eco de Instagram.
+	 * @param string       $key Huella del mid del eco.
+	 * @param Delivery     $receipt Acuse.
+	 */
+	private function reconcile_echo( ChannelEvent $item, string $key, Delivery $receipt ): void {
+		$text = $item->metadata['echo_text'] ?? null;
+		if ( null === $this->echo || ! is_string( $text ) || '' === trim( $text ) ) {
+			return;
+		}
+		$id = ( $this->echo )( $item->event->channel, $item->event->account, $item->event->sender, trim( $text ) );
+		if ( null === $id ) {
+			return;
+		}
+		$this->work->run_or_join(
+			function () use ( $id, $key, $receipt ): void {
+				$p   = $this->db->prefix . 'bsc_chat_';
+				$row = $this->db->get_row( $this->db->prepare( "SELECT id,thread_id,delivery FROM `{$p}messages` WHERE id=%s AND provider_key IS NULL AND delivery='uncertain' FOR UPDATE", $id ), ARRAY_A );
+				if ( ! is_array( $row ) ) {
+					return;
+				}
+				$conn    = $this->work->connection_id();
+				$updated = $this->db->query( $this->db->prepare( "UPDATE `{$p}messages` SET provider_key=UNHEX(%s),delivery=%s WHERE id=%s AND provider_key IS NULL AND delivery='uncertain' AND CONNECTION_ID()={$conn}", $key, $receipt->value, $row['id'] ) );
+				if ( 1 !== $updated ) {
+					throw new RuntimeException( 'receipt_write_failed' );
+				}
+				$this->announce( (string) $row['thread_id'], (string) $row['id'] );
 			}
 		);
 	}

@@ -92,6 +92,9 @@ function seed() {
     provider('meta_token', 'BSC_CHAT_META_TOKEN'),
     provider('meta_app', 'BSC_CHAT_META_APP_SECRET'),
     provider('meta_verify', 'BSC_CHAT_META_VERIFY_TOKEN'),
+    provider('meta_ig_token', 'BSC_CHAT_META_IG_TOKEN'),
+    provider('meta_ig_app', 'BSC_CHAT_META_IG_APP_SECRET'),
+    provider('meta_ig_verify', 'BSC_CHAT_META_IG_VERIFY_TOKEN'),
   ];
   const encryption = { name: 'BSC_CHAT_ENCRYPTION_KEY', configured: false, source: 'none', usable: false, updated_at: null, mismatch: false, lost: false, can_generate: true };
   const file = { path: '/srv/sintetico/bsc-chat.env', writable: true, reason: null };
@@ -424,7 +427,11 @@ test.describe('Ajustes y Equipo en la aplicación de Chat BSC', () => {
       await expect(page.locator('[data-encryption-state]')).toHaveText('Sin configurar');
       // Ningún campo de clave recibe un valor; todos son de contraseña, sin autocompletar y con 512 caracteres como máximo.
       const inputs = page.locator('[data-input]');
-      expect(await inputs.count()).toBe(6);
+      // CAN02 incorpora tres credenciales independientes de las de WhatsApp.
+      await expect(inputs).toHaveCount(9);
+      for (const key of ['meta_ig_token', 'meta_ig_app', 'meta_ig_verify']) {
+        await expect(provider(page, key).locator('[data-input]')).toHaveCount(1);
+      }
       for (const input of await inputs.all()) {
         await expect(input).toHaveAttribute('type', 'password');
         await expect(input).toHaveAttribute('autocomplete', 'new-password');
@@ -615,7 +622,7 @@ test.describe('Ajustes y Equipo en la aplicación de Chat BSC', () => {
     test('permiso retirado y sesión vencida quitan los campos', async ({ context, page }) => {
       const state = await serve(context);
       await open(page, '#/ajustes/proveedores');
-      await expect(page.locator('[data-input]')).toHaveCount(6);
+      await expect(page.locator('[data-input]')).toHaveCount(9);
       state.status['PUT providers/openai'] = { status: 403, once: true };
       await provider(page, 'openai').locator('[data-input]').fill(CANARY);
       await provider(page, 'openai').getByRole('button', { name: 'Guardar' }).click();

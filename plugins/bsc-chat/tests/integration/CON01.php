@@ -322,10 +322,21 @@ function c1_guard(): void {
 				c1_check( isset( $facts[ $marker ] ), $file . ': falta un valor para `' . $marker . '`.' );
 				$draft = str_replace( '{{' . $marker . '}}', $facts[ $marker ], $draft );
 			}
-			$check = $guard->check( $draft, c1_results() );
+			// Un estado de pedido o de pago solo sale si el servidor trae ese pedido con ese estado (número y estado).
+			$server = array(
+				'address_requested' => array( 'registered' ),
+				'confirmed'         => array( 'confirmed' ),
+				'review'            => array( 'confirmed' ),
+			);
+			$results = c1_results();
+			if ( isset( $server[ $name ] ) ) {
+				c1_check( ! $guard->check( $draft, c1_results() )['ok'], $file . ' [' . $name . ']: sin el pedido en los hechos del servidor, el estado no sale.' );
+				$results[] = array( 'items' => array( array( 'ref' => 'ord1', 'kind' => 'order', 'label' => 'Pedido', 'order_number' => '1234', 'order_state' => $server[ $name ], 'text' => 'Pedido #1234', 'price_cents' => null, 'available' => null, 'url' => null ) ) );
+			}
+			$check = $guard->check( $draft, $results );
 			c1_check( $check['ok'], 'GroundingGuard ' . $file . ' [' . $name . ']: ' . implode( ',', $check['violations'] ) . ' en «' . $draft . '»' );
 			// Un texto negativo: el mismo texto con un hecho escrito a mano lo rechaza.
-			$bad = $guard->check( $draft . ' Cuesta $50.000.', c1_results() );
+			$bad = $guard->check( $draft . ' Cuesta $50.000.', $results );
 			c1_check( ! $bad['ok'], $file . ' [' . $name . ']: el guardia sigue rechazando un precio a mano.' );
 			++$count;
 		}

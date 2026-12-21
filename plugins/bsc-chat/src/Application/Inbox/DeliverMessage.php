@@ -17,6 +17,8 @@ use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy;
 use BSC\Chat\Ports\Clock;
 use BSC\Chat\Ports\MessageDeliveryStore;
+use BSC\Chat\Application\Data\InboundEvent;
+use BSC\Chat\Ports\HumanAgentChannelAdapter;
 use BSC\Chat\Ports\ReferencedChannelAdapter;
 use BSC\Chat\Ports\TemplateChannelAdapter;
 use Closure;
@@ -78,9 +80,11 @@ final readonly class DeliverMessage {
 	public function handle( string $job_id, callable $begin ): string {
 		$adapter = null;
 		$body    = null;
+		$route   = null;
+		$comment = null;
 		$context = $this->store->start(
 			$job_id,
-			function ( MessageDeliveryContext $c ) use ( $begin, &$adapter, &$body ): bool {
+			function ( MessageDeliveryContext $c ) use ( $begin, &$adapter, &$body, &$route, &$comment ): bool {
 				$m = $c->message;
 				$t = $c->thread;
 				$i = $c->identity;
@@ -107,6 +111,24 @@ final readonly class DeliverMessage {
 				if ( ! $adapter instanceof ChannelAdapter || ( null !== $c->template && ! $adapter instanceof TemplateChannelAdapter ) ) {
 					return false;
 				}
+				// CAN02: fuera de las 24 h solo una persona, con la opción encendida, sale por la etiqueta o la respuesta privada.
+				if ( in_array( $decision['reason'], array( 'human_agent', 'private_reply' ), true ) ) {
+					if ( ! $human || 'text' !== $m->kind || null !== $c->template || ! $adapter instanceof HumanAgentChannelAdapter ) {
+						return false;
+					}
+					$route = $decision['reason'];
+					if ( 'private_reply' === $route ) {
+						foreach ( $c->events as $entry ) {
+							$event = $entry['event'] ?? null;
+							if ( $event instanceof InboundEvent && 'comment' === ( $entry['kind'] ?? null ) && ( null === $comment || $event->occurred_at > $comment[1] ) ) {
+								$comment = array( $event->message_id, $event->occurred_at );
+							}
+						}
+						if ( null === $comment ) {
+							return false;
+						}
+					}
+				}
 				$body = $m->body;
 				if ( 'link' === $m->kind ) {
 					if ( ! $human || null === $this->resolve_link ) {
@@ -129,9 +151,15 @@ final readonly class DeliverMessage {
 			$adapter = $adapter->with_reference( $job_id );
 		}
 		try {
-			$result = null !== $context->template && $adapter instanceof TemplateChannelAdapter
-				? $adapter->send_template( $context->identity->account, $context->identity->subject, $context->template )
-				: $adapter->send( $context->identity->account, $context->identity->subject, $body );
+			if ( 'human_agent' === $route && $adapter instanceof HumanAgentChannelAdapter ) {
+				$result = $adapter->send_as_human_agent( $context->identity->account, $context->identity->subject, $body );
+			} elseif ( 'private_reply' === $route && $adapter instanceof HumanAgentChannelAdapter && null !== $comment ) {
+				$result = $adapter->reply_privately( $context->identity->account, $comment[0], $body );
+			} else {
+				$result = null !== $context->template && $adapter instanceof TemplateChannelAdapter
+					? $adapter->send_template( $context->identity->account, $context->identity->subject, $context->template )
+					: $adapter->send( $context->identity->account, $context->identity->subject, $body );
+			}
 		} catch ( Throwable $error ) {
 			$result = new DeliveryResult( Delivery::Uncertain );
 		}

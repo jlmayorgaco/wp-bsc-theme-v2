@@ -31,10 +31,10 @@ use Throwable;
  */
 final readonly class ProviderKeys {
 	/** Proveedores editables, en el orden en que se muestran. */
-	public const PROVIDERS = array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' );
+	public const PROVIDERS = array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' );
 
 	/** Proveedores que ya tienen adaptador en el chat. */
-	private const CONNECTED = array( 'deepseek', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' );
+	private const CONNECTED = array( 'deepseek', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' );
 
 	/**
 	 * Recibe lo que necesita sin conocer el archivo ni la base.

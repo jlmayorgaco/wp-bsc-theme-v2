@@ -37,7 +37,7 @@ final readonly class ChannelChecklist {
 	/** Ajustes que exige cada canal, en el orden en que se muestran. */
 	private const SETTINGS = array(
 		'whatsapp'  => array( 'whatsapp_account', 'meta_token', 'meta_app', 'meta_verify', 'encryption' ),
-		'instagram' => array( 'instagram_account', 'meta_token', 'meta_app', 'meta_verify', 'encryption' ),
+		'instagram' => array( 'instagram_account', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify', 'encryption' ),
 		'web'       => array( 'web_enabled', 'encryption' ),
 	);
 
@@ -65,7 +65,7 @@ final readonly class ChannelChecklist {
 	 * Recibe los lectores locales.
 	 *
 	 * `$read` devuelve el valor de un ajuste del servidor por identificador interno (`meta_token`, `meta_app`,
-	 * `meta_verify`, `encryption`, `whatsapp_account`, `instagram_account`, `web_enabled`) o nulo si falta. `$name`
+	 * `meta_verify`, `meta_ig_token`, `meta_ig_app`, `meta_ig_verify`, `encryption`, `whatsapp_account`, `instagram_account`, `web_enabled`) o nulo si falta. `$name`
 	 * devuelve el nombre público del ajuste. `$facts` recibe el canal y devuelve lo que los módulos guardaron:
 	 * `webhook_verified_at`, `last_inbound_at` y `last_outbound_at` (UTC `AAAA-MM-DDTHH:MM:SSZ` o nulo si aún no hay
 	 * registro), `templates` (`approved` y `expected`, nulo si no hay registro) y, solo en web, `pause_covers`. Una clave
@@ -246,9 +246,9 @@ final readonly class ChannelChecklist {
 			};
 		}
 		$valid = match ( $id ) {
-			'meta_token' => 1 === preg_match( '/^[A-Za-z0-9_|.\-]{20,512}$/D', $value ),
-			'meta_app' => 1 === preg_match( '/^[0-9a-fA-F]{32}$/D', $value ),
-			'meta_verify' => 1 === preg_match( '/^[\x21-\x7e]{8,128}$/D', $value ),
+			'meta_token', 'meta_ig_token' => 1 === preg_match( '/^[A-Za-z0-9_|.\-]{20,512}$/D', $value ),
+			'meta_app', 'meta_ig_app' => 1 === preg_match( '/^[0-9a-fA-F]{32}$/D', $value ),
+			'meta_verify', 'meta_ig_verify' => 1 === preg_match( '/^[\x21-\x7e]{8,128}$/D', $value ),
 			'encryption' => self::raw_key( $value ),
 			'whatsapp_account', 'instagram_account' => 1 === preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $value ),
 			default => false,

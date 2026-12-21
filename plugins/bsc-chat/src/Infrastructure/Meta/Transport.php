@@ -140,6 +140,57 @@ final readonly class Transport implements ChannelAdapter {
 	}
 
 	/**
+	 * CAN02: envía texto de Instagram con la etiqueta `HUMAN_AGENT` (respuesta humana tras la ventana de 24 h). Solo Instagram y
+	 * solo esa etiqueta. Quién puede usarla y hasta cuándo lo decide la política antes de llegar aquí (`Instagram::send_human_agent`).
+	 *
+	 * @param string $account Cuenta profesional.
+	 * @param string $sender IGSID del destinatario.
+	 * @param string $body Texto de una persona.
+	 * @param string $tag Etiqueta permitida.
+	 * @throws InvalidArgumentException Si el canal, la etiqueta o el mensaje son inválidos.
+	 */
+	public function send_tagged( string $account, #[\SensitiveParameter] string $sender, #[\SensitiveParameter] string $body, string $tag ): DeliveryResult {
+		if ( 'instagram' !== $this->channel || 'HUMAN_AGENT' !== $tag || 1 !== preg_match( '/^[0-9]{1,30}$/D', $sender )
+			|| '' === trim( $body ) || strlen( $body ) > 8000 || 1 !== preg_match( '/^.{1,1000}$/usD', $body ) ) {
+			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		return $this->post(
+			$account,
+			$sender,
+			array(
+				'recipient'      => array( 'id' => $sender ),
+				'message'        => array( 'text' => $body ),
+				'messaging_type' => 'MESSAGE_TAG',
+				'tag'            => $tag,
+			)
+		);
+	}
+
+	/**
+	 * CAN02: respuesta privada a un comentario. El destinatario es el comentario, no una persona: la respuesta de Graph trae el IGSID.
+	 *
+	 * @param string $account Cuenta profesional.
+	 * @param string $comment_id Comentario que se contesta.
+	 * @param string $body Texto autorizado.
+	 * @throws InvalidArgumentException Si el canal, el comentario o el texto son inválidos.
+	 */
+	public function send_private_reply( string $account, string $comment_id, #[\SensitiveParameter] string $body ): DeliveryResult {
+		if ( 'instagram' !== $this->channel || 1 !== preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $comment_id )
+			|| '' === trim( $body ) || strlen( $body ) > 8000 || 1 !== preg_match( '/^.{1,1000}$/usD', $body ) ) {
+			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		return $this->post(
+			$account,
+			$comment_id,
+			array(
+				'recipient' => array( 'comment_id' => $comment_id ),
+				'message'   => array( 'text' => $body ),
+			),
+			false
+		);
+	}
+
+	/**
 	 * CAN01: envía una plantilla estática ya aprobada. Solo WhatsApp. La autorización (plantilla aprobada y finalidad) la decide
 	 * la política antes de llegar aquí; este método solo da forma al mensaje y clasifica la respuesta.
 	 *
@@ -181,8 +232,9 @@ final readonly class Transport implements ChannelAdapter {
 	 * @param string              $account Cuenta empresarial.
 	 * @param string              $sender Destinatario.
 	 * @param array<string,mixed> $payload Cuerpo ya validado.
+	 * @param bool                $same_recipient Instagram: la respuesta debe nombrar al destinatario. Falso en la respuesta privada, cuyo destino es un comentario.
 	 */
-	private function post( string $account, string $sender, array $payload ): DeliveryResult {
+	private function post( string $account, string $sender, array $payload, bool $same_recipient = true ): DeliveryResult {
 		$config = $this->accounts[ $account ] ?? null;
 		if ( null === $config || '' === trim( $config['token'] ) ) {
 			return new DeliveryResult( Delivery::Failed );
@@ -218,7 +270,7 @@ final readonly class Transport implements ChannelAdapter {
 			&& ! array_diff( array_keys( $result ), array( 'messaging_product', 'contacts', 'messages' ) )
 			&& is_array( $result['messages'] ?? null ) && 1 === count( $result['messages'] ) ) {
 			$id = $result['messages'][0]['id'] ?? null;
-		} elseif ( ! $whatsapp && 2 === count( $result ) && ( $result['recipient_id'] ?? null ) === $sender ) {
+		} elseif ( ! $whatsapp && 2 === count( $result ) && ( $same_recipient ? ( $result['recipient_id'] ?? null ) === $sender : 1 === preg_match( '/^[0-9]{1,30}$/D', (string) ( $result['recipient_id'] ?? '' ) ) ) ) {
 			$id = $result['message_id'] ?? null;
 		}
 		if ( is_string( $id ) && 1 === preg_match( '#^[a-zA-Z0-9_.:/+=-]{1,300}$#D', $id ) ) {

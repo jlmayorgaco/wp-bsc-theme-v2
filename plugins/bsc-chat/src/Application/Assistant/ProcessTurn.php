@@ -615,10 +615,12 @@ final class ProcessTurn {
 	 * @param Intent $intent Intención del turno.
 	 */
 	private function guidance( Intent $intent ): ?Closure {
+		// El estilo recibe la intención (IA27): así el guion de la etapa que la atiende viaja con el turno. Un estilo sin parámetros la ignora.
+		$style = null === $this->style ? null : fn(): string => (string) ( $this->style )( $intent );
 		if ( null !== $this->playbook ) {
-			return $this->playbook->guidance( $intent, $this->style );
+			return $this->playbook->guidance( $intent, $style );
 		}
-		return $this->style;
+		return $style;
 	}
 
 	/**

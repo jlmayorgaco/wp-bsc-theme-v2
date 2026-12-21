@@ -216,6 +216,8 @@ function qa07_marker( string $name, string $thread ): string {
 		'reply_id', 'job_id' => '11111111-1111-4111-8111-111111111111',
 		'version', 'entry_id', 'gap_id' => '1',
 		'intent' => 'explore',
+		'stage' => 'closing',
+		'source' => 'sandro_melendez',
 		'provider' => 'deepseek',
 		'action' => 'restock',
 		'campaign_id' => 'camp-1',

@@ -562,7 +562,7 @@ try {
 
 		// Clave centinela en todas las superficies: cada proveedor con un valor largo y uno corto.
 		'centinela_en_toda_superficie' => static function () use ( $provider_shape, $encryption_shape ): void {
-			$ids = array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' );
+			$ids = array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' );
 			foreach ( $ids as $id ) {
 				$long = 'SEC02-' . strtoupper( $id ) . '-' . bin2hex( random_bytes( 10 ) );
 				$GLOBALS['used'][] = $long;

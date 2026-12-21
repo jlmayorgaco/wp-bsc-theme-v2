@@ -79,3 +79,27 @@ Para el piloto en WordPress queda conectar el contexto del producto a la convers
 Revisar semanalmente una muestra de chats de cada canal con el equipo. Verificar si respondió lo solicitado, aprovechó lo que la persona dijo, justificó su recomendación, ofreció un paso oportuno y respetó la decisión. Ensayar otra respuesta para las conversaciones que se estancaron.
 
 Medir pedidos pagados y vinculados por conversación de compra, tiempo hasta la primera respuesta útil, abandonos después de cotizar, devoluciones, quejas y bajas. Separar atención posventa de consultas de compra. Comparar conversaciones similares y revisar los casos individuales antes de sacar conclusiones con poco volumen.
+
+## Guiones por etapa y fuentes aprobadas
+
+El estilo con el que el asistente redacta cada etapa vive en un guion Markdown versionado, no en el código. Los guiones orientan la redacción. El proceso PHP de la etapa decide qué se hace, y los hechos salen siempre de herramientas de lectura.
+
+| Etapa | Intención | Proceso PHP | Hechos desde |
+|---|---|---|---|
+| Saludo | `greeting` | plantilla de saludo y reglas locales | ninguna |
+| Diagnóstico comercial | `explore` | `RoutineAdvisor` | catálogo, conocimiento |
+| Existencias | `stock` | `CheckStock` | catálogo |
+| Presupuesto | `lower_spend`, `compare_sizes` | `Advise`, cotización y presupuesto | catálogo, envío |
+| Objeción | `price_concern` | `Advise` | catálogo, conocimiento |
+| Cierre | `buy` | `AssistCheckout` | catálogo, envío |
+| Posventa | `other` | `postsale_turn` con cuenta verificada | pedido, puntos, conocimiento, envío |
+
+`human`, `pause` y `decline_offer` tienen plantilla propia y ninguna etapa.
+
+**Formato.** Un título `#`, encabezados `##` y viñetas `-`. Hasta 14 líneas de 160 caracteres. El modelo recibe una frase fija de la etapa y las líneas sin encabezados, con un máximo de 600 caracteres. No se admiten cifras, importes, enlaces, código, tablas ni marcas de plantilla. Los precios, el stock, los plazos y los permisos no se escriben en un guion porque nunca salen de él. Las restricciones (no dar rebajas, no prometer) siguen siendo casillas cerradas de las guías de venta.
+
+**Revisión.** Cada guion pasa por la revisión de las guías de venta: una orden para saltarse reglas, cambiar de rol, dar beneficios, pedir datos o presionar se rechaza con la línea y el motivo. Se revisa al guardar, al publicar y otra vez al leer. Si algo guardado a mano no pasa, el turno usa el guion de BSC. Nada de esto cambia permisos, niveles de autonomía ni restricciones, porque no viven en el guion.
+
+**Fuentes.** `bsc` es el criterio de este documento y siempre está aprobada. El material público de Sandro Meléndez solo cuenta con una aprobación registrada: persona, fecha y referencia de dónde consta la autorización. Un guion que cita una fuente sin aprobar no se publica. Si se retira la aprobación, el guion que la cita deja de usarse al instante y la etapa vuelve al guion de BSC, sin atribución. La atribución es procedencia para la pantalla y la bandeja: nunca viaja al modelo.
+
+**Versiones.** Cada etapa tiene un borrador, versiones publicadas numeradas y un guion de BSC de respaldo. Se pueden comparar (líneas que entran y salen, fuentes y huella), volver a una anterior (se publica una versión nueva con su texto, la historia no se reescribe) y retirar. Cada cambio deja una entrada de auditoría con persona, momento, acción, versión y una huella del texto, nunca el texto.

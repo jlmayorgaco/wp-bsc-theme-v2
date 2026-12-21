@@ -371,10 +371,13 @@ final class App {
 		$data = array(
 			'asks'  => array(),
 			'terms' => array(),
+			// IA27: la pantalla de guiones por etapa aparece porque las rutas existen (routes/scripts.php).
+			'scripts' => false,
 		);
 		if ( ! current_user_can( Menu::CONFIGURE ) ) {
 			return $data;
 		}
+		$data['scripts'] = true;
 		if ( class_exists( '\\BSC\\Chat\\Domain\\Assistant\\Playbook' ) ) {
 			$data['asks'] = \BSC\Chat\Domain\Assistant\Playbook::ASKS;
 		}

@@ -130,6 +130,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`ADM20.yaml`](contratos/ADM20.yaml) | ADM20 | extension | `Providers_delete`, `Providers_generate`, `Providers_save`, `Providers_status` | `routes/providers.php` |
 | [`CX06.yaml`](contratos/CX06.yaml) | CX06 | extension | `Attachments_coupon`, `Attachments_product`, `Filters_delete`, `Filters_list`, `Filters_save`, `Inbox_snooze`, `Inbox_tag`, `Inbox_unsnooze`, `QuickReplies_delete`, `QuickReplies_list`, `QuickReplies_save` | `routes/inbox-tools.php` |
 | [`IA13.yaml`](contratos/IA13.yaml) | IA13 | extension | `Knowledge_answer`, `Knowledge_close`, `Knowledge_create`, `Knowledge_delete`, `Knowledge_gaps`, `Knowledge_get`, `Knowledge_list`, `Knowledge_update` | `routes/knowledge.php` |
+| [`IA27.yaml`](contratos/IA27.yaml) | IA27 | extension | `Scripts_approve`, `Scripts_compare`, `Scripts_draft`, `Scripts_get`, `Scripts_list`, `Scripts_preview`, `Scripts_publish`, `Scripts_retire`, `Scripts_revert`, `Scripts_revoke` | `routes/scripts.php` |
 | [`IA23.yaml`](contratos/IA23.yaml) | IA23 | internal | — | — |
 | [`InboxPage.yaml`](contratos/InboxPage.yaml) | PERF03 | schema | — | — |
 | [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |

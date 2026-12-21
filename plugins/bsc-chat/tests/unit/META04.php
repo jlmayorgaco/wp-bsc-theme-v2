@@ -14,6 +14,7 @@ require_once $root . '/src/Application/Data/ChannelEvent.php';
 require_once $root . '/src/Application/Data/DeliveryResult.php';
 require_once $root . '/src/Ports/ChannelAdapter.php';
 require_once $root . '/src/Ports/BatchAdapter.php';
+require_once $root . '/src/Ports/HumanAgentChannelAdapter.php';
 require_once $root . '/src/Infrastructure/Meta/Transport.php';
 require_once $root . '/src/Infrastructure/Meta/Instagram.php';
 

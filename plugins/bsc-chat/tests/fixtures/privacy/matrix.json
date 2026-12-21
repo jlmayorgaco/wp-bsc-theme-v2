@@ -1560,6 +1560,156 @@
             ]
         },
         {
+            "operation": "Scripts_list",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "GET",
+            "path": "/scripts",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_get",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "GET",
+            "path": "/scripts/{stage}",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_compare",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "GET",
+            "path": "/scripts/{stage}/compare",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_draft",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/scripts/{stage}/draft",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_preview",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/scripts/{stage}/preview",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_publish",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/scripts/{stage}/publish",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_revert",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/scripts/{stage}/revert",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_retire",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/scripts/{stage}/retire",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_approve",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/script-sources/{source}/approve",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Scripts_revoke",
+            "contract": [
+                "IA27.yaml"
+            ],
+            "method": "POST",
+            "path": "/script-sources/{source}/revoke",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
             "operation": "Playground_state",
             "contract": [
                 "ADM06.yaml"

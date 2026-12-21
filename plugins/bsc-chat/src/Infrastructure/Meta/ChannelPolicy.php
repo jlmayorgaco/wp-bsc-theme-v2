@@ -15,6 +15,11 @@ use BSC\Chat\Ports\Clock;
 
 /** Evalúa políticas versionadas por canal y cuenta. */
 final readonly class ChannelPolicy implements ChannelPolicyPort {
+	/** Mayor ampliación de la etiqueta de agente humano que admite Meta: siete días. */
+	private const HUMAN_AGENT_MAX = 604800;
+
+	/** Plazo de la única respuesta privada a un comentario: siete días. */
+	private const PRIVATE_REPLY_SECONDS = 604800;
 	/**
 	 * Recibe el reloj y las reglas de las cuentas autorizadas.
 	 *
@@ -66,14 +71,22 @@ final readonly class ChannelPolicy implements ChannelPolicyPort {
 				'suggest_review' => false,
 			);
 		}
-		$now  = $this->clock->now();
-		$last = null;
+		$now     = $this->clock->now();
+		$last    = null;
+		$comment = null;
 		foreach ( $events as $entry ) {
 			$event = $entry['event'] ?? null;
-			if ( ! $event instanceof InboundEvent || 'message.text' !== ( $entry['kind'] ?? null )
+			if ( ! $event instanceof InboundEvent || ! in_array( $entry['kind'] ?? null, array( 'message.text', 'comment' ), true )
 				|| false !== ( $entry['echo'] ?? null ) || true !== ( $entry['private'] ?? null )
 				|| $channel !== $event->channel || $account !== $event->account || $sender !== $event->sender
 				|| $event->occurred_at > $now ) {
+				continue;
+			}
+			if ( 'comment' === $entry['kind'] ) {
+				// CAN02: un comentario no abre la ventana de mensajes; solo habilita una respuesta privada, y solo en Instagram.
+				if ( 'instagram' === $channel && ( null === $comment || $event->occurred_at > $comment ) ) {
+					$comment = $event->occurred_at;
+				}
 				continue;
 			}
 			if ( null === $last || $event->occurred_at > $last ) {
@@ -81,6 +94,26 @@ final readonly class ChannelPolicy implements ChannelPolicyPort {
 			}
 		}
 		if ( null === $last || $now->getTimestamp() - $last->getTimestamp() >= $policy['window_seconds'] ) {
+			// CAN02: solo una persona, solo Instagram y solo con la opción encendida pasan de las 24 h (hasta 7 días, nunca más).
+			if ( 'instagram' === $channel && 'service' === $purpose && true === ( $grant['human'] ?? null ) ) {
+				$extended = $policy['human_agent_seconds'] ?? 0;
+				if ( null !== $last && is_int( $extended ) && $extended > 0 && $extended <= self::HUMAN_AGENT_MAX && $now->getTimestamp() - $last->getTimestamp() < $extended ) {
+					return array(
+						'allowed'        => true,
+						'reason'         => 'human_agent',
+						'version'        => $version,
+						'suggest_review' => false,
+					);
+				}
+				if ( null !== $comment && $now->getTimestamp() - $comment->getTimestamp() < self::PRIVATE_REPLY_SECONDS ) {
+					return array(
+						'allowed'        => true,
+						'reason'         => 'private_reply',
+						'version'        => $version,
+						'suggest_review' => false,
+					);
+				}
+			}
 			return $deny( 'window_closed', $version );
 		}
 		return array(

@@ -16,9 +16,12 @@ const LABELS = {
   anthropic: 'Anthropic',
   gemini: 'Gemini',
   transcriber: 'Transcripción de voz',
-  meta_token: 'Meta · token de acceso',
-  meta_app: 'Meta · secreto de la aplicación',
-  meta_verify: 'Meta · token de verificación',
+  meta_token: 'WhatsApp · token de acceso',
+  meta_app: 'WhatsApp · secreto de la aplicación',
+  meta_verify: 'WhatsApp · token de verificación',
+  meta_ig_token: 'Instagram · token de acceso',
+  meta_ig_app: 'Instagram · secreto de la aplicación',
+  meta_ig_verify: 'Instagram · token de verificación',
 };
 // Para qué sirve cada clave, en lenguaje de la persona que administra. El nombre técnico queda como detalle secundario.
 const PURPOSES = {
@@ -27,9 +30,12 @@ const PURPOSES = {
   anthropic: 'Reservada para Anthropic. Aún no tiene conexión en el chat.',
   gemini: 'Reservada para Gemini. Aún no tiene conexión en el chat.',
   transcriber: 'Permite transcribir las notas de voz de las clientas.',
-  meta_token: 'Permite que el chat envíe y descargue mensajes de WhatsApp e Instagram.',
+  meta_token: 'Permite que el chat envíe y descargue mensajes de WhatsApp.',
   meta_app: 'Permite comprobar que los avisos que llegan de Meta son auténticos.',
   meta_verify: 'Permite que Meta confirme la dirección que recibe los avisos.',
+  meta_ig_token: 'Permite que el chat envíe y reciba mensajes de Instagram. Instagram usa sus tres claves propias, juntas: no reutiliza las de WhatsApp.',
+  meta_ig_app: 'Permite comprobar que los avisos que llegan de Instagram son auténticos. Va con las otras dos claves de Instagram.',
+  meta_ig_verify: 'Permite que Meta confirme la dirección que recibe los avisos de Instagram. Va con las otras dos claves de Instagram.',
 };
 const TECH = 'Nombre técnico en el servidor: ';
 const SOURCES = {

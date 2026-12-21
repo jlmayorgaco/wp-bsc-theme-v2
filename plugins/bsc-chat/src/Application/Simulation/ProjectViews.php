@@ -3046,7 +3046,7 @@ trait ProjectViewsSettings {
 	private static function sett_channels( array $ctx ): array {
 		$names = array(
 			'whatsapp'  => array( 'whatsapp_account' => 'SIM_CUENTA_WHATSAPP', 'meta_token' => 'SIM_META_TOKEN', 'meta_app' => 'SIM_META_APP', 'meta_verify' => 'SIM_META_VERIFICACION', 'encryption' => 'SIM_CLAVE_CIFRADO' ),
-			'instagram' => array( 'instagram_account' => 'SIM_CUENTA_INSTAGRAM', 'meta_token' => 'SIM_META_TOKEN', 'meta_app' => 'SIM_META_APP', 'meta_verify' => 'SIM_META_VERIFICACION', 'encryption' => 'SIM_CLAVE_CIFRADO' ),
+			'instagram' => array( 'instagram_account' => 'SIM_CUENTA_INSTAGRAM', 'meta_ig_token' => 'SIM_META_IG_TOKEN', 'meta_ig_app' => 'SIM_META_IG_APP', 'meta_ig_verify' => 'SIM_META_IG_VERIFICACION', 'encryption' => 'SIM_CLAVE_CIFRADO' ),
 			'web'       => array( 'web_enabled' => 'SIM_WEB_ENABLED', 'encryption' => 'SIM_CLAVE_CIFRADO' ),
 		);
 		$na    = array(
@@ -3153,7 +3153,7 @@ trait ProjectViewsSettings {
 		$stamp     = (string) $ctx['data']['meta']['start'];
 		$providers = array();
 		$n         = 0;
-		foreach ( array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' ) as $id ) {
+		foreach ( array( 'deepseek', 'openai', 'anthropic', 'gemini', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' ) as $id ) {
 			++$n;
 			$providers[] = array(
 				'id'         => $id,
@@ -3163,7 +3163,7 @@ trait ProjectViewsSettings {
 				'source'     => 'constant',
 				'updated_at' => $stamp,
 				'writable'   => false,
-				'connected'  => in_array( $id, array( 'deepseek', 'transcriber', 'meta_token', 'meta_app', 'meta_verify' ), true ),
+				'connected'  => in_array( $id, array( 'deepseek', 'transcriber', 'meta_token', 'meta_app', 'meta_verify', 'meta_ig_token', 'meta_ig_app', 'meta_ig_verify' ), true ),
 			);
 		}
 		return array(

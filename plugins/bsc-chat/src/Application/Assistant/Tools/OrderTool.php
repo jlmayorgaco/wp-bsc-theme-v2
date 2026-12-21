@@ -168,7 +168,7 @@ final readonly class OrderTool {
 					continue;
 				}
 				if ( $ref === self::normalise( (string) $order['number'] ) ) {
-					return self::found( array( self::item( 'o1', $this->describe( $id, $order ), null ) ) );
+					return self::found( array( self::item( 'o1', $this->describe( $id, $order ), null, self::fact( $id, $order ) ) ) );
 				}
 			}
 		}
@@ -227,7 +227,7 @@ final readonly class OrderTool {
 			if ( null === $order || $order['customer_id'] !== $customer || in_array( $order['status'], self::HIDDEN, true ) ) {
 				continue;
 			}
-			$items[] = self::item( 'o' . ( count( $items ) + 1 ), $this->describe( $id, $order ), null );
+			$items[] = self::item( 'o' . ( count( $items ) + 1 ), $this->describe( $id, $order ), null, self::fact( $id, $order ) );
 		}
 		if ( array() === $items ) {
 			return self::found( array( self::item( 'n1', self::pick( $this->sections( array() ), 'none' ), null ) ) );
@@ -352,9 +352,10 @@ final readonly class OrderTool {
 	 * @param string      $ref Referencia dentro de la herramienta.
 	 * @param string      $text Texto de la plantilla.
 	 * @param string|null $url Enlace público, si lo hay.
+	 * @param array{number:string,state:list<string>}|null $fact Número y estado del pedido que dice el servidor; nulo si el ítem no es de un pedido.
 	 * @return array<string,mixed>
 	 */
-	private static function item( string $ref, string $text, ?string $url ): array {
+	private static function item( string $ref, string $text, ?string $url, ?array $fact = null ): array {
 		return array(
 			'ref'         => $ref,
 			'kind'        => 'order',
@@ -365,6 +366,37 @@ final readonly class OrderTool {
 			'source'      => null,
 			'url'         => $url,
 			'entry_id'    => null,
+			// Hechos estructurados del servidor: `GroundingGuard` compara con ellos lo que el modelo afirme de un pedido o un pago.
+			'order_number' => null === $fact ? null : $fact['number'],
+			'order_state' => null === $fact ? null : $fact['state'],
+		);
+	}
+
+	/**
+	 * Número y estado de un pedido, leídos del libro del servidor y no del texto de la plantilla. Un pedido vigente existe, está
+	 * creado, registrado y recibido; solo si el cobro figura pagado está además pagado, aprobado y confirmado; cancelado y
+	 * reembolsado son sus propios estados.
+	 *
+	 * @param int                 $id Pedido.
+	 * @param array<string,mixed> $order Lectura del pedido.
+	 * @return array{number:string,state:list<string>}
+	 */
+	private static function fact( int $id, array $order ): array {
+		$number = self::normalise( (string) $order['number'] );
+		$status = (string) $order['status'];
+		if ( 'cancelled' === $status ) {
+			$state = array( 'cancelled' );
+		} elseif ( 'refunded' === $status ) {
+			$state = array( 'refunded' );
+		} else {
+			$state = array( 'created', 'registered', 'received' );
+			if ( 'paid' === OnTracking::stages( $order )['charge'] ) {
+				$state = array_merge( $state, array( 'paid', 'approved', 'confirmed' ) );
+			}
+		}
+		return array(
+			'number' => '' === $number ? (string) $id : $number,
+			'state'  => $state,
 		);
 	}
 

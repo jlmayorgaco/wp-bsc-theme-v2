@@ -157,6 +157,23 @@
       ]
     },
     {
+      "file": "docs/chat-bsc/contratos/IA27.yaml",
+      "ticket": "IA27",
+      "kind": "extension",
+      "operations": [
+        "Scripts_approve",
+        "Scripts_compare",
+        "Scripts_draft",
+        "Scripts_get",
+        "Scripts_list",
+        "Scripts_preview",
+        "Scripts_publish",
+        "Scripts_retire",
+        "Scripts_revert",
+        "Scripts_revoke"
+      ]
+    },
+    {
       "file": "docs/chat-bsc/contratos/ADM20.yaml",
       "ticket": "ADM20",
       "kind": "extension",
@@ -408,6 +425,20 @@
       "operations": [
         "Reports_export",
         "Reports_get"
+      ]
+    },
+    "routes/scripts.php": {
+      "operations": [
+        "Scripts_approve",
+        "Scripts_compare",
+        "Scripts_draft",
+        "Scripts_get",
+        "Scripts_list",
+        "Scripts_preview",
+        "Scripts_publish",
+        "Scripts_retire",
+        "Scripts_revert",
+        "Scripts_revoke"
       ]
     },
     "routes/simulation.php": {

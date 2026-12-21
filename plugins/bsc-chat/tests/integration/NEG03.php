@@ -1015,7 +1015,11 @@ function n3_template( string $template ): void {
 			n3_check( $sale04 === $body, 'link_paying: igual que el mensaje PAYING de SALE04.' );
 			continue;
 		}
-		$check = $guard->check( str_replace( array( '{{order}}', '{{tracking}}', '{{url}}' ), array( '#1234', "transportadora, guía abc\nenlace", 'enlace' ), $body ), array() );
+		$draft = str_replace( array( '{{order}}', '{{tracking}}', '{{url}}' ), array( '#1234', "transportadora, guía abc\nenlace", 'enlace' ), $body );
+		// «Quedó registrada» es un estado: solo sale con el pedido y su estado entre los hechos del servidor (`order_number` y `order_state`).
+		$facts = 'address_requested' === $name ? array( array( 'items' => array( array( 'ref' => 'o1', 'kind' => 'order', 'label' => 'Pedido', 'text' => 'Pedido #1234', 'order_number' => '1234', 'order_state' => array( 'registered' ) ) ) ) ) : array();
+		n3_check( 'address_requested' !== $name || ! $guard->check( $draft, array() )['ok'], 'address_requested: sin el pedido en los hechos, el estado no sale.' );
+		$check = $guard->check( $draft, $facts );
 		n3_check( $check['ok'], 'GroundingGuard ' . $name . ': ' . implode( ',', $check['violations'] ) );
 		n3_check( ! in_array( $name, $internal, true ) || ! str_contains( $body, '{{url}}' ), $name . ': el aviso interno no lleva enlaces.' );
 	}

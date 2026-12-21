@@ -145,6 +145,8 @@ use BSC\Chat\Infrastructure\Db\OperationsStore;
 use BSC\Chat\Infrastructure\Db\Outbox;
 use BSC\Chat\Infrastructure\Db\TurnStore;
 use BSC\Chat\Infrastructure\Db\PlaybookStore;
+use BSC\Chat\Infrastructure\Db\ScriptStore;
+use BSC\Chat\Http\ScriptController;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\Schema;
@@ -155,6 +157,8 @@ use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
 use BSC\Chat\Infrastructure\Meta\GraphHttp;
+use BSC\Chat\Infrastructure\Meta\Instagram as MetaInstagram;
+use BSC\Chat\Infrastructure\Meta\InstagramCredentials as MetaInstagramCredentials;
 use BSC\Chat\Infrastructure\Meta\Receipts;
 use BSC\Chat\Infrastructure\Meta\TemplateSender;
 use BSC\Chat\Infrastructure\Meta\Transport as MetaTransport;
@@ -593,14 +597,14 @@ final class Module {
 		if ( 'simulation' !== self::$mode ) {
 			throw new LogicException( 'override_not_allowed' );
 		}
-		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock', 'meta', 'http' ), true ) ) {
+		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock', 'meta', 'meta_instagram', 'http' ), true ) ) {
 			unset( self::$overrides[ $name ] );
 			unset( self::$services['deliver'], self::$services['process_turn'] );
 			return;
 		}
 		// CAN01: `meta` (cuenta, secretos y plantillas ficticios de WhatsApp) y `http` (cliente HTTP falso del transporte) permiten
 		// ensayar el camino real del webhook y de la salida sin credenciales ni red. Solo existen en simulación.
-		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) ) || ( 'meta' === $name && is_array( $value ) )
+		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) ) || ( in_array( $name, array( 'meta', 'meta_instagram' ), true ) && is_array( $value ) )
 			|| ( in_array( $name, array( 'push', 'mail', 'http' ), true ) && is_callable( $value ) ) || ( 'clock' === $name && $value instanceof Clock ) ) ) {
 			throw new InvalidArgumentException( 'invalid_override' );
 		}
@@ -1020,15 +1024,121 @@ final class Module {
 		);
 	}
 
-	/** Registra el webhook de WhatsApp si la cuenta y las claves están completas. Un fallo no afecta al resto de las rutas. */
+	/**
+	 * CAN02: cuenta de Instagram, secretos y versión de Graph, o null si algo falta.
+	 *
+	 * La identidad de Instagram es propia: cuenta profesional (ID numérico) y su IGSID por persona, sin relación con WhatsApp.
+	 * Supervisado: la misma bandera y las mismas tres claves del servidor, más `BSC_CHAT_INSTAGRAM_ACCOUNT` y la versión de Graph.
+	 * Simulación: solo lo que un ensayo declare con `override( 'meta_instagram' )`. Nunca devuelve nada fuera de esos dos casos.
+	 *
+	 * @return array{account:string,destination:string,app_secret:string,verify_token:string,token:string,version:string,human_agent_seconds:int}|null
+	 */
+	private static function instagram_config(): ?array {
+		$account = self::accounts()['instagram'] ?? null;
+		if ( null === $account ) {
+			return null;
+		}
+		$destination = $account;
+		if ( 'simulation' === self::$mode ) {
+			$set = self::$overrides['meta_instagram'] ?? null;
+			if ( ! is_array( $set ) ) {
+				return null;
+			}
+			// La cuenta de simulación es un alias; el ID numérico de Graph lo aporta el ensayo.
+			$destination = (string) ( $set['destination'] ?? $account );
+			$values      = array(
+				'app_secret' => (string) ( $set['app_secret'] ?? '' ),
+				'verify'     => (string) ( $set['verify_token'] ?? '' ),
+				'token'      => (string) ( $set['token'] ?? '' ),
+				'version'    => (string) ( $set['version'] ?? '' ),
+			);
+			$human  = is_int( $set['human_agent_seconds'] ?? null ) ? $set['human_agent_seconds'] : 0;
+		} else {
+			// En producción la cuenta es el ID numérico de la cuenta profesional: el mismo que llega en cada `entry.id`.
+			$unused = array();
+			if ( 'supervised' !== self::$mode || ! self::flag( 'BSC_CHAT_META_ENABLED', $unused ) || 1 !== preg_match( '/^[0-9]{1,30}$/D', $account ) ) {
+				return null;
+			}
+			// Credenciales propias de Instagram, las tres juntas o ninguna: nunca se completan con las de WhatsApp.
+			$own = MetaInstagramCredentials::decide( Secrets::get( 'meta_ig_token' ), Secrets::get( 'meta_ig_app' ), Secrets::get( 'meta_ig_verify' ) );
+			if ( MetaInstagramCredentials::COMPLETE !== $own['state'] ) {
+				return null;
+			}
+			$values = array(
+				'app_secret' => (string) $own['app_secret'],
+				'verify'     => (string) $own['verify_token'],
+				'token'      => (string) $own['token'],
+				'version'    => (string) Configuration::value( 'BSC_CHAT_META_GRAPH_VERSION' ),
+			);
+			// La etiqueta de agente humano está apagada salvo que el titular indique de 1 a 7 días.
+			$days  = Configuration::value( 'BSC_CHAT_INSTAGRAM_HUMAN_AGENT_DAYS' );
+			$human = is_string( $days ) && 1 === preg_match( '/^[1-7]$/D', $days ) ? (int) $days * 86400 : 0;
+		}
+		foreach ( $values as $value ) {
+			if ( '' === $value ) {
+				return null;
+			}
+		}
+		return array(
+			'account'             => $account,
+			'destination'         => $destination,
+			'app_secret'          => $values['app_secret'],
+			'verify_token'        => $values['verify'],
+			'token'               => $values['token'],
+			'version'             => $values['version'],
+			'human_agent_seconds' => $human,
+		);
+	}
+
+	/** CAN02: adaptador de Instagram con el cliente HTTP del modo, o null si no hay cuenta, claves o cliente. */
+	private static function instagram_adapter(): ?MetaInstagram {
+		$config = self::instagram_config();
+		if ( null === $config ) {
+			return null;
+		}
+		$http = 'simulation' === self::$mode ? ( self::$overrides['http'] ?? null ) : new GraphHttp();
+		if ( ! is_callable( $http ) ) {
+			return null;
+		}
+		try {
+			return new MetaInstagram(
+				new MetaTransport(
+					'instagram',
+					$config['version'],
+					array(
+						$config['account'] => array(
+							'destination' => $config['destination'],
+							'token'       => $config['token'],
+						),
+					),
+					self::clock(),
+					Closure::fromCallable( $http )
+				),
+				$config['human_agent_seconds']
+			);
+		} catch ( InvalidArgumentException $error ) {
+			return null;
+		}
+	}
+
+	/** Registra el webhook de WhatsApp e Instagram si la cuenta y las claves están completas. Un fallo no afecta al resto de las rutas. */
 	private static function connect_meta(): void {
 		try {
 			$config    = self::meta_config();
 			$transport = self::meta_transport();
-			if ( null === $config || null === $transport ) {
-				return;
-			}
-			MetaEndpoints::whatsapp( $config, new MetaWhatsApp( $transport ), Closure::fromCallable( array( self::class, 'receive' ) ) );
+			$ig_config = self::instagram_config();
+			$ig        = self::instagram_adapter();
+			MetaEndpoints::connect(
+				null === $config || null === $transport ? null : array(
+					'config'  => $config,
+					'adapter' => new MetaWhatsApp( $transport ),
+				),
+				null === $ig_config || null === $ig ? null : array(
+					'config'  => $ig_config,
+					'adapter' => $ig,
+				),
+				Closure::fromCallable( array( self::class, 'receive' ) ),
+			);
 		} catch ( Throwable $error ) {
 			self::contain( 'meta_unavailable' );
 		}
@@ -1051,7 +1161,36 @@ final class Module {
 					static function ( int $team, int $version, string $thread, string $message ): void {
 						self::audit()->append( new Change( $team, 'delivery', $version, self::clock()->now(), $thread, $message ) );
 					},
-					static fn(): int => self::clock()->now()->getTimestamp()
+					static fn(): int => self::clock()->now()->getTimestamp(),
+					// CAN02: un eco de Instagram confirma el único envío incierto con ese texto para ese destinatario.
+					static function ( string $channel, string $account, string $subject, string $text ): ?string {
+						$db      = self::db();
+						$crypto  = self::crypto();
+						$account = bin2hex( $crypto->fingerprint( $account, 'account:' . $channel ) );
+						$subject = bin2hex( $crypto->fingerprint( $subject, 'subject:' . $channel . ':' . $account ) );
+						$p       = $db->prefix . 'bsc_chat_';
+						$rows    = $db->get_results(
+							$db->prepare(
+								"SELECT m.id,m.thread_id,m.body_cipher FROM `{$p}messages` m JOIN `{$p}threads` t ON t.id=m.thread_id JOIN `{$p}identities` i ON i.id=t.identity_id WHERE i.channel=%s AND i.account_key=UNHEX(%s) AND i.subject_key=UNHEX(%s) AND m.provider_key IS NULL AND m.delivery='uncertain' AND m.author IN ('agent','bot') AND m.kind='text' ORDER BY m.sequence_no DESC LIMIT 10",
+								$channel,
+								$account,
+								$subject
+							),
+							ARRAY_A
+						);
+						$found = null;
+						foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+							if ( trim( $crypto->decrypt( (string) $row['body_cipher'], 'message:' . $row['thread_id'] . ':' . $row['id'] ) ) !== $text ) {
+								continue;
+							}
+							if ( null !== $found ) {
+								// Dos envíos inciertos con el mismo texto: no se adivina cuál confirma el eco.
+								return null;
+							}
+							$found = (string) $row['id'];
+						}
+						return $found;
+					}
 				);
 			}
 		);
@@ -1104,6 +1243,10 @@ final class Module {
 		// OPS05: demanda perdida y objeciones (NEG09), sobre los reportes BI10 y BI12.
 		if ( DemandController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
 			return self::demand_controller();
+		}
+		// IA27: guiones por etapa de venta, sobre su propio almacén.
+		if ( ScriptController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
+			return new ScriptController( self::script_store(), self::clock(), self::ACCOUNT, self::TEAM, self::CHANNEL );
 		}
 		// SIM02: ejecuciones de ensayo aisladas. Solo con la bandera propia y el módulo activo; apagada, el archivo se rechaza y no hay rutas.
 		if ( SimulationController::class === $class && 'off' !== self::$mode && self::simulation_runs_flag() ) {
@@ -1940,7 +2083,8 @@ final class Module {
 					null,
 					self::live_compose( $copy ) ?? ( null === $sim ? null : self::simulated_compose( $sim, $copy ) ),
 					null,
-					null,
+					// IA27: el guion aprobado de la etapa de la intención orienta el estilo del redactor. Nunca decide precios, stock ni permisos.
+					self::script_style(),
 					$sales['checkout'],
 					$sales['live'],
 					$sales['proposal'],
@@ -2284,6 +2428,35 @@ final class Module {
 	}
 
 	/**
+	 * Estilo del redactor por intención (IA27): el guion publicado y aprobado de su etapa, o el de BSC. Un fallo equivale a no tener guion.
+	 *
+	 * @return Closure(?Intent=):string
+	 */
+	private static function script_style(): Closure {
+		return static function ( ?Intent $intent = null ): string {
+			if ( null === $intent ) {
+				return '';
+			}
+			try {
+				return ( new ContextBuilder() )->approved_guidance( $intent, self::script_store()->read( self::TEAM ) )['block'];
+			} catch ( Throwable $error ) {
+				// Sin poder leer el libro, el guion de BSC: nunca uno a medias ni uno sin aprobar.
+				return ( new ContextBuilder() )->approved_guidance( $intent )['block'];
+			}
+		};
+	}
+
+	/**
+	 * Almacén del libro de guiones (IA27).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function script_store(): ScriptStore {
+		$store = self::once( 'script_store', static fn(): ScriptStore => new ScriptStore( self::db(), self::work() ) );
+		return $store instanceof ScriptStore ? $store : throw new RuntimeException( 'script_store_unavailable' );
+	}
+
+	/**
 	 * Política de envío vigente a partir de las tarifas del tema. Sin ellas, sin política: la herramienta se abstiene.
 	 *
 	 * @param DateTimeImmutable $today Hoy en la zona del negocio.
@@ -2319,9 +2492,11 @@ final class Module {
 		$policies = array();
 		foreach ( self::accounts() as $channel => $account ) {
 			$policies[ $channel ][ $account ] = array(
-				'version'        => 'v1',
-				'window_seconds' => 86400,
-				'templates'      => array(),
+				'version'             => 'v1',
+				'window_seconds'      => 86400,
+				'templates'           => array(),
+				// CAN02: apagado salvo que Instagram esté conectado y el titular lo encienda (de 1 a 7 días).
+				'human_agent_seconds' => 'instagram' === $channel ? ( self::instagram_config()['human_agent_seconds'] ?? 0 ) : 0,
 			);
 		}
 		return $policies;
@@ -2351,6 +2526,8 @@ final class Module {
 								'account' => $identity->account,
 								'sender'  => $identity->subject,
 								'purpose' => $purpose,
+								// CAN02: la política solo amplía el plazo de Instagram para la respuesta escrita por una persona.
+								'human'   => 'agent' === $message->author && null !== $message->actor_id,
 								// Solo el servicio dentro de la ventana está conectado. Pedidos y campañas exigen su consentimiento.
 								// En la web la «ventana» es la sesión de la visitante: sin ella la respuesta no tendría quién la lea.
 								'granted' => 'service' === $purpose && ( 'web' !== $identity->channel || self::web_session_alive( $identity->subject ) ),
@@ -2399,6 +2576,13 @@ final class Module {
 			$transport = self::meta_transport();
 			if ( null !== $config && null !== $transport ) {
 				return new TemplateSender( $transport, $config['templates'] );
+			}
+		}
+		// CAN02: Instagram con cuenta, claves y cliente HTTP completos sale por su propio transporte. Falta algo: la salida se corta.
+		if ( 'instagram' === $channel && ( self::accounts()['instagram'] ?? null ) === $account ) {
+			$instagram = self::instagram_adapter();
+			if ( null !== $instagram ) {
+				return $instagram;
 			}
 		}
 		if ( 'simulation' !== self::$mode || ( self::accounts()[ $channel ] ?? null ) !== $account ) {
@@ -2467,6 +2651,24 @@ final class Module {
 				$last[ (string) $row['thread_id'] ] = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
 			}
 		}
+		$comments = array();
+		$ig_ids   = array_keys( array_filter( $channels, static fn( string $channel ): bool => 'instagram' === $channel ) );
+		if ( $ig_ids ) {
+			$marks = implode( ',', array_fill( 0, count( $ig_ids ), '%s' ) );
+			$rows  = $db->get_results(
+				$db->prepare(
+					"SELECT thread_id, CAST(MAX(COALESCE(occurred_at,received_at)) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id IN ({$marks}) AND kind='comment' AND state='processed' GROUP BY thread_id",
+					...array_map( 'strval', $ig_ids )
+				),
+				ARRAY_A
+			);
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				$at = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
+				if ( self::comment_open( (string) $row['thread_id'], $at ) ) {
+					$comments[ (string) $row['thread_id'] ] = $at;
+				}
+			}
+		}
 		$status = new WindowStatus( self::delivery_policy( new ChannelPolicy( self::clock(), self::window_policies() ) ), self::clock() );
 		$result = array();
 		foreach ( $channels as $thread => $channel ) {
@@ -2475,7 +2677,7 @@ final class Module {
 				continue;
 			}
 			try {
-				$result[ (string) $thread ] = $status->for_thread( (string) $channel, $account, 'thread', $last[ (string) $thread ] ?? null );
+				$result[ (string) $thread ] = $status->for_thread( (string) $channel, $account, 'thread', $last[ (string) $thread ] ?? null, $comments[ (string) $thread ] ?? null );
 			} catch ( Throwable $error ) {
 				continue;
 			}
@@ -2531,14 +2733,18 @@ final class Module {
 		$db   = self::db();
 		$rows = $db->get_results(
 			$db->prepare(
-				"SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind='message.text' AND state='processed' ORDER BY occurred_at DESC LIMIT 5",
+				"SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind IN ('message.text','comment') AND state='processed' ORDER BY occurred_at DESC LIMIT 10",
 				$thread_id
 			),
 			ARRAY_A
 		);
 		$result = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$item     = self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] );
+			$item = self::event_item( self::crypto()->decrypt( (string) $row['payload_cipher'], 'event:' . strtolower( (string) $row['k'] ) ), (string) $row['at'] );
+			// CAN02: un comentario ya contestado no vuelve a habilitar la respuesta privada (Meta admite una sola).
+			if ( 'comment' === $item->kind && ! self::comment_open( $thread_id, $item->event->occurred_at ) ) {
+				continue;
+			}
 			$result[] = array(
 				'event'   => $item->event,
 				'kind'    => $item->kind,
@@ -2581,6 +2787,18 @@ final class Module {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * CAN02: el comentario sigue sin contestar si ninguna persona ha escrito en el hilo después de él.
+	 *
+	 * @param string            $thread_id Hilo.
+	 * @param DateTimeImmutable $at Instante del comentario.
+	 */
+	private static function comment_open( string $thread_id, DateTimeImmutable $at ): bool {
+		$db   = self::db();
+		$sent = $db->get_var( $db->prepare( "SELECT COUNT(*) FROM `{$db->prefix}bsc_chat_messages` WHERE thread_id=%s AND author='agent' AND kind IN ('text','link','product') AND delivery IN ('accepted','delivered','read','uncertain') AND created_at>=%s", $thread_id, $at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s.u' ) ) );
+		return 0 === (int) $sent;
 	}
 
 	/**

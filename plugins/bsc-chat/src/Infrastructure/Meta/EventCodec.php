@@ -22,6 +22,9 @@ final class EventCodec {
 	/** Duración declarada del audio, en segundos, como texto decimal. Solo orienta; el límite lo mide el proveedor. */
 	public const AUDIO_SECONDS = 'audio_seconds';
 
+	/** CAN02: tipo de adjunto de Instagram. Es lo único del adjunto que se conserva: la URL nunca. */
+	public const ATTACHMENT_TYPE = 'attachment_type';
+
 	/** Tipo del hecho de una nota de voz que el adaptador entrega con su referencia. */
 	public const VOICE_KIND = 'message.audio';
 
@@ -73,6 +76,14 @@ final class EventCodec {
 			if ( ! is_string( $key ) || ! is_string( $value ) ) {
 				throw new InvalidArgumentException( 'invalid_event_payload' );
 			}
+		}
+		// CAN02: Instagram no entrega audio por referencia ni guarda el enlace de un adjunto. Un registro que los traiga no es de este
+		// canal y se rechaza antes de que algo pueda abrir esa URL.
+		if ( 'instagram' === $data['channel'] && ( isset( $data['metadata'][ self::AUDIO_REF ] ) || self::VOICE_KIND === $data['kind'] ) ) {
+			throw new InvalidArgumentException( 'invalid_event_payload' );
+		}
+		if ( isset( $data['metadata'][ self::ATTACHMENT_TYPE ] ) && 1 !== preg_match( '/^[a-z_]{1,32}$/D', $data['metadata'][ self::ATTACHMENT_TYPE ] ) ) {
+			throw new InvalidArgumentException( 'invalid_event_payload' );
 		}
 		// La referencia del audio puede ser una URL firmada: solo caracteres de URL, sin espacios ni saltos de línea.
 		if ( isset( $data['metadata'][ self::AUDIO_REF ] ) && 1 !== preg_match( '#^[A-Za-z0-9_.:/+=%?&~@!$*,;-]{1,2048}$#D', $data['metadata'][ self::AUDIO_REF ] ) ) {

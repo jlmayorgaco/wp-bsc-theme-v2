@@ -143,7 +143,7 @@ components:
       properties:
         id:
           type: string
-          enum: [whatsapp_account, instagram_account, meta_token, meta_app, meta_verify, encryption, web_enabled]
+          enum: [whatsapp_account, instagram_account, meta_token, meta_app, meta_verify, meta_ig_token, meta_ig_app, meta_ig_verify, encryption, web_enabled]
         name: { type: string, description: 'Nombre público del ajuste del servidor, por ejemplo BSC_CHAT_META_TOKEN.' }
         state:
           type: string
