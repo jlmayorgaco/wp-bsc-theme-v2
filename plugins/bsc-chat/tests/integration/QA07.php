@@ -1042,7 +1042,9 @@ try {
 			$get    = array( 'operation' => 'Reports_get', 'method' => 'GET', 'path' => '/reports/{kind}' );
 			$export = array( 'operation' => 'Reports_export', 'method' => 'GET', 'path' => '/reports/{kind}/export' );
 			$audit  = array( 'operation' => 'Audit_list', 'method' => 'GET', 'path' => '/audit' );
-			$range  = array( 'from' => gmdate( 'Y-m-d', time() - 6 * 86400 ), 'until' => gmdate( 'Y-m-d', time() + 86400 ) );
+			// Los días del informe son de Bogotá: con la fecha UTC, desde las 19:00 el «mañana» quedaría dos días adelante.
+			$bogota = new DateTimeImmutable( 'today', new DateTimeZone( 'America/Bogota' ) );
+			$range  = array( 'from' => $bogota->modify( '-6 days' )->format( 'Y-m-d' ), 'until' => $bogota->modify( '+1 day' )->format( 'Y-m-d' ) );
 			foreach ( array( 'campaigns', 'service', 'products', 'hours', 'comments' ) as $kind ) {
 				$p     = array( 'kind' => $kind );
 				$query = $range + ( 'campaigns' === $kind ? array() : array( 'channel' => 'whatsapp' ) );
