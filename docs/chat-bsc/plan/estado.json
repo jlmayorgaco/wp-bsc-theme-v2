@@ -1814,5 +1814,29 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/UX04.md",
     "reviewer": "revisor-ux04",
     "integrated": "c29ec0f"
+  },
+  "CAN02": {
+    "status": "done",
+    "owner": "sonnet-can02",
+    "updated": "2026-12-21T05:03:09.010Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN02.md",
+    "reviewer": "revisor-can02",
+    "integrated": "bc65223"
+  },
+  "IA27": {
+    "status": "done",
+    "owner": "sonnet-ia27",
+    "updated": "2026-12-21T05:03:09.244Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA27.md",
+    "reviewer": "revisor-ia27",
+    "integrated": "bc65223"
+  },
+  "UX05": {
+    "status": "done",
+    "owner": "luna-ux05",
+    "updated": "2026-12-21T05:03:08.760Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX05.md",
+    "reviewer": "revisor-ux05",
+    "integrated": "bc65223"
   }
 }
