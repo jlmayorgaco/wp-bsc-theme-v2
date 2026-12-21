@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Http;
 
 use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Application\Simulation\ProjectViews;
 use BSC\Chat\Application\Simulation\Run;
 use BSC\Chat\Infrastructure\Simulation\PersistentStore;
 use BSC\Chat\Infrastructure\Simulation\ScenarioData;
@@ -89,6 +90,8 @@ final class SimulationController implements RouteHandler {
 
 	/** @var array<string,list<string>> Hilos de la tienda ficticia por semilla, hora, zona y tamaño. */
 	private array $threads = array();
+	/** @var array<string,array<string,mixed>> Tienda ficticia con su proyección, por semilla, hora, zona y tamaño. */
+	private array $shops = array();
 
 	/**
 	 * Fija el ámbito y las dependencias. Ninguna es del catálogo, de los pedidos ni de los canales reales.
@@ -290,6 +293,76 @@ final class SimulationController implements RouteHandler {
 	}
 
 	/**
+	 * Lee una vista de producción proyectada desde la tienda ficticia de la ejecución (SIM09).
+	 *
+	 * `path` es la ruta de la API de producción que pediría la sección (`threads`, `reports/demand`...) y `params` su consulta.
+	 * Nada sale de WooCommerce, de la base comercial ni de un proveedor: la respuesta se calcula con los datos de la ejecución
+	 * y los comandos ya aplicados. Una ruta sin proyección responde 400; una ejecución ajena, borrada o caducada, 404.
+	 *
+	 * @param int                 $actor Persona.
+	 * @param array<string,mixed> $params Marcadores (`run_id`).
+	 * @param array<string,mixed> $body Cuerpo.
+	 * @param array<string,mixed> $query Consulta (`path`, `params`).
+	 * @return array<string,mixed>
+	 * @throws Errors Si la ruta no es válida o no tiene proyección.
+	 */
+	public function view( int $actor, array $params, array $body, array $query ): array {
+		$run  = $this->open( (string) ( $params['run_id'] ?? '' ), $actor );
+		$path = trim( (string) ( $query['path'] ?? '' ), '/' );
+		if ( 1 !== preg_match( '#^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+){0,5}$#D', $path ) ) {
+			throw new Errors( 'invalid_request' );
+		}
+		$read = array();
+		parse_str( (string) ( $query['params'] ?? '' ), $read );
+		$clean = array();
+		foreach ( $read as $name => $value ) {
+			if ( is_string( $name ) && 1 === preg_match( '/^[a-z_]{1,24}$/D', $name ) && is_string( $value ) ) {
+				$clean[ $name ] = $value;
+			}
+		}
+		// Las vistas previas y los ensayos locales (POST que solo leen) llevan su cuerpo como JSON en `json`: objeto, de poca profundidad.
+		if ( isset( $clean['json'] ) ) {
+			$decoded = json_decode( $clean['json'], true, 6 );
+			if ( ! is_array( $decoded ) || array_is_list( $decoded ) && array() !== $decoded ) {
+				throw new Errors( 'invalid_request' );
+			}
+			$clean = $decoded;
+		}
+		try {
+			return ProjectViews::read( ProjectViews::context( $run, $actor, $this->shop() ), $path, $clean );
+		} catch ( OperationRejected $error ) {
+			throw 'not_found' === $error->reason || 'expired' === $error->reason ? new Errors( 'invalid_request' ) : $error;
+		} catch ( \TypeError | \ValueError | \InvalidArgumentException ) {
+			// Un `json` anidado con tipos que la vista no admite es una petición inválida, no un fallo del servidor.
+			throw new Errors( 'invalid_request' );
+		}
+	}
+
+	/**
+	 * Aplica un comando de una sección a la ejecución: solo cambia su estado y sus adaptadores falsos (SIM09).
+	 *
+	 * El comando es de una lista cerrada. Hilo, campaña y pedido se citan por su identificador opaco de la ejecución y deben
+	 * existir en ella; ningún destino, URL, texto libre ni secreto entra por aquí.
+	 *
+	 * @param int                 $actor Persona.
+	 * @param array<string,mixed> $params Marcadores (`run_id`).
+	 * @param array<string,mixed> $body Cuerpo validado.
+	 * @param array<string,mixed> $query Consulta.
+	 * @return array<string,mixed>
+	 * @throws OperationRejected Si el comando no corresponde a los datos de la ejecución.
+	 */
+	public function command( int $actor, array $params, array $body, array $query ): array {
+		$run  = $this->open( (string) ( $params['run_id'] ?? '' ), $actor );
+		$view = ProjectViews::command( $run, ProjectViews::context( $run, $actor, $this->shop() ), $body );
+		( $this->audit )( $actor, 'command', $run->id(), (int) $view['version'], true === $view['replayed'] ? 'replayed' : 'accepted' );
+		return array(
+			'event'  => $view,
+			'result' => $view['result']['reply'] ?? new \stdClass(),
+			'run'    => $run->describe(),
+		);
+	}
+
+	/**
 	 * Borra solo el mundo de esta ejecución. Repetir da el mismo estado final: `deleted` falso si ya no existía o no es de la persona.
 	 *
 	 * @param int                 $actor Persona.
@@ -334,6 +407,28 @@ final class SimulationController implements RouteHandler {
 		} catch ( OperationRejected $error ) {
 			throw 'not_found' === $error->reason || 'expired' === $error->reason ? new Errors( 'not_found' ) : $error;
 		}
+	}
+
+	/**
+	 * Fuente de la tienda ficticia para `ProjectViews` (que no importa Infrastructure): la genera una vez por proceso y ejecución.
+	 *
+	 * Los identificadores opacos dependen de la ejecución y la generación; el contenido comercial, solo de la semilla, la hora y la zona.
+	 */
+	private function shop(): Closure {
+		return function ( array $info, string $size ): array {
+			$key = $info['seed'] . '|' . $info['started_at'] . '|' . $info['timezone'] . '|' . $size;
+			if ( ! isset( $this->shops[ $key ] ) ) {
+				$data               = SeedShop::generate( $info['seed'], new DateTimeImmutable( $info['started_at'] ), $info['timezone'], $size );
+				$derived            = SeedShop::derive( $data );
+				$this->shops[ $key ] = array(
+					'data'       => $data,
+					'projection' => $derived['projection'],
+					'expected'   => $derived['expected'],
+					'scenario'   => array( 'faq' => ScenarioData::FAQ ),
+				);
+			}
+			return $this->shops[ $key ] + array( 'ids' => SeedShop::opaque_ids( $info['run_id'], $info['generation'], $this->shops[ $key ]['data'] ) );
+		};
 	}
 
 	/** Borra las ejecuciones caducadas del sitio. */

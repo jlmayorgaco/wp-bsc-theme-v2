@@ -53,10 +53,15 @@ function unwire(event) {
   return event.type === 'error' ? { type: 'error', error: new ApiError(event.error.status, event.error) } : event;
 }
 
-export function createPollingTransport({ client, topics, deliver, onRole = () => {}, onPurge = () => {}, win = window }) {
+// SIM09: `scope` separa la fuente de datos. Vacío es la tienda (nombres de siempre); una demostración usa su propia concesión y su
+// propio canal, así dos pestañas de ámbitos distintos nunca comparten lecturas, ETag ni liderazgo. Solo la purga de seguridad
+// (403, otra persona, cierre de sesión) cruza ámbitos: viaja por el canal de la tienda y la demostración también la escucha.
+export function createPollingTransport({ client, topics, deliver, onRole = () => {}, onPurge = () => {}, win = window, scope = '' }) {
   const doc = win.document;
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const channel = typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel(CHANNEL) : null;
+  const leaseKey = scope ? LEASE_KEY + ':' + scope : LEASE_KEY;
+  const channel = typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel(scope ? CHANNEL + ':' + scope : CHANNEL) : null;
+  const security = scope && typeof win.BroadcastChannel === 'function' ? new win.BroadcastChannel(CHANNEL) : null;
   const wanted = new Set();
   const peers = new Map(); // pestaña -> { topics, at }
   const cache = new Map(); // último evento por tema, para responder a una pestaña nueva
@@ -87,17 +92,17 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
 
   // Concesión de liderazgo: una escritura en localStorage que vence si la líder deja de renovarla.
   function lease() {
-    try { return JSON.parse(win.localStorage.getItem(LEASE_KEY)); } catch (error) { return null; }
+    try { return JSON.parse(win.localStorage.getItem(leaseKey)); } catch (error) { return null; }
   }
   function drop() {
-    try { if ((lease() || {}).id === id) win.localStorage.removeItem(LEASE_KEY); } catch (error) { /* sin almacenamiento */ }
+    try { if ((lease() || {}).id === id) win.localStorage.removeItem(leaseKey); } catch (error) { /* sin almacenamiento */ }
   }
   function claim() {
     if (!channel) return true;
     try {
       const current = lease();
       if (current && current.id !== id && Date.now() - current.at <= LEASE_TTL) return false;
-      win.localStorage.setItem(LEASE_KEY, JSON.stringify({ id, at: Date.now() }));
+      win.localStorage.setItem(leaseKey, JSON.stringify({ id, at: Date.now() }));
       return (lease() || {}).id === id;
     } catch (error) {
       return true; // sin almacenamiento no hay forma de coordinarse: mejor consultar que quedarse sin datos
@@ -264,11 +269,13 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
     sync();
   };
   const onStorage = (event) => {
-    if (event.key === LEASE_KEY && !event.newValue) win.setTimeout(sync, Math.random() * 250);
+    if (event.key === leaseKey && !event.newValue) win.setTimeout(sync, Math.random() * 250);
   };
   const onHide = () => { drop(); post({ t: 'bye' }); };
 
   if (channel) channel.onmessage = (event) => receive(event.data);
+  // Una demostración solo oye la purga de la tienda, nunca sus lecturas ni su liderazgo.
+  if (security) security.onmessage = (event) => { if (event.data && event.data.t === 'purge') receive({ t: 'purge', from: 'store' }); };
   doc.addEventListener('visibilitychange', onVisibility);
   ['pointerdown', 'keydown'].forEach((name) => doc.addEventListener(name, onActivity, true));
   win.addEventListener('focus', onActivity);
@@ -317,9 +324,18 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       return event;
     },
     role,
+    // Última lectura buena de un tema: una vista que vuelve a montarse la recibe sin esperar un cambio (un 304 no la repetiría).
+    last(topic) {
+      const event = cache.get(topic);
+      return event && event.type === 'data' ? event : null;
+    },
     purge() {
       forget();
       post({ t: 'purge' });
+    },
+    // Olvida lo leído sin avisar a otras pestañas: al cambiar de ámbito nada viejo se entrega hasta que el servidor confirme el permiso.
+    reset() {
+      forget();
     },
     destroy() {
       destroyed = true;
@@ -334,6 +350,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       win.removeEventListener('storage', onStorage);
       win.removeEventListener('pagehide', onHide);
       if (channel) channel.close();
+      if (security) security.close();
     },
   };
 }
@@ -342,7 +359,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
  * `transport` es una función que recibe `{ client, topics, deliver, onRole, win }` y devuelve el transporte.
  * @param {{client:object, topics?:object, transport?:Function, win?:Window}} options
  */
-export function createLive({ client, topics = TOPICS, transport, win = window }) {
+export function createLive({ client, topics = TOPICS, transport, win = window, scope = '' }) {
   const handlers = new Map();
   const roles = new Set();
   const purged = new Set();
@@ -354,7 +371,7 @@ export function createLive({ client, topics = TOPICS, transport, win = window })
   };
   const onRole = (role) => { current = role; roles.forEach((handler) => handler(role)); };
   const onPurge = () => purged.forEach((handler) => { try { handler(); } catch (error) { /* una vista que falla no corta a las demás */ } });
-  const link = (transport || createPollingTransport)({ client, topics, deliver, onRole, onPurge, win });
+  const link = (transport || createPollingTransport)({ client, topics, deliver, onRole, onPurge, win, scope });
   const watching = () => new Set([...handlers].filter(([, set]) => set.size > 0).map(([topic]) => topic));
 
   return {
@@ -364,6 +381,15 @@ export function createLive({ client, topics = TOPICS, transport, win = window })
       if (!handlers.has(topic)) handlers.set(topic, new Set());
       handlers.get(topic).add(handler);
       link.watch(watching());
+      // Una suscripción nueva (p. ej. al volver a una sección) recibe lo último leído: con ETag el servidor contestaría 304 y no habría novedad.
+      const last = typeof link.last === 'function' ? link.last(topic) : null;
+      if (last) {
+        Promise.resolve().then(() => {
+          if (handlers.get(topic).has(handler)) {
+            try { handler(last); } catch (error) { /* una vista que falla no corta a las demás */ }
+          }
+        });
+      }
       return () => {
         handlers.get(topic).delete(handler);
         link.watch(watching());
@@ -377,6 +403,8 @@ export function createLive({ client, topics = TOPICS, transport, win = window })
     role: () => current,
     /** SEC04: olvida lo leído y descarta lo que estaba en vuelo (también en las demás pestañas del navegador). */
     purge: () => { if (typeof link.purge === 'function') link.purge(); },
+    /** SIM09: descarta lo leído sin señal a otras pestañas (cambio de ámbito tienda/demostración). */
+    reset: () => { if (typeof link.reset === 'function') link.reset(); },
     /** Avisa cuando OTRA pestaña purga (una purga propia no llama). Devuelve la función que cancela. */
     onPurge(handler) {
       purged.add(handler);

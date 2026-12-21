@@ -135,7 +135,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |
 | [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
-| [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios` | `routes/simulation.php` |
+| [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_command`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios`, `Simulation_view` | `routes/simulation.php` |
 | [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
 | [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
 <!-- contratos:fin -->

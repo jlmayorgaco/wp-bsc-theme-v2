@@ -283,7 +283,7 @@ try {
 		$definition = $routes->operation( $operation );
 		sim02_check( null !== $definition && 'bsc_chat_simulate' === $definition['capability'] && 'private' === $definition['access'], 'operación ' . $operation );
 	}
-	sim02_check( 6 === count( array_filter( array_keys( $GLOBALS['sim02_routes'] ), static fn( string $k ): bool => str_contains( $k, '/simulation/' ) ) ), 'seis rutas registradas' );
+	sim02_check( 8 === count( array_filter( array_keys( $GLOBALS['sim02_routes'] ), static fn( string $k ): bool => str_contains( $k, '/simulation/' ) ) ), 'seis rutas de SIM02 más lectura y comandos de SIM09' );
 
 	// 1. SEC05: la capacidad se revisa antes que el cuerpo y el objeto, con la misma respuesta exista o no.
 	$ghost = 'sim_' . str_repeat( 'a', 32 );

@@ -145,6 +145,88 @@ return array(
 		),
 	),
 	array(
+		'operation'  => 'Simulation_view',
+		'method'     => 'GET',
+		'path'       => '/simulation/runs/{run_id}/read',
+		'markers'    => array( 'run_id' => '[a-z0-9_]{36}' ),
+		'capability' => 'bsc_chat_simulate',
+		'status'     => 200,
+		'query'      => array(
+			'path'   => array(
+				'type' => 'string',
+				'min'  => 1,
+				'max'  => 200,
+			),
+			'params' => array(
+				'type' => 'string',
+				'max'  => 2000,
+			),
+		),
+		'handler'    => array(
+			'class'  => 'BSC\\Chat\\Http\\SimulationController',
+			'method' => 'view',
+		),
+	),
+	array(
+		'operation'  => 'Simulation_command',
+		'method'     => 'POST',
+		'path'       => '/simulation/runs/{run_id}/commands',
+		'markers'    => array( 'run_id' => '[a-z0-9_]{36}' ),
+		'capability' => 'bsc_chat_simulate',
+		'status'     => 201,
+		'body'       => array(
+			'event_id'         => array(
+				'type' => 'string',
+				'min'  => 1,
+				'max'  => 80,
+			),
+			'expected_version' => array(
+				'type' => 'int',
+				'min'  => 0,
+				'max'  => 100000,
+			),
+			'role'             => array(
+				'type'   => 'enum',
+				'values' => array( 'agent', 'supervisor' ),
+			),
+			'command'          => array(
+				'type'   => 'enum',
+				'values' => array( 'pause', 'thread_take', 'thread_resolve', 'thread_resume', 'thread_read', 'campaign_schedule', 'campaign_cancel', 'payment_prepare' ),
+			),
+			'thread'           => array(
+				'type'     => 'string',
+				'min'      => 1,
+				'max'      => 64,
+				'required' => false,
+			),
+			'campaign'         => array(
+				'type'     => 'string',
+				'min'      => 1,
+				'max'      => 64,
+				'required' => false,
+			),
+			'channel'          => array(
+				'type'     => 'enum',
+				'values'   => array( 'web', 'whatsapp', 'instagram' ),
+				'required' => false,
+			),
+			'paused'           => array(
+				'type'     => 'bool',
+				'required' => false,
+			),
+			'version'          => array(
+				'type'     => 'int',
+				'min'      => 0,
+				'max'      => 1000000000,
+				'required' => false,
+			),
+		),
+		'handler'    => array(
+			'class'  => 'BSC\\Chat\\Http\\SimulationController',
+			'method' => 'command',
+		),
+	),
+	array(
 		'operation'  => 'Simulation_delete',
 		'method'     => 'DELETE',
 		'path'       => '/simulation/runs/{run_id}',

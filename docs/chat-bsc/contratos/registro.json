@@ -256,11 +256,13 @@
       "kind": "extension",
       "operations": [
         "Simulation_advance",
+        "Simulation_command",
         "Simulation_create",
         "Simulation_delete",
         "Simulation_event",
         "Simulation_read",
-        "Simulation_scenarios"
+        "Simulation_scenarios",
+        "Simulation_view"
       ]
     },
     {
@@ -410,11 +412,13 @@
     "routes/simulation.php": {
       "operations": [
         "Simulation_advance",
+        "Simulation_command",
         "Simulation_create",
         "Simulation_delete",
         "Simulation_event",
         "Simulation_read",
-        "Simulation_scenarios"
+        "Simulation_scenarios",
+        "Simulation_view"
       ],
       "condition": "BSC_CHAT_SIMULATION_RUNS"
     },

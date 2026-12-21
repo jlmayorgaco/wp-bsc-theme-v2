@@ -573,7 +573,7 @@ try {
 			$problems = qa07_inventory( $matrix, $registered, $declared, $contracts );
 			qa07_same( $problems, array(), 'matriz frente a rutas, código y contratos' );
 			qa07_same( count( $registered ), 93, 'rutas registradas por el arranque simulado' );
-			qa07_same( count( $rows ), 116, 'filas: 93 registradas, 13 privadas sin conectar (6 de simulación), 6 públicas de la web y 4 webhooks' );
+			qa07_same( count( $rows ), 118, 'filas: 93 registradas, 15 privadas sin conectar (8 de simulación), 6 públicas de la web y 4 webhooks' );
 			// Las 39 operaciones del contrato inicial están en la matriz con la capacidad del YAML.
 			$openapi = 0;
 			foreach ( $contracts as $operation => $entries ) {

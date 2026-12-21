@@ -1695,6 +1695,36 @@
             ]
         },
         {
+            "operation": "Simulation_view",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "GET",
+            "path": "/simulation/runs/{run_id}/read",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Simulation_command",
+            "contract": [
+                "Simulacion.yaml"
+            ],
+            "method": "POST",
+            "path": "/simulation/runs/{run_id}/commands",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
             "operation": "Providers_status",
             "contract": [
                 "ADM20.yaml"
