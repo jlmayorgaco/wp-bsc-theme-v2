@@ -1,0 +1,502 @@
+// Variables comunes y reglas de arranque de la app (UX04). Se incluye bajo #bsc-chat-app, en el orden de app.scss.
+@use '_tokens' as tokens;
+
+$phone: tokens.$phone;
+$tablet: tokens.$tablet;
+$ink: var(--bsc-app-ink);
+$line: var(--bsc-app-line);
+$pink: var(--bsc-app-pink);
+$muted: var(--bsc-app-muted);
+$focus: var(--bsc-app-focus);
+
+// Reinicio frente a los estilos de WordPress, mensajes de arranque y carcasa de carga.
+@mixin reset {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	// WordPress da estilo propio a enlaces, botones y selectores: aquí se vuelve al diseño de Chat BSC.
+	a,
+	button,
+	select,
+	input {
+		font: inherit;
+		color: inherit;
+	}
+
+	a:focus,
+	button:focus,
+	select:focus,
+	input:focus {
+		box-shadow: none;
+		outline: none;
+	}
+
+	a:focus-visible,
+	button:focus-visible,
+	select:focus-visible,
+	input:focus-visible {
+		outline: var(--bsc-app-focus-width) solid $focus;
+		outline-offset: var(--bsc-app-focus-offset);
+	}
+
+	// Foco que se mueve solo al navegar (Shell.jsx lo lleva al h1, que tiene tabindex="-1"): el lector de pantalla lo
+	// anuncia, pero no se dibuja recuadro. Quien navega con teclado sí ve el contorno (:focus-visible).
+	h1[tabindex="-1"]:focus {
+		outline: none;
+		box-shadow: none;
+	}
+
+	h1[tabindex="-1"]:focus-visible {
+		outline: var(--bsc-app-focus-width) solid $focus;
+		outline-offset: 4px;
+		box-shadow: none;
+	}
+
+	// Shell.jsx marca el título cuando el foco llegó sin teclado (Chrome lo cuenta como :focus-visible si aún no hubo entrada).
+	h1[data-quiet]:focus-visible {
+		outline: none;
+	}
+
+	h1,
+	h2,
+	h3 {
+		margin: 0;
+		padding: 0;
+		font-family: inherit;
+		font-weight: 700;
+		line-height: 1.25;
+		color: inherit;
+	}
+
+	p {
+		margin: 0;
+		font-size: inherit;
+	}
+
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	// Mensajes de arranque (sin JavaScript o error de montaje).
+	.bsc-app__boot {
+		padding: var(--bsc-app-space-6) var(--bsc-app-gutter);
+		color: $muted;
+	}
+
+	// Carcasa de carga (App.php): misma cabecera, navegación y área que la aplicación, para que al montar React
+	// no se mueva nada. Usa las clases de la cabecera real y solo reserva el tamaño de lo que aún no llega.
+	.bsc-app__shell {
+		.bsc-app__ghost {
+			display: inline-block;
+			border-radius: var(--bsc-app-radius-pill);
+			background: var(--bsc-app-veil);
+		}
+
+		.bsc-app__ghost--pill {
+			inline-size: 8.5rem;
+			block-size: 32px;
+		}
+
+		.bsc-app__ghost--queue {
+			inline-size: var(--bsc-queue-w);
+			block-size: 12px;
+			margin-block: var(--bsc-app-space-4);
+		}
+
+		.bsc-app__ghost--button {
+			inline-size: var(--bsc-pause-w);
+			block-size: var(--bsc-app-touch);
+		}
+
+		.bsc-app__ghost--menu {
+			margin-left: auto;
+			inline-size: 88px;
+			block-size: 28px;
+		}
+
+		.bsc-app__boot {
+			padding: 0;
+		}
+	}
+
+	.bsc-app__sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+}
+
+// Cabecera común, avisos, estados, tarjetas de Inicio y confirmación de pausa.
+@mixin shell {
+	// Cabecera común: modo, cola y pausa siempre a la vista.
+	.bsc-app__bar {
+		// Anchos reservados para lo que llega después (cola y botón del bot): con el dato real no cambia el
+		// número de filas de la cabecera, que en móvil empujaba el contenido 48 px.
+		--bsc-queue-w: 12rem;
+		--bsc-pause-w: 9.75rem;
+
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 18px;
+		min-height: 70px;
+		padding: var(--bsc-app-space-2) var(--bsc-app-gutter);
+		background: $pink;
+
+		a {
+			display: inline-flex;
+			align-items: center;
+			min-height: var(--bsc-app-touch);
+			text-decoration: none;
+		}
+	}
+
+	.bsc-app__brand {
+		font-weight: 700;
+		font-size: 28px;
+		letter-spacing: 3px;
+	}
+
+	.bsc-app__pill {
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		padding: 0 14px;
+		border: var(--bsc-app-bw) solid currentcolor;
+		border-radius: 16px;
+		background: var(--bsc-app-surface);
+		font-weight: 700;
+		font-size: var(--bsc-app-fs-xs);
+
+		&::before {
+			content: "";
+			width: 8px;
+			height: 8px;
+			margin-right: var(--bsc-app-space-2);
+			border-radius: 50%;
+			background: currentcolor;
+		}
+	}
+
+	.bsc-app__queue {
+		min-inline-size: var(--bsc-queue-w);
+		font-size: var(--bsc-app-fs-sm);
+	}
+
+	// Avisos de la cabecera: sin red y resultado de la pausa.
+	.bsc-app__banners:empty {
+		display: none;
+	}
+
+	.bsc-app__banner {
+		margin: 0;
+		padding: 10px var(--bsc-app-gutter);
+		background: var(--bsc-app-info);
+		border-bottom: var(--bsc-app-bw) solid $ink;
+
+		&--warn {
+			background: var(--bsc-app-wait);
+		}
+	}
+
+	.bsc-app__main {
+		min-height: 360px;
+		padding: 32px var(--bsc-app-gutter) 56px;
+	}
+
+	.bsc-app__view {
+		max-width: var(--bsc-app-view-max);
+	}
+
+	.bsc-app__title {
+		font-size: var(--bsc-app-fs-title);
+	}
+
+	.bsc-app__status {
+		min-height: 22px;
+		margin: var(--bsc-app-space-2) 0;
+		color: $muted;
+		font-size: var(--bsc-app-fs-sm);
+	}
+
+	.bsc-app__manual {
+		margin: 0 0 var(--bsc-app-space-4);
+		padding: var(--bsc-app-space-3) var(--bsc-app-space-4);
+		background: var(--bsc-app-wait);
+		border-left: 4px solid $ink;
+	}
+
+	// Estados comunes.
+	.bsc-app__state {
+		max-width: var(--bsc-app-state-max);
+		margin: var(--bsc-app-space-4) 0;
+		padding: 18px var(--bsc-app-space-5);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
+
+		p + .bsc-app__button,
+		p + a {
+			margin-top: var(--bsc-app-space-3);
+		}
+
+		&--error,
+		&--offline,
+		&--session,
+		&--forbidden {
+			border-left: 4px solid $ink;
+		}
+
+		> .bsc-app__title {
+			margin-bottom: var(--bsc-app-space-2);
+		}
+	}
+
+	.bsc-app__state-title {
+		margin-bottom: 6px;
+		font-size: var(--bsc-app-fs-xl);
+	}
+
+	.bsc-app__spinner {
+		display: inline-block;
+		width: 14px;
+		height: 14px;
+		margin-right: 10px;
+		vertical-align: -2px;
+		border: var(--bsc-app-bw-strong) solid $line;
+		border-top-color: $ink;
+		border-radius: 50%;
+		animation: bsc-app-spin 0.9s linear infinite;
+	}
+
+	// Tarjetas de Inicio.
+	.bsc-app__grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--bsc-app-space-5);
+	}
+
+	.bsc-app__card {
+		min-width: 0;
+		padding: 18px var(--bsc-app-space-5);
+		border: var(--bsc-app-bw) solid $line;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-panel);
+
+		h2 {
+			margin-bottom: var(--bsc-app-space-3);
+			font-size: var(--bsc-app-fs-xl);
+		}
+
+		&--wide {
+			grid-column: 1 / -1;
+		}
+	}
+
+	.bsc-app__channel {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		padding: var(--bsc-app-space-2) 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		small {
+			flex-basis: 100%;
+			color: $muted;
+		}
+	}
+
+	.bsc-app__channel-state {
+		margin-left: auto;
+		font-weight: 600;
+
+		&::before {
+			content: "";
+			display: inline-block;
+			width: 10px;
+			height: 10px;
+			margin-right: 6px;
+			border: var(--bsc-app-bw-strong) solid currentcolor;
+			border-radius: 50%;
+		}
+	}
+
+	// El estado no depende del color: círculo lleno, hueco o cuadrado, más el texto.
+	.bsc-app__channel[data-state="active"] .bsc-app__channel-state::before {
+		background: currentcolor;
+	}
+
+	.bsc-app__channel[data-state="down"] .bsc-app__channel-state::before {
+		border-radius: 0;
+		background: currentcolor;
+	}
+
+	.bsc-app__row-action {
+		min-width: var(--bsc-app-touch);
+	}
+
+	.bsc-app__facts {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: var(--bsc-app-space-2) var(--bsc-app-space-3);
+		margin: 0;
+
+		dt {
+			margin: 0;
+			color: $muted;
+		}
+
+		dd {
+			margin: 0;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+			text-align: right;
+		}
+	}
+
+	.bsc-app__fresh {
+		margin-top: 10px;
+		color: $muted;
+		font-size: var(--bsc-app-fs-xs);
+	}
+
+	.bsc-app__link,
+	.bsc-app__card a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--bsc-app-touch);
+		color: $focus;
+	}
+
+	.bsc-app__spend {
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.bsc-app__meter {
+		width: 100%;
+		height: 12px;
+		margin-top: 10px;
+		accent-color: $ink;
+	}
+
+	.bsc-app__alert {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px var(--bsc-app-space-3);
+		padding: 10px 0;
+		border-bottom: var(--bsc-app-bw) solid $line;
+
+		a {
+			margin-left: auto;
+		}
+
+		&[data-severity="critical"] {
+			font-weight: 700;
+		}
+	}
+
+	.bsc-app__badge {
+		padding: 2px var(--bsc-app-space-2);
+		border: var(--bsc-app-bw) solid currentcolor;
+		border-radius: var(--bsc-app-radius-sm);
+		background: var(--bsc-app-wait);
+		font-size: var(--bsc-app-fs-2xs);
+		text-transform: uppercase;
+		letter-spacing: 1px;
+	}
+
+	// Confirmación de pausa.
+	.bsc-app__dialog {
+		width: min(var(--bsc-app-dialog-w), calc(100% - 32px));
+		padding: var(--bsc-app-space-6);
+		border: var(--bsc-app-bw) solid $ink;
+		border-radius: var(--bsc-app-radius-sm);
+		color: $ink;
+		font: var(--bsc-app-fs-md)/var(--bsc-app-lh) var(--bsc-app-font);
+
+		fieldset {
+			margin: var(--bsc-app-space-4) 0;
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-3);
+			border: var(--bsc-app-bw) solid $line;
+		}
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: var(--bsc-app-space-2);
+			min-height: var(--bsc-app-touch);
+		}
+
+		input[type="radio"] {
+			width: 20px;
+			height: 20px;
+			margin: 0;
+			accent-color: $ink;
+		}
+
+		&::backdrop {
+			background: var(--bsc-app-scrim);
+		}
+	}
+
+	.bsc-app__actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--bsc-app-space-3);
+	}
+
+	@container bscapp (max-width: #{$tablet}) {
+		.bsc-app__grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	// En móvil las tarjetas pasan a una columna.
+	@container bscapp (max-width: #{$phone}) {
+		.bsc-app__bar {
+			min-height: 57px;
+			padding: var(--bsc-app-space-2) var(--bsc-app-space-4);
+			gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
+		}
+
+		.bsc-app__brand {
+			font-size: var(--bsc-app-fs-title);
+		}
+
+		.bsc-app__banner {
+			padding: 10px var(--bsc-app-space-4);
+		}
+
+		.bsc-app__main {
+			min-height: 240px;
+			padding: var(--bsc-app-space-5) var(--bsc-app-space-4) 40px;
+		}
+
+		.bsc-app__grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+}
