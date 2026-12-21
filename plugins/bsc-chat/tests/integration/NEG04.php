@@ -863,7 +863,7 @@ function n4_template(): void {
 	$text = (string) file_get_contents( $root . '/messages/es_CO/cod-confirm.md' );
 	n4_check( '' !== trim( $text ), 'cod-confirm.md no está vacío.' );
 	$sections = n4_sections( $text );
-	$expected = array( 'ask', 'confirmed', 'review_ack', 'team_no_reply', 'team_declined', 'team_unreachable', 'team_dispatched', 'team_late', 'note_confirmed', 'note_confirmed_advisor', 'note_review' );
+	$expected = array( 'ask', 'confirmed', 'review_ack', 'team_no_reply', 'team_declined', 'team_unreachable', 'team_dispatched', 'team_late', 'note_confirmed', 'note_confirmed_advisor', 'note_review', 'team_late_payment', 'note_late_payment' );
 	n4_check( array() === array_diff( $expected, array_keys( $sections ) ) && array() === array_diff( array_keys( $sections ), $expected ), 'Las secciones esperadas, ni más ni menos.' );
 	n4_check( 0 === preg_match( '/\{\{(?!order\}\})/', $text ), 'Solo el marcador order.' );
 	n4_check( 0 === preg_match( '/<|>|\r/', $text ), 'Sin etiquetas ni CR.' );

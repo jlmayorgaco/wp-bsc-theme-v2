@@ -34,6 +34,21 @@ final class CodConfirmation {
 	public const DISPATCHED  = 'dispatched';
 	/** Confirmación tardía de la clienta sobre un pedido que ya está en revisión: sigue en revisión. */
 	public const LATE = 'late_confirm';
+	/** Pago verificado que llegó cuando la reserva ya se había liberado y la existencia no alcanza: se detiene el despacho. */
+	public const LATE_PAYMENT = 'late_payment';
+
+	/** Estados de la reserva de existencias que acompaña a la confirmación. */
+	public const HOLD_HELD     = 'held';
+	public const HOLD_KEPT     = 'kept';
+	public const HOLD_RELEASED = 'released';
+
+	/** Acciones sobre la reserva. */
+	public const HOLD_TAKE    = 'take';
+	public const HOLD_KEEP    = 'keep';
+	public const HOLD_RELEASE = 'release';
+
+	/** Porcentaje máximo de anticipo que acepta la configuración. */
+	public const MAX_DEPOSIT_PERCENT = 90;
 
 	/** Origen de la decisión. */
 	public const ORIGIN_CUSTOMER = 'customer_chat';
@@ -119,7 +134,68 @@ final class CodConfirmation {
 	 * @param mixed $reason Motivo.
 	 */
 	public static function valid_reason( mixed $reason ): bool {
-		return is_string( $reason ) && in_array( $reason, array( self::NO_REPLY, self::DECLINED, self::UNREACHABLE, self::DISPATCHED, self::LATE ), true );
+		return is_string( $reason ) && in_array( $reason, array( self::NO_REPLY, self::DECLINED, self::UNREACHABLE, self::DISPATCHED, self::LATE, self::LATE_PAYMENT ), true );
+	}
+
+	/**
+	 * Si se puede ofrecer contraentrega: el módulo encendido y un plazo válido configurado. Sin configuración no se ofrece.
+	 *
+	 * @param mixed $enabled Interruptor (solo `true` estricto cuenta).
+	 * @param mixed $hours Horas de la configuración.
+	 */
+	public static function offered( mixed $enabled, mixed $hours ): bool {
+		return true === $enabled && null !== self::window( $hours );
+	}
+
+	/**
+	 * Anticipo en centavos. Un porcentaje de 0 es «sin anticipo» (0). Fuera de 0 a `MAX_DEPOSIT_PERCENT`, o no entero, es null: sin
+	 * anticipo configurado válido nada se cobra por adelantado. Redondea hacia arriba al centavo y nunca pasa del total.
+	 *
+	 * @param int   $total_cents Total del pedido en centavos.
+	 * @param mixed $percent Porcentaje configurado (entero).
+	 */
+	public static function deposit_cents( int $total_cents, mixed $percent ): ?int {
+		if ( $total_cents < 1 || ! is_int( $percent ) || $percent < 0 || $percent > self::MAX_DEPOSIT_PERCENT ) {
+			return null;
+		}
+		return min( $total_cents, intdiv( $total_cents * $percent + 99, 100 ) );
+	}
+
+	/**
+	 * Momento (Unix) hasta el que se guarda la reserva, medido con el reloj de la tienda que se inyecta.
+	 *
+	 * @param int $from Momento en que se pidió la confirmación.
+	 * @param int $window Plazo en segundos (`window()`).
+	 */
+	public static function hold_until( int $from, int $window ): int {
+		return $from + $window;
+	}
+
+	/**
+	 * Si la reserva puede pasar de un estado a otro. `null` es «sin reserva». `take` solo crea, `keep` solo desde `held`, y `release`
+	 * solo desde `held`: una reserva confirmada o ya liberada no se toca otra vez.
+	 *
+	 * @param string|null $state Estado actual.
+	 * @param string      $action `take`, `keep` o `release`.
+	 */
+	public static function hold_allows( ?string $state, string $action ): bool {
+		return match ( $action ) {
+			self::HOLD_TAKE => null === $state,
+			self::HOLD_KEEP, self::HOLD_RELEASE => self::HOLD_HELD === $state,
+			default => false,
+		};
+	}
+
+	/**
+	 * Qué hacer con un pago verificado según la reserva y la existencia. Solo «reserva liberada y existencia que no alcanza o
+	 * desconocida» detiene el despacho; nunca decide un reembolso.
+	 *
+	 * @param string|null $hold Estado de la reserva (`held`, `kept`, `released`) o null si no hubo.
+	 * @param bool|null   $stock_ok Si hoy alcanza la existencia de todas las líneas, o null si no se pudo leer.
+	 * @return string `proceed` o `stop_dispatch`.
+	 */
+	public static function late_payment( ?string $hold, ?bool $stock_ok ): string {
+		return self::HOLD_RELEASED === $hold && true !== $stock_ok ? 'stop_dispatch' : 'proceed';
 	}
 
 	/**

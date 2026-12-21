@@ -76,11 +76,21 @@ final class ConfirmCod {
 	public const REVIEWED  = 'reviewed';
 	public const LATE      = 'late';
 	public const UNCLEAR   = 'unclear';
+	public const PROCEED   = 'proceed';
+	public const STOPPED   = 'stopped';
 	/** El pedido ya salió: no hay nada que confirmar, y si faltaba la confirmación queda para revisión. */
 	public const DISPATCHED = 'dispatched';
 
 	/** Funciones que debe traer el libro. */
 	private const LEDGER = array( 'order', 'owner', 'row', 'move', 'mark', 'alert', 'note', 'unasked', 'pending' );
+	/**
+	 * Funciones opcionales del libro (reserva de existencias):
+	 * - `hold( int $order, string $action, int $until, int $at ): bool`: `take`, `keep` o `release`, condicional y dentro de la
+	 *   transacción en curso; false si la acción ya no aplica (`CodConfirmation::hold_allows`). Idempotente.
+	 * - `hold_state( int ): ?string`: `held`, `kept`, `released` o null.
+	 * - `stock( int ): ?bool`: si hoy alcanza la existencia de todas las líneas, o null si no se pudo leer. Solo lectura.
+	 */
+	private const OPTIONAL = array( 'hold', 'hold_state', 'stock' );
 	/** Estados de pedido en que no hay nada que confirmar. */
 	private const INACTIVE_STATUSES = array( 'pending', 'failed', 'cancelled', 'refunded', 'trash', 'draft', 'auto-draft', 'checkout-draft', 'completed' );
 	/** Veces que se relee el hilo si otra persona lo cambia entre la lectura y el mensaje. */
@@ -92,7 +102,7 @@ final class ConfirmCod {
 	/** Un mensaje enriquecido sin tarjeta no usa ningún enlace: el anfitrión solo cumple el contrato de `RichMessage`. */
 	private const NO_HOST = 'bsc.invalid';
 	/** Secciones que debe traer `cod-confirm.md`. */
-	private const SECTIONS = array( 'ask', 'confirmed', 'review_ack', 'team_no_reply', 'team_declined', 'team_unreachable', 'team_dispatched', 'team_late', 'note_confirmed', 'note_confirmed_advisor', 'note_review' );
+	private const SECTIONS = array( 'ask', 'confirmed', 'review_ack', 'team_no_reply', 'team_declined', 'team_unreachable', 'team_dispatched', 'team_late', 'note_confirmed', 'note_confirmed_advisor', 'note_review', 'team_late_payment', 'note_late_payment' );
 
 	/**
 	 * Funciones del libro, ya validadas.
@@ -113,6 +123,7 @@ final class ConfirmCod {
 	 * @param Closure                $enabled Interruptor del módulo. Apagado por defecto, se lee en cada llamada.
 	 * @param Closure                $allows Recibe canal, hilo, equipo y finalidad y dice si ahora se puede escribir a la clienta (ventana y permiso).
 	 * @param Closure                $hours Plazo en horas de la confirmación (entero de 1 a 168), o null si no está configurado.
+	 * @param Closure|null           $deposit Porcentaje de anticipo configurado (entero de 0 a 90), o null si no hay. Opcional.
 	 * @throws InvalidArgumentException Si falta una función del libro.
 	 */
 	public function __construct(
@@ -124,7 +135,8 @@ final class ConfirmCod {
 		private readonly Closure $enqueue,
 		private readonly Closure $enabled,
 		private readonly Closure $allows,
-		private readonly Closure $hours
+		private readonly Closure $hours,
+		private readonly ?Closure $deposit = null
 	) {
 		$this->ledger = array();
 		foreach ( self::LEDGER as $name ) {
@@ -133,6 +145,82 @@ final class ConfirmCod {
 			}
 			$this->ledger[ $name ] = Closure::fromCallable( $ledger[ $name ] );
 		}
+		// Reserva de existencias (PAGO02): opcional, pero `hold` y `hold_state` van juntas; `stock` solo la usa el pago tardío.
+		if ( isset( $ledger['hold'] ) !== isset( $ledger['hold_state'] ) ) {
+			throw new InvalidArgumentException( 'invalid_ledger' );
+		}
+		foreach ( self::OPTIONAL as $name ) {
+			if ( isset( $ledger[ $name ] ) ) {
+				if ( ! is_callable( $ledger[ $name ] ) ) {
+					throw new InvalidArgumentException( 'invalid_ledger' );
+				}
+				$this->ledger[ $name ] = Closure::fromCallable( $ledger[ $name ] );
+			}
+		}
+	}
+
+	/**
+	 * Si hoy se puede ofrecer contraentrega: módulo encendido y plazo válido configurado. Sin configuración devuelve false y no lee
+	 * ni escribe nada más. Lo consulta quien arma las opciones de pago; esta clase no decide el método de pago.
+	 */
+	public function offered(): bool {
+		return CodConfirmation::offered( ( $this->enabled )(), ( $this->hours )() );
+	}
+
+	/**
+	 * Anticipo configurado para un pedido, en centavos. Null si no hay anticipo válido configurado, si el pedido no se lee o si no
+	 * trae total. Es una cifra para mostrar y cobrar por el flujo de pago existente: aquí no se cobra nada.
+	 *
+	 * @param int $order_id Pedido.
+	 */
+	public function deposit_for( int $order_id ): ?int {
+		if ( null === $this->deposit || ! ( $this->enabled )() || $order_id < 1 ) {
+			return null;
+		}
+		$order = ( $this->ledger['order'] )( $order_id );
+		return is_array( $order ) && is_int( $order['total_cents'] ?? null ) ? CodConfirmation::deposit_cents( $order['total_cents'], ( $this->deposit )() ) : null;
+	}
+
+	/**
+	 * Un pago verificado llegó para un pedido. Si su reserva ya se había liberado y la existencia no alcanza (o no se pudo leer), el
+	 * pedido pasa a revisión con aviso al equipo y caso abierto: se detiene el despacho y NO se reembolsa ni se cancela nada; la
+	 * conciliación del cobro sigue su camino (`ReconcileOrder`) y una persona decide. En cualquier otro caso no hace nada. Se puede
+	 * repetir: la revisión por pago tardío se escribe una sola vez.
+	 *
+	 * @param int $order_id Pedido con pago verificado por el servidor.
+	 * @return string OFF, IGNORED, PROCEED, STOPPED o DUPLICATE.
+	 * @throws RuntimeException Si falla una lectura o escritura: nada queda a medias y se puede repetir.
+	 * @throws DomainException Si el hilo no cede tras los intentos.
+	 */
+	public function late_payment( int $order_id ): string {
+		if ( ! ( $this->enabled )() || $order_id < 1 ) {
+			return self::OFF;
+		}
+		if ( ! isset( $this->ledger['hold_state'] ) ) {
+			return self::PROCEED;
+		}
+		$order = ( $this->ledger['order'] )( $order_id );
+		if ( ! is_array( $order ) || (int) ( $order['created_at'] ?? 0 ) < 1 ) {
+			return self::IGNORED;
+		}
+		$hold = ( $this->ledger['hold_state'] )( $order_id );
+		$hold = is_string( $hold ) ? $hold : null;
+		// La existencia solo se mira si la reserva se liberó: es lo único que puede detener el despacho.
+		$stock = CodConfirmation::HOLD_RELEASED === $hold && isset( $this->ledger['stock'] ) ? ( $this->ledger['stock'] )( $order_id ) : null;
+		if ( 'proceed' === CodConfirmation::late_payment( $hold, is_bool( $stock ) ? $stock : null ) ) {
+			return self::PROCEED;
+		}
+		$owner  = ( $this->ledger['owner'] )( $order_id, $order );
+		$thread = is_array( $owner ) ? (string) $owner['thread_id'] : '';
+		$team   = is_array( $owner ) ? (int) $owner['team_id'] : 0;
+		$result = $this->transact(
+			function () use ( $order_id, $order, $thread, $team ): array {
+				$row = ( $this->ledger['row'] )( $order_id, true );
+				return $this->enter_review( $order_id, $order, is_array( $row ) ? (string) $row['state'] : null, '' !== $thread ? $thread : ( is_array( $row ) ? (string) $row['thread_id'] : '' ), $team, CodConfirmation::LATE_PAYMENT, CodConfirmation::ORIGIN_SYSTEM );
+			}
+		);
+		$this->after( $order_id, $result );
+		return self::DUPLICATE === $result['outcome'] ? self::DUPLICATE : self::STOPPED;
 	}
 
 	/**
@@ -438,9 +526,11 @@ final class ConfirmCod {
 			try {
 				return $this->work->run(
 					function () use ( $order_id, $thread, $team, $read, $question ): string {
-						if ( ! ( $this->ledger['move'] )( $order_id, null, CodConfirmation::ASKED, '', $thread, CodConfirmation::ORIGIN_SYSTEM, 0, $this->clock->now()->getTimestamp() ) ) {
+						$at = $this->clock->now()->getTimestamp();
+						if ( ! ( $this->ledger['move'] )( $order_id, null, CodConfirmation::ASKED, '', $thread, CodConfirmation::ORIGIN_SYSTEM, 0, $at ) ) {
 							return self::DUPLICATE;
 						}
+						$this->hold( $order_id, CodConfirmation::HOLD_TAKE, $at );
 						$next = $this->threads->append( $thread, $team, new Message( $read->sequence_no + 1, 'bot', 'text', self::body( $question ), Delivery::Pending ), $read->version );
 						( $this->enqueue )( $next, $question, CodConfirmation::PURPOSE );
 						return self::ASKED;
@@ -527,6 +617,7 @@ final class ConfirmCod {
 			return $none;
 		}
 		( $this->ledger['mark'] )( $order_id, CodConfirmation::CONFIRMED, '', $origin, $now );
+		$this->hold( $order_id, CodConfirmation::HOLD_KEEP, $now );
 		if ( CodConfirmation::ORIGIN_CUSTOMER === $origin ) {
 			$this->say( $thread, $team, self::label( $order, $order_id ), 'confirmed' );
 		}
@@ -566,12 +657,17 @@ final class ConfirmCod {
 			);
 		}
 		( $this->ledger['mark'] )( $order_id, CodConfirmation::REVIEW, $reason, $origin, $now );
+		if ( CodConfirmation::NO_REPLY === $reason ) {
+			// Venció sin respuesta: la reserva se libera una vez. Las demás revisiones la conservan hasta que una persona decida.
+			$this->hold( $order_id, CodConfirmation::HOLD_RELEASE, $now );
+		}
 		$label   = self::label( $order, $order_id );
 		$section = array(
-			CodConfirmation::NO_REPLY    => 'team_no_reply',
-			CodConfirmation::DECLINED    => 'team_declined',
-			CodConfirmation::UNREACHABLE => 'team_unreachable',
-			CodConfirmation::DISPATCHED  => 'team_dispatched',
+			CodConfirmation::NO_REPLY     => 'team_no_reply',
+			CodConfirmation::DECLINED     => 'team_declined',
+			CodConfirmation::UNREACHABLE  => 'team_unreachable',
+			CodConfirmation::DISPATCHED   => 'team_dispatched',
+			CodConfirmation::LATE_PAYMENT => 'team_late_payment',
 		)[ $reason ];
 		if ( $acknowledge ) {
 			$this->say( $thread, $team, $label, 'review_ack' );
@@ -583,8 +679,39 @@ final class ConfirmCod {
 			'reason'  => $reason,
 			'origin'  => $origin,
 			'at'      => $now,
-			'section' => 'note_review',
+			'section' => CodConfirmation::LATE_PAYMENT === $reason ? 'note_late_payment' : 'note_review',
 		);
+	}
+
+	/**
+	 * Acción sobre la reserva de existencias, dentro de la transacción en curso. Sin las funciones opcionales no hace nada. Solo
+	 * actúa si el estado actual la permite, así repetirla (confirmación duplicada, doble vencimiento) deja una sola reserva.
+	 *
+	 * @param int    $order_id Pedido.
+	 * @param string $action `take`, `keep` o `release`.
+	 * @param int    $at Momento (reloj inyectado).
+	 */
+	private function hold( int $order_id, string $action, int $at ): void {
+		if ( ! isset( $this->ledger['hold'] ) ) {
+			return;
+		}
+		$state = ( $this->ledger['hold_state'] )( $order_id );
+		if ( ! CodConfirmation::hold_allows( is_string( $state ) ? $state : null, $action ) ) {
+			return;
+		}
+		$window = CodConfirmation::window( ( $this->hours )() );
+		( $this->ledger['hold'] )( $order_id, $action, CodConfirmation::hold_until( $at, $window ?? 0 ), $at );
+	}
+
+	/**
+	 * Texto aprobado de una sección.
+	 *
+	 * @param string $label Número visible.
+	 * @param string $section Sección.
+	 * @throws DomainException Si falta la sección.
+	 */
+	private function text( string $label, string $section ): string {
+		return self::sections( $this->copy, $label )[ $section ] ?? throw new DomainException( 'missing_section' );
 	}
 
 	/**
@@ -602,8 +729,7 @@ final class ConfirmCod {
 				( $this->ledger['alert'] )( $order_id, (string) $result['reason'] );
 			}
 			$order = ( $this->ledger['order'] )( $order_id );
-			$texts = self::sections( $this->copy, self::label( is_array( $order ) ? $order : array(), $order_id ) );
-			( $this->ledger['note'] )( $order_id, $texts[ $result['section'] ] );
+			( $this->ledger['note'] )( $order_id, $this->text( self::label( is_array( $order ) ? $order : array(), $order_id ), (string) $result['section'] ) );
 		} catch ( Throwable $error ) {
 			return;
 		}
@@ -643,7 +769,7 @@ final class ConfirmCod {
 			return;
 		}
 		$current = $this->wake( $read );
-		$text    = self::sections( $this->copy, $label )[ $section ];
+		$text    = $this->text( $label, $section );
 		$this->threads->append( $thread, $team, new Message( $current->sequence_no + 1, 'system', 'event', $text, Delivery::Internal ), $current->version );
 	}
 

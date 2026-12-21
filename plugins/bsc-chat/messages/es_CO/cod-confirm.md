@@ -24,3 +24,7 @@ Contraentrega confirmada por la clienta. Listo para despacho.
 Contraentrega confirmada por una asesora. Listo para despacho.
 @@ note_review
 Contraentrega por revisar antes de despachar; ver conversación.
+@@ team_late_payment
+Pedido {{order}} por revisar: llegó un pago verificado cuando la reserva ya se había liberado y la existencia no alcanza. Despacho detenido. No se devolvió dinero ni se canceló nada. Revisa con la clienta y con la conciliación antes de decidir.
+@@ note_late_payment
+Pago tardío con existencia agotada: despacho detenido y por revisar; ver conciliación y conversación.

@@ -174,6 +174,8 @@ use BSC\Chat\Application\Sales\BuildSelection;
 use BSC\Chat\Application\Sales\BindOrder;
 use BSC\Chat\Application\Sales\CancelCart;
 use BSC\Chat\Application\Sales\ConfirmSelection;
+use BSC\Chat\Application\Sales\ConfirmCod;
+use BSC\Chat\Infrastructure\Store\CodConfirmations;
 use BSC\Chat\Application\Sales\LinkRules;
 use BSC\Chat\Application\Sales\PrepareLink;
 use BSC\Chat\Application\Sales\QuoteCart;
@@ -513,6 +515,8 @@ final class Module {
 			if ( 'simulation' !== self::$mode ) {
 				self::$overrides = array();
 			}
+			// PAGO02: la compuerta de la contraentrega no depende de la posventa ni del módulo: se engancha siempre y decide al ejecutarse.
+			self::connect_cod_gate();
 			if ( 'off' === self::$mode ) {
 				// Una sola vez tras apagar: retira de Action Scheduler lo que dejó el módulo. Sin opción, sin gancho.
 				if ( ! self::$retire_hooked && function_exists( 'add_action' ) && function_exists( 'get_option' ) && '1' !== get_option( 'bsc_chat_retired' ) ) {
@@ -3862,6 +3866,15 @@ final class Module {
 				self::change_address()->purge();
 				self::link_threads()->purge();
 			},
+			'cod_unavailable'    => static function (): void {
+				// Confirmación de contraentrega (NEG04/PAGO02): preguntar a quien falta y pasar a revisión lo vencido.
+				if ( self::cod_on() ) {
+					self::confirm_cod()->sweep( 50 );
+					// Reposición que falló al cancelar: reintento acotado e idempotente sobre reservas `held` de presupuestos cancelados.
+					self::cod_store()->release_cancelled( 50 );
+					self::$dirty = true;
+				}
+			},
 			'paid_unavailable'   => static function (): void {
 				// Red de los avisos de pago que `bsc_wompi_payment_verified` no pudo completar (SALE05).
 				if ( self::postsale_on() ) {
@@ -4920,7 +4933,7 @@ final class Module {
 				self::order_summary( ... )
 			),
 			self::quote_cart(),
-			new CancelCart( self::carts() ),
+			new CancelCart( self::carts(), self::cod_on() ? static fn( string $cart_id ): bool => self::cod_store()->release_cart( $cart_id ) : null ),
 			$scope,
 			self::sales_cursor( ... )
 		);
@@ -5209,6 +5222,9 @@ final class Module {
 					add_action( 'bsc_wompi_payment_verified', array( self::class, 'on_payment_verified' ), 20, 1 );
 					add_action( 'woocommerce_order_refunded', array( self::class, 'on_order_refunded' ), 95, 1 );
 					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_tracking_saved' ), 10, 2 );
+					add_action( 'woocommerce_order_status_processing', array( self::class, 'on_cod_order' ), 20, 1 );
+					add_action( 'woocommerce_order_status_on-hold', array( self::class, 'on_cod_order' ), 20, 1 );
+					add_action( 'bsc_order_tracking_saved', array( self::class, 'on_cod_order' ), 20, 1 );
 					add_action( 'bsc_address_change_validated', array( self::class, 'on_address_validated' ), 10, 2 );
 					return true;
 				}
@@ -5357,6 +5373,75 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'workshops_unavailable' );
 		}
+		// PAGO02: pago verificado sobre una reserva ya liberada y sin existencia: se detiene el despacho y se abre caso. Aparte de la
+		// conciliación: una falla de una no impide la otra, y ninguna reembolsa.
+		if ( self::cod_on() ) {
+			try {
+				self::confirm_cod()->late_payment( (int) $order_id );
+				self::$dirty = true;
+			} catch ( Throwable $error ) {
+				self::contain( 'cod_unavailable' );
+			}
+		}
+	}
+
+	/**
+	 * Engancha una sola vez el filtro de pasarelas de la contraentrega. Independiente de la posventa.
+	 */
+	private static function connect_cod_gate(): void {
+		if ( ! function_exists( 'add_filter' ) ) {
+			return;
+		}
+		try {
+			self::once(
+				'cod_gate_connected',
+				static function (): bool {
+					add_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ), 30, 1 );
+					return true;
+				}
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'cod_unavailable' );
+		}
+	}
+
+	/**
+	 * Ganchos de pedido y de guía guardada: pregunta la confirmación de contraentrega. Idempotente; el barrido es la red.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_cod_order( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::cod_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::confirm_cod()->handle( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'cod_unavailable' );
+		}
+	}
+
+	/**
+	 * Filtro de pasarelas de WooCommerce: con la compuerta `bsc_chat_cod_gate` encendida, la contraentrega solo se ofrece si hay
+	 * confirmación configurada (`ConfirmCod::offered`). Sin la compuerta no toca nada: la tienda sigue como estaba.
+	 *
+	 * @param mixed $gateways Pasarelas disponibles.
+	 * @return mixed
+	 */
+	public static function filter_cod_gateway( mixed $gateways ): mixed {
+		if ( ! is_array( $gateways ) || ! isset( $gateways['cod'] ) || ! function_exists( 'get_option' ) || '1' !== (string) get_option( 'bsc_chat_cod_gate', '0' ) ) {
+			return $gateways;
+		}
+		try {
+			if ( ! self::cod_on() || ! self::confirm_cod()->offered() ) {
+				unset( $gateways['cod'] );
+			}
+		} catch ( Throwable $error ) {
+			unset( $gateways['cod'] );
+		}
+		return $gateways;
 	}
 
 	/**
@@ -5685,6 +5770,11 @@ final class Module {
 	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
 	 */
 	private static function postsale_turn( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		// PAGO02: la confirmación de contraentrega abierta en el hilo se atiende antes que la pregunta de entrega.
+		$cod = self::cod_reply( $thread, $text );
+		if ( null !== $cod ) {
+			return $cod;
+		}
 		$done = self::delivery_reply( $thread, $text );
 		if ( null !== $done || 'simulation' !== self::$mode ) {
 			return $done;
@@ -5760,6 +5850,101 @@ final class Module {
 		}
 		$url = (string) wc_get_page_permalink( 'myaccount' );
 		return str_starts_with( $url, 'https://' ) ? $url : ( str_starts_with( $url, 'http://' ) ? 'https://' . substr( $url, 7 ) : null );
+	}
+
+	/**
+	 * Confirmación de contraentrega (NEG04/PAGO02): apagada por defecto. Necesita la posventa encendida y la opción
+	 * `bsc_chat_cod_confirm_on` en `1`. Apagada no se cuelga ningún gancho de pedido ni corre el barrido.
+	 */
+	private static function cod_on(): bool {
+		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_cod_confirm_on', '0' );
+	}
+
+	/**
+	 * Entero de una opción, o null si no está definida o no es un entero decimal.
+	 *
+	 * @param string $name Opción.
+	 */
+	private static function cod_int_option( string $name ): ?int {
+		$value = function_exists( 'get_option' ) ? get_option( $name, null ) : null;
+		return is_int( $value ) || ( is_string( $value ) && 1 === preg_match( '/^[0-9]{1,4}$/D', $value ) ) ? (int) $value : null;
+	}
+
+	/**
+	 * Libro de la confirmación de contraentrega y su reserva.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function cod_store(): CodConfirmations {
+		$store = self::once(
+			'cod_store',
+			static fn(): CodConfirmations => new CodConfirmations(
+				self::db(),
+				self::work(),
+				self::tracking_ledger(),
+				new WooPaymentReviews(),
+				static fn( array $order ): bool => 'dispatched' === OnTracking::stages( $order )['dispatch']
+			)
+		);
+		return $store instanceof CodConfirmations ? $store : throw new RuntimeException( 'cod_unavailable' );
+	}
+
+	/**
+	 * Confirmación de contraentrega. El plazo y el anticipo salen de opciones sin valor por omisión: sin plazo no se pregunta ni se
+	 * ofrece. Por ahora solo escribe por el chat web; por WhatsApp no sale hasta que haya un adaptador de ventana y consentimiento.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function confirm_cod(): ConfirmCod {
+		$service = self::once(
+			'confirm_cod',
+			static fn(): ConfirmCod => new ConfirmCod(
+				self::cod_store()->functions(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::clock(),
+				static function ( Conversation $thread, $question, string $purpose ): void {
+					unset( $question, $purpose );
+					self::replies()->enqueue_bot( $thread );
+					self::$dirty = true;
+				},
+				static fn(): bool => self::cod_on(),
+				static fn( string $channel, string $thread_id, int $team, string $purpose ): bool => 'web' === $channel,
+				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_confirm_hours' ),
+				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_deposit_percent' )
+			)
+		);
+		return $service instanceof ConfirmCod ? $service : throw new RuntimeException( 'cod_unavailable' );
+	}
+
+	/**
+	 * Respuesta de la clienta a la pregunta de contraentrega abierta en el hilo: el botón (`rm:cod-N:clave`) o un texto claro. Solo la
+	 * clienta, por su hilo, confirma; lo que no se entiende pasa a una asesora y nunca confirma nada.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function cod_reply( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( ! self::cod_on() ) {
+			return null;
+		}
+		$order = self::cod_store()->asked_order( $thread->id );
+		if ( null === $order ) {
+			return null;
+		}
+		$service = self::confirm_cod();
+		$result  = 1 === preg_match( '/^rm:cod-[0-9]{1,12}:[a-z]{1,16}$/D', $text )
+			? $service->handle_button( $order, $text, $thread->id )
+			: $service->reply_text( $order, $text, $thread->id );
+		self::$dirty = true;
+		return match ( $result ) {
+			ConfirmCod::UNCLEAR => 'handoff',
+			ConfirmCod::CONFIRMED, ConfirmCod::REVIEWED, ConfirmCod::LATE, ConfirmCod::DUPLICATE => 'pending',
+			default => null,
+		};
 	}
 
 	/**

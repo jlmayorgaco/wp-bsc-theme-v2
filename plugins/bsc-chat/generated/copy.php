@@ -109,7 +109,7 @@ Listo, no te escribiremos más sobre esto.
 ',
 	),
 	'messages/es_CO/cod-confirm.md' => array(
-		'sha256' => 'e6260a4f71d2c2024722443f39db645b549abda278c91e942976948b614cbbad',
+		'sha256' => '506ea4cd516428e9d267491620a0a239edfb5395de1b96b93aea9962189bea8b',
 		'text' => '# Confirmación de contraentrega
 
 Cada sección `@@` es un texto aparte que elige `ConfirmCod`. Marcador: `order` (número del pedido con almohadilla, por ejemplo `#1234`), el único que admite esta plantilla. Es un mensaje de servicio sobre un pedido ya hecho: ninguna sección ofrece, recomienda ni anuncia nada comercial, y ninguna promete fecha ni dice que el pedido ya salió. Ninguna cancela el pedido. Las opciones «Confirmo» y «Necesito cambios» las pone el código, no el texto. `ask`, `confirmed` y `review_ack` van a la clienta; el resto son avisos internos del equipo y notas privadas del pedido, sin dirección, enlaces ni datos de la clienta. Estas líneas no se envían.
@@ -136,6 +136,10 @@ Contraentrega confirmada por la clienta. Listo para despacho.
 Contraentrega confirmada por una asesora. Listo para despacho.
 @@ note_review
 Contraentrega por revisar antes de despachar; ver conversación.
+@@ team_late_payment
+Pedido {{order}} por revisar: llegó un pago verificado cuando la reserva ya se había liberado y la existencia no alcanza. Despacho detenido. No se devolvió dinero ni se canceló nada. Revisa con la clienta y con la conciliación antes de decidir.
+@@ note_late_payment
+Pago tardío con existencia agotada: despacho detenido y por revisar; ver conciliación y conversación.
 ',
 	),
 	'messages/es_CO/compare-sizes.md' => array(
