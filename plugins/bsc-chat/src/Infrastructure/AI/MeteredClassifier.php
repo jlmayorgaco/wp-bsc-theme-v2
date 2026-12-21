@@ -87,6 +87,7 @@ final readonly class MeteredClassifier implements IntentClassifier {
 					$cost   = $this->budget->cost( $input, $output );
 				}
 			} catch ( Throwable $error ) {
+				// Costo incierto: la reserva completa permanece y no se repite la llamada.
 				$failed = true;
 				$intent = Intent::Human;
 				$cost   = null;

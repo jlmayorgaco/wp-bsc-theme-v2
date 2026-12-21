@@ -21,6 +21,7 @@ use BSC\Chat\Application\Assistant\ApplyPlaybook;
 use BSC\Chat\Application\Assistant\AutonomyPolicy;
 use BSC\Chat\Application\Assistant\ComposeReply;
 use BSC\Chat\Application\Assistant\GuardBudget;
+use BSC\Chat\Application\Assistant\ThreadMemory;
 use BSC\Chat\Application\Assistant\Tools\CatalogTool;
 use BSC\Chat\Application\Assistant\Tools\KnowledgeTool;
 use BSC\Chat\Application\Assistant\Tools\OrderTool;
@@ -31,8 +32,14 @@ use BSC\Chat\Application\Actions\CheckStock;
 use BSC\Chat\Application\Actions\ExplainShipping;
 use BSC\Chat\Application\Loyalty\PointsValue;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
+use BSC\Chat\Infrastructure\AI\DeepSeekClassifier;
 use BSC\Chat\Infrastructure\AI\GroundingGuard;
+use BSC\Chat\Infrastructure\AI\MeteredClassifier;
+use BSC\Chat\Infrastructure\AI\ModelReplyWriter;
+use BSC\Chat\Infrastructure\AI\ResponseGuard;
 use BSC\Chat\Infrastructure\AI\SimulatedAssistant;
+use BSC\Chat\Ports\IntentClassifier;
+use BSC\Chat\Ports\ReplyWriter;
 use BSC\Chat\Infrastructure\Db\UsageStore;
 use BSC\Chat\Infrastructure\Store\Tracking;
 use BSC\Chat\Infrastructure\Store\AddressRequests;
@@ -1900,12 +1907,12 @@ final class Module {
 					self::chat(),
 					self::work(),
 					self::clock(),
-					null === $sim ? new ContextBuilder() : new HistoryContext(),
+					null !== self::deepseek() ? new HistoryContext() : ( null === $sim ? new ContextBuilder() : new HistoryContext() ),
 					$actions,
 					static fn( SafeContext $context ): ?Intent => $rules->classify( $context ),
 					// Sin proveedor de IA conectado: lo que las reglas locales no resuelven pasa a una persona.
-					// En simulación lo clasifica el asistente simulado, por reglas y sin red.
-					static fn( string $thread, string $request ) => $sim,
+					// En simulación lo clasifica el asistente simulado, por reglas y sin red. Con DeepSeek habilitado (IA26) y presupuesto explícito, el clasificador medido.
+					static fn( string $thread, string $request ) => $sim ?? self::live_classifier( $thread, $request ),
 					static fn( Conversation $thread ): bool => true,
 					static function ( Conversation $thread ) use ( $replies ): void {
 						$replies->enqueue_bot( $thread );
@@ -1926,9 +1933,10 @@ final class Module {
 					// responde con la plantilla sin estimación. El redactor, la asesoría y la guía solo se conectan al
 					// configurar un proveedor (IA14, IA17): sin ellos el turno es el de siempre.
 					$hatch,
+					// IA26: con DeepSeek activo, el redactor ve el hilo minimizado (estado de la venta y turnos recientes).
+					null !== self::deepseek() ? new ThreadMemory( self::chat(), new HistoryContext() ) : null,
 					null,
-					null,
-					null === $sim ? null : self::simulated_compose( $sim, $copy ),
+					self::live_compose( $copy ) ?? ( null === $sim ? null : self::simulated_compose( $sim, $copy ) ),
 					null,
 					null,
 					$sales['checkout'],
@@ -2098,12 +2106,15 @@ final class Module {
 	/**
 	 * Respuesta redactada del asistente simulado: herramientas de lectura reales, guardia real y redactor determinista (solo simulación).
 	 *
-	 * @param SimulatedAssistant $sim Clasificador y redactor simulado.
+	 * @param ReplyWriter        $sim Redactor: el simulado, o el de DeepSeek en supervisado (IA26).
 	 * @param ReplyComposer      $copy Textos aprobados.
 	 * @param ExplainTurn|null   $explain Observador del campo de pruebas (ADM06): hace de redactor y de reserva de uso en memoria.
+	 * @param GuardBudget|null   $budget Presupuesto explícito (IA26). Sin él, el de la simulación.
+	 * @param string             $model Modelo, para el registro de uso.
+	 * @param string             $version Versión del contrato, para el registro de uso.
 	 * @throws RuntimeException Si falta un servicio base del módulo.
 	 */
-	private static function simulated_compose( SimulatedAssistant $sim, ReplyComposer $copy, ?ExplainTurn $explain = null ): ComposeReply {
+	private static function simulated_compose( ReplyWriter $sim, ReplyComposer $copy, ?ExplainTurn $explain = null, ?GuardBudget $budget = null, string $model = 'simulated', string $version = 'sim-1' ): ComposeReply {
 		$clock    = self::clock();
 		$offset   = new DateTimeZone( 'America/Bogota' );
 		$today    = $clock->now()->setTimezone( $offset );
@@ -2145,11 +2156,115 @@ final class Module {
 			$copy,
 			$explain ?? new UsageStore( self::db(), self::work(), self::crypto() ),
 			$clock,
-			new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
+			$budget ?? new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
 			new HistoryContext(),
-			'simulated',
-			'sim-1'
+			$model,
+			$version
 		);
+	}
+
+	/**
+	 * Piezas de la conexión con DeepSeek (IA26), o nulo si no se cumple cada condición explícita.
+	 *
+	 * Exige el modo supervisado, la bandera `BSC_CHAT_DEEPSEEK_ENABLED` con su clave, los topes diario y mensual en
+	 * microdólares (`BSC_CHAT_AI_DAILY_CAP_MICRO`, `BSC_CHAT_AI_MONTHLY_CAP_MICRO`) y los prompts compilados íntegros. Sin
+	 * cualquiera de ellos el turno sigue con reglas locales y plantillas, como antes. El destino es fijo; solo el
+	 * modelo sale de `BSC_CHAT_DEEPSEEK_MODEL`. La clave no se guarda aquí: se lee al construir cada cliente.
+	 *
+	 * @return array{budget:GuardBudget,model:string,classify:string,reply:string,post:Closure}|null
+	 */
+	private static function deepseek(): ?array {
+		$live = self::once(
+			'deepseek',
+			static function (): array|false {
+				try {
+					$config = self::configuration();
+					if ( 'supervised' !== self::$mode || ! $config['deepseek'] || null === Secrets::get( 'deepseek' ) || ! function_exists( 'wp_remote_post' ) ) {
+						return false;
+					}
+					$monthly = Configuration::value( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO' );
+					$budget  = GuardBudget::explicit( Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' ), new DateTimeZone( self::STORE_ZONE ) );
+					if ( null === $budget || null === $monthly || 1 !== preg_match( '/^[1-9][0-9]{0,11}$/D', $monthly ) ) {
+						return false;
+					}
+					$model   = Configuration::value( 'BSC_CHAT_DEEPSEEK_MODEL' );
+					$catalog = require dirname( __DIR__ ) . '/generated/copy.php';
+					$prompts = array();
+					foreach ( array( 'classify', 'reply' ) as $name ) {
+						$entry = $catalog[ 'prompts/' . $name . '.md' ] ?? null;
+						if ( ! is_array( $entry ) || ! is_string( $entry['text'] ?? null ) || ! hash_equals( (string) ( $entry['sha256'] ?? '' ), hash( 'sha256', $entry['text'] ) ) ) {
+							return false;
+						}
+						$prompts[ $name ] = $entry['text'];
+					}
+					return array(
+						'budget'   => $budget,
+						'model'    => null !== $model && DeepSeekClassifier::valid_target( DeepSeekClassifier::URL, $model ) ? $model : DeepSeekClassifier::MODEL,
+						'classify' => $prompts['classify'],
+						'reply'    => $prompts['reply'],
+						'post'     => static fn( string $url, array $args ): mixed => wp_remote_post( $url, $args ),
+					);
+				} catch ( Throwable $error ) {
+					return false;
+				}
+			}
+		);
+		return is_array( $live ) ? $live : null;
+	}
+
+	/**
+	 * Clasificador de DeepSeek con admisión previa y conciliación de gasto, o nulo si la conexión no está habilitada.
+	 *
+	 * @param string $thread Hilo interno.
+	 * @param string $request ID estable del turno.
+	 */
+	private static function live_classifier( string $thread, string $request ): ?IntentClassifier {
+		$live = self::deepseek();
+		$key  = null === $live ? null : Secrets::get( 'deepseek' );
+		if ( null === $live || null === $key ) {
+			return null;
+		}
+		try {
+			$provider = new DeepSeekClassifier( $key, $live['classify'], $live['post'], $live['model'], DeepSeekClassifier::URL, 8, 2, null, new HistoryContext() );
+			return new MeteredClassifier(
+				$provider,
+				self::usage_ledger(),
+				self::clock(),
+				$live['budget'],
+				$thread,
+				$request,
+				$live['model'],
+				'intent-v' . ResponseGuard::VERSION,
+				static fn(): ?array => $provider->usage()
+			);
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Redactor de DeepSeek con las herramientas de lectura y el guardia reales, o nulo si la conexión no está habilitada.
+	 *
+	 * @param ReplyComposer $copy Textos aprobados.
+	 */
+	private static function live_compose( ReplyComposer $copy ): ?ComposeReply {
+		$live = self::deepseek();
+		$key  = null === $live ? null : Secrets::get( 'deepseek' );
+		if ( null === $live || null === $key ) {
+			return null;
+		}
+		try {
+			return self::simulated_compose(
+				new ModelReplyWriter( $key, $live['reply'], $live['post'], DeepSeekClassifier::URL, $live['model'] ),
+				$copy,
+				null,
+				$live['budget'],
+				$live['model'],
+				'reply-1'
+			);
+		} catch ( Throwable $error ) {
+			return null;
+		}
 	}
 
 	/**
@@ -5253,6 +5368,75 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'paid_unavailable' );
 		}
+		// PAGO02: pago verificado sobre una reserva ya liberada y sin existencia: se detiene el despacho y se abre caso. Aparte de la
+		// conciliación: una falla de una no impide la otra, y ninguna reembolsa.
+		if ( self::cod_on() ) {
+			try {
+				self::confirm_cod()->late_payment( (int) $order_id );
+				self::$dirty = true;
+			} catch ( Throwable $error ) {
+				self::contain( 'cod_unavailable' );
+			}
+		}
+	}
+
+	/**
+	 * Engancha una sola vez el filtro de pasarelas de la contraentrega. Independiente de la posventa.
+	 */
+	private static function connect_cod_gate(): void {
+		if ( ! function_exists( 'add_filter' ) ) {
+			return;
+		}
+		try {
+			self::once(
+				'cod_gate_connected',
+				static function (): bool {
+					add_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ), 30, 1 );
+					return true;
+				}
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'cod_unavailable' );
+		}
+	}
+
+	/**
+	 * Ganchos de pedido y de guía guardada: pregunta la confirmación de contraentrega. Idempotente; el barrido es la red.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_cod_order( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::cod_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::confirm_cod()->handle( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'cod_unavailable' );
+		}
+	}
+
+	/**
+	 * Filtro de pasarelas de WooCommerce: con la compuerta `bsc_chat_cod_gate` encendida, la contraentrega solo se ofrece si hay
+	 * confirmación configurada (`ConfirmCod::offered`). Sin la compuerta no toca nada: la tienda sigue como estaba.
+	 *
+	 * @param mixed $gateways Pasarelas disponibles.
+	 * @return mixed
+	 */
+	public static function filter_cod_gateway( mixed $gateways ): mixed {
+		if ( ! is_array( $gateways ) || ! isset( $gateways['cod'] ) || ! function_exists( 'get_option' ) || '1' !== (string) get_option( 'bsc_chat_cod_gate', '0' ) ) {
+			return $gateways;
+		}
+		try {
+			if ( ! self::cod_on() || ! self::confirm_cod()->offered() ) {
+				unset( $gateways['cod'] );
+			}
+		} catch ( Throwable $error ) {
+			unset( $gateways['cod'] );
+		}
+		return $gateways;
 	}
 
 	/**
@@ -5373,75 +5557,6 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'workshops_unavailable' );
 		}
-		// PAGO02: pago verificado sobre una reserva ya liberada y sin existencia: se detiene el despacho y se abre caso. Aparte de la
-		// conciliación: una falla de una no impide la otra, y ninguna reembolsa.
-		if ( self::cod_on() ) {
-			try {
-				self::confirm_cod()->late_payment( (int) $order_id );
-				self::$dirty = true;
-			} catch ( Throwable $error ) {
-				self::contain( 'cod_unavailable' );
-			}
-		}
-	}
-
-	/**
-	 * Engancha una sola vez el filtro de pasarelas de la contraentrega. Independiente de la posventa.
-	 */
-	private static function connect_cod_gate(): void {
-		if ( ! function_exists( 'add_filter' ) ) {
-			return;
-		}
-		try {
-			self::once(
-				'cod_gate_connected',
-				static function (): bool {
-					add_filter( 'woocommerce_available_payment_gateways', array( self::class, 'filter_cod_gateway' ), 30, 1 );
-					return true;
-				}
-			);
-		} catch ( Throwable $error ) {
-			self::contain( 'cod_unavailable' );
-		}
-	}
-
-	/**
-	 * Ganchos de pedido y de guía guardada: pregunta la confirmación de contraentrega. Idempotente; el barrido es la red.
-	 *
-	 * @param mixed $order_id Pedido.
-	 */
-	public static function on_cod_order( mixed $order_id ): void {
-		if ( ! is_numeric( $order_id ) || ! self::cod_on() ) {
-			return;
-		}
-		try {
-			self::schema_guard();
-			self::confirm_cod()->handle( (int) $order_id );
-			self::$dirty = true;
-		} catch ( Throwable $error ) {
-			self::contain( 'cod_unavailable' );
-		}
-	}
-
-	/**
-	 * Filtro de pasarelas de WooCommerce: con la compuerta `bsc_chat_cod_gate` encendida, la contraentrega solo se ofrece si hay
-	 * confirmación configurada (`ConfirmCod::offered`). Sin la compuerta no toca nada: la tienda sigue como estaba.
-	 *
-	 * @param mixed $gateways Pasarelas disponibles.
-	 * @return mixed
-	 */
-	public static function filter_cod_gateway( mixed $gateways ): mixed {
-		if ( ! is_array( $gateways ) || ! isset( $gateways['cod'] ) || ! function_exists( 'get_option' ) || '1' !== (string) get_option( 'bsc_chat_cod_gate', '0' ) ) {
-			return $gateways;
-		}
-		try {
-			if ( ! self::cod_on() || ! self::confirm_cod()->offered() ) {
-				unset( $gateways['cod'] );
-			}
-		} catch ( Throwable $error ) {
-			unset( $gateways['cod'] );
-		}
-		return $gateways;
 	}
 
 	/**
@@ -5738,6 +5853,101 @@ final class Module {
 	}
 
 	/**
+	 * Confirmación de contraentrega (NEG04/PAGO02): apagada por defecto. Necesita la posventa encendida y la opción
+	 * `bsc_chat_cod_confirm_on` en `1`. Apagada no se cuelga ningún gancho de pedido ni corre el barrido.
+	 */
+	private static function cod_on(): bool {
+		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_cod_confirm_on', '0' );
+	}
+
+	/**
+	 * Entero de una opción, o null si no está definida o no es un entero decimal.
+	 *
+	 * @param string $name Opción.
+	 */
+	private static function cod_int_option( string $name ): ?int {
+		$value = function_exists( 'get_option' ) ? get_option( $name, null ) : null;
+		return is_int( $value ) || ( is_string( $value ) && 1 === preg_match( '/^[0-9]{1,4}$/D', $value ) ) ? (int) $value : null;
+	}
+
+	/**
+	 * Libro de la confirmación de contraentrega y su reserva.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function cod_store(): CodConfirmations {
+		$store = self::once(
+			'cod_store',
+			static fn(): CodConfirmations => new CodConfirmations(
+				self::db(),
+				self::work(),
+				self::tracking_ledger(),
+				new WooPaymentReviews(),
+				static fn( array $order ): bool => 'dispatched' === OnTracking::stages( $order )['dispatch']
+			)
+		);
+		return $store instanceof CodConfirmations ? $store : throw new RuntimeException( 'cod_unavailable' );
+	}
+
+	/**
+	 * Confirmación de contraentrega. El plazo y el anticipo salen de opciones sin valor por omisión: sin plazo no se pregunta ni se
+	 * ofrece. Por ahora solo escribe por el chat web; por WhatsApp no sale hasta que haya un adaptador de ventana y consentimiento.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function confirm_cod(): ConfirmCod {
+		$service = self::once(
+			'confirm_cod',
+			static fn(): ConfirmCod => new ConfirmCod(
+				self::cod_store()->functions(),
+				self::chat(),
+				self::work(),
+				self::copy(),
+				self::clock(),
+				static function ( Conversation $thread, $question, string $purpose ): void {
+					unset( $question, $purpose );
+					self::replies()->enqueue_bot( $thread );
+					self::$dirty = true;
+				},
+				static fn(): bool => self::cod_on(),
+				static fn( string $channel, string $thread_id, int $team, string $purpose ): bool => 'web' === $channel,
+				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_confirm_hours' ),
+				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_deposit_percent' )
+			)
+		);
+		return $service instanceof ConfirmCod ? $service : throw new RuntimeException( 'cod_unavailable' );
+	}
+
+	/**
+	 * Respuesta de la clienta a la pregunta de contraentrega abierta en el hilo: el botón (`rm:cod-N:clave`) o un texto claro. Solo la
+	 * clienta, por su hilo, confirma; lo que no se entiende pasa a una asesora y nunca confirma nada.
+	 *
+	 * @param Conversation $thread Hilo del turno.
+	 * @param string       $text Mensaje de la clienta.
+	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function cod_reply( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( ! self::cod_on() ) {
+			return null;
+		}
+		$order = self::cod_store()->asked_order( $thread->id );
+		if ( null === $order ) {
+			return null;
+		}
+		$service = self::confirm_cod();
+		$result  = 1 === preg_match( '/^rm:cod-[0-9]{1,12}:[a-z]{1,16}$/D', $text )
+			? $service->handle_button( $order, $text, $thread->id )
+			: $service->reply_text( $order, $text, $thread->id );
+		self::$dirty = true;
+		return match ( $result ) {
+			ConfirmCod::UNCLEAR => 'handoff',
+			ConfirmCod::CONFIRMED, ConfirmCod::REVIEWED, ConfirmCod::LATE, ConfirmCod::DUPLICATE => 'pending',
+			default => null,
+		};
+	}
+
+	/**
 	 * Paso del turno de la clienta, antes del bot: si el hilo tiene una pregunta de entrega abierta, «1», «2», «3» o una expresión
 	 * clara la contestan (POS02). Lo que no se entiende pasa a una asesora y nunca confirma la entrega.
 	 *
@@ -5850,101 +6060,6 @@ final class Module {
 		}
 		$url = (string) wc_get_page_permalink( 'myaccount' );
 		return str_starts_with( $url, 'https://' ) ? $url : ( str_starts_with( $url, 'http://' ) ? 'https://' . substr( $url, 7 ) : null );
-	}
-
-	/**
-	 * Confirmación de contraentrega (NEG04/PAGO02): apagada por defecto. Necesita la posventa encendida y la opción
-	 * `bsc_chat_cod_confirm_on` en `1`. Apagada no se cuelga ningún gancho de pedido ni corre el barrido.
-	 */
-	private static function cod_on(): bool {
-		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_cod_confirm_on', '0' );
-	}
-
-	/**
-	 * Entero de una opción, o null si no está definida o no es un entero decimal.
-	 *
-	 * @param string $name Opción.
-	 */
-	private static function cod_int_option( string $name ): ?int {
-		$value = function_exists( 'get_option' ) ? get_option( $name, null ) : null;
-		return is_int( $value ) || ( is_string( $value ) && 1 === preg_match( '/^[0-9]{1,4}$/D', $value ) ) ? (int) $value : null;
-	}
-
-	/**
-	 * Libro de la confirmación de contraentrega y su reserva.
-	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function cod_store(): CodConfirmations {
-		$store = self::once(
-			'cod_store',
-			static fn(): CodConfirmations => new CodConfirmations(
-				self::db(),
-				self::work(),
-				self::tracking_ledger(),
-				new WooPaymentReviews(),
-				static fn( array $order ): bool => 'dispatched' === OnTracking::stages( $order )['dispatch']
-			)
-		);
-		return $store instanceof CodConfirmations ? $store : throw new RuntimeException( 'cod_unavailable' );
-	}
-
-	/**
-	 * Confirmación de contraentrega. El plazo y el anticipo salen de opciones sin valor por omisión: sin plazo no se pregunta ni se
-	 * ofrece. Por ahora solo escribe por el chat web; por WhatsApp no sale hasta que haya un adaptador de ventana y consentimiento.
-	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function confirm_cod(): ConfirmCod {
-		$service = self::once(
-			'confirm_cod',
-			static fn(): ConfirmCod => new ConfirmCod(
-				self::cod_store()->functions(),
-				self::chat(),
-				self::work(),
-				self::copy(),
-				self::clock(),
-				static function ( Conversation $thread, $question, string $purpose ): void {
-					unset( $question, $purpose );
-					self::replies()->enqueue_bot( $thread );
-					self::$dirty = true;
-				},
-				static fn(): bool => self::cod_on(),
-				static fn( string $channel, string $thread_id, int $team, string $purpose ): bool => 'web' === $channel,
-				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_confirm_hours' ),
-				static fn(): ?int => self::cod_int_option( 'bsc_chat_cod_deposit_percent' )
-			)
-		);
-		return $service instanceof ConfirmCod ? $service : throw new RuntimeException( 'cod_unavailable' );
-	}
-
-	/**
-	 * Respuesta de la clienta a la pregunta de contraentrega abierta en el hilo: el botón (`rm:cod-N:clave`) o un texto claro. Solo la
-	 * clienta, por su hilo, confirma; lo que no se entiende pasa a una asesora y nunca confirma nada.
-	 *
-	 * @param Conversation $thread Hilo del turno.
-	 * @param string       $text Mensaje de la clienta.
-	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function cod_reply( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
-		if ( ! self::cod_on() ) {
-			return null;
-		}
-		$order = self::cod_store()->asked_order( $thread->id );
-		if ( null === $order ) {
-			return null;
-		}
-		$service = self::confirm_cod();
-		$result  = 1 === preg_match( '/^rm:cod-[0-9]{1,12}:[a-z]{1,16}$/D', $text )
-			? $service->handle_button( $order, $text, $thread->id )
-			: $service->reply_text( $order, $text, $thread->id );
-		self::$dirty = true;
-		return match ( $result ) {
-			ConfirmCod::UNCLEAR => 'handoff',
-			ConfirmCod::CONFIRMED, ConfirmCod::REVIEWED, ConfirmCod::LATE, ConfirmCod::DUPLICATE => 'pending',
-			default => null,
-		};
 	}
 
 	/**

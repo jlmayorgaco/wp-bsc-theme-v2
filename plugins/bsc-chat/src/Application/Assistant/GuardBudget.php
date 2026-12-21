@@ -15,6 +15,33 @@ use InvalidArgumentException;
 
 /** Importes en microdólares y tarifas por millón de tokens. */
 final readonly class GuardBudget {
+	/** Reserva máxima por solicitud, en microdólares, cuando el presupuesto es explícito. */
+	public const RESERVATION = 10000;
+
+	/** Tarifa de entrada por millón de tokens (microdólares) que se usa mientras no haya otra aprobada. */
+	public const INPUT_RATE = 270000;
+
+	/** Tarifa de salida por millón de tokens (microdólares) que se usa mientras no haya otra aprobada. */
+	public const OUTPUT_RATE = 1100000;
+
+	/**
+	 * Presupuesto del modelo solo si el tope diario viene configurado de forma explícita.
+	 *
+	 * Sin un tope diario entero y positivo no hay presupuesto y el módulo no llama al modelo. El tope por conversación
+	 * nunca supera al diario.
+	 *
+	 * @param string|null  $daily_cap Tope diario global en microdólares, tal como lo entrega la configuración.
+	 * @param DateTimeZone $zone Zona del reloj de negocio.
+	 */
+	public static function explicit( ?string $daily_cap, DateTimeZone $zone ): ?self {
+		if ( null === $daily_cap || 1 !== preg_match( '/^[1-9][0-9]{0,11}$/D', $daily_cap ) ) {
+			return null;
+		}
+		$daily  = (int) $daily_cap;
+		$budget = new self( $daily, min( $daily, 1000000 ), self::RESERVATION, self::INPUT_RATE, self::OUTPUT_RATE, 3, $zone );
+		return $budget->enabled() && $budget->reservation <= $daily ? $budget : null;
+	}
+
 	/**
 	 * Configura los topes y las tarifas en millonésimas de dólar.
 	 *

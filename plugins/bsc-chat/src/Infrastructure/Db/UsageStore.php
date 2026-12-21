@@ -350,17 +350,22 @@ final readonly class UsageStore implements UsageStorePort {
 	 * @throws RuntimeException Si falla la persistencia.
 	 */
 	public function release_admission( string $thread, string $request ): void {
-		$usage_key = $this->key( $thread, $request );
-		$op_key    = $this->quota_key( 'op', $request );
+		// Las filas del turno: la del clasificador (`turno`) y las del redactor (`turno#1` a `turno#4`).
+		$usage_keys = array( $this->key( $thread, $request ) );
+		for ( $step = 1; $step <= 4; $step++ ) {
+			$usage_keys[] = $this->key( $thread, $request . '#' . $step );
+		}
+		$op_key = $this->quota_key( 'op', $request );
 		$this->work->run(
-			function () use ( $usage_key, $op_key ): void {
+			function () use ( $usage_keys, $op_key ): void {
 				$this->work->lock( 'ai_quota' );
 				$op = $this->load( $op_key, 'ai.admit' );
 				if ( null === $op || 'reserved' !== $op['state'] ) {
 					return;
 				}
+				$list = implode( ',', array_map( static fn( string $key ): string => "UNHEX('" . $key . "')", $usage_keys ) );
 				$rows = $this->db->get_results(
-					$this->db->prepare( "SELECT payload_cipher,state FROM `{$this->table}` WHERE dedupe_key=UNHEX(%s) AND kind='ai.usage'", $usage_key ),
+					"SELECT HEX(dedupe_key) AS k,payload_cipher,state FROM `{$this->table}` WHERE dedupe_key IN ({$list}) AND kind='ai.usage'",
 					ARRAY_A
 				);
 				if ( '' !== $this->db->last_error || ! is_array( $rows ) ) {
@@ -369,9 +374,9 @@ final readonly class UsageStore implements UsageStorePort {
 				$amount = (int) $op['data']['amount'];
 				$actual = 0;
 				$state  = 'settled';
-				if ( isset( $rows[0] ) ) {
-					$actual = $this->decode( $usage_key, $rows[0]['payload_cipher'] )['charge'];
-					$state  = 'uncertain' === $rows[0]['state'] ? 'uncertain' : 'settled';
+				foreach ( $rows as $row ) {
+					$actual += $this->decode( strtolower( $row['k'] ), $row['payload_cipher'] )['charge'];
+					$state   = 'uncertain' === $row['state'] ? 'uncertain' : $state;
 				}
 				$diff = $actual - $amount;
 				if ( 0 !== $diff ) {

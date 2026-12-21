@@ -41,6 +41,20 @@ final class ModelReplyWriter implements ReplyWriter {
 	private ?array $usage = null;
 
 	/**
+	 * Reintentos tras un fallo (los de `DeepSeekClassifier::exchange`).
+	 *
+	 * @var int
+	 */
+	private readonly int $retries;
+
+	/**
+	 * Pausa en milisegundos entre intentos, inyectable.
+	 *
+	 * @var Closure
+	 */
+	private readonly Closure $sleep;
+
+	/**
 	 * Recibe el secreto, el prompt compilado, el proveedor y el transporte.
 	 *
 	 * @param string  $key Clave del servidor.
@@ -57,12 +71,17 @@ final class ModelReplyWriter implements ReplyWriter {
 		private readonly Closure $post,
 		private readonly string $url = 'https://api.deepseek.com/chat/completions',
 		private readonly string $model = 'deepseek-flash',
-		private readonly float $timeout = 10.0
+		private readonly float $timeout = 10.0,
+		int $retries = 2,
+		?Closure $sleep = null
 	) {
-		if ( ! str_starts_with( $url, 'https://' ) || false === filter_var( $url, FILTER_VALIDATE_URL )
-			|| 1 === preg_match( '~^https://[^/?#]*@|[\\\\\s?#]~', $url ) || $timeout <= 0 || $timeout > 30 || 1 !== preg_match( '/^[\w.:-]{1,64}$/D', $model ) ) {
+		if ( ! DeepSeekClassifier::valid_target( $url, $model ) || $timeout <= 0 || $timeout > 30 || $retries < 0 || $retries > 2 ) {
 			throw new InvalidArgumentException( 'invalid_writer_config' );
 		}
+		$this->retries = $retries;
+		$this->sleep   = $sleep ?? static function ( int $milliseconds ): void {
+			usleep( $milliseconds * 1000 );
+		};
 	}
 
 	/**
@@ -129,58 +148,40 @@ final class ModelReplyWriter implements ReplyWriter {
 		} catch ( Throwable $error ) {
 			throw new RuntimeException( 'writer_unavailable' );
 		}
-		$started  = hrtime( true );
-		$response = ( $this->post )( $this->url, $options );
-		if ( hrtime( true ) - $started > (int) ( $this->timeout * 1000000000 ) ) {
-			throw new RuntimeException( 'writer_timeout' );
-		}
-		if ( ! is_array( $response ) ) {
-			throw new RuntimeException( 'writer_unavailable' );
-		}
-		$code = $response['response']['code'] ?? null;
-		if ( 401 === $code || 403 === $code ) {
-			throw new RuntimeException( 'writer_auth' );
-		}
-		if ( 429 === $code ) {
-			throw new RuntimeException( 'writer_busy' );
-		}
-		if ( 200 !== $code ) {
-			throw new RuntimeException( 'writer_unavailable' );
-		}
-		$step = $this->parse( $response['body'] ?? null );
-		$data = json_decode( (string) $response['body'], true );
-		$in   = $data['usage']['prompt_tokens'] ?? null;
-		$out  = $data['usage']['completion_tokens'] ?? null;
-		if ( is_int( $in ) && $in >= 0 && $in <= 1000000 && is_int( $out ) && $out >= 0 && $out <= $payload['max_tokens'] ) {
-			$this->usage = array(
-				'prompt_tokens'     => $in,
-				'completion_tokens' => $out,
-			);
-		}
-		return $step;
+		$result = DeepSeekClassifier::exchange(
+			$this->post,
+			$this->url,
+			$options,
+			400,
+			$this->timeout,
+			fn( string $content ): array => $this->parse( $content ),
+			array(
+				'auth'        => 'writer_auth',
+				'busy'        => 'writer_busy',
+				'timeout'     => 'writer_timeout',
+				'unavailable' => 'writer_unavailable',
+				'invalid'     => 'writer_invalid',
+			),
+			$this->retries,
+			$this->sleep,
+			25.0
+		);
+		$this->usage = $result['usage'];
+		return $result['value'];
 	}
 
 	/**
-	 * Valida el sobre del proveedor y la forma del paso.
+	 * Valida la forma cerrada del paso que devolvió el modelo.
 	 *
-	 * @param mixed $body Cuerpo de la respuesta HTTP.
+	 * Solo existen dos formas: `{"reply": texto}` o `{"tool": nombre, "args": {texto: texto}}`. Cualquier otro campo,
+	 * tipo o longitud es inválido. El nombre de la herramienta aún debe existir en el registro del servidor.
+	 *
+	 * @param string $content Contenido textual del modelo, no confiable.
 	 * @return array{kind:string,tool?:string,args?:array<string,string>,text?:string}
 	 * @throws RuntimeException `writer_invalid` ante cualquier forma inesperada.
 	 */
-	private function parse( mixed $body ): array {
+	private function parse( #[SensitiveParameter] string $content ): array {
 		try {
-			if ( ! is_string( $body ) || '' === trim( $body ) || strlen( $body ) >= self::BODY_LIMIT ) {
-				throw new RuntimeException( 'writer_invalid' );
-			}
-			$data = json_decode( $body, true, 16, JSON_THROW_ON_ERROR );
-			if ( ! is_array( $data['choices'] ?? null ) || array( 0 ) !== array_keys( $data['choices'] ) ) {
-				throw new RuntimeException( 'writer_invalid' );
-			}
-			$choice  = $data['choices'][0];
-			$content = $choice['message']['content'] ?? null;
-			if ( 'stop' !== ( $choice['finish_reason'] ?? null ) || ! is_string( $content ) ) {
-				throw new RuntimeException( 'writer_invalid' );
-			}
 			$step = json_decode( $content, true, 8, JSON_THROW_ON_ERROR );
 			if ( ! is_array( $step ) || 1 !== count( array_intersect( array( 'tool', 'reply' ), array_keys( $step ) ) ) ) {
 				throw new RuntimeException( 'writer_invalid' );
