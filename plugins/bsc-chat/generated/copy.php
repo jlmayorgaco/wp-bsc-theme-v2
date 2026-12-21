@@ -324,9 +324,39 @@ Si ya no te interesa, dímelo y no te vuelvo a escribir de este producto.
 		'text' => 'Para gastar menos hoy elegiría {{best}} por {{price}}. {{other}} cuesta {{other_price}}. Falta calcular el envío. ¿Te sirve {{best}}?
 ',
 	),
+	'messages/es_CO/media-choose.md' => array(
+		'sha256' => 'adb2597c8d04f7a255d267205ea31b98e667b62030a98406d07b906d9d6e8794',
+		'text' => 'Puede ser «{{first}}» o «{{second}}». ¿Cuál es? No agrego nada a tu pedido hasta que me lo confirmes.
+',
+	),
+	'messages/es_CO/media-confirm.md' => array(
+		'sha256' => 'c2ebca57696a1b59363b7c35a5baf077cd92eaed106060a9b233c401b8421afb',
+		'text' => 'Puede ser «{{item}}». ¿Es lo que buscas? Respóndeme sí o no. No agrego nada a tu pedido hasta que me lo confirmes.
+',
+	),
+	'messages/es_CO/media-consent.md' => array(
+		'sha256' => 'b837e64ca841edd05be114b0b3905067a4a72d9de2db19eeb662a3d6b00fbf58',
+		'text' => 'Para revisar {{what}}, el contenido se envía a un servicio externo de análisis, que lo procesa y no lo conserva. ¿Me das tu permiso? Respóndeme sí o no. Si prefieres, cuéntame por escrito qué necesitas o pide una asesora.
+',
+	),
+	'messages/es_CO/media-declined.md' => array(
+		'sha256' => 'd6e5b17c9c9370ab274eace61d62914473094dca80efe0e6d6106d85675365d0',
+		'text' => 'Listo, no la reviso. Si quieres, cuéntame por escrito qué buscas o escribe asesora y te paso con una persona del equipo de BSC.
+',
+	),
+	'messages/es_CO/media-health.md' => array(
+		'sha256' => '2e59d3e917c605ff52bb2cfdc680f7e0e3a12b15379cb6714816ba592f3bc12b',
+		'text' => 'Le paso tu foto a una asesora de BSC para que la vea contigo. Yo no valoro la piel ni doy indicaciones médicas; si algo te preocupa, consúltalo con un profesional.
+',
+	),
 	'messages/es_CO/media-image.md' => array(
 		'sha256' => 'e2e7c3642348dfd700d6d186351b6237702e55ad173530189c6d069a522a8b17',
 		'text' => 'Gracias por enviármelo. Por aquí no puedo abrir fotos, videos, ubicaciones ni archivos, así que le paso el chat a una asesora de BSC para que lo revise contigo.
+',
+	),
+	'messages/es_CO/media-unclear.md' => array(
+		'sha256' => '78d59a48a0acaa9d23d0db63a2fe2a5b449fafcf3de0511475a2c5c4fd5b734c',
+		'text' => 'No logré revisarlo con seguridad. ¿Me cuentas por escrito qué buscas? O escribe asesora y te paso con una persona del equipo de BSC.
 ',
 	),
 	'messages/es_CO/media-voice.md' => array(
