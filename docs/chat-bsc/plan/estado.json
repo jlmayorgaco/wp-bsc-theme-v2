@@ -1766,5 +1766,21 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN01.md",
     "reviewer": "revisor-can01",
     "integrated": "206a488"
+  },
+  "PERF02": {
+    "status": "done",
+    "owner": "luna-perf02",
+    "updated": "2026-12-21T02:06:04.280Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF02.md",
+    "reviewer": "revisor-perf02",
+    "integrated": "9e8313f"
+  },
+  "PAGO01": {
+    "status": "done",
+    "owner": "sonnet-pago01",
+    "updated": "2026-12-21T02:06:04.528Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PAGO01.md",
+    "reviewer": "revisor-pago01",
+    "integrated": "9e8313f"
   }
 }
