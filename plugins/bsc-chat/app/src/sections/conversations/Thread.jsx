@@ -58,6 +58,14 @@ export function coverage(items) {
   return { covers, answered };
 }
 
+const CANCEL = {
+  human_took_over: 'una asesora tomó la conversación',
+  channel_paused: 'canal pausado',
+  superseded: 'llegó un mensaje más nuevo',
+  session_expired: 'la visitante ya no tiene sesión',
+  authorization_denied: 'la respuesta ya no estaba autorizada',
+};
+
 function Message({ message, covered, answeredBy, burst }) {
   const date = new Date(message.at);
   const valid = !Number.isNaN(date.getTime());
@@ -72,6 +80,8 @@ function Message({ message, covered, answeredBy, burst }) {
   const queued = outgoing && ['pending', 'queued', 'in_flight'].includes(message.delivery);
   const failed = outgoing && message.delivery === 'failed';
   const uncertain = message.delivery === 'uncertain';
+  const cancelled = outgoing && message.delivery === 'cancelled';
+  const why = cancelled ? 'No se envió' + (CANCEL[message.cancel_reason] ? ': ' + CANCEL[message.cancel_reason] : '') : '';
   return (
     <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '')} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
       <div className="bsc-conv__bubble">
@@ -81,7 +91,7 @@ function Message({ message, covered, answeredBy, burst }) {
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
         <span>{message.kind === 'link' ? 'Enlace de compra' : message.body || ''}</span>
       </div>
-      <span className={'bsc-conv__time' + (uncertain || failed ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status + cover + included}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
+      <span className={'bsc-conv__time' + (uncertain || failed || cancelled ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status + cover + included}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{cancelled ? <span data-state="cancelled" data-reason={message.cancel_reason || undefined}>{' · ' + why}</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
     </div>
   );
 }

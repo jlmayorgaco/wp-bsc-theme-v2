@@ -1917,6 +1917,19 @@ components:
         at:
           type: string
           format: date-time
+        cancel_reason:
+          description: >-
+            CAN03. Solo con `delivery=cancelled`: por qué no salió la respuesta. `human_took_over` (una asesora tomó la
+            conversación), `channel_paused` (canal o bot pausados), `superseded` (llegó una entrada más nueva),
+            `session_expired` (la visitante ya no tiene sesión), `authorization_denied` (permiso o ventana vencidos).
+            Ausente en cancelaciones anteriores a CAN03.
+          type: string
+          enum:
+            - human_took_over
+            - channel_paused
+            - superseded
+            - session_expired
+            - authorization_denied
         actor_name:
           type: string
           minLength: 1

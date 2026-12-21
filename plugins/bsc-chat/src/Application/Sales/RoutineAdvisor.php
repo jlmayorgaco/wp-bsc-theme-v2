@@ -10,9 +10,13 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Sales;
 
 use BSC\Chat\Application\Assistant\ThreadMemory;
+use BSC\Chat\Application\Knowledge\CheckCompatibility;
+use BSC\Chat\Application\Knowledge\RoutineOrder;
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Assistant\SaleState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
+use BSC\Chat\Domain\Loyalty\SkinProfile;
 use BSC\Chat\Domain\Sales\Money;
 use BSC\Chat\Domain\Sales\ProductOffer;
 use BSC\Chat\Domain\Sales\RoutineQuestion;
@@ -20,6 +24,7 @@ use BSC\Chat\Ports\ContextMinimizer;
 use BSC\Chat\Ports\ConversationStore;
 use BSC\Chat\Ports\ReplyComposer;
 use Closure;
+use InvalidArgumentException;
 use Throwable;
 use SensitiveParameter;
 
@@ -47,6 +52,15 @@ final class RoutineAdvisor {
 	/** Veces que se repite una pregunta antes de darla por saltada. */
 	private const RETRIES = 1;
 
+	/**
+	 * Respuesta afirmativa clara a la pregunta de guardar: un sí (o equivalente) y, como mucho, relleno de cortesía o «guárdalo».
+	 * «Sí me interesa la rutina» es interés, no permiso; con cualquier otra cosa detrás no vale. Sin tildes.
+	 */
+	private const AGREE = '/^\W*(?:(?:si|claro|dale|ok|okay|vale|listo|de acuerdo|por supuesto|acepto|autorizo)(?:\W+(?:si|que si|claro|por favor|gracias|por supuesto|de acuerdo|ok|dale|guardalo|guardala|puedes guardarlo|puedes guardarla))*|guardalo|guardala|puedes guardarlo|puedes guardarla)\W*$/u';
+
+	/** Rechazo de toda la asesoría: mensajes cortos, no respuestas a una pregunta («no quiero alcohol»). */
+	private const DECLINE = '/^\W*(?:no(?:\s+gracias)?|no\s+gracias|no\s+por\s+ahora|ahora\s+no|mejor\s+no|no\s+me\s+interesa|no\s+(?:la\s+)?(?:quiero|necesito|deseo)(?:\s+(?:la|una|esa|ninguna))?(?:\s+(?:rutina|asesoria|recomendacion|propuesta))?|dejalo\s+asi|deja\s+asi|asi\s+esta\s+bien|ya\s+no|no\s+quiero\s+seguir|no\s+quiero\s+mas\s+preguntas|ya\s+no\s+quiero(?:\s+(?:la\s+)?rutina)?)\W*$/u';
+
 	/** Máximo de preguntas de una guía publicada. */
 	private const MAX_QUESTIONS = 4;
 
@@ -59,8 +73,16 @@ final class RoutineAdvisor {
 	 * @param ReplyComposer     $copy Textos aprobados.
 	 * @param Closure           $offers Candidatos de Growth y catálogo para una necesidad en vocabulario cerrado.
 	 * @param Closure|null      $wording Punto de extensión de ADM18: preguntas de seguimiento por tipo, en orden.
+	 * @param CheckCompatibility|null $compat IA20: compatibilidad y orden con datos curados. Con ella, la propuesta (IA30) solo combina productos con ficha validada y sin conflicto, los ordena y cita la fuente.
+	 * @param Closure|null      $facts Ficha curada por producto (int a ?array, forma de `ProductFacts::for_product`). Sin ficha el producto no entra a la propuesta.
+	 * @param Closure|null      $keep Guarda el perfil con permiso (clave de deduplicación, perfil, hilo, equipo, versión de la política). Con él, antes de proponer se pregunta si puede recordar el perfil (plantilla `routine-consent`); sin él no hay pregunta y nada se guarda. Solo se llama si la clienta lo autorizó en el hilo; sin permiso nada se conserva.
+	 * @param RoutineOrder       $order Comparador de pasos.
+	 * @param Closure|null      $verified Dice si el hilo tiene una cuenta verificada donde guardar (hilo, equipo a bool). Sin cuenta verificada no se pregunta si puede recordar el perfil, porque no se guardaría nada. Sin este argumento se asume que sí.
 	 * @phpstan-param Closure(string):array<int,ProductOffer> $offers
+	 * @phpstan-param (Closure(string,int):bool)|null $verified
 	 * @phpstan-param (Closure():array<string,string>)|null $wording
+	 * @phpstan-param (Closure(int):?array<string,mixed>)|null $facts
+	 * @phpstan-param (Closure(string,SkinProfile,string,int,string):void)|null $keep
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -68,7 +90,12 @@ final class RoutineAdvisor {
 		private readonly ContextMinimizer $minimizer,
 		private readonly ReplyComposer $copy,
 		private readonly Closure $offers,
-		private readonly ?Closure $wording = null
+		private readonly ?Closure $wording = null,
+		private readonly ?CheckCompatibility $compat = null,
+		private readonly ?Closure $facts = null,
+		private readonly ?Closure $keep = null,
+		private readonly RoutineOrder $order = new RoutineOrder(),
+		private readonly ?Closure $verified = null
 	) {}
 
 	/**
@@ -80,15 +107,29 @@ final class RoutineAdvisor {
 	 * @param string $id Hilo verificado.
 	 * @param int    $team Equipo verificado.
 	 * @param string $text Mensaje de la clienta.
-	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>}
+	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>, remembered:bool}
 	 */
 	public function handle( string $id, int $team, #[SensitiveParameter] string $text ): array {
 		$questions = $this->questions();
 		$seen      = $this->visible( $id, $team, $text );
 		$run       = $this->replay( $seen, $questions );
 		$answers   = $run['answers'];
-		if ( $this->remembers_condition( $seen, $text ) || RoutineQuestion::is_health( $text ) || RoutineQuestion::is_unsafe( $text ) ) {
+		if ( $this->remembers_condition( $seen, $text ) || RoutineQuestion::is_health( $text ) || RoutineQuestion::is_unsafe( $text ) || self::health_risk( $text ) ) {
 			return $this->result( self::HANDOFF, $this->copy->render( 'handoff' ), $answers );
+		}
+		// Consentimiento explícito: la respuesta a la pregunta decide si se guarda el perfil. Negarse no quita la rutina.
+		$consent = $this->can_ask_consent( $id, $team ) ? $this->copy->render( 'routine-consent' ) : null;
+		if ( null !== $consent && $this->asked( $seen, $consent ) ) {
+			if ( RoutineQuestion::is_off_topic( $text ) ) {
+				return $this->result( self::ABANDONED, null, $answers );
+			}
+			$known = $this->known( $id, $team, $text, $seen, $answers, false );
+			$key   = 1 === preg_match( self::AGREE, RoutineQuestion::fold( $text ) ) && ! RoutineQuestion::is_unsafe( $text ) ? $this->dedup_key( $id, $seen, $text ) : null;
+			return $this->propose( $known, $answers, $key, $id, $team, 'routine-consent-' . substr( hash( 'sha256', $consent ), 0, 12 ) );
+		}
+		// La rutina es voluntaria: un «no, gracias» la cierra sin insistir ni repetir la pregunta.
+		if ( self::declines( $text ) ) {
+			return $this->result( self::ABANDONED, null, $answers );
 		}
 		$awaiting = $run['awaiting'];
 		// Una asesoría terminada no se retoma: la siguiente petición empieza de cero.
@@ -115,7 +156,83 @@ final class RoutineAdvisor {
 				return $this->ask( $item['prompt'], $answers );
 			}
 		}
-		return $this->propose( $known, $answers );
+		// Antes de proponer, si se puede recordar el perfil, se pide permiso explícito.
+		if ( null !== $consent ) {
+			return $this->result( self::ASK, $consent, $answers );
+		}
+		return $this->propose( $known, $answers, null, $id, $team, '' );
+	}
+
+	/**
+	 * Riesgo de salud según `AssistantPolicy::health_risk`, que no entiende negaciones.
+	 *
+	 * Solo se perdona una alergia o reacción claramente negada («no tengo alergias»), igual que hace `RoutineQuestion`;
+	 * medicación, embarazo, menores y condiciones derivan siempre.
+	 *
+	 * @param string $text Mensaje del turno.
+	 */
+	private static function health_risk( #[SensitiveParameter] string $text ): bool {
+		$risk = AssistantPolicy::health_risk( $text );
+		if ( null === $risk ) {
+			return false;
+		}
+		if ( 'adverse' !== $risk ) {
+			return true;
+		}
+		$plain = RoutineQuestion::fold( $text );
+		return 1 !== preg_match( '/^\W*(?:no|sin|nunca|ninguna?)\s+(?:tengo\s+|presento\s+|he\s+tenido\s+|sufro\s+de\s+)?(?:alergi\w*|reaccion\w*)\b/u', $plain )
+			|| 1 === preg_match( '/\b(?:pero|aunque|aunque si|y)\s+(?:me\s+)?(?:salio|salieron|ardio|arde|pica|pico|irrito|hincho|brotaron)\b/u', $plain );
+	}
+
+	/**
+	 * Indica si se puede preguntar por guardar el perfil: hay guardado conectado y la cuenta del hilo está verificada.
+	 *
+	 * @param string $id Hilo verificado.
+	 * @param int    $team Equipo verificado.
+	 */
+	private function can_ask_consent( string $id, int $team ): bool {
+		if ( null === $this->keep ) {
+			return false;
+		}
+		if ( null === $this->verified ) {
+			return true;
+		}
+		try {
+			return true === ( $this->verified )( $id, $team );
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Indica si el mensaje rechaza la asesoría entera.
+	 *
+	 * @param string $text Mensaje del turno.
+	 */
+	private static function declines( #[SensitiveParameter] string $text ): bool {
+		return 1 === preg_match( self::DECLINE, RoutineQuestion::fold( $text ) ) && ! RoutineQuestion::is_skip( $text );
+	}
+
+	/**
+	 * Indica si el último mensaje visible es la pregunta de consentimiento, sin respuesta todavía.
+	 *
+	 * @param Message[] $seen Mensajes anteriores al turno.
+	 * @param string    $consent Texto de la pregunta.
+	 */
+	private function asked( array $seen, string $consent ): bool {
+		return array() !== $seen && 'customer' !== end( $seen )->author && end( $seen )->body === $consent;
+	}
+
+	/**
+	 * Clave estable de este cierre: repetir el mismo turno tras una interrupción no guarda dos veces.
+	 *
+	 * @param string    $id Hilo.
+	 * @param Message[] $seen Mensajes anteriores al turno.
+	 * @param string    $text Mensaje del turno.
+	 */
+	private function dedup_key( string $id, array $seen, #[SensitiveParameter] string $text ): string {
+		$last = array() === $seen ? 0 : end( $seen )->sequence_no;
+		return substr( hash( 'sha256', $id . '|' . $last . '|' . trim( (string) preg_replace( '/\s+/u', ' ', $text ) ) ), 0, 32 );
 	}
 
 	/**
@@ -134,6 +251,27 @@ final class RoutineAdvisor {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Indica si en este hilo hay una pregunta de consentimiento sin contestar: el último mensaje visible antes del turno es esa pregunta.
+	 *
+	 * Sin guardado conectado no hay pregunta y devuelve falso. Ante cualquier fallo de lectura también. Lo usa el turno para
+	 * que la respuesta («sí», «no») llegue al asesor aunque no se clasifique como explorar, sin capturar otros mensajes.
+	 *
+	 * @param string $id Hilo verificado.
+	 * @param int    $team Equipo verificado.
+	 * @param string $text Mensaje del turno, que puede estar ya guardado.
+	 */
+	public function awaiting_consent( string $id, int $team, #[SensitiveParameter] string $text ): bool {
+		if ( ! $this->can_ask_consent( $id, $team ) ) {
+			return false;
+		}
+		try {
+			return $this->asked( $this->visible( $id, $team, $text ), $this->copy->render( 'routine-consent' ) );
+		} catch ( Throwable ) {
+			return false;
+		}
 	}
 
 	/**
@@ -287,7 +425,7 @@ final class RoutineAdvisor {
 				$awaiting = null;
 				continue;
 			}
-			if ( RoutineQuestion::is_unsafe( $message->body ) ) {
+			if ( RoutineQuestion::is_unsafe( $message->body ) || self::declines( $message->body ) ) {
 				$awaiting = null;
 				continue;
 			}
@@ -390,7 +528,7 @@ final class RoutineAdvisor {
 	 *
 	 * @param string                        $prompt Texto de la pregunta.
 	 * @param array<string,string|int|null> $answers Respuestas conservadas.
-	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>}
+	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>, remembered:bool}
 	 */
 	private function ask( string $prompt, array $answers ): array {
 		return $this->result( self::ASK, $this->copy->render( 'routine-question', array( 'question' => $prompt ) ), $answers );
@@ -399,15 +537,34 @@ final class RoutineAdvisor {
 	/**
 	 * Arma la propuesta con ofertas vigentes; deriva si no hay nada que ofrecer.
 	 *
+	 * Con compatibilidad configurada (IA30), solo entran productos con ficha curada y sin conflicto con los demás, se
+	 * listan en el orden de uso de su paso y se cita la fuente. El total, el stock y los precios salen de las ofertas
+	 * del servidor. Si la clienta autorizó recordar su perfil, se guarda una sola vez; sin permiso no se conserva nada.
+	 *
 	 * @param array<string,string|int|null> $known Respuestas y datos previos.
 	 * @param array<string,string|int|null> $answers Respuestas de esta asesoría.
-	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>}
+	 * @param string|null                   $remember Clave de deduplicación si hay permiso de recordar, o null.
+	 * @param string                        $id Hilo verificado.
+	 * @param int                           $team Equipo verificado.
+	 * @param string                        $policy Versión de la política: identifica el texto de consentimiento que vio.
+	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>, remembered:bool}
 	 */
-	private function propose( array $known, array $answers ): array {
+	private function propose( array $known, array $answers, ?string $remember, string $id, int $team, string $policy ): array {
 		$need = trim( implode( ' ', array_filter( array( $known['goal'] ?? null, $known['skin'] ?? null ), 'is_string' ) ) );
 		$used = is_string( $known['steps'] ?? null ) ? explode( ',', $known['steps'] ) : array();
 		$cap  = isset( $known['budget'] ) && is_int( $known['budget'] ) ? $known['budget'] * 100 : null;
-		$set  = $this->bundle( ( $this->offers )( $need ), $used, $cap );
+		$all   = ( $this->offers )( $need );
+		$set   = array();
+		$sheet = array();
+		$cite  = array();
+		if ( null === $this->compat || null === $this->facts ) {
+			$set = $this->bundle( $all, $used, $cap );
+		} else {
+			$curated = $this->curate( $this->ranked( $all, $used ), $cap );
+			$set     = $curated['set'];
+			$sheet   = $curated['facts'];
+			$cite    = $curated['sources'];
+		}
 		if ( array() === $set ) {
 			return $this->result( self::HANDOFF, $this->copy->render( 'handoff' ), $answers );
 		}
@@ -417,28 +574,171 @@ final class RoutineAdvisor {
 		}
 		$lines = array();
 		foreach ( $options as $position => $items ) {
+			if ( array() !== $sheet ) {
+				$items = $this->in_use_order( $items, $sheet );
+				if ( null === $items ) {
+					return $this->result( self::HANDOFF, $this->copy->render( 'handoff' ), $answers );
+				}
+			}
 			$total = null;
 			$names = array();
 			foreach ( $items as $offer ) {
 				$total   = null === $total ? $offer->price : $total->plus( $offer->price );
-				$names[] = $offer->label . ' (' . $this->amount( $offer->price->cents ) . ')';
+				$step    = array() === $sheet ? '' : (string) $sheet[ $offer->product_id ]['routine_step'] . ', ';
+				$names[] = array() === $sheet
+					? $offer->label . ' (' . $this->amount( $offer->price->cents ) . ')'
+					: $offer->label . ' (' . $step . $this->amount( $offer->price->cents ) . ')';
 			}
-			$lines[] = 'Opción ' . ( $position + 1 ) . ': ' . implode( ' + ', $names ) . '. Subtotal ' . $this->amount( null === $total ? 0 : $total->cents );
+			$lines[] = 'Opción ' . ( $position + 1 ) . ': ' . implode( ' + ', $names ) . '. Subtotal ' . $this->amount( null === $total ? 0 : $total->cents ) . ( array() === $sheet ? '' : '. Van en ese orden.' );
 		}
-		return $this->result( self::PROPOSE, $this->copy->render( 'routine-proposal', array( 'options' => implode( "\n", $lines ) ) ), $answers );
+		if ( array() !== $cite ) {
+			$lines[] = 'Fuente: ' . implode( '; ', $cite ) . '.';
+		}
+		$kept = $this->remember( $known, $remember, $id, $team, $policy );
+		return $this->result( self::PROPOSE, $this->copy->render( 'routine-proposal', array( 'options' => implode( "\n", $lines ) ) ), $answers, $kept );
 	}
 
 	/**
-	 * Un producto por paso, el más barato disponible, sin pasos que ya usa y dentro del tope.
+	 * Elige, paso por paso, el producto más barato con ficha curada que combina con los ya elegidos y cabe en el tope.
+	 *
+	 * Un producto entra si cada par con los ya conservados lo responde `CheckCompatibility` con orden de uso y sin
+	 * veredicto de evitar ni de alternar. Sin dato curado, sin ficha o ante cualquier fallo, ese candidato queda fuera
+	 * y se prueba el siguiente del paso: nunca se deduce de ingredientes.
+	 *
+	 * @param array<string,list<ProductOffer>> $ranked Candidatos por paso, del más barato al más caro.
+	 * @param int|null                         $cap Tope en centavos.
+	 * @return array{set:list<ProductOffer>, facts:array<int,array<string,mixed>>, sources:list<string>}
+	 */
+	private function curate( array $ranked, ?int $cap ): array {
+		$kept    = array();
+		$sheets  = array();
+		$sources = array( CheckCompatibility::FACTS_SOURCE );
+		$total   = new Money( 0, 'COP', true );
+		foreach ( self::PRIORITY as $step ) {
+			foreach ( $ranked[ $step ] ?? array() as $offer ) {
+				$next = $total->plus( $offer->price );
+				if ( null !== $cap && $next->cents > $cap ) {
+					break;
+				}
+				$facts = $this->sheet( $offer->product_id );
+				$found = null === $facts ? null : $this->fits( $offer->product_id, $kept );
+				if ( null === $facts || null === $found ) {
+					continue;
+				}
+				$kept[]                       = $offer;
+				$sheets[ $offer->product_id ] = $facts;
+				$sources                      = array_merge( $sources, $found );
+				$total                        = $next;
+				break;
+			}
+		}
+		return array(
+			'set'     => $kept,
+			'facts'   => $sheets,
+			'sources' => array_values( array_unique( $sources ) ),
+		);
+	}
+
+	/**
+	 * Ficha curada del producto, o null si falta, es de otro producto o su paso no tiene posición en la rutina.
+	 *
+	 * @param int $id Producto.
+	 * @return array<string,mixed>|null
+	 */
+	private function sheet( int $id ): ?array {
+		try {
+			$facts = ( $this->facts )( $id );
+		} catch ( Throwable ) {
+			return null;
+		}
+		return is_array( $facts ) && ( $facts['product_id'] ?? null ) === $id && is_string( $facts['routine_step'] ?? null ) && isset( RoutineOrder::RANK[ $facts['routine_step'] ] ) ? $facts : null;
+	}
+
+	/**
+	 * Fuentes de los pares si el producto combina con cada uno de los ya elegidos; null si alguno no se puede afirmar.
+	 *
+	 * @param int                $id Candidato.
+	 * @param list<ProductOffer> $kept Ya elegidos.
+	 * @return list<string>|null
+	 */
+	private function fits( int $id, array $kept ): ?array {
+		$sources = array();
+		foreach ( $kept as $held ) {
+			try {
+				$check = $this->compat?->check( 'order', '', $held->product_id, $id );
+			} catch ( Throwable ) {
+				return null;
+			}
+			$verdict = $check['verdict'] ?? null;
+			$order   = $check['order'] ?? null;
+			if ( null === $check || 'answered' !== $check['status'] || ( null !== $verdict && 'combine' !== $verdict ) || ! is_array( $order ) || 'ordered' !== $order['status'] ) {
+				return null;
+			}
+			$sources = array_merge( $sources, $check['sources'] );
+		}
+		return $sources;
+	}
+
+	/**
+	 * Reordena las ofertas por el paso de rutina de su ficha; null si el orden no se puede afirmar.
+	 *
+	 * @param list<ProductOffer>             $items Ofertas de una opción.
+	 * @param array<int,array<string,mixed>> $sheets Fichas por producto.
+	 * @return list<ProductOffer>|null
+	 */
+	private function in_use_order( array $items, array $sheets ): ?array {
+		$sequence = $this->order->sequence( array_map( static fn( ProductOffer $o ): array => $sheets[ $o->product_id ], $items ) );
+		if ( 'ordered' !== $sequence['status'] ) {
+			return null;
+		}
+		$by_id = array();
+		foreach ( $items as $offer ) {
+			$by_id[ $offer->product_id ] = $offer;
+		}
+		return array_map( static fn( int $id ): ProductOffer => $by_id[ $id ], $sequence['ids'] );
+	}
+
+	/**
+	 * Guarda el perfil en vocabulario cerrado, solo con permiso de la clienta y una vez por cierre.
+	 *
+	 * @param array<string,string|int|null> $known Respuestas.
+	 * @param string|null                   $key Clave de deduplicación; null si no hay permiso.
+	 * @param string                        $id Hilo verificado.
+	 * @param int                           $team Equipo verificado.
+	 * @param string                        $policy Versión de la política aceptada.
+	 */
+	private function remember( array $known, ?string $key, string $id, int $team, string $policy ): bool {
+		if ( null === $key || null === $this->keep ) {
+			return false;
+		}
+		$input = array();
+		if ( is_string( $known['skin'] ?? null ) ) {
+			$input['skin'] = $known['skin'];
+		}
+		if ( is_string( $known['goal'] ?? null ) ) {
+			$input['concerns'] = array( $known['goal'] );
+		}
+		if ( is_int( $known['budget'] ?? null ) ) {
+			$input['budget'] = $known['budget'];
+		}
+		try {
+			( $this->keep )( $key, SkinProfile::from_input( $input ), $id, $team, $policy );
+			return true;
+		} catch ( InvalidArgumentException | Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Candidatos válidos por paso, del más barato al más caro (a igualdad, el de menor identificador).
 	 *
 	 * @param array<int,ProductOffer> $offers Candidatos vigentes.
 	 * @param string[]                $used Pasos que ya usa.
-	 * @param int|null                $cap Tope en centavos, o null si no lo dio.
-	 * @return list<ProductOffer>
+	 * @return array<string,list<ProductOffer>>
 	 */
-	private function bundle( array $offers, array $used, ?int $cap ): array {
-		$best = array();
-		$seen = array();
+	private function ranked( array $offers, array $used ): array {
+		$ranked = array();
+		$seen   = array();
 		foreach ( $offers as $offer ) {
 			if ( ! $offer instanceof ProductOffer || isset( $seen[ $offer->product_id ] ) ) {
 				continue;
@@ -450,21 +750,34 @@ final class RoutineAdvisor {
 				|| in_array( $step, $used, true ) || ! $this->safe_label( $offer->label ) ) {
 				continue;
 			}
-			$held = $best[ $step ] ?? null;
-			if ( null === $held || $offer->price->cents < $held->price->cents
-				|| ( $offer->price->cents === $held->price->cents && $offer->product_id < $held->product_id ) ) {
-				$best[ $step ] = $offer;
-			}
+			$ranked[ $step ][] = $offer;
 		}
-		$set   = array();
-		$total = new Money( 0, 'COP', true );
+		foreach ( $ranked as $step => $list ) {
+			usort( $list, static fn( ProductOffer $a, ProductOffer $b ): int => array( $a->price->cents, $a->product_id ) <=> array( $b->price->cents, $b->product_id ) );
+			$ranked[ $step ] = $list;
+		}
+		return $ranked;
+	}
+
+	/**
+	 * Un producto por paso, el más barato disponible, sin pasos que ya usa y dentro del tope.
+	 *
+	 * @param array<int,ProductOffer> $offers Candidatos vigentes.
+	 * @param string[]                $used Pasos que ya usa.
+	 * @param int|null                $cap Tope en centavos, o null si no lo dio.
+	 * @return list<ProductOffer>
+	 */
+	private function bundle( array $offers, array $used, ?int $cap ): array {
+		$ranked = $this->ranked( $offers, $used );
+		$set    = array();
+		$total  = new Money( 0, 'COP', true );
 		foreach ( self::PRIORITY as $step ) {
-			if ( ! isset( $best[ $step ] ) ) {
+			if ( ! isset( $ranked[ $step ][0] ) ) {
 				continue;
 			}
-			$next = $total->plus( $best[ $step ]->price );
+			$next = $total->plus( $ranked[ $step ][0]->price );
 			if ( null === $cap || $next->cents <= $cap ) {
-				$set[] = $best[ $step ];
+				$set[] = $ranked[ $step ][0];
 				$total = $next;
 			}
 		}
@@ -477,13 +790,15 @@ final class RoutineAdvisor {
 	 * @param string                        $status Estado.
 	 * @param string|null                   $reply Texto aprobado, o null si otro servicio responde.
 	 * @param array<string,string|int|null> $answers Respuestas conservadas.
-	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>}
+	 * @param bool                          $remembered Si el perfil se guardó con permiso.
+	 * @return array{status:string, reply:?string, answers:array<string,string|int|null>, remembered:bool}
 	 */
-	private function result( string $status, ?string $reply, array $answers ): array {
+	private function result( string $status, ?string $reply, array $answers, bool $remembered = false ): array {
 		return array(
-			'status'  => $status,
-			'reply'   => $reply,
-			'answers' => $answers,
+			'status'     => $status,
+			'reply'      => $reply,
+			'answers'    => $answers,
+			'remembered' => $remembered,
 		);
 	}
 

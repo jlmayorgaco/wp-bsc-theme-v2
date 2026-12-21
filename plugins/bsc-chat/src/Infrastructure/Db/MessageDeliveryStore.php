@@ -12,6 +12,7 @@ namespace BSC\Chat\Infrastructure\Db;
 use BSC\Chat\Application\Data\Change;
 use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
+use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Domain\Inbox\Message;
@@ -195,7 +196,7 @@ final class MessageDeliveryStore implements StorePort {
 				);
 				if ( ! $authorize( $context ) ) {
 					$this->write( $this->db->prepare( "UPDATE {$m} SET delivery='cancelled' WHERE id=%s AND delivery='pending' AND CONNECTION_ID()={$conn}", $msg['id'] ) );
-					$this->audit->append( new Change( $current->team_id, 'delivery', $current->version, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $current->id, $msg['id'], null, 'web' === $id->channel && false === ( $facts['grant']['granted'] ?? null ) ? 'session_expired' : 'authorization_denied' ) );
+					$this->audit->append( new Change( $current->team_id, 'delivery', $current->version, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $current->id, $msg['id'], null, $this->denial_reason( $context, $facts ) ) );
 					return null;
 				}
 				$this->write( $this->db->prepare( "UPDATE {$m} SET delivery='in_flight' WHERE id=%s AND delivery='pending' AND CONNECTION_ID()={$conn}", $msg['id'] ) );
@@ -305,6 +306,33 @@ final class MessageDeliveryStore implements StorePort {
 				return count( $rows );
 			}
 		);
+	}
+
+	/**
+	 * CAN03: motivo visible de una salida cancelada justo antes del transporte. Se calcula con el estado leído bajo el bloqueo del
+	 * hilo, el mismo que decidió la cancelación, y no incluye contenido del mensaje.
+	 *
+	 * @param MessageDeliveryContext $context Estado vigente bajo bloqueo.
+	 * @param array<string,mixed>    $facts Hechos del canal.
+	 */
+	private function denial_reason( MessageDeliveryContext $context, array $facts ): string {
+		$thread  = $context->thread;
+		$channel = $context->identity->channel;
+		if ( 'web' === $channel && false === ( $facts['grant']['granted'] ?? null ) ) {
+			return 'session_expired';
+		}
+		if ( $context->paused ) {
+			return 'channel_paused';
+		}
+		if ( 'bot' === $context->message->author ) {
+			if ( ConversationState::Human === $thread->state ) {
+				return 'human_took_over';
+			}
+			if ( $context->generation !== $thread->generation || $context->message->sequence_no !== $thread->sequence_no ) {
+				return 'superseded';
+			}
+		}
+		return 'authorization_denied';
 	}
 
 	/**

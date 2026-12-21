@@ -25,6 +25,9 @@ final readonly class Entry {
 	/** Temas aprobados. */
 	public const TOPICS = array( 'envios', 'devoluciones', 'bubble_points', 'pagos', 'talleres', 'producto' );
 
+	/** Tema aparte de los pares de productos aprobados por una persona (IA30). Nunca responde preguntas: lo lee `ApprovedPairs`. */
+	public const PAIR_TOPIC = 'compatibilidad';
+
 	/** Estados de una entrada. */
 	public const STATUSES = array( 'draft', 'published' );
 
@@ -69,7 +72,7 @@ final readonly class Entry {
 		if ( $id < 0 || $team_id < 1 || $version < 1 || $updated_by < 0 || $updated_at < 0 ) {
 			throw new InvalidArgumentException( 'invalid_scope' );
 		}
-		if ( ! in_array( $topic, self::TOPICS, true ) ) {
+		if ( ! in_array( $topic, self::TOPICS, true ) && self::PAIR_TOPIC !== $topic ) {
 			throw new InvalidArgumentException( 'invalid_topic' );
 		}
 		if ( ! in_array( $status, self::STATUSES, true ) ) {

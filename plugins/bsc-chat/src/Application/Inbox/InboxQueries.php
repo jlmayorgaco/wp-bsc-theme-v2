@@ -340,18 +340,23 @@ final class InboxQueries {
 				|| ( null !== $before && $message->sequence_no >= $before ) ) {
 				continue;
 			}
+			$item = array(
+				'id'        => $row['id'],
+				'thread_id' => $id,
+				'sequence'  => $message->sequence_no,
+				'author'    => $message->author,
+				'kind'      => $message->kind,
+				'body'      => $message->body,
+				'delivery'  => $message->delivery->value,
+				'at'        => $row['at'],
+			);
+			// CAN03: la asesora ve por qué una respuesta cancelada no salió.
+			if ( 'cancelled' === $item['delivery'] && is_string( $row['cancel_reason'] ?? null ) ) {
+				$item['cancel_reason'] = $row['cancel_reason'];
+			}
 			$rows[] = array(
 				'key'  => $message->sequence_no,
-				'item' => array(
-					'id'        => $row['id'],
-					'thread_id' => $id,
-					'sequence'  => $message->sequence_no,
-					'author'    => $message->author,
-					'kind'      => $message->kind,
-					'body'      => $message->body,
-					'delivery'  => $message->delivery->value,
-					'at'        => $row['at'],
-				),
+				'item' => $item,
 			);
 		}
 		usort( $rows, static fn( array $a, array $b ): int => $b['key'] <=> $a['key'] );

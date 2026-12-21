@@ -90,6 +90,14 @@ use BSC\Chat\Application\Inbox\Transfer;
 use BSC\Chat\Application\Inbox\WindowStatus;
 use BSC\Chat\Application\Knowledge\FindAnswer;
 use BSC\Chat\Application\Knowledge\SaveEntry;
+use BSC\Chat\Application\Knowledge\ApprovedPairs;
+use BSC\Chat\Application\Knowledge\RoutineOrder;
+use BSC\Chat\Application\Knowledge\CheckCompatibility;
+use BSC\Chat\Application\Loyalty\SaveSkinProfile;
+use BSC\Chat\Application\Sales\RoutineAdvisor;
+use BSC\Chat\Domain\Loyalty\SkinProfile;
+use BSC\Chat\Infrastructure\Store\GrowthBundles;
+use BSC\Chat\Infrastructure\Store\ProductFacts;
 use BSC\Chat\Application\Operations\ControlSummary;
 use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
@@ -259,6 +267,7 @@ use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
 use BSC\Chat\Storefront\CartRoute;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
+use BSC\Chat\Infrastructure\Web\WebHold;
 use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy as ChannelPolicyPort;
 use BSC\Chat\Ports\Clock;
@@ -2082,7 +2091,8 @@ final class Module {
 					$hatch,
 					// IA26: con DeepSeek activo, el redactor ve el hilo minimizado (estado de la venta y turnos recientes).
 					null !== self::deepseek() ? new ThreadMemory( self::chat(), new HistoryContext() ) : null,
-					null,
+					// IA30: asesoría de rutina curada. Solo en producción: la demostración no tiene fichas de WooCommerce.
+					null === $sim ? self::routine_advisor() : null,
 					self::live_compose( $copy ) ?? ( null === $sim ? null : self::simulated_compose( $sim, $copy ) ),
 					null,
 					// IA27: el guion aprobado de la etapa de la intención orienta el estilo del redactor. Nunca decide precios, stock ni permisos.
@@ -4377,6 +4387,128 @@ final class Module {
 	}
 
 	/**
+	 * Asesoría de rutina curada (IA17, IA30): preguntas cortas y propuesta en orden de uso con fuente y total.
+	 *
+	 * Solo en producción: la demostración no tiene fichas de WooCommerce. Los candidatos salen de los combos de BSC
+	 * Growth (`GrowthBundles`, resueltos contra el catálogo público), las fichas de `ProductFacts` y los pares de la
+	 * base de conocimiento, aprobados por una persona (`ApprovedPairs`). Sin par aprobado solo se ordena lo que no
+	 * trae una familia sensible; lo demás se deriva.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function routine_advisor(): RoutineAdvisor {
+		$advisor = self::once(
+			'routine_advisor',
+			static function (): RoutineAdvisor {
+				$chat   = self::chat();
+				$facts  = static fn( int $id ): ?array => ProductFacts::for_product( $id );
+				$pairs  = new ApprovedPairs( new KnowledgeStore( self::db() ), self::clock(), self::TEAM );
+				$growth = new GrowthBundles(
+					new BscCatalog(),
+					static function ( string $need ): array {
+						// Combos de Growth para la necesidad y el tipo de piel dichos por la clienta, en el vocabulario de Growth (sin tildes).
+						if ( ! class_exists( 'BSC_Growth_Bundle_Repository' ) ) {
+							return array();
+						}
+						$words = explode( ' ', remove_accents( $need ) );
+						$skin  = array_values( array_intersect( $words, SkinProfile::SKINS ) );
+						$needs = array_values( array_diff( $words, $skin, array( '' ) ) );
+						$ids   = array();
+						foreach ( ( new \BSC_Growth_Bundle_Repository() )->recommend_bundles( array( 'skin_type' => $skin[0] ?? '', 'needs' => $needs ), 3 ) as $bundle ) {
+							foreach ( (array) ( $bundle['product_ids'] ?? array() ) as $id ) {
+								$ids[] = (int) $id;
+							}
+						}
+						return array_values( array_unique( $ids ) );
+					}
+				);
+				return new RoutineAdvisor(
+					$chat,
+					new ThreadMemory( $chat, new HistoryContext() ),
+					new HistoryContext(),
+					self::copy(),
+					static fn( string $need ): array => $growth->offers( $need ),
+					null,
+					new CheckCompatibility(
+						$facts,
+						static fn( int $a, int $b ): mixed => $pairs->record( $a, $b ),
+						static fn( int $id ): ?string => ( new BscCatalog() )->find( $id )?->label
+					),
+					$facts,
+					static function ( string $key, SkinProfile $profile, string $thread, int $team, string $policy ): void {
+						self::keep_routine_profile( $profile, $thread, $team, $policy );
+					},
+					new RoutineOrder(),
+					// Sin cuenta verificada no se pregunta por guardar: no se guardaría nada.
+					static fn( string $thread, int $team ): bool => null !== self::routine_scope( $thread, $team )
+				);
+			}
+		);
+		return $advisor instanceof RoutineAdvisor ? $advisor : throw new RuntimeException( 'routine_advisor_unavailable' );
+	}
+
+	/**
+	 * Ámbito verificado donde guardar el perfil de la rutina (IA30), o null si el hilo no tiene cuenta verificada.
+	 *
+	 * @param string $thread Hilo.
+	 * @param int    $team Equipo.
+	 * @return array{thread:string,team:int,channel:string,account:string,customer:int}|null
+	 */
+	private static function routine_scope( string $thread, int $team ): ?array {
+		$db  = self::db();
+		$row = $db->get_row(
+			$db->prepare(
+				"SELECT i.id,i.channel,i.customer_id,i.profile_cipher FROM `{$db->prefix}bsc_chat_threads` t JOIN `{$db->prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE t.id=%s AND t.team_id=%d AND i.customer_id IS NOT NULL AND i.verified_at<=UTC_TIMESTAMP(6)",
+				$thread,
+				$team
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || '' === (string) $row['profile_cipher'] ) {
+			return null;
+		}
+		$identity = json_decode( self::crypto()->decrypt( (string) $row['profile_cipher'], 'identity:' . $row['id'] ), true );
+		if ( ! is_array( $identity ) || ! is_string( $identity[0] ?? null ) ) {
+			return null;
+		}
+		return array(
+			'thread'   => $thread,
+			'team'     => $team,
+			'channel'  => (string) $row['channel'],
+			'account'  => $identity[0],
+			'customer' => (int) $row['customer_id'],
+		);
+	}
+
+	/**
+	 * Guarda el perfil de la rutina, solo con cuenta verificada y sin repetir el mismo contenido (IA30).
+	 *
+	 * El permiso ya lo comprobó el asesor (la clienta respondió que sí a la pregunta de consentimiento). Ante un conflicto de
+	 * versión no se guarda nada.
+	 *
+	 * @param SkinProfile $profile Perfil en vocabulario cerrado.
+	 * @param string      $thread Hilo verificado.
+	 * @param int         $team Equipo verificado.
+	 * @param string      $policy Versión del texto de consentimiento que vio la clienta.
+	 */
+	private static function keep_routine_profile( SkinProfile $profile, string $thread, int $team, string $policy ): void {
+		$scope = self::routine_scope( $thread, $team );
+		if ( null === $scope ) {
+			return;
+		}
+		$save = new SaveSkinProfile( self::skin_store() );
+		try {
+			$state = $save->read( $scope );
+			if ( $state['profile'] === $profile->to_array() ) {
+				return;
+			}
+			$save->handle( $scope, $state['revision'], $profile->to_array(), true, $policy );
+		} catch ( OperationRejected ) {
+			return;
+		}
+	}
+
+	/**
 	 * Comparaciones del modo sombra (IA19).
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
@@ -4877,7 +5009,17 @@ final class Module {
 						$ip = self::web_remote_ip();
 						return is_string( $ip ) ? $ip : null;
 					},
-					self::WEB_ACCOUNT
+					self::WEB_ACCOUNT,
+					array(),
+					null,
+					// CAN03: con el bot web en pausa la visitante recibe un solo aviso del servidor, sin IA.
+					new WebHold(
+						self::db(),
+						self::crypto(),
+						self::WEB_ACCOUNT,
+						static fn(): bool => self::web_bot_paused(),
+						static fn(): string => self::copy()->render( 'web-hold' )
+					)
 				);
 			}
 		);

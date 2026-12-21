@@ -95,6 +95,13 @@ final class WebChatController implements PublicGuard {
 	private readonly Closure $remote_ip;
 
 	/**
+	 * CAN03: devuelve el aviso (texto del catálogo) si a esta sesión nadie va a responderle enseguida (bot web pausado o hilo en manos de una asesora sin respuesta), o null.
+	 *
+	 * @var Closure(string):?string
+	 */
+	private readonly ?Closure $hold;
+
+	/**
 	 * Orígenes permitidos, en minúsculas y sin barra final.
 	 *
 	 * @var list<string>
@@ -112,6 +119,7 @@ final class WebChatController implements PublicGuard {
 	 * @param string                           $account Cuenta del canal.
 	 * @param array<string,array{0:int,1:int}> $limits Límites propios por cubeta, sobre los de fábrica.
 	 * @param list<string>|null                $origins Orígenes permitidos (`https://tienda.test`). Null los deriva de home_url().
+	 * @param callable|null                    $hold `fn(string $sid): ?string`: si devuelve el aviso, tras recibir el mensaje se deja en la bandeja (CAN03).
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -122,8 +130,10 @@ final class WebChatController implements PublicGuard {
 		?Closure $remote_ip = null,
 		private readonly string $account = 'bsc-web',
 		array $limits = array(),
-		?array $origins = null
+		?array $origins = null,
+		?callable $hold = null
 	) {
+		$this->hold = null === $hold ? null : Closure::fromCallable( $hold );
 		$merged = array_replace( self::LIMITS, $limits );
 		foreach ( $merged as $name => $pair ) {
 			if ( ! isset( self::LIMITS[ $name ] ) || ! is_array( $pair ) || 2 !== count( $pair ) || ! is_int( $pair[0] ) || ! is_int( $pair[1] ) || $pair[0] < 1 || $pair[1] < 1 ) {
@@ -265,6 +275,17 @@ final class WebChatController implements PublicGuard {
 			throw new Errors( 'invalid_request' );
 		} catch ( RuntimeException $error ) {
 			throw new Errors( 'event_content_conflict' === $error->getMessage() ? 'conflict' : 'unavailable' );
+		}
+		// CAN03: el mensaje ya está recibido; el aviso es un extra que nunca debe hacerlo fallar.
+		if ( null !== $this->hold ) {
+			try {
+				$notice = ( $this->hold )( $touched['sid'] );
+				if ( is_string( $notice ) && '' !== $notice ) {
+					$this->channel->notice( $touched['sid'], $notice );
+				}
+			} catch ( Throwable $error ) {
+				unset( $error );
+			}
 		}
 		return array( 'accepted' => true ) + $this->rotation( $touched );
 	}

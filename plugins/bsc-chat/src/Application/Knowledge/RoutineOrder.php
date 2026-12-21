@@ -84,6 +84,52 @@ final class RoutineOrder {
 	}
 
 	/**
+	 * Ordena varios productos por su paso de rutina, de menor a mayor posición.
+	 *
+	 * Solo se ordena si todos tienen paso con posición fija, no repiten producto y ninguno de noche coincide con un
+	 * protector solar. En cualquier otro caso devuelve `unknown` y no se afirma ningún orden. El empate de paso se
+	 * resuelve por identificador para que el resultado sea estable.
+	 *
+	 * @param list<array{product_id:int,routine_step:?string,warning_codes?:list<string>}> $items Datos curados.
+	 * @return array{status:string,ids:list<int>,steps:array<int,string>} `ordered` o `unknown`.
+	 */
+	public function sequence( array $items ): array {
+		$empty = array(
+			'status' => 'unknown',
+			'ids'    => array(),
+			'steps'  => array(),
+		);
+		if ( array() === $items ) {
+			return $empty;
+		}
+		$steps = array();
+		$sun   = false;
+		$night = false;
+		foreach ( $items as $item ) {
+			$id   = $item['product_id'] ?? null;
+			$step = $item['routine_step'] ?? null;
+			if ( ! is_int( $id ) || $id < 1 || isset( $steps[ $id ] ) || ! is_string( $step ) || ! isset( self::RANK[ $step ] ) ) {
+				return $empty;
+			}
+			$steps[ $id ] = $step;
+			$sun          = $sun || 'protector solar' === $step;
+			$night        = $night || self::is_night_only( $item );
+		}
+		if ( $sun && $night ) {
+			return $empty;
+		}
+		uksort(
+			$steps,
+			static fn( int $a, int $b ): int => array( self::RANK[ $steps[ $a ] ], $a ) <=> array( self::RANK[ $steps[ $b ] ], $b )
+		);
+		return array(
+			'status' => 'ordered',
+			'ids'    => array_keys( $steps ),
+			'steps'  => $steps,
+		);
+	}
+
+	/**
 	 * Indica si la ficha pide usarlo solo de noche.
 	 *
 	 * @param array<string,mixed> $facts Datos curados.

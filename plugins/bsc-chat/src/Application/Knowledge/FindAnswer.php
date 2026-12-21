@@ -145,7 +145,8 @@ final class FindAnswer {
 		$coverage = 0.0;
 		if ( array() !== $tokens ) {
 			foreach ( $this->store->live( $team, $this->clock->now()->getTimestamp() ) as $entry ) {
-				if ( null !== $topic && $entry->topic !== $topic ) {
+				// Los pares de compatibilidad (IA30) alimentan `ApprovedPairs`; nunca son una respuesta suelta.
+				if ( Entry::PAIR_TOPIC === $entry->topic || ( null !== $topic && $entry->topic !== $topic ) ) {
 					continue;
 				}
 				$result = $this->score( $entry, $tokens, $topics );

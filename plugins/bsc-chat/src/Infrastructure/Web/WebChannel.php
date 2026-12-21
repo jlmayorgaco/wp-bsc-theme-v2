@@ -153,6 +153,56 @@ final class WebChannel implements ChannelAdapter {
 	}
 
 	/**
+	 * CAN03: deja el aviso fijo en la bandeja de la sesión, una sola vez por pausa.
+	 *
+	 * Bajo el bloqueo de la fila de la sesión mira la última entrada publicada: si ya es este mismo texto no añade otro, de modo que varios
+	 * mensajes seguidos de la visitante dejan uno solo. Cualquier otra respuesta (de una persona o del bot) reabre el aviso para la
+	 * siguiente pausa. No pasa por la IA ni gasta presupuesto.
+	 *
+	 * @param string $sid Sesión verificada.
+	 * @param string $text Texto del aviso, del catálogo de copia (`web-hold`).
+	 * @return bool Verdadero si se publicó un aviso nuevo.
+	 * @throws InvalidArgumentException Si la sesión no tiene forma válida.
+	 */
+	public function notice( string $sid, string $text ): bool {
+		$text = self::plain( $text, self::MAX_REPLY );
+		if ( 1 !== preg_match( '/^[0-9a-f]{32}$/D', $sid ) || null === $text ) {
+			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		$now = (int) $this->clock->now()->format( 'U' );
+		if ( false === $this->db->query( 'START TRANSACTION' ) ) {
+			return false;
+		}
+		try {
+			$row = $this->db->get_row( $this->db->prepare( "SELECT out_seq FROM `{$this->sessions}` WHERE sid=%s AND revoked=0 AND expires_at>%d AND rotated_at>%d FOR UPDATE", $sid, $now, $now - VisitorSession::TOKEN_TTL ), ARRAY_A );
+			if ( ! is_array( $row ) ) {
+				$this->db->query( 'ROLLBACK' );
+				return false;
+			}
+			$last = (int) $row['out_seq'];
+			if ( $last > 0 ) {
+				$cipher = $this->db->get_var( $this->db->prepare( "SELECT body_cipher FROM `{$this->outbox}` WHERE sid=%s AND seq=%d", $sid, $last ) );
+				if ( is_string( $cipher ) && $text === $this->crypto->decrypt( $cipher, 'web_out:' . $sid . ':' . $last ) ) {
+					$this->db->query( 'ROLLBACK' );
+					return false;
+				}
+			}
+			$seq = $last + 1;
+			$enc = $this->crypto->encrypt( $text, 'web_out:' . $sid . ':' . $seq );
+			if ( 1 !== $this->db->query( $this->db->prepare( "UPDATE `{$this->sessions}` SET out_seq=%d WHERE sid=%s AND out_seq=%d", $seq, $sid, $last ) )
+				|| 1 !== $this->db->query( $this->db->prepare( "INSERT INTO `{$this->outbox}` (sid,seq,body_cipher,created_at) VALUES (%s,%d,%s,%d)", $sid, $seq, $enc, $now ) )
+				|| false === $this->db->query( 'COMMIT' ) ) {
+				$this->db->query( 'ROLLBACK' );
+				return false;
+			}
+		} catch ( \Throwable $error ) {
+			$this->db->query( 'ROLLBACK' );
+			throw $error;
+		}
+		return true;
+	}
+
+	/**
 	 * Respuestas de una sola sesión posteriores a un cursor. La entrega del enlace de compra se devuelve como `LINK_MARKER`:
 	 * el secreto solo lo lee `recent()`, para la ruta de checkout.
 	 *

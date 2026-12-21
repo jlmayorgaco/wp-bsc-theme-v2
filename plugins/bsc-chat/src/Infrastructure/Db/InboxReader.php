@@ -327,16 +327,54 @@ final readonly class InboxReader {
 			$before ?? PHP_INT_MAX,
 			$limit
 		);
-		$result = array();
-		foreach ( $this->rows( $sql ) as $row ) {
-			$result[] = array(
+		$result  = array();
+		$rows    = $this->rows( $sql );
+		$reasons = $this->cancel_reasons( $id, $rows );
+		foreach ( $rows as $row ) {
+			$entry = array(
 				'id'        => $row['message_id'],
 				'thread_id' => $id,
 				'message'   => $this->message( $id, $row ),
 				'at'        => self::date( $row['created_at'] )->format( 'Y-m-d\TH:i:s.u\Z' ),
 			);
+			if ( isset( $reasons[ $row['message_id'] ] ) ) {
+				$entry['cancel_reason'] = $reasons[ $row['message_id'] ];
+			}
+			$result[] = $entry;
 		}
 		return $result;
+	}
+
+	/**
+	 * CAN03: motivo con el que se canceló cada salida de la página, leído de la auditoría de entregas (sin contenido).
+	 *
+	 * @param string                    $thread Hilo.
+	 * @param list<array<string,mixed>> $rows Filas de la página.
+	 * @return array<string,string> Motivo por ID de mensaje cancelado.
+	 */
+	private function cancel_reasons( string $thread, array $rows ): array {
+		$ids = array();
+		foreach ( $rows as $row ) {
+			if ( 'cancelled' === $row['delivery'] && 1 === preg_match( '/^[A-Za-z0-9-]{36}$/D', (string) $row['message_id'] ) ) {
+				$ids[] = $row['message_id'];
+			}
+		}
+		if ( array() === $ids ) {
+			return array();
+		}
+		$list = "'" . implode( "','", $ids ) . "'";
+		$sql  = $this->db->prepare(
+			"SELECT ref_id,reason FROM {$this->prefix}changes WHERE team_id=%d AND thread_id=%s AND entity='delivery' AND reason IS NOT NULL AND ref_id IN ({$list}) ORDER BY change_id",
+			$this->team,
+			$thread
+		);
+		$out  = array();
+		foreach ( $this->rows( $sql ) as $row ) {
+			if ( in_array( $row['reason'], array( 'human_took_over', 'channel_paused', 'superseded', 'session_expired', 'authorization_denied' ), true ) ) {
+				$out[ $row['ref_id'] ] = $row['reason'];
+			}
+		}
+		return $out;
 	}
 
 	/**

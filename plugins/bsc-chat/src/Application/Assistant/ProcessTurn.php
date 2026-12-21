@@ -286,6 +286,11 @@ final class ProcessTurn {
 				try {
 					$context = $this->context->build( $text );
 					$intent  = ( $this->local )( $context );
+					// IA30: la respuesta a una pregunta de consentimiento pendiente en este hilo va al asesor, sin pasar por la clasificación.
+					// Solo si nada local la reconoció y no es un tema ajeno: otros «sí» y otras preguntas siguen su camino.
+					if ( null === $intent && null !== $this->advisor && ! AssistantPolicy::off_topic( $text ) && $this->advisor->awaiting_consent( $id, $team, $text ) ) {
+						$intent = Intent::Explore;
+					}
 				} catch ( InvalidArgumentException $error ) {
 					// «2+2» no deja texto aprovechable tras la depuración, pero un tema ajeno no necesita contexto: se redirige igual.
 					if ( ! AssistantPolicy::off_topic( $text ) ) {

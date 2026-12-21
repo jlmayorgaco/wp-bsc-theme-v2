@@ -255,7 +255,7 @@ final class InboxController {
 	public static function project_item( array $item ): array {
 		return array_intersect_key(
 			$item,
-			array_flip( array( 'id', 'channel', 'state', 'version', 'display_name', 'owner_id', 'owner', 'window', 'waiting_since', 'reason', 'preview', 'last_at', 'window_until', 'unread', 'verified', 'thread_id', 'sequence', 'author', 'kind', 'body', 'delivery', 'at', 'actor_name', 'cursor', 'entity', 'user_id' ) )
+			array_flip( array( 'id', 'channel', 'state', 'version', 'display_name', 'owner_id', 'owner', 'window', 'waiting_since', 'reason', 'preview', 'last_at', 'window_until', 'unread', 'verified', 'thread_id', 'sequence', 'author', 'kind', 'body', 'delivery', 'cancel_reason', 'at', 'actor_name', 'cursor', 'entity', 'user_id' ) )
 		);
 	}
 }
