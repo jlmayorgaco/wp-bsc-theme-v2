@@ -304,6 +304,29 @@ body:has([data-bsc-cookie-panel]:not([hidden])) .bsc-web__launcher {
   background: #e8e6e5;
 }
 
+.bsc-web__action {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 8px;
+  padding: 12px;
+  background: var(--bsc-web-info);
+  border-inline-start: 4px solid var(--bsc-web-ink);
+  border-radius: 8px;
+}
+.bsc-web__action[hidden] {
+  display: none;
+}
+.bsc-web__action .bsc-web__notice {
+  padding: 0;
+  background: transparent;
+}
+.bsc-web__action .bsc-web__go {
+  width: 100%;
+  min-height: 48px;
+}
+
 .bsc-web__input:disabled {
   color: #5c5a59;
   cursor: not-allowed;
