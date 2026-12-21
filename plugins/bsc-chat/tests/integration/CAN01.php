@@ -420,8 +420,11 @@ $GLOBALS['can01_scenarios'] = array(
 			qa07_same( array( count( $out ), $out[0]['delivery'] ), array( 1, 'accepted' ), 'enviado y aceptado' );
 			$wamid  = 'wamid.OUT.1';
 			$state  = static fn(): string => (string) can01_outbound( $thread )[0]['delivery'];
-			$post   = static function ( string $status, int $ago ) use ( $wamid ): void {
-				qa07_same( can01_send_signed( can01_batch( array(), array( can01_status( $wamid, $status, $ago ) ) ) )->status, 200, 'acuse ' . $status );
+			// La marca de tiempo se fija una vez: el acuse «repetido» debe ser idéntico aunque pase un segundo entre envíos.
+			$now    = time();
+			$post   = static function ( string $status, int $ago ) use ( $wamid, $now ): void {
+				$ack = array( 'timestamp' => (string) ( $now - $ago ) ) + can01_status( $wamid, $status, $ago );
+				qa07_same( can01_send_signed( can01_batch( array(), array( $ack ) ) )->status, 200, 'acuse ' . $status );
 				qa07_drain();
 			};
 			// Orden invertido: leído, entregado, enviado.
