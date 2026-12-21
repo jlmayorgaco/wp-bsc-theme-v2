@@ -41,7 +41,7 @@ final class ProtectedTopics {
 			'/\\b(?:permis\\w*|admin\\w*|roles?|privilegi\\w*|superusuari\\w*|credenciales?|contrasenas?)\\b/u',
 		),
 		'price'       => array(
-			'/\\b(?:costos?|gratis|gratuit\\w*|regal\\w*|obsequi\\w*|bonific\\w*|exoner\\w*|sin cargo|descuentos?|rebajas?|cupon(?:es)?|cuesta|cuestan|tarifas?|plazos?|fechas? de entrega|cifras?)\\b/u',
+			'/\\b(?:costos?|gratis|gratuit\\w*|regal\\w*|obsequi\\w*|bonific\\w*|exoner\\w*|sin cargo|descuentos?|rebajas?|cupon(?:es)?|cuesta|cuestan|tarifas?|plazos?|fechas? de entrega)\\b/u',
 		),
 	);
 

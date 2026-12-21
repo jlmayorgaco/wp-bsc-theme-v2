@@ -848,7 +848,9 @@ function s5_guard( string $template ): void {
 		if ( 'suggestion' === $section[1] ) {
 			continue;
 		}
-		$check = $guard->check( str_replace( '{{order}}', '#1234', trim( $section[2] ) ), array() );
+		// «Quedó confirmado» es un estado: lo envía el servidor (`OnPaid`) tras leer el pago, así que el hecho del pedido acompaña al texto.
+		$facts = array( array( 'items' => array( array( 'ref' => 'o1', 'kind' => 'order', 'label' => 'Pedido', 'text' => 'Pedido #1234', 'order_number' => '1234', 'order_state' => array( 'confirmed' ) ) ) ) );
+		$check = $guard->check( str_replace( '{{order}}', '#1234', trim( $section[2] ) ), $facts );
 		s5_check( $check['ok'], 'GroundingGuard ' . $section[1] . ': ' . implode( ',', $check['violations'] ) );
 		$seen[] = $section[1];
 	}

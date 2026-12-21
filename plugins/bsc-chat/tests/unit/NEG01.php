@@ -30,6 +30,7 @@ foreach ( array(
 	'Application/Assistant/Tools/ToolRegistry',
 	'Application/Actions/SuggestSubstitute',
 	'Infrastructure/AI/MarkdownReplies',
+	'Application/Assistant/ProtectedTopics',
 	'Infrastructure/AI/GroundingGuard',
 ) as $file ) {
 	require_once $root . '/src/' . $file . '.php';

@@ -25,6 +25,7 @@ foreach ( array(
 	'Domain/Knowledge/Compatibility',
 	'Domain/Loyalty/SkinProfile',
 	'Application/Assistant/Tools/ToolRegistry',
+	'Application/Assistant/ProtectedTopics',
 	'Infrastructure/AI/GroundingGuard',
 	'Application/Knowledge/RoutineOrder',
 	'Application/Knowledge/CheckCompatibility',
