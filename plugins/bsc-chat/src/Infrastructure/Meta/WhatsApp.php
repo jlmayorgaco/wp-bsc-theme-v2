@@ -67,7 +67,12 @@ final readonly class WhatsApp implements BatchAdapter {
 					$known    = in_array( $name, array( 'sent', 'delivered', 'read', 'failed' ), true );
 					$sender   = $this->identifier( $status['recipient_user_id'] ?? $status['recipient_id'] ?? null );
 					$event    = $this->event( $account, $sender, $status, 'status:' . ( $known ? $name : 'unsupported' ) );
-					$events[] = new ChannelEvent( $event, $known ? 'status.' . $name : 'status.unsupported', null, false, ! $known );
+					$meta     = array();
+					$callback = $status['biz_opaque_callback_data'] ?? null;
+					if ( is_string( $callback ) && 1 === preg_match( '/^[0-9a-f-]{36}$/D', $callback ) ) {
+						$meta['callback'] = $callback;
+					}
+					$events[] = new ChannelEvent( $event, $known ? 'status.' . $name : 'status.unsupported', null, false, ! $known, $meta );
 				}
 			}
 		}
