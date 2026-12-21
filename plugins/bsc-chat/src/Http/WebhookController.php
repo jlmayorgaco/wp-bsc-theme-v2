@@ -158,7 +158,15 @@ final class WebhookController {
 					return $this->error( 400 );
 				}
 				foreach ( $entry['changes'] as $change ) {
-					if ( ! is_array( $change ) || ! is_array( $change['value'] ?? null ) ) {
+					if ( ! is_array( $change ) ) {
+						return $this->error( 400 );
+					}
+					// CAN01: un campo que no es `messages` (plantillas, calidad, cuenta) no trae número y el adaptador lo ignora. Si
+					// se rechazara, Meta repetiría la entrega sin fin y acabaría desactivando la suscripción.
+					if ( is_string( $change['field'] ?? null ) && 'messages' !== $change['field'] ) {
+						continue;
+					}
+					if ( ! is_array( $change['value'] ?? null ) ) {
 						return $this->error( 400 );
 					}
 					$phone = $change['value']['metadata']['phone_number_id'] ?? null;

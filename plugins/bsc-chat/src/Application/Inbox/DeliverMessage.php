@@ -17,6 +17,7 @@ use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy;
 use BSC\Chat\Ports\Clock;
 use BSC\Chat\Ports\MessageDeliveryStore;
+use BSC\Chat\Ports\ReferencedChannelAdapter;
 use BSC\Chat\Ports\TemplateChannelAdapter;
 use Closure;
 use Throwable;
@@ -122,6 +123,10 @@ final readonly class DeliverMessage {
 		);
 		if ( null === $context || null === $body || ! $adapter instanceof ChannelAdapter ) {
 			return 'done';
+		}
+		// CAN01: el ID del trabajo viaja con el envío para conciliarlo con el acuse si el resultado queda incierto.
+		if ( $adapter instanceof ReferencedChannelAdapter ) {
+			$adapter = $adapter->with_reference( $job_id );
 		}
 		try {
 			$result = null !== $context->template && $adapter instanceof TemplateChannelAdapter

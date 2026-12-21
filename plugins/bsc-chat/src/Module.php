@@ -146,6 +146,12 @@ use BSC\Chat\Infrastructure\Db\TeamStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
+use BSC\Chat\Infrastructure\Meta\GraphHttp;
+use BSC\Chat\Infrastructure\Meta\Receipts;
+use BSC\Chat\Infrastructure\Meta\TemplateSender;
+use BSC\Chat\Infrastructure\Meta\Transport as MetaTransport;
+use BSC\Chat\Infrastructure\Meta\WhatsApp as MetaWhatsApp;
+use BSC\Chat\Http\MetaEndpoints;
 use BSC\Chat\Infrastructure\Notify\Mail;
 use BSC\Chat\Infrastructure\Notify\WebPush;
 use BSC\Chat\Infrastructure\Queue\Watchdog;
@@ -569,13 +575,15 @@ final class Module {
 		if ( 'simulation' !== self::$mode ) {
 			throw new LogicException( 'override_not_allowed' );
 		}
-		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock' ), true ) ) {
+		if ( null === $value && in_array( $name, array( 'transport', 'catalog', 'push', 'mail', 'clock', 'meta', 'http' ), true ) ) {
 			unset( self::$overrides[ $name ] );
 			unset( self::$services['deliver'], self::$services['process_turn'] );
 			return;
 		}
-		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) )
-			|| ( in_array( $name, array( 'push', 'mail' ), true ) && is_callable( $value ) ) || ( 'clock' === $name && $value instanceof Clock ) ) ) {
+		// CAN01: `meta` (cuenta, secretos y plantillas ficticios de WhatsApp) y `http` (cliente HTTP falso del transporte) permiten
+		// ensayar el camino real del webhook y de la salida sin credenciales ni red. Solo existen en simulación.
+		if ( ! ( ( 'transport' === $name && $value instanceof ChannelAdapter ) || ( 'catalog' === $name && is_array( $value ) ) || ( 'meta' === $name && is_array( $value ) )
+			|| ( in_array( $name, array( 'push', 'mail', 'http' ), true ) && is_callable( $value ) ) || ( 'clock' === $name && $value instanceof Clock ) ) ) {
 			throw new InvalidArgumentException( 'invalid_override' );
 		}
 		self::$overrides[ $name ] = $value;
@@ -899,10 +907,137 @@ final class Module {
 				self::contain( 'sales_unavailable' );
 			}
 			$routes->register();
+			self::connect_meta();
 		} catch ( Throwable $error ) {
 			self::contain( 'rest_unavailable' );
 			self::rest_bootstrap();
 		}
+	}
+
+	/**
+	 * CAN01: cuenta de WhatsApp, secretos y versión de Graph, o null si algo falta.
+	 *
+	 * Supervisado: la bandera `BSC_CHAT_META_ENABLED` encendida, las tres claves del servidor y `BSC_CHAT_WHATSAPP_ACCOUNT`,
+	 * `BSC_CHAT_WHATSAPP_WABA` y `BSC_CHAT_META_GRAPH_VERSION` definidos. Falta una: no hay webhook ni salida real. Simulación:
+	 * solo lo que un ensayo declare con `override( 'meta' )`. Nunca devuelve nada fuera de esos dos casos.
+	 *
+	 * @return array{account:string,destination:string,waba_id:string,app_secret:string,verify_token:string,token:string,version:string,templates:array<string,string>}|null
+	 */
+	private static function meta_config(): ?array {
+		$account = self::accounts()['whatsapp'] ?? null;
+		if ( null === $account ) {
+			return null;
+		}
+		if ( 'simulation' === self::$mode ) {
+			$set = self::$overrides['meta'] ?? null;
+			if ( ! is_array( $set ) ) {
+				return null;
+			}
+			$values = array(
+				'destination' => (string) ( $set['destination'] ?? $account ),
+				'waba_id'     => (string) ( $set['waba_id'] ?? '' ),
+				'app_secret'  => (string) ( $set['app_secret'] ?? '' ),
+				'verify'      => (string) ( $set['verify_token'] ?? '' ),
+				'token'       => (string) ( $set['token'] ?? '' ),
+				'version'     => (string) ( $set['version'] ?? '' ),
+			);
+			$templates = is_array( $set['templates'] ?? null ) ? $set['templates'] : array();
+		} else {
+			if ( 'supervised' !== self::$mode || true !== self::configuration()['meta'] ) {
+				return null;
+			}
+			$values    = array(
+				'destination' => $account,
+				'waba_id'     => (string) Configuration::value( 'BSC_CHAT_WHATSAPP_WABA' ),
+				'app_secret'  => (string) Secrets::get( 'meta_app' ),
+				'verify'      => (string) Secrets::get( 'meta_verify' ),
+				'token'       => (string) Secrets::get( 'meta_token' ),
+				'version'     => (string) Configuration::value( 'BSC_CHAT_META_GRAPH_VERSION' ),
+			);
+			$templates = array();
+		}
+		foreach ( $values as $value ) {
+			if ( '' === $value ) {
+				return null;
+			}
+		}
+		return array(
+			'account'      => $account,
+			'destination'  => $values['destination'],
+			'waba_id'      => $values['waba_id'],
+			'app_secret'   => $values['app_secret'],
+			'verify_token' => $values['verify'],
+			'token'        => $values['token'],
+			'version'      => $values['version'],
+			'templates'    => array_filter( $templates, static fn( $language, $name ): bool => is_string( $name ) && is_string( $language ), ARRAY_FILTER_USE_BOTH ),
+		);
+	}
+
+	/**
+	 * CAN01: transporte de WhatsApp con el cliente HTTP del modo, o null si no hay cuenta, claves o cliente.
+	 *
+	 * El cliente real (`GraphHttp`) solo existe en modo supervisado con la configuración completa. En simulación el cliente es el
+	 * que el ensayo inyecta con `override( 'http' )`: sin él no hay transporte y la salida se corta.
+	 */
+	private static function meta_transport(): ?MetaTransport {
+		$config = self::meta_config();
+		if ( null === $config ) {
+			return null;
+		}
+		$http = 'simulation' === self::$mode ? ( self::$overrides['http'] ?? null ) : new GraphHttp();
+		if ( ! is_callable( $http ) ) {
+			return null;
+		}
+		return new MetaTransport(
+			'whatsapp',
+			$config['version'],
+			array(
+				$config['account'] => array(
+					'destination' => $config['destination'],
+					'token'       => $config['token'],
+				),
+			),
+			self::clock(),
+			Closure::fromCallable( $http )
+		);
+	}
+
+	/** Registra el webhook de WhatsApp si la cuenta y las claves están completas. Un fallo no afecta al resto de las rutas. */
+	private static function connect_meta(): void {
+		try {
+			$config    = self::meta_config();
+			$transport = self::meta_transport();
+			if ( null === $config || null === $transport ) {
+				return;
+			}
+			MetaEndpoints::whatsapp( $config, new MetaWhatsApp( $transport ), Closure::fromCallable( array( self::class, 'receive' ) ) );
+		} catch ( Throwable $error ) {
+			self::contain( 'meta_unavailable' );
+		}
+	}
+
+	/**
+	 * CAN01: concilia los acuses de entrega (enviado, entregado, leído, fallido) con los mensajes que ya tienen ID de proveedor.
+	 *
+	 * Los acuses sin mensaje todavía se aparcan en una opción propia (200 como máximo, 24 h) y se aplican al guardarse el ID.
+	 */
+	private static function receipts(): Receipts {
+		$receipts = self::once(
+			'receipts',
+			static function (): Receipts {
+				$store = new MessageDeliveryStore( self::db(), self::work(), self::chat(), self::crypto(), self::audit(), static fn(): array => array() );
+				return new Receipts(
+					self::db(),
+					self::work(),
+					static fn( string $channel, string $account, string $id ): string => $store->provider_key( $channel, $account, $id ),
+					static function ( int $team, int $version, string $thread, string $message ): void {
+						self::audit()->append( new Change( $team, 'delivery', $version, self::clock()->now(), $thread, $message ) );
+					},
+					static fn(): int => self::clock()->now()->getTimestamp()
+				);
+			}
+		);
+		return $receipts instanceof Receipts ? $receipts : throw new RuntimeException( 'receipts_unavailable' );
 	}
 
 	/**
@@ -1158,6 +1293,7 @@ final class Module {
 			foreach ( self::events()->batches( array( $row['ref_id'] ) ) as $batch ) {
 				self::process_event()->handle( $batch );
 			}
+			self::drain_receipts();
 			self::$dirty = true;
 			return 'done';
 		}
@@ -1224,7 +1360,49 @@ final class Module {
 			self::$dirty = true;
 			return 'done';
 		}
-		return self::deliver()->handle( $job_id, $begin );
+		$outcome = self::deliver()->handle( $job_id, $begin );
+		if ( 'retry' === $outcome ) {
+			self::fail_exhausted( $job_id );
+		}
+		// CAN01: el envío acaba de guardar el ID del proveedor; un acuse que llegó antes ya puede aplicarse.
+		self::drain_receipts();
+		return $outcome;
+	}
+
+	/**
+	 * CAN01: en el último intento (la cola se rinde tras 4) el mensaje pasa a «fallido», que la bandeja distingue, en lugar de quedar
+	 * «pendiente» para siempre. La asesora lo repite con un envío nuevo, el mecanismo que ya existe.
+	 *
+	 * @param string $job_id Trabajo de envío que acaba de pedir un reintento.
+	 */
+	private static function fail_exhausted( string $job_id ): void {
+		try {
+			$db  = self::db();
+			$p   = $db->prefix . 'bsc_chat_';
+			$row = $db->get_row( $db->prepare( "SELECT j.ref_id,j.thread_id,j.attempts,t.team_id,t.version FROM `{$p}jobs` j JOIN `{$p}threads` t ON t.id=j.thread_id WHERE j.id=%s AND j.kind='message.send'", $job_id ), ARRAY_A );
+			if ( ! is_array( $row ) || (int) $row['attempts'] < 4 ) {
+				return;
+			}
+			self::work()->run(
+				static function () use ( $db, $p, $row ): void {
+					$conn = self::work()->connection_id();
+					if ( 1 === $db->query( $db->prepare( "UPDATE `{$p}messages` SET delivery='failed' WHERE id=%s AND delivery='pending' AND CONNECTION_ID()={$conn}", $row['ref_id'] ) ) ) {
+						self::audit()->append( new Change( (int) $row['team_id'], 'delivery', (int) $row['version'], self::clock()->now(), (string) $row['thread_id'], (string) $row['ref_id'] ) );
+					}
+				}
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'delivery_unavailable' );
+		}
+	}
+
+	/** CAN01: aplica los acuses aparcados. Un fallo aquí nunca cambia el resultado del trabajo que lo invoca. */
+	private static function drain_receipts(): void {
+		try {
+			self::receipts()->drain();
+		} catch ( Throwable $error ) {
+			self::contain( 'receipts_unavailable' );
+		}
 	}
 
 	/**
@@ -1619,8 +1797,10 @@ final class Module {
 			static function ( Conversation $thread, Identity $identity, string $scope = 'all' ): void {
 				self::withdraw( $thread, $identity->account, $identity->channel, $scope );
 			},
-			// Los acuses quedan en el registro de eventos para la conciliación. Aún no actualizan el mensaje.
-			static function ( ChannelEvent $item ): void {},
+			// CAN01: los acuses actualizan el mensaje sin retroceder. Uno que llega antes que el ID del proveedor se aparca.
+			static function ( ChannelEvent $item ): void {
+				self::receipts()->record( $item );
+			},
 			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer, $turns ): void {
 				$transfer->request_from_turn( $thread, 'needs_review' );
 				// El hilo pasa a una persona: nada de lo anterior se contesta después como turno del bot.
@@ -2085,6 +2265,15 @@ final class Module {
 		if ( 'web' === $channel ) {
 			// El canal web no sale a ninguna red: publica en su propia bandeja de salida. Funciona igual en simulación y supervisado.
 			return self::WEB_ACCOUNT === $account && self::web_on() ? self::web_channel() : null;
+		}
+		// CAN01: WhatsApp con cuenta, claves y cliente HTTP completos sale por el transporte de Graph (con plantillas aprobadas).
+		// Falta algo: sin transporte y la salida se corta; el cliente real jamás se construye a medias.
+		if ( 'whatsapp' === $channel && ( self::accounts()['whatsapp'] ?? null ) === $account ) {
+			$config    = self::meta_config();
+			$transport = self::meta_transport();
+			if ( null !== $config && null !== $transport ) {
+				return new TemplateSender( $transport, $config['templates'] );
+			}
 		}
 		if ( 'simulation' !== self::$mode || ( self::accounts()[ $channel ] ?? null ) !== $account ) {
 			return null;
@@ -4507,6 +4696,47 @@ final class Module {
 	}
 
 	/**
+	 * Perfil opcional tras el pago (VENTA08): casilla sin marcar, desafío por correo una sola vez y vínculo con la cuenta
+	 * autenticada. Estado y desafío viven en metadatos del pedido; nunca busca cuentas por correo ni por nombre.
+	 */
+	private static function connect_profile(): void {
+		$key     = hash( 'sha256', 'bsc-chat-profile|' . wp_salt( 'auth' ) );
+		$clock   = static fn(): int => time();
+		\BSC\Chat\Infrastructure\Store\WooProfile::connect(
+			$key,
+			static fn(): bool => self::bind_order()->linked_session(),
+			static fn(): bool => isset( $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ] ) && 'yes' === $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ], // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce valida el nonce del checkout antes de crear el pedido.
+			static fn( string $to, string $subject, string $body ): bool => (bool) wp_mail( $to, $subject, $body ),
+			$clock,
+			home_url( '/verificar-chat/' ),
+			self::db()
+		);
+		( new \BSC\Chat\Infrastructure\Store\ShippingRelease( static fn( int $user ): bool => user_can( $user, 'bsc_chat_assign' ) ) )->register();
+	}
+
+	/**
+	 * Aviso al equipo de un pedido en revisión de envío (VENTA08). Reutiliza el canal de avisos de supervisión: solo dice que
+	 * una clienta espera, sin dirección ni monto. Una vez por pedido y nunca falla el checkout.
+	 *
+	 * @param string $thread Hilo.
+	 * @param int    $order Pedido pendiente de pago.
+	 */
+	private static function shipping_hold_alert( string $thread, int $order ): void {
+		try {
+			if ( ! self::claim( 'ship-hold:' . $order ) ) {
+				return;
+			}
+			$db   = self::db();
+			$team = (int) $db->get_var( $db->prepare( "SELECT team_id FROM `{$db->prefix}bsc_chat_threads` WHERE id=%s", $thread ) );
+			if ( $team > 0 ) {
+				self::alert_supervisors( $team, $thread );
+			}
+		} catch ( Throwable $error ) {
+			self::contain( 'shipping_hold_alert_unavailable' );
+		}
+	}
+
+	/**
 	 * Vínculo entre el pedido de la tienda y la cotización del chat (SALE04).
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
@@ -4691,47 +4921,6 @@ final class Module {
 		);
 		$sales->bind( $routes );
 		$links->bind( $routes );
-	}
-
-	/**
-	 * Perfil opcional tras el pago (VENTA08): casilla sin marcar, desafío por correo una sola vez y vínculo con la cuenta
-	 * autenticada. Estado y desafío viven en metadatos del pedido; nunca busca cuentas por correo ni por nombre.
-	 */
-	private static function connect_profile(): void {
-		$key     = hash( 'sha256', 'bsc-chat-profile|' . wp_salt( 'auth' ) );
-		$clock   = static fn(): int => time();
-		\BSC\Chat\Infrastructure\Store\WooProfile::connect(
-			$key,
-			static fn(): bool => self::bind_order()->linked_session(),
-			static fn(): bool => isset( $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ] ) && 'yes' === $_POST[ \BSC\Chat\Infrastructure\Store\WooProfile::FIELD ], // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce valida el nonce del checkout antes de crear el pedido.
-			static fn( string $to, string $subject, string $body ): bool => (bool) wp_mail( $to, $subject, $body ),
-			$clock,
-			home_url( '/verificar-chat/' ),
-			self::db()
-		);
-		( new \BSC\Chat\Infrastructure\Store\ShippingRelease( static fn( int $user ): bool => user_can( $user, 'bsc_chat_assign' ) ) )->register();
-	}
-
-	/**
-	 * Aviso al equipo de un pedido en revisión de envío (VENTA08). Reutiliza el canal de avisos de supervisión: solo dice que
-	 * una clienta espera, sin dirección ni monto. Una vez por pedido y nunca falla el checkout.
-	 *
-	 * @param string $thread Hilo.
-	 * @param int    $order Pedido pendiente de pago.
-	 */
-	private static function shipping_hold_alert( string $thread, int $order ): void {
-		try {
-			if ( ! self::claim( 'ship-hold:' . $order ) ) {
-				return;
-			}
-			$db   = self::db();
-			$team = (int) $db->get_var( $db->prepare( "SELECT team_id FROM `{$db->prefix}bsc_chat_threads` WHERE id=%s", $thread ) );
-			if ( $team > 0 ) {
-				self::alert_supervisors( $team, $thread );
-			}
-		} catch ( Throwable $error ) {
-			self::contain( 'shipping_hold_alert_unavailable' );
-		}
 	}
 
 	/**

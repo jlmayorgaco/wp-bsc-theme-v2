@@ -21,6 +21,9 @@ use Throwable;
 
 /** Adaptador sin cliente HTTP que delega únicamente en un transporte inyectado. */
 final readonly class Transport implements ChannelAdapter {
+	/** Códigos de error de Graph que significan «demasiado rápido, vuelve a intentarlo»: tasa de la app, de la cuenta y por destinatario. */
+	private const RATE_LIMIT_CODES = array( 4, 80007, 130429, 131056 );
+
 	/**
 	 * Configura cuentas aprobadas y un transporte de prueba.
 	 *
@@ -37,7 +40,8 @@ final readonly class Transport implements ChannelAdapter {
 		private string $version,
 		#[\SensitiveParameter] private array $accounts,
 		private Clock $clock,
-		private Closure $request
+		private Closure $request,
+		private ?string $reference = null
 	) {
 		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $version ) ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
@@ -49,6 +53,20 @@ final readonly class Transport implements ChannelAdapter {
 				throw new InvalidArgumentException( 'invalid_configuration' );
 			}
 		}
+	}
+
+	/**
+	 * CAN01: copia del transporte que adjunta `biz_opaque_callback_data` (el ID del trabajo) a cada envío de WhatsApp.
+	 * Meta devuelve ese valor en los acuses, y así un envío incierto se concilia cuando el acuse llega.
+	 *
+	 * @param string $reference UUID del trabajo de envío.
+	 * @throws InvalidArgumentException Si no es un UUID.
+	 */
+	public function with_reference( string $reference ): self {
+		if ( 1 !== preg_match( '/^[0-9a-f-]{36}$/D', $reference ) ) {
+			throw new InvalidArgumentException( 'invalid_reference' );
+		}
+		return new self( $this->channel, $this->version, $this->accounts, $this->clock, $this->request, $reference );
 	}
 
 	/**
@@ -106,8 +124,6 @@ final readonly class Transport implements ChannelAdapter {
 			return new DeliveryResult( Delivery::Failed );
 		}
 		$whatsapp = 'whatsapp' === $this->channel;
-		$host     = $whatsapp ? 'https://graph.facebook.com/' : 'https://graph.instagram.com/';
-		$url      = $host . $this->version . '/' . $config['destination'] . '/messages';
 		$payload  = $whatsapp
 			? array(
 				'messaging_product' => 'whatsapp',
@@ -120,13 +136,73 @@ final readonly class Transport implements ChannelAdapter {
 				'recipient' => array( 'id' => $sender ),
 				'message'   => array( 'text' => $body ),
 			);
+		return $this->post( $account, $sender, $payload );
+	}
+
+	/**
+	 * CAN01: envía una plantilla estática ya aprobada. Solo WhatsApp. La autorización (plantilla aprobada y finalidad) la decide
+	 * la política antes de llegar aquí; este método solo da forma al mensaje y clasifica la respuesta.
+	 *
+	 * @param string $account Cuenta empresarial.
+	 * @param string $sender Destinatario.
+	 * @param string $template Nombre de la plantilla.
+	 * @param string $language Código de idioma aprobado de la plantilla.
+	 * @throws InvalidArgumentException Si algún dato es inválido.
+	 */
+	public function send_template( string $account, #[\SensitiveParameter] string $sender, string $template, string $language ): DeliveryResult {
+		if ( 'whatsapp' !== $this->channel || 1 !== preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $sender )
+			|| 1 !== preg_match( '/^[a-z0-9_]{1,512}$/D', $template ) || 1 !== preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/D', $language ) ) {
+			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		return $this->post(
+			$account,
+			$sender,
+			array(
+				'messaging_product' => 'whatsapp',
+				'recipient_type'    => 'individual',
+				'to'                => $sender,
+				'type'              => 'template',
+				'template'          => array(
+					'name'     => $template,
+					'language' => array( 'code' => $language ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Hace la petición al proveedor y clasifica el resultado.
+	 *
+	 * - Excepción o tiempo agotado: incierto. Nadie sabe si el proveedor lo aceptó; no se repite sin conciliar.
+	 * - 429 o un código de límite de tasa del proveedor: pendiente. La cola reintenta con espera creciente y se rinde tras pocos intentos.
+	 * - 5xx, 408 o respuesta ilegible: incierto (podría haberse aceptado). No se repite a ciegas.
+	 * - Cualquier otro 4xx (política, destinatario, plantilla, token): fallo definitivo, sin reintento.
+	 *
+	 * @param string              $account Cuenta empresarial.
+	 * @param string              $sender Destinatario.
+	 * @param array<string,mixed> $payload Cuerpo ya validado.
+	 */
+	private function post( string $account, string $sender, array $payload ): DeliveryResult {
+		$config = $this->accounts[ $account ] ?? null;
+		if ( null === $config || '' === trim( $config['token'] ) ) {
+			return new DeliveryResult( Delivery::Failed );
+		}
+		$whatsapp = 'whatsapp' === $this->channel;
+		$host     = $whatsapp ? 'https://graph.facebook.com/' : 'https://graph.instagram.com/';
+		$url      = $host . $this->version . '/' . $config['destination'] . '/messages';
+		if ( $whatsapp && null !== $this->reference ) {
+			$payload['biz_opaque_callback_data'] = $this->reference;
+		}
 		try {
 			$response = ( $this->request )( $url, $config['token'], $payload );
 		} catch ( Throwable $error ) {
 			return new DeliveryResult( Delivery::Uncertain );
 		}
 		$status = $response['status'] ?? null;
-		if ( 429 === $status ) {
+		$error_code = is_array( $response['body'] ?? null ) && is_array( $response['body']['error'] ?? null ) ? ( $response['body']['error']['code'] ?? null ) : null;
+		// Solo un rechazo por tasa (429 o su código) deja claro que el proveedor NO aceptó el mensaje. Un 5xx no lo dice: la Cloud API
+		// no tiene clave de idempotencia y repetirlo podría duplicar el envío, así que queda incierto y se concilia con el acuse.
+		if ( 429 === $status || ( is_int( $status ) && $status >= 400 && $status < 500 && in_array( $error_code, self::RATE_LIMIT_CODES, true ) ) ) {
 			return new DeliveryResult( Delivery::Pending );
 		}
 		if ( is_int( $status ) && $status >= 300 && $status < 500 && 408 !== $status ) {
