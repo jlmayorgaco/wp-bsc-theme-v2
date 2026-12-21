@@ -884,6 +884,38 @@
 		font-size: var(--bsc-app-fs-sm);
 	}
 
+	// UX05: la carga reserva el tamaño de lo que va a llegar (bloques fijos, sin animación) y el reintento no cambia de ancho.
+	.bsc-app__state--loading {
+		min-height: 168px;
+	}
+
+	.bsc-app__reserve {
+		display: grid;
+		gap: var(--bsc-app-space-3);
+		margin-top: var(--bsc-app-space-4);
+
+		span {
+			display: block;
+			height: 18px;
+			border-radius: var(--bsc-app-radius-sm);
+			background: $line;
+			opacity: 0.55;
+
+			&:nth-child(2) {
+				width: 78%;
+			}
+
+			&:nth-child(3) {
+				width: 56%;
+			}
+		}
+	}
+
+	.bsc-app__state--error .bsc-app__button[aria-disabled='true'] {
+		cursor: progress;
+		opacity: 0.7;
+	}
+
 	.bsc-set__support {
 		margin: var(--bsc-app-space-2) 0;
 		color: $muted;

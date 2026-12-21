@@ -1,6 +1,6 @@
 // Estados comunes de toda vista (PANEL.md §5): cargando, vacío, error recuperable, sesión vencida,
 // permiso retirado y sin red. Cada vista los usa con `ApiState` para no repetir textos ni decisiones.
-import { createElement } from '@wordpress/element';
+import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { classify } from '../api.js';
 
 /** Bloque base. Con `heading` pinta el h1 de la vista: es el elemento que recibe el foco al navegar. */
@@ -14,11 +14,29 @@ function Notice({ kind, heading, title, role = 'status', children }) {
   );
 }
 
+// UX05: tras este tiempo la carga avisa de que sigue en marcha, para que no parezca colgada.
+export const SLOW_MS = 4000;
+const SLOW_NOTE = ' Sigue trabajando; puede tardar unos segundos más.';
+
+/**
+ * Carga con el tamaño del contenido reservado (bloques fijos, sin animación) para que nada salte al llegar los datos.
+ * El texto de estado y el bloque ocupado van aparte: `aria-busy` marca solo lo que aún no tiene contenido y el aviso sigue
+ * siendo legible. El giro del indicador lo desactiva `prefers-reduced-motion`.
+ */
 export function Loading({ heading, text = 'Cargando…' }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
-    <Notice kind="loading" heading={heading}>
-      <p><span className="bsc-app__spinner" aria-hidden="true" />{text}</p>
-    </Notice>
+    <section className="bsc-app__state bsc-app__state--loading" data-state="loading" data-slow={slow ? '' : undefined}>
+      {heading ? <h1 className="bsc-app__title" tabIndex="-1">{heading}</h1> : null}
+      <p role="status"><span className="bsc-app__spinner" aria-hidden="true" />{text + (slow ? SLOW_NOTE : '')}</p>
+      <div className="bsc-app__reserve" aria-busy="true" aria-hidden="true" data-reserve>
+        <span /><span /><span />
+      </div>
+    </section>
   );
 }
 
@@ -36,11 +54,20 @@ const NEXT_RETRY = 'Prueba de nuevo en un momento. Si sigue igual, avisa a quien
 const NEXT_ACCESS = 'Si lo necesitas, pide acceso a quien administra el sitio.';
 
 export function ErrorState({ heading, text = 'No se pudo cargar.', onRetry }) {
+  // Mientras se repite la lectura el botón sigue en su sitio (aria-disabled, no disabled) para no perder el foco del teclado.
+  const [retrying, setRetrying] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    Promise.resolve().then(onRetry).catch(() => {}).then(() => { if (alive.current) setRetrying(false); });
+  };
   return (
     <Notice kind="error" heading={heading} role="alert">
       <p>{text}</p>
       <p className="bsc-app__state-next" data-next>{NEXT_RETRY}</p>
-      {onRetry ? <button type="button" className="bsc-app__button" onClick={onRetry}>Reintentar</button> : null}
+      {onRetry ? <button type="button" className="bsc-app__button" aria-disabled={retrying ? 'true' : undefined} onClick={retry}>{retrying ? 'Reintentando…' : 'Reintentar'}</button> : null}
     </Notice>
   );
 }
