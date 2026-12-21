@@ -580,6 +580,11 @@ Hola, ya pasaron unos días desde que recibiste tu pedido {{order}}. Si quieres,
 Si quieres, puedes compartir tu código {{code}} con quien tú elijas. {{benefit}} Es solo una opción.
 ',
 	),
+	'messages/es_CO/routine-consent.md' => array(
+		'sha256' => '5facd963988a19a8858e4e6f637bb835f2c231a6344126c69cec54107b3b39aa',
+		'text' => 'Antes de armar tu rutina: ¿quieres que BSC recuerde tu tipo de piel, tu preocupación y tu presupuesto para próximas conversaciones? Solo se guarda si respondes que sí. Puedes pedir que lo borremos cuando quieras, y si prefieres que no, recibes la rutina igual. Responde sí o no.
+',
+	),
 	'messages/es_CO/routine-proposal.md' => array(
 		'sha256' => '7ee547a64f1e48c476b1a26bdef204eba54cc0d16b4f7fa76bd67aec2113ecfa',
 		'text' => 'Con lo que me contaste armé estas opciones de rutina con productos disponibles hoy:
@@ -747,6 +752,11 @@ mañana
 el lunes, el martes, el miércoles, el jueves, el viernes, el sábado, el domingo
 ',
 	),
+	'messages/es_CO/web-hold.md' => array(
+		'sha256' => 'b2e3994a559888776267906b072daf573e0bd8b9a8dc99350fc88be78636bb36',
+		'text' => 'Recibimos tu mensaje. Una asesora te responderá en cuanto pueda.
+',
+	),
 	'messages/es_CO/web-offline.md' => array(
 		'sha256' => '791afad710e19f95a6632dedeb74faab31b04a4d687cfcc024fd36a2fed6d53a',
 		'text' => '# Fuera de horario y continuidad a WhatsApp
@@ -841,10 +851,10 @@ Pago tardío de taller, para la asesora:
 ',
 	),
 	'messages/es_CO/workshop.md' => array(
-		'sha256' => '370f4da1fbb9d33bf3ff87c0b559a121e8735312fbbb72776e75966747de411d',
+		'sha256' => '4483550d80087fc236e591f90cce10c0614d102c989b029a706d456e4f75dc37',
 		'text' => '# Talleres: aviso de cupos y recordatorio
 
-Cada sección `@@` es un texto aparte. `NotifySeats` usa `seats` (aviso de que ya cabe el grupo de la lista de espera) y `PlanReminder` usa `reminder`, `reminder_mailed` y `calendar` (recordatorio de asistencia, unas 24 horas antes). Marcadores, todos siempre presentes aunque una sección no los use: `workshop` (nombre del taller), `slot` (fecha y hora tal como las publica Talleres en este momento), `seats` (por ejemplo `2 personas`), `venue` (sede vigente) y `url` (enlace para añadir al calendario, solo en `calendar`). `reminder_mailed` se elige cuando Talleres ya mandó su correo de 24 horas: no lo repite, solo recuerda lugar y hora. El aviso de cupos no promete reserva: el cupo se aparta al reservar y pagar. Estas líneas no se envían como están.
+Cada sección `@@` es un texto aparte. `wait_joined`, `wait_exists`, `wait_notified`, `wait_available`, `wait_which`, `wait_withdrawn`, `wait_joined_web` y `wait_blocked` son las respuestas del chat a «avísame si se libera un cupo» (`RequestSeatWait`); las redacta el servidor, no la IA. `NotifySeats` usa `seats` (aviso de que ya cabe el grupo de la lista de espera) y `PlanReminder` usa `reminder`, `reminder_mailed` y `calendar` (recordatorio de asistencia, unas 24 horas antes). Marcadores, todos siempre presentes aunque una sección no los use: `workshop` (nombre del taller), `slot` (fecha y hora tal como las publica Talleres en este momento), `seats` (por ejemplo `2 personas`), `venue` (sede vigente) y `url` (enlace para añadir al calendario, solo en `calendar`). `reminder_mailed` se elige cuando Talleres ya mandó su correo de 24 horas: no lo repite, solo recuerda lugar y hora. El aviso de cupos no promete reserva: el cupo se aparta al reservar y pagar. Estas líneas no se envían como están.
 
 @@ seats
 Hay lugar para {{seats}} en {{workshop}}: {{slot}}. Es solo un aviso: no apartamos cupo y puede llenarse antes de que reserves. Si quieres ir, dime y te preparo el enlace para reservar y pagar.
@@ -854,6 +864,22 @@ Te recordamos tu taller {{workshop}}: {{slot}}, para {{seats}}. Lugar: {{venue}}
 Tu taller {{workshop}} es pronto: {{slot}}, para {{seats}}. Lugar: {{venue}}. El recordatorio también te llegó por correo.
 @@ calendar
 Para añadirlo a tu calendario: {{url}}
+@@ wait_joined
+Listo, te anoto en la lista de espera de {{workshop}} para {{seats}}. Si se libera lugar para todo el grupo, te escribo por este mismo chat, una sola vez. Es solo un aviso: no apartamos cupo y puede llenarse antes de que reserves. Si ya no lo quieres, escribe BAJA y no te avisamos.
+@@ wait_exists
+Ya estás en la lista de espera de {{workshop}}. Si se libera lugar te escribo por este chat, una sola vez. Es solo un aviso: no apartamos cupo.
+@@ wait_notified
+Ya te avisamos de {{workshop}} en este chat. Por ahora no abro otra espera para ese taller. Si quieres reservar, dime y te preparo el enlace.
+@@ wait_available
+Ahora mismo hay lugar para {{seats}} en {{workshop}}, así que no hace falta lista de espera. Si quieres ir, dime y te preparo el enlace para reservar y pagar. Puede llenarse antes de que reserves.
+@@ wait_which
+Con gusto te aviso. ¿De cuál taller? Escríbeme el nombre tal como aparece en la página y cuántas personas serían.
+@@ wait_withdrawn
+Dijiste que no quieres recibir avisos de la tienda, así que no te anoto en la lista de espera. Si cambias de idea, escríbenos y una asesora te ayuda.
+@@ wait_joined_web
+Listo, te anoto en la lista de espera de {{workshop}} para {{seats}}. Si se libera lugar para todo el grupo y esta ventana sigue abierta, te escribo aquí mismo, una sola vez. Si la cierras no puedo escribirte después. Es solo un aviso: no apartamos cupo y puede llenarse antes de que reserves.
+@@ wait_blocked
+Por ahora no pude anotarte en la lista de espera de {{workshop}}. Una asesora lo revisa y te escribe.
 ',
 	),
 	'prompts/campaign-copy.md' => array(
