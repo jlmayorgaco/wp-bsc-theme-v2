@@ -485,7 +485,12 @@ test.describe('UX12 · buscar en toda la bandeja autorizada', () => {
 
   test('funciones puras: parámetros, refinado, páginas y retiro', async () => {
     // store.js es ESM sin dependencias: se copia como .mjs a un temporal para importarlo desde CommonJS.
-    const copy = path.join(require('node:os').tmpdir(), 'bsc-ux12-store-' + process.pid + '.mjs');
+    // store.js importa ../assistant/stepDrafts.js (UX09): se copian los dos a un temporal ESM con la misma estructura.
+    const root = path.join(require('node:os').tmpdir(), 'bsc-ux12-store-' + process.pid);
+    for (const dir of ['conversations', 'assistant']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+    fs.copyFileSync(path.join(plugin, 'app/src/sections/assistant/stepDrafts.js'), path.join(root, 'assistant/stepDrafts.js'));
+    const copy = path.join(root, 'conversations/store.js');
     fs.copyFileSync(path.join(plugin, 'app/src/sections/conversations/store.js'), copy);
     const href = require('node:url').pathToFileURL(copy).href;
     const store = await new Function('url', 'return import(url)')(href);

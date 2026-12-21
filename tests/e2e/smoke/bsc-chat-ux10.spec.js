@@ -536,7 +536,12 @@ test.describe('UX10 · atajos, filtro propio y siguiente pendiente', () => {
   });
 
   test('purgeSession borra el filtro propio de la sesión de la tienda (cierre, otra persona, otra pestaña), no el de la demostración', async () => {
-    const copy = path.join(require('node:os').tmpdir(), 'bsc-ux10-store-' + process.pid + '.mjs');
+    // store.js importa ../assistant/stepDrafts.js (UX09): se copian los dos a un temporal ESM con la misma estructura.
+    const root = path.join(require('node:os').tmpdir(), 'bsc-ux10-store-' + process.pid);
+    for (const dir of ['conversations', 'assistant']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+    fs.writeFileSync(path.join(root, 'package.json'), '{"type":"module"}');
+    fs.copyFileSync(path.join(plugin, 'app/src/sections/assistant/stepDrafts.js'), path.join(root, 'assistant/stepDrafts.js'));
+    const copy = path.join(root, 'conversations/store.js');
     fs.copyFileSync(path.join(plugin, 'app/src/sections/conversations/store.js'), copy);
     const store = await new Function('url', 'return import(url)')(require('node:url').pathToFileURL(copy).href);
     const data = new Map();
@@ -558,7 +563,7 @@ test.describe('UX10 · atajos, filtro propio y siguiente pendiente', () => {
       expect(store.cleanFilters({ term: 5, channel: 'zzz', state: 'bot' })).toEqual({ term: '', channel: '', state: 'bot' });
     } finally {
       delete globalThis.window;
-      fs.rmSync(copy, { force: true });
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 
