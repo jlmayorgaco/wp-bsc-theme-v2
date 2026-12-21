@@ -720,9 +720,10 @@ $scenarios['conexión con el editor de producto y con el módulo'] = static func
 	}
 	$js = (string) file_get_contents( $root . '/assets/js/product-fields.js' );
 	adm04_check( ! preg_match( '/\.style\b|setAttribute\(\s*[\'"]style|innerHTML|insertAdjacentHTML|document\.write|eval\(/', $js ), 'el script no usa estilos en línea ni HTML dinámico' );
-	// El módulo no se toca en esta ficha: nada lo invoca todavía.
+	// IA30 conecta las fichas al asesor de rutina: el módulo solo las lee (for_product), nunca las escribe.
 	$module = (string) file_get_contents( $root . '/src/Module.php' );
-	adm04_check( ! str_contains( $module, 'ProductFacts' ), 'la conexión con Module.php queda para el coordinador' );
+	preg_match_all( '/ProductFacts::(\w+)/', $module, $calls );
+	adm04_check( array() !== $calls[1] && array( 'for_product' ) === array_values( array_unique( $calls[1] ) ), 'el módulo solo lee las fichas con ProductFacts::for_product' );
 };
 
 // ------------------------------------------------------------------ Ejecución, dos pasadas
