@@ -15,13 +15,17 @@ add_filter( 'woocommerce_defer_transactional_emails', '__return_false', PHP_INT_
 add_filter( 'action_scheduler_allow_async_request_runner', '__return_false', PHP_INT_MAX );
 add_filter( 'pre_as_schedule_single_action', static fn(): int => 1, PHP_INT_MAX );
 $calls = array();
+$timeout = false;
 add_filter(
 	'pre_http_request',
-	static function ( $preempt, array $args, string $url ) use ( &$calls ) {
+	static function ( $preempt, array $args, string $url ) use ( &$calls, &$timeout ) {
 		if ( 0 !== strpos( $url, 'https://www.google-analytics.com/mp/collect?' ) ) {
 			return new WP_Error( 'local_analytics_test_network_blocked' );
 		}
 		$calls[] = json_decode( $args['body'], true );
+		if ( $timeout ) {
+			return new WP_Error( 'local_timeout', 'Simulated response timeout' );
+		}
 		return array( 'response' => array( 'code' => 204, 'message' => 'No Content' ) );
 	},
 	PHP_INT_MAX,
@@ -62,6 +66,9 @@ try {
 	$_POST['bsc_ga4_session_id']         = (string) ( time() - 240 );
 
 	$pending = $checkout_order( '2005-02-17 09:00:00', 'wompi' );
+	$pending->update_meta_data( '_wc_order_attribution_source_type', 'referral' );
+	$pending->update_meta_data( '_wc_order_attribution_utm_source', 'l.instagram.com' );
+	$pending->update_meta_data( '_wc_order_attribution_device_type', 'Mobile' );
 	$pending->save();
 	$cod = $checkout_order( '2005-02-17 09:00:00', 'cod' );
 	$cod->set_status( 'processing' );
@@ -71,9 +78,16 @@ try {
 	$verified->set_status( 'on-hold' );
 	$verified->set_date_paid( '2005-02-17 10:00:00' );
 	$verified->set_transaction_id( 'local-ga4-verified' );
+	$verified->update_meta_data( '_wc_order_attribution_source_type', 'utm' );
+	$verified->update_meta_data( '_wc_order_attribution_utm_source', 'instagram' );
+	$verified->update_meta_data( '_wc_order_attribution_utm_medium', 'paid_social' );
+	$verified->update_meta_data( '_wc_order_attribution_device_type', 'Mobile' );
 	$verified->save();
 	ga4_test( ! bsc_analytics_order_is_paid( $verified ), 'Wompi requires verified transaction evidence' );
 	$verified->update_meta_data( '_bsc_wompi_approved_id', 'local-ga4-verified' );
+	$verified->update_meta_data( '_bsc_payment_review_required', 'voided' );
+	ga4_test( ! bsc_analytics_order_is_paid( $verified ) && ! bsc_ga4_order_trackable( $verified ), 'Voided payment is excluded while the stock decision is under review' );
+	$verified->delete_meta_data( '_bsc_payment_review_required' );
 	$verified->save_meta_data();
 	$historic_refund = new WC_Order_Refund();
 	$historic_refund->set_parent_id( $verified->get_id() );
@@ -89,12 +103,67 @@ try {
 	$summary = bsc_metrics_get_summary( '2005-02-17', '2005-02-18' );
 	ga4_test( 1 === $summary['counters']['purchase'] && 24000.0 === $summary['sales']['paid_amount'], 'Dashboard uses verified payment dates and discards old created-order counters' );
 	ga4_test( 1 === $summary['sales']['refund_count'] && 5000.0 === $summary['sales']['refund_amount'], 'Dashboard uses the refund date and includes partial refunds' );
+	ga4_test( 2 === $summary['sales']['web_created'] && 1 === $summary['sales']['web_unverified'] && 0 === $summary['sales']['web_shipped'], 'Creation cohort separates orders without payment evidence' );
+	ga4_test( 1 === $summary['sales']['web_refunds'] && 19000.0 === $summary['sales']['web_net'], 'Web net subtracts each dated partial refund exactly once' );
+	$channels = $summary['sales']['channels'];
+	$paid     = $channels['instagram_paid/mobile'];
+	ga4_test( 1 === $summary['sales']['payments_with_source'] && 0 === $paid['created'] && 1 === $paid['payments'], 'Payment from an older order belongs to the payment period and original channel' );
+	ga4_test( 19000.0 === $paid['gross'] - $paid['refunded'], 'Partial refund returns to the original channel and device' );
+	ga4_test( 1 === $channels['instagram/mobile']['created'] && 0 === $channels['instagram/mobile']['confirmed'], 'A bare Instagram referral is not classified as an ad or a payment' );
+	ga4_test( 1 === $channels['unknown/unknown']['created'] && 0 === $channels['unknown/unknown']['payments'], 'Missing attribution remains separate from direct and paid traffic' );
+	$refund_day = bsc_metrics_period_sales( '2005-02-18', '2005-02-18' );
+	ga4_test( 0.0 === $refund_day['channels']['instagram_paid/mobile']['gross'] && 5000.0 === $refund_day['channels']['instagram_paid/mobile']['refunded'], 'The daily channel table preserves negative cash flow' );
+	ga4_test( 0 === $refund_day['checkout_orders'] && -5000.0 === $refund_day['web_net'], 'Refund-only periods preserve negative net cash flow' );
 	ga4_test( 2 === $summary['top_products'][0]['purchases'] && 24000.0 === $summary['top_products'][0]['revenue'], 'Paid product units and revenue use persisted order line totals' );
 
+	// The same SKU and the same ticket price can represent two distinct, purchasable options.
+	$previous_cart = WC()->cart;
+	try {
+		WC()->cart = new class {
+			public array $lines = array();
+			public function get_cart(): array { return $this->lines; }
+			public function needs_shipping(): bool { return false; }
+		};
+		$signatures = array();
+		foreach ( array( 'rose-01', 'rose-02' ) as $option ) {
+			$line = array(
+				'data'                    => $product,
+				'quantity'                => 2,
+				'line_total'              => 24000,
+				'bsc_product_variant_key' => $option,
+			);
+			WC()->cart->lines = array( $line );
+			$data = bsc_ga4_checkout_data();
+			$signatures[] = $data['cart'];
+			ga4_test(
+				$option === ( $data['ecommerce']['items'][0]['item_variant'] ?? '' )
+				&& $data['ecommerce']['items'][0] === bsc_cart_event_item( $line, 2 )
+				&& 24000.0 === $data['ecommerce']['value'],
+				'Cart and checkout agree on option, quantity and net price for ' . $option
+			);
+		}
+		ga4_test( 2 === count( array_unique( $signatures ) ), 'Same-price options have distinct checkout keys' );
+		WC()->cart->lines[0]['bsc_workshop_slot'] = 'taller-1';
+		ga4_test( 'taller-1' === bsc_ga4_get_cart_items()[0]['item_variant'], 'The workshop slot still takes priority' );
+	} finally {
+		WC()->cart = $previous_cart;
+	}
+
 	$order = $checkout_order( current_time( 'mysql' ), 'bacs' );
+	foreach ( $order->get_items() as $line ) {
+		$line->add_meta_data( '_bsc_product_variant_key', 'rose-02', true );
+	}
 	bsc_ga4_capture_order_context( $order );
 	$order->save();
 	$context = $order->get_meta( BSC_GA4_ORDER_CONTEXT, true );
+	if ( class_exists( 'Wompi_Portal_Pagos_Main' ) ) {
+		$original_settings = Wompi_Portal_Pagos_Main::$settings;
+		Wompi_Portal_Pagos_Main::$settings['testmode'] = 'yes';
+		$pending->update_meta_data( BSC_GA4_ORDER_CONTEXT, $context );
+		bsc_ga4_capture_order_context( $pending );
+		ga4_test( ! $pending->get_meta( BSC_GA4_ORDER_CONTEXT, true ), 'Switching checkout to sandbox clears any prior GA4 context' );
+		Wompi_Portal_Pagos_Main::$settings = $original_settings;
+	}
 	ga4_test( '123456.1710000000' === $context['client_id'], 'GA4 stores checkout consent and client context' );
 	bsc_ga4_deliver_order_event( 'purchase', $order->get_id(), 0 );
 	ga4_test( ! $calls, 'An unpaid order sends no purchase' );
@@ -113,6 +182,7 @@ try {
 	$params = $calls[0]['events'][0]['params'] ?? array();
 	ga4_test( 1 === count( $calls ) && 'purchase' === $calls[0]['events'][0]['name'] && 24000 === $params['value'] && 12000 === $params['items'][0]['price'], 'Server delivers a paid purchase once with the amount actually charged for items' );
 
+	ga4_test( 'rose-02' === ( $params['items'][0]['item_variant'] ?? '' ), 'Verified purchase retains the selected option' );
 	$item_id = array_key_first( $order->get_items() );
 	$refund  = wc_create_refund( array(
 		'order_id'   => $id,
@@ -128,18 +198,106 @@ try {
 		&& $params['transaction_id'] === $event['params']['transaction_id'] && 12000 === $event['params']['value']
 		&& 1 === $event['params']['items'][0]['quantity'], 'Refund uses the purchase transaction ID and refunds only the returned quantity' );
 
+	ga4_test( 'rose-02' === ( $event['params']['items'][0]['item_variant'] ?? '' ), 'WooCommerce partial refund identifies the returned option' );
+	$full = $checkout_order( current_time( 'mysql' ), 'bacs' );
+	$full->set_status( 'processing' );
+	$full->set_date_paid( time() );
+	$full->update_meta_data( BSC_GA4_ORDER_CONTEXT, $context );
+	$full->save();
+	bsc_ga4_deliver_order_event( 'purchase', $full->get_id(), 0 );
+	$full_refund = wc_create_refund( array(
+		'order_id'   => $full->get_id(),
+		'amount'     => 24000,
+		'line_items' => array( array_key_first( $full->get_items() ) => array( 'qty' => 2, 'refund_total' => 24000, 'refund_tax' => array() ) ),
+	) );
+	ga4_test( $full_refund instanceof WC_Order_Refund, 'Full refund succeeds locally without a gateway' );
+	$cleanup[] = $full_refund->get_id();
+	bsc_ga4_deliver_order_event( 'refund', $full_refund->get_id(), 0 );
+	bsc_ga4_deliver_order_event( 'refund', $full_refund->get_id(), 1 );
+	$full_event = $calls[3]['events'][0] ?? array();
+	ga4_test( 4 === count( $calls ) && 'refund' === $full_event['name'] && 24000 === $full_event['params']['value']
+		&& 2 === $full_event['params']['items'][0]['quantity']
+		&& $calls[2]['events'][0]['params']['transaction_id'] === $full_event['params']['transaction_id'], 'Full refund sends the original transaction and two units once' );
+
+	$timeout_refund = wc_create_refund( array( 'order_id' => $id, 'amount' => 1000 ) );
+	ga4_test( $timeout_refund instanceof WC_Order_Refund, 'Timeout fixture keeps the WooCommerce refund' );
+	$cleanup[] = $timeout_refund->get_id();
+	$timeout = true;
+	bsc_ga4_deliver_order_event( 'refund', $timeout_refund->get_id(), 0 );
+	$timeout = false;
+	bsc_ga4_deliver_order_event( 'refund', $timeout_refund->get_id(), 1 );
+	ga4_test( 5 === count( $calls ) && 'unconfirmed' === wc_get_order( $timeout_refund->get_id() )->get_meta( BSC_GA4_DELIVERED, true ), 'A lost response leaves the refund for review without duplicating it' );
+
+	$early = $checkout_order( current_time( 'mysql' ), 'bacs' );
+	$early->set_status( 'processing' );
+	$early->set_date_paid( time() );
+	$early->update_meta_data( BSC_GA4_ORDER_CONTEXT, $context );
+	$early->save();
+	$quick = wc_create_refund( array( 'order_id' => $early->get_id(), 'amount' => 5000 ) );
+	$cleanup[] = $quick->get_id();
+	bsc_ga4_deliver_order_event( 'refund', $quick->get_id(), 0 );
+	ga4_test( 5 === count( $calls ), 'A refund waits while the original purchase is still pending delivery' );
+	bsc_ga4_deliver_order_event( 'purchase', $early->get_id(), 0 );
+	bsc_ga4_deliver_order_event( 'refund', $quick->get_id(), 1 );
+	ga4_test( 7 === count( $calls ) && 'purchase' === $calls[5]['events'][0]['name'] && 'refund' === $calls[6]['events'][0]['name'], 'Retry delivers the refund after its accepted purchase' );
+
+	$older = wc_get_order( $early->get_id() );
+	$older->set_date_created( time() - 8 * DAY_IN_SECONDS );
+	$older->set_date_paid( time() - 7 * DAY_IN_SECONDS );
+	$older->save();
+	$late = wc_create_refund( array( 'order_id' => $older->get_id(), 'amount' => 3000 ) );
+	$cleanup[] = $late->get_id();
+	$older->set_created_via( 'admin' );
+	$older->save();
+	bsc_ga4_deliver_order_event( 'refund', $late->get_id(), 0 );
+	ga4_test( 7 === count( $calls ), 'A non-web sale cannot emit a web refund' );
+	$older->set_created_via( 'checkout' );
+	$older->set_payment_method( 'wompi' );
+	$older->set_transaction_id( 'test-approved' );
+	$older->update_meta_data( '_bsc_wompi_approved_id', 'test-approved' );
+	$older->update_meta_data( '_bsc_wompi_approved_environment', 'test' );
+	$older->save();
+	bsc_ga4_deliver_order_event( 'refund', $late->get_id(), 0 );
+	ga4_test( 7 === count( $calls ) && ! bsc_analytics_order_is_paid( $older ), 'Sandbox evidence excludes a refund even if the current gateway has changed' );
+	$older->set_payment_method( 'bacs' );
+	ga4_test( ! bsc_analytics_order_is_paid( $older ), 'Changing a payment label cannot turn a sandbox approval into a sale' );
+	$older->delete_meta_data( '_bsc_wompi_approved_environment' );
+	$older->delete_meta_data( '_bsc_wompi_approved_id' );
+	$older->set_transaction_id( '' );
+	$older->save();
+	bsc_ga4_deliver_order_event( 'refund', $late->get_id(), 0 );
+	ga4_test( 8 === count( $calls ) && 'refund' === $calls[7]['events'][0]['name'], 'A new refund remains eligible a week after the original purchase' );
+
 	set_transient( $context['consent_key'], 'denied', DAY_IN_SECONDS );
 	$second = wc_create_refund( array( 'order_id' => $id, 'amount' => 5000 ) );
-	ga4_test( $second instanceof WC_Order_Refund, 'Second partial refund is valid in WooCommerce' );
+	ga4_test( $second instanceof WC_Order_Refund, 'Additional partial refund is valid in WooCommerce' );
 	$cleanup[] = $second->get_id();
 	bsc_ga4_deliver_order_event( 'refund', $second->get_id(), 0 );
-	ga4_test( 2 === count( $calls ), 'Revocation prevents further GA4 delivery' );
-	delete_transient( $context['consent_key'] );
+	ga4_test( 8 === count( $calls ), 'Revocation prevents further GA4 delivery' );
 } finally {
+	if ( ! empty( $context['consent_key'] ) ) {
+		delete_transient( $context['consent_key'] );
+	}
 	foreach ( array_reverse( $cleanup ) as $id ) {
 		$record = wc_get_order( $id );
 		if ( $record instanceof WC_Abstract_Order ) {
 			$record->delete( true );
+		}
+	}
+	// HPOS can leave refund lines after deleting their test order. Only touch this run's
+	// private product and refund IDs, never historical fixtures or live orders.
+	global $wpdb;
+	$refund_lines = $wpdb->get_results( $wpdb->prepare(
+		"SELECT i.order_item_id, i.order_id FROM {$wpdb->prefix}woocommerce_order_items i
+		 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id
+		 WHERE m.meta_key = '_product_id' AND m.meta_value = %s AND i.order_item_name = %s",
+		(string) $product->get_id(),
+		$product->get_name()
+	) );
+	foreach ( $refund_lines as $row ) {
+		if ( in_array( (int) $row->order_id, $cleanup, true ) && ! wc_get_order( (int) $row->order_id )
+			&& wc_get_order_item_meta( (int) $row->order_item_id, '_refunded_item_id', true ) ) {
+			wc_delete_order_item( (int) $row->order_item_id );
 		}
 	}
 	$product->delete( true );

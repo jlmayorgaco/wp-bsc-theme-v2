@@ -348,6 +348,30 @@ function v6_error( array $out, int $status, string $message ): void {
 }
 
 $cases = array(
+	'pedido pendiente solo en la sesión verificada y mientras siga por pagar' => static function ( V6World $w ): void {
+		$sid = str_repeat( 'a', 32 );
+		$marker = 'Pago BSC 123 ' . str_repeat( 'b', 64 );
+		$valid = 'https://www.tienda.test/checkout/order-pay/123/?pay_for_order=true&key=wc_order_test';
+		$url = $valid;
+		$action = new CheckoutAction(
+			static fn(): array => array( array( 'at' => V6_T0, 'text' => $marker, 'seq' => 2 ) ),
+			static fn(): bool => false,
+			static fn(): bool => true,
+			new FixedClock( new DateTimeImmutable( '@' . V6_T0 ) ),
+			V6_BASE,
+			static function ( string $key, int $order, string $text ) use ( &$url, $marker, $sid ): ?string {
+				return $sid === $key && 123 === $order && $text === $marker ? $url : null;
+			}
+		);
+		$key = '00000000-0000-4000-8000-000000000001';
+		$preview = $action->preview( $sid, 0 );
+		v6_check( 'ready' === $preview['status'] && ! isset( $preview['url'] ) && 'revoked' === $action->preview( str_repeat( 'c', 32 ), 0 )['status'], 'Sin clave en la vista y sin acceso entre sesiones.' );
+		v6_check( $valid === $action->go( $sid, $key, 0 )['url'], 'Cuenta verificada con pago pendiente.' );
+		foreach ( array( null, str_replace( '123', '321', $valid ), str_replace( 'www.tienda.test', 'otro.test', $valid ), $valid . '&next=otro' ) as $target ) {
+			$url = $target;
+			v6_check( 'revoked' === $action->go( $sid, $key, 0 )['status'], 'No reabre pagos cerrados o de destino inesperado.' );
+		}
+	},
 	'sin enlace: no hay acción y no se consulta el registro' => static function ( V6World $w ): void {
 		$s = $w->open();
 		v6_expect( $w->preview( $s ), 200, array( 'status' => 'none' ), 'Sin enlace no hay botón.' );

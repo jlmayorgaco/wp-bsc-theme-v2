@@ -14,6 +14,8 @@ use InvalidArgumentException;
 
 /** Vínculo entre una identidad del canal y un cliente verificado. */
 final readonly class Identity {
+	/** Duración de autorización de lectura para WhatsApp. */
+	public const WHATSAPP_READ_TTL = 86400;
 	/**
 	 * Construye una identidad independiente por canal y cuenta.
 	 *
@@ -48,6 +50,7 @@ final readonly class Identity {
 	 * @return bool Si existe un vínculo verificado hasta ese instante.
 	 */
 	public function is_verified_at( DateTimeImmutable $now ): bool {
-		return null !== $this->verified_at && $this->verified_at <= $now;
+		return null !== $this->verified_at && $this->verified_at <= $now &&
+			( 'whatsapp' !== $this->channel || $now->getTimestamp() - $this->verified_at->getTimestamp() < self::WHATSAPP_READ_TTL );
 	}
 }

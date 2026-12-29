@@ -54,7 +54,8 @@ final class OperationsStore implements OperationsStorePort {
 		private readonly AuditStore $audit,
 		private readonly Clock $clock,
 		callable $account_key,
-		callable $probe
+		callable $probe,
+		private readonly ?Closure $approval_scope = null
 	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,40}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
@@ -75,7 +76,13 @@ final class OperationsStore implements OperationsStorePort {
 		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
-		return 'bsc_chat_ops_' . hash( 'sha256', $account . ':' . $team . ':' . $channel );
+		// Un número, una app o unas claves nuevas no heredan la salida autorizada para otra configuración.
+		$scope = '';
+		if ( 'web' !== $channel && null !== $this->approval_scope ) {
+			$fingerprint = ( $this->approval_scope )( $channel );
+			$scope = ':' . ( is_string( $fingerprint ) && preg_match( '/^[a-f0-9]{64}$/D', $fingerprint ) ? $fingerprint : 'unconfigured' );
+		}
+		return 'bsc_chat_ops_' . hash( 'sha256', $account . ':' . $team . ':' . $channel . $scope );
 	}
 
 	/**
@@ -149,7 +156,11 @@ final class OperationsStore implements OperationsStorePort {
 		$row = $this->db->get_row(
 			$this->db->prepare(
 				"SELECT COALESCE(MAX(CASE WHEN j.state='pending' THEN GREATEST(0,TIMESTAMPDIFF(SECOND,j.due_at,UTC_TIMESTAMP())) ELSE 0 END),0) AS queue_lag,
-				COALESCE(SUM(j.state IN ('failed','uncertain')),0) failures
+				COALESCE(SUM(j.state IN ('failed','uncertain')),0) failures,
+				COALESCE(SUM(GREATEST(0,CAST(j.attempts AS SIGNED)-1)),0) retries,
+				COALESCE(SUM(j.state='uncertain'),0) uncertain,
+				MAX(CASE WHEN j.state='done' THEN j.due_at END) last_execution,
+				MAX(CASE WHEN j.state='done' THEN GREATEST(0,TIMESTAMPDIFF(SECOND,j.created_at,j.due_at)) END) max_elapsed
 				FROM `{$p}jobs` j JOIN `{$p}threads` t ON t.id=j.thread_id
 				JOIN `{$p}identities` i ON i.id=t.identity_id
 				WHERE t.team_id=%d AND i.channel=%s AND i.account_key=UNHEX(%s)",
@@ -184,6 +195,10 @@ final class OperationsStore implements OperationsStorePort {
 		return array(
 			'queue_lag_seconds' => $lag,
 			'failed_jobs'       => $failed,
+			'retries'           => (int) $row['retries'],
+			'uncertain_jobs'    => (int) $row['uncertain'],
+			'last_execution'    => $row['last_execution'] ?? null,
+			'max_elapsed_s'     => isset( $row['max_elapsed'] ) ? (int) $row['max_elapsed'] : null,
 			'review'            => $probe['review'] || ! $probe['connected'] || $failed > 0 || $lag > 300,
 			'connected'         => $probe['connected'],
 			'inbound'           => $probe['inbound'],

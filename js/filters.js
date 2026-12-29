@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const minPercent = ((Number(minInput.value) - rangeMin) / rangeSize) * 100;
     const maxPercent = ((Number(maxInput.value) - rangeMin) / rangeSize) * 100;
     const formattedMin = formatPrice(minInput.value);
-    const formattedMax = formatPrice(maxInput.value);
+    const formattedMax = maxInput.value === maxInput.max ? 'Sin límite' : formatPrice(maxInput.value);
 
     minOutput.value = formattedMin;
     maxOutput.value = formattedMax;
@@ -221,11 +221,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const getPageOnePath = (pathname) => pathname.replace(/\/page\/\d+\/?$/, '/');
 
+  // Choosing a brand or sorting should not silently apply a price ceiling.
+  const isDefaultValue = (form, name, value) => (
+    (name === 'min_price' && value === form.elements.min_price?.min)
+    || (name === 'max_price' && value === form.elements.max_price?.max)
+    || (name === 'orderby' && value === 'menu_order')
+  );
+
   const buildCatalogPublicUrl = (form) => {
     const params = new URLSearchParams();
 
     for (const [name, value] of new FormData(form).entries()) {
-      if (!name || PUBLIC_URL_EXCLUDED_NAMES.has(name) || value === '') {
+      if (!name || PUBLIC_URL_EXCLUDED_NAMES.has(name) || value === '' || isDefaultValue(form, name, value)) {
         continue;
       }
 
@@ -248,11 +255,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let activeRequest = null;
+    const showRetry = (url) => {
+      const message = $('<div>', { class: 'bsc__products-empty', role: 'status' });
+      $('<p>', { text: 'No pudimos cargar los productos.' }).appendTo(message);
+      $('<a>', { href: url, text: 'Volver a cargar con estos filtros' }).appendTo(message);
+      $('#bscProductsContainer').empty().append(message);
+      $('#bscPaginationContainer').empty();
+      document.dispatchEvent(new CustomEvent('bsc:catalog-updated'));
+    };
 
     $form.on('change', 'input, select', function () {
       const form = $form[0];
       const publicUrl = buildCatalogPublicUrl(form);
-      const ajaxData = $form.serializeArray();
+      const ajaxData = $form.serializeArray().filter(({ name, value }) => !isDefaultValue(form, name, value));
 
       ajaxData.push(
         { name: 'action', value: 'bsc_filter_products' },
@@ -270,34 +285,32 @@ document.addEventListener('DOMContentLoaded', () => {
         url: bsc_ajax.ajax_url,
         data: ajaxData,
         beforeSend: function () {
-          $('#bscProductsContainer').html(`
-            <div class="bsc__loading">
+          $('#bscProductsContainer').attr('aria-busy', 'true').html(`
+            <div class="bsc__loading" role="status">
               <div class="bsc__spinner"></div>
               <p class="bsc__loading-text">Cargando productos...</p>
             </div>
           `);
         },
         success: function (response) {
-          if (response.success) {
-            Object.entries(response.data).forEach(([selector, value]) => {
-              $(selector).html(value);
-            });
-          } else {
-            $('#bscProductsContainer').html(
-              typeof bsc_filters !== 'undefined' ? bsc_filters.empty_products_html : ''
-            );
-            $('#bscPaginationContainer').empty();
+          const cards = response?.data?.['#bscProductsContainer'];
+          if (!response?.success || typeof cards !== 'string' || !cards.trim()) {
+            showRetry(publicUrl);
+            return;
           }
+          $('#bscProductsContainer').html(cards);
+          $('#bscPaginationContainer').html(response.data['#bscPaginationContainer'] || '');
+          document.dispatchEvent(new CustomEvent('bsc:catalog-updated', { detail: response.data.catalog_list }));
         },
         error: function (_jqXHR, textStatus) {
           if (textStatus === 'abort') {
             return;
           }
 
-          $('#bscProductsContainer').html('<p>Error al cargar productos.</p>');
-          $('#bscPaginationContainer').empty();
+          showRetry(publicUrl);
         },
         complete: function () {
+          $('#bscProductsContainer').removeAttr('aria-busy');
           activeRequest = null;
         },
       });

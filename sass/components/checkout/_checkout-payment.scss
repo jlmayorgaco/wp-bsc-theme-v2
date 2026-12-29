@@ -80,10 +80,29 @@
 }
 
 form.checkout #payment {
-  // A sole redirect gateway needs no visible selector. Keep its checked input
-  // in the form, and retain the selector whenever there are choices or fields.
-  > .wc_payment_methods:has(> :is(.payment_method_wompi, .payment_method_wompi_wwp):only-child):not(:has(.payment_box)) {
+  > .wc_payment_methods {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .bsc-wompi-next {
+    margin: 0.5rem 0;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .input-radio:not(:checked) ~ .bsc-wompi-next {
     display: none;
+  }
+
+  .bsc-checkout-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+    font-size: 1.125rem;
   }
 
   // WooCommerce adds an inline white overlay while updating totals. Keep its
@@ -123,48 +142,95 @@ form.checkout #payment {
 }
 
 
-@mixin mq($max) {
-  @media (max-width: $max) {
-    @content;
+.bsc__page--checkout {
+  .bsc-checkout-step {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .bsc-checkout-final {
+    padding-top: 0;
+  }
+
+  #place_order {
+    width: 100%;
+    min-height: 48px;
+    margin: 1rem 0;
+    padding-inline: 0.75rem;
   }
 }
 
-$bp-tablet: 768px;
-$bp-mobile: 480px;
-// =======================================================
-// 5) Mobile
-// =======================================================
-@include mq($bp-mobile) {
-#place_order {
-    font-family: "Helvetica", sans-serif;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    border-radius: 30px;
-    cursor: pointer;
-    display: inline-block;
-    padding: 10px 30px;
-    transition: background-color 0.3s ease-in-out, border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out, transform 0.3s ease-in-out;
-    box-sizing: border-box;
-    border: 2px solid transparent;
-    background-color: var(--color--text);
-    color: white;
-    display: block;
-    margin-top: 35px;
-    margin-left: 0px;
-    margin-right: 0px;
+.bsc__page--checkout .bsc-review-status {
+  margin: 0 0 1rem;
+  line-height: 1.45;
+  color: var(--color--text);
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+
+  .bsc-review-retry {
     width: 100%;
-
-
-    position: fixed;
-    bottom: calc(21px + env(safe-area-inset-bottom));
-    left: 10px;
-    width: min(290px, calc(100vw - 86px));
-    padding-inline: 8px;
-    min-height: 44px;
-    background-color: #333;
+    min-height: 48px;
+    padding: 0.625rem 1rem;
+    border: 0;
+    border-radius: 30px;
+    font: inherit;
+    font-weight: 700;
+    background: var(--color--text);
     color: white;
-    border: 2px solid white;
-    z-index: 1000;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+  }
 }
+
+// Keep WooCommerce's payment lock intact until a fresh quote replaces the old one.
+form.checkout.bsc-review-failed {
+  #bsc-review-summary,
+  #payment {
+    display: none;
+  }
+}
+
+.woocommerce-checkout .footer__shopping-cart {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .bsc__page--dual.bsc__page--checkout {
+    flex-direction: column;
+
+    .bsc__page-2 {
+      display: contents;
+    }
+
+    .bsc-checkout-bag,
+    .bsc-checkout-final {
+      width: 100%;
+      background: var(--bsc-color-accent);
+    }
+
+    .bsc-checkout-bag {
+      order: -1;
+    }
+
+    .bsc__checkout-logo {
+      display: none;
+    }
+
+    .bsc-checkout-step {
+      margin: 0.5rem 0 1rem;
+    }
+  }
+
+  .woocommerce-checkout .footer__whatsapp {
+    position: static;
+    margin: 0 auto 1rem;
+  }
 }

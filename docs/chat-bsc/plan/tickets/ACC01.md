@@ -20,6 +20,7 @@ Evaluar WCAG 2.2 AA en recorridos con teclado y lector de pantalla. Añadir dete
 
 - `docs/chat-bsc/pruebas/accesibilidad.md`
 - `tests/e2e/smoke/bsc-chat-acc01.spec.js`
+- `plugins/bsc-chat/assets/js/widget.js`
 - `docs/chat-bsc/evidencia/aceptacion/ACC01.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. Consultar [interfaz](../INTERFAZ.md). Integración recompila los artefactos compartidos desde las fuentes.

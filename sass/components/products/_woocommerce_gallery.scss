@@ -235,6 +235,14 @@
     flex: 0 0 100%;
   }
 
+  // Reserve the thumbnail row before FlexSlider inserts its viewport and controls.
+  // Single-image products need no extra space.
+  .woocommerce-product-gallery:has(> .woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:nth-child(2))::after {
+    content: "";
+    flex: 0 0 100%;
+    height: var(--thumb-h);
+  }
+
   .bsc__product-gallery {
     --thumb-w: 90px;
     --thumb-h: var(--thumb-w);

@@ -189,7 +189,8 @@ final readonly class InboxReader {
 			'channel'       => $row['channel'],
 			'display_name'  => self::alias( (string) $row['identity_id'], (string) $row['channel'] ),
 			'last_at'       => self::date( $row['last_activity_at'] )->format( 'Y-m-d\TH:i:s.u\Z' ),
-			'verified'      => isset( $row['customer_id'], $row['verified_at'] ),
+			'verified'      => isset( $row['customer_id'], $row['verified_at'] ) && ( 'whatsapp' !== $row['channel']
+				|| self::date( $row['verified_at'] )->getTimestamp() > time() - \BSC\Chat\Domain\Inbox\Identity::WHATSAPP_READ_TTL ),
 			'read_sequence' => (int) $row['read_sequence'],
 			'unread'        => (int) $row['unread'],
 			'preview'       => $preview && isset( $row['message_id'] ) ? $this->message( $row['id'], $row ) : null,

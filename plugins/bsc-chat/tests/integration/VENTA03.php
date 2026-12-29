@@ -610,6 +610,39 @@ function v3_scenarios(): array {
 			return $world->signature();
 		},
 		// «Un protector solar suave y dos espumas calmantes»: pide la variante que falta; con las variantes dichas, dos líneas y tres unidades.
+		'worded_lines' => static function (): string {
+			$world = new V3World( v3_data() );
+			$turn  = v3_process( $world );
+			$out   = v3_say( $world, $turn, 'Quiero comprar protector solar suave y dos espumas calmantes' );
+			$reply = $world->last_bot();
+			v3_check( 'suggested' === $out && 0 === $world->quotes && null === $world->cart, 'worded_lines: pide aclarar sin cotizar (' . $out . ')' );
+			v3_check( str_contains( $reply, 'Protector solar de arroz 50 ml' ) && str_contains( $reply, 'Espuma limpiadora de té verde 120 ml' ), 'worded_lines: conserva ambos productos' );
+			v3_untouched( $world );
+			return $world->signature();
+		},
+		'remove_correction' => static function (): string {
+			$world = new V3World( v3_data() );
+			$turn  = v3_process( $world );
+			v3_say( $world, $turn, V3_ACEITE . ' y ' . V3_TONICO );
+			foreach ( array( 'No quiero quitar el tónico', 'No, no quiero quitar el tónico', 'Nunca quiero quitar el tónico', 'No, quiero quitar el tónico y pagar', 'No quiero quitar el aceite' ) as $negative ) {
+				v3_check( 'none' === v3_builder( $world )->edit( $world->cart, $negative )['status'], 'correction: rechaza «' . $negative . '»' );
+			}
+			$out = v3_say( $world, $turn, 'No, quiero quitar el tónico' );
+			v3_check( 'pending' === $out && 'cart-1:2:1/SIM-LUM-01-100MLx2@6110000' === $world->bag(), 'correction: quita solo el tónico (' . $out . ')' );
+			v3_check( 0 === $world->events( 'Selección aprobada' ) && 1 === $world->events( 'Propuesta de selección · cotización cart-1 v2' ), 'correction: v2 queda pendiente' );
+			v3_say( $world, $turn, 'sí' );
+			v3_check( 1 === $world->events( 'Selección aprobada por la clienta · cotización cart-1 v2' ) && 0 === $world->events( 'Selección aprobada por la clienta · cotización cart-1 v1' ), 'correction: el sí solo aprueba v2' );
+			foreach ( array( 'No quiero quitar el tónico', 'No, no quiero quitar el tónico', 'Nunca quiero quitar el tónico' ) as $negative ) {
+				$other = new V3World( v3_data() );
+				$again = v3_process( $other );
+				v3_say( $other, $again, V3_ACEITE . ' y ' . V3_TONICO );
+				$bag = $other->bag();
+				v3_say( $other, $again, $negative );
+				v3_say( $other, $again, 'sí' );
+				v3_check( $bag === $other->bag() && 1 === $other->quotes && 0 === $other->events( 'Selección aprobada' ), 'correction: negación no elimina ni aprueba «' . $negative . '»' );
+			}
+			return $world->signature();
+		},
 		'two_lines'   => static function (): string {
 			$world = new V3World( v3_data() );
 			$turn  = v3_process( $world );
@@ -738,6 +771,22 @@ function v3_scenarios(): array {
 			return $world->signature();
 		},
 		// Editar una cantidad invalida lo aprobado antes y un cambio en ráfaga invalida la propuesta anterior.
+		'add'         => static function (): string {
+			$world = new V3World( v3_data() );
+			$turn = v3_process( $world );
+			v3_check( BuildSelection::requested( 'Quisiera una cotización de ' . V3_ACEITE ), 'cotización por texto' );
+			v3_check( ! BuildSelection::requested( 'No quiero comprar ' . V3_ACEITE ) && ! BuildSelection::requested( 'Quiero saber el precio' ), 'consulta sin acción' );
+			v3_say( $world, $turn, V3_ACEITE );
+			v3_say( $world, $turn, 'Agrega ' . V3_TONICO );
+			v3_check( 2 === $world->quotes && 2 === count( $world->current( 'thread' )->lines ), 'agregar conserva las líneas existentes' );
+			v3_say( $world, $turn, 'Agrega ' . V3_TONICO );
+			v3_check( 3 === $world->quotes && 2 === $world->current( 'thread' )->lines[1]->quantity, 'agregar suma unidades' );
+			v3_say( $world, $turn, 'Cotiza mi carrito' );
+			v3_check( 3 === $world->quotes && 2 === $world->events( 'Propuesta de selección · cotización cart-1 v3' ), 'consultar el total vigente sin duplicar la cotización' );
+			v3_say( $world, $turn, 'Confirmo la cotización' );
+			v3_check( 1 === $world->events( 'Selección aprobada por la clienta · cotización cart-1 v3' ), 'aprobación de la última versión' );
+			return $world->bag();
+		},
 		'edit'        => static function (): string {
 			$world = new V3World( v3_data() );
 			$turn  = v3_process( $world );

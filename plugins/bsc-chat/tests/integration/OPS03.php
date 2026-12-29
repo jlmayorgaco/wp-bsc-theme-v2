@@ -366,7 +366,8 @@ try {
 	ops03_do( 'rest_api_init' );
 	// 40 de los tickets anteriores, 8 de conocimiento (IA13), 3 de autonomía (ADM02) y 6 de guías (ADM18) conectadas por ADM19,
 	// 4 de claves de proveedores (ADM20: estado, guardar, borrar y generar la clave de cifrado) y 12 de OPS04: campo de pruebas (3), activación de canales (1), auditoría (1), acciones adicionales (3) y seguimientos (4).
-	ops03_check( 98 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
+	ops03_check( isset( $GLOBALS['routes']['POST /connection-check/verify'] ), 'comprobación explícita de acceso' );
+	ops03_check( 99 === count( $GLOBALS['routes'] ), 'rutas conectadas: ' . count( $GLOBALS['routes'] ) );
 	foreach ( array_keys( $GLOBALS['routes'] ) as $route ) {
 		ops03_check( ! str_contains( $route, 'webhooks' ), 'ningún webhook público al arrancar' );
 	}
@@ -457,7 +458,8 @@ try {
 	}
 	$GLOBALS['routes'] = array();
 	ops03_do( 'rest_api_init' );
-	ops03_check( 98 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
+	ops03_check( isset( $GLOBALS['routes']['POST /connection-check/verify'] ), 'comprobación explícita de acceso' );
+	ops03_check( 99 === count( $GLOBALS['routes'] ), 'rutas en supervisado' );
 	Module::receive( array( ops03_event( 'cuenta-real-1', 'evt-real', 'Hola', 'cliente-2' ) ) );
 	ops03_drain();
 	ops03_check( $before_threads + 1 === ops03_count( 'threads' ), 'el canal real crea su hilo' );

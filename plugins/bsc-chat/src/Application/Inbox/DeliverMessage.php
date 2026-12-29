@@ -131,7 +131,7 @@ final readonly class DeliverMessage {
 				}
 				$body = $m->body;
 				if ( 'link' === $m->kind ) {
-					if ( ! $human || null === $this->resolve_link ) {
+					if ( ! ( $human || $bot ) || null === $this->resolve_link ) {
 						return false;
 					}
 					$body = ( $this->resolve_link )( $c );

@@ -37,6 +37,7 @@ final class CheckoutAction {
 	private const KEY   = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 	private const TOKEN = '/^[a-f0-9]{64}$/D';
 	private const PIECE = 'Enlace de compra BSC: ';
+	public const ORDER_MARKER = '/^Pago BSC ([1-9]\d{0,8}) [a-f0-9]{64}$/D';
 	private const LIMIT = 100;
 	/** Páginas de `LIMIT` respuestas que se miran hacia atrás: las últimas 1000 respuestas de la sesión. */
 	private const PAGES = 10;
@@ -59,7 +60,8 @@ final class CheckoutAction {
 		private readonly Closure $probe,
 		private readonly Closure $claim,
 		private readonly Clock $clock,
-		private readonly string $base
+		private readonly string $base,
+		private readonly ?Closure $repay = null
 	) {
 		if ( 1 !== preg_match( '~^https://[a-zA-Z0-9.-]{1,253}(?::[0-9]{1,5})?/(?:[a-zA-Z0-9._/-]+/)?$~D', $base ) ) {
 			throw new InvalidArgumentException( 'invalid_checkout_url' );
@@ -133,6 +135,7 @@ final class CheckoutAction {
 		// De la más reciente hacia atrás: la primera entrega válida es la última. Acotado a PAGES páginas (las últimas 1000 respuestas);
 		// un enlace más antiguo se trata como inexistente, nunca se entrega uno anterior por error.
 		$token  = null;
+		$order  = null;
 		$at     = 0;
 		$before = 0;
 		for ( $page = 0; $page < self::PAGES && null === $token; ++$page ) {
@@ -143,6 +146,12 @@ final class CheckoutAction {
 			}
 			foreach ( $rows as $row ) {
 				$text = $row['text'] ?? null;
+				if ( is_string( $text ) && preg_match( self::ORDER_MARKER, $text, $fields ) ) {
+					$order = (int) $fields[1];
+					$token = $text;
+					$at    = (int) $row['at'];
+					break;
+				}
 				if ( is_string( $text ) && str_starts_with( $text, self::PIECE . $this->base ) && 1 === preg_match( self::TOKEN, substr( $text, strlen( self::PIECE . $this->base ) ) ) ) {
 					$token = substr( $text, strlen( self::PIECE . $this->base ) );
 					$at    = (int) $row['at'];
@@ -167,14 +176,21 @@ final class CheckoutAction {
 			);
 		}
 		try {
-			$live = true === ( $this->probe )( $token );
+			if ( null !== $order ) {
+				$url = null === $this->repay ? null : ( $this->repay )( $sid, $order, $token );
+				$origin = explode( '/', $this->base )[2];
+				$live = is_string( $url ) && 1 === preg_match( '~^https://' . preg_quote( $origin, '~' ) . '/(?:[a-zA-Z0-9_-]+/)*order-pay/' . $order . '/?\?pay_for_order=true&key=wc_order_[a-zA-Z0-9_-]+$~D', $url );
+			} else {
+				$live = true === ( $this->probe )( $token );
+				$url  = $this->base . $token;
+			}
 		} catch ( Throwable $error ) {
 			throw new OperationRejected( 'unavailable' );
 		}
 		return array(
 			'status'     => $live ? 'ready' : 'revoked',
 			'expires_in' => $left,
-			'url'        => $live ? $this->base . $token : '',
+			'url'        => $live ? $url : '',
 		);
 	}
 }

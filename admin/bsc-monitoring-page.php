@@ -4,6 +4,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/bsc-monitoring-queues.php';
+
 add_action( 'admin_enqueue_scripts', 'bsc_enqueue_monitoring_admin_assets' );
 add_action( 'admin_init', 'bsc_handle_monitoring_settings_save' );
 
@@ -93,8 +95,8 @@ function bsc_handle_monitoring_settings_save(): void {
 function bsc_monitoring_status_label( string $status ): string {
 	$labels = array(
 		'ok'       => 'OK',
-		'warning'  => 'Atencion',
-		'critical' => 'Critico',
+		'warning'  => 'Atención',
+		'critical' => 'Crítico',
 		'info'     => 'Info',
 	);
 
@@ -142,6 +144,7 @@ function bsc_monitoring_count_email_failures( array $rows ): int {
 		array_filter(
 			$rows,
 			static fn( array $row ): bool => 'failed' === (string) ( $row['status'] ?? '' )
+				&& ( bsc_monitoring_hours_since_mysql( (string) ( $row['sent_at'] ?? '' ) ) ?? INF ) <= 24
 		)
 	);
 }
@@ -515,6 +518,7 @@ function bsc_monitoring_build_checks(): array {
 	$email_rows         = function_exists( 'bsc_get_recent_order_email_log_rows' ) ? bsc_get_recent_order_email_log_rows( 50 ) : array();
 	$email_failures     = bsc_monitoring_count_email_failures( $email_rows );
 	$last_email_sent_at = (string) ( $email_rows[0]['sent_at'] ?? '' );
+	$recent_mail        = ( bsc_monitoring_hours_since_mysql( $last_email_sent_at ) ?? INF ) <= 24;
 	$failed_orders_24h  = bsc_monitoring_count_orders( array( 'failed' ), 24 );
 	$cancelled_24h      = bsc_monitoring_count_orders( array( 'cancelled' ), 24 );
 	$orders_24h         = bsc_monitoring_count_orders( array( 'processing', 'completed', 'preparing', 'shipped' ), 24 );
@@ -556,21 +560,23 @@ function bsc_monitoring_build_checks(): array {
 	);
 
 	$checks[] = array(
-		'title'       => 'Emails de pedido',
-		'status'      => $email_failures > 0 ? 'critical' : ( empty( $email_rows ) ? 'warning' : 'ok' ),
-		'value'       => empty( $email_rows ) ? 'Sin eventos recientes' : sprintf( '%d fallos recientes', $email_failures ),
-		'description' => $last_email_sent_at !== '' ? 'Ultimo evento: ' . $last_email_sent_at : 'Aun no hay log de emails asociados a orden.',
+		'title'       => 'Correos de pedido de BSC',
+		'status'      => $email_failures > 0 ? 'critical' : ( $recent_mail ? 'ok' : 'info' ),
+		'value'       => ! $recent_mail ? 'Sin intentos en 24 h' : ( 1 === $email_failures ? '1 intento fallido en 24 h' : sprintf( '%d intentos fallidos en 24 h', $email_failures ) ),
+		'description' => $last_email_sent_at !== '' ? 'Muestra de hasta 50 intentos. El último se registró el ' . $last_email_sent_at . '. Verifica la entrega en el proveedor.' : 'Aún no hay registros de envío asociados a un pedido.',
 		'action'      => 'Abrir Emails BSC',
 		'url'         => admin_url( 'admin.php?page=bsc-followup-emails' ),
 	);
 
+	$checks = array_merge( $checks, bsc_monitoring_queue_checks() );
+
 	$checks[] = array(
-		'title'       => 'Followup cron',
-		'status'      => ! $next_followup || ( null !== $last_followup_age && $last_followup_age > 36 ) ? 'warning' : 'ok',
+		'title'       => 'Seguimiento diario',
+		'status'      => ! $next_followup || $next_followup < time() - 15 * MINUTE_IN_SECONDS || ( null !== $last_followup_age && $last_followup_age > 36 ) ? 'warning' : 'ok',
 		'value'       => $next_followup ? 'Programado' : 'Sin programar',
 		'description' => $next_followup
-			? 'Proxima ejecucion: ' . wp_date( 'Y-m-d H:i', $next_followup ) . ( $last_followup_at !== '' ? ' | Ultima: ' . $last_followup_at : '' )
-			: 'Revisar WP-Cron o ejecutar seguimiento manual desde Emails BSC.',
+			? 'Programado para el ' . wp_date( 'Y-m-d H:i', $next_followup ) . ( $last_followup_at !== '' ? '. Última ejecución el ' . $last_followup_at . '.' : '.' )
+			: 'Revisa WP-Cron y la configuración de seguimiento antes de reactivar los envíos.',
 		'action'      => 'Validar WP-Cron',
 	);
 
@@ -594,6 +600,7 @@ function bsc_render_monitoring_page(): void {
 	$checks          = bsc_monitoring_build_checks();
 	$system_metrics  = bsc_monitoring_build_system_metrics();
 	$rate_limit_rows = bsc_monitoring_recent_rate_limit_rows();
+	$cart_rates      = function_exists( 'bsc_cart_rate_report' ) ? bsc_cart_rate_report() : array();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin notice flag after redirect.
 	$monitoring_saved = isset( $_GET['bsc_notice'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['bsc_notice'] ) );
 	?>
@@ -747,15 +754,53 @@ function bsc_render_monitoring_page(): void {
 		</section>
 
 		<section class="bsc-admin-monitoring__section">
-			<h2>Rate limits recientes</h2>
+			<h2>Solicitudes de la bolsa</h2>
+			<p>Hoy y ayer en la zona horaria de la tienda. El porcentaje indica cuántas solicitudes superaron el límite. Varios invitados pueden compartir una red. Un bloqueo temporal del servidor se registra por separado.</p>
+			<?php if ( $cart_rates ) : ?>
+				<div class="bsc-admin-table-wrap bsc-admin-table-wrap--flush bsc-admin-monitoring__table-wrap">
+					<table class="widefat striped bsc-admin-monitoring__table">
+						<thead>
+							<tr>
+								<th scope="col">Fecha</th>
+								<th scope="col">Acción</th>
+								<th scope="col">Sesión</th>
+								<th scope="col">Solicitudes</th>
+								<th scope="col">Límite (429)</th>
+								<th scope="col">% limitado</th>
+								<th scope="col">Servidor ocupado (503)</th>
+							</tr>
+						</thead>
+						<tbody>
+						<?php foreach ( $cart_rates as $row ) : ?>
+							<tr>
+								<td><?php echo esc_html( $row['date'] ); ?></td>
+								<td><?php echo esc_html( $row['action'] ); ?></td>
+								<td><?php echo esc_html( $row['group'] ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['total'] ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['limited'] ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['percent'], 2 ) . ' %' ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( $row['busy'] ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<p>Se cuentan solicitudes, incluidas las consultas automáticas. La tienda conserva los totales durante siete días, sin datos de clientes.</p>
+			<?php else : ?>
+				<p>Aún no hay mediciones de la bolsa para estos dos días.</p>
+			<?php endif; ?>
+		</section>
+
+		<section class="bsc-admin-monitoring__section">
+			<h2>Bloqueos recientes</h2>
 			<?php if ( ! empty( $rate_limit_rows ) ) : ?>
 				<div class="bsc-admin-table-wrap bsc-admin-table-wrap--flush bsc-admin-monitoring__table-wrap"><table class="widefat striped bsc-admin-monitoring__table">
 					<thead>
 						<tr>
 							<th>Fecha</th>
-							<th>Scope</th>
-							<th>IP</th>
-							<th>User ID</th>
+							<th>Acción</th>
+							<th>Identificador de red</th>
+							<th>ID de usuario</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -763,8 +808,8 @@ function bsc_render_monitoring_page(): void {
 							<tr>
 								<td><?php echo esc_html( (string) ( $row['blocked_at'] ?? '' ) ); ?></td>
 								<td><code><?php echo esc_html( (string) ( $row['scope'] ?? '' ) ); ?></code></td>
-								<td><?php echo esc_html( (string) ( $row['ip'] ?? '' ) ); ?></td>
-								<td><?php echo esc_html( (string) ( $row['user_id'] ?? 0 ) ); ?></td>
+								<td><?php echo esc_html( (string) ( $row['ip'] ?? '—' ) ); ?></td>
+								<td><?php echo esc_html( (string) ( $row['user_id'] ?? '—' ) ); ?></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>

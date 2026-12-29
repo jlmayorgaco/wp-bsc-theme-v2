@@ -9,7 +9,7 @@ Esto es lo que entendí:
 
 El envío se calcula aparte.
 
-¿Lo confirmo así? Si estás de acuerdo, respóndeme que sí y una asesora te comparte el enlace de compra.
+¿Lo confirmo así? Si está bien, dime que sí y seguimos con los datos de entrega.
 @@ repriced
 El precio de algo que cotizamos es otro hoy. Así quedaría con el precio de hoy:
 
@@ -21,7 +21,7 @@ El envío se calcula aparte.
 @@ approved
 Perfecto, dejo tu selección lista. Una asesora te comparte el enlace de compra por aquí.
 @@ duplicate
-Tu selección ya quedó aprobada. Una asesora te comparte el enlace de compra por aquí.
+Tu selección ya quedó aprobada. Si necesitas ayuda con el enlace de compra, pide una asesora.
 @@ ask
 ¿Me confirmas qué productos y cuántas unidades quieres llevar?
 @@ ask_options

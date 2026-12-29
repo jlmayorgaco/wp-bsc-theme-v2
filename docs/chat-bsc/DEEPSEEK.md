@@ -1,5 +1,7 @@
 # Primer clasificador con DeepSeek y respuestas Markdown
 
+Para el módulo actual usa la [guía de práctica en WordPress](PROBAR-LOCAL.md#prueba-como-clienta-con-deepseek). La prueba opcional de catálogo utiliza `deepseek-flash`, con salida JSON y sin reintentos. Consulta la [evidencia de IA10](evidencia/aceptacion/IA10.md) antes de autorizar otro consumo. El ejemplo independiente que se describe a continuación conserva su propia configuración.
+
 La referencia en PHP 8.2 ilustra once intenciones, el traspaso de una conversación y un ejemplo de venta consultiva. La API externa está detrás de `IntentClassifier`. La elección de DeepSeek se limita al módulo nuevo. El demo anterior de WordPress conserva su configuración.
 
 ## Qué se puede probar

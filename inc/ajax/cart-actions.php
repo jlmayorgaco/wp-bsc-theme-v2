@@ -31,6 +31,7 @@ function bsc_cart_item_stock_total( array $cart_item ): ?int {
 		if ( is_array( $variant ) ) {
 			return bsc_product_variant_stock_total( $variant );
 		}
+		return 0; // A removed choice must not inherit the stock of the whole product.
 	}
 
 	if ( class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $product_id ) ) {
@@ -116,6 +117,48 @@ function bsc_cart_item_has_enough_stock( array $cart_item, int $line_quantity, s
 		|| bsc_cart_item_requested_stock_quantity( $cart_item, $line_quantity, $excluded_cart_item_key ) <= $stock_total;
 }
 
+
+/** Only the units changed by this successful operation, at their actual line price. */
+function bsc_cart_event_item( array $line, int $quantity ): array {
+	$product = $line['data'] ?? null;
+	if ( ! $product instanceof WC_Product || ! function_exists( 'bsc_ga4_get_product_item' ) || $quantity < 1 ) {
+		return array();
+	}
+	$item = bsc_ga4_get_product_item( $product, $quantity );
+	if ( isset( $line['line_total'] ) && ! empty( $line['quantity'] ) ) {
+		$item['price'] = (float) $line['line_total'] / (int) $line['quantity'];
+	}
+	if ( ! empty( $line['bsc_product_variant_key'] ) ) {
+		$item['item_variant'] = sanitize_key( $line['bsc_product_variant_key'] );
+	}
+	return $item;
+}
+
+function bsc_cart_confirmation(): array {
+	$cart = WC()->cart;
+	$info = bsc_get_free_shipping_progress_payload();
+	$text = static fn( float $amount ): string => html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
+	$shipping = '';
+	if ( $cart->needs_shipping() ) {
+		$shipping = $info['qualified'] ? 'Ya tienes envío gratis.' : html_entity_decode( $info['message'], ENT_QUOTES, 'UTF-8' );
+	}
+	$subtotal = $cart->get_cart_contents_total() + ( $cart->display_prices_including_tax() ? $cart->get_cart_contents_tax() : 0 );
+	return array(
+		'quantity' => (int) $cart->get_cart_contents_count(),
+		'subtotal' => $text( $subtotal ),
+		'shipping' => $shipping,
+	);
+}
+
+function bsc_cart_response_fragments(): array {
+	ob_start();
+	woocommerce_mini_cart();
+	$mini_cart = ob_get_clean();
+	return apply_filters(
+		'woocommerce_add_to_cart_fragments',
+		array( 'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $mini_cart . '</div>' )
+	);
+}
 
 // ── Refresh public AJAX nonce ──────────────────────────────────────────────
 add_action( 'wp_ajax_bsc_refresh_ajax_nonce', 'bsc_refresh_ajax_nonce' );
@@ -218,13 +261,7 @@ function bsc_ajax_add_to_cart_handler() {
 	if ($added) {
 		$cart_item = WC()->cart->get_cart_item( $added );
 
-		ob_start();
-		woocommerce_mini_cart();
-		$mini_cart = ob_get_clean();
-		$fragments = apply_filters(
-			'woocommerce_add_to_cart_fragments',
-			array( 'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $mini_cart . '</div>' )
-		);
+		$fragments = bsc_cart_response_fragments();
 
 		// Keep the one-time event out of WooCommerce's saved cart fragments.
 		$meta_selector = 'div.wc-facebook-pixel-event-placeholder';
@@ -236,6 +273,8 @@ function bsc_ajax_add_to_cart_handler() {
 			array(
 				'fragments'            => $fragments,
 				'bsc_meta_add_to_cart' => $meta_fragment,
+				'bsc_confirmation'     => bsc_cart_confirmation(),
+				'bsc_event_item'       => bsc_cart_event_item( $cart_item, (int) $quantity ),
 				'cart_hash'            => WC()->cart->get_cart_hash(),
 				'cart_count'           => (int) WC()->cart->get_cart_contents_count(),
 				'bsc_cart_item'        => array(
@@ -284,7 +323,9 @@ function bsc_update_cart_quantity() {
 			$new_qty     = $current_qty + $delta;
 
 			if ($new_qty < 1) {
-				WC()->cart->remove_cart_item( $cart_item_key );
+				if ( ! WC()->cart->remove_cart_item( $cart_item_key ) ) {
+					wp_send_json_error( array( 'message' => 'No se pudo eliminar el producto.' ), 409 );
+				}
 				bsc_recalculate_checkout_totals( true );
 				wc_clear_notices();
 				// BSC-004: incluir cart_count para que el JS actualice el badge sin depender del fragmento
@@ -293,6 +334,7 @@ function bsc_update_cart_quantity() {
 						'message'       => 'Product removed from cart',
 						'cart_count'    => WC()->cart->get_cart_contents_count(),
 						'removed'       => true,
+						'bsc_event_item' => bsc_cart_event_item( $cart_item, (int) $current_qty ),
 						'cart_item_key' => $cart_item_key,
 						'product_id'    => (int) $cart_item['product_id'],
 					)
@@ -320,6 +362,7 @@ function bsc_update_cart_quantity() {
 			bsc_recalculate_checkout_totals( true );
 			wc_clear_notices();
 			$response = array(
+				'bsc_event_item' => bsc_cart_event_item( $delta > 0 ? WC()->cart->get_cart_item( $cart_item_key ) : $cart_item, abs( $delta ) ),
 				'message'       => 'Quantity updated',
 				'new_qty'       => $new_qty,
 				'cart_count'    => WC()->cart->get_cart_contents_count(),
@@ -395,17 +438,20 @@ function bsc_remove_cart_item() {
 	}
 
 	$cart_item_key = sanitize_text_field( wp_unslash( $_POST['cart_item_key'] ) );
+	$line          = WC()->cart->get_cart_item( $cart_item_key );
 	$removed       = WC()->cart->remove_cart_item( $cart_item_key );
 
 	if ($removed) {
 		// Recalcular totales
 		bsc_recalculate_checkout_totals( true );
 
+		$event_item = bsc_cart_event_item( $line, (int) ( $line['quantity'] ?? 0 ) );
 		if ( WC()->cart->is_empty() ) {
 			wc_clear_notices();
 			wp_send_json_success(
 				array(
 					'cart_count'    => 0,
+					'bsc_event_item' => $event_item,
 					'cart_item_key' => $cart_item_key,
 					'fragments'     => array(),
 					'removed'       => true,
@@ -413,8 +459,16 @@ function bsc_remove_cart_item() {
 			);
 		}
 
-		// Obtener fragmentos actualizados
-		WC_AJAX::get_refreshed_fragments();
+		$fragments = bsc_cart_response_fragments();
+		unset( $fragments['div.wc-facebook-pixel-event-placeholder'] );
+		wp_send_json(
+			array(
+				'fragments'      => $fragments,
+				'cart_hash'      => WC()->cart->get_cart_hash(),
+				'cart_count'     => (int) WC()->cart->get_cart_contents_count(),
+				'bsc_event_item' => $event_item,
+			)
+		);
 	} else {
 		wp_send_json_error( array( 'message' => 'No se pudo eliminar el producto.' ) );
 	}

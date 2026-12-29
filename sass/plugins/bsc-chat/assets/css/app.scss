@@ -4,7 +4,10 @@
 @use 'controls';
 @use '_inbox' as inbox;
 @use 'sections';
+@use 'demo-selector';
+@use 'section-polish';
 @use 'steps';
+@use 'practice';
 
 // Aplicación de Chat BSC dentro de wp-admin (APP01).
 //
@@ -41,11 +44,14 @@ $focus: var(--bsc-app-focus);
 	@include base.shell;
 	@include inbox.inbox;
 	@include sections.sections;
-	@include steps.layout;
 
 	@include workspace.layout;
 
 	@include controls.fields;
+	@include demo-selector.layout;
+	@include section-polish.layout;
+	@include steps.layout;
+	@include practice.layout;
 }
 
 // (UX03: este bloque y los dos siguientes quedan FUERA de #bsc-chat-app: aquí no existen los tokens `--bsc-app-*`, por eso llevan valores literales.)

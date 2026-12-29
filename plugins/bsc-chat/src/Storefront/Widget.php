@@ -30,7 +30,7 @@ final class Widget {
 	public const HANDLE = 'bsc-chat-widget';
 
 	/** Versión de los recursos propios. */
-	private const VERSION = '1.0.0';
+	private const VERSION = '1.1.1';
 
 	/**
 	 * Lector del interruptor: módulo activo y canal web encendido.

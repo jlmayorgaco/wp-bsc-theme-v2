@@ -12,6 +12,7 @@ require_once $root . '/src/Domain/Inbox/Delivery.php';
 require_once $root . '/src/Application/Data/InboundEvent.php';
 require_once $root . '/src/Application/Data/DeliveryResult.php';
 require_once $root . '/src/Ports/ChannelAdapter.php';
+require_once $root . '/src/Ports/RichChannelAdapter.php';
 require_once $root . '/src/Infrastructure/Meta/Transport.php';
 
 use BSC\Chat\Domain\Inbox\Delivery;

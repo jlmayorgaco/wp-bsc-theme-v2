@@ -18,11 +18,19 @@ final readonly class GuardBudget {
 	/** Reserva máxima por solicitud, en microdólares, cuando el presupuesto es explícito. */
 	public const RESERVATION = 10000;
 
-	/** Tarifa de entrada por millón de tokens (microdólares) que se usa mientras no haya otra aprobada. */
-	public const INPUT_RATE = 270000;
+	/** Máximo Flash sin caché. Tarifa de entrada por millón de tokens (microdólares) que se usa mientras no haya otra aprobada. */
+	public const INPUT_RATE = 300000;
 
 	/** Tarifa de salida por millón de tokens (microdólares) que se usa mientras no haya otra aprobada. */
-	public const OUTPUT_RATE = 1100000;
+	public const OUTPUT_RATE = 1200000;
+
+	/** Un proveedor de pago necesita dos topes explícitos que admitan la reserva mínima. */
+	public static function for_provider( ?string $daily, ?string $monthly, DateTimeZone $zone ): ?self {
+		if ( null === $monthly || 1 !== preg_match( '/^[1-9][0-9]{0,11}$/D', $monthly ) || (int) $monthly < self::RESERVATION ) {
+			return null;
+		}
+		return self::explicit( $daily, $zone );
+	}
 
 	/**
 	 * Presupuesto del modelo solo si el tope diario viene configurado de forma explícita.

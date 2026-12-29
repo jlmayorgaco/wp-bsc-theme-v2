@@ -24,6 +24,11 @@ Exponer edad de cola, reintentos, casos inciertos, latencia, coste y última eje
 - `plugins/bsc-chat/src/Module.php`
 - `plugins/bsc-chat/tests/integration/OPS09.php`
 - `tests/e2e/smoke/bsc-chat-ops09.spec.js`
+- `plugins/bsc-chat/src/Infrastructure/Db/OperationsRecovery.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/OperationsStore.php`
+- `plugins/bsc-chat/src/Infrastructure/Db/Outbox.php`
+- `plugins/bsc-chat/src/Application/Operations/Reconcile.php`
+- `plugins/bsc-chat/tests/integration/ops09-sql.php`
 - `docs/chat-bsc/evidencia/aceptacion/OPS09.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. Consultar [interfaz](../INTERFAZ.md). Integración recompila los artefactos compartidos desde las fuentes.

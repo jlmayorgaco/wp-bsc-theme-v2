@@ -63,7 +63,7 @@ final class WebChannel implements ChannelAdapter {
 	 * @param string     $account Cuenta única del canal web.
 	 * @throws InvalidArgumentException Si el prefijo o la cuenta no son válidos.
 	 */
-	public function __construct( private readonly wpdb $db, private readonly Encryption $crypto, private readonly Clock $clock, private readonly string $account = 'bsc-web' ) {
+	public function __construct( private readonly wpdb $db, private readonly Encryption $crypto, private readonly Clock $clock, private readonly string $account = 'bsc-web', private readonly ?WebEvidence $evidence = null ) {
 		if ( ! preg_match( '/^[A-Za-z0-9_]{1,46}$/D', $db->prefix ) || ! preg_match( '/^[a-zA-Z0-9_.:-]{1,64}$/D', $account ) ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
 		}
@@ -149,7 +149,9 @@ final class WebChannel implements ChannelAdapter {
 			throw $error;
 		}
 		// El identificador remoto no incluye el `sid`: es seguro para registros y exportaciones.
-		return new DeliveryResult( Delivery::Sent, 'web:' . substr( hash( 'sha256', $sender ), 0, 16 ) . ':' . $seq );
+		$result = new DeliveryResult( Delivery::Sent, 'web:' . substr( hash( 'sha256', $sender ), 0, 16 ) . ':' . $seq );
+		$this->evidence?->accepted( $result );
+		return $result;
 	}
 
 	/**
@@ -269,7 +271,7 @@ final class WebChannel implements ChannelAdapter {
 	 * @param string $text Texto descifrado.
 	 */
 	private static function mask( #[SensitiveParameter] string $text ): string {
-		return 1 === preg_match( self::LINK_SHAPE, $text ) ? self::LINK_MARKER : $text;
+		return 1 === preg_match( self::LINK_SHAPE, $text ) || 1 === preg_match( \BSC\Chat\Application\Web\CheckoutAction::ORDER_MARKER, $text ) ? self::LINK_MARKER : $text;
 	}
 
 	/**

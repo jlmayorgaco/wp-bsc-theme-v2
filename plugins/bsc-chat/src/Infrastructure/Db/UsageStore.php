@@ -236,7 +236,8 @@ final readonly class UsageStore implements UsageStorePort {
 				$reason = null;
 				$hit    = -1;
 				$signal = false;
-				foreach ( $rows as $i => $row ) {
+				$budget_only = true === ( $q['budget_only'] ?? false );
+				foreach ( $budget_only ? array() : $rows as $i => $row ) {
 					if ( $row['day']['cool'] > $now ) {
 						$reason = 'cooldown';
 						$hit    = $i;
@@ -250,7 +251,7 @@ final readonly class UsageStore implements UsageStorePort {
 					$rows[0]['dirty'] = true;
 				}
 				// Un mensaje idéntico se tolera dos veces («sí», «sí»): a la tercera dentro de la ventana se descarta y se sigue contando.
-				$same = '' !== $q['text'] && $rows[0]['day']['last'] === $q['text'] && $now - $rows[0]['day']['at'] < $q['repeat'];
+				$same = ! $budget_only && '' !== $q['text'] && $rows[0]['day']['last'] === $q['text'] && $now - $rows[0]['day']['at'] < $q['repeat'];
 				$reps = $same ? $rows[0]['day']['reps'] + 1 : 0;
 				if ( null === $reason && $same && $rows[0]['day']['reps'] >= 1 ) {
 					$reason                  = 'repeat';
@@ -259,7 +260,7 @@ final readonly class UsageStore implements UsageStorePort {
 					$rows[0]['day']['at']    = $now;
 					$rows[0]['dirty']        = true;
 				}
-				if ( null === $reason ) {
+				if ( null === $reason && ! $budget_only ) {
 					foreach ( $q['scopes'] as $i => $scope ) {
 						if ( $rows[ $i ]['day']['w'][1] + 1 > $scope['max'] ) {
 							$reason                       = 'burst';
@@ -288,7 +289,9 @@ final readonly class UsageStore implements UsageStorePort {
 				$day_at  = $q['day'] . ' 00:00:00';
 				if ( null === $reason ) {
 					foreach ( $rows as $i => $row ) {
-						++$rows[ $i ]['day']['w'][1];
+						if ( ! $budget_only ) {
+							++$rows[ $i ]['day']['w'][1];
+						}
 						$rows[ $i ]['day']['spent'] += $amount;
 						$rows[ $i ]['month']['spent'] += $amount;
 						$rows[ $i ]['dirty']         = true;
@@ -500,17 +503,32 @@ final readonly class UsageStore implements UsageStorePort {
 		return bin2hex( $this->crypto->fingerprint( $value, 'ai_quota:' . $kind ) );
 	}
 
+	/** Importes comprometidos, incluidas las reservas pendientes de conciliación. */
+	public function global_usage( string $day, string $month ): array {
+		$result = array();
+		foreach ( array( 'd' => $day, 'm' => $month ) as $kind => $period ) {
+			$row   = $this->load( $this->quota_key( $kind, $period . '|global|all' ), 'ai.quota', false );
+			$spent = null === $row ? 0 : ( $row['data']['spent'] ?? null );
+			if ( ! is_int( $spent ) || $spent < 0 ) {
+				throw new RuntimeException( 'invalid_usage_record' );
+			}
+			$result[ $kind ] = $spent;
+		}
+		return array( 'today' => $result['d'], 'month' => $result['m'] );
+	}
+
 	/**
-	 * Lee y bloquea una fila de contador.
+	 * Lee una fila de contador y la bloquea para actualizaciones.
 	 *
 	 * @param string $key Huella hexadecimal.
 	 * @param string $kind Tipo de evento.
+	 * @param bool   $lock Bloqueo para escritura.
 	 * @return array{data:array<string,mixed>,state:string,at:string}|null
 	 * @throws RuntimeException Si falla la lectura o el contenido no es válido.
 	 */
-	private function load( string $key, string $kind ): ?array {
+	private function load( string $key, string $kind, bool $lock = true ): ?array {
 		$rows = $this->db->get_results(
-			$this->db->prepare( "SELECT payload_cipher,state,CAST(occurred_at AS CHAR) AS at FROM `{$this->table}` WHERE dedupe_key=UNHEX(%s) AND kind=%s FOR UPDATE", $key, $kind ),
+			$this->db->prepare( "SELECT payload_cipher,state,CAST(occurred_at AS CHAR) AS at FROM `{$this->table}` WHERE dedupe_key=UNHEX(%s) AND kind=%s" . ( $lock ? ' FOR UPDATE' : '' ), $key, $kind ),
 			ARRAY_A
 		);
 		if ( '' !== $this->db->last_error || ! is_array( $rows ) ) {

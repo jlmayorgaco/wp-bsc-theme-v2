@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Simulation;
 
 use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Domain\Assistant\ScriptDefaults;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\Playbook;
 use BSC\Chat\Domain\Knowledge\Entry;
@@ -224,6 +225,10 @@ trait ProjectViewsConversations {
 				'unread'       => true === ( $over['read'] ?? false ) ? 0 : (int) $thread['unread'],
 				'verified'     => true,
 			);
+			if ( isset( $ctx['practice_threads'][ $thread['id'] ] ) ) {
+				$practice = $ctx['practice_threads'][ $thread['id'] ];
+				$item['practice'] = array( 'order' => $practice['order'], 'summary' => $practice['summary'] );
+			}
 			$owner = array_key_exists( 'owner', $over ) ? $over['owner'] : $thread['owner'];
 			$oid   = self::conv_owner_id( $ctx, $owner );
 			if ( null !== $oid ) {
@@ -493,6 +498,9 @@ trait ProjectViewsConversations {
 	 * @return array<string,mixed>
 	 */
 	private static function conv_cart( array $ctx, string $local ): array {
+		if ( isset( $ctx['practice_threads'][ $local ] ) ) {
+			return self::practice_cart( $ctx, $local );
+		}
 		$thread = self::conv_raw( $ctx, $local );
 		$tid    = $ctx['ids']['thread'][ $local ];
 		$lines  = array();
@@ -536,6 +544,36 @@ trait ProjectViewsConversations {
 		);
 	}
 
+	/** Bolsa de solo lectura de la historia, con ofertas sintéticas sin URL. */
+	private static function practice_cart( array $ctx, string $local ): array {
+		$story = $ctx['practice_threads'][ $local ];
+		$lines = array();
+		$sum   = 0;
+		foreach ( $story['items'] as $index => $item ) {
+			// Los identificadores de práctica son locales, incluso al cotizar una referencia pública.
+			$number = match ( $item['sku'] ) {
+				'protector' => 910001, 'espuma' => 910002, default => 910003 + $index,
+			};
+			$price  = (int) $item['price'] * 100;
+			$qty    = (int) $item['quantity'];
+			$lines[] = array(
+				'product' => array(
+					'product_id' => $number, 'variation_id' => $number, 'label' => $item['name'],
+					'unit_cents' => $price, 'available' => true, 'url' => '',
+					'variant_key' => 'practica', 'sku' => $item['sku'],
+				),
+				'quantity' => $qty, 'total_cents' => $price * $qty,
+			);
+			$sum += $price * $qty;
+		}
+		return array(
+			'id' => 'sim-cart-' . $ctx['ids']['thread'][ $local ], 'thread_id' => $ctx['ids']['thread'][ $local ],
+			'version' => array() === $lines ? 0 : max( 1, count( $story['messages'] ) ),
+			'status' => array() === $lines ? 'draft' : 'quoted', 'lines' => $lines,
+			'subtotal_cents' => $sum, 'currency' => 'COP', 'delivery_cost' => 'checkout',
+		);
+	}
+
 	/**
 	 * Pedidos del hilo (`GET threads/{id}/orders`), más los pagos de prueba preparados en este ejercicio.
 	 *
@@ -545,6 +583,22 @@ trait ProjectViewsConversations {
 	 * @return array<string,mixed>
 	 */
 	private static function conv_orders( array $ctx, string $local, array $params ): array {
+		if ( isset( $ctx['practice_threads'][ $local ] ) ) {
+			$story = $ctx['practice_threads'][ $local ];
+			$rows  = array();
+			if ( '' !== (string) $story['order'] && 'approved' === $story['payment'] ) {
+				$rows[] = array(
+					'number' => $story['order'], 'state' => match ( $story['stage'] ) {
+						'delivered' => 'completed', 'shipped' => 'processing', default => 'processing',
+					},
+					'payment' => 'paid', 'total_cents' => (int) $story['total'] * 100,
+					'shipping' => match ( $story['stage'] ) {
+						'delivered' => 'Entrega de prueba confirmada', 'shipped' => 'Envío de prueba en camino', default => 'Pendiente de envío de prueba',
+					},
+				);
+			}
+			return array( 'items' => $rows );
+		}
 		$thread = self::conv_raw( $ctx, $local );
 		$limit  = min( 50, max( 1, (int) ( $params['limit'] ?? 20 ) ) );
 		$offset = isset( $params['cursor'] ) && ctype_digit( (string) $params['cursor'] ) ? (int) $params['cursor'] : 0;
@@ -1872,6 +1926,24 @@ trait ProjectViewsAssistant {
 	 * @throws OperationRejected `invalid_request` si el cuerpo de una vista previa no es válido.
 	 */
 	private static function read_assistant( array $ctx, string $path, array $params ): ?array {
+		// IA27. Solo los guiones base de la aplicación. No se consulta el libro publicado de la tienda.
+		if ( 'scripts' === $path || str_starts_with( $path, 'scripts/' ) ) {
+			$items = array();
+			foreach ( ScriptDefaults::STAGES as $stage => $definition ) {
+				$item = array(
+					'id' => $stage, 'label' => $definition['label'], 'process' => $definition['process'],
+					'tools' => $definition['tools'], 'draft' => null, 'live' => null, 'fallback' => '',
+				);
+				if ( 'scripts/' . $stage === $path ) {
+					return $item + array(
+						'default_text' => ScriptDefaults::default_script( $stage ), 'versions' => array(),
+						'audit' => array(), 'sources' => ScriptDefaults::sources(),
+					);
+				}
+				$items[] = $item;
+			}
+			return 'scripts' === $path ? array( 'items' => $items, 'sources' => ScriptDefaults::sources() ) : null;
+		}
 		if ( 'settings' === $path ) {
 			return self::asst_settings_page( $ctx, $params );
 		}
@@ -3546,7 +3618,7 @@ final class ProjectViews {
 		$events = $run->events( 0 );
 		$info   = $run->describe();
 		$base   = $shop( $info, self::size( $events ) );
-		return array(
+		$ctx = array(
 			'data'       => $base['data'],
 			'projection' => $base['projection'],
 			'expected'   => $base['expected'],
@@ -3557,6 +3629,89 @@ final class ProjectViews {
 			'run'        => array_diff_key( $info, array( 'effects' => 1 ) ),
 			'actor'      => $actor,
 		);
+		// Las pruebas antiguas pueden cargar esta proyección sin la clase de práctica.
+		foreach ( $events as $event ) {
+			if ( 'practice' === ( $event['kind'] ?? '' ) ) {
+				return self::with_practice_threads( $ctx, $events );
+			}
+		}
+		return $ctx;
+	}
+
+	/**
+	 * Añade una conversación independiente por canal de práctica con historial.
+	 * Los mensajes del diario son incrementales y el reinicio descarta los anteriores.
+	 *
+	 * @param array<string,mixed>             $ctx Contexto de la tienda ficticia.
+	 * @param list<array<string,mixed>>       $events Diario de la ejecución.
+	 * @return array<string,mixed>
+	 */
+	private static function with_practice_threads( array $ctx, array $events ): array {
+		$states = PracticeSession::states( $events );
+		$times  = array();
+		foreach ( $events as $event ) {
+			if ( 'practice' !== ( $event['kind'] ?? '' ) || ! isset( $event['result']['story']['channel'] ) ) {
+				continue;
+			}
+			$story   = $event['result']['story'];
+			$channel = $story['channel'];
+			if ( ! empty( $event['result']['reset'] ) ) {
+				$times[ $channel ] = array();
+			}
+			foreach ( $story['messages'] ?? array() as $message ) {
+				$times[ $channel ][] = (string) $event['at'];
+			}
+		}
+		$labels = array( 'whatsapp' => 'WhatsApp', 'instagram' => 'Instagram', 'web' => 'Web' );
+		foreach ( $states as $channel => $story ) {
+			if ( ! isset( $labels[ $channel ] ) || empty( $story['messages'] ) ) {
+				continue;
+			}
+			$local = 'practice-' . $channel;
+			if ( isset( $ctx['ids']['thread'][ $local ] ) || isset( $ctx['ids']['customer'][ $local ] ) ) {
+				continue;
+			}
+			$ctx['practice_threads'][ $local ] = $story;
+			foreach ( array( 'thread', 'customer' ) as $kind ) {
+				$ctx['ids'][ $kind ][ $local ] = 'sim-' . substr( hash( 'sha256', $ctx['run']['run_id'] . '|' . $ctx['run']['generation'] . '|' . $kind . '|' . $local ), 0, 20 );
+			}
+			$messages = array();
+			foreach ( $story['messages'] as $i => $message ) {
+				$from = (string) $message['from'];
+				$internal = in_array( $from, array( 'note', 'system' ), true );
+				$messages[] = array(
+					'seq'      => $i + 1,
+					'author'   => $from,
+					'kind'     => 'note' === $from ? 'note' : 'text',
+					'body'     => (string) $message['text'],
+					'delivery' => $internal ? 'internal' : 'delivered',
+					'at'       => $times[ $channel ][ $i ] ?? self::conv_now( $ctx ),
+				);
+			}
+			$first = $messages[0]['at'];
+			$last  = $messages[ count( $messages ) - 1 ]['at'];
+			$owner = $story['owner'] ?? 'bot';
+			$state = match ( $owner ) {
+				'waiting' => 'waiting',
+				'agent'   => 'human',
+				default   => 'bot',
+			};
+			$ctx['data']['customers'][] = array(
+				'id' => $local, 'name' => 'Práctica ' . $labels[ $channel ],
+				'phone' => '', 'email' => '', 'city' => '', 'shipping_fee_cop' => 0,
+				'channel' => $channel, 'skin' => '', 'birthday' => '', 'story' => '',
+				'consent_marketing' => false, 'joined_at' => $first, 'opted_out_at' => null,
+				'first_order_at' => null, 'cohort' => null, 'paid_orders' => 0, 'points_balance' => 0,
+			);
+			$ctx['data']['threads'][] = array(
+				'id' => $local, 'customer' => $local, 'channel' => $channel,
+				'state' => $state, 'owner' => 'human' === $state ? 'me' : null,
+				'reason' => 'waiting' === $state ? 'Solicitud de asesora' : '', 'order' => null,
+				'opened_at' => $first, 'last_at' => $last, 'waiting_since' => 'waiting' === $state ? $last : null,
+				'unread' => 0, 'version' => count( $messages ), 'messages' => $messages,
+			);
+		}
+		return $ctx;
 	}
 
 	/**
@@ -3612,6 +3767,11 @@ final class ProjectViews {
 	 */
 	public static function command( Run $run, array $ctx, array $body ): array {
 		$command = (string) $body['command'];
+		// La historia se modifica desde Practicar. Las acciones comerciales de la bandeja no la alteran.
+		$thread = array_search( (string) ( $body['thread'] ?? '' ), $ctx['ids']['thread'] ?? array(), true );
+		if ( 'thread_read' !== $command && false !== $thread && isset( $ctx['practice_threads'][ $thread ] ) ) {
+			throw new OperationRejected( 'invalid_request' );
+		}
 		if ( ! in_array( $command, self::COMMANDS, true ) ) {
 			throw new OperationRejected( 'invalid_request' );
 		}

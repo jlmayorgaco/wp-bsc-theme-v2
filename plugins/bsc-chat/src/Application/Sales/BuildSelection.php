@@ -74,6 +74,8 @@ final class BuildSelection {
 	/** Cortesía y verbos de pedido que no describen el producto. */
 	private const FILLER = '/^(?:hola|holi|buenas|buenos|dias|tardes|noches|por favor|porfa|quiero|quisiera|necesito|busco|deseo|me gustaria|voy a|puedes|podrias|comprar|llevar|pedir|cotizar|cotiza|cotizame|me llevo|llevo|compro|dame|damelo|ponme|agrega|agregame|mejor|cambia|cambiar|cambialo|cambialos|ahora|solo|solamente|que sean|a)\b\s*/';
 
+	private const ADD = '/^(?:(?:por favor|quiero|puedes|podrias) )?(?:agrega(?:r|me)?|anade(?:me)?|anadir|suma(?:me)?|incluye(?:me)?)\s+(?:al carrito\s+)?/D';
+
 	/** Palabras de enlace que no sirven de consulta al final de una frase. */
 	private const LINKS = array( 'de', 'del', 'para', 'con', 'en', 'a', 'la', 'el', 'los', 'las', 'y' );
 
@@ -115,7 +117,9 @@ final class BuildSelection {
 			for ( $guard = 0; $guard < 6 && 1 === preg_match( self::FILLER, $plain ); ++$guard ) {
 				$plain = (string) preg_replace( self::FILLER, '', $plain, 1 );
 			}
-			$plain = trim( (string) preg_replace( '/\s+(?:por favor|porfa|gracias)$/', '', $plain ) );
+			$plain = (string) preg_replace( '/^(?:(?:hacer|pedir|dame|hazme) )?(?:una )?cotizacion (?:de |para )?/', '', $plain );
+			$plain = (string) preg_replace( self::ADD, '', $plain );
+			$plain = trim( (string) preg_replace( '/\s+(?:por favor|porfa|gracias|al carrito)$/', '', $plain ) );
 			if ( '' === $plain ) {
 				continue;
 			}
@@ -153,6 +157,22 @@ final class BuildSelection {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Corrección explícita que empieza con «No, quiero quitar el …».
+	 * La coma separa el rechazo de la propuesta anterior de la nueva instrucción.
+	 */
+	private static function is_removal_correction( #[SensitiveParameter] string $text ): bool {
+		if ( ! mb_check_encoding( $text, 'UTF-8' ) || mb_strlen( $text, 'UTF-8' ) > 180 ) {
+			return false;
+		}
+		$plain = trim( RoutineQuestion::fold( $text ) );
+		if ( 1 !== preg_match( '/^no\s*,\s*quiero\s+quitar\s+(?:el|la|los|las)\s+([a-z0-9]+(?:\s+[a-z0-9]+)*)\.?$/D', $plain, $match ) ) {
+			return false;
+		}
+		// Una segunda orden o negación requiere aclaración.
+		return 0 === preg_match( '/\b(?:no|nunca|jamas|tampoco|ni|sin|y|o|pero|quiero|quitar|quita|agrega|cambia|paga|cancela)\b/', $match[1] );
 	}
 
 	/**
@@ -244,6 +264,14 @@ final class BuildSelection {
 	 * @return array<string,mixed>|null `array{quote:list<...>}`, `array{lines?:...,remove?:...}` o nulo si el turno sigue su flujo.
 	 */
 	public function proposal( ?Cart $cart, #[SensitiveParameter] string $text, bool $buying ): ?array {
+		$plain = trim( RoutineQuestion::fold( $text ) );
+		if ( null !== $cart && 1 === preg_match( self::ADD, $plain ) ) {
+			if ( str_contains( $plain, '?' ) || ConfirmSelection::rejects( $text ) || 1 === preg_match( self::QUESTION, $plain ) ) {
+				return null;
+			}
+			$more = $this->build( $text );
+			return 'quote' === $more['status'] ? array( 'add' => $more['lines'], 'cart' => $cart->id, 'version' => $cart->version ) : null;
+		}
 		if ( null !== $cart ) {
 			$edit = $this->edit( $cart, $text );
 			return 'edit' === $edit['status'] ? $edit['proposal'] : null;
@@ -253,6 +281,18 @@ final class BuildSelection {
 		}
 		$out = $this->build( $text );
 		return 'quote' === $out['status'] ? array( 'quote' => $out['lines'] ) : null;
+	}
+
+	/** Solo una petición de compra o cotización puede abrir un carrito. */
+	public static function requested( #[SensitiveParameter] string $text ): bool {
+		$plain = trim( RoutineQuestion::fold( $text ) );
+		if ( '' === $plain || strlen( $plain ) > 1200 || ConfirmSelection::rejects( $text )
+			|| 1 === preg_match( self::QUESTION, $plain ) || 1 === preg_match( '/\b(?:cupon|descuento|si|pero|recomiend\w*|saber|ver|opinion|devolucion|reembolso|pagar|cancel\w*)\b/', $plain ) ) {
+			return false;
+		}
+		return 1 === preg_match( self::ADD, $plain )
+			|| 1 === preg_match( '/^(?:(?:hola|buenas|por favor|porfa|puedes|podrias|me)[, ]+)*(?:cotizame|cotiza|cotizar|(?:hazme |dame )?(?:una )?cotizacion|quiero|quisiera|necesito|deseo|compro|comprar|me llevo|dame|ponme)\s+/', ltrim( $plain, '¿¡' ) )
+			|| self::is_bare_order( $text );
 	}
 
 	/**
@@ -427,6 +467,13 @@ final class BuildSelection {
 	public function edit( Cart $cart, #[SensitiveParameter] string $text ): array {
 		$none = array( 'status' => 'none' );
 		if ( null !== AssistantPolicy::health_risk( $text ) || 1 === preg_match( self::QUESTION, RoutineQuestion::fold( $text ) ) || str_contains( $text, '?' ) ) {
+			return $none;
+		}
+		if ( self::is_removal_correction( $text ) ) {
+			$text = (string) preg_replace( '/^\s*no\s*,\s*/iu', '', $text, 1 );
+		}
+		// «No quiero quitar» y cualquier otra negación no autorizan una edición.
+		if ( 1 === preg_match( '/\b(?:no|nop|nunca|jamas|tampoco|ni|negativo)\b/', RoutineQuestion::fold( $text ) ) ) {
 			return $none;
 		}
 		$requests = self::requests( $text );

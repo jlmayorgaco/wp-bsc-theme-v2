@@ -29,7 +29,7 @@ final readonly class LinkRules {
 	 * @phpstan-param Closure(ProductOffer,int):bool $stock
 	 * @phpstan-param Closure(int,LinkContext):bool $allows
 	 */
-	public function __construct( private Catalog $catalog, private Clock $clock, private Closure $stock, private Closure $allows ) {}
+	public function __construct( private Catalog $catalog, private Clock $clock, private Closure $stock, private Closure $allows, private ?Closure $automatic = null ) {}
 
 	/**
 	 * Revalida titular, precio, disponibilidad y versión.
@@ -42,11 +42,26 @@ final readonly class LinkRules {
 	 */
 	public function check( LinkContext $context, int $actor, int $version, int $cart_version ): void {
 		$t = $context->thread;
-		$c = $context->cart;
 		if ( $actor < 1 || ConversationState::Human !== $t->state || $t->owner_id !== $actor
 			|| ! ( $this->allows )( $actor, $context ) ) {
 			throw new OperationRejected( 'forbidden' );
 		}
+		$this->validate_offer( $context, $version, $cart_version );
+	}
+
+	/** Revalidar el permiso automático bajo bloqueo al reservar la salida. */
+	public function check_bot( LinkContext $context, int $version, int $cart_version ): void {
+		$t = $context->thread;
+		if ( ConversationState::Bot !== $t->state || null !== $t->owner_id || null !== $t->reason
+			|| null === $this->automatic || true !== ( $this->automatic )( $context->identity->channel ) ) {
+			throw new OperationRejected( 'forbidden' );
+		}
+		$this->validate_offer( $context, $version, $cart_version );
+	}
+
+	private function validate_offer( LinkContext $context, int $version, int $cart_version ): void {
+		$t = $context->thread;
+		$c = $context->cart;
 		if ( $t->version !== $version || $c->version !== $cart_version || $c->thread_id !== $t->id
 			|| $context->identity->id !== $t->identity_id || $context->expires_at <= $this->clock->now() ) {
 			throw new OperationRejected( 'conflict' );

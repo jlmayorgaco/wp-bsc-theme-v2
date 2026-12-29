@@ -103,7 +103,7 @@ final class CartRoute {
 		}
 		$post = array();
 		if ( 'POST' === $method ) {
-			foreach ( array( 'token', 'csrf', 'seen', 'mode' ) as $field ) {
+			foreach ( array( 'token', 'csrf', 'seen', 'mode', 'coupon' ) as $field ) {
 				if ( isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 					$post[ $field ] = wp_unslash( $_POST[ $field ] ); // phpcs:ignore WordPress.Security
 				}

@@ -172,7 +172,7 @@ final readonly class ChannelChecklist {
 			} elseif ( ! $ready && 'pause' !== $id ) {
 				$steps[] = self::step( $id, 'pending', 'blocked_by_config' );
 			} else {
-				$steps[] = $this->evidence( $id, $facts );
+				$steps[] = $this->evidence( $id, $facts, $channel );
 			}
 		}
 		$open    = array_values( array_filter( $steps, static fn( array $s ): bool => ! in_array( $s['state'], array( 'done', 'not_applicable' ), true ) ) );
@@ -293,9 +293,13 @@ final readonly class ChannelChecklist {
 	 * @param array<string,mixed> $facts Hechos del canal.
 	 * @return array<string,mixed>
 	 */
-	private function evidence( string $id, array $facts ): array {
+	private function evidence( string $id, array $facts, string $channel ): array {
 		if ( 'templates' === $id ) {
 			return self::templates( $facts );
+		}
+		// Para Meta, un timestamp de cola o un intento no acreditan aceptación del proveedor.
+		if ( 'outbound' === $id && 'web' !== $channel && true !== ( $facts['outbound_accepted'] ?? false ) ) {
+			return self::step( $id, 'pending', 'provider_acceptance_missing' );
 		}
 		$key = array(
 			'webhook'  => 'webhook_verified_at',

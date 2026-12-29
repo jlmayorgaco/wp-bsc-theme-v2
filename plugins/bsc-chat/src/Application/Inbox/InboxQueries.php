@@ -11,6 +11,7 @@ namespace BSC\Chat\Application\Inbox;
 
 use BSC\Chat\Application\Data\Actor;
 use BSC\Chat\Application\Data\Change;
+use BSC\Chat\Application\Web\ProductCards;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Message;
@@ -30,6 +31,7 @@ final class InboxQueries {
 	 * @param string  $cursor_key Clave privada para autenticar cursores.
 	 * @param Closure|null $windows SEC03: recibe `id de hilo => canal` y devuelve `id => estado de WindowStatus`. Sin él, no se proyecta ventana.
 	 * @param Closure|null $owner_names SEC03: recibe IDs de responsables y devuelve `id => nombre visible`.
+	 * @param Closure|null $capabilities CAN06: recibe `id de hilo => {channel, window}` y devuelve `id => matriz de ChannelPolicy::capabilities`. Sin él, no se proyectan capacidades.
 	 * @throws InvalidArgumentException Si la clave no es válida.
 	 */
 	public function __construct(
@@ -39,7 +41,9 @@ final class InboxQueries {
 		private Closure $agents,
 		private string $cursor_key,
 		private ?Closure $windows = null,
-		private ?Closure $owner_names = null
+		private ?Closure $owner_names = null,
+		private ?Closure $capabilities = null,
+		private ?Closure $contact = null
 	) {
 		if ( strlen( $cursor_key ) < 32 ) {
 			throw new InvalidArgumentException( 'invalid_cursor_key' );
@@ -117,8 +121,21 @@ final class InboxQueries {
 	 * @return array<string,mixed>
 	 * @throws DomainException Si el hilo no está disponible.
 	 */
-	public function get( Actor $actor, string $id ): array {
-		return $this->enrich( array( $this->find( $actor, $id ) ) )[0];
+	public function get( Actor $actor, string $id, bool $detail = false ): array {
+		$item = $this->enrich( array( $this->find( $actor, $id ) ) )[0];
+		// Solo en el detalle de la responsable actual. Nunca en las listas, las notas o las notificaciones.
+		if ( $detail && null !== $this->contact && 'web' === $item['channel'] && 'human' === $item['state']
+			&& $actor->id === ( $item['owner_id'] ?? null ) && in_array( 'bsc_chat_reply', $actor->capabilities, true ) ) {
+			try {
+				$contact = ( $this->contact )( $id, $actor->team_id );
+				if ( is_array( $contact ) ) {
+					$item['callback'] = array( 'phone' => $contact['phone'], 'preference' => $contact['preference'], 'verified' => false );
+				}
+			} catch ( \Throwable $error ) {
+				// La indisponibilidad del contacto no impide responder por web.
+			}
+		}
+		return $item;
 	}
 
 	/**
@@ -165,6 +182,22 @@ final class InboxQueries {
 				$status = array();
 			}
 		}
+		$caps = array();
+		if ( null !== $this->capabilities ) {
+			$asks = array();
+			foreach ( $items as $item ) {
+				$view                 = null !== $this->windows ? WindowStatus::public_view( is_array( $status[ $item['id'] ] ?? null ) ? $status[ $item['id'] ] : null ) : null;
+				$asks[ $item['id'] ] = array(
+					'channel' => $item['channel'],
+					'window'  => 'web' === $item['channel'] ? 'none' : ( null === $view ? 'unknown' : $view['state'] ),
+				);
+			}
+			try {
+				$caps = ( $this->capabilities )( $asks );
+			} catch ( \Throwable $error ) {
+				$caps = array();
+			}
+		}
 		$names = array();
 		if ( null !== $this->owner_names ) {
 			$ids = array_values( array_unique( array_filter( array_column( $items, 'owner_id' ), 'is_int' ) ) );
@@ -182,6 +215,10 @@ final class InboxQueries {
 					$items[ $index ]['window_until'] = $view['until'];
 				}
 			}
+			if ( null !== $this->capabilities ) {
+				// Sin matriz no se promete nada: el cliente ve «unknown» y bloquea lo que depende de ella.
+				$items[ $index ]['capabilities'] = self::capability_view( is_array( $caps[ $item['id'] ] ?? null ) ? $caps[ $item['id'] ] : null, $item['channel'] );
+			}
 			if ( null !== $this->owner_names && isset( $item['owner_id'] ) ) {
 				$name                      = $names[ $item['owner_id'] ] ?? '';
 				$items[ $index ]['owner'] = array(
@@ -191,6 +228,57 @@ final class InboxQueries {
 			}
 		}
 		return $items;
+	}
+
+	/**
+	 * CAN06: forma pública de las capacidades de un hilo. Solo códigos, textos en español y límites numéricos.
+	 *
+	 * @param array<string,mixed>|null $matrix Matriz de la política, o null si no se pudo calcular.
+	 * @param string                   $channel Canal del hilo.
+	 * @return array{state:string,channel:string,version:?string,outbound:bool,review:bool,window:string,reason:?string,formats:array<string,array<string,mixed>>}
+	 */
+	public static function capability_view( ?array $matrix, string $channel ): array {
+		if ( null === $matrix || ! is_array( $matrix['formats'] ?? null ) ) {
+			return array(
+				'state'    => 'unknown',
+				'channel'  => $channel,
+				'version'  => null,
+				'outbound' => false,
+				'review'   => true,
+				'window'   => 'unknown',
+				'reason'   => 'unknown_policy',
+				'formats'  => array(),
+			);
+		}
+		$formats = array();
+		foreach ( $matrix['formats'] as $name => $entry ) {
+			if ( ! is_string( $name ) || ! is_array( $entry ) || 1 !== preg_match( '/^[a-z_]{1,24}$/D', $name ) ) {
+				continue;
+			}
+			$limits = array();
+			foreach ( is_array( $entry['limits'] ?? null ) ? $entry['limits'] : array() as $key => $value ) {
+				if ( is_string( $key ) && is_int( $value ) ) {
+					$limits[ $key ] = $value;
+				}
+			}
+			$formats[ $name ] = array(
+				'allowed'    => true === ( $entry['allowed'] ?? false ),
+				'reason'     => is_string( $entry['reason'] ?? null ) ? $entry['reason'] : null,
+				'text'       => is_string( $entry['text'] ?? null ) && 1 === preg_match( '/^.{1,240}/us', $entry['text'], $cut ) ? $cut[0] : null,
+				'degrade_to' => is_string( $entry['degrade_to'] ?? null ) ? $entry['degrade_to'] : null,
+				'limits'     => $limits,
+			);
+		}
+		return array(
+			'state'    => 'known',
+			'channel'  => $channel,
+			'version'  => is_string( $matrix['version'] ?? null ) ? $matrix['version'] : null,
+			'outbound' => true === ( $matrix['outbound'] ?? false ),
+			'review'   => true === ( $matrix['review'] ?? true ),
+			'window'   => is_string( $matrix['window'] ?? null ) ? $matrix['window'] : 'unknown',
+			'reason'   => is_string( $matrix['reason'] ?? null ) ? $matrix['reason'] : null,
+			'formats'  => $formats,
+		);
 	}
 
 	/**
@@ -350,7 +438,7 @@ final class InboxQueries {
 				'sequence'  => $message->sequence_no,
 				'author'    => $message->author,
 				'kind'      => $message->kind,
-				'body'      => $attachment ?? $message->body,
+				'body'      => $attachment ?? self::visible_body( $message ),
 				'delivery'  => $message->delivery->value,
 				'at'        => $row['at'],
 			);
@@ -380,7 +468,7 @@ final class InboxQueries {
 	 * @param string $body Texto interno guardado.
 	 */
 	private static function attachment_notice( string $body ): ?string {
-		$mark = '/\[(?:media:(?:voice|image):[a-z]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::[0-9]+)?|auto_transcript:[0-9a-f]{12})\]/';
+		$mark = '/\[(?:media:(?:voice|image):[a-z]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::[0-9]+)?|auto_transcript:[0-9a-f]{12}|capability:(?:blocked:[a-z_]{1,40}|voice_untranscribed:[a-z_]{1,24}|degraded:[a-z_]{1,24}:[a-z_]{1,24}))\]/';
 		if ( 1 !== preg_match( $mark, $body, $found ) || 1 === preg_match( '#[a-z][a-z0-9+.-]*://|www\.#i', $body ) ) {
 			return null;
 		}
@@ -416,12 +504,18 @@ final class InboxQueries {
 		}
 		$preview = $row['preview'] ?? null;
 		if ( $preview instanceof Message && ! $preview->is_internal() ) {
-			preg_match( '/^.{1,200}/us', $preview->body, $match );
+			preg_match( '/^.{1,200}/us', self::visible_body( $preview ), $match );
 			if ( isset( $match[0] ) ) {
 				$item['preview'] = $match[0];
 			}
 		}
 		return $item;
+	}
+
+	/** Tanto la lista como el historial muestran el texto, sin la referencia privada de la tarjeta. */
+	private static function visible_body( Message $message ): string {
+		return 'bot' === $message->author && str_contains( $message->body, '[[producto:' )
+			? ProductCards::strip( $message->body ) : $message->body;
 	}
 
 	/**

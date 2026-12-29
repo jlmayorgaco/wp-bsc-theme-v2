@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/channel-report.php';
+
 function bsc_metrics_default_store(): array {
 	return array(
 		'days'         => array(),
@@ -170,13 +172,27 @@ function bsc_metrics_record_product_event( int $product_id, string $event, int $
 }
 
 function bsc_metrics_normalize_query( string $query ): string {
+	// Apply the same guard to historical search rows when rendering the dashboard.
+	$decoded = rawurldecode( $query );
+	if ( preg_match( '~@|(?:\d[\s().+-]*){7,}|https?://|(?:token|password|clave|nonce|key)=~i', $decoded ) ) {
+		return '';
+	}
 	$query = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $query ) ) );
 	$query = function_exists( 'mb_strtolower' ) ? mb_strtolower( $query, 'UTF-8' ) : strtolower( $query );
 
-	return substr( sanitize_text_field( $query ), 0, 120 );
+	$query = sanitize_text_field( $query );
+	return function_exists( 'mb_strcut' ) ? mb_strcut( $query, 0, 120, 'UTF-8' ) : substr( $query, 0, 120 );
+}
+
+/** Optional browsing activity only. Accounting and stock do not depend on this preference. */
+function bsc_metrics_activity_allowed(): bool {
+	return 'granted' === ( $_COOKIE['bsc_analytics_consent'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Literal preference.
 }
 
 function bsc_metrics_record_search( string $query, int $results_count ): void {
+	if ( ! bsc_metrics_activity_allowed() ) {
+		return;
+	}
 	$normalized_query = bsc_metrics_normalize_query( $query );
 	if ( strlen( $normalized_query ) < 2 ) {
 		return;
@@ -225,7 +241,7 @@ function bsc_metrics_record_search( string $query, int $results_count ): void {
 }
 
 function bsc_metrics_record_frontend_context(): void {
-	if ( is_admin() || wp_doing_ajax() || ! class_exists( 'WooCommerce' ) ) {
+	if ( ! bsc_metrics_activity_allowed() || is_admin() || wp_doing_ajax() || ! class_exists( 'WooCommerce' ) ) {
 		return;
 	}
 
@@ -276,6 +292,9 @@ function bsc_metrics_record_frontend_context(): void {
 add_action( 'wp', 'bsc_metrics_record_frontend_context', 30 );
 
 function bsc_metrics_record_add_to_cart_from_hook( string $cart_item_key, int $product_id, int $quantity, int $variation_id = 0 ): void {
+	if ( ! bsc_metrics_activity_allowed() ) {
+		return;
+	}
 	$tracked_product_id = $variation_id > 0 ? ( wp_get_post_parent_id( $variation_id ) ?: $variation_id ) : $product_id;
 
 	bsc_metrics_record_counter( 'add_to_cart' );
@@ -306,7 +325,7 @@ function bsc_metrics_get_abandoned_cart_snapshot(): array {
 			continue;
 		}
 
-		if ( empty( $row['converted_at'] ) ) {
+		if ( empty( $row['converted_at'] ) && empty( $row['stopped_at'] ) && empty( $row['recovered_at'] ) ) {
 			++$snapshot['active'];
 		}
 
@@ -337,10 +356,18 @@ function bsc_metrics_order_records( array $args ): iterable {
 
 function bsc_metrics_period_sales( string $start_date, string $end_date ): array {
 	$sales = array(
+		'channels'         => array(),
+		'payments_with_source' => 0,
+		'web_created'      => 0,
+		'web_shipped'      => 0,
+		'web_unverified'   => 0,
 		'paid_orders'      => 0,
 		'paid_amount'      => 0.0,
 		'checkout_orders'  => 0,
 		'checkout_amount'  => 0.0,
+		'web_refunds'      => 0,
+		'web_refund_total' => 0.0,
+		'web_net'          => 0.0,
 		'refund_count'     => 0,
 		'refund_amount'    => 0.0,
 		'products'         => array(),
@@ -351,6 +378,21 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 
 	$range    = $start_date . '...' . $end_date;
 	$currency = get_woocommerce_currency();
+	// A creation cohort is a current status snapshot. Payments and refunds below are period flows.
+	foreach ( bsc_metrics_order_records( array( 'type' => 'shop_order', 'date_created' => $range ) ) as $order ) {
+		if ( ! $order instanceof WC_Order || ! bsc_analytics_is_checkout_order( $order ) || $order->has_status( 'checkout-draft' ) ) {
+			continue;
+		}
+		++$sales['web_created'];
+		bsc_count_web_channel( $sales, $order, 'created' );
+		if ( $order->has_status( array( 'shipped', 'completed' ) ) ) {
+			++$sales['web_shipped'];
+		}
+		if ( ( $order->get_date_paid() || $order->has_status( array( 'processing', 'preparing', 'shipped', 'completed', 'refunded' ) ) )
+			&& ! bsc_analytics_order_is_paid( $order ) ) {
+			++$sales['web_unverified'];
+		}
+	}
 	foreach ( bsc_metrics_order_records( array( 'type' => 'shop_order', 'date_paid' => $range ) ) as $order ) {
 		if ( ! $order instanceof WC_Order || ! bsc_analytics_order_is_paid( $order ) ) {
 			continue;
@@ -363,6 +405,7 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 		}
 		++$sales['checkout_orders'];
 		$sales['checkout_amount'] += $value;
+		bsc_count_web_channel( $sales, $order, 'payment', $value );
 		foreach ( $order->get_items() as $item ) {
 			$id = $item->get_product_id();
 			if ( $id > 0 ) {
@@ -382,11 +425,22 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 		$order = wc_get_order( $refund->get_parent_id() );
 		if ( $order instanceof WC_Order && bsc_analytics_order_is_paid( $order ) ) {
 			++$sales['refund_count'];
+			if ( bsc_analytics_is_checkout_order( $order ) ) {
+				++$sales['web_refunds'];
+				bsc_count_web_channel( $sales, $order, 'refund', $currency === $order->get_currency() ? (float) $refund->get_amount() : 0.0 );
+				if ( $currency === $order->get_currency() ) {
+					$sales['web_refund_total'] += (float) $refund->get_amount();
+				}
+			}
 			if ( $currency === $order->get_currency() ) {
 				$sales['refund_amount'] += (float) $refund->get_amount();
 			}
 		}
 	}
+	$sales['web_net'] = $sales['checkout_amount'] - $sales['web_refund_total'];
+	uasort( $sales['channels'], static function ( array $a, array $b ): int {
+		return ( $b['payments'] <=> $a['payments'] ) ?: ( $b['created'] <=> $a['created'] ) ?: strcmp( $a['channel'], $b['channel'] );
+	} );
 	return $sales;
 }
 
@@ -447,7 +501,7 @@ function bsc_metrics_get_summary( string $start_date, string $end_date ): array 
 				continue;
 			}
 
-			$query = (string) ( $row['query'] ?? '' );
+			$query = bsc_metrics_normalize_query( (string) ( $row['query'] ?? '' ) );
 			if ( '' === $query ) {
 				continue;
 			}

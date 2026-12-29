@@ -42,7 +42,8 @@ final readonly class CartPage {
 		#[SensitiveParameter] private string $secret,
 		private string $page_url,
 		private string $checkout_url,
-		private string $view
+		private string $view,
+		private ?Closure $coupon = null
 	) {
 		if ( strlen( $secret ) < 16 || ! str_starts_with( $page_url, 'https://' ) || ! str_starts_with( $checkout_url, 'https://' )
 			|| 1 !== preg_match( '~^https://[a-zA-Z0-9.-]{1,128}(?::[0-9]{1,5})?(?:/|$)~D', $page_url ) ) {
@@ -84,6 +85,20 @@ final readonly class CartPage {
 		}
 		$result = $this->redeem->apply( $token, $post['seen'] ?? '', $post['mode'] ?? '' );
 		if ( Redemption::APPLIED === $result->status ) {
+			$code = trim( $post['coupon'] ?? '' );
+			if ( $result->newly_applied && '' !== $code && null !== $this->coupon ) {
+				try {
+					$applied = true === ( $this->coupon )( $code );
+				} catch ( \Throwable ) {
+					$applied = false;
+				}
+				if ( ! $applied ) {
+					// El carrito ya está guardado. No volver a agregar productos ni prometer un descuento.
+					$vars = $this->vars( $result, '', '' );
+					$vars['coupon_failed'] = true;
+					return $this->reply( 200, $this->render( $vars ) );
+				}
+			}
 			// URL limpia: el secreto no viaja en la redirección ni en el referer.
 			return $this->reply( 303, '', array( 'Location' => $this->checkout_url ) );
 		}
@@ -184,6 +199,8 @@ final readonly class CartPage {
 		$challenge    = $vars['challenge'];
 		$page_url     = $vars['page_url'];
 		$checkout_url = $vars['checkout_url'];
+		$coupon_enabled = null !== $this->coupon;
+		$coupon_failed = true === ( $vars['coupon_failed'] ?? false );
 		ob_start();
 		include $this->view;
 		return (string) ob_get_clean();

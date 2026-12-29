@@ -142,6 +142,19 @@ final class ConfigStore implements ConfigStorePort {
 		return null === $value ? 0 : (int) $value;
 	}
 
+	/** Lee la versión efectiva por el índice único, incluso después de más de 50 borradores. */
+	public function published( string $scope ): ?array {
+		$this->scope( $scope );
+		$row = $this->db->get_row(
+			$this->db->prepare( "SELECT version,state,config_json,created_at FROM `{$this->table}` WHERE active_scope=%s AND state='active'", $scope ),
+			ARRAY_A
+		);
+		if ( '' !== (string) $this->db->last_error ) {
+			throw new RuntimeException( 'config_read_failed' );
+		}
+		return is_array( $row ) ? $this->project( $row ) : null;
+	}
+
 	/**
 	 * Guarda un borrador basado en la versión activa.
 	 *

@@ -83,7 +83,7 @@ final class EventStore implements EventStorePort {
 		$job_id  = self::uuid();
 		$job_key = $this->encryption->fingerprint( $key . $job_kind, 'event_job' );
 		return $this->work->run(
-			function () use ( $key, $digest, $cipher, $id, $job_id, $job_key, $kind, $job_kind ): string {
+			function () use ( $key, $digest, $cipher, $id, $job_id, $job_key, $kind, $job_kind, $payload ): string {
 				$connection = $this->work->connection_id();
 				// wpdb may reconnect and replay a query. The connection predicate prevents an autocommit write.
 				$sql = $this->db->prepare(
@@ -105,6 +105,10 @@ final class EventStore implements EventStorePort {
 					throw new RuntimeException( 'event_lookup_failed' );
 				}
 				if ( ! hash_equals( bin2hex( $digest ), strtolower( $rows[0]['digest'] ) ) ) {
+					if ( 'status.read' === $kind && 'meta_ingest_instagram' === $job_kind
+						&& $this->same_instagram_read( $key, $rows[0]['digest'], $payload ) ) {
+						return $rows[0]['id'];
+					}
 					throw new RuntimeException( 'event_content_conflict' );
 				}
 				if ( $id !== $rows[0]['id'] ) {
@@ -123,6 +127,29 @@ final class EventStore implements EventStorePort {
 				return $id;
 			}
 		);
+	}
+
+	/** Instagram puede volver a marcar el mismo mensaje como leído. Conservar el primer acuse y su hora. */
+	private function same_instagram_read( string $key, string $digest, #[SensitiveParameter] string $payload ): bool {
+		$cipher = $this->db->get_var(
+			$this->db->prepare( "SELECT payload_cipher FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s)", bin2hex( $key ) )
+		);
+		if ( ! is_string( $cipher ) || '' === $cipher ) {
+			return false;
+		}
+		$original = $this->encryption->decrypt( $cipher, 'event:' . bin2hex( $key ) );
+		$expected = $this->encryption->fingerprint( self::frame( $original, 'meta_ingest_instagram' ), 'event_body' );
+		if ( ! hash_equals( bin2hex( $expected ), strtolower( $digest ) ) ) {
+			return false;
+		}
+		$first = json_decode( $original, true, 32, JSON_THROW_ON_ERROR );
+		$again = json_decode( $payload, true, 32, JSON_THROW_ON_ERROR );
+		if ( 'instagram' !== ( $first['channel'] ?? null ) || 'status.read' !== ( $first['kind'] ?? null )
+			|| ! is_string( $first['occurred_at'] ?? null ) || ! is_string( $again['occurred_at'] ?? null ) ) {
+			return false;
+		}
+		unset( $first['occurred_at'], $again['occurred_at'] );
+		return $first === $again;
 	}
 
 	/**

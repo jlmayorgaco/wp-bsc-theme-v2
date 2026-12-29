@@ -533,6 +533,16 @@ final class RecoverCart {
 		);
 	}
 
+	/** La tarea solo sirve para el hilo, carrito y versión que la originaron. */
+	public static function matches_cart( Cart $cart, string $job_id ): bool {
+		foreach ( array( 'cart', 'quote' ) as $kind ) {
+			if ( hash_equals( self::job_id( $cart->thread_id, $cart->id, $cart->version, $kind ), $job_id ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * Identificador estable del trabajo: el mismo origen produce siempre el mismo trabajo.
 	 *

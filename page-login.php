@@ -13,8 +13,13 @@ $lost_password_url = function_exists( 'wc_lostpassword_url' ) ? wc_lostpassword_
 $account_redirect = home_url( '/mi-cuenta/' );
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only destination, validated before use.
 $requested_redirect = isset( $_GET['redirect_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ), $account_redirect ) : $account_redirect;
-// Restrict the custom login return path to this site's account page.
-if ( wp_parse_url( $requested_redirect, PHP_URL_HOST ) === wp_parse_url( $account_redirect, PHP_URL_HOST ) && wp_parse_url( $requested_redirect, PHP_URL_PATH ) === wp_parse_url( $account_redirect, PHP_URL_PATH ) ) {
+$points_redirect = home_url( '/mi-cuenta/bubble-points/' );
+$register_url    = home_url( '/register/' );
+// Accept only the exact points destination. Keep account verification links intact.
+if ( $points_redirect === $requested_redirect ) {
+	$account_redirect = $points_redirect;
+	$register_url     = add_query_arg( 'from', 'bubble-points', $register_url );
+} elseif ( wp_parse_url( $requested_redirect, PHP_URL_HOST ) === wp_parse_url( $account_redirect, PHP_URL_HOST ) && wp_parse_url( $requested_redirect, PHP_URL_PATH ) === wp_parse_url( $account_redirect, PHP_URL_PATH ) ) {
 	$account_redirect = $requested_redirect;
 }
 ?>
@@ -91,7 +96,7 @@ if ( wp_parse_url( $requested_redirect, PHP_URL_HOST ) === wp_parse_url( $accoun
 			<hr class="form__divider">
 
 			<div class="form__field form__field--submit bsc">
-			<a href="<?php echo esc_url( home_url( '/register/' ) ); ?>" class="bsc__button bsc__button--product-card bsc__button-add-to-cart form__submit form__submit--product-card">Crear mi cuenta</a>
+			<a href="<?php echo esc_url( $register_url ); ?>" class="bsc__button bsc__button--product-card bsc__button-add-to-cart form__submit form__submit--product-card">Crear mi cuenta</a>
 			</div>
 
 			<div class="form__links">

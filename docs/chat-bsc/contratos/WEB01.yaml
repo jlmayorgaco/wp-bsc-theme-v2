@@ -112,6 +112,40 @@ paths:
           description: Límite de frecuencia superado.
         '503':
           description: Almacén no disponible.
+  /web/contact:
+    post:
+      operationId: Web_contact
+      tags: [Web]
+      summary: Consultar el horario, dejar un contacto o retirar la autorización
+      description: >-
+        La acción offer devuelve el texto y la huella vigentes al estar cerrada la tienda. save
+        requiere teléfono móvil colombiano, medio elegido, consentimiento explícito y su versión y huella.
+        withdraw retira el contacto de la sesión incluso en horario de apertura. Nunca comprueba la titularidad
+        del número ni equivale a consentimiento publicitario. No devuelve el teléfono.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebContact'
+      responses:
+        '200':
+          description: Oferta o resultado de la operación. La sesión puede rotar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebContactResult'
+        '400':
+          description: Cuerpo no válido.
+        '403':
+          description: Sesión, canal u origen no permitido.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible.
   /web/continue:
     post:
       operationId: Web_continue
@@ -151,6 +185,31 @@ paths:
           description: Almacén no disponible o continuidad no conectada.
 components:
   schemas:
+    WebContact:
+      type: object
+      additionalProperties: false
+      required: [session, action]
+      properties:
+        session: {type: string, minLength: 20, maxLength: 200}
+        action: {type: string, minLength: 4, maxLength: 8, enum: [offer, save, withdraw]}
+        phone: {type: string, minLength: 10, maxLength: 24}
+        preference: {type: string, minLength: 4, maxLength: 8, enum: [call, whatsapp]}
+        consent: {type: boolean}
+        consent_version: {type: string, minLength: 1, maxLength: 64}
+        consent_hash: {type: string, minLength: 64, maxLength: 64}
+    WebContactResult:
+      type: object
+      additionalProperties: false
+      properties:
+        session: {type: string}
+        offline: {type: boolean}
+        text: {type: string}
+        consent: {type: string}
+        consent_version: {type: string}
+        consent_hash: {type: string}
+        status: {type: string}
+        reason: {type: string}
+        message: {type: string}
     WebContinue:
       type: object
       additionalProperties: false
@@ -300,3 +359,36 @@ components:
         at:
           type: integer
           description: Segundos Unix UTC.
+        rich:
+          type: object
+          description: >-
+            CX09. Solo si la respuesta citó un producto (marcador `[[producto:ID]]`, que nunca sale) y el catálogo publicado y
+            visible lo tiene disponible. La tarjeta la arma el servidor (nombre, precio, disponibilidad, dirección e imagen del
+            sitio); quien redactó la respuesta solo aportó el identificador. Un identificador falso no genera tarjeta. `text` de
+            la respuesta es entonces el texto equivalente completo. Mostrar todo con textContent.
+          required: [type, text, question, card, replies]
+          properties:
+            type:
+              type: string
+              enum: [rich]
+            text:
+              type: string
+            question:
+              type: string
+            replies:
+              type: array
+              maxItems: 0
+            card:
+              type: object
+              required: [name, price, available, url, image, product_id]
+              properties:
+                name: { type: string, maxLength: 80 }
+                price: { type: string, nullable: true }
+                available: { type: boolean }
+                url: { type: string }
+                image: { type: string, nullable: true }
+                alt: { type: string, maxLength: 125 }
+                product_id: { type: integer }
+                variation_id: { type: integer }
+                variant_key: { type: string }
+                variant: { type: string }

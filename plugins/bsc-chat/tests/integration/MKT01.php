@@ -42,9 +42,12 @@ use BSC\Chat\Http\Errors;
 use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\Routes;
 use BSC\Chat\Infrastructure\Db\CampaignStore;
+use BSC\Chat\Infrastructure\Db\ConsentStore;
 use BSC\Chat\Infrastructure\Db\FollowupStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Security\Encryption;
+use BSC\Chat\Infrastructure\Store\FollowupRecipient;
+use BSC\Chat\Infrastructure\Store\CommercialContactFacts;
 use BSC\Chat\Tests\Fakes\FixedClock;
 
 /**
@@ -93,6 +96,11 @@ function bogota_mkt01( string $local ): int {
 function uuid_mkt01(): string {
 	$hex = bin2hex( random_bytes( 16 ) );
 	return substr( $hex, 0, 8 ) . '-' . substr( $hex, 8, 4 ) . '-4' . substr( $hex, 13, 3 ) . '-a' . substr( $hex, 17, 3 ) . '-' . substr( $hex, 20, 12 );
+}
+
+/** Cuenta de tienda sintética para las pruebas de evidencia comercial. */
+function get_userdata( int $id ): ?object {
+	return $id >= 116 && $id <= 120 ? (object) array( 'user_email' => 'persona-' . $id . '@example.invalid' ) : null;
 }
 
 $text = 'Hola, esta semana tenemos un beneficio para ti. Si no quieres más mensajes, responde BAJA.';
@@ -336,11 +344,14 @@ try {
 	 * @param string      $purpose Finalidad de las decisiones.
 	 * @param int|null    $inbound Último mensaje recibido (UTC).
 	 */
-	$person = static function ( int $customer, array $decisions, bool $verified = true, int $team = 2, string $purpose = 'marketing', ?int $inbound = null ) use ( $db, $prefix, $account_key, $now_utc, &$people ): array {
+	$person = static function ( int $customer, array $decisions, bool $verified = true, int $team = 2, string $purpose = 'marketing', ?int $inbound = null ) use ( $db, $prefix, $account_key, $crypto, $now_utc, &$people ): array {
 		$identity = uuid_mkt01();
 		$thread   = uuid_mkt01();
 		$stamp    = gmdate( 'Y-m-d H:i:s', $now_utc - 86400 * 40 );
-		$ok       = $db->query( $db->prepare( "INSERT INTO `{$prefix}bsc_chat_identities` (id,channel,account_key,subject_key,profile_cipher,customer_id,verified_at,created_at) VALUES (%s,'whatsapp',UNHEX(%s),UNHEX(%s),'x',%d," . ( $verified ? "'{$stamp}'" : 'NULL' ) . ",'{$stamp}')", $identity, bin2hex( $account_key ), bin2hex( random_bytes( 32 ) ), $customer ) );
+		$sender   = 'sender-' . $customer;
+		$subject_key = $crypto->fingerprint( $sender, 'subject:whatsapp:' . bin2hex( $account_key ) );
+		$profile  = $crypto->encrypt( json_encode( array( 'proveedor-1', $sender ), JSON_THROW_ON_ERROR ), 'identity:' . $identity );
+		$ok       = $db->query( $db->prepare( "INSERT INTO `{$prefix}bsc_chat_identities` (id,channel,account_key,subject_key,profile_cipher,customer_id,verified_at,created_at) VALUES (%s,'whatsapp',UNHEX(%s),UNHEX(%s),%s,%d," . ( $verified ? "'{$stamp}'" : 'NULL' ) . ",'{$stamp}')", $identity, bin2hex( $account_key ), bin2hex( $subject_key ), $profile, $customer ) );
 		check_mkt01( 1 === $ok, 'identidad ' . $customer );
 		$last = gmdate( 'Y-m-d H:i:s', $inbound ?? $now_utc - 86400 * 40 );
 		$ok   = $db->query( $db->prepare( "INSERT INTO `{$prefix}bsc_chat_threads` (id,identity_id,team_id,state,last_inbound_at,last_activity_at) VALUES (%s,%s,%d,'bot','{$last}','{$last}')", $thread, $identity, $team ) );
@@ -378,6 +389,53 @@ try {
 	$person( 113, array( 'granted' ), true, 2, 'marketing', $now_utc - 86400 * 60 ); // Preguntó hace 60 días.
 	$person( 114, array( 'granted' ), true, 2, 'marketing', $now_utc - 86400 * 2 ); // Preguntó hace 2 días y no compró.
 	$person( 115, array( 'granted' ) ); // Para la prueba de carrera.
+	// Caso independiente del adaptador comercial con identidad y consentimiento persistidos.
+	$person( 116, array( 'granted' ) );
+	$person( 117, array( 'granted_no_proof' ) );
+	$person( 118, array( 'granted', 'withdrawn' ) );
+	$person( 119, array( 'granted' ) );
+	$person( 120, array( 'granted' ) );
+	foreach ( array( 116, 118, 119, 120 ) as $customer ) {
+		$id = $people[ $customer ]['identity'];
+		$proof = $crypto->encrypt( 'prueba sintética', 'consent:' . $id . ':marketing:1' );
+		check_mkt01( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_consents` SET evidence_cipher=%s WHERE identity_id=%s AND purpose='marketing' AND version=1", $proof, $id ) ), 'prueba cifrada ' . $customer );
+	}
+	$commercial_account = 'proveedor-1';
+	$commerce_state = array( 'purchased' => false, 'issue_open' => false );
+	$commercial = new CommercialContactFacts(
+		$db, $crypto, new ConsentStore( $db, new UnitOfWork( $db ), $crypto ),
+		static function ( string $channel ) use ( &$commercial_account ): string { return $commercial_account; },
+		static function ( array $subject ) use ( &$commerce_state ): array { return $commerce_state; },
+		static fn( string $email, int $user ): string => hash( 'sha256', $email . ':' . $user ), 2
+	);
+	$commercial_facts = static function ( int $customer ) use ( $commercial ): array {
+		$email = 'persona-' . $customer . '@example.invalid';
+		return $commercial->facts( 'cart', hash( 'sha256', $email . ':' . $customer ), 'whatsapp', array(
+			'email' => $email, 'user_id' => $customer, 'origin_at' => 100, 'origin_order_id' => 0,
+		) );
+	};
+	check_mkt01( true === $commercial_facts( 116 )['authorized'], 'permiso comercial con prueba' );
+	check_mkt01( false === $commercial_facts( 117 )['authorized'], 'permiso comercial sin prueba' );
+	check_mkt01( true === $commercial_facts( 118 )['withdrawn'] && false === $commercial_facts( 118 )['authorized'], 'baja comercial posterior' );
+	$id = $people[119]['identity'];
+	check_mkt01( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_consents` SET evidence_cipher=%s WHERE identity_id=%s AND purpose='marketing' AND version=1", 'cifrado inválido', $id ) ), 'prueba alterada' );
+	check_mkt01( false === $commercial_facts( 119 )['authorized'], 'prueba comercial inválida' );
+	$commercial_account = 'proveedor-2';
+	check_mkt01( false === $commercial_facts( 116 )['authorized'], 'cuenta de proveedor cambiada' );
+	$commercial_account = 'proveedor-1';
+	$commerce_state = array( 'purchased' => true, 'issue_open' => true );
+	check_mkt01( true === $commercial_facts( 116 )['purchased'] && true === $commercial_facts( 116 )['issue_open'], 'compra e incidencia vigentes' );
+	$commerce_state = array( 'purchased' => false, 'issue_open' => false );
+	$recipient_check = new FollowupRecipient( $db, $crypto, $account( ... ), static fn( array $scope ): bool => false );
+	$actual = $recipient_check->resolve( $scope, $people[119]['thread'] );
+	check_mkt01( null !== $actual, 'destinatario comercial original' );
+	$other = new \BSC\Chat\Domain\Inbox\Identity( 'whatsapp', 'proveedor-1', 'sender-distinto', 119, $actual->verified_at, $actual->id );
+	check_mkt01( ! $recipient_check->matches( $scope, $people[119]['thread'], $other ), 'destinatario distinto' );
+	$id = $people[120]['identity'];
+	$bad_profile = $crypto->encrypt( '["proveedor-1","sender-distinto"]', 'identity:' . $id );
+	check_mkt01( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_identities` SET profile_cipher=%s WHERE id=%s", $bad_profile, $id ) ), 'perfil alterado' );
+	check_mkt01( false === $commercial_facts( 120 )['authorized'] && null === $recipient_check->resolve( $scope, $people[120]['thread'] ), 'huella de destinatario alterada' );
+	foreach ( range( 116, 120 ) as $customer ) { unset( $people[ $customer ] ); }
 	$buyers_of[7]  = array( 101, 102, 103, 104, 105, 107, 108, 109, 110 );
 	$buyers_of[0]  = array( 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 112, 113 );
 	$points        = array( 102, 106, 111, 103 );
@@ -425,7 +483,8 @@ try {
 	$stack = static function ( mysqli $link ) use ( $prefix, $crypto, $account, $clock, $facts, $buyers, $expiring ): array {
 		$cdb       = new Mkt01Connection( $link, $prefix );
 		$work      = new UnitOfWork( $cdb );
-		$followups = new FollowupStore( $cdb, $work, $crypto, $account( ... ), $facts( ... ), 9 );
+		$recipient = new FollowupRecipient( $cdb, $crypto, $account( ... ), static fn( array $scope ): bool => false );
+		$followups = new FollowupStore( $cdb, $work, $crypto, $account( ... ), $facts( ... ), 9, $recipient );
 		$agenda    = new ScheduleFollowup( $followups, $clock, new ContactPolicy( 1 ) );
 		$store     = new CampaignStore( $cdb, $work, $crypto, $account( ... ) );
 		$planner   = new ScheduleCampaign( $store, $followups, $agenda, $clock, $buyers( ... ) );

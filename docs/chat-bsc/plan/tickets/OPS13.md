@@ -26,6 +26,10 @@ Guiar a una administradora desde una instalación limpia hasta una comprobación
 - `docs/chat-bsc/operacion/conexiones.md`
 - `plugins/bsc-chat/tests/integration/OPS13.php`
 - `tests/e2e/smoke/bsc-chat-ops13.spec.js`
+- `plugins/bsc-chat/src/Http/ChannelSetupController.php`
+- `plugins/bsc-chat/src/Infrastructure/AI/ConnectionDiagnostics.php`
+- `plugins/bsc-chat/routes/connection-check.php`
+- `docs/chat-bsc/contratos/OPS13.yaml`
 - `docs/chat-bsc/evidencia/aceptacion/OPS13.md`
 
 Revisar los equivalentes existentes antes de crear archivos. Si cambia el alcance, coordinar la reserva primero. No editar los compilados a mano.

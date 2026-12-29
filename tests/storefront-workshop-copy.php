@@ -6,6 +6,12 @@ if ( 'cli' !== PHP_SAPI ) {
 define( 'ABSPATH', __DIR__ );
 function add_action( ...$args ) {}
 function add_filter( ...$args ) {}
+function wp_parse_url( $url, $component ) {
+	return parse_url( $url, $component );
+}
+function bsc_workshops_public_url() {
+	return 'https://example.org/talleres/';
+}
 function get_option( $name, $default ) {
 	return 'bsc_free_shipping_threshold' === $name ? $GLOBALS['threshold'] : $default;
 }
@@ -42,6 +48,14 @@ $slots = array( 'past' => $past, 'full' => $future, 'available' => $later );
 $state = bsc_workshops_agenda_state( array( 'slots' => $slots, 'price' => 100 ), array( 'full' => 2 ), $now );
 verify( $state['next'] === $later['start'] && ! isset( $state['slots']['past'] ), 'only bookable dates drive countdown' );
 verify( array_keys( $state['open'] ) === array( 'available' ), 'booking key preserved' );
+$agenda_link = bsc_workshops_public_url() . '#talleres-agenda';
+foreach ( array( '', 'https://wa.link/clase', 'https://wa.me/123', 'https://api.whatsapp.com/send', $agenda_link ) as $destination ) {
+	verify( array( 'Ver fechas y cupos', $agenda_link ) === bsc_workshops_slide_cta( '¡ Quierooo asistir !', $destination ), 'cached slide directs to the agenda without promising a seat' );
+}
+verify( array( 'Ver fechas y cupos', '/talleres/?utm_source=ig#talleres-agenda' ) === bsc_workshops_slide_cta( 'Quiero asistir', '/talleres/?utm_source=ig' ), 'workshop campaign source preserved' );
+foreach ( array( array( 'Escríbenos', 'https://wa.me/123' ), array( 'Quiero asistir', 'https://example.net/talleres/' ) ) as $other ) {
+	verify( $other === bsc_workshops_slide_cta( ...$other ), 'unrelated slide unchanged' );
+}
 verify( 90 === bsc_workshops_unit_price( 100, 2 ), 'two seats keep existing discount' );
 foreach ( array( 300000 => 'En compras desde $300.000 COP', 0 => 'En todas las compras', 125000 => 'En compras desde $125.000 COP' ) as $threshold => $message ) {
 	verify( $message === bsc_free_shipping_copy(), "shipping $threshold" );
@@ -49,3 +63,6 @@ foreach ( array( 300000 => 'En compras desde $300.000 COP', 0 => 'En todas las c
 $copy = '<b>¡Hidratación!</b> :contentReference[oaicite:10]{index=10}50 ml';
 verify( '<b>¡Hidratación!</b> 50 ml' === bsc_clean_product_description( $copy ), 'remove only leaked token' );
 verify( 'referencia [A] {index=2}' === bsc_clean_product_description( 'referencia [A] {index=2}' ), 'ordinary text preserved' );
+verify( '<em>Suave</em>, sin perfume.' === bsc_clean_product_description( '<em>Suave</em> :contentReference[oaicite:1]{index=1}, sin perfume contentReference[oaicite:2]{index=2}.' ), 'preserve markup and punctuation around repeated tokens' );
+verify( '<p><span>Sin perfume.</span></p>' === bsc_clean_product_description( '<p><span>Sin perfume.</span> :contentReference[oaicite:0]{index=0}</p>' ), 'preserve formatted paragraph endings' );
+verify( "Texto.\nNuevo párrafo." === bsc_clean_product_description( "Texto. :ContentReference[oaicite:1]{index=1}\nNuevo párrafo." ), 'preserve explicit line breaks' );

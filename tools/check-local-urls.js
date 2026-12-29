@@ -48,6 +48,21 @@ const allowedReferences = new Map([
   ],
 ]);
 
+// Remove only the known comparisons. A real URL elsewhere on the same
+// minified line must still fail the check.
+function withoutHostChecks(file, line) {
+  if (file === 'plugins/bsc-business/warehouse/Database.php') {
+    return line.replace("! in_array( $host, [ '127.0.0.1', 'localhost' ], true )", '');
+  }
+  if (file === 'plugins/bsc-chat/assets/app/app.js') {
+    return line.replace(
+      /\/\(\?:\\\.local\|\\\.invalid\|\\\.test\|localhost\|127\\\.0\\\.0\\\.1\)\$\/\.test\([\w$]+\.hostname\)/g,
+      '',
+    );
+  }
+  return line;
+}
+
 function toPosix(filePath) {
   return filePath.split(path.sep).join('/');
 }
@@ -93,7 +108,8 @@ for (const file of collectFiles(root)) {
       (marker) => line.includes(marker),
     );
 
-    if (!isApprovedReference && blockedPatterns.some((pattern) => pattern.test(line))) {
+    const remaining = withoutHostChecks(relativePath, line);
+    if (!isApprovedReference && blockedPatterns.some((pattern) => pattern.test(remaining))) {
       findings.push({
         file: relativePath,
         line: index + 1,

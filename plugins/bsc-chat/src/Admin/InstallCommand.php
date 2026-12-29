@@ -68,6 +68,48 @@ final class InstallCommand {
 	}
 
 	/**
+	 * Lista los 50 incidentes más antiguos. Marca un fallo definitivo como revisado sin reenviar.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--ack=<id>]
+	 * : Trabajo conciliado por una persona.
+	 *
+	 * [--version=<version>]
+	 * : Versión de la fila revisada.
+	 *
+	 * [--yes]
+	 * : Confirma la revisión del fallo.
+	 *
+	 * [--env=<entorno>]
+	 * : Entorno del sitio.
+	 *
+	 * [--prefix=<prefijo>]
+	 * : Prefijo del sitio.
+	 */
+	public function incidents( array $args = array(), array $assoc = array() ): void {
+		$id = $assoc['ack'] ?? null;
+		if ( null !== $id ) {
+			if ( true !== ( $assoc['yes'] ?? false ) || ! is_string( $id ) || ! preg_match( '/^[1-9][0-9]{0,14}$/D', (string) ( $assoc['version'] ?? '' ) ) ) {
+				\WP_CLI::error( 'Revisar un fallo exige --ack, --version y --yes.' );
+				return;
+			}
+			self::guard_target( $assoc );
+		}
+		try {
+			$rows = Module::incidents( $id, (int) ( $assoc['version'] ?? 0 ) );
+		} catch ( Throwable $error ) {
+			\WP_CLI::error( 'No se pudo completar la revisión. Comprueba la versión y el estado. Las entregas inciertas requieren conciliación.' );
+			return;
+		}
+		if ( null === $id ) {
+			\WP_CLI::log( wp_json_encode( $rows, JSON_THROW_ON_ERROR ) );
+		} else {
+			\WP_CLI::success( 'Fallo revisado. Se conserva el registro sin reenvío.' );
+		}
+	}
+
+	/**
 	 * Aplica las migraciones pendientes del esquema sin conceder permisos. Mismo requisito `--yes` que `install`.
 	 *
 	 * ## OPTIONS
@@ -127,16 +169,95 @@ final class InstallCommand {
 	 * [--format=<formato>]
 	 * : `table` (por omisión) o `json`.
 	 *
+	 * [--check]
+	 * : Comprueba el esquema en vivo y devuelve error si el servicio requiere intervención.
+	 *
 	 * @param list<string>          $args  Argumentos posicionales (sin uso).
 	 * @param array<string,mixed>   $assoc Opciones.
 	 */
 	public function status( array $args = array(), array $assoc = array() ): void {
-		$health = Module::health();
+		$check  = ! empty( $assoc['check'] );
+		$health = Module::health( $check );
 		if ( 'json' === ( $assoc['format'] ?? '' ) ) {
 			\WP_CLI::line( (string) wp_json_encode( $health ) );
+		} else {
+			self::report( $health );
+		}
+		if ( $check && ( 'off' === $health['mode'] || ! $health['schema']['ready'] || $health['schema']['pending']
+			|| 'ok' !== $health['key']['state'] || $health['config']['problems'] || 'blocked' === $health['ai_budget'] || self::queue_advice( $health['queue'] ) ) ) {
+			\WP_CLI::error( 'Chat BSC requiere atención. Consulta el diagnóstico antes de activar los canales.' );
+		}
+	}
+
+	/**
+	 * Revisa conectores y evidencia del sitio sin contactar a Meta ni a los modelos.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--check]
+	 * : Falla en simulación, con pendientes de cualquier canal o con IA habilitada y bloqueada.
+	 */
+	public function preflight( array $args = array(), array $assoc = array() ): void {
+		try {
+			$status = Module::integration_status();
+			$health = Module::health( true );
+		} catch ( Throwable ) {
+			\WP_CLI::error( 'No se pudo leer el diagnóstico local.' );
 			return;
 		}
-		self::report( $health );
+		$status['service_ok'] = $health['schema']['ready'] && ! $health['schema']['pending']
+			&& 'ok' === $health['key']['state'] && ! $health['config']['problems'] && ! self::queue_advice( $health['queue'] );
+		\WP_CLI::line( (string) wp_json_encode( $status ) );
+		if ( ! empty( $assoc['check'] ) && ( ! $status['service_ok'] || 'supervised' !== $status['mode']
+			|| in_array( false, array_column( $status['channels'], 'verified' ), true )
+			|| in_array( 'blocked', $status['providers'], true )
+			|| in_array( $status['budget'], array( 'unavailable', 'exhausted' ), true ) ) ) {
+			\WP_CLI::error( 'Todavía hay comprobaciones pendientes. La simulación no acredita los canales reales.' );
+		}
+	}
+
+	/**
+	 * Consulta en Meta la aprobación de la plantilla de cupos. No envía mensajes.
+	 *
+	 * @subcommand sync-templates
+	 */
+	public function sync_templates( array $args = array(), array $assoc = array() ): void {
+		try {
+			$allowed = Module::sync_templates();
+		} catch ( Throwable ) {
+			\WP_CLI::error( 'No se pudo consultar la plantilla. Revisa modo supervisado, WABA, versión, ID de plantilla y permisos.' );
+			return;
+		}
+		if ( ! $allowed ) {
+			\WP_CLI::error( 'La plantilla de cupos no coincide con la versión aprobada. El envío permanece bloqueado.' );
+			return;
+		}
+		\WP_CLI::success( 'Plantilla de cupos comprobada. No se envió ningún mensaje.' );
+	}
+
+	/** Los avisos de CLI y Salud del sitio usan los mismos umbrales. Nunca reintentar entregas inciertas. */
+	private static function queue_advice( array $queue ): array {
+		$messages = array();
+		if ( ! $queue['scheduler'] || ! in_array( $queue['watchdog'], array( 'scheduled', 'running', 'overdue' ), true ) ) {
+			$messages[] = 'Comprueba Action Scheduler y la programación de bsc_chat_watchdog.';
+		}
+		if ( ! $queue['readable'] ) {
+			$messages[] = 'No se pudo leer la cola del chat.';
+		} elseif ( $queue['late'] ) {
+			$messages[] = sprintf(
+				'La cola está atrasada. Hay %d trabajos de más de cinco minutos y %d reservas de ejecución vencidas. Revisa el cron del sistema y ejecuta «wp action-scheduler run --group=bsc-chat».',
+				$queue['overdue_jobs'], $queue['expired_leases']
+			);
+		} elseif ( $queue['oldest_due_s'] >= 60 ) {
+			$messages[] = sprintf( 'El trabajo más antiguo lleva %d s esperando. Revisa la frecuencia de ejecución de la cola.', $queue['oldest_due_s'] );
+		}
+		if ( $queue['uncertain_jobs'] ) {
+			$messages[] = sprintf( 'Hay %d entregas inciertas. Verifica los acuses antes de repetir un envío.', $queue['uncertain_jobs'] );
+		}
+		if ( $queue['failed_jobs'] ) {
+			$messages[] = sprintf( 'Hay %d trabajos fallidos. Revisa el canal y la causa con «wp bsc-chat incidents».', $queue['failed_jobs'] );
+		}
+		return $messages;
 	}
 
 	/**
@@ -171,7 +292,13 @@ final class InstallCommand {
 		$detail = null !== $schema['error'] ? 'No se pudo comprobar el esquema.' : (
 			$schema['ready'] ? count( $schema['pending'] ) . ' migración(es) pendiente(s).' : 'El esquema del chat falta o está incompleto.'
 		);
-		echo '<div class="notice notice-warning"><p><strong>Chat BSC.</strong> ' . esc_html( $detail ) . ' El chat sigue sin atender mientras tanto y la tienda funciona igual. ';
+		if ( $schema['missing'] ) {
+			$detail .= ' Faltan las tablas ' . implode( ', ', $schema['missing'] ) . '.';
+		}
+		echo '<div class="notice notice-warning"><p><strong>Chat BSC.</strong> ' . esc_html( $detail ) . ' ';
+		if ( ! $schema['ready'] ) {
+			echo 'El chat permanece en pausa. La tienda sigue funcionando. ';
+		}
 		echo 'Haz una copia de la base y pulsa el botón, o ejecuta «wp bsc-chat install --yes».</p>';
 		echo '<form method="post" action="' . esc_url( function_exists( 'admin_url' ) ? admin_url( 'admin-post.php' ) : 'admin-post.php' ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';
@@ -258,9 +385,9 @@ final class InstallCommand {
 			} elseif ( 'missing' === $key ) {
 				$advice[] = 'Falta la clave de cifrado; el chat permanece apagado.';
 			}
-			if ( $health['queue']['late'] ) {
-				$advice[] = 'La cola está atrasada (' . $health['queue']['overdue_jobs'] . ' trabajo(s) vencido(s), ' . $health['queue']['oldest_overdue_s'] . ' s el más viejo). '
-					. 'Programa el cron del sistema: «wp action-scheduler run --group=bsc-chat».';
+			$advice = array_merge( $advice, self::queue_advice( $health['queue'] ) );
+			if ( 'blocked' === $health['ai_budget'] ) {
+				$advice[] = 'Se bloqueó el uso de IA de pago. Revisa los topes diario y mensual en microdólares.';
 			}
 		}
 		$status = array() !== $critical ? 'critical' : ( array() !== $advice ? 'recommended' : 'good' );
@@ -389,11 +516,18 @@ final class InstallCommand {
 		}
 		$schema = $health['schema'];
 		\WP_CLI::log( 'Esquema: ' . ( $schema['ready'] ? 'completo' : 'ausente o incompleto' ) . ' · pendientes: ' . ( array() === $schema['pending'] ? 'ninguna' : implode( ', ', $schema['pending'] ) ) );
+		if ( $schema['missing'] ) {
+			\WP_CLI::warning( 'Faltan las tablas ' . implode( ', ', $schema['missing'] ) . '.' );
+		}
 		\WP_CLI::log( 'Clave de cifrado: ' . $health['key']['state'] );
+		\WP_CLI::log( 'Presupuesto de IA: ' . $health['ai_budget'] );
 		$queue = $health['queue'];
 		\WP_CLI::log( sprintf( 'Cola: planificador=%s · barrido=%s · vencidos=%d · más viejo=%d s · wp-cron desactivado=%s', $queue['scheduler'] ? 'sí' : 'no', $queue['watchdog'], $queue['overdue_jobs'], $queue['oldest_overdue_s'], $queue['wp_cron_disabled'] ? 'sí' : 'no' ) );
-		if ( $queue['late'] ) {
-			\WP_CLI::warning( 'La cola está atrasada. Revisa el cron del sistema: wp action-scheduler run --group=bsc-chat' );
+		if ( $queue['readable'] ) {
+			\WP_CLI::log( sprintf( 'Listos para procesar: %d · espera máxima: %d s · reservas vencidas: %d · inciertos: %d · fallidos: %d', $queue['due_jobs'], $queue['oldest_due_s'], $queue['expired_leases'], $queue['uncertain_jobs'], $queue['failed_jobs'] ) );
+		}
+		foreach ( self::queue_advice( $queue ) as $advice ) {
+			\WP_CLI::warning( $advice );
 		}
 	}
 

@@ -73,6 +73,14 @@ final class HandleMedia {
 	 * @var (Closure():bool)|null
 	 */
 	private ?Closure $voice_on;
+	/**
+	 * CAN06: capacidades del canal para este hilo. Devuelve si la salida está permitida y, si no, el motivo en código y en español.
+	 *
+	 * @var (Closure(Conversation,MediaKind,string):array{outbound:bool,reason:?string,text:?string})|null
+	 */
+	private ?Closure $capability;
+	/** Motivo cerrado por el que la última nota de voz no llegó a texto; nulo si se transcribió o no se intentó. */
+	private ?string $voice_failure = null;
 
 	/**
 	 * Recibe puertos y escrituras locales compartidas.
@@ -88,6 +96,7 @@ final class HandleMedia {
 	 * @param TranscribeVoice|null               $voice Transcriptor de notas de voz. Sin él, o apagado, la nota recibe la plantilla de voz.
 	 * @param callable|null                      $turn Turno del asistente: `ProcessTurn::handle( id, team, generation, version, text, origin )`.
 	 * @param callable():bool|null               $voice_on Interruptor de la transcripción. Sin él, solo cuenta el del transcriptor.
+	 * @param callable|null                      $capability CAN06: `( Conversation, MediaKind, canal ) => {outbound, reason, text}`. Sin él, el tratamiento no cambia.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -100,8 +109,10 @@ final class HandleMedia {
 		private readonly bool $automatic = false,
 		private readonly ?TranscribeVoice $voice = null,
 		?callable $turn = null,
-		?callable $voice_on = null
+		?callable $voice_on = null,
+		?callable $capability = null
 	) {
+		$this->capability = null === $capability ? null : Closure::fromCallable( $capability );
 		$this->turn     = null === $turn ? null : Closure::fromCallable( $turn );
 		$this->voice_on = null === $voice_on ? null : Closure::fromCallable( $voice_on );
 		$this->reply    = Closure::fromCallable( $reply );
@@ -129,6 +140,7 @@ final class HandleMedia {
 		if ( ! $kind->needs_human() ) {
 			return 'ignored';
 		}
+		$this->voice_failure = null;
 		$thread = $this->store->get( $id, $team );
 		if ( null === $thread ) {
 			return 'discarded';
@@ -158,14 +170,31 @@ final class HandleMedia {
 		if ( null !== $text && ( '' === trim( $text ) || strlen( $text ) > 7900 || 1 !== preg_match( '/^.{1,1988}$/usD', $text ) || preg_match( '/[<>\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $text ) ) ) {
 			$text = null;
 		}
+		// CAN06: sin permiso de salida no sale ni el acuse; la persona lo ve en el hilo con el motivo.
+		$notice = null;
+		if ( null !== $this->capability ) {
+			$cap = $this->capability_of( $thread, $kind, $channel );
+			if ( true !== $cap['outbound'] ) {
+				$text   = null;
+				$notice = 'Sin acuse automático: ' . $cap['text'] . ' [capability:blocked:' . $cap['reason'] . ']';
+			} elseif ( MediaKind::Voice === $kind ) {
+				$what   = null === $text ? 'no se envió acuse' : ( $this->automatic ? 'se envió un único acuse' : 'queda un acuse sugerido' );
+				$notice = 'Nota de voz sin transcribir: ' . $what . ' y queda para una asesora [capability:voice_untranscribed:' . ( $this->voice_failure ?? 'none' ) . ']';
+			}
+		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $kind, $text, $event ): string {
+			function () use ( $id, $team, $generation, $version, $kind, $text, $event, $notice ): string {
 				$current = $this->store->get( $id, $team );
 				// Una segunda entrega o una toma humana en curso no repiten la respuesta.
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 					return 'discarded';
 				}
 				$send = null !== $text && $this->automatic;
+				// ReplyQueue liga la última secuencia de la revisión al acuse pendiente.
+				// Un aviso interno posterior impediría encolarlo y revertiría también la derivación.
+				if ( null !== $notice ) {
+					$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'system', 'event', $notice, Delivery::Internal ), $current->version );
+				}
 				if ( $send ) {
 					$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'bot', 'text', $text, Delivery::Pending ), $current->version );
 				} elseif ( null !== $text ) {
@@ -220,6 +249,7 @@ final class HandleMedia {
 		}
 		$outcome = $this->voice?->handle( $thread->id, hash( 'sha256', $thread->id . ':' . $event ), $channel, $ref, $seconds );
 		$text    = $outcome?->transcription?->text;
+		$this->voice_failure = $outcome?->failure?->value;
 		if ( null === $outcome || null === $text || '' === trim( $text ) || strlen( $text ) > 7900 || 1 !== preg_match( '/^.{1,1988}$/usD', $text ) || 1 === preg_match( '/[<>\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $text ) ) {
 			return null;
 		}
@@ -236,6 +266,39 @@ final class HandleMedia {
 			}
 		);
 		return null === $saved ? 'discarded' : $this->run( $saved, $generation, $text );
+	}
+
+	/**
+	 * CAN06: consulta las capacidades del canal. Una consulta que falla equivale a salida bloqueada, nunca a permitida.
+	 *
+	 * @param Conversation $thread Hilo.
+	 * @param MediaKind    $kind Clase del contenido.
+	 * @param string       $channel Canal.
+	 * @return array{outbound:bool,reason:string,text:string}
+	 */
+	private function capability_of( Conversation $thread, MediaKind $kind, string $channel ): array {
+		try {
+			$cap = ( $this->capability )( $thread, $kind, $channel );
+			if ( true === ( $cap['outbound'] ?? false ) ) {
+				return array(
+					'outbound' => true,
+					'reason'   => '',
+					'text'     => '',
+				);
+			}
+			return array(
+				'outbound' => false,
+				'reason'   => is_string( $cap['reason'] ?? null ) && 1 === preg_match( '/^[a-z_]{1,40}$/D', $cap['reason'] ) ? $cap['reason'] : 'unknown_policy',
+				'text'     => is_string( $cap['text'] ?? null ) && '' !== $cap['text'] ? mb_substr( $cap['text'], 0, 200 ) : 'No se pudo verificar lo que admite el canal.',
+			);
+		} catch ( Throwable $error ) {
+			unset( $error );
+			return array(
+				'outbound' => false,
+				'reason'   => 'unknown_policy',
+				'text'     => 'No se pudo verificar lo que admite el canal.',
+			);
+		}
 	}
 
 	/** Indica si el interruptor de voz está encendido. Un interruptor roto equivale a apagado. */

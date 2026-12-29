@@ -400,7 +400,7 @@ function c4_database(): void {
 			$state->web[ $thread ]       = array( 'customer_signed_in' => $signed_in, 'customer_id' => $signed_in ? $customer : null );
 			return array( $sid, $thread );
 		};
-		$wapp = static function ( string $number, ?int $customer = null, string $verified = '2026-12-01T00:00:00' ) use ( $state, $uuid ): array {
+		$wapp = static function ( string $number, ?int $customer = null, string $verified = '2026-12-21T14:59:00' ) use ( $state, $uuid ): array {
 			$thread                   = $uuid();
 			$identity                 = new Identity( 'whatsapp', 'acct', $number, $customer, null === $customer ? null : c4_at( $verified ) );
 			$state->last_number = '+' . preg_replace( '/\D/', '', $number );
@@ -564,12 +564,15 @@ function c4_database(): void {
 				list( , $other_customer ) = $web( 8, true );
 				list( , $verified ) = $wapp( '573001234567', 7 );
 				list( , $future ) = $wapp( '573001234568', 7, '2027-01-01T00:00:00' );
+				list( , $expired ) = $wapp( '573001234570', 7, '2026-12-20T15:00:00' );
+				c4_check( null === $svc->recognise( $expired ), 'Un vínculo con 24 horas no da acceso a la cuenta.' );
 				list( , $unverified ) = $wapp( '573001234569' );
 				$cases = array(
 					'invitada'       => array( $guest, $verified, 'unverified' ),
 					'id sin marca de nonce' => array( $stale, $verified, 'unverified' ),
 					'otra clienta'   => array( $other_customer, $verified, 'mismatch' ),
 					'verifica futura' => array( $signed_in, $future, 'unverified' ),
+					'verificación vencida' => array( $signed_in, $expired, 'unverified' ),
 					'sin verificar'  => array( $signed_in, $unverified, 'unverified' ),
 					'hilo inexistente' => array( $signed_in, '00000000-0000-4000-8000-999999999999', 'unverified' ),
 					'mismo hilo'     => array( $verified, $verified, 'same_thread' ),
@@ -742,7 +745,7 @@ function c4_database(): void {
 				c4_check( $svc->same_person( $web_thread, $third_thread ), 'La asesora ve los dos hilos.' );
 				c4_check( null === $svc->recognise( $third_thread ), 'Pero el tercero no queda reconocido como la clienta.' );
 				// Se verifica después como otra clienta: no se une a un grupo que ya tiene una.
-				$state->idents[ $third_thread ] = new Identity( 'whatsapp', 'acct', '573008880000', 33, c4_at( '2026-12-01T00:00:00' ) );
+				$state->idents[ $third_thread ] = new Identity( 'whatsapp', 'acct', '573008880000', 33, c4_at( '2026-12-21T14:59:00' ) );
 				list( , $other ) = $wapp( '573008880001', 33 );
 				$result = $svc->recognise_returning( $third_thread );
 				c4_check( 0 === $result['linked'] && 33 === $result['customer_id'], 'No se une una segunda clienta: ' . json_encode( $result ) );

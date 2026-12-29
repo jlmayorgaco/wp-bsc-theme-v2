@@ -46,6 +46,26 @@ if ( ! function_exists( 'bsc_get_checkout_shipping_method_label' ) ) {
 	}
 }
 
+function bsc_checkout_shipping_pending(): bool {
+	if ( ! WC()->cart || ! WC()->cart->needs_shipping() ) {
+		return false;
+	}
+
+	$destination = bsc_get_checkout_shipping_destination();
+	if ( '' === $destination['state'] ) {
+		return true;
+	}
+
+	$packages = WC()->shipping()->get_packages();
+	$chosen   = WC()->session ? WC()->session->get( 'chosen_shipping_methods', array() ) : array();
+	foreach ( $packages as $index => $package ) {
+		if ( ! isset( $chosen[ $index ], $package['rates'][ $chosen[ $index ] ] ) ) {
+			return true;
+		}
+	}
+	return empty( $packages );
+}
+
 if ( ! function_exists( 'bsc_get_checkout_summary_payload' ) ) {
 	function bsc_get_checkout_summary_payload(): array {
 		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
@@ -61,7 +81,8 @@ if ( ! function_exists( 'bsc_get_checkout_summary_payload' ) ) {
 		$cart                  = WC()->cart;
 		$shipping_total        = (float) $cart->get_shipping_total();
 		$shipping_display      = $shipping_total <= 0 ? 'Gratis' : wc_price( $shipping_total );
-		$shipping_method_label = bsc_get_checkout_shipping_method_label();
+		$shipping_method_label = $shipping_total > 0 ? bsc_get_checkout_shipping_method_label() : '';
+		$pending               = bsc_checkout_shipping_pending();
 		$shipping_separator    = html_entity_decode( '&ndash;', ENT_QUOTES, 'UTF-8' );
 		$subtotal_discounted   = max( 0, (float) $cart->get_subtotal() - (float) $cart->get_discount_total() );
 		$shipping_text         = $shipping_method_label !== ''
@@ -72,8 +93,8 @@ if ( ! function_exists( 'bsc_get_checkout_summary_payload' ) ) {
 			'cart_count'               => (int) $cart->get_cart_contents_count(),
 			'subtotal_html'            => wc_price( $cart->get_subtotal() ),
 			'subtotal_discounted_html' => wc_price( $subtotal_discounted ),
-			'shipping_total_html'      => $shipping_text,
-			'cart_total_html'          => $cart->get_total(),
+			'shipping_total_html'      => $pending ? 'Por calcular' : $shipping_text,
+			'cart_total_html'          => $pending ? 'Por calcular' : $cart->get_total(),
 		);
 	}
 }
@@ -107,8 +128,8 @@ if ( ! function_exists( 'bsc_get_free_shipping_progress_payload' ) ) {
 			'percent'        => $qualified ? 100 : $percent,
 			'qualified'      => $qualified,
 			'message'        => $qualified
-				? 'Tu pedido ya tiene envio gratis.'
-				: sprintf( 'Te faltan %s para envio gratis.', wp_strip_all_tags( wc_price( $remaining ) ) ),
+				? 'Tu pedido ya tiene envío gratis.'
+				: sprintf( 1.0 === (float) $remaining ? 'Te falta %s para el envío gratis.' : 'Te faltan %s para el envío gratis.', wp_strip_all_tags( wc_price( $remaining ) ) ),
 			'remaining_html' => wc_price( $remaining ),
 		);
 	}

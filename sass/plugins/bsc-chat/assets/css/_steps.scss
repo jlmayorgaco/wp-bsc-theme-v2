@@ -1,6 +1,6 @@
 // UX09 · Pasos recuperables de los ajustes largos (Privacidad, Conocimiento, Guías de venta y Constructor de campañas).
 // Mismo lenguaje que Conversaciones: tokens `--bsc-app-*`, línea fina, rosa solo para el paso actual. Se incluye dentro de
-// #bsc-chat-app con `@include steps.layout;` (app.scss no lo incluye todavía: lo cablea quien recompila).
+// #bsc-chat-app con `@include steps.layout;` en app.scss.
 @mixin layout {
 	.bsc-steps__progress {
 		margin: var(--bsc-app-space-3) 0 var(--bsc-app-space-2);
@@ -152,13 +152,33 @@
 		position: sticky;
 		bottom: 0;
 		z-index: 2;
+		justify-content: flex-end;
 		margin-top: var(--bsc-app-space-3);
 		padding: var(--bsc-app-space-2) 0;
 		border-top: var(--bsc-app-bw) solid var(--bsc-app-line);
 		background: var(--bsc-app-surface);
 	}
 
+	.bsc-bld__extras summary {
+		padding-block: var(--bsc-app-space-3);
+		cursor: pointer;
+		font-weight: 600;
+	}
+
+	.bsc-bld__form .bsc-bld__limits li {
+		border-left: 0;
+		padding-inline: 0;
+	}
+
 	@container bscapp (max-width: 520px) {
+		.bsc-bld__steps {
+			display: none;
+		}
+
+		.bsc-bld__nav .bsc-app__button {
+			flex: 1;
+		}
+
 		.bsc-steps__list {
 			gap: var(--bsc-app-space-1) var(--bsc-app-space-3);
 		}

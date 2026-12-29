@@ -983,6 +983,56 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Share'
+  /threads/{thread_id}/search-order:
+    get:
+      operationId: Search_order
+      tags:
+        - Sales
+      summary: Buscar un número exacto entre pedidos de un hilo con identidad verificada
+      x-wp-capability: bsc_chat_orders
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]{0,12}$'
+      responses:
+        '200':
+          description: Coincidencia única autorizada o lista vacía.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 1
+                    items:
+                      $ref: '#/components/schemas/OrderSummary'
+                  thread_id:
+                    type: string
+                    format: uuid
+                  limited:
+                    type: boolean
+                    description: Hay más de 20 pedidos vinculados y no se verificó la unicidad.
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '503':
+          $ref: '#/components/responses/Err503'
   /threads/{thread_id}/orders:
     get:
       operationId: Sales_orders
@@ -1816,6 +1866,15 @@ components:
       type: object
       additionalProperties: false
       properties:
+        callback:
+          description: Solo en el detalle web para la responsable actual con permiso de respuesta. Nulo sin solicitud vigente.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [phone, preference, verified]
+          properties:
+            phone: {type: string, pattern: '^\+57[0-9]{10}$'}
+            preference: {type: string, enum: [call, whatsapp]}
+            verified: {const: false}
         id:
           type: string
           format: uuid
@@ -2264,6 +2323,19 @@ components:
       type: object
       additionalProperties: false
       properties:
+        review:
+          type: object
+          additionalProperties: false
+          required: [total, failed, fields]
+          properties:
+            total: {type: integer, minimum: 0}
+            failed: {type: array, items: {type: string}}
+            fields: {type: array, items: {type: string}}
+        corpus:
+          type: object
+          description: Resultado de las comprobaciones locales de publicación sin contenido de los mensajes.
+        corpus_recorded:
+          type: boolean
         version:
           type: integer
           minimum: 1

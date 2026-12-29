@@ -57,7 +57,7 @@ wp bsc-chat install --yes --env=production --prefix=wp_    # aplica
 
 1. Copia de seguridad de la base.
 2. Desplegar el tema (flujo de [DEPLOYMENT.md](../../../DEPLOYMENT.md)).
-3. `wp bsc-chat status`: si hay migraciones pendientes se listan (`NNN:paso`). El chat sigue funcionando con la forma anterior.
+3. Ejecutar `wp bsc-chat status --check` para ver las tablas ausentes y los pasos pendientes. Un esquema incompleto puede bloquear el chat hasta terminar la actualización.
 4. `wp bsc-chat migrate --yes --env=production --prefix=wp_`.
 5. Alternativa sin consola: con `BSC_CHAT_ENABLED` encendida y el esquema pendiente, quien tenga `manage_options` ve un aviso en
    wp-admin con el botón «Aplicar migración». El botón exige permiso y nonce; el aviso solo lee y nunca migra por sí solo.
@@ -66,23 +66,11 @@ Una migración usa un bloqueo de MySQL por base y prefijo. Si otra ejecución es
 `migration_locked`, no cambia nada y se repite cuando la otra termine. Si se interrumpe a la mitad, repetirla la reanuda desde el
 último paso anotado. Los datos (conversaciones, mensajes, permisos) no se tocan.
 
-## 5. La cola sin el hack local
+## 5. La cola de Action Scheduler
 
-El mu-plugin local procesa la cola en `shutdown` tras cada petición del chat porque en Local no corre WP-Cron. **En producción no
-hay equivalente y no debe haberlo.** La cola es Action Scheduler (grupo `bsc-chat`) y necesita un disparador fiable:
+El disparador periódico del grupo `bsc-chat` debe funcionar incluso sin visitas. En LocalWP lo cubre una tarea de Windows y el complemento local acelera trabajos ya disponibles. En el servidor configura el cron del hosting y comprueba su ejecución con `wp bsc-chat status --check`. Conserva la programación para las demás tareas de WordPress y WooCommerce.
 
-- Con tráfico normal WP-Cron la avanza, pero con poco tráfico o `DISABLE_WP_CRON` queda parada.
-- Recomendado: cron del sistema cada minuto (el barrido del módulo corre cada 60 s):
-
-```cron
-* * * * * cd /ruta/al/sitio && wp action-scheduler run --group=bsc-chat --batches=1 --quiet
-```
-
-  Equivalente si no hay `wp action-scheduler`: `wp cron event run --due-now`, con `DISABLE_WP_CRON` en `true` en `wp-config.php`.
-- Cómo se ve si está atrasada: `wp bsc-chat status` imprime «Cola: … vencidos=N · más viejo=S s» y una advertencia; Herramientas →
-  Salud del sitio muestra «Chat BSC» en recomendado con el comando. Se considera atrasada si hay trabajos pendientes vencidos hace
-  más de 5 minutos o el barrido periódico lleva más de 5 minutos sin ejecutarse.
-- Los datos para otras pantallas salen de `Module::health()['queue']` (`scheduler`, `watchdog`, `overdue_jobs`, `oldest_overdue_s`, `late`, `wp_cron_disabled`).
+Consulta [operación, alertas y recuperación](chat-web.md) para los comandos de producción, los umbrales y el procedimiento local. Los archivos de simulación de LocalWP se quedan en el equipo de desarrollo.
 
 ## 6. Diagnóstico sin revelar valores
 

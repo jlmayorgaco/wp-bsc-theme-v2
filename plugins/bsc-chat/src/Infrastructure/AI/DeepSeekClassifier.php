@@ -334,7 +334,8 @@ final class DeepSeekClassifier implements IntentClassifier {
 			return $fail( 'timeout', 'unknown', true );
 		}
 		if ( is_int( $code ) && $code >= 500 && $code <= 599 ) {
-			return $fail( 'unavailable', 'none', true );
+			// Un error del servidor no garantiza que la inferencia haya sido gratuita.
+			return $fail( 'unavailable', 'unknown', true );
 		}
 		if ( 200 !== $code ) {
 			return $fail( 'unavailable', 'none', false );

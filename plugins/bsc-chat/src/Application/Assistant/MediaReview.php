@@ -57,9 +57,6 @@ final class MediaReview {
 	/** Mensajes recientes que se miran. */
 	private const LOOKBACK = 40;
 
-	/** Confianza mínima para proponer lo leído. */
-	private const MIN_CONFIDENCE = 0.6;
-
 	/** Duración máxima declarada de una nota de voz, en segundos, antes de pedir permiso. */
 	private const MAX_VOICE_SECONDS = 600;
 
@@ -513,35 +510,16 @@ final class MediaReview {
 	 * @param array<string,mixed> $result Lectura del proveedor.
 	 */
 	private function propose( Conversation $thread, string $event, array $result ): string {
-		$confidence = isset( $result['confidence'] ) && is_float( $result['confidence'] ) ? $result['confidence'] : null;
-		if ( null !== $confidence && $confidence < self::MIN_CONFIDENCE ) {
-			return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear' );
+		$reading = ReviewScreenshot::interpret( $result, $this->ground );
+		if ( 'payment' === $reading['kind'] ) {
+			return $this->handoff( $thread, $event, 'media-unclear', true );
 		}
-		$labels = array();
-		foreach ( array_slice( is_array( $result['candidates'] ?? null ) ? $result['candidates'] : array(), 0, 4 ) as $candidate ) {
-			if ( ! is_string( $candidate ) || '' === trim( $candidate ) || mb_strlen( $candidate ) > 120 ) {
-				continue;
-			}
-			try {
-				$label = ( $this->ground )( $candidate );
-			} catch ( Throwable $error ) {
-				$label = null;
-			}
-			if ( is_string( $label ) && '' !== $label && ! in_array( $label, $labels, true ) ) {
-				$labels[] = $label;
-			}
-		}
+		$labels = $reading['alternatives'];
 		$text = null;
 		if ( 1 === count( $labels ) ) {
 			$text = $this->compose( 'media-confirm', array( 'item' => $labels[0] ), $labels );
 		} elseif ( 2 === count( $labels ) ) {
 			$text = $this->compose( 'media-choose', array( 'first' => $labels[0], 'second' => $labels[1] ), $labels );
-		} elseif ( array() === $labels && is_string( $result['text'] ?? null ) ) {
-			// Sin producto reconocido, el texto leído (OCR) se muestra solo si es corto y de caracteres comunes.
-			$read = mb_strtolower( trim( (string) preg_replace( '/\s+/u', ' ', $result['text'] ) ) );
-			if ( '' !== $read && mb_strlen( $read ) <= 60 && 1 === preg_match( '/^[\p{L}\p{N} .,+()\/%-]+$/uD', $read ) ) {
-				$text = $this->compose( 'media-confirm', array( 'item' => $read ), array() );
-			}
 		}
 		if ( null === $text ) {
 			return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear' );
@@ -600,25 +578,27 @@ final class MediaReview {
 	 * @param string       $event Evento.
 	 * @param string       $template Plantilla.
 	 */
-	private function handoff( Conversation $thread, string $event, string $template ): string {
+	private function handoff( Conversation $thread, string $event, string $template, bool $payment = false ): string {
 		$text = $this->compose( $template );
 		return $this->work->run(
-			function () use ( $thread, $event, $text ): string {
+			function () use ( $thread, $event, $text, $payment ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
 				if ( null === $current || ! ( $this->enabled )( $current ) || ! $current->accepts_bot_reply( $current->generation, $current->version ) ) {
 					return 'discarded';
 				}
-				$current = $this->append_system( $current, 'Adjunto de foto: ' . self::LABELS['health'] . ' ' . self::mark( 'image', 'health', $event ) );
+				$state = $payment ? 'unclear' : 'health';
+				$label = $payment ? 'comprobante pendiente de revisión del pedido' : self::LABELS['health'];
+				$current = $this->append_system( $current, 'Adjunto de foto: ' . $label . ' ' . self::mark( 'image', $state, $event ) );
 				if ( null !== $text ) {
 					$current = $this->store->append( $current->id, $current->team_id, new Message( $current->sequence_no + 1, 'bot', 'text', $text, Delivery::Pending ), $current->version );
 				}
-				$next = $current->request_human( 'media_health', $this->clock->now() );
+				$next = $current->request_human( $payment ? 'media_payment' : 'media_health', $this->clock->now() );
 				$this->store->save( $next, $current->version );
 				if ( null !== $text ) {
 					( $this->enqueue )( $next );
 				}
 				( $this->notify )( $next );
-				return 'health';
+				return $state;
 			}
 		);
 	}

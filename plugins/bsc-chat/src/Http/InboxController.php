@@ -79,7 +79,7 @@ final class InboxController {
 				'Inbox_' . $operation,
 				self::authorized_scope( $this->actor, $this->scope ),
 				fn( int $user, array $params, array $body, array $query ): array => self::validated( fn(): array => $this->handle( $operation, $user, $params, $body, $query ) ),
-				static fn( array $result ): array => self::project( $result ),
+				static fn( array $result ): array => 'get' === $operation ? self::detail( $result ) : self::project( $result ),
 				static fn( array $query ): array => $query,
 				'list' === $operation ? fn( int $user, array $query ): ?string => $this->revision( $user, $query ) : null
 			);
@@ -136,7 +136,7 @@ final class InboxController {
 			case 'agents':
 				return $this->queries->agents( $actor );
 			case 'get':
-				return $this->queries->get( $actor, $id );
+				return $this->queries->get( $actor, $id, true );
 			case 'history':
 				if ( isset( $query['sync'] ) ) {
 					if ( null === $this->sync ) {
@@ -267,6 +267,21 @@ final class InboxController {
 	 * @param array<string,mixed> $item Vista individual.
 	 * @return array<string,mixed>
 	 */
+	private static function detail( array $item ): array {
+		$result = self::project_item( $item );
+		if ( 'web' === ( $result['channel'] ?? null ) ) {
+			$result['callback'] = null;
+		}
+		$data   = $item['callback'] ?? null;
+		if ( is_array( $data ) && false === ( $data['verified'] ?? null )
+			&& in_array( $data['preference'] ?? null, array( 'whatsapp', 'call' ), true )
+			&& is_string( $data['phone'] ?? null ) && preg_match( '/^\+57[0-9]{10}$/D', $data['phone'] ) ) {
+			$result['callback'] = array_intersect_key( $data, array_flip( array( 'phone', 'preference', 'verified' ) ) );
+		}
+		return $result;
+	}
+
+	/** Proyección compartida por listas y recibos, siempre sin datos de devolución de llamada. */
 	public static function project_item( array $item ): array {
 		return array_intersect_key(
 			$item,

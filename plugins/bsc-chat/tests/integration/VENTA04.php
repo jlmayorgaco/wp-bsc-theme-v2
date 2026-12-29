@@ -879,6 +879,27 @@ function v4_scenarios(): array {
 			}
 			return $reply . '|' . $max->last_bot() . '|' . $text . '|' . $palo->last_bot();
 		},
+		// Una recomendación de producto con tope estricto debe conservar el límite en todo el turno.
+		'flow_recommend_budget' => static function (): string {
+			$world = new V4World( v4_data() );
+			$world->variants['SIM-TAR-02-50ML']['price'] = 48000;
+			$world->variants['SIM-TAR-02-70ML']['price'] = 62000;
+			$turn = v4_process( $world );
+			$out = v4_say( $world, $turn, '¿Me recomiendan protector solar por menos de $50.000?' );
+			$reply = $world->last_bot();
+			v4_check( 'handoff' !== $out && 1 === count( $world->replies() ), 'recommend_budget: responde sin traspasar' );
+			v4_check( str_contains( $reply, 'Protector solar de arroz 50 ml cuesta ' . v4_money( 48000 ) ) && ! str_contains( $reply, v4_money( 62000 ) ), 'recommend_budget: solo recomienda la presentación que cabe' );
+			v4_readonly( $world );
+			// El precio exactamente igual al límite tampoco cabe con «menos de».
+			$none = new V4World( v4_data() );
+			$none->variants['SIM-TAR-02-50ML']['price'] = 50000;
+			$none->variants['SIM-TAR-02-70ML']['price'] = 62000;
+			$out_none = v4_say( $none, v4_process( $none ), '¿Me recomiendan protector solar por menos de $50.000?' );
+			$text = $none->last_bot();
+			v4_check( 'handoff' !== $out_none && str_contains( $text, 'no encuentro una opción que quepa' ) && str_contains( $text, 'no cumple el límite que pediste' ) && str_contains( $text, '¿Quieres que lo considere' ) && ! str_contains( $text, 'Para tu presupuesto tengo' ), 'recommend_budget: sin opciones válidas pide permiso antes de ampliar' );
+			v4_readonly( $none );
+			return $reply . '|' . $text;
+		},
 		// La tienda manda: si el precio cambia o una presentación se agota entre dos preguntas, la recomendación cambia con ella.
 		'live_catalog'   => static function (): string {
 			$world = new V4World( v4_data() );

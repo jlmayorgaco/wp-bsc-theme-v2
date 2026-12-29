@@ -487,16 +487,24 @@ export function Builder({ config, client, focus }) {
                 <div><dt>Segmento</dt><dd>{KINDS[form.kind]} · {form.days} días</dd></div>
                 <div><dt>Canal</dt><dd>WhatsApp</dd></div>
               </dl>
-              <h3>Límites</h3>
-              <ul className="bsc-bld__limits" data-limits="">
-                <li data-applies="true"><strong>Autorización</strong> Solo reciben quienes autorizaron marketing; se vuelve a revisar al programar.</li>
-                <li data-applies="true"><strong>Horario</strong> De 9:00 a 19:00, hora de Bogotá. Fuera de él la salida se aplaza.</li>
-                <li data-applies="true"><strong>Tope</strong> Una promoción por persona cada 7 días, en cualquier canal. Quien ya la recibió queda fuera.</li>
-                <li data-applies="false"><strong>Grupo de control</strong> Todavía no se puede configurar desde aquí.</li>
-                <li data-applies="false"><strong>Oferta</strong> Todavía no se puede adjuntar desde aquí: la campaña sale sin cupón.</li>
-                <li data-applies="false"><strong>Costo estimado</strong> No disponible: el servidor aún no lo calcula.</li>
-                <li data-applies="false"><strong>Envío de prueba y plantilla</strong> No disponibles todavía. Antes de programar, comprueba el mensaje y la plantilla aprobada por tu cuenta.</li>
-              </ul>
+              <div data-limits="">
+                <h3>Condiciones de envío</h3>
+                <ul className="bsc-bld__limits">
+                  <li data-applies="true"><strong>Permiso</strong> Al programar se revisa el consentimiento de marketing.</li>
+                  <li data-applies="true"><strong>Horario</strong> De 9:00 a 19:00, hora de Bogotá.</li>
+                  <li data-applies="true"><strong>Frecuencia</strong> Una promoción por persona cada 7 días entre todos los canales.</li>
+                </ul>
+                <p className="bsc-aut__hint">Crear el borrador no envía mensajes. La salida comercial automática está desactivada.</p>
+                <details className="bsc-bld__extras">
+                  <summary>Opciones no disponibles en esta campaña</summary>
+                  <ul className="bsc-bld__limits">
+                    <li data-applies="false"><strong>Grupo de control</strong> No se puede configurar aquí.</li>
+                    <li data-applies="false"><strong>Oferta</strong> El borrador no incluye un cupón.</li>
+                    <li data-applies="false"><strong>Costo estimado</strong> No disponible para este segmento.</li>
+                    <li data-applies="false"><strong>Envío de prueba y plantilla</strong> Revisa en Meta el mensaje y la plantilla antes de programar.</li>
+                  </ul>
+                </details>
+              </div>
             </section>
           ) : null}
 

@@ -335,6 +335,37 @@ final class SeedShop {
 		}
 	}
 
+	/**
+	 * El precio y la existencia de cada variante se sortean por semilla y posición.
+	 * No hace falta recrear seis meses de conversaciones para responder una pregunta.
+	 *
+	 * @return array<string,array{sku:string,family:string,name:string,price:int}>
+	 */
+	public static function practice_offers( int $seed, string $size ): array {
+		if ( ! isset( self::PARAMS[ $size ] ) ) {
+			return array();
+		}
+		$shop = new self( $seed, new DateTimeImmutable( '@0' ), new DateTimeZone( 'UTC' ), $size );
+		$shop->build_catalog();
+		$shop->build_stock();
+		$offers = array();
+		foreach ( $shop->products as $product ) {
+			foreach ( $product['variants'] as $variant ) {
+				if ( $variant['stock_now'] < 1 ) {
+					continue;
+				}
+				$offers[ $variant['sku'] ] = array(
+					'sku'    => $variant['sku'],
+					'family' => $product['family'],
+					'name'   => $product['name'] . ' · ' . $product['brand'] . ' · ' . $variant['size'],
+					'price'  => $variant['price_cop'],
+				);
+			}
+		}
+		uasort( $offers, static fn( array $a, array $b ): int => $a['price'] <=> $b['price'] );
+		return $offers;
+	}
+
 	private function build_customers(): void {
 		$taken = array();
 		foreach ( ScenarioData::TEAM as $member ) {

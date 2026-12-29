@@ -6,6 +6,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/bsc-transactional-guards.php';
+
 /**
  * Status → template map.
  * Keys are WooCommerce status slugs (without 'wc-' prefix).
@@ -53,10 +55,20 @@ function bsc_deliver_order_email( int $order_id, string $status, array $extra = 
 	}
 	$order->read_meta_data( true );
 
+	// A verified void can arrive between queueing and sending the purchase confirmation.
+	if ( 'processing' === $status && 'voided' === $order->get_meta( '_bsc_payment_review_required', true ) ) {
+		return true;
+	}
+
 	$map      = bsc_get_email_template_map();
 	$template = $map[ $status ] ?? null;
 	if ( ! $template ) {
 		return false;
+	}
+
+	// A delayed worker may run after the order has been cancelled, paid again or refunded.
+	if ( ! empty( $extra['queued'] ) && ! bsc_order_email_still_applies( $order, $status ) ) {
+		return true;
 	}
 
 	// Never announce delivery without proof, not even on a forced resend (see bsc_get_order_delivery_state()).
@@ -199,20 +211,45 @@ function bsc_handle_payment_complete_order_email( int $order_id, string $transac
 add_filter( 'woocommerce_email_enabled_customer_processing_order', '__return_false' );
 add_filter( 'woocommerce_defer_transactional_emails', '__return_true' );
 add_filter( 'woocommerce_email_enabled_customer_completed_order', '__return_false' );
+add_filter( 'woocommerce_email_enabled_customer_cancelled_order', '__return_false' );
+
+/** Reuse an existing job, including when a previous attempt fell back to WP-Cron. */
+function bsc_schedule_order_email_job( array $args, int $delay = 0 ): bool {
+	$hook = 'bsc_order_email_job';
+	try {
+		if ( function_exists( 'wp_next_scheduled' ) && wp_next_scheduled( $hook, $args ) ) {
+			return true;
+		}
+	} catch ( Throwable $error ) {
+		// A cron provider can fail independently of Action Scheduler.
+	}
+	try {
+		if ( function_exists( 'as_has_scheduled_action' ) && as_has_scheduled_action( $hook, $args, 'bsc-email' ) ) {
+			return true;
+		}
+		if ( $delay > 0 && function_exists( 'as_schedule_single_action' ) && as_schedule_single_action( time() + $delay, $hook, $args, 'bsc-email', true ) ) {
+			return true;
+		}
+		if ( 0 === $delay && function_exists( 'as_enqueue_async_action' ) && as_enqueue_async_action( $hook, $args, 'bsc-email', true ) ) {
+			return true;
+		}
+	} catch ( Throwable $error ) {
+		// A broken queue must not interrupt the payment callback. Try the independent WP-Cron event.
+	}
+	try {
+		return true === wp_schedule_single_event( time() + max( 10, $delay ), $hook, $args )
+			|| (bool) wp_next_scheduled( $hook, $args );
+	} catch ( Throwable $error ) {
+		return false;
+	}
+}
 
 /** Queue transactional notifications without blocking payment callbacks. */
 function bsc_queue_order_email( int $order_id, string $status, array $extra = array() ): bool {
 	if ( ! isset( bsc_get_email_template_map()[ $status ] ) ) {
 		return false;
 	}
-	$args = array( $order_id, $status, $extra, 0 );
-	if ( function_exists( 'as_enqueue_async_action' ) ) {
-		if ( as_has_scheduled_action( 'bsc_order_email_job', $args, 'bsc-email' ) ) {
-			return true;
-		}
-		if ( as_enqueue_async_action( 'bsc_order_email_job', $args, 'bsc-email', true ) ) { return true; }
-	}
-	$queued = wp_next_scheduled( 'bsc_order_email_job', $args ) || (bool) wp_schedule_single_event( time() + 10, 'bsc_order_email_job', $args );
+	$queued = bsc_schedule_order_email_job( array( $order_id, $status, $extra, 0 ) );
 	if ( ! $queued ) {
 		$order = wc_get_order( $order_id );
 		if ( $order ) { $order->update_meta_data( '_bsc_email_failed_' . sanitize_key( $status ), array( 'error' => 'queue_unavailable' ) ); $order->save_meta_data(); $order->add_order_note( 'No se pudo programar el email. Revisar la cola y reenviar desde el pedido.' ); }
@@ -221,7 +258,7 @@ function bsc_queue_order_email( int $order_id, string $status, array $extra = ar
 }
 
 function bsc_order_email_job( int $order_id, string $status, array $extra = array(), int $attempt = 0 ): void {
-	if ( bsc_send_order_email( $order_id, $status, $extra ) ) {
+	if ( bsc_send_order_email( $order_id, $status, array( 'queued' => true ) + $extra ) ) {
 		$order = wc_get_order( $order_id );
 		if ( $order ) {
 			$order->delete_meta_data( '_bsc_email_failed_' . sanitize_key( $status ) );
@@ -240,9 +277,7 @@ function bsc_order_email_job( int $order_id, string $status, array $extra = arra
 		throw new RuntimeException( 'BSC transactional email exhausted retries for order ' . $order_id );
 	}
 	$args = array( $order_id, $status, $extra, $attempt + 1 );
-	$next = time() + min( 3600, 60 * ( 2 ** $attempt ) );
-	if ( function_exists( 'as_schedule_single_action' ) && as_schedule_single_action( $next, 'bsc_order_email_job', $args, 'bsc-email', true ) ) { return; }
-	if ( ! wp_schedule_single_event( $next, 'bsc_order_email_job', $args ) && ! wp_next_scheduled( 'bsc_order_email_job', $args ) ) {
+	if ( ! bsc_schedule_order_email_job( $args, min( 3600, 60 * ( 2 ** $attempt ) ) ) ) {
 		$order->add_order_note( 'No se pudo programar el reintento del email; requiere revisión.' );
 		throw new RuntimeException( 'BSC email retry queue unavailable for order ' . $order_id );
 	}

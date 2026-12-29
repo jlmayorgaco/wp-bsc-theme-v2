@@ -123,8 +123,10 @@
   }
 
   function syncCheckoutState(payload = null) {
-    if ($('form[name="checkout"]').length) {
+    if ($('form[name="checkout"]').length && window.wc_checkout_params) {
+      // A separate summary request could return late and overwrite the latest quote.
       $('body').trigger('update_checkout');
+      return null;
     }
 
     if (typeof window.refreshReviewSummary === 'function') {
@@ -136,14 +138,12 @@
   }
 
   function renderCouponItem(coupon) {
-    const iconPath = getCouponIconPath();
-
-    return (
-      '<li class="applied-coupon-item" data-coupon="' + coupon.code + '">' +
-        '<img src="' + iconPath + '" alt="Cup\u00f3n" class="coupon-icon" />' +
-        '<strong class="coupon-code">' + coupon.code + '</strong>' +
-        '<button type="button" class="remove-coupon bsc__coupon-remove" aria-label="Eliminar cup\u00f3n ' + coupon.code + '"><span aria-hidden="true">X</span></button>' +
-      '</li>'
+    const code = String(coupon.code);
+    return $('<li class="applied-coupon-item">').attr('data-coupon', code).append(
+      $('<img class="coupon-icon" alt="">').attr('src', getCouponIconPath()),
+      $('<strong class="coupon-code">').text(code),
+      $('<button type="button" class="remove-coupon bsc__coupon-remove"><span aria-hidden="true">X</span></button>')
+        .attr('aria-label', 'Eliminar cupón ' + code)
     );
   }
 
@@ -255,5 +255,9 @@
     }
   });
 
-  fetchCoupons();
+  // The uncached checkout already contains the server-rendered list, including an empty one.
+  if (!getCouponList().is('[data-bsc-rendered-coupons]')) fetchCoupons();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) fetchCoupons();
+  });
 });

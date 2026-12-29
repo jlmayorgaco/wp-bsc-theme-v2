@@ -600,13 +600,16 @@ function checkSimulationIsolation(mounted, divergences) {
   for (const op of Object.values(mounted)) {
     if (!op.path.startsWith('/simulation') && op.handler === handler) divergences.push({ code: 'SIMULACION', where: op.id, text: 'una ruta fuera de /simulation usa el manejador de simulación' });
   }
-  const files = [path.join(PLUGIN, 'src', 'Http', 'SimulationController.php')];
+  // El cotizador compartido se comprueba también. Sus puertos en SalesScenario son efímeros.
+  const quote = path.join(PLUGIN, 'src', 'Application', 'Sales', 'QuoteCart.php');
+  const files = [path.join(PLUGIN, 'src', 'Http', 'SimulationController.php'), quote];
   const dir = path.join(PLUGIN, 'src', 'Application', 'Simulation');
   if (fs.existsSync(dir)) for (const name of fs.readdirSync(dir).filter((x) => x.endsWith('.php')).sort()) files.push(path.join(dir, name));
   for (const file of files) {
     const text = read(file);
     for (const m of text.matchAll(/^use ([A-Za-z0-9_\\]+)(?: as [A-Za-z0-9_]+)?;/gm)) {
-      if (m[1].startsWith('BSC\\') && !SIM_ALLOWED.test(m[1])) divergences.push({ code: 'SIMULACION', where: rel(file), text: `importa ${m[1]}, fuera de los permitidos para una simulación aislada` });
+      const pureQuote = file === path.join(dir, 'SalesScenario.php') && m[1] === 'BSC\\Chat\\Application\\Sales\\QuoteCart';
+      if (m[1].startsWith('BSC\\') && !pureQuote && !SIM_ALLOWED.test(m[1])) divergences.push({ code: 'SIMULACION', where: rel(file), text: `importa ${m[1]}, fuera de los permitidos para una simulación aislada` });
     }
     for (const token of tokenize(text)) {
       if (token.t === 'id' && SIM_FORBIDDEN_IDS.has(token.v)) divergences.push({ code: 'SIMULACION', where: rel(file), text: `usa ${token.v}: la simulación no toca el sitio real` });

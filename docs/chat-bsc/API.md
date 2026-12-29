@@ -2,7 +2,7 @@
 
 > Referencia de diseño. El registro efectivo se contrasta con [Routes.php](../../plugins/bsc-chat/src/Http/Routes.php), [descriptores](../../plugins/bsc-chat/routes/) y [Module.php](../../plugins/bsc-chat/src/Module.php). Consultar [CONTR01](plan/tickets/CONTR01.md) y [la guía de canales](plan/CANALES.md) antes de configurar un callback. La lista inicial no certifica una conexión activa.
 
-**Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 39 operaciones, 33 rutas y 44 esquemas: las 35 del panel de la tabla siguiente y los 4 retos y entregas de Meta. Las ampliaciones por ficha viven en `contratos/` y se inventarían al final, en [Contratos activos](#contratos-activos). El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
+**Versión propuesta 0.1.0.** [OpenAPI 3.1](openapi.yaml) describe 40 operaciones, 34 rutas y 44 esquemas: las 35 del panel de la tabla siguiente y los 4 retos y entregas de Meta. Las ampliaciones por ficha viven en `contratos/` y se inventarían al final, en [Contratos activos](#contratos-activos). El servidor relativo es `/wp-json/bsc-chat/v1`. [Arquitectura y flujos](ARQUITECTURA.md).
 
 [Ver la separación entre Domain y Application](CAPAS.md). La última columna identifica el método propuesto que recibe el caso ya validado. Los dos retos GET de Meta se resuelven en el adaptador HTTP.
 
@@ -33,6 +33,7 @@ Cada fila mapea directamente a un `operationId` del contrato. Por ejemplo, `Inbo
 | `POST /threads/{thread_id}/cart/link` | `Sales_link` | `sell` | LinkInput | 201 LinkPreview | `Sales/PrepareLink::handle` |
 | `POST /threads/{thread_id}/cart/share` | `Sales_share` | `sell` | Share | 202 Message | `Sales/ShareLink::handle` |
 | `GET /threads/{thread_id}/orders` | `Sales_orders` | `orders` | — | 200 OrderSummaryPage | `Sales/SalesQueries::orders` |
+| `GET /threads/{thread_id}/search-order` | `Search_order` | `orders` | query exacta | 200 OrderSummaryPage | `Http/SearchController::order` |
 | `POST /threads/{thread_id}/verify` | `Identity_request` | `reply` | Version | 202 Command | `Sales/VerifyCustomer::request` |
 | `GET /threads/{thread_id}/consents` | `Privacy_list` | `privacy` | — | 200 ConsentPage | `Outreach/OutreachQueries::consents` |
 | `POST /threads/{thread_id}/withdraw` | `Privacy_withdraw` | `privacy` | Withdrawal | 200 Consent | `Outreach/WithdrawConsent::handle` |
@@ -116,7 +117,7 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 
 | Contrato | Ficha | Tipo | Operaciones | Rutas |
 |---|---|---|---|---|
-| [`openapi.yaml`](openapi.yaml) | HTTP02 | base | `Assistant_get`, `Assistant_publish`, `Assistant_save`, `Assistant_simulate`, `Channels_status`, `Followups_cancel`, `Followups_list`, `Followups_rules`, `Followups_update`, `Identity_request`, `Inbox_agents`, `Inbox_assign`, `Inbox_changes`, `Inbox_get`, `Inbox_handoff`, `Inbox_history`, `Inbox_list`, `Inbox_resolve`, `Inbox_resume`, `Inbox_seen`, `Inbox_send`, `Inbox_take`, `Meta_ingest_instagram`, `Meta_ingest_whatsapp`, `Meta_verify_instagram`, `Meta_verify_whatsapp`, `Notes_create`, `Notes_list`, `Ops_pause`, `Ops_status`, `Privacy_list`, `Privacy_withdraw`, `Sales_cancel`, `Sales_link`, `Sales_orders`, `Sales_quote`, `Sales_replace`, `Sales_search`, `Sales_share` | `Routes.php`, `WebhookController` |
+| [`openapi.yaml`](openapi.yaml) | HTTP02 | base | `Assistant_get`, `Assistant_publish`, `Assistant_save`, `Assistant_simulate`, `Channels_status`, `Followups_cancel`, `Followups_list`, `Followups_rules`, `Followups_update`, `Identity_request`, `Inbox_agents`, `Inbox_assign`, `Inbox_changes`, `Inbox_get`, `Inbox_handoff`, `Inbox_history`, `Inbox_list`, `Inbox_resolve`, `Inbox_resume`, `Inbox_seen`, `Inbox_send`, `Inbox_take`, `Meta_ingest_instagram`, `Meta_ingest_whatsapp`, `Meta_verify_instagram`, `Meta_verify_whatsapp`, `Notes_create`, `Notes_list`, `Ops_pause`, `Ops_status`, `Privacy_list`, `Privacy_withdraw`, `Sales_cancel`, `Sales_link`, `Sales_orders`, `Search_order`, `Sales_quote`, `Sales_replace`, `Sales_search`, `Sales_share` | `Routes.php`, `WebhookController` |
 | [`extensiones.openapi.yaml`](extensiones.openapi.yaml) | OPS06 | extension | `Extensions_confirm`, `Extensions_list`, `Extensions_preview` | `routes/extensions.php` |
 | [`reportes.openapi.yaml`](reportes.openapi.yaml) | BI10 | extension | `Reports_export`, `Reports_get` | `routes/reports.php` |
 | [`ADM01.yaml`](contratos/ADM01.yaml) | ADM01 | extension | `Control_summary` | `routes/control.php` |
@@ -135,17 +136,20 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`IA23.yaml`](contratos/IA23.yaml) | IA23 | internal | — | — |
 | [`InboxPage.yaml`](contratos/InboxPage.yaml) | PERF03 | schema | — | — |
 | [`Sincronizacion.yaml`](contratos/Sincronizacion.yaml) | CAN05 | schema | — | — |
+| [`CapacidadesCanal.yaml`](contratos/CapacidadesCanal.yaml) | CAN06 | schema | — | — |
 | [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |
 | [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
+| [`PracticaIA.yaml`](contratos/PracticaIA.yaml) | IA10 | extension | `PracticeAdvice_turn` | `routes/practice-advice.php` |
+| [`OPS13.yaml`](contratos/OPS13.yaml) | OPS13 | extension | `Connection_verify` | `routes/connection-check.php` |
 | [`Simulacion.yaml`](contratos/Simulacion.yaml) | SIM02 | extension | `Simulation_advance`, `Simulation_command`, `Simulation_create`, `Simulation_delete`, `Simulation_event`, `Simulation_read`, `Simulation_scenarios`, `Simulation_view` | `routes/simulation.php` |
-| [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_continue`, `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
-| [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartCheckout`, `Web_cartOffer`, `Web_context` | `routes/web-cart.php` |
+| [`WEB01.yaml`](contratos/WEB01.yaml) | WEB01 | extension | `Web_contact`, `Web_continue`, `Web_open`, `Web_poll`, `Web_send` | `routes/web.php` |
+| [`WEB03.yaml`](contratos/WEB03.yaml) | WEB03 | extension | `Web_cartAdd`, `Web_cartCheckout`, `Web_cartOffer`, `Web_context`, `Web_nudge` | `routes/web-cart.php` |
 <!-- contratos:fin -->
 
 Cobertura. La base cubre las 39 operaciones de [openapi.yaml](openapi.yaml): 35 de `Routes::OPERATIONS` y 4 de `WebhookController`. Las rutas montadas por `routes/*.php` son aparte: cada archivo de rutas debe tener su contrato en la tabla anterior. Un archivo de rutas sin contrato, o con operaciones que su contrato no declara, es una ruta huérfana.
 
 - **Públicas sin sesión de WordPress.** Los 4 webhooks (firma HMAC de Meta, `security` propia) y las rutas `/web/*` (guardia `WebChatController` y `WebCartController`, límite de frecuencia). Nunca llevan capacidad.
 - **Condicionales.** `routes/simulation.php` solo se monta con `BSC_CHAT_SIMULATION_RUNS` encendida y exige la capacidad propia `bsc_chat_simulate`; apagada, responde 404. Las rutas `/web/*` solo se montan con el canal Web encendido.
-- **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción), `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03) y `Sincronizacion.yaml` (recuperación por cursor de `GET /threads/{thread_id}/messages?sync=`, CAN05).
+- **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción), `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03), `Sincronizacion.yaml` (recuperación por cursor de `GET /threads/{thread_id}/messages?sync=`, CAN05) y `CapacidadesCanal.yaml` (objeto `capabilities` de los hilos y avisos de canal del historial, CAN06).
 - **Retiradas.** Ninguna operación está retirada. Si se retira una, va en `retired` del registro y el verificador exige que ya no esté montada ni documentada.

@@ -92,10 +92,25 @@ jQuery(function ($) {
     });
   }
 
+  let cartVersion = 0;
+
   function applyCartItemSnapshot(items) {
+    if (!Array.isArray(items)) return;
     variantCartItems.clear();
 
-    (Array.isArray(items) ? items : []).forEach((item) => {
+    // A restored page may still show controls for lines removed at checkout.
+    const activeKeys = new Set(items.map(item => String(item.key)));
+    $(SELECTORS.addToCart).each(function () {
+      const $button = $(this);
+      const $controls = $button.siblings(SELECTORS.quantityControls).first();
+      if (!$controls.length || $controls.data('processing') || getProductOptions($button).length) return;
+      if (activeKeys.has(String($controls.attr('data-item-key')))) return;
+      $controls.remove();
+      $button.removeClass('bsc__button-add-to-cart--hidden added')
+        .removeData('bscCartItemKey bscCartItemQuantity bscCartVariantKey');
+    });
+    syncCartCount(items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0));
+    items.forEach((item) => {
       rememberVariantCartItem(item);
       syncSimpleCartItem(item);
       const quantity = parseInt(item?.quantity, 10);
@@ -121,10 +136,11 @@ jQuery(function ($) {
   }
 
   function refreshCartItemSnapshot() {
+    const version = cartVersion;
     return postCartAction({
       action: 'bsc_get_cart_quantities',
     }).done(function (response) {
-      if (response?.success) {
+      if (response?.success && version === cartVersion) {
         applyCartItemSnapshot(response.data);
       }
     });
@@ -150,14 +166,15 @@ jQuery(function ($) {
   }
 
   function cartLabel(count) {
-    return 'Ir al checkout con ' + count + (Number(count) === 1 ? ' producto' : ' productos');
+    return 'Ir a pagar con ' + count + (Number(count) === 1 ? ' producto' : ' productos');
   }
 
   function syncCartCount(count) {
     if (count === undefined || count === null) return;
 
     $(SELECTORS.footerCount).text(count);
-    $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
+    $(SELECTORS.footerCart).attr('aria-label', cartLabel(count))
+      .toggleClass('has-items', Number(count) > 0);
   }
 
   function isCheckoutPage() {
@@ -194,7 +211,8 @@ jQuery(function ($) {
   }
 
   function getProductOptions($btn) {
-    return $btn.closest('.bsc__product--page').find('[data-bsc-product-options]').first();
+    // Recommendation cards live on the same page, but never share the main item's options.
+    return $btn.closest('.bsc__product-info').find('[data-bsc-product-options]').first();
   }
 
   function prefersReducedMotion() {
@@ -255,16 +273,30 @@ jQuery(function ($) {
   }
 
   function variantSelectionMessage(hasColors, hasSizes, colorName, sizeName) {
-    if (hasColors && hasSizes) {
-      if (!colorName && !sizeName) return 'Selecciona color y Tamaño para continuar.';
-      if (!colorName) return 'Selecciona un color disponible.';
-      if (!sizeName) return 'Selecciona un Tamaño disponible.';
-    }
+    if (hasColors && hasSizes && !colorName && !sizeName) return 'Elige tono y tamaño';
+    if (hasColors && !colorName) return 'Elige un tono';
+    return 'Elige un tamaño';
+  }
 
-    if (hasColors && !colorName) return 'Selecciona un color disponible.';
-    if (hasSizes && !sizeName) return 'Selecciona un Tamaño disponible.';
+  function selectChoice($buttons, $selected = $()) {
+    $buttons.each(function () {
+      const active = this === $selected[0];
+      // Support the previous markup while a cached product page is still in circulation.
+      const state = this.getAttribute('role') === 'option' ? 'aria-selected' : 'aria-pressed';
+      $(this).toggleClass('is-selected', active).attr(state, String(active));
+    });
+  }
 
-    return 'Selecciona una variante disponible.';
+  function clearSize($options) {
+    selectChoice($options.find('[data-bsc-size-option]'));
+    $options.find('[data-bsc-selected-size-name]').val('');
+    $options.find('[data-bsc-size-current-label]').empty();
+  }
+
+  function clearColor($options) {
+    selectChoice($options.find('[data-bsc-color-option]'));
+    $options.find('[data-bsc-selected-color-name], [data-bsc-selected-color-hex]').val('');
+    $options.find('[data-bsc-color-current-label]').empty();
   }
 
   function selectedColorName($options) {
@@ -324,7 +356,7 @@ jQuery(function ($) {
     if (!$groups.length) return;
 
     const reduceMotion = prefersReducedMotion();
-    const optionsElement = $options.get(0);
+    const optionsElement = $groups.first().get(0);
     const firstChoice = $groups.first()
       .find('[data-bsc-color-option]:not(:disabled), [data-bsc-size-option]:not(:disabled)')
       .get(0);
@@ -334,9 +366,9 @@ jQuery(function ($) {
       block: 'center',
     });
 
-    $groups.removeClass('is-selection-prompted');
+    $options.find('.is-selection-prompted').removeClass('is-selection-prompted');
     $groups.each(function () {
-      // Restart the cue when the customer taps "Selecciona opciones" again.
+      // Restart the cue if the customer asks for the choices again.
       void this.offsetWidth;
       $(this).addClass('is-selection-prompted');
     });
@@ -352,7 +384,7 @@ jQuery(function ($) {
       }, reduceMotion ? 0 : 320);
     }
 
-    if (isMobileVariantFlow() && typeof navigator.vibrate === 'function') {
+    if (!reduceMotion && isMobileVariantFlow() && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate([40, 45, 40]);
       } catch (error) {
@@ -382,6 +414,11 @@ jQuery(function ($) {
     const remainingStock = Math.max(0, (Number.isNaN(stockTotal) ? 0 : stockTotal) - quantityInCart);
 
     $status.removeClass('is-out-of-stock');
+
+    if (remainingStock === 0 && quantityInCart > 0 && quantityInCart === stockTotal) {
+      $status.text('Ya tienes el máximo disponible en tu bolsa.');
+      return;
+    }
 
     if (remainingStock === 0) {
       $status
@@ -435,11 +472,11 @@ jQuery(function ($) {
     if (message) {
       $button
         .prop('disabled', false)
-        .attr('aria-disabled', 'true')
+        .removeAttr('aria-disabled')
         .addClass('is-selection-required')
-        .html('<span>Selecciona opciones</span>')
+        .empty().append($('<span>').text(message))
         .attr('aria-label', message);
-      $status.removeClass('is-out-of-stock').text(message);
+      $status.removeClass('is-out-of-stock').empty();
       return;
     }
 
@@ -460,20 +497,30 @@ jQuery(function ($) {
 
     const hasColors = variantHasColors(matrix);
     const hasSizes = variantHasSizes(matrix);
-    let colorName = selectedColorName($options);
-    let colorHex = selectedColorHex($options);
-    let sizeName = selectedSizeName($options);
-    const hasAnyStock = matrix.some(variantAvailable);
+    const availableRows = matrix.filter(variantAvailable);
+    const hasAnyStock = availableRows.length > 0;
+    const matchesTone = (row, name, hex) => row.color_name === name
+      && (!hex || String(row.color_hex).toLowerCase() === String(hex).toLowerCase());
+
+    // Tones are the first choice. Keep every stocked tone reachable even when a
+    // previous size is incompatible. Never substitute a new size without consent.
+    if (hasColors && selectedColorName($options) && !availableRows.some(row =>
+      matchesTone(row, selectedColorName($options), selectedColorHex($options)))) {
+      clearColor($options);
+    }
+    const colorName = selectedColorName($options);
+    const colorHex = selectedColorHex($options);
+    const matchingRows = availableRows.filter(row => !colorName || matchesTone(row, colorName, colorHex));
+    if (hasSizes && selectedSizeName($options) && !matchingRows.some(row => row.size_name === selectedSizeName($options))) {
+      clearSize($options);
+    }
+    const sizeName = selectedSizeName($options);
 
     $options.find('[data-bsc-color-option]').each(function () {
       const $option = $(this);
-      const optionName = $option.data('name') || '';
-      const optionHex = $option.data('hex') || '';
-      const available = matrix.some((row) => {
-        if (!variantAvailable(row) || row.color_name !== optionName) return false;
-        if (String(row.color_hex).toLowerCase() !== String(optionHex).toLowerCase()) return false;
-        return !hasSizes || !sizeName || row.size_name === sizeName;
-      });
+      const optionName = $option.attr('data-name') || '';
+      const optionHex = $option.attr('data-hex') || '';
+      const available = availableRows.some(row => matchesTone(row, optionName, optionHex));
 
       $option
         .prop('disabled', !available)
@@ -483,11 +530,8 @@ jQuery(function ($) {
 
     $options.find('[data-bsc-size-option]').each(function () {
       const $option = $(this);
-      const optionName = $option.data('name') || '';
-      const available = matrix.some((row) => {
-        if (!variantAvailable(row) || row.size_name !== optionName) return false;
-        return !hasColors || !colorName || (row.color_name === colorName && (!colorHex || String(row.color_hex).toLowerCase() === String(colorHex).toLowerCase()));
-      });
+      const optionName = $option.attr('data-name') || '';
+      const available = matchingRows.some(row => row.size_name === optionName);
 
       $option
         .prop('disabled', !available)
@@ -632,6 +676,7 @@ jQuery(function ($) {
     }
 
     $controls
+      .attr({ role: 'group', 'aria-label': 'Cantidad en la bolsa' })
       .attr('data-item-key', cartItemKey)
       .attr('data-variant-key', variantKey)
       .attr('data-stock-total', Number.isNaN(parsedStockTotal) ? '' : parsedStockTotal)
@@ -643,50 +688,53 @@ jQuery(function ($) {
     $btn.addClass('bsc__button-add-to-cart--hidden');
   }
 
-  function showAddToCartToast($controls) {
-    const $productCart = $controls.closest('.bsc__product-cart');
-
-    if (!$productCart.closest('.bsc__product--page').length) return;
-
-    let $toast = $productCart.find('.bsc__add-to-cart-toast').first();
-
-    if (!$toast.length) {
-      $toast = $('<div>', {
-        class: 'bsc__add-to-cart-toast',
-        role: 'status',
-        'aria-live': 'polite',
-        'aria-atomic': 'true',
-        'aria-hidden': 'true',
-      });
-
-      $('<span>', {
-        class: 'bsc__add-to-cart-toast__message',
-        text: 'Añadido a tu carrito.',
-      }).appendTo($toast);
-
-      $('<span>', {
-        class: 'bsc__add-to-cart-toast__progress',
-        'aria-hidden': 'true',
-      }).appendTo($toast);
-
-      $productCart.append($toast);
+  function announceCartChange($source, summary) {
+    const $controls = $source.siblings(SELECTORS.quantityControls).first();
+    if ($controls.length && $controls.closest('.bsc__product-cart').length) {
+      // Keep the original two-second pink cue inside the control, without moving the bar.
+      $controls.addClass('is-confirmed');
+      window.setTimeout(() => $controls.removeClass('is-confirmed'), 2000);
+    }
+    if ($source[0] === document.activeElement || document.activeElement === document.body) {
+      if ($source.data('bscKeyboardAdd')) $controls.find('button:enabled').first()[0]?.focus({ preventScroll: true });
     }
 
-    const previousTimer = $toast.data('bscHideTimer');
-    if (previousTimer) window.clearTimeout(previousTimer);
-
-    $toast.removeClass('is-visible').attr('aria-hidden', 'true');
-    void $toast[0].offsetWidth;
-    $productCart.addClass('has-add-to-cart-toast');
-    $toast.addClass('is-visible').attr('aria-hidden', 'false');
-
-    const hideTimer = window.setTimeout(() => {
-      $toast.removeClass('is-visible').attr('aria-hidden', 'true');
-      $productCart.removeClass('has-add-to-cart-toast');
-    }, 2000);
-
-    $toast.data('bscHideTimer', hideTimer);
+    const $cart = $(SELECTORS.footerCart).first();
+    if (!$cart.length || !summary) return;
+    const message = [cartLabel(summary.quantity), 'Subtotal ' + summary.subtotal, summary.shipping].filter(Boolean).join('. ');
+    $cart.attr('title', message);
+    let $live = $('#bsc-cart-update');
+    if (!$live.length) $live = $('<span>', { id: 'bsc-cart-update', class: 'screen-reader-text', role: 'status', 'aria-atomic': 'true' }).insertAfter($cart);
+    $live.text(message);
   }
+
+  function clearCartFeedback() {
+    $(SELECTORS.footerCart).removeAttr('title');
+    $('#bsc-cart-update').empty();
+    $('.bsc-cart-inline-error').remove();
+    $('.bsc__quantity-controls.is-confirmed').removeClass('is-confirmed');
+  }
+
+  function showCartError($source, response) {
+    const message = cartErrorMessage(response);
+    const fallback = 'No pudimos confirmar el cambio. Revisa tu bolsa antes de volver a intentarlo.';
+    const $target = $source.closest('.card__button, .bsc__product-cart, .checkout-cart__item, .bsc__cart-row');
+    $('.bsc-cart-inline-error').remove();
+    const $error = $('<p>', { class: 'bsc-cart-inline-error', role: 'alert' })
+      .text(message && message.length <= 160 && !/[<>]/.test(message) ? message : fallback);
+    if ($target.is('.bsc__product-cart')) {
+      $error.prependTo($target);
+    } else {
+      $error.insertAfter($target.length ? $target : $source);
+    }
+  }
+
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      clearCartFeedback();
+      refreshCartItemSnapshot();
+    }
+  });
 
   function syncSelectedVariantCartState($options, variant) {
     if (!variantAvailable(variant)) return;
@@ -726,8 +774,11 @@ jQuery(function ($) {
   function refreshCartNonce() {
     if (cartNonceRefreshRequest) return cartNonceRefreshRequest;
 
-    cartNonceRefreshRequest = $.post(bsc_ajax.ajax_url, {
-      action: 'bsc_refresh_ajax_nonce',
+    cartNonceRefreshRequest = $.ajax({
+      url: bsc_ajax.ajax_url,
+      method: 'POST',
+      timeout: 10000,
+      data: { action: 'bsc_refresh_ajax_nonce' },
     }).then((response) => {
       const nonce = response?.data?.nonce;
 
@@ -749,9 +800,11 @@ jQuery(function ($) {
   }
 
   function postCartAction(payload, canRefreshNonce = true) {
-    return $.post(bsc_ajax.ajax_url, {
-      ...payload,
-      nonce: bsc_ajax.nonce,
+    return $.ajax({
+      url: bsc_ajax.ajax_url,
+      method: 'POST',
+      timeout: 20000,
+      data: { ...payload, nonce: bsc_ajax.nonce },
     }).then(undefined, (error) => {
       if (!canRefreshNonce || !isExpiredCartNonce(error)) {
         return rejectedCartRequest(error);
@@ -766,6 +819,14 @@ jQuery(function ($) {
 
   function cartErrorMessage(error) {
     const response = error?.responseJSON || error || {};
+    if (error?.status === 429 && response?.data?.status === 'rate_limited') {
+      const seconds = Number(response.data.retry_after);
+      if (Number.isInteger(seconds) && seconds > 0 && seconds < 60) {
+        const wait = seconds === 1 ? 'un segundo' : seconds + ' segundos';
+        return 'Espera ' + wait + ' para volver a intentarlo. Tu bolsa no cambió.';
+      }
+      return 'Espera un minuto para volver a intentarlo. Tu bolsa no cambió.';
+    }
     const candidates = [
       response?.data?.error,
       response?.data?.message,
@@ -785,43 +846,12 @@ jQuery(function ($) {
     return '';
   }
 
-  function markSelectedVariantOutOfStock($btn) {
+  function markSelectedVariantOutOfStock($btn, variant) {
     const $options = getProductOptions($btn);
-    if (!$options.length) {
-      refreshCartItemSnapshot();
-      return;
-    }
-
-    const variant = findSelectedVariant($options, true);
-    if (!variant) {
-      refreshCartItemSnapshot();
-      return;
-    }
-
-    refreshCartItemSnapshot().done(function () {
-      const productId = $btn.data('product_id');
-      const cartItem = variantCartItems.get(variantCartStateKey(productId, variant.key || ''));
-      if (cartItem?.quantity > 0) {
-        syncSelectedVariantCartState($options, variant);
-        return;
-      }
-
-      variant.stock_total = 0;
-
-      if (variantHasSizes(getVariantMatrix($options))) {
-        $options.find('[data-bsc-size-option].is-selected')
-          .removeClass('is-selected')
-          .attr('aria-selected', 'false');
-        $options.find('[data-bsc-selected-size-name]').val('');
-        $options.find('[data-bsc-size-current-label]').text('Escoge un tamaño');
-      } else {
-        $options.find('[data-bsc-color-option].is-selected')
-          .removeClass('is-selected')
-          .attr('aria-selected', 'false');
-        $options.find('[data-bsc-selected-color-name], [data-bsc-selected-color-hex]').val('');
-        $options.find('[data-bsc-color-current-label]').text('Escoge un tono');
-      }
-
+    refreshCartItemSnapshot().done(function (response) {
+      if (!variant || !response?.success) return;
+      const item = variantCartItems.get(variantCartStateKey($btn.data('product_id'), variant.key));
+      if (!item?.quantity) variant.stock_total = 0;
       syncVariantOptions($options);
       updateProductPrice($options);
     });
@@ -850,7 +880,18 @@ jQuery(function ($) {
       updateProductPrice($(this));
     });
 
-    refreshCartItemSnapshot();
+    // The private checkout already includes current quantities, line keys and stock.
+    const $lines = $('form[name="checkout"] .checkout-cart__item .bsc-checkout-cart--controls');
+    if ($lines.length && !$(SELECTORS.addToCart).length) {
+      $lines.each(function () { setControlBusy($(this), false); });
+      return;
+    }
+    // A cached anonymous page may have been rendered before a cart was created.
+    // Always recheck active sessions, history restorations and stock errors.
+    const cartCookie = /(?:^|;\s*)(?:woocommerce_items_in_cart|woocommerce_cart_hash)=/.test(document.cookie);
+    if (window.bsc_ajax?.empty_guest_cart !== '1' || cartCookie || $(SELECTORS.quantityControls).length) {
+      refreshCartItemSnapshot();
+    }
   }
 
   initProductVariantOptions();
@@ -876,11 +917,11 @@ jQuery(function ($) {
     if ($option.prop('disabled')) return;
 
     const $options = $option.closest('[data-bsc-product-options]');
-    const colorName = $option.data('name') || '';
-    const colorHex = $option.data('hex') || '';
+    const colorName = $option.attr('data-name') || '';
+    const colorHex = $option.attr('data-hex') || '';
 
-    $options.find('[data-bsc-color-option]').removeClass('is-selected').attr('aria-selected', 'false');
-    $option.addClass('is-selected').attr('aria-selected', 'true');
+    $options.siblings('.bsc__product-cart').find('.bsc-cart-inline-error').remove();
+    selectChoice($options.find('[data-bsc-color-option]'), $option);
 
     $options.find('[data-bsc-selected-color-name]').val(colorName);
     $options.find('[data-bsc-selected-color-hex]').val(colorHex);
@@ -900,10 +941,10 @@ jQuery(function ($) {
     if ($option.prop('disabled')) return;
 
     const $options = $option.closest('[data-bsc-product-options]');
-    const sizeName = $option.data('name') || '';
+    const sizeName = $option.attr('data-name') || '';
 
-    $options.find('[data-bsc-size-option]').removeClass('is-selected').attr('aria-selected', 'false');
-    $option.addClass('is-selected').attr('aria-selected', 'true');
+    $options.siblings('.bsc__product-cart').find('.bsc-cart-inline-error').remove();
+    selectChoice($options.find('[data-bsc-size-option]'), $option);
     $options.find('[data-bsc-selected-size-name]').val(sizeName);
     $options.find('[data-bsc-size-current-label]').text(sizeName);
     syncVariantOptions($options);
@@ -923,6 +964,8 @@ jQuery(function ($) {
    * double-firing when both events fire for the same interaction.
    */
   $(document).on('pointerup click', SELECTORS.addToCart, function (e) {
+    // Older cached empty states reuse this button class on a plain navigation link.
+    if (this.matches('a[href]:not([data-product_id])')) return;
     e.preventDefault();
 
     const $btn = $(this);
@@ -939,10 +982,14 @@ jQuery(function ($) {
     if ($btn.prop('disabled')) return;
     if ($btn.data('processing')) return;
     $btn.data('processing', true);
+    $btn.data('bscKeyboardAdd', e.type === 'click' && e.originalEvent?.detail === 0);
+    clearCartFeedback();
     $btn.addClass('bsc-loading'); // BSC-019: show spinner while adding
 
     const productId = $btn.data('product_id');
     const quantity = $btn.data('quantity') || 1;
+    const $options = getProductOptions($btn);
+    const requestedVariant = $options.length ? selectedVariant($options) : null;
 
     postCartAction({
       action: 'bsc_add_to_cart',
@@ -955,30 +1002,28 @@ jQuery(function ($) {
       if (response?.success === false || !addedItem?.key) {
         const errorMessage = cartErrorMessage(response);
         if (errorMessage.includes('stock suficiente')) {
-          markSelectedVariantOutOfStock($btn);
+          markSelectedVariantOutOfStock($btn, requestedVariant);
         }
-        console.error('Add to cart failed:', errorMessage || 'Invalid cart response');
+        showCartError($btn, response);
         return;
       }
 
+      cartVersion++;
       $btn.data('bscCartItemKey', addedItem.key);
       $btn.data('bscCartItemQuantity', addedItem.quantity);
       $btn.data('bscCartVariantKey', addedItem.variant_key || '');
       $btn.data('bscVariantStockTotal', addedItem.stock_total);
       rememberVariantCartItem(addedItem);
 
-      const $options = getProductOptions($btn);
-      if ($options.length) {
-        updateVariantStockStatus($options, findSelectedVariant($options, true));
-      }
-
       syncCartCount(response.cart_count);
-      $(document.body).trigger('added_to_cart', [response.fragments, response.cart_hash, $btn, response.bsc_meta_add_to_cart]);
+      $(document.body).trigger('added_to_cart', [response.fragments, response.cart_hash, $btn, response.bsc_meta_add_to_cart, response.bsc_event_item]);
+      const stillSelected = !requestedVariant || requestedVariant === selectedVariant($options);
+      announceCartChange(stillSelected ? $btn : $(), response.bsc_confirmation);
     }).fail((err) => {
       if (cartErrorMessage(err).includes('stock suficiente')) {
-        markSelectedVariantOutOfStock($btn);
+        markSelectedVariantOutOfStock($btn, requestedVariant);
       }
-      console.error('Add to cart failed:', err);
+      showCartError($btn, err);
     }).always(() => {
       $btn.data('processing', false);
       $btn.removeClass('bsc-loading'); // BSC-019: remove spinner
@@ -990,36 +1035,20 @@ jQuery(function ($) {
    */
   $(document.body).on('added_to_cart', function (e, fragments, hash, $btn) {
     const safeFragments = fragments || {};
-    const hasVariantOptions = getProductOptions($btn).length > 0;
+    const $options = getProductOptions($btn);
 
-    if (hasVariantOptions) {
-      showQuantityControls($btn);
-      showAddToCartToast($btn.siblings(SELECTORS.quantityControls).first());
-
-      if (safeFragments['a.cart-contents']) {
-        $('a.cart-contents').replaceWith(safeFragments['a.cart-contents']);
-
-        const updatedCart = $(safeFragments['a.cart-contents']);
-        const rawCount = updatedCart.find('.count').text().match(/\d+/);
-        const count = rawCount ? parseInt(rawCount[0], 10) : 0;
-
-        syncCartCount(count);
-      } else {
-        refreshCartFragments();
-      }
-
-      triggerCartSwing();
-      navigator.vibrate?.(80);
-
-      if (typeof refreshReviewSummary === 'function') refreshReviewSummary();
-      if (typeof window.bscCaptureAbandonedCart === 'function') window.bscCaptureAbandonedCart();
-      return;
+    if ($options.length) {
+      // A customer may have selected a different size during the request.
+      syncVariantOptions($options);
+    } else {
+      // The same item can be visible in multiple carousels or in the main product.
+      syncSimpleCartItem({
+        key: $btn.data('bscCartItemKey'),
+        product_id: $btn.data('product_id'),
+        quantity: $btn.data('bscCartItemQuantity'),
+        stock_total: $btn.data('bscVariantStockTotal'),
+      });
     }
-
-    if ($btn.siblings(SELECTORS.quantityControls).length) return;
-
-    showQuantityControls($btn);
-    showAddToCartToast($btn.siblings(SELECTORS.quantityControls).first());
 
     // a.cart-contents is not rendered in the BSC header; replaceWith is a no-op
     // but kept for forward-compatibility if header ever adds the fragment
@@ -1030,8 +1059,7 @@ jQuery(function ($) {
       const rawCount = updatedCart.find('.count').text().match(/\d+/);
       const count = rawCount ? parseInt(rawCount[0], 10) : 0;
 
-      $(SELECTORS.footerCount).text(count);
-      $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
+      if (rawCount) syncCartCount(count);
     } else {
       refreshCartFragments();
     }
@@ -1042,7 +1070,7 @@ jQuery(function ($) {
     // BSC-MOB-002: haptic feedback on compatible devices
     navigator.vibrate?.(80);
 
-    if (typeof refreshReviewSummary === 'function') refreshReviewSummary();
+    refreshCheckoutTotals();
     if (typeof window.bscCaptureAbandonedCart === 'function') window.bscCaptureAbandonedCart();
   });
 
@@ -1050,17 +1078,18 @@ jQuery(function ($) {
    * Refresh WooCommerce cart fragments and update counters
    */
   const refreshCartFragments = () => {
+    const version = cartVersion;
     $.ajax({
       url: '?wc-ajax=get_refreshed_fragments',
       method: 'GET',
       timeout: 8000, // 8 s timeout - prevents indefinite stall on slow network
     })
     .done(function (cart) {
+      if (version !== cartVersion) return;
       const rawHtml = cart?.fragments?.['a.cart-contents'];
       if (!rawHtml) {
-        // BSC-004: carrito vacio - WC no devuelve fragmento, poner badge en 0
-        $(SELECTORS.footerCount).text('0');
-        $(SELECTORS.footerCart).attr('aria-label', cartLabel(0));
+        // An omitted fragment alone is not evidence of an empty cart.
+        refreshCartItemSnapshot();
         return;
       }
 
@@ -1070,21 +1099,24 @@ jQuery(function ($) {
       const $cartContents = $('<div>').append(rawHtml);
       const cleanCount = $cartContents.find('.count').text().replace(/\D/g, '') || '0';
 
-      $(SELECTORS.footerCount).text(cleanCount);
-      $(SELECTORS.footerCart).attr('aria-label', cartLabel(cleanCount));
+      syncCartCount(cleanCount);
 
-      postCartAction({ action: 'bsc_get_cart_quantities' })
-        .done(function (res) {
-          if (res.success && Array.isArray(res.data)) {
-            applyCartItemSnapshot(res.data);
-          }
-        });
+      refreshCartItemSnapshot();
     })
     .fail(function () {
       // Timeout or network error - badge already updated from POST response (BSC-004)
       console.warn('BSC: cart fragment refresh failed or timed out.');
     });
   };
+
+  // Both the bag and the payment button depend on WooCommerce's review response.
+  function refreshCheckoutTotals() {
+    if ($('form[name="checkout"]').length && window.wc_checkout_params) {
+      $(document.body).trigger('update_checkout');
+    } else {
+      refreshReviewSummary();
+    }
+  }
 
   /**
    * Handle plus and minus quantity button clicks
@@ -1096,7 +1128,9 @@ jQuery(function ($) {
     const $control = $btn.closest(SELECTORS.quantityControls + ', .bsc-checkout-cart--controls');
     const $value = $control.find(SELECTORS.quantityValue);
     const productId = $control.data('product_id');
-    const cartItemKey = $control.data('item-key') || $control.closest(SELECTORS.checkoutItem).data('item-key') || '';
+    const cartItemKey = $control.attr('data-item-key') || $control.closest(SELECTORS.checkoutItem).attr('data-item-key') || '';
+    const $options = getProductOptions($control);
+    const $parent = $control.closest('.bsc__product-cart');
 
     if ($control.data('processing')) return;
 
@@ -1108,9 +1142,9 @@ jQuery(function ($) {
 
     if (newQty < 0) return;
 
-    $value.text(newQty);
     $btn.addClass('bsc-loading');
     $control.data('processing', true);
+    clearCartFeedback();
     setControlBusy($control, true);
 
     postCartAction({
@@ -1121,9 +1155,12 @@ jQuery(function ($) {
     }).done((response) => {
       if (!response?.success) {
         $value.text(current);
+        showCartError($parent.length ? $parent : $btn, response);
         return;
       }
 
+      cartVersion++;
+      $(document.body).trigger('bsc_cart_change', [isPlus ? 'add_to_cart' : 'remove_from_cart', response.data?.bsc_event_item]);
       const cartCount = response?.data?.cart_count;
       const itemTotal = response?.data?.item_total;
       const serverQty = response?.data?.new_qty;
@@ -1150,10 +1187,14 @@ jQuery(function ($) {
             : serverStockTotal,
         });
 
-        const $options = getProductOptions($control);
-        if ($options.length) {
-          updateVariantStockStatus($options, findSelectedVariant($options, true));
-        }
+        if ($options.length) syncVariantOptions($options);
+      } else if (!wasRemoved && serverQty !== undefined) {
+        syncSimpleCartItem({
+          key: serverKey,
+          product_id: serverProductId,
+          quantity: serverQty,
+          stock_total: serverStockTotal,
+        });
       }
 
       if (Number(cartCount) === 0 && redirectToEmptyCheckoutState()) {
@@ -1184,10 +1225,10 @@ jQuery(function ($) {
       if (isPlus) triggerCartSwing();
 
       refreshCartFragments();
-      if (typeof refreshReviewSummary === 'function') refreshReviewSummary();
+      refreshCheckoutTotals();
       if (typeof window.bscCaptureAbandonedCart === 'function') window.bscCaptureAbandonedCart();
 
-      if (wasRemoved || newQty === 0) {
+      if (wasRemoved || serverQty === 0) {
         if (serverKey) {
           $(".checkout-cart__item[data-item-key=\"" + serverKey + "\"]").remove();
         } else {
@@ -1200,16 +1241,24 @@ jQuery(function ($) {
           window.location.reload();
           return;
         }
-        $("[data-product_id=\"" + serverProductId + "\"].bsc__button-add-to-cart").removeClass('bsc__button-add-to-cart--hidden');
-        $control.remove();
+        if (!variantKey) {
+          $(SELECTORS.quantityControls).filter(function () {
+            return this.getAttribute('data-item-key') === serverKey;
+          }).each(function () {
+            $(this).siblings(SELECTORS.addToCart).removeClass('bsc__button-add-to-cart--hidden added')
+              .removeData('bscCartItemKey bscCartItemQuantity bscCartVariantKey');
+            $(this).remove();
+          });
+        }
         $control.siblings('.added_to_cart.wc-forward').remove();
+        $control.remove();
       }
     }).fail((xhr) => {
       const stockTotal = parseInt(xhr?.responseJSON?.data?.stock_total, 10);
       if (!Number.isNaN(stockTotal)) {
         $control.attr('data-stock-total', Math.max(0, stockTotal));
       }
-      console.error('BSC: cart quantity update failed:', xhr.responseText);
+      showCartError($parent.length ? $parent : $btn, xhr);
       $value.text(current);
     }).always(() => {
       $btn.removeClass('bsc-loading');
@@ -1231,6 +1280,7 @@ jQuery(function ($) {
     if (!key) return console.error('BSC: No item key found');
 
     const emptiesCheckout = isCheckoutPage() && $(SELECTORS.checkoutItem).length <= 1;
+    clearCartFeedback();
 
     $btn.prop('disabled', true).addClass('loading');
 
@@ -1238,25 +1288,25 @@ jQuery(function ($) {
       action: 'bsc_remove_cart_item',
       cart_item_key: key,
     }).done((res) => {
-      // I-1: check server success BEFORE touching the DOM.
-      // bsc_remove_cart_item sends wp_send_json_error({success:false}) on failure,
-      // or WC_AJAX::get_refreshed_fragments() (no success field) on success.
-      if (res.success === false) {
-        const msg = res.data?.message || 'Error al eliminar el producto.';
+      // A nonempty cart retains the WooCommerce fragments response shape.
+      if (!res || res.success === false || (!res.data?.removed && !res.fragments)) {
+        const msg = res?.data?.message || 'Error al eliminar el producto.';
         const $notice = $('<div class="bsc__coupon-notice bsc__coupon-notice--error"></div>').text(msg);
         $('body').append($notice);
         setTimeout(() => $notice.remove(), 4000);
         return;
       }
 
-      const serverCartCount = res.data?.cart_count;
+      cartVersion++;
+      $(document.body).trigger('bsc_cart_change', ['remove_from_cart', res.bsc_event_item || res.data?.bsc_event_item]);
+      const serverCartCount = res.data?.cart_count ?? res.cart_count;
 
       if (Number(serverCartCount) === 0 && redirectToEmptyCheckoutState()) {
         syncCartCount(0);
         return;
       }
 
-      if (emptiesCheckout) {
+      if (emptiesCheckout && serverCartCount === undefined) {
         syncCartCount(0);
         redirectToEmptyCheckoutState();
         return;
@@ -1269,21 +1319,20 @@ jQuery(function ($) {
 
         // Parse count from fragment HTML and update footer badge immediately
         // (a.cart-contents is not in BSC header DOM so $.each replaceWith is a no-op)
-        if (res.fragments['a.cart-contents']) {
+        if (serverCartCount !== undefined) {
+          syncCartCount(serverCartCount);
+        } else if (res.fragments['a.cart-contents']) {
           const $frag = $('<div>').append(res.fragments['a.cart-contents']);
           const count = $frag.find('.count').text().replace(/\D/g, '') || '0';
-          $(SELECTORS.footerCount).text(count);
-          $(SELECTORS.footerCart).attr('aria-label', cartLabel(count));
+          syncCartCount(count);
         } else {
           // Cart is now empty - WC returns no fragment for empty cart
-          $(SELECTORS.footerCount).text('0');
-          $(SELECTORS.footerCart).attr('aria-label', cartLabel(0));
+          syncCartCount(0);
         }
 
         if (typeof refreshCartFragments === 'function') refreshCartFragments();
-        if (typeof refreshReviewSummary === 'function') refreshReviewSummary();
+        refreshCheckoutTotals();
         if (typeof window.bscCaptureAbandonedCart === 'function') window.bscCaptureAbandonedCart();
-        jQuery(document.body).trigger('update_checkout');
       }
     }).fail(() => {
       console.error('BSC: Error al eliminar el producto del carrito.');
@@ -1296,8 +1345,7 @@ jQuery(function ($) {
 });
 
 
-// refreshReviewSummary - called directly after cart item removal.
-// On checkout pages, checkout.js handles this via WC's 'updated_checkout' event.
+// Fallback when a checkout response lacks the BSC summary fragment.
 let reviewSummaryRequest = null;
 
 function refreshReviewSummary() {

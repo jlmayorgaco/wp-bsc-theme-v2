@@ -682,7 +682,7 @@ function bsc_render_dashboard(): void {
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( bsc_dashboard_format_percent( $cart_recovery_rate ) ); ?></div>
-					<div class="bsc-admin-dashboard__label">Recuperacion carrito</div>
+					<div class="bsc-admin-dashboard__label">Carritos con pedido / capturas</div>
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $abandoned_snapshot['active'] ) ); ?></div>
@@ -869,7 +869,6 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_seo_instagram_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_instagram_url'] ?? '' ) ) );
 		update_option( 'bsc_seo_tiktok_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_tiktok_url'] ?? '' ) ) );
 		update_option( 'bsc_merchant_feed_enabled', isset( $_POST['bsc_merchant_feed_enabled'] ) ? 1 : 0 );
-		update_option( 'bsc_merchant_feed_default_brand', sanitize_text_field( wp_unslash( $_POST['bsc_merchant_feed_default_brand'] ?? get_bloginfo( 'name' ) ) ) );
 		update_option( 'bsc_metrics_retention_days', max( 30, min( 365, intval( wp_unslash( $_POST['bsc_metrics_retention_days'] ?? 120 ) ) ) ) );
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
@@ -1076,11 +1075,8 @@ function bsc_render_settings_page(): void {
 							URL del feed:
 							<code><?php echo esc_html( function_exists( 'bsc_merchant_center_feed_url' ) ? bsc_merchant_center_feed_url() : home_url( '/?feed=bsc-google-merchant' ) ); ?></code>
 						</p>
-						<p class="bsc-admin-settings__inline-fields">
-							<label for="bsc_merchant_feed_default_brand">Marca fallback</label>
-							<input type="text" id="bsc_merchant_feed_default_brand" name="bsc_merchant_feed_default_brand"
-								value="<?php echo esc_attr( get_option( 'bsc_merchant_feed_default_brand', get_bloginfo( 'name' ) ) ); ?>"
-								class="regular-text">
+						<p class="description">
+							La marca se toma de la categoría de marca, de Marcas de WooCommerce o del atributo de marca de cada producto. Si falta, revisa la ficha antes de anunciarlo.
 						</p>
 					</td>
 				</tr>
@@ -1098,13 +1094,20 @@ function bsc_render_settings_page(): void {
 					<td>
 						<label>
 							<input type="checkbox" name="bsc_abandoned_cart_enabled" value="1" <?php checked( (int) get_option( 'bsc_abandoned_cart_enabled', 1 ), 1 ); ?>>
-							Capturar carritos con email y enviar recordatorio.
+							Permitir un recordatorio por correo para cuentas con autorización comprobada.
 						</label>
+						<p class="description">
+							<?php if ( ! function_exists( 'bsc_abandoned_cart_has_provider' ) || ! bsc_abandoned_cart_has_provider() ) : ?>
+								Solo se conserva la bolsa en la sesión. Para activar los recordatorios falta conectar la verificación de permisos y el control de contactos con el chat.
+							<?php else : ?>
+								Se comprueba el permiso al guardar y antes de enviar. Escribir un correo al pagar no activa recordatorios.
+							<?php endif; ?>
+						</p>
 						<p class="bsc-admin-followup__inline-setting">
 							<input type="number" min="1" step="1" name="bsc_abandoned_cart_delay_hours"
 								value="<?php echo esc_attr( (string) get_option( 'bsc_abandoned_cart_delay_hours', 4 ) ); ?>"
 								class="small-text">
-							horas despues de la ultima actividad
+							horas después de la última actividad
 						</p>
 					</td>
 				</tr>

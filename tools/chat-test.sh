@@ -55,7 +55,7 @@ if command -v docker >/dev/null 2>&1; then
 		docker rm -f "$NAME" >/dev/null 2>&1
 		docker run -d --name "$NAME" --tmpfs /var/lib/mysql -p "127.0.0.1:$PORT:3306" \
 			-e MYSQL_ROOT_PASSWORD="$SECRET" -e MYSQL_DATABASE=bsc_chat_test_main \
-			-e MYSQL_USER=bsc_chat_test -e MYSQL_PASSWORD="$SECRET" mysql:8.0 >/dev/null || echo "No se pudo iniciar MySQL desechable." >&2
+			-e MYSQL_USER=bsc_chat_test -e MYSQL_PASSWORD="$SECRET" mysql:8.0 --skip-log-bin >/dev/null || echo "No se pudo iniciar MySQL desechable." >&2
 	fi
 	for _ in $(seq 1 60); do
 		docker exec "$NAME" mysql -ubsc_chat_test -p"$SECRET" -e 'SELECT 1' bsc_chat_test_main >/dev/null 2>&1 && break

@@ -62,6 +62,11 @@ final class Assets {
 	 * vive dentro de ellos.
 	 */
 	private static function enqueue_app(): void {
+		// LocalWP puede reciclar php-cgi al cargar la pantalla. Los ficheros estáticos
+		// de WordPress evitan que load-scripts.php y load-styles.php dependan del proceso.
+		if ( ! defined( 'CONCATENATE_SCRIPTS' ) && function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() ) {
+			$GLOBALS['concatenate_scripts'] = false;
+		}
 		$base  = get_stylesheet_directory_uri() . '/plugins/bsc-chat/assets/';
 		$asset = App::asset();
 		$css   = Screens::root() . '/assets/css/';

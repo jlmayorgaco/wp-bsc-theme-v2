@@ -38,6 +38,7 @@ function bsc_2_0_scripts() {
 			'theme_uri'    => get_template_directory_uri(),
 			'cart_url'     => $checkout_url,
 			'checkout_url' => $checkout_url,
+			'empty_guest_cart' => ! is_user_logged_in() && function_exists( 'WC' ) && WC()->cart instanceof WC_Cart && WC()->cart->is_empty() ? '1' : '',
 			'nonce'        => wp_create_nonce( 'bsc_ajax_action' ),
 		)
 	);
@@ -86,6 +87,7 @@ function bsc_2_0_scripts() {
 			'consent_required'  => function_exists( 'bsc_ga4_consent_required' ) ? bsc_ga4_consent_required() : true,
 			'measurement_id'    => function_exists( 'bsc_ga4_get_measurement_id' ) ? bsc_ga4_get_measurement_id() : '',
 			'meta_tracking'     => bsc_meta_tracking_allowed() ? '1' : '',
+			'sensitive_page'    => bsc_analytics_sensitive_request() ? '1' : '',
 		)
 	);
 
@@ -196,13 +198,16 @@ function bsc_2_0_scripts() {
 			true
 		);
 
-		wp_enqueue_script(
-			'bsc-2-0-abandoned-cart',
-			get_template_directory_uri() . '/js/abandoned-cart.js',
-			array(),
-			bsc_get_asset_version( 'js/abandoned-cart.js' ),
-			true
-		);
+		if ( ! is_wc_endpoint_url() && function_exists( 'bsc_abandoned_cart_authorized_email' )
+			&& '' !== bsc_abandoned_cart_authorized_email( get_current_user_id() ) ) {
+			wp_enqueue_script(
+				'bsc-2-0-abandoned-cart',
+				get_template_directory_uri() . '/js/abandoned-cart.js',
+				array(),
+				bsc_get_asset_version( 'js/abandoned-cart.js' ),
+				true
+			);
+		}
 	}
 
 	// Contact form - solo en la landing de contacto

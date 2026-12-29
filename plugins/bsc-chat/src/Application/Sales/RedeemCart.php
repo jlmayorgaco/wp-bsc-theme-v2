@@ -148,7 +148,7 @@ final readonly class RedeemCart {
 		// El carrito ya quedó aplicado y marcado: si cerrar el registro falla, el resultado sigue siendo aplicado
 		// y la siguiente petición de esta sesión lo cierra sin sumar de nuevo.
 		$this->settle( $link, $me );
-		return new Redemption( Redemption::APPLIED );
+		return new Redemption( Redemption::APPLIED, newly_applied: true );
 	}
 
 	/**

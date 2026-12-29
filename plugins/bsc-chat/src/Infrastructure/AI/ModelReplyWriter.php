@@ -63,6 +63,7 @@ final class ModelReplyWriter implements ReplyWriter {
 	 * @param string  $url Punto de entrada HTTPS de `chat/completions`.
 	 * @param string  $model Modelo configurado.
 	 * @param float   $timeout Segundos máximos por llamada.
+	 * @param int     $maxTokens Límite de salida. La práctica solo pide filtros breves.
 	 * @throws InvalidArgumentException Si el punto de entrada no es HTTPS limpio o el tiempo es inválido.
 	 */
 	public function __construct(
@@ -73,9 +74,10 @@ final class ModelReplyWriter implements ReplyWriter {
 		private readonly string $model = 'deepseek-flash',
 		private readonly float $timeout = 10.0,
 		int $retries = 2,
-		?Closure $sleep = null
+		?Closure $sleep = null,
+		private readonly int $maxTokens = 400
 	) {
-		if ( ! DeepSeekClassifier::valid_target( $url, $model ) || $timeout <= 0 || $timeout > 30 || $retries < 0 || $retries > 2 ) {
+		if ( ! DeepSeekClassifier::valid_target( $url, $model ) || $timeout <= 0 || $timeout > 30 || $retries < 0 || $retries > 2 || $maxTokens < 1 || $maxTokens > 400 ) {
 			throw new InvalidArgumentException( 'invalid_writer_config' );
 		}
 		$this->retries = $retries;
@@ -113,7 +115,7 @@ final class ModelReplyWriter implements ReplyWriter {
 				'model'           => $this->model,
 				'thinking'        => array( 'type' => 'disabled' ),
 				'stream'          => false,
-				'max_tokens'      => 400,
+				'max_tokens'      => $this->maxTokens,
 				'response_format' => array( 'type' => 'json_object' ),
 				'messages'        => array(
 					array(
@@ -152,7 +154,7 @@ final class ModelReplyWriter implements ReplyWriter {
 			$this->post,
 			$this->url,
 			$options,
-			400,
+			$this->maxTokens,
 			$this->timeout,
 			fn( string $content ): array => $this->parse( $content ),
 			array(

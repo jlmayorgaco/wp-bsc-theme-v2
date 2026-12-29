@@ -416,8 +416,12 @@ function Body({ cart, changes, confirmed, canOrders, thread, userId, api, histor
         <strong data-subtotal>{money(subtotal)}</strong>
       </div>
       {dirty ? <p className="bsc-conv__channel">Estimado, sin guardar.</p> : null}
-      <p className="bsc-conv__channel">Envío · Por calcular</p>
-      <Catalog api={api} enabled editable={editable} reason={reason} busy={Boolean(busy)} lines={lines} onAdd={add} onForbidden={() => {}} />
+      {thread.practice ? <p className="bsc-conv__channel">{thread.practice.order ? 'Pedido ' + thread.practice.order : 'Carrito de prueba'}</p> : (
+        <>
+          <p className="bsc-conv__channel">Envío · Por calcular</p>
+          <Catalog api={api} enabled editable={editable} reason={reason} busy={Boolean(busy)} lines={lines} onAdd={add} onForbidden={() => {}} />
+        </>
+      )}
       {editable ? (
         <div className="bsc-conv__bag-actions">
           {dirty ? (

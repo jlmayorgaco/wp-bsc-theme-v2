@@ -350,6 +350,26 @@ body:has([data-bsc-cookie-panel]:not([hidden])) .bsc-web__launcher {
 	}
 }
 
+.bsc-web__contact {
+	flex: 0 1 auto;
+	max-height: min(42vh, 300px);
+	overflow-y: auto;
+	margin: 0 16px 8px;
+	padding: 0 12px;
+	background: var(--bsc-web-info);
+	color: var(--bsc-web-ink);
+	border-radius: 8px;
+	font-size: 14px;
+	line-height: 1.45;
+
+	summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
+	p { margin: 0 0 8px; }
+	form:not([hidden]) { display: grid; gap: 10px; }
+	input[type='tel'], select, button { width: 100%; min-height: 44px; font-size: 16px; }
+	button { margin-bottom: 12px; }
+	input[type='checkbox'] { width: 18px; height: 18px; vertical-align: middle; }
+}
+
 .bsc-web__input:disabled {
 	color: #5c5a59;
 	cursor: not-allowed;
@@ -393,6 +413,191 @@ body:has([data-bsc-cookie-panel]:not([hidden])) .bsc-web__launcher {
 
 	40% {
 		opacity: 1;
+	}
+}
+
+// Tarjetas de producto y aviso de ayuda (CX01, CX03, CX09). Mismo lenguaje que el resto: rosa de la marca, tinta oscura, objetivos de 44 px.
+.bsc-web__bubble--rich {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+	white-space: normal;
+}
+
+.bsc-web__question {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.bsc-web__card {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 10px;
+	background: #fff;
+	border: 1px solid var(--bsc-web-line);
+	border-radius: 10px;
+}
+
+.bsc-web__card-image {
+	width: 100%;
+	max-height: 160px;
+	object-fit: contain;
+	background: #fff;
+	border-radius: 8px;
+}
+
+.bsc-web__card-name {
+	margin: 0;
+	font-weight: 700;
+	color: var(--bsc-web-ink);
+	overflow-wrap: anywhere;
+}
+
+.bsc-web__card-variant {
+	margin: 0;
+	font-size: 14px;
+	color: var(--bsc-web-muted);
+}
+
+.bsc-web__card-price {
+	margin: 0;
+	font-weight: 700;
+
+	&.is-soldout {
+		color: var(--bsc-web-danger);
+	}
+}
+
+.bsc-web__card-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+.bsc-web__card-review {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	width: 100%;
+}
+
+.bsc-web__card-add,
+.bsc-web__card-ghost,
+.bsc-web__card-view,
+.bsc-web__reply {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 14px;
+	font-size: 14px;
+	font-weight: 700;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+	border-radius: 8px;
+}
+
+.bsc-web__card-add {
+	color: #fff;
+	background: var(--bsc-web-ink);
+	border: 0;
+
+	&:disabled {
+		color: #5c5a59;
+		cursor: not-allowed;
+		background: #e8e6e5;
+	}
+}
+
+.bsc-web__card-ghost,
+.bsc-web__card-view,
+.bsc-web__reply {
+	color: var(--bsc-web-ink);
+	background: #fff;
+	border: 1px solid var(--bsc-web-ink);
+}
+
+.bsc-web__replies {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.bsc-web__card-status {
+	margin: 0;
+	font-size: 14px;
+	color: var(--bsc-web-ink);
+
+	&:empty {
+		display: none;
+	}
+}
+
+// Aviso de ayuda: discreto, junto a la burbuja, sin tapar el carrito del tema (a la derecha) y por debajo del aviso de analítica.
+.bsc-web__nudge {
+	position: fixed;
+	inset-inline-start: 14px;
+	bottom: calc(max(18px, env(safe-area-inset-bottom)) + 66px);
+	z-index: 99999995;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	max-width: min(320px, calc(100vw - 28px));
+	padding: 10px 12px;
+	background: #fff;
+	border: 1px solid var(--bsc-web-line);
+	border-inline-start: 4px solid var(--bsc-web-pink);
+	border-radius: 10px;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+
+	&.is-animated {
+		animation: bsc-web-rise 0.2s ease-out;
+	}
+}
+
+.bsc-web__nudge-text {
+	flex: 1 1 100%;
+	margin: 0;
+	font-size: 14px;
+}
+
+.bsc-web__nudge-action {
+	min-height: 44px;
+	padding: 0 14px;
+	font-size: 14px;
+	font-weight: 700;
+	color: #fff;
+	background: var(--bsc-web-ink);
+	border: 0;
+	border-radius: 8px;
+}
+
+.bsc-web__nudge-close {
+	min-width: 44px;
+	min-height: 44px;
+	margin-inline-start: auto;
+	font-size: 22px;
+	line-height: 1;
+	color: var(--bsc-web-muted);
+	background: transparent;
+	border: 0;
+}
+
+@keyframes bsc-web-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
 	}
 }
 

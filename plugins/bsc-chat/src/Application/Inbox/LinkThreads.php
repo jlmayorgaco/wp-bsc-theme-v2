@@ -485,7 +485,8 @@ final class LinkThreads {
 		}
 		// Los grupos completos de los dos extremos, y el cliente verificado del remitente, no pueden sumar más de una.
 		$customers = $this->customers_of_groups( $web, $thread );
-		if ( $sender->is_verified_at( $now ) && null !== $sender->customer_id ) {
+		// La caducidad quita permisos de lectura, pero no justifica unir dos cuentas distintas.
+		if ( null !== $sender->customer_id && $sender->verified_at <= $now ) {
 			$customers[] = $sender->customer_id;
 		}
 		return count( array_unique( $customers ) ) > 1 ? 'mismatch' : '';

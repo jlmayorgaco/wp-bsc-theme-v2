@@ -46,7 +46,7 @@ final readonly class Reconcile {
 	 * @throws OperationRejected Si la operación no puede completarse en el ámbito indicado.
 	 */
 	public function run( int $account, int $team, string $channel, int $limit = 100 ): bool {
-		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || $limit < 1 || $limit > 1000 ) {
+		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) || $limit < 1 || $limit > 1000 ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
 		$complete = true;

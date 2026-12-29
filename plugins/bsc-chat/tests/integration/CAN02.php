@@ -838,6 +838,8 @@ $GLOBALS['can02_scenarios'] = array(
 				// A las 30 h.
 				can02_clock( $last, 108000 );
 				$window = $view();
+				$bot_window = Module::thread_windows( array( $thread => 'instagram' ), false )[ $thread ];
+				qa07_same( $bot_window['state'], 'closed', 'a 30 h el bot no hereda el permiso de la asesora' );
 				if ( $on ) {
 					qa07_same( array( $window['state'], $window['can_send'], $window['reason'] ), array( 'open', 'text', 'human_agent' ), 'a 30 h el servidor ofrece la respuesta de agente humano' );
 					qa07_ok( can02_reply( $thread, $asesora, 'Te escribo con el detalle.' ), 202, 'respuesta a 30 h' );
@@ -962,7 +964,7 @@ $GLOBALS['can02_scenarios'] = array(
 			$post( array( $seen( 'mid.OUT.1' ) ) );
 			qa07_same( $state( 0 ), array( 'read', '1' ), 'visto: leído' );
 			$events = can02_events();
-			$post( array( $seen( 'mid.OUT.1' ) ) );
+			$post( array( $seen( 'mid.OUT.1', 1 ) ) );
 			qa07_same( can02_events(), $events, 'un visto repetido no se guarda otra vez' );
 			// El eco del mismo mensaje no retrocede el estado.
 			$post( array( can02_echo( 'mid.OUT.1', CAN02_IGSID, 1, 'Primero' ) ) );

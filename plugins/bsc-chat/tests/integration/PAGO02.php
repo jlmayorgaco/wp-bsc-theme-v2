@@ -541,7 +541,8 @@ function p2_expiry( mysqli $db, string $p ): string {
 	p2_check( array( ConfirmCod::REVIEWED => 1 ) === $s->sweep(), 'Al vencer el barrido pasa a revisión.' );
 	p2_check( 'released' === $e->ledger->one( "SELECT state FROM `{$p}holds` WHERE order_id=300" ) && array() === $s->sweep() && ConfirmCod::DUPLICATE === $s->handle( 300 ), 'Liberada una vez; repetir no hace nada.' );
 	p2_check( 'no_reply' === $e->ledger->one( "SELECT reason FROM `{$p}rows` WHERE order_id=300" ) && 1 === $e->ledger->count( 300, 'alert' ), 'Revisión por falta de respuesta con un aviso.' );
-	p2_check( ConfirmCod::LATE === $s->record( 300, 'confirm', 'customer_chat', $t ) && 'released' === $e->ledger->one( "SELECT state FROM `{$p}holds` WHERE order_id=300" ), 'La respuesta tardía no recupera la reserva (' . $lr . ').' );
+	$late = $s->record( 300, 'confirm', 'customer_chat', $t );
+	p2_check( ConfirmCod::LATE === $late && 'released' === $e->ledger->one( "SELECT state FROM `{$p}holds` WHERE order_id=300" ), 'La respuesta tardía no recupera la reserva (' . $late . ').' );
 	p2_check( ConfirmCod::CONFIRMED === $s->confirm_by_advisor( 300, 9 ) && 'released' === $e->ledger->one( "SELECT state FROM `{$p}holds` WHERE order_id=300" ), 'La asesora libera el pedido; la reserva liberada no se rehace sola.' );
 	return 'vencimiento';
 }

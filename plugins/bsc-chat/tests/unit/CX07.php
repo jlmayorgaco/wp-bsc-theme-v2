@@ -10,6 +10,7 @@ $root = dirname( __DIR__, 2 );
 require_once $root . '/src/Ports/Clock.php';
 require_once $root . '/src/Application/Data/InboundEvent.php';
 require_once $root . '/src/Ports/ChannelPolicy.php';
+require_once $root . '/src/Ports/ChannelCapabilities.php';
 require_once $root . '/src/Infrastructure/Meta/ChannelPolicy.php';
 require_once $root . '/tests/Fakes/FixedClock.php';
 require_once $root . '/src/Application/Inbox/WindowStatus.php';

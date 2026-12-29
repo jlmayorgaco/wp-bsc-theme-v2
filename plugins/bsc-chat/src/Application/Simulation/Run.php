@@ -347,7 +347,7 @@ final class Run {
 			( $this->slots['clock']['set'] )( new DateTimeImmutable( $next ) );
 		}
 		$event['version'] = $put['version'];
-		$result           = array();
+		$result           = null === $seconds ? array() : array( 'seconds' => $seconds );
 		$failure          = null;
 		if ( null !== $effect ) {
 			try {

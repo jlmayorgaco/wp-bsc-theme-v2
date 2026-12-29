@@ -94,7 +94,7 @@ class BSC_Products_Card {
 		$this->categories = array();
 
 		foreach ( $terms as $term ) {
-			if ( $term instanceof WP_Term ) {
+			if ( $term instanceof WP_Term && ( ! function_exists( 'bsc_search_is_excluded_category_term' ) || ! bsc_search_is_excluded_category_term( $term ) ) ) {
 				$this->categories[] = $term->name;
 			}
 		}
@@ -155,8 +155,11 @@ class BSC_Products_Card {
 	}
 
 	public function render_rating(): void {
-		$rating = ( $this->rating > 0 ) ? min( 5, (float) $this->rating ) : 5;
-		$full   = (int) floor( $rating );
+		if ( $this->rating <= 0 ) {
+			return;
+		}
+		$rating = min( 5, (float) $this->rating );
+		$full   = (int) round( $rating );
 		$empty  = 5 - $full;
 
 		for ( $i = 0; $i < $full; $i++ ) {
@@ -225,7 +228,7 @@ class BSC_Products_Card {
                 aria-label="' . esc_attr( $label . ' · ' . $this->title ) . '"
             ><span>' . esc_html( $label ) . '</span></button>';
 
-			echo '<div class="bsc__quantity-controls" data-min="-1" data-product_id="' . esc_attr( $product_id ) . '" data-item-key="' . esc_attr( $cart_state['key'] ) . '" data-variant-key="" data-stock-total="' . esc_attr( null === $stock_total ? '' : (string) $stock_total ) . '">';
+			echo '<div class="bsc__quantity-controls" role="group" aria-label="Cantidad en la bolsa" data-min="-1" data-product_id="' . esc_attr( $product_id ) . '" data-item-key="' . esc_attr( $cart_state['key'] ) . '" data-variant-key="" data-stock-total="' . esc_attr( null === $stock_total ? '' : (string) $stock_total ) . '">';
 			echo '<button type="button" class="bsc__qty-minus" aria-label="Disminuir cantidad">&minus;</button>';
 			echo '<span class="bsc__qty-value" aria-live="polite">' . esc_html( $quantity ) . '</span>';
 			echo '<button type="button" class="bsc__qty-plus" aria-label="' . esc_attr( $plus_label ) . '"';
@@ -307,7 +310,10 @@ class BSC_Products_Card {
 	}
 
 	public function render(): void {
-		if ( function_exists( 'bsc_catalog_visible_items' ) && ( is_product_category() || is_search() ) ) {
+		if ( function_exists( 'bsc_catalog_visible_items' ) && (
+			is_shop() || is_product_category() || is_search()
+			|| doing_action( 'wp_ajax_bsc_filter_products' ) || doing_action( 'wp_ajax_nopriv_bsc_filter_products' )
+		) ) {
 			bsc_catalog_visible_items( array(
 				'product_id' => $this->id,
 				'sku'        => $this->sku,
@@ -318,17 +324,21 @@ class BSC_Products_Card {
 				'categories' => array_slice( array_diff( $this->categories, array( $this->brand ) ), 0, 5 ),
 			) );
 		}
-		echo '<div class="bsc__product-card">';
+		echo '<div class="bsc__product-card" data-bsc-list-item="' . esc_attr( $this->sku ?: (string) $this->id ) . '">';
 
 		echo '<a class="card__images" href="' . esc_url( $this->link ) . '">';
 		$this->render_images();
 		$this->render_discount_badge();
 		echo '</a>';
 
-		$rating_label = $this->rating > 0 ? 'Valoración de ' . $this->rating . ' sobre 5' : 'Sin valoraciones';
-		echo '<div class="card__rating" role="img" aria-label="' . esc_attr( $rating_label ) . '">';
-		$this->render_rating();
-		echo '</div>';
+		if ( $this->rating > 0 ) {
+			$rating_label = 'Valoración de ' . $this->rating . ' sobre 5';
+			echo '<div class="card__rating" role="img" aria-label="' . esc_attr( $rating_label ) . '">';
+			$this->render_rating();
+			echo '</div>';
+		} else {
+			echo '<div class="card__rating card__accent" aria-hidden="true"><i class="fas fa-heart"></i></div>';
+		}
 
 		echo '<div class="card__title">';
 		$this->render_title();

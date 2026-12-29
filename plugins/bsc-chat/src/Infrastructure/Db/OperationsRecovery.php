@@ -68,7 +68,7 @@ final class OperationsRecovery {
 	 * @throws RuntimeException Si la operación no puede completarse en el ámbito indicado.
 	 */
 	private function key( int $account, int $team, string $channel, int $limit ): string {
-		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || $limit < 1 || $limit > 1000 ) {
+		if ( $account < 1 || $team < 1 || ! in_array( $channel, array( 'whatsapp', 'instagram', 'web' ), true ) || $limit < 1 || $limit > 1000 ) {
 			throw new InvalidArgumentException( 'invalid_recovery_scope' );
 		}
 		$key = ( $this->account_key )( $account, $channel );

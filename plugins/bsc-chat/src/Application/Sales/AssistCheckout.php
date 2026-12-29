@@ -96,7 +96,9 @@ final class AssistCheckout {
 		private Closure $level,
 		private Closure $grounded,
 		private Closure $notify,
-		private Closure $enqueue
+		private Closure $enqueue,
+		private ?ApprovedCheckout $approved_checkout = null,
+		private ?Closure $whatsapp_buyer = null
 	) {}
 
 	/**
@@ -249,8 +251,28 @@ final class AssistCheckout {
 			throw new DomainException( 'missing_cart' );
 		}
 		$current = $this->event( $thread, ConfirmSelection::marker( 'approved', $cart->id, $cart->version ) );
-		$draft   = $this->text( 'approved', null, array() );
 		$level   = ( $this->level )( $current );
+		if ( $level->is_automatic() && null !== $this->whatsapp_buyer ) {
+			$binding = ( $this->whatsapp_buyer )( $current );
+			if ( null !== $binding ) {
+				if ( '' === $binding ) {
+					return $this->deliver( $current, WhatsAppCheckout::REVIEW, 'order_review', true, 'handoff', 'order_review' );
+				}
+				if ( is_array( $binding ) && ! empty( $binding['verify'] ) ) {
+					$current = $this->event( $current, WhatsAppLink::marker( $current, $this->clock->now()->getTimestamp(), $cart ) );
+					return $this->deliver( $current, WhatsAppLink::ASK, 'checkout_ready', false, 'approved', 'verify_customer' );
+				}
+				$consumer = is_array( $binding ) && $binding['consumer'];
+				$key = is_array( $binding ) ? $binding['binding'] : $binding;
+				$current = $this->event( $current, WhatsAppCheckout::start( $current, $cart, $this->clock->now()->getTimestamp(), $key, $consumer ) );
+				return $this->deliver( $current, WhatsAppCheckout::START, 'checkout_ready', false, 'approved', 'delivery_details' );
+			}
+		}
+		if ( $level->is_automatic() && null !== $this->approved_checkout ) {
+			$this->approved_checkout->enqueue( $current, $cart );
+			return array( 'status' => 'approved', 'reason' => 'approved', 'delivery' => 'sent', 'text' => null );
+		}
+		$draft   = $this->text( 'approved', null, array() );
 		$reply   = $draft['text'];
 		if ( ! $level->is_automatic() ) {
 			// La asesora ve el borrador y la selección completa: ella confirma el envío.

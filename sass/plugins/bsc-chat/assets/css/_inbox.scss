@@ -613,6 +613,7 @@
 	}
 
 	.bsc-conv__thread-head {
+		container: threadbar / inline-size;
 		display: flex;
 		align-items: center;
 		gap: 14px;
@@ -622,6 +623,11 @@
 
 		> div {
 			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+
+		.bsc-conv__next .bsc-conv__icon {
+			display: none;
 		}
 
 		h2 {
@@ -649,6 +655,20 @@
 			min-width: var(--bsc-app-touch);
 			font-size: var(--bsc-app-fs-sm);
 			border-color: $line;
+		}
+	}
+
+	// El ancho del hilo también se reduce cuando se abre el panel de venta.
+	@container threadbar (max-width: 465px) {
+		.bsc-conv__thread-head .bsc-conv__next {
+			display: inline-grid;
+			place-items: center;
+			flex: 0 0 var(--bsc-app-touch);
+			padding: 0;
+
+			.bsc-conv__icon { display: block; }
+			span { display: none; }
+			& + .bsc-conv__bag { margin-left: 0; }
 		}
 	}
 

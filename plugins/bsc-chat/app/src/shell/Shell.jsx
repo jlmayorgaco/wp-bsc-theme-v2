@@ -6,14 +6,32 @@ import { classify, isFatal, uuid } from '../api.js';
 import { createLive } from '../live.js';
 import { buildIndex, defaultPath, hrefOf, navigate, resolve, useRoute } from '../router.js';
 import { Header } from './Header.jsx';
+import { Search, useSearchShortcut } from './Search.jsx';
 import { Nav } from './Nav.jsx';
 import { Empty, Forbidden, RouteState } from './States.jsx';
 import { createSession, purgeSession } from '../sections/conversations/store.js';
 import { clearAssistantDraft } from '../sections/assistant/Assistant.jsx';
 import { clearNames } from '../sections/conversations/List.jsx';
 import { createDemoClient, DEMO_EVENT, forgetDemo, rememberDemo, storedDemo } from '../sections/simulation/DemoClient.js';
+import Practice from '../sections/simulation/Practice.jsx';
 
 const NOTICE_MS = 10000;
+
+// La ruta de tienda pertenece a esta pestaña y a esta ejecución.
+function storeReturn(user, run, path) {
+  try {
+    const key = 'bsc-chat-return:' + user;
+    if (path) window.sessionStorage.setItem(key, JSON.stringify({ run, path }));
+    else window.sessionStorage.removeItem(key);
+  } catch (error) { /* almacenamiento no disponible */ }
+}
+
+function readReturn(user, run) {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem('bsc-chat-return:' + user) || 'null');
+    return value?.run === run && /^\/[a-z0-9_/-]+$/i.test(value.path) ? value.path : '';
+  } catch (error) { return ''; }
+}
 
 /** Lectura compartida del tema `control` y las acciones que la cabecera y Inicio usan sobre ella. */
 function useControl(live) {
@@ -79,7 +97,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
   // SIM09: fuente de datos. La tienda es la que llega por props; la demostración es una ejecución aislada con su propio cliente,
   // su propia capa `live` (concesión, canal y ETag propios) y su propia sesión de borradores. Mientras hay demostración, ninguna
   // vista recibe el cliente ni la capa de la tienda: no existe un camino de respaldo hacia la API comercial.
-  const [demo, setDemo] = useState(() => storedDemo(config.userId));
+  const [demo, setDemo] = useState(() => config.capabilities?.includes('bsc_chat_simulate') ? storedDemo(config.userId) : null);
   const [expired, setExpired] = useState(false);
   const source = useMemo(() => {
     if (!demo) return { client: storeClient, live: storeLive, demo: null };
@@ -96,6 +114,11 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
   const route = useMemo(() => resolve(path, index), [path, index]);
   const control = useControl(live);
   const online = useOnline();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpener = useRef(null);
+  function openSearch() { const active = document.activeElement; searchOpener.current = active?.closest('.bsc-conv__disclosure')?.querySelector('button') || active; setSearchOpen(true); }
+  function closeSearch(restore = true) { setSearchOpen(false); if (restore) window.requestAnimationFrame(() => { if (searchOpener.current?.isConnected) searchOpener.current.focus(); }); }
+
   const [role, setRole] = useState(live.role());
   const [announcement, setAnnouncement] = useState('');
   const main = useRef(null);
@@ -178,19 +201,32 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
   // se desmonta y la siguiente nace sin hilos, historial, bolsa, pedidos, clienta ni formularios de la anterior.
   const [wave, setWave] = useState(0);
   const [ended, setEnded] = useState(false);
+  useSearchShortcut(!ended && !(demo && expired), openSearch);
   const user = useRef(config.userId);
   // SIM09: la demostración es parte de lo que purga SEC04. Un 403, otra persona, el cierre de sesión o la purga de otra pestaña
   // la cierran igual que a la tienda: se descartan sus borradores, su caché y su ejecución, y la persona vuelve a la tienda.
   const demoRef = useRef(demo);
   demoRef.current = demo;
-  const savedPath = useRef('');
+  const savedPath = useRef(readReturn(config.userId, demo?.run_id));
   const entering = useRef(false);
+  const entryVersion = useRef(0);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [allowance, setAllowance] = useState(config.practiceAI);
+  const [practice, setPractice] = useState(null);
+  const practiceOpener = useRef(null);
+  const openPractice = (channel = 'whatsapp') => {
+    practiceOpener.current = document.activeElement;
+    setPractice(channel);
+  };
   const actions = useRef({});
   const closeDemo = (message, remove = true) => {
     const current = demoRef.current;
     if (!current) return;
+    entryVersion.current += 1;
+    setPractice(false);
     demoRef.current = null;
     forgetDemo(user.current);
+    storeReturn(user.current, '', '');
     // Se borra solo el mundo de esta ejecución; si falla, caduca sola.
     if (remove) storeClient.del('simulation/runs/' + current.run_id, { confirm: true }).catch(() => {});
     purgeSession(lastDemoSession.current);
@@ -208,15 +244,26 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       savedPath.current = '';
     }
   };
-  const enterDemo = async (scenario, seed) => {
+  const enterDemo = async (scenario, seed, practiceNow = false) => {
     if (entering.current) return;
     entering.current = true;
+    setDemoBusy(true);
+    const version = ++entryVersion.current;
     try {
-      if (demoRef.current) closeDemo('');
+      if (!config.capabilities?.includes('bsc_chat_simulate')) return;
       const created = await storeClient.post('simulation/runs', seed === undefined ? { scenario } : { scenario, seed }, { key: uuid() });
       const next = { run_id: created.run.run_id, scenario, generation: created.run.generation };
+      if (version !== entryVersion.current) {
+        storeClient.del('simulation/runs/' + next.run_id, { confirm: true }).catch(() => {});
+        return;
+      }
+      const previous = demoRef.current;
+      if (previous) {
+        storeClient.del('simulation/runs/' + previous.run_id, { confirm: true }).catch(() => {});
+        purgeSession(lastDemoSession.current);
+      } else savedPath.current = path;
       rememberDemo(user.current, next);
-      savedPath.current = path;
+      storeReturn(user.current, next.run_id, savedPath.current);
       clearAssistantDraft();
       clearNames();
       storeLive.reset();
@@ -224,6 +271,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       demoRef.current = next;
       setExpired(false);
       setDemo(next);
+      if (practiceNow) setPractice('whatsapp');
       setWave((now) => now + 1);
       // La ruta de un hilo o de una ficha de la tienda no existe en la demostración: se queda en la sección.
       if (route.tab && path !== route.tab.route) navigate(route.tab.route, { replace: true });
@@ -231,6 +279,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       control.announce(error && error.status === 429 ? 'Ya tienes demostraciones abiertas. Cierra una antes de abrir otra.' : 'No se pudo abrir la demostración. Intenta de nuevo.');
     } finally {
       entering.current = false;
+      setDemoBusy(false);
     }
   };
   actions.current = { enter: enterDemo, close: closeDemo };
@@ -272,6 +321,10 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
     if (user.current === config.userId) return;
     // La demostración de la persona anterior no se conserva ni se reanuda con otra sesión.
     forgetDemo(user.current);
+    storeReturn(user.current, '', '');
+    entryVersion.current += 1;
+    setPractice(false);
+    savedPath.current = '';
     user.current = config.userId;
     clearAssistantDraft();
     clearNames();
@@ -282,7 +335,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       demoRef.current = null;
       purgeSession(lastDemoSession.current);
       setExpired(false);
-      setDemo(storedDemo(config.userId));
+      setDemo(config.capabilities?.includes('bsc_chat_simulate') ? storedDemo(config.userId) : null);
     }
     control.reset();
     setWave((now) => now + 1);
@@ -293,6 +346,8 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
     const onClick = (event) => {
       const link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
       if (!link || !/[?&]action=logout(?:&|$)/.test(link.getAttribute('href') || '')) return;
+      entryVersion.current += 1;
+      setPractice(false);
       purgeSession(lastSession.current);
       purgeSession(lastDemoSession.current);
       clearAssistantDraft();
@@ -304,6 +359,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
         // Se intenta borrar la ejecución antes de salir; si el clic ya navegó, caduca sola. La tienda deja de consultar también.
         storeClient.del('simulation/runs/' + demoRef.current.run_id, { confirm: true }).catch(() => {});
         forgetDemo(user.current);
+        storeReturn(user.current, '', '');
         storeLive.destroy();
       }
       control.reset();
@@ -317,7 +373,7 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
   // Solo Inicio depende del resumen en vivo. Los pulsos de la barra no deben redibujar formularios ni informes.
   const homeControl = route.tab?.route === '/inicio' ? control : null;
   const content = useMemo(() => View && !ended ? (
-    <View key={'u' + config.userId + ':' + (demo ? demo.run_id : 'tienda') + ':' + wave} config={config} index={index} client={client} live={live} control={homeControl} route={route} session={inbox ? session : undefined} />
+    <View key={'u' + config.userId + ':' + (demo ? demo.run_id : 'tienda') + ':' + wave} config={config} index={index} client={client} live={live} control={homeControl} route={route} session={inbox ? session : undefined} onPractice={demo && inbox ? openPractice : undefined} />
   ) : null, [View, config, index, client, live, homeControl, route, session, inbox, wave, ended]);
 
   // La barra, los avisos y los márgenes de wp-admin pueden cambiar después del montaje.
@@ -346,11 +402,22 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
 
   return (
     <div className="bsc-app__frame" data-live={role} data-inbox={inbox || undefined} ref={frame}>
-      <Header config={config} index={index} client={client} control={control} active={route.tab?.section} />
+      <Header config={config} index={index} client={client} control={control} active={route.tab?.section} onSearch={openSearch} simulation={{
+        demo, allowed: Boolean(config.capabilities?.includes('bsc_chat_simulate')) && !ended, busy: demoBusy,
+        onEnter: enterDemo,
+        onExit: () => closeDemo('Saliste de la demostración. Vuelves a ver los datos de la tienda.'),
+        directPractice: config.practiceCatalog === true,
+        onPractice: () => {
+          if (demo) return openPractice();
+          if (config.practiceCatalog !== true) return;
+          practiceOpener.current = document.activeElement;
+          return enterDemo('tienda_minima', undefined, true);
+        },
+      }} />
       <div className="bsc-app__banners" role="status" aria-live="polite">
         {demo ? (
           <p className="bsc-app__banner" data-banner="demo">
-            <strong>Demostración</strong>{expired ? ' caducada. ' : ' · datos ficticios, sin envíos. '}
+            <strong>Demostración</strong>{expired ? ' caducada. ' : ' · ' + (demo.scenario === 'tienda_completa' ? '50 perfiles' : '8 perfiles') + ' · sin envíos'}
             <button type="button" className="bsc-app__button" data-demo-exit onClick={() => closeDemo('Saliste de la demostración. Vuelves a ver los datos de la tienda.')}>Salir de la demostración</button>
           </p>
         ) : null}
@@ -378,6 +445,13 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
         ) : <RouteState kind={route.kind} tab={route.tab} homeHref="" />)}
       </div>
       <p className="bsc-app__sr" role="status" aria-live="polite" data-announce>{announcement}</p>
+      {searchOpen && !ended && !(demo && expired) ? <Search key={config.userId + ':' + (demo?.run_id || 'store')} config={config} index={index} client={client} demo={Boolean(demo)} onClose={closeSearch} /> : null}
+      {practice && demo && !expired && !ended ? <Practice initialChannel={practice} client={storeClient} demo={demo} remaining={allowance} setRemaining={setAllowance} storeCatalog={config.practiceCatalog === true}
+        onForbidden={() => closeDemo('Se cerró la demostración porque tu acceso cambió.', false)}
+        onClose={() => {
+        setPractice(false);
+        window.requestAnimationFrame(() => { if (practiceOpener.current?.isConnected) practiceOpener.current.focus(); });
+      }} onChange={() => { live.refresh('inbox'); live.refresh('control'); setWave((now) => now + 1); }} /> : null}
     </div>
   );
 }

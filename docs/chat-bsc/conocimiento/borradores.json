@@ -1,0 +1,29 @@
+[
+  {
+    "topic": "producto",
+    "title": "Catálogo de productos de BSC y categorías disponibles",
+    "body": "Puedes ver nuestro catálogo en https://bubblesskincare.com 🌈✨ En el menú puedes filtrar por la categoría que necesites. Si prefieres, te ayudo a elegir por aquí 🥰",
+    "source": "Equipo de ventas BSC · RR03 · https://bubblesskincare.com",
+    "status": "draft",
+    "valid_from": "",
+    "valid_until": ""
+  },
+  {
+    "topic": "producto",
+    "title": "¿Los productos son originales? Autenticidad e importación desde Corea",
+    "body": "¡Sí! Nuestros productos son originales 🇰🇷 Importamos directamente desde Corea y trabajamos con proveedores directos. También puedes ver las experiencias de nuestras clientas en redes 💖",
+    "source": "Equipo de ventas BSC · RR04 · page-faq.php · ¿Los productos son originales?",
+    "status": "draft",
+    "valid_from": "",
+    "valid_until": ""
+  },
+  {
+    "topic": "envios",
+    "title": "Tiempos de despacho de pedidos después de confirmar el pago",
+    "body": "Normalmente despachamos el siguiente día hábil después de confirmar el pago. En temporadas de alta demanda el despacho puede tardar de 1 a 5 días hábiles. No despachamos fines de semana ni festivos. El tiempo de entrega depende de la transportadora y de la ciudad de destino.",
+    "source": "Equipo de ventas BSC · RR02 · page-shipping-returns.php · Tiempos de despacho y entrega",
+    "status": "draft",
+    "valid_from": "",
+    "valid_until": ""
+  }
+]

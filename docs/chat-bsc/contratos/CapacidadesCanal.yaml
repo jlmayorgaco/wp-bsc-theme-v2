@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · CAN06 Capacidades por canal y degradación de formatos
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). No añade rutas: fija el objeto `capabilities` que
+    `GET /threads` y `GET /threads/{thread_id}` (`Inbox_list`, `Inbox_get`) añaden a cada hilo, y los avisos de canal que
+    `GET /threads/{thread_id}/messages` (`Inbox_history`) deja ver a quien ya puede leer el hilo. La única fuente es
+    `ChannelPolicy::capabilities()` (política `v1` para WhatsApp e Instagram; `web1` para la web): botones, listas, plantillas,
+    tarjetas, adjuntos, tamaños, ventana de 24 h y notas de voz. Los límites son los de Meta en el momento de la política y pueden cambiar.
+    Cada formato que no se admite lleva un motivo cerrado y su texto en español. Un formato no admitido se degrada con el mismo sentido
+    (botones a lista numerada en texto, tarjeta a texto con enlace) o se bloquea: sin permiso de salida o sin política vigente tampoco se
+    envía la alternativa y el hilo queda para una persona. La matriz no lleva datos de la clienta, identificadores ni enlaces. Un comentario público
+    no crea permiso de mensaje directo y la actividad fuera de ventana no la reabre.
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths: {}
+components:
+  schemas:
+    ChannelCapabilities:
+      description: >-
+        Capacidades del hilo. `state=unknown` significa que el servidor no pudo calcular la matriz: la salida se trata como bloqueada y no
+        hay `formats`. `window` es el estado de la ventana en el momento de leer (`none` en la web).
+      type: object
+      additionalProperties: false
+      required: [state, channel, outbound, review, window, formats]
+      properties:
+        state: { type: string, enum: [known, unknown] }
+        channel: { type: string, enum: [whatsapp, instagram, web] }
+        version: { type: [string, 'null'], enum: [v1, web1, null] }
+        outbound: { type: boolean, description: Se puede enviar texto o una plantilla aprobada ahora. }
+        review: { type: boolean, description: Verdadero cuando nada sale y una persona debe revisar el hilo. }
+        window: { type: string, enum: [open, closing, closed, unknown, none] }
+        reason: { type: [string, 'null'], description: Motivo cerrado del bloqueo general, o null. }
+        formats:
+          type: object
+          description: Un elemento por formato evaluado.
+          propertyNames: { $ref: '#/components/schemas/CapabilityFormatName' }
+          additionalProperties: { $ref: '#/components/schemas/CapabilityFormat' }
+    CapabilityFormatName:
+      type: string
+      enum: [text, buttons, numbered_text, list, card, template, image_out, audio_out, document_out, voice_in, image_in]
+    CapabilityFormat:
+      type: object
+      additionalProperties: false
+      required: [allowed, reason, text, degrade_to, limits]
+      properties:
+        allowed: { type: boolean }
+        reason: { $ref: '#/components/schemas/CapabilityReason' }
+        text: { type: [string, 'null'], maxLength: 240, description: Motivo en español para la asesora. }
+        degrade_to:
+          type: [string, 'null']
+          enum: [numbered_text, text, null]
+          description: Formato permitido al que se degrada. Null si no se admite y tampoco hay alternativa (queda para una persona).
+        limits:
+          type: object
+          description: Límites de Meta en la versión de la política. Enteros no negativos.
+          additionalProperties: { type: integer, minimum: 0 }
+    CapabilityReason:
+      type: [string, 'null']
+      enum:
+        - unknown_policy
+        - permission_missing
+        - session_expired
+        - window_closed
+        - window_unknown
+        - template_not_approved
+        - product_not_eligible
+        - account_lacks
+        - not_in_channel
+        - not_sent_by_bsc
+        - not_retained
+        - file_expired
+        - file_too_large
+        - full_identifier
+        - null
+    ChannelNotice:
+      description: >-
+        Marca de un aviso interno del hilo (`kind=event`) que la asesora sí ve, porque dice qué no salió o qué se degradó. Va al final
+        del texto: `[capability:blocked:<motivo>]` (no salió el acuse), `[capability:voice_untranscribed:<motivo>]` (nota de voz sin texto)
+        o `[capability:degraded:<formato>:<destino>]` (se envió en otro formato). Nunca lleva enlaces ni contenido de la clienta.
+      type: string
+      pattern: '\[capability:(?:blocked:[a-z_]{1,40}|voice_untranscribed:[a-z_]{1,24}|degraded:[a-z_]{1,24}:[a-z_]{1,24})\]$'

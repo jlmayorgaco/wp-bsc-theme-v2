@@ -1,5 +1,7 @@
 # Cómo vende BSC por WhatsApp e Instagram
 
+[Respuestas rápidas del equipo](conocimiento/README.md) · [Asesoría pagada y fotos](conocimiento/asesoria.md) · [Conversaciones de prueba](conocimiento/ejemplos.jsonl)
+
 **Objetivo del primer contacto.** La persona debe recibir algo útil en el primer mensaje y poder tomar la siguiente decisión con facilidad. Si llega decidida, facilitarle la compra. Si llega con dudas, averiguar qué le importa y explicarle la diferencia que afecta su elección.
 
 Sandro Meléndez propone investigar qué hay detrás de una objeción antes de atribuirla al presupuesto en [La venta es explorar](https://www.linkedin.com/posts/sandromelendez_%F0%9D%97%9F%F0%9D%97%94-%F0%9D%97%A9%F0%9D%97%98%F0%9D%97%A1%F0%9D%97%A7%F0%9D%97%94-%F0%9D%97%98%F0%9D%97%A6-%F0%9D%97%98%F0%9D%97%AB%F0%9D%97%A3%F0%9D%97%9F%F0%9D%97%A2%F0%9D%97%A5%F0%9D%97%94%F0%9D%97%A5-activity-7384051764309884928-Jsqs). También ilustra cómo un mismo producto puede interesar por motivos diferentes en [su ejemplo sobre características y beneficios](https://www.linkedin.com/posts/sandromelendez_ventas-lider-empresa-activity-7364789291023015936-i4-S). El [programa público de Motivarte Perú](https://motivarteperu.com/sandro-melendez/) aborda el primer contacto por WhatsApp, el valor para el comprador, el manejo de objeciones y el cierre mediante preguntas.

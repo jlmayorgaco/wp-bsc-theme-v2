@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Http;
 
+use BSC\Chat\Admin\WorkshopKits;
 use BSC\Chat\Application\Workshops\CheckIn;
 use Closure;
 use InvalidArgumentException;
@@ -25,6 +26,9 @@ use SensitiveParameter;
  * - Cabeceras sin caché, sin referer, sin indexación ni incrustación; solo la hoja de estilos `customer.css` del mismo origen.
  */
 final readonly class WorkshopPage {
+	/** Segmento de la ruta pública: `<tienda>/bsc-taller/`. */
+	public const SEGMENT = 'bsc-taller';
+
 	/** Forma del código en la ruta. */
 	private const SHAPE = '/^[A-Za-z0-9_-]{60,240}$/D';
 
@@ -39,6 +43,7 @@ final readonly class WorkshopPage {
 	 * @param Closure $allow Limitador de intentos por clave del cliente.
 	 * @param string  $page_url URL limpia de la página, sin código.
 	 * @param string  $css URL de `customer.css`, del mismo origen.
+	 * @param WorkshopKits|null $kits Entrega del kit (TAL05). Sin ella la página solo registra asistencia.
 	 * @phpstan-param Closure():bool $enabled
 	 * @phpstan-param Closure():array{user:int,team:int} $staff
 	 * @phpstan-param Closure():string $csrf_make
@@ -54,7 +59,8 @@ final readonly class WorkshopPage {
 		private Closure $csrf_ok,
 		private Closure $allow,
 		private string $page_url,
-		private string $css
+		private string $css,
+		private ?WorkshopKits $kits = null
 	) {
 		foreach ( array( $page_url, $css ) as $url ) {
 			if ( 1 !== preg_match( '~^https://[a-zA-Z0-9.-]{1,128}(?::[0-9]{1,5})?(?:/[^\s?#<>"\']*)?$~D', $url ) ) {
@@ -94,10 +100,7 @@ final readonly class WorkshopPage {
 		$body  = '<p>' . self::esc( $view['title'] ) . '</p><p>' . self::esc( $view['label'] ) . '</p>'
 			. '<p>Muestra este código al equipo de BSC en la entrada. Escanearlo no registra tu asistencia.</p>';
 		if ( $this->check->can_confirm( $staff['user'], $staff['team'] ) ) {
-			$body .= '<form method="post" action="' . self::esc( $this->page_url ) . '"><input type="hidden" name="code" value="' . self::esc( $code ) . '">'
-				. '<input type="hidden" name="csrf" value="' . self::esc( ( $this->csrf_make )() ) . '">'
-				. '<label>Personas que llegaron (vacío: todas) <input type="number" name="present" min="1" max="20"></label>'
-				. '<button type="submit">Registrar asistencia</button></form>';
+			$body .= $this->staff_panel( $code, $staff );
 		}
 		return $this->reply( 200, $this->document( $body ) );
 	}
@@ -113,6 +116,10 @@ final readonly class WorkshopPage {
 		$staff = ( $this->staff )();
 		if ( ! $this->same_origin( $headers ) || true !== ( $this->csrf_ok )( (string) ( $post['csrf'] ?? '' ) ) ) {
 			return $this->reply( 403, '' );
+		}
+		$action = (string) ( $post['action'] ?? '' );
+		if ( null !== $this->kits && in_array( $action, array( 'kit', 'kit_revert' ), true ) ) {
+			return $this->kit_reply( 'kit' === $action ? 'deliver' : 'revert', $post, $staff );
 		}
 		$count   = (string) ( $post['present'] ?? '' );
 		$present = 1 === preg_match( '/^[1-9][0-9]?$/D', $count ) ? (int) $count : 0;
@@ -140,6 +147,74 @@ final readonly class WorkshopPage {
 			}
 		}
 		return $this->reply( $status, $this->document( $body ) );
+	}
+
+	/**
+	 * Entrega o corrige el kit desde un POST del personal (el origen y el desafío ya se comprobaron).
+	 *
+	 * @param string               $op `deliver` o `revert`.
+	 * @param array<string,string> $post Campos.
+	 * @param array{user:int,team:int} $staff Persona y equipo.
+	 * @return array{status:int,headers:array<string,string>,body:string}
+	 */
+	private function kit_reply( string $op, array $post, array $staff ): array {
+		$result = $this->kits?->act( $op, (string) ( $post['code'] ?? '' ), $staff['user'], $staff['team'], (string) ( $post['csrf'] ?? '' ) );
+		if ( null === $result ) {
+			return $this->reply( 404, '' );
+		}
+		$status = match ( $result['status'] ) {
+			'delivered', 'duplicate', 'reverted', 'not_delivered' => 200,
+			'denied' => 403,
+			'invalid', 'off' => 404,
+			'failed' => 503,
+			default => 409,
+		};
+		$text = match ( $result['status'] ) {
+			'delivered' => 'Kit entregado.',
+			'duplicate' => 'El kit de esta plaza ya estaba entregado. No se descontó inventario otra vez.',
+			'reverted' => 'Entrega corregida: el inventario volvió a la tienda. Se puede entregar de nuevo.',
+			'not_delivered' => 'Este kit no estaba entregado. No se cambió nada.',
+			'no_attendance' => 'Registra primero la asistencia. No se entregó nada.',
+			'no_kit' => 'Esta sesión no tiene kit. No se entregó nada.',
+			'out_of_stock' => 'No hay inventario suficiente para el kit. No se entregó nada.',
+			'not_confirmed' => 'Esta plaza no está confirmada. No se entregó nada.',
+			'failed' => 'No pudimos registrar. Intenta de nuevo.',
+			default => 'No se pudo completar.',
+		};
+		$body = '<p role="status">' . self::esc( $text ) . '</p>';
+		if ( '' !== $result['title'] && in_array( $result['status'], array( 'delivered', 'duplicate', 'reverted', 'not_delivered' ), true ) ) {
+			$body .= '<p>' . self::esc( $result['title'] ) . ' · ' . self::esc( $result['label'] ) . '</p>';
+		}
+		return $this->reply( $status, $this->document( $body ) );
+	}
+
+	/**
+	 * Formularios del personal: asistencia y, si la plaza ya asistió, entrega o corrección del kit.
+	 *
+	 * @param string                   $code Código del QR.
+	 * @param array{user:int,team:int} $staff Persona y equipo.
+	 */
+	private function staff_panel( #[SensitiveParameter] string $code, array $staff ): string {
+		$state = $this->kits?->state( $code, $staff['user'], $staff['team'] );
+		$form  = function ( string $action, string $label, string $extra = '' ) use ( $code ): string {
+			return '<form method="post" action="' . self::esc( $this->page_url ) . '"><input type="hidden" name="code" value="' . self::esc( $code ) . '">'
+				. '<input type="hidden" name="csrf" value="' . self::esc( ( $this->csrf_make )() ) . '"><input type="hidden" name="action" value="' . $action . '">'
+				. $extra . '<button type="submit">' . $label . '</button></form>';
+		};
+		$entry = $form( 'attend', 'Registrar asistencia', '<label>Personas que llegaron (vacío: todas) <input type="number" name="present" min="1" max="20"></label>' );
+		if ( null === $state || 'ok' !== $state['status'] ) {
+			return $entry;
+		}
+		if ( ! $state['attended'] ) {
+			return $entry;
+		}
+		$html = '<p>Asistencia registrada: ' . $state['present'] . ' persona(s).</p>';
+		if ( ! $state['configured'] ) {
+			return $html . '<p>Esta sesión no tiene kit.</p>';
+		}
+		return $html . ( 'delivered' === $state['kit']
+			? '<p>Kit entregado.</p>' . $form( 'kit_revert', 'Corregir entrega (devolver al inventario)' )
+			: $form( 'kit', 'Entregar kit' ) );
 	}
 
 	/**

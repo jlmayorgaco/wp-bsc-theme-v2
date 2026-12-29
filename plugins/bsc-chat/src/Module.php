@@ -36,6 +36,8 @@ use BSC\Chat\Application\Actions\ExplainShipping;
 use BSC\Chat\Application\Loyalty\PointsValue;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Infrastructure\AI\DeepSeekClassifier;
+use BSC\Chat\Infrastructure\AI\GeminiMediaAnalyzer;
+use BSC\Chat\Infrastructure\AI\MediaUsageStore;
 use BSC\Chat\Infrastructure\AI\GroundingGuard;
 use BSC\Chat\Infrastructure\AI\MeteredClassifier;
 use BSC\Chat\Infrastructure\AI\ModelReplyWriter;
@@ -65,14 +67,18 @@ use BSC\Chat\Application\Web\ContinueOnWhatsApp;
 use BSC\Chat\Application\Web\LeaveContact;
 use BSC\Chat\Application\Web\RecordHandoffSummary;
 use BSC\Chat\Application\Web\WhatsAppNumber;
-use BSC\Chat\Ports\ContactFacts;
+use BSC\Chat\Infrastructure\Store\CommercialCommerce;
+use BSC\Chat\Infrastructure\Store\CommercialContactFacts;
+use BSC\Chat\Infrastructure\Store\ContactFactsAdapter;
+use BSC\Chat\Infrastructure\Store\CommercialDeliveryGuard;
+use BSC\Chat\Infrastructure\Store\FollowupRecipient;
 use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ConfigQueries;
 use BSC\Chat\Application\Assistant\EscapeHatch;
 use BSC\Chat\Application\Assistant\ProcessTurn;
 use BSC\Chat\Application\Assistant\PublishConfig;
 use BSC\Chat\Application\Assistant\PublishGate;
-use BSC\Chat\Application\Assistant\RunCorpus;
+use BSC\Chat\Application\Assistant\PublicationChecks;
 use BSC\Chat\Application\Assistant\SaveDraft;
 use BSC\Chat\Application\Assistant\Simulate;
 use BSC\Chat\Application\Data\Actor;
@@ -171,8 +177,12 @@ use BSC\Chat\Infrastructure\Db\SkinProfileStore;
 use BSC\Chat\Infrastructure\Db\TeamStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
+use BSC\Chat\Infrastructure\Meta\ChannelEvidence;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
 use BSC\Chat\Infrastructure\Meta\MediaFetcher;
+use BSC\Chat\Infrastructure\Meta\GraphTemplateHttp;
+use BSC\Chat\Infrastructure\Meta\GraphTemplateReader;
+use BSC\Chat\Infrastructure\Meta\SeatApproval;
 use BSC\Chat\Infrastructure\AI\SpeechTranscriber;
 use BSC\Chat\Domain\Inbox\MediaKind;
 use BSC\Chat\Infrastructure\Meta\GraphHttp;
@@ -192,6 +202,15 @@ use BSC\Chat\Infrastructure\Security\Encryption;
 use BSC\Chat\Infrastructure\Security\RequestOrigin;
 use BSC\Chat\Infrastructure\Security\Secrets;
 use BSC\Chat\Infrastructure\Store\BscCatalog;
+use BSC\Chat\Infrastructure\Store\WhatsAppOrder;
+use BSC\Chat\Infrastructure\Store\WooGuestProfile;
+use BSC\Chat\Infrastructure\Store\WompiCheckout;
+use BSC\Chat\Application\Sales\WhatsAppCheckout;
+use BSC\Chat\Application\Sales\WhatsAppIdentity;
+use BSC\Chat\Application\Sales\WhatsAppLink;
+use BSC\Chat\Http\GuestProfileRoute;
+use BSC\Chat\Http\WhatsAppVerificationRoute;
+use BSC\Chat\Infrastructure\Db\WhatsAppIdentityStore;
 use BSC\Chat\Infrastructure\Store\WooCheckout;
 use BSC\Chat\Infrastructure\Store\WooOrders;
 use BSC\Chat\Infrastructure\Db\CartStore;
@@ -201,6 +220,8 @@ use BSC\Chat\Infrastructure\Web\WooSessionCart;
 use BSC\Chat\Application\Sales\AssistCheckout;
 use BSC\Chat\Application\Sales\BudgetMemory;
 use BSC\Chat\Application\Sales\BuildSelection;
+use BSC\Chat\Application\Sales\ApprovedCheckout;
+use BSC\Chat\Application\Sales\OrderRequest;
 use BSC\Chat\Application\Sales\BindOrder;
 use BSC\Chat\Application\Sales\CancelCart;
 use BSC\Chat\Application\Sales\ConfirmSelection;
@@ -238,6 +259,14 @@ use BSC\Chat\Http\ExtensionsController;
 use BSC\Chat\Http\FollowupsController;
 use BSC\Chat\Http\PlaygroundController;
 use BSC\Chat\Http\SimulationController;
+use BSC\Chat\Http\PracticeAdviceController;
+use BSC\Chat\Http\SearchController;
+use BSC\Chat\Application\Assistant\PracticeAdvice;
+use BSC\Chat\Application\Assistant\PracticeStore;
+use BSC\Chat\Application\Assistant\PracticeLanguage;
+use BSC\Chat\Application\Assistant\PracticePlan;
+use BSC\Chat\Infrastructure\AI\PracticeQuota;
+use BSC\Chat\Infrastructure\AI\ConnectionDiagnostics;
 use BSC\Chat\Infrastructure\Simulation\PersistentStore as SimulationPersistentStore;
 use BSC\Chat\Infrastructure\Simulation\World as SimulationWorld;
 use BSC\Chat\Infrastructure\Db\CorpusCases;
@@ -271,8 +300,12 @@ use BSC\Chat\Infrastructure\Analytics\WooOrderReader;
 use BSC\Chat\Infrastructure\Db\AutomationSettings;
 use BSC\Chat\Infrastructure\Db\CampaignStore;
 use BSC\Chat\Infrastructure\Store\CampaignSources;
+use BSC\Chat\Application\Workshops\CheckIn;
 use BSC\Chat\Application\Workshops\NotifySeats;
 use BSC\Chat\Application\Workshops\OnBookingConfirmed;
+use BSC\Chat\Admin\WorkshopKits;
+use BSC\Chat\Http\WorkshopPage;
+use BSC\Chat\Infrastructure\Db\Attendance;
 use BSC\Chat\Infrastructure\Store\PointsSource;
 use BSC\Chat\Infrastructure\Store\WorkshopCheckout;
 use BSC\Chat\Storefront\CartRoute;
@@ -280,7 +313,13 @@ use BSC\Chat\Infrastructure\Web\ContactVault;
 use BSC\Chat\Infrastructure\Web\HandoffVault;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
+use BSC\Chat\Infrastructure\Web\WebEvidence;
 use BSC\Chat\Infrastructure\Web\WebHold;
+use BSC\Chat\Infrastructure\Web\WooCardMedia;
+use BSC\Chat\Infrastructure\Web\WooNudgeFacts;
+use BSC\Chat\Application\Web\NudgeRules;
+use BSC\Chat\Application\Web\ProductCards;
+use BSC\Chat\Application\Web\WebNudge;
 use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy as ChannelPolicyPort;
 use BSC\Chat\Ports\AudioSource;
@@ -313,7 +352,7 @@ require_once __DIR__ . '/Infrastructure/Configuration.php';
  * - Los servicios se construyen bajo demanda. El arranque no toca la base de datos, la red ni WooCommerce.
  * - Un fallo de dependencia (esquema, clave, base de datos) se contiene dentro de la operación del chat.
  *   Nunca se propaga a la tienda, la caja ni la portada.
- * - Ningún transporte real se construye aquí. El modo simulación usa un transporte sin red.
+ * - Los transportes de red solo se construyen en modo supervisado. El modo simulación usa un transporte sin red.
  */
 final class Module {
 	/** Equipo y cuenta del lanzamiento: un único equipo atiende una única cuenta. */
@@ -589,6 +628,7 @@ final class Module {
 			self::connect_postsale();
 			self::connect_workshops();
 			self::connect_workshop_checkout();
+			self::connect_workshop_attendance();
 			if ( function_exists( 'add_filter' ) ) {
 				Assets::register();
 				add_filter( 'wp_privacy_personal_data_exporters', array( self::class, 'privacy_exporters' ) );
@@ -706,33 +746,39 @@ final class Module {
 	 * Estado del esquema sin modificarlo (OPS12): lo usan el aviso del administrador, WP-CLI y la salud.
 	 *
 	 * @param bool $fresh Ignora el resultado recordado y vuelve a comprobar.
-	 * @return array{ready:bool,pending:list<string>,error:?string,version:int} `error` es un código fijo, nunca un mensaje de la base.
+	 * @return array{ready:bool,pending:list<string>,missing:list<string>,error:?string,version:int} `error` es un código fijo, nunca un mensaje de la base.
 	 */
 	public static function schema_status( bool $fresh = false ): array {
 		$status = array(
 			'ready'   => false,
 			'pending' => array(),
+			'missing' => array(),
 			'error'   => null,
 			'version' => Schema::VERSION,
 		);
 		try {
+			$tag    = self::once( 'schema_tag', Schema::cache_tag( ... ) );
 			$cached = ! $fresh && function_exists( 'get_transient' ) ? get_transient( 'bsc_chat_schema_notice' ) : false;
-			if ( is_array( $cached ) && isset( $cached['ready'], $cached['pending'] ) ) {
+			if ( is_array( $cached ) && ( $cached['tag'] ?? null ) === $tag && isset( $cached['ready'], $cached['pending'], $cached['missing'] ) ) {
 				$status['ready']   = true === $cached['ready'];
 				$status['pending'] = array_values( array_filter( (array) $cached['pending'], 'is_string' ) );
+				$status['missing'] = array_values( array_filter( (array) $cached['missing'], 'is_string' ) );
 				return $status;
 			}
 			$schema            = new Schema( self::db() );
 			$status['ready']   = $schema->ready();
 			$status['pending'] = $status['ready'] ? $schema->pending() : array();
+			$status['missing'] = $status['ready'] ? array() : $schema->missing_tables();
 			if ( function_exists( 'set_transient' ) ) {
 				set_transient(
 					'bsc_chat_schema_notice',
 					array(
+						'tag'     => $tag,
 						'ready'   => $status['ready'],
 						'pending' => $status['pending'],
+						'missing' => $status['missing'],
 					),
-					300
+					$status['ready'] ? 300 : 15
 				);
 			}
 		} catch ( Throwable $error ) {
@@ -746,12 +792,18 @@ final class Module {
 	 *
 	 * Nunca lanza: cada bloque contiene su propio fallo. Con el chat apagado o roto la tienda sigue sirviendo.
 	 *
-	 * @return array{mode:string,config:array{problems:list<string>,flags:list<array{name:string,state:string,source:string}>},schema:array{ready:bool,pending:list<string>,error:?string,version:int},key:array{state:string,roundtrip:bool},queue:array{scheduler:bool,watchdog:string,overdue_jobs:int,oldest_overdue_s:int,late:bool,wp_cron_disabled:bool},capabilities:array{state:string,unassigned:list<string>}}
+	 * @return array{mode:string,config:array,ai_budget:string,schema:array,key:array,queue:array{scheduler:bool,watchdog:string,readable:bool,due_jobs:int,oldest_due_s:int,expired_leases:int,uncertain_jobs:int,failed_jobs:int,overdue_jobs:int,oldest_overdue_s:int,late:bool,wp_cron_disabled:bool},capabilities:array}
 	 */
-	public static function health(): array {
+	public static function health( bool $fresh = false ): array {
 		$queue = array(
 			'scheduler'        => function_exists( 'as_enqueue_async_action' ),
 			'watchdog'         => 'unknown',
+			'readable'         => false,
+			'due_jobs'         => 0,
+			'oldest_due_s'     => 0,
+			'expired_leases'   => 0,
+			'uncertain_jobs'   => 0,
+			'failed_jobs'      => 0,
 			'overdue_jobs'     => 0,
 			'oldest_overdue_s' => 0,
 			'late'             => false,
@@ -769,8 +821,18 @@ final class Module {
 			$db       = self::db();
 			$previous = $db->suppress_errors( true );
 			try {
+				// Incluye la entrada previa al hilo y distingue entregas ambiguas de trabajo recuperable.
 				$row = $db->get_row(
-					"SELECT COUNT(*) AS n, COALESCE(TIMESTAMPDIFF(SECOND, MIN(due_at), UTC_TIMESTAMP(6)),0) AS age FROM `{$db->prefix}bsc_chat_jobs` WHERE state='pending' AND due_at<=UTC_TIMESTAMP(6) - INTERVAL 300 SECOND AND kind IN ('"
+					"SELECT COUNT(CASE WHEN state='pending' THEN 1 END) AS due_jobs,
+						COUNT(CASE WHEN state='pending' AND due_at<=UTC_TIMESTAMP(6) - INTERVAL 300 SECOND THEN 1 END) AS n,
+						TIMESTAMPDIFF(SECOND,MIN(CASE WHEN state='pending' THEN due_at END),UTC_TIMESTAMP(6)) AS age,
+						COUNT(CASE WHEN state IN ('leased','in_flight') AND lease_until<=UTC_TIMESTAMP(6) THEN 1 END) AS expired_leases,
+						COUNT(CASE WHEN state='uncertain' THEN 1 END) AS uncertain_jobs,
+						COUNT(CASE WHEN state='failed' THEN 1 END) AS failed_jobs
+					FROM `{$db->prefix}bsc_chat_jobs`
+					WHERE ((state='pending' AND due_at<=UTC_TIMESTAMP(6))
+						OR (state IN ('leased','in_flight') AND lease_until<=UTC_TIMESTAMP(6))
+						OR state IN ('uncertain','failed')) AND kind IN ('"
 					. implode( "','", self::JOB_KINDS ) . "')",
 					ARRAY_A
 				);
@@ -778,20 +840,31 @@ final class Module {
 				$db->suppress_errors( $previous );
 			}
 			if ( is_array( $row ) && '' === (string) $db->last_error ) {
+				$queue['readable']         = true;
+				$queue['due_jobs']         = (int) ( $row['due_jobs'] ?? 0 );
+				$queue['oldest_due_s']     = max( 0, (int) ( $row['age'] ?? 0 ) );
+				$queue['expired_leases']   = (int) ( $row['expired_leases'] ?? 0 );
+				$queue['uncertain_jobs']   = (int) ( $row['uncertain_jobs'] ?? 0 );
+				$queue['failed_jobs']      = (int) ( $row['failed_jobs'] ?? 0 );
 				$queue['overdue_jobs']     = (int) ( $row['n'] ?? 0 );
-				$queue['oldest_overdue_s'] = max( 0, (int) ( $row['age'] ?? 0 ) );
+				$queue['oldest_overdue_s'] = $queue['overdue_jobs'] ? $queue['oldest_due_s'] : 0;
 			}
 		} catch ( Throwable $error ) {
 			$queue['watchdog'] = 'unknown';
 		}
-		$queue['late'] = $queue['overdue_jobs'] > 0 || 'overdue' === $queue['watchdog'];
+		$queue['late'] = $queue['overdue_jobs'] > 0 || $queue['expired_leases'] > 0 || 'overdue' === $queue['watchdog'];
+		$last_run = function_exists( 'get_option' ) ? (int) get_option( 'bsc_chat_watchdog_last_run', 0 ) : 0;
+		$queue['watchdog_age_seconds'] = $last_run > 0 ? max( 0, time() - $last_run ) : null;
+		$queue['late'] = $queue['late'] || ( null !== $queue['watchdog_age_seconds'] && $queue['watchdog_age_seconds'] > 300 );
+		$paid_ai = 'supervised' === self::$mode && ( Configuration::flag( 'BSC_CHAT_DEEPSEEK_ENABLED' )['value'] || Configuration::flag( 'BSC_CHAT_VOICE_ENABLED' )['value'] || Configuration::flag( 'BSC_CHAT_VISION_ENABLED' )['value'] );
 		return array(
 			'mode'   => self::$mode,
+			'ai_budget' => ! $paid_ai ? 'inactive' : ( null === self::ai_budget() ? 'blocked' : 'configured' ),
 			'config' => array(
 				'problems' => Configuration::problems(),
 				'flags'    => Configuration::report(),
 			),
-			'schema' => self::schema_status(),
+			'schema' => self::schema_status( $fresh ),
 			'key'    => self::key_health(),
 			'queue'  => $queue,
 			// SEC05: capacidades del chat que ningún rol tiene asignadas (el mapa recomendado está en docs/chat-bsc/operacion/capacidades.md).
@@ -932,7 +1005,9 @@ final class Module {
 				self::cursor_key(),
 				// SEC03: responsable y ventana reales por hilo, calculados aquí con la misma política que la entrega.
 				static fn( array $channels ): array => self::thread_windows( $channels ),
-				static fn( array $ids ): array => self::owner_names( $ids )
+				static fn( array $ids ): array => self::owner_names( $ids ),
+				static fn( array $asks ): array => self::thread_capabilities( $asks ),
+				static fn( string $id, int $team ): ?array => self::leave_contact()->contact_for_thread( $id, $team )
 			);
 			$read     = new MarkRead(
 				$queries,
@@ -971,7 +1046,7 @@ final class Module {
 				new ConfigQueries( $config ),
 				new SaveDraft( $config ),
 				new Simulate( $config ),
-				new PublishConfig( $config, self::closed_gate( $config ) ),
+				new PublishConfig( $config, self::publication_gate( $config ) ),
 				self::ACCOUNT,
 				self::TEAM,
 				self::CHANNEL
@@ -982,6 +1057,8 @@ final class Module {
 			self::extend( $routes );
 			try {
 				self::bind_sales( $routes, $scope, $actor );
+				$orders = new SalesQueries( self::carts(), static fn( string $term ): array => array(), self::order_summary( ... ) );
+				( new SearchController( $queries, $orders, $actor, $scope ) )->bind( $routes );
 			} catch ( Throwable $error ) {
 				// La venta no puede tumbar el resto de rutas: sin ella el panel queda sin cotización, no sin bandeja.
 				self::contain( 'sales_unavailable' );
@@ -1041,7 +1118,7 @@ final class Module {
 				return null;
 			}
 		}
-		return array(
+		$config = array(
 			'account'      => $account,
 			'destination'  => $values['destination'],
 			'waba_id'      => $values['waba_id'],
@@ -1051,6 +1128,37 @@ final class Module {
 			'version'      => $values['version'],
 			'templates'    => array_filter( $templates, static fn( $language, $name ): bool => is_string( $name ) && is_string( $language ), ARRAY_FILTER_USE_BOTH ),
 		);
+		if ( 'supervised' === self::$mode ) {
+			try {
+				$config['templates'] = self::seat_approval( $config )?->approved( self::now() ) ?? array();
+			} catch ( Throwable ) {
+				$config['templates'] = array();
+			}
+		}
+		return $config;
+	}
+
+	private static function seat_approval( array $config ): ?SeatApproval {
+		$id = Configuration::value( 'BSC_CHAT_SEAT_TEMPLATE_ID' );
+		if ( null === $id || 'supervised' !== self::$mode ) {
+			return null;
+		}
+		$scope = self::evidence_scope( 'whatsapp', $config );
+		return null === $scope ? null : SeatApproval::wordpress( $config['waba_id'], $id, $scope['fingerprint'] );
+	}
+
+	/** Consulta explícita por CLI, sin destinatarios y sin transporte de mensajes. */
+	public static function sync_templates(): bool {
+		if ( 'supervised' !== self::$mode || ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+			throw new RuntimeException( 'sync_not_available' );
+		}
+		$config = self::meta_config();
+		$approval = null === $config ? null : self::seat_approval( $config );
+		if ( null === $approval ) {
+			throw new RuntimeException( 'invalid_seat_config' );
+		}
+		$reader = new GraphTemplateReader( ( new GraphTemplateHttp() )(...) );
+		return $approval->refresh( $reader, $config['version'], $config['token'], self::now() );
 	}
 
 	/**
@@ -1078,8 +1186,23 @@ final class Module {
 				),
 			),
 			self::clock(),
-			Closure::fromCallable( $http )
+			Closure::fromCallable( $http ),
+			accepted: self::observe_acceptance( 'whatsapp', $config )
 		);
+	}
+
+	/** La aceptación de Graph pertenece a la conexión que hizo la petición, aunque cambien las claves durante el envío. */
+	private static function observe_acceptance( string $channel, array $config ): ?Closure {
+		$scope = self::evidence_scope( $channel, $config );
+		if ( null === $scope ) {
+			return null;
+		}
+		return static function ( string $source, string $account, string $destination, #[\SensitiveParameter] string $token, string $version, DeliveryResult $result ) use ( $channel, $config, $scope ): void {
+			if ( 'supervised' === self::$mode && $channel === $source && $account === $scope['account']
+				&& $config['destination'] === $destination && $config['version'] === $version && hash_equals( $config['token'], $token ) ) {
+				ChannelEvidence::wordpress()->accepted( $channel, $account, $scope['fingerprint'], $result );
+			}
+		};
 	}
 
 	/**
@@ -1170,7 +1293,8 @@ final class Module {
 						),
 					),
 					self::clock(),
-					Closure::fromCallable( $http )
+					Closure::fromCallable( $http ),
+					accepted: self::observe_acceptance( 'instagram', $config )
 				),
 				$config['human_agent_seconds']
 			);
@@ -1186,6 +1310,10 @@ final class Module {
 			$transport = self::meta_transport();
 			$ig_config = self::instagram_config();
 			$ig        = self::instagram_adapter();
+			$scopes = 'supervised' === self::$mode ? array(
+				'whatsapp'  => null === $config ? null : self::evidence_scope( 'whatsapp', $config ),
+				'instagram' => null === $ig_config ? null : self::evidence_scope( 'instagram', $ig_config ),
+			) : array();
 			MetaEndpoints::connect(
 				null === $config || null === $transport ? null : array(
 					'config'  => $config,
@@ -1196,6 +1324,18 @@ final class Module {
 					'adapter' => $ig,
 				),
 				Closure::fromCallable( array( self::class, 'receive' ) ),
+				'supervised' !== self::$mode ? null : static function ( string $kind, string $channel, string $account, array $events ) use ( $scopes ): void {
+					$scope = $scopes[ $channel ] ?? null;
+					if ( null === $scope || $scope['account'] !== $account ) {
+						return;
+					}
+					$evidence = ChannelEvidence::wordpress();
+					if ( 'challenge' === $kind ) {
+						$evidence->verified( $channel, $account, $scope['fingerprint'] );
+					} elseif ( 'inbound' === $kind ) {
+						$evidence->received( $channel, $account, $scope['fingerprint'], $events );
+					}
+				}
 			);
 		} catch ( Throwable $error ) {
 			self::contain( 'meta_unavailable' );
@@ -1307,10 +1447,55 @@ final class Module {
 			return new ScriptController( self::script_store(), self::clock(), self::ACCOUNT, self::TEAM, self::CHANNEL );
 		}
 		// SIM02: ejecuciones de ensayo aisladas. Solo con la bandera propia y el módulo activo; apagada, el archivo se rechaza y no hay rutas.
+		if ( PracticeAdviceController::class === $class && 'simulation' === self::$mode && self::simulation_runs_flag()
+			&& function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() ) {
+			$catalog = new BscCatalog();
+			$practice = new PracticeStore( $catalog, $catalog->category_offers( ... ), $catalog->search_with_availability( ... ), SimulatedAssistant::product_query( ... ), $catalog->textures( ... ) );
+			return new PracticeAdviceController(
+				self::simulation_controller(),
+				static fn( int $actor ): bool => $actor === get_current_user_id() && self::practice_ai_available(),
+				static function ( string $text, array $state, string $run, int $version ): array {
+					$quota = new PracticeQuota( self::db() );
+					$key = (string) Secrets::get( 'deepseek' );
+					$post = static fn( string $url, array $args ): mixed => wp_remote_post( $url, $args );
+					$classifier = new DeepSeekClassifier(
+						$key, PracticeAdvice::PROMPT, $post,
+						DeepSeekClassifier::MODEL, DeepSeekClassifier::URL, 10, 0, null, new PracticeLanguage()
+					);
+					$planner = new ModelReplyWriter( $key, PracticePlan::prompt(), $post, retries: 0, maxTokens: 96 );
+					return ( new PracticeAdvice( $classifier, $quota->reserve( ... ), $planner ) )->answer( $text, $state, $run, $version );
+				},
+				static fn( int $actor ): bool => $actor === get_current_user_id() && self::practice_catalog_available(),
+				$practice->turn( ... )
+			);
+		}
 		if ( SimulationController::class === $class && 'off' !== self::$mode && self::simulation_runs_flag() ) {
 			return self::simulation_controller();
 		}
 		throw new RuntimeException( 'handler_not_wired:' . substr( hash( 'sha256', $class ), 0, 8 ) );
+	}
+
+	/** Lectura de ofertas públicas para ensayar localmente sin activar un proveedor de IA. */
+	public static function practice_catalog_available(): bool {
+		return 'simulation' === self::$mode && self::simulation_runs_flag()
+			&& function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type()
+			&& function_exists( 'wc_get_product' ) && function_exists( 'get_woocommerce_currency' ) && 'COP' === get_woocommerce_currency()
+			&& current_user_can( 'bsc_chat_simulate' ) && current_user_can( 'bsc_chat_sell' );
+	}
+
+	/** El ensayo de pago solo se ofrece en un WordPress local y a quien administra sus claves. */
+	public static function practice_ai_available(): bool {
+		return 'simulation' === self::$mode && function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type()
+			&& self::simulation_runs_flag() && \BSC\Chat\Admin\App::can_manage_keys() && current_user_can( 'bsc_chat_simulate' )
+			&& current_user_can( 'bsc_chat_configure' ) && null !== Secrets::get( 'deepseek' );
+	}
+
+	public static function practice_ai_remaining(): ?int {
+		try {
+			return self::practice_ai_available() ? ( new PracticeQuota( self::db() ) )->remaining() : null;
+		} catch ( Throwable ) {
+			return null;
+		}
 	}
 
 	/** Bandera de las rutas de simulación aislada: apagada por defecto, y un valor inválido cuenta como apagado. */
@@ -1412,9 +1597,7 @@ final class Module {
 		}
 		try {
 			self::schema_guard();
-			self::$dirty = true;
-			self::flush();
-			( new Watchdog(
+			$watchdog = new Watchdog(
 				self::ops(),
 				self::reconcile(),
 				static function ( int $account, int $team, string $channel, string $reason ): void {
@@ -1422,7 +1605,23 @@ final class Module {
 						do_action( 'bsc_chat_ops_signal', $account, $team, $channel, $reason );
 					}
 				}
-			) )->sweep( self::ACCOUNT, self::TEAM, self::CHANNEL );
+			);
+			// Conciliar las entregas y sus mensajes antes de despertar trabajo pendiente.
+			$checked = true;
+			foreach ( array( 'whatsapp', 'instagram', 'web' ) as $channel ) {
+				try {
+					$watchdog->sweep( self::ACCOUNT, self::TEAM, $channel );
+				} catch ( Throwable $error ) {
+					$checked = false;
+					self::contain( 'watchdog_unavailable' );
+				}
+			}
+			self::$dirty = true;
+			self::flush();
+			// El latido confirma que el barrido terminó, incluso si requiere revisión.
+			if ( $checked && function_exists( 'update_option' ) ) {
+				update_option( 'bsc_chat_watchdog_last_run', time(), false );
+			}
 		} catch ( Throwable $error ) {
 			self::contain( 'watchdog_unavailable' );
 		}
@@ -1436,7 +1635,8 @@ final class Module {
 		}
 		self::$dirty = false;
 		try {
-			self::outbox()->recover();
+			// Las reservas con hilo se recuperan en OperationsRecovery junto con el mensaje.
+			self::outbox()->recover( true );
 			$db  = self::db();
 			$ids = $db->get_col(
 				"SELECT id FROM `{$db->prefix}bsc_chat_jobs` WHERE state='pending' AND due_at<=UTC_TIMESTAMP(6) AND kind IN ('"
@@ -1478,24 +1678,6 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $exporters;
-		}
-	}
-
-	/**
-	 * Añade el borrador de privacidad.
-	 *
-	 * @param mixed $erasers Borradores registrados.
-	 * @return mixed
-	 */
-	public static function privacy_erasers( mixed $erasers ): mixed {
-		if ( 'off' === self::$mode || ! is_array( $erasers ) ) {
-			return $erasers;
-		}
-		try {
-			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ), static fn( string $email ): int => count( self::privacy_web_contacts( $email, true ) ) ) )->filter( $erasers );
-		} catch ( Throwable $error ) {
-			self::contain( 'privacy_unavailable' );
-			return $erasers;
 		}
 	}
 
@@ -1547,7 +1729,25 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 		}
-		return $out;
+		return array_merge( $out, self::privacy_workshop_rows( $email, $erase ) );
+	}
+
+	/**
+	 * Añade el borrador de privacidad.
+	 *
+	 * @param mixed $erasers Borradores registrados.
+	 * @return mixed
+	 */
+	public static function privacy_erasers( mixed $erasers ): mixed {
+		if ( 'off' === self::$mode || ! is_array( $erasers ) ) {
+			return $erasers;
+		}
+		try {
+			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ), static fn( string $email ): int => count( self::privacy_web_contacts( $email, true ) ) ) )->filter( $erasers );
+		} catch ( Throwable $error ) {
+			self::contain( 'privacy_unavailable' );
+			return $erasers;
+		}
 	}
 
 	/**
@@ -1726,13 +1926,14 @@ final class Module {
 	private static function schema_guard(): void {
 		$ready = self::$services['schema_ready'] ?? null;
 		if ( null === $ready ) {
+			$tag    = self::once( 'schema_tag', Schema::cache_tag( ... ) );
 			$cached = function_exists( 'get_transient' ) ? get_transient( 'bsc_chat_schema_ok' ) : false;
-			$ready  = '1' === $cached ? true : ( '0' === $cached ? false : null );
+			$ready  = $tag . ':1' === $cached ? true : ( $tag . ':0' === $cached ? false : null );
 			if ( null === $ready ) {
 				$ready = ( new Schema( self::db() ) )->ready();
 				// El resultado negativo se recuerda pocos segundos para no repetir la verificación completa en cada petición.
 				if ( function_exists( 'set_transient' ) ) {
-					set_transient( 'bsc_chat_schema_ok', $ready ? '1' : '0', $ready ? 300 : 15 );
+					set_transient( 'bsc_chat_schema_ok', $tag . ( $ready ? ':1' : ':0' ), $ready ? 300 : 15 );
 				}
 			}
 			self::$services['schema_ready'] = $ready;
@@ -1982,18 +2183,39 @@ final class Module {
 	}
 
 	/**
-	 * Puerta de publicación cerrada: el corpus empaquetado de evaluación aún no existe.
-	 *
-	 * Sin él, publicar saltaría la evaluación de seguridad. El borrador y la simulación siguen disponibles.
+	 * Revisa la versión candidata con los casos críticos incorporados en la aplicación.
 	 *
 	 * @param ConfigStore $config Almacén de versiones.
 	 */
-	private static function closed_gate( ConfigStore $config ): PublishGate {
-		return new PublishGate(
-			new RunCorpus( static fn(): string => 'handoff' ),
-			$config,
-			static fn(): mixed => null
+	private static function publication_gate( ConfigStore $config ): PublishGate {
+		return ( new PublicationChecks( $config ) )->gate(
+			static function ( string $scope, array $entry ): void {
+				// Únicamente recuentos del ensayo. Nunca registrar el texto ni las respuestas.
+				$reason = sprintf(
+					'%s_c%d_f%d_d%d', $entry['outcome'], $entry['total'], $entry['failed_count'], $entry['changed_count']
+				);
+				self::work()->run_or_join(
+					static fn() => self::audit()->append(
+						new Change( self::TEAM, 'assistant_corpus', $entry['version'], self::clock()->now(), null, null, $entry['actor'], $reason )
+					)
+				);
+			}
 		);
+	}
+
+	/** Operaciones de soporte por CLI. No ejecutan ni reenvían trabajos. */
+	public static function incidents( ?string $id = null, int $version = 0 ): array {
+		self::schema_guard();
+		if ( null === $id ) {
+			return self::outbox()->incidents( self::JOB_KINDS );
+		}
+		self::work()->run(
+			static function () use ( $id, $version ): void {
+				self::outbox()->acknowledge( $id, $version, self::work()->connection_id(), self::JOB_KINDS );
+				self::audit()->append( new Change( self::TEAM, 'job_review', $version + 1, self::clock()->now(), null, $id, self::current_user() ?: null, 'reviewed' ) );
+			}
+		);
+		return array();
 	}
 
 	/** Estado y salud de los canales. */
@@ -2006,7 +2228,8 @@ final class Module {
 				self::audit(),
 				self::clock(),
 				static fn( int $account, string $channel ): string => self::account_key( $channel ),
-				static fn( int $account, string $channel ): array => self::probe( $channel )
+				static fn( int $account, string $channel ): array => self::probe( $channel ),
+				'supervised' === self::$mode ? static fn( string $channel ): ?string => self::evidence_scope( $channel )['fingerprint'] ?? null : null
 			)
 		);
 		return $ops instanceof OperationsStore ? $ops : throw new RuntimeException( 'ops_unavailable' );
@@ -2127,13 +2350,18 @@ final class Module {
 
 	/** Procesa el turno del asistente. En supervisión solo sugiere. */
 	private static function process_turn(): ProcessTurn {
+		$settings = self::config()->published( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL );
 		$turn = self::once(
-			'process_turn',
-			static function (): ProcessTurn {
+			'process_turn:' . ( $settings['version'] ?? 0 ),
+			static function () use ( $settings ): ProcessTurn {
+				// Las versiones anteriores a la evaluación también deben cumplir las reglas actuales.
+				if ( null !== $settings && ! PublicationChecks::safe( $settings ) ) {
+					$settings = array( 'mode' => 'manual', 'channels' => array(), 'topics' => array() );
+				}
 				$replies = self::replies();
 				$copy    = self::copy();
 				$rules   = new LocalRules();
-				// Solo en simulación hay asistente simulado (CON02). Supervisado y automático siguen sin proveedor.
+				// Solo en simulación hay asistente simulado (CON02). DeepSeek se construye aparte bajo configuración explícita.
 				$sim     = 'simulation' === self::$mode ? new SimulatedAssistant() : null;
 				// VENTA04: el monto de un presupuesto solo se lee del mensaje original (el contexto llega con las cifras redactadas).
 				$sim?->read_turn( static fn(): string => self::$turn_text ?? '' );
@@ -2141,7 +2369,7 @@ final class Module {
 				$sim?->keep_budget( self::budget_memory(), static fn(): string => self::$turn_thread ?? '' );
 				$actions = new ActionRegistry(
 					array(
-						Intent::Greet->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'greeting' ),
+						Intent::Greet->value    => static fn( SafeContext $context, Conversation $thread ): string => $settings['greeting'] ?? $copy->render( 'greeting' ),
 						Intent::Other->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'scope' ),
 						Intent::Explore->value  => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'explore' ),
 						Intent::Pause->value    => static fn( SafeContext $context, Conversation $thread ): string => $copy->render( 'pause' ),
@@ -2156,7 +2384,7 @@ final class Module {
 					self::clock(),
 					$copy,
 					static fn( Conversation $thread ): ?array => null,
-					static fn(): ?BusinessHours => null,
+					static fn(): ?BusinessHours => isset( $settings['personality']['hours'] ) ? BusinessHours::from_array( $settings['personality']['hours'] ) : null,
 					static function ( Conversation $thread ) use ( $replies ): void {
 						// Tras un traspaso el hilo ya está en espera: el aviso va como cortesía ligada al evento del turno.
 						if ( ConversationState::Waiting === $thread->state && null !== self::$turn_event ) {
@@ -2168,10 +2396,15 @@ final class Module {
 					},
 					static function ( Conversation $thread ): void {
 						self::queue_notice( $thread );
-					}
+					},
+					$settings['handoff'] ?? null,
+					$settings['personality']['after_hours'] ?? null
 				);
 				$autonomy = null !== $sim && self::simulated_drafted() ? AutonomyPolicy::fixed( AutonomyLevel::Drafted ) : self::autonomy_policy();
-				$sales    = self::sales_turn( $hatch, $autonomy, $sim );
+				if ( 'suggest' === ( $settings['mode'] ?? null ) ) {
+					$autonomy = $autonomy->suggestions_only();
+				}
+				$sales = self::sales_turn( $hatch, $autonomy, $sim, null === $settings || 'auto' === $settings['mode'] );
 				return new ProcessTurn(
 					self::chat(),
 					self::work(),
@@ -2209,7 +2442,7 @@ final class Module {
 					self::live_compose( $copy ) ?? ( null === $sim ? null : self::simulated_compose( $sim, $copy ) ),
 					null,
 					// IA27: el guion aprobado de la etapa de la intención orienta el estilo del redactor. Nunca decide precios, stock ni permisos.
-					self::script_style(),
+					self::script_style( $settings ),
 					$sales['checkout'],
 					$sales['live'],
 					$sales['proposal'],
@@ -2222,21 +2455,13 @@ final class Module {
 						}
 					},
 					// Admisión (IA32): cuotas, repeticiones y tope de gasto antes de llamar al modelo.
-					self::admission()
+					self::admission(),
+					$settings,
+					self::whatsapp_checkout_enabled()
 				);
 			}
 		);
 		return $turn instanceof ProcessTurn ? $turn : throw new RuntimeException( 'process_turn_unavailable' );
-	}
-
-	/**
-	 * Libro de reservas y admisión de la IA (IA32).
-	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function usage_ledger(): UsageStore {
-		$ledger = self::once( 'usage_ledger', static fn(): UsageStore => new UsageStore( self::db(), self::work(), self::crypto() ) );
-		return $ledger instanceof UsageStore ? $ledger : throw new RuntimeException( 'usage_ledger_unavailable' );
 	}
 
 	/**
@@ -2429,7 +2654,7 @@ final class Module {
 					$key   = SpeechTranscriber::key_from_secrets();
 					$base  = Configuration::value( 'BSC_CHAT_TRANSCRIBER_URL' );
 					$model = Configuration::value( 'BSC_CHAT_TRANSCRIBER_MODEL' );
-					$cap   = GuardBudget::explicit( Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' ), new DateTimeZone( self::STORE_ZONE ) );
+					$cap   = self::ai_budget();
 					$flag  = Configuration::flag( 'BSC_CHAT_VOICE_ENABLED' )['value'];
 					if ( 'supervised' !== self::$mode || ! $flag || null === $token || null === $key || null === $base || null === $model || null === $cap || ! function_exists( 'wp_remote_get' ) || ! function_exists( 'wp_remote_post' ) ) {
 						return false;
@@ -2451,13 +2676,31 @@ final class Module {
 	/**
 	 * IA31: piezas de la revisión de fotos (descarga, visión y presupuesto), o nulo si no hay proveedor de visión.
 	 *
-	 * @return array{source:ImageSource,analyzer:MediaAnalyzer,budget:GuardBudget}|null
+	 * @return array{source:ImageSource,analyzer:MediaAnalyzer,budget:GuardBudget,model?:string}|null
 	 */
 	private static function media_image_parts(): ?array {
+		if ( 'supervised' === self::$mode && Configuration::flag( 'BSC_CHAT_VISION_ENABLED' )['value'] ) {
+			try {
+				$token  = Secrets::get( 'meta_token' );
+				$key    = Secrets::get( 'gemini' );
+				$budget = self::ai_budget();
+				$model  = Configuration::value( 'BSC_CHAT_GEMINI_MODEL' ) ?? GeminiMediaAnalyzer::MODEL;
+				if ( null === $token || null === $key || null === $budget || ! function_exists( 'wp_remote_get' ) || ! function_exists( 'wp_remote_post' ) ) {
+					return null;
+				}
+				return array(
+					'source'   => new MediaFetcher( $token, (string) Configuration::value( 'BSC_CHAT_META_GRAPH_VERSION' ), static fn( string $url, array $args ): mixed => wp_remote_get( $url, $args ), 4194304, 10 ),
+					'analyzer' => new GeminiMediaAnalyzer( $key, static fn( string $url, array $args ): mixed => wp_remote_post( $url, $args ), 4194304, $model ),
+					'budget'   => $budget,
+					'model'    => $model,
+				);
+			} catch ( Throwable $error ) {
+				return null;
+			}
+		}
 		$analyzer = self::$overrides['media_analyzer'] ?? null;
 		$source   = self::$overrides['media_images'] ?? null;
 		if ( 'simulation' !== self::$mode || ! $analyzer instanceof MediaAnalyzer || ! $source instanceof ImageSource ) {
-			// Producción: no hay adaptador de visión aprobado todavía. La foto sigue el camino de siempre (plantilla y asesora).
 			return null;
 		}
 		$budget = GuardBudget::explicit( '5000000', new DateTimeZone( self::STORE_ZONE ) );
@@ -2484,7 +2727,7 @@ final class Module {
 			$transcribe = new TranscribeVoice(
 				$voice['source'],
 				$voice['transcriber'],
-				HandleMedia::voice_usage( self::usage_ledger() ),
+				new MediaUsageStore( self::usage_ledger(), self::admission(), true ),
 				self::clock(),
 				$budget,
 				static fn( string $channel ): bool => 'whatsapp' === $channel,
@@ -2520,7 +2763,8 @@ final class Module {
 				} finally {
 					self::$turn_text = $before;
 				}
-			}
+			},
+			capability: static fn( Conversation $thread, MediaKind $kind, string $channel ): array => self::media_capability( $thread, $channel )
 		);
 	}
 
@@ -2534,6 +2778,10 @@ final class Module {
 			return self::simulated_drafted();
 		}
 		try {
+			$settings = self::config()->published( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL );
+			if ( null !== $settings && ( ! PublicationChecks::safe( $settings ) || 'auto' !== $settings['mode'] || ! in_array( 'whatsapp', $settings['channels'], true ) ) ) {
+				return false;
+			}
 			return AutonomyLevel::Suggest !== self::autonomy_policy()->level( Intent::Greet->value, 'whatsapp' );
 		} catch ( Throwable $error ) {
 			return false;
@@ -2601,12 +2849,7 @@ final class Module {
 							$label = $ground( $candidate );
 							return is_string( $label ) && '' !== $label ? $label : null;
 						}
-						foreach ( ( new BscCatalog() )->search_with_availability( $candidate ) as $offer ) {
-							if ( 0 === strcasecmp( trim( $candidate ), $offer->label ) || str_contains( mb_strtolower( $offer->label ), mb_strtolower( trim( $candidate ) ) ) ) {
-								return $offer->label;
-							}
-						}
-						return null;
+						return \BSC\Chat\Application\Assistant\MatchProductName::available( $candidate, ( new BscCatalog() )->search_with_availability( $candidate ) );
 					},
 					static function ( string $event ): ?array {
 						$source = self::media_source( $event );
@@ -2619,12 +2862,23 @@ final class Module {
 					self::media_automatic(),
 					$image['source'] ?? null,
 					$image['analyzer'] ?? null,
-					self::usage_ledger(),
-					$image['budget'] ?? null
+					new MediaUsageStore( self::usage_ledger(), self::admission() ),
+					$image['budget'] ?? null,
+					$image['model'] ?? 'media-vision'
 				);
 			}
 		);
 		return $review instanceof MediaReview ? $review : throw new RuntimeException( 'media_unavailable' );
+	}
+
+	/**
+	 * Libro de reservas y admisión de la IA (IA32).
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function usage_ledger(): UsageStore {
+		$ledger = self::once( 'usage_ledger', static fn(): UsageStore => new UsageStore( self::db(), self::work(), self::crypto() ) );
+		return $ledger instanceof UsageStore ? $ledger : throw new RuntimeException( 'usage_ledger_unavailable' );
 	}
 
 	/**
@@ -2822,6 +3076,78 @@ final class Module {
 		);
 	}
 
+	/** Resumen de los límites efectivos del servidor para la persona que configura el asistente. */
+	public static function assistant_budget(): array {
+		$state = 'simulation' === self::$mode ? 'simulation' : 'disabled';
+		try {
+			$budget = self::ai_budget();
+			if ( null === $budget ) {
+				return array( 'state' => 'simulation' === $state ? $state : 'missing_caps' );
+			}
+			$now     = self::clock()->now();
+			$monthly = (int) Configuration::value( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO' );
+			$usage   = self::usage_ledger()->global_usage( $budget->period( $now ), $budget->month( $now ) );
+			if ( 'supervised' === self::$mode && ( null !== self::deepseek() || null !== self::media_image_parts() || null !== self::media_voice_parts() ) ) {
+				$remaining = min( $budget->daily - $usage['today'], $monthly - $usage['month'] );
+				$state     = $remaining < $budget->reservation ? 'exhausted' : 'configured';
+			}
+			return array(
+				'state'   => $state,
+				'daily'   => $budget->daily,
+				'monthly' => $monthly,
+			) + $usage;
+		} catch ( Throwable $error ) {
+			return array( 'state' => 'unavailable' );
+		}
+	}
+
+	/** Estado de los conectores sin exponer identificadores de Meta. */
+	public static function channel_readiness(): array {
+		$result = array();
+		foreach ( self::CHANNELS as $channel ) {
+			$result[ $channel ] = 'simulation' === self::$mode ? 'simulation' : ( self::probe( $channel )['reason'] ?? 'unconfigured' );
+		}
+		$result['web'] = ! self::web_on() ? 'disabled' : ( self::web_bot_paused() ? 'paused' : 'enabled' );
+		return $result;
+	}
+
+	/** Diagnóstico local de conectores. Nunca llama al proveedor ni presenta los dobles como conexiones reales. */
+	public static function integration_status(): array {
+		$live = 'supervised' === self::$mode;
+		$list = self::channel_checklist()->summarize( self::ACCOUNT, self::TEAM, ChannelChecklist::CHANNELS );
+		$channels = array();
+		foreach ( $list['channels'] as $channel ) {
+			$id = $channel['channel'];
+			$missing = array();
+			foreach ( $channel['steps'] as $step ) {
+				if ( ! in_array( $step['state'], array( 'done', 'not_applicable' ), true ) ) {
+					$missing[] = $step['id'];
+				}
+			}
+			$configured = $live && ( 'web' === $id ? self::web_on() : null !== self::evidence_scope( $id ) );
+			$channels[ $id ] = array(
+				'configured' => $configured,
+				'pending'    => $missing,
+				'verified'   => $configured && ! $missing,
+			);
+		}
+		$providers = array();
+		foreach ( array( 'deepseek' => 'deepseek', 'vision' => 'media_image_parts', 'voice' => 'media_voice_parts' ) as $name => $factory ) {
+			$enabled = Configuration::flag( 'BSC_CHAT_' . strtoupper( $name ) . '_ENABLED' )['value'];
+			$providers[ $name ] = ! $live ? 'inactive' : ( ! $enabled ? 'disabled' : ( null === self::$factory() ? 'blocked' : 'configured' ) );
+		}
+		return array( 'mode' => self::$mode, 'channels' => $channels, 'providers' => $providers, 'budget' => self::assistant_budget()['state'] );
+	}
+
+	/** Texto, voz y fotos requieren dos topes explícitos que permitan al menos una reserva. */
+	private static function ai_budget(): ?GuardBudget {
+		return GuardBudget::for_provider(
+			Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' ),
+			Configuration::value( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO' ),
+			new DateTimeZone( self::STORE_ZONE )
+		);
+	}
+
 	/**
 	 * Piezas de la conexión con DeepSeek (IA26), o nulo si no se cumple cada condición explícita.
 	 *
@@ -2841,9 +3167,8 @@ final class Module {
 					if ( 'supervised' !== self::$mode || ! $config['deepseek'] || null === Secrets::get( 'deepseek' ) || ! function_exists( 'wp_remote_post' ) ) {
 						return false;
 					}
-					$monthly = Configuration::value( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO' );
-					$budget  = GuardBudget::explicit( Configuration::value( 'BSC_CHAT_AI_DAILY_CAP_MICRO' ), new DateTimeZone( self::STORE_ZONE ) );
-					if ( null === $budget || null === $monthly || 1 !== preg_match( '/^[1-9][0-9]{0,11}$/D', $monthly ) ) {
+					$budget = self::ai_budget();
+					if ( null === $budget ) {
 						return false;
 					}
 					$model   = Configuration::value( 'BSC_CHAT_DEEPSEEK_MODEL' );
@@ -2927,35 +3252,26 @@ final class Module {
 	}
 
 	/**
-	 * Consulta de los pedidos de una clienta para WooCommerce: los diez más recientes, solo identificadores.
-	 *
-	 * @param int $customer Clienta verificada.
-	 * @return array<string,mixed>
-	 */
-	private static function orders_query( int $customer ): array {
-		return array(
-			'customer_id' => $customer,
-			'limit'       => 10,
-			'return'      => 'ids',
-		);
-	}
-
-	/**
 	 * Estilo del redactor por intención (IA27): el guion publicado y aprobado de su etapa, o el de BSC. Un fallo equivale a no tener guion.
 	 *
 	 * @return Closure(?Intent=):string
 	 */
-	private static function script_style(): Closure {
-		return static function ( ?Intent $intent = null ): string {
+	private static function script_style( ?array $settings = null ): Closure {
+		return static function ( ?Intent $intent = null ) use ( $settings ): string {
 			if ( null === $intent ) {
 				return '';
 			}
 			try {
-				return ( new ContextBuilder() )->approved_guidance( $intent, self::script_store()->read( self::TEAM ) )['block'];
+				$script = ( new ContextBuilder() )->approved_guidance( $intent, self::script_store()->read( self::TEAM ) )['block'];
 			} catch ( Throwable $error ) {
 				// Sin poder leer el libro, el guion de BSC: nunca uno a medias ni uno sin aprobar.
-				return ( new ContextBuilder() )->approved_guidance( $intent )['block'];
+				$script = ( new ContextBuilder() )->approved_guidance( $intent )['block'];
 			}
+			if ( null === $settings ) {
+				return $script;
+			}
+			$style = ComposeReply::style_from( $settings['personality'] ?? array() );
+			return ComposeReply::sanitize_guidance( implode( "\n", array( $style, $script, $settings['instructions'] ?? '' ) ) );
 		};
 	}
 
@@ -2967,6 +3283,20 @@ final class Module {
 	private static function script_store(): ScriptStore {
 		$store = self::once( 'script_store', static fn(): ScriptStore => new ScriptStore( self::db(), self::work() ) );
 		return $store instanceof ScriptStore ? $store : throw new RuntimeException( 'script_store_unavailable' );
+	}
+
+	/**
+	 * Consulta de los pedidos de una clienta para WooCommerce: los diez más recientes, solo identificadores.
+	 *
+	 * @param int $customer Clienta verificada.
+	 * @return array<string,mixed>
+	 */
+	private static function orders_query( int $customer ): array {
+		return array(
+			'customer_id' => $customer,
+			'limit'       => 10,
+			'return'      => 'ids',
+		);
 	}
 
 	/**
@@ -3033,7 +3363,11 @@ final class Module {
 						$purpose = 'courtesy' === $purpose ? 'service' : $purpose;
 						return array(
 							// La pausa de Meta frena toda salida del canal. La de Web (SUP02) frena solo al bot: la persona sigue respondiendo.
-							'paused' => 'web' === $identity->channel ? ( 'bot' === $message->author && self::web_bot_paused() ) : $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused'],
+							'paused' => 'web' === $identity->channel
+								? ( 'bot' === $message->author && self::web_bot_paused() )
+								: ( $ops->state( self::ACCOUNT, self::TEAM, $identity->channel )['paused']
+									|| ( 'supervised' === self::$mode && in_array( $identity->channel, array( 'whatsapp', 'instagram' ), true )
+										&& ! self::meta_evidence_ready( $identity->channel ) ) ),
 							'grant'  => array(
 								'channel' => $identity->channel,
 								'account' => $identity->account,
@@ -3054,6 +3388,12 @@ final class Module {
 					self::delivery_policy( new ChannelPolicy( self::clock(), $policies ) ),
 					self::clock(),
 					static function ( MessageDeliveryContext $context ): bool {
+						if ( 'marketing' === $context->purpose ) {
+							$guard = new CommercialDeliveryGuard( self::db(), self::followup_recipient(), new ConsentStore( self::db(), self::work(), self::crypto() ), self::ACCOUNT, self::crypto() );
+							if ( ! $guard->allows( $context ) ) {
+								return false;
+							}
+						}
 						$author = $context->message->author;
 						if ( 'bot' === $author ) {
 							return true;
@@ -3064,7 +3404,7 @@ final class Module {
 					},
 					static fn( string $channel, string $account ): ?ChannelAdapter => self::adapter( $channel, $account ),
 					// El texto del enlace de compra se revela solo bajo la reserva de la entrega (SALE02).
-					static fn( MessageDeliveryContext $context ): ?string => self::resolve_link()->for_delivery( $context )
+					self::private_link( ... )
 				);
 			}
 		);
@@ -3072,7 +3412,7 @@ final class Module {
 	}
 
 	/**
-	 * Transporte del canal. Solo existe el simulado: no hay ningún transporte real conectado.
+	 * Transporte web interno, Graph supervisado o dobles de simulación.
 	 *
 	 * @param string $channel Canal.
 	 * @param string $account Cuenta del proveedor.
@@ -3136,14 +3476,14 @@ final class Module {
 	 * resultado nunca es «abierta»: WindowStatus lo marca cerrado o desconocido. El canal web no tiene ventana.
 	 *
 	 * @param array<string,string> $channels Canal por ID de hilo.
+	 * @param bool                 $human Incluye los permisos exclusivos de una asesora.
 	 * @return array<string,array<string,mixed>> Estado de WindowStatus por ID de hilo (ausente = no se pudo calcular).
 	 */
-	public static function thread_windows( array $channels ): array {
+	public static function thread_windows( array $channels, bool $human = true ): array {
 		if ( array() === $channels ) {
 			return array();
 		}
 		$db       = self::db();
-		$ids      = array_keys( $channels );
 		$last     = array();
 		$meta_ids = array();
 		foreach ( $channels as $thread => $channel ) {
@@ -3155,18 +3495,25 @@ final class Module {
 			$marks = implode( ',', array_fill( 0, count( $meta_ids ), '%s' ) );
 			$rows  = $db->get_results(
 				$db->prepare(
-					"SELECT thread_id, CAST(MAX(COALESCE(occurred_at,received_at)) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id IN ({$marks}) AND kind='message.text' AND state='processed' GROUP BY thread_id",
+					"SELECT thread_id, kind, CAST(MAX(COALESCE(occurred_at,received_at)) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id IN ({$marks}) AND kind IN ('message.text','message.image','message.audio') AND state='processed' GROUP BY thread_id,kind",
 					...$meta_ids
 				),
 				ARRAY_A
 			);
 			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-				$last[ (string) $row['thread_id'] ] = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
+				$id = (string) $row['thread_id'];
+				if ( ! ChannelPolicy::opens_window( $channels[ $id ], $row['kind'] ) ) {
+					continue;
+				}
+				$at = new DateTimeImmutable( (string) $row['at'], new DateTimeZone( 'UTC' ) );
+				if ( ! isset( $last[ $id ] ) || $at > $last[ $id ] ) {
+					$last[ $id ] = $at;
+				}
 			}
 		}
 		$comments = array();
 		$ig_ids   = array_keys( array_filter( $channels, static fn( string $channel ): bool => 'instagram' === $channel ) );
-		if ( $ig_ids ) {
+		if ( $human && $ig_ids ) {
 			$marks = implode( ',', array_fill( 0, count( $ig_ids ), '%s' ) );
 			$rows  = $db->get_results(
 				$db->prepare(
@@ -3190,7 +3537,7 @@ final class Module {
 				continue;
 			}
 			try {
-				$result[ (string) $thread ] = $status->for_thread( (string) $channel, $account, 'thread', $last[ (string) $thread ] ?? null, $comments[ (string) $thread ] ?? null );
+				$result[ (string) $thread ] = $status->for_thread( (string) $channel, $account, 'thread', $last[ (string) $thread ] ?? null, $comments[ (string) $thread ] ?? null, $human );
 			} catch ( Throwable $error ) {
 				continue;
 			}
@@ -3246,7 +3593,7 @@ final class Module {
 		$db   = self::db();
 		$rows = $db->get_results(
 			$db->prepare(
-				"SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind IN ('message.text','comment') AND state='processed' ORDER BY occurred_at DESC LIMIT 10",
+				"SELECT HEX(dedupe_key) AS k,payload_cipher,CAST(COALESCE(occurred_at,received_at) AS CHAR) AS at FROM `{$db->prefix}bsc_chat_events` WHERE thread_id=%s AND kind IN ('message.text','comment','message.image','message.audio') AND state='processed' ORDER BY occurred_at DESC LIMIT 10",
 				$thread_id
 			),
 			ARRAY_A
@@ -3269,12 +3616,47 @@ final class Module {
 	}
 
 	/**
+	 * CAN02: el comentario sigue sin contestar si ninguna persona ha escrito en el hilo después de él.
+	 *
+	 * @param string            $thread_id Hilo.
+	 * @param DateTimeImmutable $at Instante del comentario.
+	 */
+	private static function comment_open( string $thread_id, DateTimeImmutable $at ): bool {
+		$db   = self::db();
+		$sent = $db->get_var( $db->prepare( "SELECT COUNT(*) FROM `{$db->prefix}bsc_chat_messages` WHERE thread_id=%s AND author='agent' AND kind IN ('text','link','product') AND delivery IN ('accepted','delivered','read','uncertain') AND created_at>=%s", $thread_id, $at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s.u' ) ) );
+		return 0 === (int) $sent;
+	}
+
+	/**
 	 * Cuenta de un canal para procesar hechos ya aceptados: la del proveedor o, en el canal web, la interna.
 	 *
 	 * @param string $channel Canal.
 	 */
 	private static function channel_account( string $channel ): ?string {
 		return 'web' === $channel ? self::WEB_ACCOUNT : ( self::accounts()[ $channel ] ?? null );
+	}
+
+	/** Usa la ventana ya calculada en bloque. La entrega vuelve a comprobar la autorización al enviar. */
+	private static function thread_capabilities( array $asks ): array {
+		$policy   = new ChannelPolicy( self::clock(), self::window_policies() );
+		$accounts = self::accounts() + array( 'web' => self::WEB_ACCOUNT );
+		$matrix   = array();
+		foreach ( $asks as $id => $ask ) {
+			$channel       = $ask['channel'];
+			$matrix[ $id ] = $policy->capabilities( $channel, $accounts[ $channel ] ?? '', $ask['window'] );
+		}
+		return $matrix;
+	}
+
+	/** Un acuse automático requiere permiso de texto libre. Una plantilla disponible no lo sustituye. */
+	private static function media_capability( Conversation $thread, string $channel ): array {
+		$windows = self::thread_windows( array( $thread->id => $channel ), false );
+		$window  = WindowStatus::public_view( $windows[ $thread->id ] ?? null );
+		$matrix  = self::thread_capabilities( array( $thread->id => array( 'channel' => $channel, 'window' => $window['state'] ) ) );
+		$text    = $matrix[ $thread->id ]['formats']['text'];
+		$allowed = $text['allowed'] && 'text' === $window['can_send'];
+		$reason  = $allowed ? null : ( $text['reason'] ?? 'window_closed' );
+		return array( 'outbound' => $allowed, 'reason' => $reason, 'text' => $allowed ? null : ChannelPolicy::reason_text( $reason ) );
 	}
 
 	/**
@@ -3303,41 +3685,77 @@ final class Module {
 	}
 
 	/**
-	 * CAN02: el comentario sigue sin contestar si ninguna persona ha escrito en el hilo después de él.
-	 *
-	 * @param string            $thread_id Hilo.
-	 * @param DateTimeImmutable $at Instante del comentario.
-	 */
-	private static function comment_open( string $thread_id, DateTimeImmutable $at ): bool {
-		$db   = self::db();
-		$sent = $db->get_var( $db->prepare( "SELECT COUNT(*) FROM `{$db->prefix}bsc_chat_messages` WHERE thread_id=%s AND author='agent' AND kind IN ('text','link','product') AND delivery IN ('accepted','delivered','read','uncertain') AND created_at>=%s", $thread_id, $at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s.u' ) ) );
-		return 0 === (int) $sent;
-	}
-
-	/**
 	 * Huella de la cuenta del canal, igual que la de las identidades guardadas.
 	 *
 	 * @param string $channel Canal.
 	 */
 	private static function account_key( string $channel ): string {
-		$account = self::accounts()[ $channel ] ?? '';
+		$account = self::channel_account( $channel ) ?? '';
 		return '' === $account ? str_repeat( '0', 64 ) : bin2hex( self::crypto()->fingerprint( $account, 'account:' . $channel ) );
 	}
 
 	/**
-	 * Estado observado del canal. Sin transporte real, solo la simulación figura conectada.
+	 * Identifica la configuración real completa sin conservar sus secretos.
+	 *
+	 * @return array{account:string,fingerprint:string}|null
+	 */
+	private static function evidence_scope( string $channel, ?array $config = null ): ?array {
+		if ( 'supervised' !== self::$mode || ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || ! function_exists( 'home_url' ) ) {
+			return null;
+		}
+		$config ??= 'whatsapp' === $channel ? self::meta_config() : self::instagram_config();
+		$key = Secrets::get( 'encryption' );
+		$raw = is_string( $key ) ? base64_decode( $key, true ) : false;
+		if ( null === $config || false === $raw || strlen( $raw ) < 32
+			|| 1 !== preg_match( '/^[0-9]{1,30}$/D', $config['account'] )
+			|| 1 !== preg_match( '/^[0-9]{1,30}$/D', $config['destination'] )
+			|| ( 'whatsapp' === $channel && 1 !== preg_match( '/^[0-9]{1,30}$/D', $config['waba_id'] ) )
+			|| 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $config['version'] )
+			|| 1 !== preg_match( '/^[0-9a-fA-F]{32}$/D', $config['app_secret'] )
+			|| 1 !== preg_match( '/^[\x21-\x7e]{8,128}$/D', $config['verify_token'] )
+			|| 1 !== preg_match( '/^[A-Za-z0-9_|.\-]{20,512}$/D', $config['token'] ) ) {
+			return null;
+		}
+		$fields = array(
+			'site' => home_url( '/' ), 'channel' => $channel, 'account' => $config['account'],
+			'destination' => $config['destination'], 'version' => $config['version'],
+			'token' => $config['token'], 'app_secret' => $config['app_secret'], 'verify_token' => $config['verify_token'],
+			'waba_id' => $config['waba_id'] ?? '-',
+			'human_agent_seconds' => (string) ( $config['human_agent_seconds'] ?? 0 ),
+		);
+		return array( 'account' => $config['account'], 'fingerprint' => ChannelEvidence::fingerprint( $fields, $raw ) );
+	}
+
+	/**
+	 * Estado observado del canal. En supervisado exige evidencia real ligada a la configuración.
 	 *
 	 * @param string $channel Canal.
 	 * @return array{connected:bool,inbound:bool,checked_at:string,review:bool}
 	 */
 	private static function probe( string $channel ): array {
+		if ( 'supervised' === self::$mode ) {
+			try {
+				$scope = self::evidence_scope( $channel );
+				if ( null !== $scope ) {
+					return ChannelEvidence::wordpress()->status( $channel, $scope['account'], $scope['fingerprint'] );
+				}
+			} catch ( Throwable ) {
+				// Una sonda sin evidencia legible jamás habilita el canal.
+			}
+		}
 		$live = 'simulation' === self::$mode && isset( self::accounts()[ $channel ] );
 		return array(
 			'connected'  => $live,
 			'inbound'    => $live,
 			'checked_at' => gmdate( 'Y-m-d\TH:i:s\Z' ),
-			'review'     => false,
+			'review'     => ! $live,
 		);
+	}
+
+	/** La salida real también se corta si caduca o cambia la evidencia tras reanudar. */
+	private static function meta_evidence_ready( string $channel ): bool {
+		$state = self::probe( $channel );
+		return $state['connected'] && $state['inbound'] && ! $state['review'];
 	}
 
 	/**
@@ -3556,7 +3974,18 @@ final class Module {
 				( new FollowupsController( new OutreachQueries( $store ), new CancelFollowup( $store ), new UpdateRules( $store ), self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
 			},
 			'setup_unavailable'     => static function () use ( $routes ): void {
-				( new ChannelSetupController( self::channel_checklist(), self::ACCOUNT, self::TEAM, self::CHANNELS, static fn(): bool => self::web_on(), self::whatsapp_number() ) )->bind( $routes );
+				$diagnostics = new ConnectionDiagnostics(
+					self::ACCOUNT,
+					static fn( string $channel ): array => 'web' === $channel ? self::web_evidence()->facts( true )
+						: ( 'supervised' === self::$mode ? self::probe( $channel ) : array() ),
+					self::evidence_scope( ... ),
+					static fn(): ?string => Secrets::get( 'deepseek' ),
+					self::web_on( ... )
+				);
+				( new ChannelSetupController(
+					self::channel_checklist(), self::ACCOUNT, self::TEAM, self::CHANNELS, self::web_on( ... ),
+					self::whatsapp_number(), $diagnostics->checks(), $diagnostics->context( ... )
+				) )->bind( $routes );
 			},
 			'audit_unavailable'     => static function () use ( $routes, $actor ): void {
 				( new AuditController( self::audit_queries(), $actor, self::ACCOUNT, self::TEAM, self::CHANNEL ) )->bind( $routes );
@@ -3612,8 +4041,7 @@ final class Module {
 	/**
 	 * Agenda de seguimientos (OUT08) para el panel: reglas, lista y cancelación.
 	 *
-	 * Sin la evidencia comercial real (`ContactFacts` no tiene adaptador) la lista de hechos va vacía, de modo que ningún trabajo
-	 * se considera autorizado a salir. La persona que guarda reglas es quien hace la petición: se resuelve al guardar, no al enlazar.
+	 * Los trabajos sin evidencia completa se bloquean. Se comprueba la identidad efectiva en cada reserva.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -3625,17 +4053,105 @@ final class Module {
 				self::work(),
 				self::crypto(),
 				static fn( int $account, string $channel ): string => self::channel_account( $channel ) ?? 'none',
-				static fn( array $scope, array $job ): array => 'seat_notice' === ( $job['purpose'] ?? '' ) ? self::seat_job_facts( $job ) : array(),
-				static fn(): int => self::current_user()
+				self::followup_facts( ... ),
+				static fn(): int => self::current_user(),
+				self::followup_recipient()
 			)
 		);
 		return $store instanceof FollowupStore ? $store : throw new RuntimeException( 'followups_unavailable' );
 	}
 
+	/** Releer la evidencia al vencer el trabajo. La simulación no consulta personas de la tienda. */
+	private static function followup_facts( array $scope, array $job ): array {
+		$now = self::clock()->now()->getTimestamp();
+		$closed = array( 'evidence_complete' => false, 'expires_at' => $now );
+		if ( self::ACCOUNT !== $scope['account'] || self::TEAM !== $scope['team'] || $scope['channel'] !== $job['channel'] ) {
+			return $closed;
+		}
+		if ( 'seat_notice' === $job['purpose'] ) {
+			return self::seat_job_facts( $job ) + array( 'expires_at' => $now + 60 );
+		}
+		if ( 'supervised' !== self::$mode || ! in_array( $job['purpose'], array( 'cart', 'replenish' ), true )
+			|| ! is_int( $job['scheduled_at'] ?? null ) || ! self::postsale_on() ) {
+			return $closed;
+		}
+		$adapter = new ContactFactsAdapter(
+			self::commercial_contacts(), self::contact_origin( ... ), self::contact_channel( ... ), self::clock()
+		);
+		return $adapter->for_job( $scope, $job );
+	}
+
+	/** Datos efímeros de la identidad verificada. No se guardan en el trabajo. */
+	private static function contact_origin( array $scope, array $job ): array {
+		$thread = $job['thread_id'];
+		$identity = self::seat_identity( $thread );
+		if ( null === $identity || $scope['channel'] !== $identity['channel'] || $identity['account'] !== self::channel_account( $scope['channel'] )
+			|| ! function_exists( 'bsc_marketing_reminder_person_key' ) ) {
+			return array();
+		}
+		$id = self::link_threads()->recognise( $thread );
+		$user = $id ? get_userdata( $id ) : null;
+		if ( ! $user || empty( $user->user_email ) ) {
+			return array();
+		}
+		$email = strtolower( trim( (string) $user->user_email ) );
+		return array(
+			'scope' => $scope, 'thread_id' => $thread, 'purpose' => $job['purpose'],
+			'checked_at' => self::clock()->now()->getTimestamp(),
+			'person' => (string) bsc_marketing_reminder_person_key( $email, $id ),
+			'subject' => array( 'user_id' => $id, 'email' => $email, 'origin_at' => $job['scheduled_at'] ),
+			'contact_purpose' => 'cart' === $job['purpose'] ? 'cart' : 'repurchase',
+		);
+	}
+
+	/** Los datos de envío y el stock se comprueban aparte del permiso comercial. */
+	private static function contact_channel( array $scope, array $job ): array {
+		$thread = $job['thread_id'];
+		$channel = $scope['channel'];
+		$now = self::clock()->now()->getTimestamp();
+		$window = self::thread_windows( array( $thread => $channel ), false )[ $thread ] ?? array();
+		$open = 'text' === ( $window['can_send'] ?? '' ) && self::meta_evidence_ready( $channel );
+		$paused = self::ops()->state( $scope['account'], $scope['team'], $channel )['paused'] ?? true;
+		$cart = 'cart' === $job['purpose'] ? self::carts()->current( $thread ) : null;
+		if ( null !== $cart && ( $cart->thread_id !== $thread || ! \BSC\Chat\Application\Outreach\RecoverCart::matches_cart( $cart, $job['id'] ) ) ) {
+			return array();
+		}
+		$stock = null !== $cart && ! empty( $cart->lines );
+		if ( $stock ) {
+			$catalog = new BscCatalog();
+			foreach ( $cart->lines as $line ) {
+				$old = $line->offer;
+				$offer = $catalog->find( $old->product_id, $old->variation_id, $old->variant_key );
+				if ( null === $offer || ! self::can_fulfill( $offer, $line->quantity ) ) {
+					$stock = false;
+					break;
+				}
+			}
+		}
+		// No se hereda la autorización de una plantilla de servicio para marketing fuera de ventana.
+		return array(
+			'scope' => $scope, 'thread_id' => $thread, 'purpose' => $job['purpose'], 'checked_at' => $now,
+			'evidence_complete' => null !== $cart, 'exclusions_checked' => true, 'stock_available' => $stock,
+			'contact_available' => false === $paused, 'channel_allowed' => $open, 'template_allowed' => $open,
+			'human_clear' => true, // FollowupStore vuelve a comprobar el propietario bajo bloqueo.
+			'within_hours' => \BSC\Chat\Domain\Outreach\Campaign::in_window( $now ),
+		);
+	}
+
+	/** Solo el equipo y la cuenta de esta instancia pueden resolver el destino. */
+	private static function followup_recipient(): FollowupRecipient {
+		return new FollowupRecipient(
+			self::db(),
+			self::crypto(),
+			static fn( int $account, string $channel ): ?string => self::ACCOUNT === $account ? self::channel_account( $channel ) : null,
+			static fn( array $scope ): bool => self::TEAM !== $scope['team'] || ( self::ops()->state( $scope['account'], $scope['team'], $scope['channel'] )['paused'] ?? true )
+		);
+	}
+
 	/**
 	 * Lista guiada de activación de canales (ADM14). Solo lee ajustes del servidor; no guarda ningún dato nuevo.
 	 *
-	 * Los hechos de webhook, plantillas y mensajes de prueba no los guarda ningún módulo todavía: esos pasos salen «Sin comprobar».
+	 * Los hechos reales de conexión y aceptación corresponden a la huella vigente de cada canal.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -3656,7 +4172,28 @@ final class Module {
 						return Secrets::get( $id );
 					},
 					static fn( string $id ): ?string => $env[ $id ] ?? Secrets::setting_name( $id ),
-					static fn( string $channel ): array => 'web' === $channel ? array( 'pause_covers' => true ) : array()
+					static function ( string $channel ): array {
+						if ( 'web' === $channel ) {
+							return self::web_evidence()->facts( true );
+						}
+						$probe = self::probe( $channel );
+						if ( 'supervised' !== self::$mode || ! array_key_exists( 'challenge_at', $probe ) ) {
+							return array();
+						}
+						$facts = array(
+							'webhook_verified_at' => $probe['challenge_at'],
+							'last_inbound_at'     => $probe['inbound'] ? $probe['inbound_at'] : null,
+							'last_outbound_at'    => $probe['outbound_at'] ?? null,
+							'outbound_accepted'   => null !== ( $probe['outbound_at'] ?? null ),
+						);
+						if ( 'whatsapp' === $channel ) {
+							$facts['templates'] = array(
+								'expected' => null === Configuration::value( 'BSC_CHAT_SEAT_TEMPLATE_ID' ) ? 0 : 1,
+								'approved' => count( self::meta_config()['templates'] ?? array() ),
+							);
+						}
+						return $facts;
+					}
 				);
 			}
 		);
@@ -3705,8 +4242,7 @@ final class Module {
 	 * Campañas programables (OPS05): apagado por defecto solo el avance periódico; las rutas existen siempre.
 	 *
 	 * Con `BSC_CHAT_CAMPAIGNS` apagada (valor por defecto) las campañas se crean, se arman y se programan, pero nada las avanza
-	 * ni las evalúa. Aun encendida, el módulo no envía: la evidencia comercial (`ContactFacts`) no tiene adaptador y todo trabajo
-	 * vencido queda bloqueado por la política de contacto.
+	 * ni las evalúa. El avance no autoriza el envío. Los trabajos comerciales sin evidencia se bloquean.
 	 */
 	private static function campaigns_on(): bool {
 		if ( 'off' === self::$mode ) {
@@ -3844,7 +4380,7 @@ final class Module {
 				return new ScheduleCampaign(
 					self::campaign_store(),
 					$followups,
-					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ) ),
+					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ), true ),
 					self::clock(),
 					static fn( int $since, ?int $product, ?int $category ): array => self::campaign_sources()->buyers( $since, $product, $category )
 				);
@@ -4252,7 +4788,7 @@ final class Module {
 		}
 		$result = array();
 		foreach ( get_users( array( 'capability' => 'bsc_chat_reply' ) ) as $user ) {
-			if ( user_can( (int) $user->ID, 'bsc_chat_read' ) ) {
+			if ( self::member( (int) $user->ID, self::ACCOUNT, self::TEAM, self::CHANNEL ) ) {
 				$result[] = array(
 					'user_id' => (int) $user->ID,
 					'name'    => (string) $user->display_name,
@@ -4713,6 +5249,7 @@ final class Module {
 				// Retención de la posventa (CON04): solicitudes de dirección vencidas e intentos de canje viejos. No depende de la bandera.
 				self::change_address()->purge();
 				self::link_threads()->purge();
+				self::wa_identity_store()->purge();
 			},
 			'cod_unavailable'    => static function (): void {
 				// Confirmación de contraentrega (NEG04/PAGO02): preguntar a quien falta y pasar a revisión lo vencido.
@@ -4756,6 +5293,10 @@ final class Module {
 				if ( self::postsale_on() ) {
 					self::contact_reserve()->reconcile_stale( 900 );
 				}
+			},
+			'contact_purge_unavailable' => static function (): void {
+				// La retención de los teléfonos sigue vigente aunque se haya desactivado el widget.
+				self::leave_contact()->purge();
 			},
 			'web_unavailable'    => static function (): void {
 				// Retención del canal web: sesiones caducadas, sus respuestas y los contadores viejos. Solo con el canal encendido.
@@ -4966,9 +5507,10 @@ final class Module {
 		$db  = self::db();
 		$row = $db->get_row(
 			$db->prepare(
-				"SELECT i.id,i.channel,i.customer_id,i.profile_cipher FROM `{$db->prefix}bsc_chat_threads` t JOIN `{$db->prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE t.id=%s AND t.team_id=%d AND i.customer_id IS NOT NULL AND i.verified_at<=UTC_TIMESTAMP(6)",
+				"SELECT i.id,i.channel,i.customer_id,i.profile_cipher FROM `{$db->prefix}bsc_chat_threads` t JOIN `{$db->prefix}bsc_chat_identities` i ON i.id=t.identity_id WHERE t.id=%s AND t.team_id=%d AND i.customer_id IS NOT NULL AND i.verified_at<=UTC_TIMESTAMP(6) AND (i.channel<>'whatsapp' OR i.verified_at>UTC_TIMESTAMP(6)-INTERVAL %d SECOND)",
 				$thread,
-				$team
+				$team,
+				Domain\Inbox\Identity::WHATSAPP_READ_TTL
 			),
 			ARRAY_A
 		);
@@ -5319,17 +5861,10 @@ final class Module {
 	 * @return list<array{id:int,display_name:string}>
 	 */
 	private static function agents(): array {
-		if ( ! function_exists( 'get_users' ) ) {
-			return array();
-		}
-		$result = array();
-		foreach ( get_users( array( 'capability' => 'bsc_chat_reply' ) ) as $user ) {
-			$result[] = array(
-				'id'           => (int) $user->ID,
-				'display_name' => (string) $user->display_name,
-			);
-		}
-		return $result;
+		return array_map(
+			static fn( array $person ): array => array( 'id' => $person['user_id'], 'display_name' => $person['name'] ),
+			self::people()
+		);
 	}
 
 	/**
@@ -5341,8 +5876,15 @@ final class Module {
 	 * @param string $channel Canal.
 	 */
 	private static function member( int $user, int $account, int $team, string $channel ): bool {
-		return self::ACCOUNT === $account && self::TEAM === $team && ( in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || ( 'web' === $channel && self::web_on() ) )
-			&& function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_read' );
+		if ( $user < 1 || self::ACCOUNT !== $account || self::TEAM !== $team || ! function_exists( 'user_can' ) || ! user_can( $user, 'bsc_chat_read' ) ) {
+			return false;
+		}
+		// Las instalaciones de un solo equipo conservan su ámbito. Una asignación explícita nunca se ignora.
+		$assigned = function_exists( 'get_user_option' ) ? get_user_option( 'bsc_chat_team_id', $user ) : false;
+		if ( false !== $assigned && $assigned !== $team && $assigned !== (string) $team ) {
+			return false;
+		}
+		return in_array( $channel, self::CHANNELS, true ) || ( 'web' === $channel && self::web_on() );
 	}
 
 	/** Bandera del canal web: apagada por defecto, y un valor inválido cuenta como apagado. */
@@ -5451,7 +5993,7 @@ final class Module {
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
 	private static function web_channel(): WebChannel {
-		$channel = self::once( 'web_channel', static fn(): WebChannel => new WebChannel( self::db(), self::crypto(), self::clock(), self::WEB_ACCOUNT ) );
+		$channel = self::once( 'web_channel', static fn(): WebChannel => new WebChannel( self::db(), self::crypto(), self::clock(), self::WEB_ACCOUNT, self::web_evidence() ) );
 		return $channel instanceof WebChannel ? $channel : throw new RuntimeException( 'web_channel_unavailable' );
 	}
 
@@ -5529,11 +6071,26 @@ final class Module {
 						static fn(): string => self::copy()->render( 'web-hold' )
 					),
 					// CAN04: continuidad a WhatsApp.
-					static fn( string $sid, bool $confirm, ?string $key ): array => self::web_continue( $sid, $confirm, $key )
+					static fn( string $sid, bool $confirm, ?string $key ): array => self::web_continue( $sid, $confirm, $key ),
+					new ProductCards(
+						new BscCatalog(),
+						( new WooCardMedia() )(...),
+						function_exists( 'home_url' ) ? array( strtolower( (string) parse_url( home_url( '/' ), PHP_URL_HOST ) ) ) : array()
+					),
+					static fn( string $sid, string $action, array $input ): array => match ( $action ) {
+						'offer'    => self::leave_contact()->offer(),
+						'withdraw' => self::leave_contact()->withdraw( $sid ),
+						'save'     => self::leave_contact()->handle( $sid, self::TEAM, $input ),
+					},
+					self::web_evidence()
 				);
 			}
 		);
 		return $controller instanceof WebChatController ? $controller : throw new RuntimeException( 'web_controller_unavailable' );
+	}
+
+	private static function web_evidence(): WebEvidence {
+		return WebEvidence::wordpress( static fn(): bool => 'supervised' === self::$mode && self::web_on() );
 	}
 
 	/**
@@ -5726,6 +6283,16 @@ final class Module {
 			self::db()
 		);
 		( new \BSC\Chat\Infrastructure\Store\ShippingRelease( static fn( int $user ): bool => user_can( $user, 'bsc_chat_assign' ) ) )->register();
+		if ( self::wa_identity_enabled() ) {
+			$store = self::wa_identity_store();
+			$verify = $store->verifier( static function ( string $thread, int $account ): void {
+				self::audit()->append( new Change( self::TEAM, 'identity', 1, self::clock()->now(), $thread, null, null, 'whatsapp_verified' ) );
+			} );
+			( new WhatsAppVerificationRoute( $verify, $store ) )->register();
+			if ( self::wa_guest_profile_enabled() ) {
+				( new GuestProfileRoute( self::wa_guest_profile() ) )->register();
+			}
+		}
 	}
 
 	/**
@@ -5878,7 +6445,8 @@ final class Module {
 				// cola y sin sesión: ahí se exige lo mismo salvo la sesión (pertenencia, permiso de vender y ser la titular).
 				static fn( int $actor, LinkContext $context ): bool => get_current_user_id() === $actor
 					? self::policy()->allows( $actor, 'bsc_chat_sell', self::ACCOUNT, self::TEAM, $context->identity->channel, $context->thread->owner_id )
-					: ( $context->thread->owner_id === $actor && self::member( $actor, self::ACCOUNT, self::TEAM, $context->identity->channel ) && user_can( $actor, 'bsc_chat_sell' ) )
+					: ( $context->thread->owner_id === $actor && self::member( $actor, self::ACCOUNT, self::TEAM, $context->identity->channel ) && user_can( $actor, 'bsc_chat_sell' ) ),
+				self::shopping_automatic( ... )
 			)
 		);
 		return $rules instanceof LinkRules ? $rules : throw new RuntimeException( 'link_rules_unavailable' );
@@ -5900,6 +6468,59 @@ final class Module {
 			static fn(): ResolveLink => new ResolveLink( self::checkout_store(), self::work(), self::link_rules(), self::clock(), self::redeem_base() )
 		);
 		return $resolve instanceof ResolveLink ? $resolve : throw new RuntimeException( 'resolve_link_unavailable' );
+	}
+
+	/** Solo el transporte autorizado recibe la URL de pago con la clave privada de WooCommerce. */
+	private static function private_link( MessageDeliveryContext $context ): ?string {
+		$message = $context->message;
+		if ( preg_match( '/^wompi-([1-9][0-9]{0,12})$/D', $message->body, $match ) ) {
+			$thread = $context->thread;
+			$order = (int) $match[1];
+			if ( 'supervised' !== self::$mode || ! self::whatsapp_checkout_enabled() || 'whatsapp' !== $context->identity->channel ||
+				'bot' !== $message->author || null !== $message->actor_id || 'service' !== $context->purpose ||
+				$thread->identity_id !== $context->identity->id || ! self::order_contactable( 'whatsapp', $thread->id, $thread->team_id ) ||
+				! in_array( $order, self::carts()->order_ids( $thread->id, 0, 10 ), true ) ) {
+				return null;
+			}
+			return WompiCheckout::message( $order, $thread->id, $thread->generation, self::clock()->now()->getTimestamp(), self::link_threads()->recognise( $thread->id ) );
+		}
+		if ( ! preg_match( '/^pay-([1-9][0-9]{0,8})$/D', $message->body, $found ) ) {
+			return self::resolve_link()->for_delivery( $context );
+		}
+		if ( 'bot' !== $message->author || 'service' !== $context->purpose || null !== $message->actor_id
+			|| $context->thread->identity_id !== $context->identity->id || ! self::shopping_automatic( $context->identity->channel ) ) {
+			return null;
+		}
+		$result = self::resend_pay_link()->handle( $context->thread->id, $context->thread->team_id, (int) $found[1], false );
+		if ( 'sent' !== $result['status'] ) {
+			return null;
+		}
+		if ( 'whatsapp' === $context->identity->channel && self::whatsapp_checkout_enabled() ) {
+			return 'supervised' === self::$mode ? WompiCheckout::message( (int) $found[1], $context->thread->id, $context->thread->generation, self::clock()->now()->getTimestamp(), self::link_threads()->recognise( $context->thread->id ) ) : null;
+		}
+		if ( 'web' === $context->identity->channel ) {
+			// En el buzón web persiste una referencia autenticada, nunca la clave del pedido.
+			return self::web_payment_marker( $context->identity->subject, (int) $found[1] );
+		}
+		return $result['message'];
+	}
+
+	private static function web_payment_marker( string $sid, int $order ): string {
+		return 'Pago BSC ' . $order . ' ' . bin2hex( self::crypto()->fingerprint( $sid . '|' . $order, 'web_order_pay' ) );
+	}
+
+	/** Leer de nuevo sesión, titular y estado al mostrar el botón y al pulsarlo. */
+	private static function web_payment_url( string $sid, int $order, string $marker ): ?string {
+		if ( ! self::shopping_automatic( 'web' ) || ! hash_equals( self::web_payment_marker( $sid, $order ), $marker ) ) {
+			return null;
+		}
+		$links = new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $key ): ?array => self::page_context()->current( $key ), self::TEAM );
+		$thread = $links->thread_of_session( $sid );
+		if ( null === $thread || 'sent' !== self::resend_pay_link()->handle( $thread, self::TEAM, $order, false )['status'] ) {
+			return null;
+		}
+		$live = wc_get_order( $order );
+		return $live && $live->needs_payment() ? (string) $live->get_checkout_payment_url() : null;
 	}
 
 	/**
@@ -6001,7 +6622,7 @@ final class Module {
 	 * @param SimulatedAssistant|null $sim Asistente simulado, solo en simulación.
 	 * @return array{checkout:?AssistCheckout,live:?Closure,proposal:?Closure}
 	 */
-	private static function sales_turn( EscapeHatch $hatch, AutonomyPolicy $autonomy, ?SimulatedAssistant $sim ): array {
+	private static function sales_turn( EscapeHatch $hatch, AutonomyPolicy $autonomy, ?SimulatedAssistant $sim, bool $allow_demo_auto = true ): array {
 		$none = array(
 			'checkout' => null,
 			'live'     => null,
@@ -6011,7 +6632,8 @@ final class Module {
 			return $none;
 		}
 		$carts = self::carts();
-		$demo  = null !== $sim && self::simulated_drafted();
+		$demo  = $allow_demo_auto && null !== $sim && self::simulated_drafted();
+		$manager = $allow_demo_auto && self::shopping_enabled();
 		$guard = new GroundingGuard();
 		$pick  = new ConfirmSelection(
 			$carts,
@@ -6028,8 +6650,9 @@ final class Module {
 			self::work(),
 			self::copy(),
 			self::clock(),
-			// La demostración local deja que el cierre salga sin asesora; en el resto el nivel es el de la intención de compra.
-			static fn( Conversation $thread ): AutonomyLevel => $demo ? AutonomyLevel::Drafted : $autonomy->level( Intent::Buy->value, self::thread_channel( $thread->id ) ),
+			// Solo el cierre determinista tiene esta autorización. El modelo conserva su política de sugerencias.
+			static fn( Conversation $thread ): AutonomyLevel => $demo || ( $manager && self::shopping_automatic( self::thread_channel( $thread->id ) ) )
+				? AutonomyLevel::Drafted : $autonomy->level( Intent::Buy->value, self::thread_channel( $thread->id ) ),
 			static fn( string $draft, array $results ): bool => $guard->check( $draft, $results )['ok'],
 			static function ( Conversation $thread ): void {
 				self::queue_notice( $thread );
@@ -6042,17 +6665,203 @@ final class Module {
 					self::replies()->enqueue_bot( $thread );
 				}
 				self::$dirty = true;
-			}
+			},
+			$manager ? new ApprovedCheckout( self::checkout_store(), self::chat(), self::link_rules(), self::clock(), self::uuid( ... ) ) : null,
+			$manager ? static function ( Conversation $thread ): array|string|null {
+				if ( 'whatsapp' !== self::thread_channel( $thread->id ) || ! self::whatsapp_checkout_enabled() ) {
+					return null;
+				}
+				$buyer = self::whatsapp_buyer( $thread );
+				if ( ! $buyer && self::wa_identity_enabled() && self::order_contactable( 'whatsapp', $thread->id, $thread->team_id )
+					&& null === self::link_threads()->recognise( $thread->id ) && WompiCheckout::ready() ) {
+					return array( 'verify' => true );
+				}
+				return $buyer?->checkout() ?? '';
+			} : null
 		);
 		return array(
 			'checkout' => $checkout,
 			'live'     => static fn( string $thread ): bool => null !== $carts->current( $thread ),
-			'proposal' => $demo ? static fn( Conversation $thread, string $text ): mixed => self::simulated_quote( $thread, $text ) : null,
+			'proposal' => static fn( Conversation $thread, string $text ): mixed => self::selection_proposal( $thread, $text, $demo ),
 		);
 	}
 
+	private static function shopping_enabled(): bool {
+		return self::checkout_link_on() && self::postsale_on() && Configuration::flag( 'BSC_CHAT_SHOPPING_ASSISTANT' )['value'];
+	}
+
+	private static function whatsapp_checkout_enabled(): bool {
+		return self::shopping_enabled() && Configuration::flag( 'BSC_CHAT_WHATSAPP_CHECKOUT', 'simulation' === self::$mode )['value'];
+	}
+
+	private static function whatsapp_buyer( Conversation $thread ): ?WhatsAppOrder {
+		$who = self::seat_identity( $thread->id );
+		if ( null === $who || $who['identity_id'] !== $thread->identity_id || 'whatsapp' !== $who['channel'] ||
+			$who['account'] !== self::channel_account( 'whatsapp' ) || ! self::order_contactable( 'whatsapp', $thread->id, $thread->team_id ) ) {
+			return null;
+		}
+		$demo = 'simulation' === self::$mode;
+		return WhatsAppOrder::buyer( $who['sender'], $demo ? null : self::link_threads()->recognise( $thread->id ), $demo, self::crypto() );
+	}
+
+	private static function wa_identity_enabled(): bool {
+		return 'supervised' === self::$mode && self::whatsapp_checkout_enabled()
+			&& Configuration::flag( 'BSC_CHAT_WHATSAPP_IDENTITY' )['value']
+			&& 'https' === wp_parse_url( home_url( '/' ), PHP_URL_SCHEME );
+	}
+
+	private static function wa_identity_store(): WhatsAppIdentityStore {
+		$key = hash( 'sha256', 'bsc-chat-wa-identity|' . wp_salt( 'auth' ) );
+		return new WhatsAppIdentityStore(
+			self::db(), self::work(), $key, self::TEAM, self::crypto(),
+			static fn( string $id ): bool => self::wa_identity_enabled() && self::order_contactable( 'whatsapp', $id, self::TEAM )
+		);
+	}
+
+	private static function wa_guest_profile_enabled(): bool {
+		return self::wa_identity_enabled() && Configuration::flag( 'BSC_CHAT_WHATSAPP_GUEST_PROFILE' )['value'];
+	}
+
+	/** No ofrecer el alta para un pedido web, otro remitente o una conversación retomada. */
+	private static function wa_guest_order( string $thread, int $id ): bool {
+		if ( ! self::wa_guest_profile_enabled() || ! self::order_contactable( 'whatsapp', $thread, self::TEAM ) ) {
+			return false;
+		}
+		$chat = self::chat()->get( $thread, self::TEAM );
+		$who = self::seat_identity( $thread );
+		$order = wc_get_order( $id );
+		return $chat && $who && $order instanceof \WC_Order && 'bsc-whatsapp' === $order->get_created_via()
+			&& 0 === (int) $order->get_customer_id() && $thread === $order->get_meta( '_bsc_chat_thread_id' )
+			&& $chat->generation === (int) $order->get_meta( '_bsc_chat_generation' )
+			&& preg_match( '/^\+?57(3[0-9]{9})$/D', $who['sender'], $match )
+			&& hash_equals( $match[1], (string) $order->get_billing_phone() );
+	}
+
+	private static function wa_guest_profile(): WooGuestProfile {
+		return new WooGuestProfile(
+			self::db(),
+			hash( 'sha256', 'bsc-chat-wa-profile|' . wp_salt( 'auth' ) ),
+			self::wa_guest_profile_enabled( ... ),
+			static fn( string $thread, int $order ): bool => self::wa_guest_order( $thread, $order )
+				&& self::on_paid()->confirmed_for( $thread, self::TEAM, $order ),
+			static fn( string $to, string $subject, string $body ): bool => (bool) wp_mail( $to, $subject, $body ),
+			home_url( WooGuestProfile::PATH )
+		);
+	}
+
+	private static function wa_identity_turn( Conversation $thread, #[SensitiveParameter] string $text, array $history ): ?string {
+		$now = self::clock()->now()->getTimestamp();
+		$reply = WhatsAppLink::answer( $thread, $history, $now );
+		if ( ! $reply && ! WhatsAppLink::requested( $text ) ) {
+			return null;
+		}
+		if ( ! self::wa_identity_enabled() || ! self::order_contactable( 'whatsapp', $thread->id, $thread->team_id ) || isset( $reply['review'] ) ) {
+			return self::review_order( $thread );
+		}
+		$verified = null !== self::link_threads()->recognise( $thread->id );
+		if ( ! $reply ) {
+			return $verified ? self::order_reply( $thread, WhatsAppLink::LINKED )
+				: self::order_reply( $thread, WhatsAppLink::ASK, event: WhatsAppLink::marker( $thread, $now ) );
+		}
+		$cart = null === $reply['cart'] ? null : self::carts()->current( $thread->id );
+		if ( $cart?->id !== $reply['cart'] || $cart?->version !== $reply['version'] ) {
+			return self::review_order( $thread );
+		}
+		if ( ! $verified && isset( $reply['email'] ) ) {
+			$identity = new WhatsAppIdentity(
+				self::wa_identity_store()->issue( ... ),
+				static fn( string $to, string $subject, string $body ): bool =>
+					null !== WhatsAppVerificationRoute::customer( $to ) && (bool) wp_mail( $to, $subject, $body ),
+				home_url( WhatsAppVerificationRoute::PATH )
+			);
+			$identity->request( $thread->id, $thread->version, $reply['email'] );
+			return self::order_reply( $thread, WhatsAppLink::CHECK, event: WhatsAppLink::marker( $thread, $now, $cart, 'check' ) );
+		}
+		if ( ! $verified ) {
+			return self::review_order( $thread );
+		}
+		if ( ! $cart ) {
+			return self::order_reply( $thread, WhatsAppLink::LINKED );
+		}
+		$buyer = self::whatsapp_buyer( $thread );
+		return $buyer && ! $buyer->needs_email()
+			? self::order_reply( $thread, WhatsAppCheckout::START, event: WhatsAppCheckout::start( $thread, $cart, $now, $buyer->binding() ) )
+			: self::review_order( $thread );
+	}
+
+	/** La revisión y el mensaje de pago se comprometen junto con el pedido. */
+	private static function whatsapp_checkout_turn( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( ! self::whatsapp_checkout_enabled() || 'whatsapp' !== self::thread_channel( $thread->id ) ) {
+			return null;
+		}
+		try {
+			$history = self::chat()->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - 80 ) );
+			if ( null === WhatsAppCheckout::pending( $history ) ) {
+				return self::wa_identity_turn( $thread, $text, $history );
+			}
+			// Un cambio inequívoco vuelve al cotizador. La nueva versión exige otra aprobación.
+			if ( preg_match( '/^(?:agrega|añade|quita|mejor dos|cambia la cantidad)\b/iu', trim( $text ) )
+				&& null !== self::selection_proposal( $thread, $text, false ) ) {
+				return null;
+			}
+			$result = self::work()->run(
+				static function () use ( $thread, $history ): string {
+					self::work()->lock( 'wa_checkout:' . $thread->id );
+					$current = self::chat()->get( $thread->id, $thread->team_id );
+					if ( ! $current || ! $current->accepts_bot_reply( $thread->generation, $thread->version ) ) {
+						return 'discarded';
+					}
+					$cart = self::carts()->current( $thread->id );
+					$buyer = self::whatsapp_buyer( $current );
+					if ( null === $cart || null === $buyer ) {
+						return 'review';
+					}
+					$out = WhatsAppCheckout::advance(
+						$current, $cart, $history, self::clock()->now()->getTimestamp(), $buyer->binding(), $buyer->needs_email(),
+						static fn( array $fields ): array => $buyer->price( $cart, $fields ),
+						static fn( array $fields, array $summary ): int => 'simulation' === self::$mode ? 0 :
+							\BSC_DB_Lock::within_existing_transaction(
+								static fn(): int => $buyer->place( $cart, $fields, $summary, self::order_store(), $current->generation )
+							),
+						$buyer->saved_shipping()
+					);
+					if ( isset( $out['review'] ) ) {
+						return 'review';
+					}
+					if ( isset( $out['event'] ) ) {
+						$current = self::chat()->append( $thread->id, $thread->team_id, new Message( $current->sequence_no + 1, 'system', 'event', $out['event'], Delivery::Internal ), $current->version );
+					}
+					$kind = 'text';
+					if ( isset( $out['order'] ) ) {
+						$kind = $out['order'] > 0 ? 'link' : 'text';
+						$out['text'] = $out['order'] > 0 ? 'wompi-' . $out['order'] : 'Simulación · Aquí recibirías el enlace directo a Wompi. No se creó un pedido real ni se hizo un cobro.';
+					}
+					$next = self::chat()->append( $thread->id, $thread->team_id, new Message( $current->sequence_no + 1, 'bot', $kind, $out['text'], Delivery::Pending ), $current->version );
+					( self::say() )( $next );
+					return 'pending';
+				}
+			);
+		} catch ( Throwable ) {
+			$result = 'review';
+		}
+		return 'review' === $result ? self::review_order( $thread ) : $result;
+	}
+
+	/** Autorización explícita por canal y tema, también al entregar el enlace o una guía. */
+	private static function shopping_automatic( string $channel ): bool {
+		if ( ! self::shopping_enabled() || ! in_array( $channel, array( 'web', 'whatsapp', 'instagram' ), true ) ) {
+			return false;
+		}
+		$config = self::config()->published( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL );
+		if ( null === $config ) {
+			return 'simulation' === self::$mode && self::simulated_drafted();
+		}
+		return PublicationChecks::safe( $config ) && 'auto' === $config['mode'] && in_array( $channel, $config['channels'], true )
+			&& in_array( 'catalog', $config['topics'], true );
+	}
+
 	/**
-	 * Demostración local: «quiero comprar X» o «dos limpiadores y un tónico» abre la cotización con todas las líneas (`BuildSelection`).
+	 * «Quiero comprar X» o «dos limpiadores y un tónico» abre la cotización con todas las líneas.
 	 *
 	 * Devuelve las líneas por cotizar (`quote`): `AssistCheckout` las cotiza en su transacción, las ofrece a la clienta y espera su «sí». Con una
 	 * cotización viva devuelve el cambio de cantidades o el «quita» como propuesta de referencias. Si algo es dudoso no hace nada y el turno sigue su flujo.
@@ -6061,21 +6870,30 @@ final class Module {
 	 * @param string       $text Mensaje de la clienta.
 	 * @return array<string,mixed>|null
 	 */
-	private static function simulated_quote( Conversation $thread, #[\SensitiveParameter] string $text ): ?array {
+	private static function selection_proposal( Conversation $thread, #[\SensitiveParameter] string $text, bool $demo ): ?array {
+		if ( self::whatsapp_checkout_enabled() && 'whatsapp' === self::thread_channel( $thread->id ) ) {
+			$chosen = Application\Sales\WhatsAppOptions::selection(
+				$thread, self::carts()->current( $thread->id ), $text, self::clock()->now()->getTimestamp(),
+				static fn(): array => self::chat()->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - 8 ) )
+			);
+			if ( null !== $chosen ) {
+				return $chosen;
+			}
+		}
 		// VENTA03: varias líneas, variantes y cantidades. El texto solo aporta cantidades y nombres; la oferta, el precio y las existencias
 		// salen del catálogo y de `can_fulfill`. Una línea dudosa, agotada o sin existencias suficientes no cotiza nada: el turno sigue su flujo.
 		$catalog = new BscCatalog();
 		$builder = new BuildSelection(
 			$catalog,
-			static function ( string $query ) use ( $catalog ): array {
+			static function ( string $query ) use ( $catalog, $demo ): array {
 				$offers = $catalog->search_with_availability( $query );
-				return array() === $offers ? $catalog->search_with_availability( SimulatedAssistant::catalog_alias( $query ) ) : $offers;
+				return $demo && array() === $offers ? $catalog->search_with_availability( SimulatedAssistant::catalog_alias( $query ) ) : $offers;
 			},
 			static fn( ProductOffer $offer, int $quantity ): bool => self::can_fulfill( $offer, $quantity )
 		);
 		// Con una cotización viva, un cambio de cantidad o un «quita» sube su versión e invalida la aprobación anterior. No se escribe nada aquí:
 		// `AssistCheckout` cotiza dentro de su transacción, tras comprobar que el bot aún responde.
-		return $builder->proposal( self::carts()->current( $thread->id ), $text, 'buy' === SimulatedAssistant::topic( $text ) );
+		return $builder->proposal( self::carts()->current( $thread->id ), $text, BuildSelection::requested( $text ) || ( $demo && 'buy' === SimulatedAssistant::topic( $text ) ) );
 	}
 
 	/**
@@ -6114,7 +6932,8 @@ final class Module {
 					hash_hmac( 'sha256', 'cart-page', $key ),
 					self::redeem_base(),
 					(string) wc_get_checkout_url(),
-					dirname( __DIR__ ) . '/views/cart-review.php'
+					dirname( __DIR__ ) . '/views/cart-review.php',
+					function_exists( 'wc_coupons_enabled' ) && wc_coupons_enabled() ? ( new WooCheckout() )->apply_coupon( ... ) : null
 				);
 			}
 		);
@@ -6152,7 +6971,8 @@ final class Module {
 						static fn( string $token ): bool => Redemption::UNAVAILABLE !== $redeem->preview( $token )->status,
 						static fn( string $subject ): bool => $sessions->hit( 'cartclick', $subject, 1, 30 ),
 						$clock,
-						self::redeem_base()
+						self::redeem_base(),
+						self::web_payment_url( ... )
 					);
 				}
 				return new WebCartController(
@@ -6169,7 +6989,12 @@ final class Module {
 					null,
 					null,
 					null,
-					$action
+					$action,
+					new WebNudge(
+						new NudgeRules( static fn( string $template, array $vars ): string => self::copy()->render( $template, $vars ) ),
+						( new WooNudgeFacts() )(...),
+						static fn(): bool => self::web_on() && ! self::web_bot_paused()
+					)
 				);
 			}
 		);
@@ -6352,6 +7177,69 @@ final class Module {
 	}
 
 	/**
+	 * Gancho `bsc_order_tracking_saved` (prioridad 5, ENV01): concilia la guía guardada antes de que `on_tracking_saved` la avise.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_ship_guide( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::prepare_shipment()->reconcile( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'shipment_unavailable' );
+		}
+	}
+
+	/**
+	 * Ganchos de pedido en proceso y pago verificado (ENV01): prepara el despacho si el pedido ya es apto.
+	 *
+	 * @param mixed $order_id Pedido.
+	 */
+	public static function on_ship_order( mixed $order_id ): void {
+		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			self::prepare_shipment()->prepare( (int) $order_id );
+			self::$dirty = true;
+		} catch ( Throwable $error ) {
+			self::contain( 'shipment_unavailable' );
+		}
+	}
+
+	/**
+	 * Interruptor de la preparación del despacho (ENV01): necesita la posventa encendida y la opción `bsc_chat_ship_prepare_on` en
+	 * `1`. Apagado no se cuelga ningún gancho ni corre el barrido.
+	 */
+	private static function ship_on(): bool {
+		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_ship_prepare_on', '0' );
+	}
+
+	/**
+	 * Preparación del despacho (ENV01). La transportadora es la de ensayo: sin un adaptador real (`live()`) y sin la opción
+	 * `bsc_chat_carrier_contract_confirmed` en `1` el modo es manual y la guía la ingresa una persona en Pedidos BSC.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function prepare_shipment(): PrepareShipment {
+		$service = self::once(
+			'prepare_shipment',
+			static fn(): PrepareShipment => new PrepareShipment(
+				self::delivery(),
+				DeliveryStore::carrier(),
+				static fn(): bool => self::ship_on(),
+				static fn(): bool => function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_carrier_contract_confirmed', '0' )
+			)
+		);
+		return $service instanceof PrepareShipment ? $service : throw new RuntimeException( 'shipment_unavailable' );
+	}
+
+	/**
 	 * Gancho `bsc_address_change_validated`: bodega validó la dirección, así que la solicitud queda atendida (NEG03).
 	 *
 	 * @param mixed $order_id Pedido.
@@ -6436,66 +7324,382 @@ final class Module {
 	}
 
 	/**
-	 * Gancho `bsc_order_tracking_saved` (prioridad 5, ENV01): concilia la guía guardada antes de que `on_tracking_saved` la avise.
+	 * Cuelga, una sola vez, los ganchos que copian al pedido el hilo que armó el carrito de taller (CNX03).
 	 *
-	 * @param mixed $order_id Pedido.
+	 * Sin esto Talleres confirma el cupo pero el chat nunca sabe a quién avisar. Con la bandera apagada no cuelga nada.
 	 */
-	public static function on_ship_guide( mixed $order_id ): void {
-		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+	private static function connect_workshop_checkout(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::workshops_on() ) {
 			return;
 		}
 		try {
-			self::schema_guard();
-			self::prepare_shipment()->reconcile( (int) $order_id );
-			self::$dirty = true;
+			self::once(
+				'workshop_checkout_connected',
+				static function (): bool {
+					add_action( 'woocommerce_checkout_create_order', array( self::class, 'on_workshop_checkout' ), 20, 1 );
+					add_action( 'woocommerce_store_api_checkout_order_processed', array( self::class, 'on_workshop_checkout_saved' ), 20, 1 );
+					return true;
+				}
+			);
 		} catch ( Throwable $error ) {
-			self::contain( 'shipment_unavailable' );
+			self::contain( 'workshops_unavailable' );
 		}
 	}
 
 	/**
-	 * Ganchos de pedido en proceso y pago verificado (ENV01): prepara el despacho si el pedido ya es apto.
+	 * Asistencia por QR y entrega de kit de los talleres (TAL05), con la misma bandera `BSC_CHAT_WORKSHOPS`.
 	 *
-	 * @param mixed $order_id Pedido.
+	 * Cuelga la página pública del personal (`<tienda>/bsc-taller/`) y la pantalla oculta de wp-admin que cura el kit y emite el
+	 * enlace del QR. El arranque no toca la base ni WooCommerce: los servicios se construyen cuando la petición es de esas rutas.
+	 * Con la bandera apagada no cuelga nada y los datos ya guardados se conservan.
 	 */
-	public static function on_ship_order( mixed $order_id ): void {
-		if ( ! is_numeric( $order_id ) || ! self::ship_on() ) {
+	private static function connect_workshop_attendance(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::workshops_on() ) {
 			return;
 		}
 		try {
-			self::schema_guard();
-			self::prepare_shipment()->prepare( (int) $order_id );
-			self::$dirty = true;
+			self::once(
+				'workshop_attendance_connected',
+				static function (): bool {
+					add_action( 'template_redirect', array( self::class, 'serve_workshop_page' ), 0, 0 );
+					add_action( 'admin_menu', array( self::class, 'workshop_admin_menu' ), 31, 0 );
+					return true;
+				}
+			);
 		} catch ( Throwable $error ) {
-			self::contain( 'shipment_unavailable' );
+			self::contain( 'workshops_unavailable' );
 		}
 	}
 
 	/**
-	 * Interruptor de la preparación del despacho (ENV01): necesita la posventa encendida y la opción `bsc_chat_ship_prepare_on` en
-	 * `1`. Apagado no se cuelga ningún gancho ni corre el barrido.
+	 * Código de la ruta del personal: vacío para la ruta del formulario, el código para la vista, nulo si la ruta no es de esta página.
+	 *
+	 * @param string $path Ruta de la petición, sin consulta.
 	 */
-	private static function ship_on(): bool {
-		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_ship_prepare_on', '0' );
+	public static function workshop_route_code( #[SensitiveParameter] string $path ): ?string {
+		$base = rtrim( (string) wp_parse_url( self::workshop_page_url(), PHP_URL_PATH ), '/' );
+		if ( $path === $base || $path === $base . '/' ) {
+			return '';
+		}
+		if ( 1 === preg_match( '~^' . preg_quote( $base . '/', '~' ) . '([A-Za-z0-9_-]{60,240})/?$~D', $path, $found ) ) {
+			return $found[1];
+		}
+		return null;
+	}
+
+	/** Atiende `<tienda>/bsc-taller/…` y termina. Fuera de esa ruta no hace nada ni toca la base. */
+	public static function serve_workshop_page(): void {
+		if ( ! self::workshops_on() || ! function_exists( 'home_url' ) ) {
+			return;
+		}
+		$path = rawurldecode( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$code = self::workshop_route_code( $path );
+		if ( null === $code ) {
+			return;
+		}
+		$method = strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$post   = array();
+		if ( 'POST' === $method ) {
+			$code = '';
+			foreach ( array( 'code', 'csrf', 'present', 'action' ) as $field ) {
+				if ( isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- El desafío lo valida `WorkshopPage` antes de actuar.
+					$post[ $field ] = wp_unslash( $_POST[ $field ] ); // phpcs:ignore WordPress.Security
+				}
+			}
+		}
+		$headers = array();
+		foreach ( array(
+			'origin'         => 'HTTP_ORIGIN',
+			'sec-fetch-site' => 'HTTP_SEC_FETCH_SITE',
+		) as $name => $key ) {
+			if ( isset( $_SERVER[ $key ] ) && is_string( $_SERVER[ $key ] ) ) {
+				$headers[ $name ] = strtolower( wp_unslash( $_SERVER[ $key ] ) ); // phpcs:ignore WordPress.Security
+			}
+		}
+		try {
+			self::schema_guard();
+			$out = self::workshop_page()->handle( 'HEAD' === $method ? 'GET' : $method, $code, $post, $headers, (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+			$out = array(
+				'status'  => 503,
+				'headers' => array( 'Cache-Control' => 'no-store, max-age=0' ),
+				'body'    => '',
+			);
+		}
+		status_header( $out['status'] );
+		foreach ( $out['headers'] as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+		if ( 'HEAD' !== $method ) {
+			echo $out['body']; // phpcs:ignore WordPress.Security.EscapeOutput -- HTML armado por `WorkshopPage` con esc_html y esc_attr.
+		}
+		exit;
+	}
+
+	/** Pantalla oculta de wp-admin: kit de cada sesión y enlace del QR de un pedido. */
+	public static function workshop_admin_menu(): void {
+		if ( ! function_exists( 'add_submenu_page' ) ) {
+			return;
+		}
+		add_submenu_page( '', 'Taller: kit y asistencia', 'Taller: kit y asistencia', 'bsc_chat_orders', 'bsc-chat-taller', array( self::class, 'workshop_admin_page' ) );
+	}
+
+	/** Dibuja la pantalla y atiende sus formularios (desafío y permiso propios de cada uno). */
+	public static function workshop_admin_page(): void {
+		if ( ! current_user_can( 'bsc_chat_orders' ) ) {
+			wp_die( esc_html__( 'No tienes permiso para ver esta pantalla.', 'bsc' ), '', array( 'response' => 403 ) );
+		}
+		$notice = '';
+		try {
+			self::schema_guard();
+			$workshop = isset( $_GET['workshop'] ) ? absint( wp_unslash( $_GET['workshop'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification -- Solo selecciona qué mostrar.
+			$slot     = isset( $_GET['slot'] ) ? sanitize_text_field( wp_unslash( $_GET['slot'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			$kits     = self::workshop_kits();
+			if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && isset( $_POST['bsc_action'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+				$nonce  = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+				$action = sanitize_key( wp_unslash( $_POST['bsc_action'] ) );
+				if ( 'kit' === $action ) {
+					$rows   = isset( $_POST['rows'] ) && is_array( $_POST['rows'] ) ? wp_unslash( $_POST['rows'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- WorkshopKits valida cada campo con una expresión exacta.
+					$saved  = $kits->save( $workshop, $slot, array_values( array_filter( $rows, 'is_array' ) ), $nonce );
+					$notice = 'saved' === $saved['status'] ? 'Kit guardado.' : 'No se guardó el kit (' . $saved['reason'] . ').';
+				} elseif ( 'link' === $action && false !== wp_verify_nonce( $nonce, 'bsc_chat_workshop_link' ) ) {
+					$notice = self::workshop_link_notice( isset( $_POST['order'] ) ? absint( wp_unslash( $_POST['order'] ) ) : 0 );
+				} else {
+					$notice = 'No se hizo nada: el desafío no es válido.';
+				}
+			}
+			echo '<div class="wrap"><h1>Taller: kit y asistencia</h1>';
+			if ( '' !== $notice ) {
+				echo '<div class="notice notice-info"><p>' . wp_kses( $notice, array( 'code' => array(), 'strong' => array() ) ) . '</p></div>';
+			}
+			if ( $workshop > 0 && '' !== $slot && function_exists( 'bsc_workshops_settings' ) && isset( bsc_workshops_settings( $workshop )['slots'][ $slot ] ) ) {
+				echo '<h2>Kit de la sesión</h2>';
+				echo $kits->render( $workshop, $slot, wp_create_nonce( 'bsc_chat_workshop_kit' ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- HTML armado con htmlspecialchars.
+			} else {
+				echo '<p>Elige una sesión para curar su kit.</p><ul>';
+				foreach ( function_exists( 'bsc_workshops_posts' ) ? bsc_workshops_posts( array( 'publish' ) ) : array() as $post ) {
+					foreach ( (array) ( bsc_workshops_settings( (int) $post->ID )['slots'] ?? array() ) as $key => $info ) {
+						$url = add_query_arg( array( 'page' => 'bsc-chat-taller', 'workshop' => (int) $post->ID, 'slot' => (string) $key ), admin_url( 'admin.php' ) );
+						echo '<li><a href="' . esc_url( $url ) . '">' . esc_html( (string) $post->post_title . ' · ' . (string) ( $info['label'] ?? $key ) ) . '</a></li>';
+					}
+				}
+				echo '</ul>';
+			}
+			echo '<h2>Enlace del QR de un pedido</h2><form method="post"><input type="hidden" name="bsc_action" value="link"><input type="hidden" name="nonce" value="' . esc_attr( wp_create_nonce( 'bsc_chat_workshop_link' ) ) . '">'
+				. '<label>Pedido <input type="number" min="1" name="order"></label> <button class="button" type="submit">Generar enlace</button></form></div>';
+		} catch ( Throwable $error ) {
+			self::contain( 'workshops_unavailable' );
+			echo '<div class="wrap"><p>La pantalla no está disponible ahora.</p></div>';
+		}
 	}
 
 	/**
-	 * Preparación del despacho (ENV01). La transportadora es la de ensayo: sin un adaptador real (`live()`) y sin la opción
-	 * `bsc_chat_carrier_contract_confirmed` en `1` el modo es manual y la guía la ingresa una persona en Pedidos BSC.
+	 * Enlace del QR de cada plaza confirmada y pagada del pedido. Solo lo emite quien tiene permiso sobre pedidos.
 	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
+	 * @param int $order Pedido.
 	 */
-	private static function prepare_shipment(): PrepareShipment {
-		$service = self::once(
-			'prepare_shipment',
-			static fn(): PrepareShipment => new PrepareShipment(
-				self::delivery(),
-				DeliveryStore::carrier(),
-				static fn(): bool => self::ship_on(),
-				static fn(): bool => function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_carrier_contract_confirmed', '0' )
+	private static function workshop_link_notice( int $order ): string {
+		$read = ( new WorkshopCheckout( self::db() ) )->order( $order );
+		if ( null === $read || '' === $read['thread_id'] ) {
+			return 'Ese pedido no tiene un taller confirmado con el chat.';
+		}
+		$out = array();
+		foreach ( $read['lines'] as $line ) {
+			$code = self::check_in()->issue( $order, $read['thread_id'], $line['workshop_id'], $line['slot_key'] );
+			if ( null !== $code ) {
+				$out[] = esc_html( $line['title'] . ' · ' . $line['label'] ) . ': <code>' . esc_html( self::workshop_page_url() . $code ) . '</code>';
+			}
+		}
+		return array() === $out ? 'Ese pedido no tiene plazas confirmadas y pagadas.' : implode( '<br>', $out );
+	}
+
+	/** URL limpia de la página del personal, con barra final. */
+	private static function workshop_page_url(): string {
+		return (string) home_url( '/' . WorkshopPage::SEGMENT . '/', 'https' );
+	}
+
+	/** Libro de asistencia y entregas de kit, con el inventario de WooCommerce y el registro de cambios de la misma transacción. */
+	private static function workshop_ledger(): Attendance {
+		$ledger = self::once(
+			'workshop_ledger',
+			static fn(): Attendance => new Attendance(
+				self::db(),
+				self::work(),
+				static function ( int $product, ?int $variation, int $quantity, string $direction ): ?int {
+					if ( ! function_exists( 'wc_get_product' ) || ! function_exists( 'wc_update_product_stock' ) ) {
+						throw new RuntimeException( 'woocommerce_unavailable' );
+					}
+					$item = wc_get_product( $variation ?? $product );
+					if ( ! is_object( $item ) || ! method_exists( $item, 'managing_stock' ) ) {
+						throw new RuntimeException( 'product_unavailable' );
+					}
+					if ( ! $item->managing_stock() ) {
+						return null;
+					}
+					$owner = wc_get_product( (int) $item->get_stock_managed_by_id() );
+					if ( ! is_object( $owner ) ) {
+						throw new RuntimeException( 'product_unavailable' );
+					}
+					$level = wc_update_product_stock( $owner, $quantity, 'increase' === $direction ? 'increase' : 'decrease' );
+					if ( ! is_numeric( $level ) ) {
+						throw new RuntimeException( 'stock_update_failed' );
+					}
+					if ( 'decrease' === $direction && (int) $level < 0 && ! $owner->backorders_allowed() ) {
+						throw new RuntimeException( 'out_of_stock' );
+					}
+					return (int) $level;
+				},
+				static fn( string $entity, string $reason, int $actor ) => self::audit()->append( new Change( self::TEAM, $entity, 1, self::clock()->now(), null, null, $actor > 0 ? $actor : null, $reason ) )
 			)
 		);
-		return $service instanceof PrepareShipment ? $service : throw new RuntimeException( 'shipment_unavailable' );
+		return $ledger instanceof Attendance ? $ledger : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/** Caso de uso del QR y de la asistencia, con permiso de pedidos para el equipo del lanzamiento. */
+	private static function check_in(): CheckIn {
+		$check = self::once(
+			'workshop_check_in',
+			static function (): CheckIn {
+				$ledger = self::workshop_ledger();
+				return new CheckIn(
+					new WorkshopCheckout( self::db() ),
+					self::clock(),
+					(string) Secrets::get( 'encryption' ),
+					static fn(): bool => self::workshops_on(),
+					static fn( int $user, int $team ): bool => self::TEAM === $team && $user === self::current_user() && self::policy()->holds( $user, 'bsc_chat_orders' ),
+					static fn( int $order, int $workshop, string $slot ): ?array => $ledger->find( $order, $workshop, $slot ),
+					static fn( int $order, int $workshop, string $slot, int $staff, int $present, int $at ): bool => $ledger->claim( $order, $workshop, $slot, $staff, $present, $at )
+				);
+			}
+		);
+		return $check instanceof CheckIn ? $check : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/** Curaduría del kit y entrega al personal. El kit vive en un metadato del taller, con bloqueo por taller. */
+	private static function workshop_kits(): WorkshopKits {
+		$kits = self::once(
+			'workshop_kits',
+			static function (): WorkshopKits {
+				$meta = '_bsc_chat_workshop_kits';
+				$read = static function ( int $workshop ) use ( $meta ): array {
+					$map = json_decode( (string) get_post_meta( $workshop, $meta, true ), true );
+					return is_array( $map ) ? $map : array();
+				};
+				return new WorkshopKits(
+					new BscCatalog(),
+					static fn(): bool => function_exists( 'current_user_can' ) && current_user_can( 'bsc_chat_configure' ),
+					static fn( string $nonce ): bool => false !== wp_verify_nonce( $nonce, 'bsc_chat_workshop_kit' ),
+					static function ( int $workshop, string $slot ) use ( $read ): array {
+						$list = $read( $workshop )[ $slot ] ?? array();
+						return is_array( $list ) ? array_values( array_filter( $list, 'is_array' ) ) : array();
+					},
+					static function ( int $workshop, string $slot, array $list ) use ( $read, $meta ): bool {
+						return (bool) \BSC_DB_Lock::run(
+							'workshop-kit:' . $workshop,
+							static function () use ( $workshop, $slot, $list, $read, $meta ): bool {
+								$map          = $read( $workshop );
+								$map[ $slot ] = $list;
+								$json         = wp_json_encode( $map );
+								update_post_meta( $workshop, $meta, wp_slash( (string) $json ) );
+								return $read( $workshop ) === $map;
+							}
+						);
+					},
+					static fn( int $workshop, string $slot ): bool => function_exists( 'bsc_workshops_settings' ) && isset( bsc_workshops_settings( $workshop )['slots'][ $slot ] ),
+					static fn( int $product ): bool => (int) get_post_meta( $product, '_bsc_workshop_id', true ) > 0,
+					self::check_in(),
+					self::workshop_ledger(),
+					self::clock(),
+					static fn( string $nonce ): bool => false !== wp_verify_nonce( $nonce, 'bsc_chat_workshop_page' )
+				);
+			}
+		);
+		return $kits instanceof WorkshopKits ? $kits : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Página pública del personal con el QR. Solo personal con permiso sobre pedidos registra asistencia y entrega el kit.
+	 *
+	 * @throws RuntimeException Si la tienda o la clave del módulo no están disponibles.
+	 */
+	private static function workshop_page(): WorkshopPage {
+		$page = self::once(
+			'workshop_page',
+			static function (): WorkshopPage {
+				return new WorkshopPage(
+					self::check_in(),
+					static fn(): bool => self::workshops_on(),
+					static function (): array {
+						$user = self::current_user();
+						return array(
+							'user' => $user,
+							'team' => $user > 0 ? self::TEAM : 0,
+						);
+					},
+					static fn(): string => wp_create_nonce( 'bsc_chat_workshop_page' ),
+					static fn( string $nonce ): bool => false !== wp_verify_nonce( $nonce, 'bsc_chat_workshop_page' ),
+					static function ( string $key ): bool {
+						// Límite por cliente: 60 intentos cada 5 minutos.
+						$name = 'bsc_chat_workshop_' . substr( $key, 0, 32 );
+						$hits = (int) get_transient( $name );
+						if ( $hits >= 60 ) {
+							return false;
+						}
+						set_transient( $name, $hits + 1, 300 );
+						return true;
+					},
+					self::workshop_page_url(),
+					get_template_directory_uri() . '/plugins/bsc-chat/assets/css/customer.css',
+					self::workshop_kits()
+				);
+			}
+		);
+		return $page instanceof WorkshopPage ? $page : throw new RuntimeException( 'workshops_unavailable' );
+	}
+
+	/**
+	 * Asistencia y kit de la titular de un correo confirmado por WordPress, para el exportador y el borrador de privacidad (TAL05).
+	 *
+	 * Busca los pedidos con ese correo de facturación. Con `$erase` marca los registros como borrados y conserva la clave de
+	 * deduplicación; una fila ya borrada no se exporta. Nunca muestra quién del personal marcó.
+	 *
+	 * @param string $email Correo confirmado.
+	 * @param bool   $erase Verdadero para borrar; falso para exportar.
+	 * @return list<array{id:string,label:string,value:string}>
+	 */
+	private static function privacy_workshop_rows( string $email, bool $erase ): array {
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			return array();
+		}
+		try {
+			$orders = array();
+			foreach ( wc_get_orders( array( 'limit' => 200, 'return' => 'ids', 'billing_email' => $email ) ) as $id ) {
+				$orders[] = (int) $id;
+			}
+			if ( array() === $orders ) {
+				return array();
+			}
+			$ledger = self::workshop_ledger();
+			$rows   = $ledger->export( $orders );
+			if ( $erase ) {
+				$ledger->erase( $orders, self::now() );
+				return array_map( static fn( array $row ): array => array( 'id' => 'erased-workshop-' . $row['kind'] . '-' . $row['order_id'] . '-' . $row['workshop_id'], 'label' => '', 'value' => '' ), $rows );
+			}
+			$out = array();
+			foreach ( $rows as $row ) {
+				$title = function_exists( 'get_the_title' ) ? (string) get_the_title( $row['workshop_id'] ) : '';
+				$out[] = array(
+					'id'    => 'workshop-' . $row['kind'] . '-' . $row['order_id'] . '-' . $row['workshop_id'] . '-' . $row['slot_key'],
+					'label' => 'attendance' === $row['kind'] ? 'Asistencia a taller' : 'Kit de taller',
+					'value' => ( '' === $title ? 'Taller ' . $row['workshop_id'] : $title ) . ' · sesión ' . $row['slot_key'] . ' · pedido ' . $row['order_id'] . ' · ' . $row['present'] . ' persona(s) · ' . gmdate( 'Y-m-d H:i', $row['at'] ) . ' UTC' . ( 'attendance' === $row['kind'] ? '' : ' · ' . $row['state'] ),
+				);
+			}
+			return $out;
+		} catch ( Throwable $error ) {
+			self::contain( 'privacy_unavailable' );
+			return array();
+		}
 	}
 
 	/**
@@ -6611,7 +7815,7 @@ final class Module {
 					),
 					new \BSC\Chat\Infrastructure\Store\WorkshopCatalog(),
 					$followups,
-					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ) ),
+					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ), true ),
 					self::seat_facts(),
 					self::copy(),
 					self::clock(),
@@ -6691,7 +7895,9 @@ final class Module {
 	 */
 	private static function send_seat_template( string $thread, string $name, array $variables ): string {
 		$who = self::seat_identity( $thread );
-		if ( null === $who || 'whatsapp' !== $who['channel'] || self::ops()->state( self::ACCOUNT, self::TEAM, 'whatsapp' )['paused'] ) {
+		if ( null === $who || 'whatsapp' !== $who['channel'] || $who['account'] !== self::channel_account( 'whatsapp' )
+			|| \BSC\Chat\Application\Workshops\SeatTemplate::NAME !== $name
+			|| self::ops()->state( self::ACCOUNT, self::TEAM, 'whatsapp' )['paused'] ) {
 			return 'failed';
 		}
 		$adapter = self::adapter( 'whatsapp', $who['account'] );
@@ -6701,6 +7907,11 @@ final class Module {
 		$values = array();
 		foreach ( \BSC\Chat\Application\Workshops\SeatTemplate::VARIABLES as $key ) {
 			$values[] = (string) ( $variables[ $key ] ?? '' );
+		}
+		$facts = self::seat_facts()->facts( NotifySeats::FACTS, '', 'whatsapp', array( 'aliases' => array( 'thread:' . $thread ) ) );
+		if ( ! $facts['authorized'] || $facts['withdrawn'] || $facts['issue_open'] || $who !== self::seat_identity( $thread )
+			|| ( 'supervised' === self::$mode && ! self::meta_evidence_ready( 'whatsapp' ) ) ) {
+			return 'failed';
 		}
 		try {
 			$result = $adapter->send_template( $who['account'], $who['sender'], $name, $values );
@@ -6862,6 +8073,19 @@ final class Module {
 	 * @return string|null Resultado del turno, o nulo si el texto sigue su flujo normal.
 	 */
 	private static function after_sales_turn( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
+		if ( preg_match( '/^(?:quiero )?desvincular (?:mi |la )?cuenta(?: de bsc)?[.!]?$/iuD', trim( $text ) )
+			&& 'whatsapp' === self::thread_channel( $thread->id ) ) {
+			if ( ! self::wa_identity_store()->unlink( $thread->id, $thread->version ) ) {
+				return 'discarded';
+			}
+			return self::order_contactable( 'whatsapp', $thread->id, $thread->team_id )
+				? self::order_reply( $thread, 'Este chat ya no tiene acceso a tu cuenta. Tus pedidos siguen igual.' )
+				: 'discarded';
+		}
+		$checkout = self::whatsapp_checkout_turn( $thread, $text );
+		if ( null !== $checkout ) {
+			return $checkout;
+		}
 		$wait = self::workshop_wait_reply( $thread, $text );
 		if ( null !== $wait ) {
 			return $wait;
@@ -6963,29 +8187,6 @@ final class Module {
 	}
 
 	/**
-	 * Cuelga, una sola vez, los ganchos que copian al pedido el hilo que armó el carrito de taller (CNX03).
-	 *
-	 * Sin esto Talleres confirma el cupo pero el chat nunca sabe a quién avisar. Con la bandera apagada no cuelga nada.
-	 */
-	private static function connect_workshop_checkout(): void {
-		if ( ! function_exists( 'add_action' ) || ! self::workshops_on() ) {
-			return;
-		}
-		try {
-			self::once(
-				'workshop_checkout_connected',
-				static function (): bool {
-					add_action( 'woocommerce_checkout_create_order', array( self::class, 'on_workshop_checkout' ), 20, 1 );
-					add_action( 'woocommerce_store_api_checkout_order_processed', array( self::class, 'on_workshop_checkout_saved' ), 20, 1 );
-					return true;
-				}
-			);
-		} catch ( Throwable $error ) {
-			self::contain( 'workshops_unavailable' );
-		}
-	}
-
-	/**
 	 * Recuperación explícita de cobros y devoluciones de un rango de días de Bogotá (PAGO01), para `wp bsc-chat recover_payments`.
 	 *
 	 * Reconcilia con las mismas claves que el barrido diario (repetirla no duplica) y no avisa a ninguna clienta: no usa el aviso de
@@ -7064,15 +8265,16 @@ final class Module {
 				self::say(),
 				static fn(): bool => self::postsale_on(),
 				static fn(): string => wp_generate_uuid4(),
-				'COP'
+				'COP',
+				static fn( Conversation $thread ): bool => ! self::shopping_enabled() || self::order_contactable( self::thread_channel( $thread->id ), $thread->id, $thread->team_id ),
+				self::wa_guest_order( ... )
 			)
 		);
 		return $paid instanceof OnPaid ? $paid : throw new RuntimeException( 'paid_unavailable' );
 	}
 
 	/**
-	 * Aviso de la guía (POS01). Sale sin asesora solo en la demostración local con la autonomía simulada; en el resto queda como
-	 * borrador interno hasta que el negocio decida la autonomía de la guía.
+	 * Aviso de la guía (POS01). Sin permiso de texto automático se deja una sugerencia al equipo.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -7088,7 +8290,9 @@ final class Module {
 				self::clock(),
 				self::say(),
 				static fn(): bool => self::postsale_on(),
-				static fn( string $channel ): bool => 'simulation' === self::$mode && self::simulated_drafted(),
+				static fn( string $channel, string $id, int $team ): bool => self::shopping_enabled()
+					? self::order_contactable( $channel, $id, $team )
+					: 'simulation' === self::$mode && self::simulated_drafted(),
 				static fn(): int => function_exists( 'get_option' ) ? max( 0, (int) get_option( 'bsc_chat_tracking_activated_at', 0 ) ) : 0
 			)
 		);
@@ -7149,9 +8353,31 @@ final class Module {
 		return $issue instanceof OpenIssue ? $issue : throw new RuntimeException( 'issue_unavailable' );
 	}
 
+	/** Respetar la pausa, la sesión y la ventana de servicio del bot sin usar permisos de una persona. */
+	private static function order_contactable( string $channel, string $id, int $team ): bool {
+		try {
+			if ( self::TEAM !== $team || ! self::shopping_automatic( $channel ) ) {
+				return false;
+			}
+			$thread = self::chat()->get( $id, $team );
+			$who = self::seat_identity( $id );
+			if ( null === $thread || ConversationState::Bot !== $thread->state || null === $who || $who['channel'] !== $channel
+				|| $who['identity_id'] !== $thread->identity_id || $who['account'] !== self::channel_account( $channel ) ) {
+				return false;
+			}
+			if ( 'web' === $channel ) {
+				return ! self::web_bot_paused() && self::web_session_alive( $who['sender'] );
+			}
+			return ! self::ops()->state( self::ACCOUNT, $team, $channel )['paused']
+				&& ( 'simulation' === self::$mode || self::meta_evidence_ready( $channel ) )
+				&& self::media_capability( $thread, $channel )['outbound'];
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
+
 	/**
-	 * Pregunta por la entrega cuando vence el plazo de la guía (POS02). En el chat web basta con que haya hilo; por WhatsApp no sale
-	 * hasta que haya un adaptador de ventana y consentimiento.
+	 * Pregunta por la entrega cuando vence el plazo de la guía y el canal permite contactarla (POS02).
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -7170,7 +8396,9 @@ final class Module {
 					self::$dirty = true;
 				},
 				static fn(): bool => self::postsale_on(),
-				static fn( string $channel, string $thread_id, int $team ): bool => 'web' === $channel,
+				static fn( string $channel, string $thread_id, int $team ): bool => self::shopping_enabled()
+					? self::order_contactable( $channel, $thread_id, $team )
+					: 'web' === $channel,
 				static fn( string $carrier ): ?int => self::transit_days( $carrier )
 			)
 		);
@@ -7334,10 +8562,125 @@ final class Module {
 			return $cod;
 		}
 		$done = self::delivery_reply( $thread, $text );
-		if ( null !== $done || 'simulation' !== self::$mode ) {
+		if ( null !== $done ) {
 			return $done;
 		}
+		if ( self::shopping_enabled() ) {
+			$profile = OrderRequest::guest_profile( $text );
+			if ( null !== $profile && 'whatsapp' === self::thread_channel( $thread->id ) ) {
+				if ( ! self::wa_guest_profile_enabled() || ! self::wa_guest_profile()->request( $thread->id, $profile, true ) ) {
+					return self::review_order( $thread );
+				}
+				return self::order_reply( $thread, 'Revisa el correo de la compra para confirmar tu perfil. Nunca compartas el enlace. Si no llega, pide una asesora.' );
+			}
+			$intent = OrderRequest::intent( $text );
+			if ( '' === $intent ) {
+				return null;
+			}
+			if ( ! self::shopping_automatic( self::thread_channel( $thread->id ) ) || 'review' === $intent ) {
+				return self::review_order( $thread );
+			}
+			try {
+				return self::manage_order( $thread, $intent, $text );
+			} catch ( Throwable ) {
+				return self::review_order( $thread );
+			}
+		}
+		if ( 'simulation' !== self::$mode ) {
+			return null;
+		}
 		return self::simulated_postsale( $thread, $text );
+	}
+
+	/** Solo los carritos sin pagar se editan en el chat. Cambiar o anular un pedido requiere revisión. */
+	private static function review_order( Conversation $thread ): string {
+		return self::work()->run(
+			static function () use ( $thread ): string {
+				$current = self::chat()->get( $thread->id, self::TEAM );
+				if ( null === $current || ! $current->accepts_bot_reply( $thread->generation, $thread->version ) ) {
+					return 'discarded';
+				}
+				$next = $current->request_human( 'order_review', self::clock()->now() );
+				self::chat()->save( $next, $current->version );
+				if ( null !== self::$turn_event && self::shopping_automatic( self::thread_channel( $thread->id ) ) ) {
+					$reply = 'Voy a pasar tu solicitud a una asesora para revisar el pedido contigo. Por ahora tu pedido sigue igual.';
+					$next = self::chat()->append( $thread->id, self::TEAM, new Message( $next->sequence_no + 1, 'bot', 'text', $reply, Delivery::Pending ), $next->version );
+					( self::say() )( $next );
+				}
+				self::queue_notice( $next );
+				return 'handoff';
+			}
+		);
+	}
+
+	private static function manage_order( Conversation $thread, string $intent, #[SensitiveParameter] string $text ): string {
+		$wa = self::whatsapp_checkout_enabled() && 'whatsapp' === self::thread_channel( $thread->id );
+		if ( 'coupon' === $intent ) {
+			if ( $wa ) {
+				return self::order_reply( $thread, 'Puedes aplicar el descuento aquí mismo. Cuando veas el resumen con el envío, escribe «cupón» y tu código. Te mostraré el total actualizado antes de pagar.' );
+			}
+			return self::order_reply( $thread, 'En el enlace de tu carrito, escribe el código en «Cupón de descuento». Revisa el descuento y el envío antes de pagar.' );
+		}
+		$customer = self::link_threads()->recognise( $thread->id );
+		if ( null === $customer ) {
+			if ( $wa ) {
+				if ( self::wa_identity_enabled() && self::order_contactable( 'whatsapp', $thread->id, $thread->team_id ) ) {
+					return self::order_reply( $thread, WhatsAppLink::ASK, event: WhatsAppLink::marker( $thread, self::clock()->now()->getTimestamp() ) );
+				}
+				return self::review_order( $thread );
+			}
+			return self::order_reply( $thread, "Para consultar tu cuenta o un pedido, inicia sesión y abre el chat de la tienda. También puedes pedir una asesora. No compartas contraseñas por aquí.\n" . self::access_url() );
+		}
+		if ( 'account' === $intent ) {
+			return self::order_reply( $thread, 'Tu cuenta de BSC está verificada en este chat. ¿Quieres cotizar productos o consultar un pedido?' );
+		}
+		$order = OrderRequest::number( $text );
+		if ( 0 === $order ) {
+			return self::order_reply( $thread, 'Indica un solo pedido en tu solicitud, por ejemplo «Reenvíame el enlace de pago del pedido 123». No envíes datos de tu tarjeta.' );
+		}
+		$result = 'address' === $intent
+			? self::change_address()->handle( $thread->id, self::TEAM, $order, OrderRequest::address( $text ) )
+			: self::resend_pay_link()->handle( $thread->id, self::TEAM, $order );
+		if ( 'sent' === $result['status'] ) {
+			if ( $wa ) {
+				if ( 'simulation' === self::$mode ) {
+					return self::order_reply( $thread, 'Simulación · Te reenviaría el enlace de Wompi de este pedido sin crear otro cobro.' );
+				}
+				// Solo la petición explícita del titular verificado puede renovar el enlace.
+				if ( 'paylink' !== $intent || ! in_array( $order, self::carts()->order_ids( $thread->id, 0, 10 ), true ) ||
+					! WompiCheckout::renew( $order, $thread->id, $thread->generation, $customer, self::clock()->now()->getTimestamp() ) ) {
+					return self::review_order( $thread );
+				}
+			}
+			return self::order_reply( $thread, 'pay-' . $order, 'link' );
+		}
+		if ( '' === $result['message'] ) {
+			return self::review_order( $thread );
+		}
+		// Las solicitudes de dirección y los cobros en revisión pueden haber pasado el hilo a espera.
+		$waiting = in_array( $result['status'], array( 'requested', 'updated', 'duplicate' ), true ) || 'review' === $result['reason'];
+		return self::order_reply( $thread, $result['message'], 'text', $waiting );
+	}
+
+	private static function order_reply( Conversation $thread, string $body, string $kind = 'text', bool $waiting = false, ?string $event = null ): string {
+		return self::work()->run(
+			static function () use ( $thread, $body, $kind, $waiting, $event ): string {
+				$read = self::chat()->get( $thread->id, self::TEAM );
+				$courtesy = $waiting && null !== self::$turn_event && ConversationState::Waiting === $read?->state;
+				if ( null === $read || ( ! $courtesy && ! $read->accepts_bot_reply( $thread->generation, $thread->version ) ) ) {
+					return 'discarded';
+				}
+				if ( null !== $event ) {
+					$read = self::chat()->append( $thread->id, self::TEAM, new Message( $read->sequence_no + 1, 'system', 'event', $event, Delivery::Internal ), $read->version );
+				}
+				$next = self::chat()->append( $thread->id, self::TEAM, new Message( $read->sequence_no + 1, 'bot', $kind, $body, Delivery::Pending ), $read->version );
+				( self::say() )( $next );
+				if ( $courtesy ) {
+					self::queue_notice( $next );
+				}
+				return 'pending';
+			}
+		);
 	}
 
 	/**
@@ -7491,94 +8834,6 @@ final class Module {
 	}
 
 	/**
-	 * Continuidad entre hilos y reconocimiento de la clienta (CX04). Solo `recognise()` está conectado al turno: dice quién es la
-	 * clienta del hilo solo si su identidad está verificada contra una cuenta o su sesión trae un nonce válido. El código de
-	 * WhatsApp se conecta por `continue_on_whatsapp()` (CAN04): el código solo une si el teléfono que la visitante dejó coincide.
-	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function link_threads(): LinkThreads {
-		$links = self::once(
-			'link_threads',
-			static function (): LinkThreads {
-				$store = new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $sid ): ?array => self::page_context()->current( $sid ), self::TEAM );
-				$codes = self::continue_on_whatsapp();
-				return new LinkThreads(
-					self::clock(),
-					$codes,
-					$store->ops(),
-					$store->thread_of_session( ... ),
-					$store->identity_of( ... ),
-					$store->session_of( ... ),
-					$store->threads_of_customer( ... ),
-					// CAN04: el teléfono que la visitante dejó (E.164, guardado por el servidor). Sin él el código no une.
-					static function ( string $thread ): ?string {
-						try {
-							$contact = self::leave_contact()->contact_for_thread( $thread, self::TEAM );
-						} catch ( Throwable $error ) {
-							return null;
-						}
-						$phone = is_array( $contact ) ? ( $contact['phone'] ?? null ) : null;
-						return is_string( $phone ) && 1 === preg_match( '/^\+57[0-9]{10}$/D', $phone ) ? $phone : null;
-					},
-					$store->audit( ... )
-				);
-			}
-		);
-		return $links instanceof LinkThreads ? $links : throw new RuntimeException( 'link_threads_unavailable' );
-	}
-
-	/**
-	 * Clienta verificada del turno en curso, o nulo. Con la posventa apagada nadie está verificada y el asistente trata a toda
-	 * visitante como no verificada, como siempre.
-	 */
-	private static function turn_customer(): ?int {
-		if ( null === self::$turn_thread || ! self::postsale_on() ) {
-			return null;
-		}
-		try {
-			return self::link_threads()->recognise( self::$turn_thread );
-		} catch ( Throwable $error ) {
-			return null;
-		}
-	}
-
-	/**
-	 * Reservas de contacto (OUT03). Solo se usa `reconcile_stale()`: el filtro del correo del tema sigue sin engancharse mientras
-	 * no exista el adaptador real de `ContactFacts`; este, hasta entonces, bloquea todo.
-	 *
-	 * @throws RuntimeException Si el servicio no se puede construir.
-	 */
-	private static function contact_reserve(): ReserveContact {
-		$reserve = self::once(
-			'contact_reserve',
-			static fn(): ReserveContact => new ReserveContact(
-				new ContactReservations( self::db() ),
-				new class() implements ContactFacts {
-					/**
-					 * Sin evidencia real: nadie está autorizado.
-					 *
-					 * @param string              $purpose Motivo.
-					 * @param string              $person Persona.
-					 * @param string              $channel Canal.
-					 * @param array<string,mixed> $subject Sujeto.
-					 * @return array<string,bool>
-					 */
-					public function facts( string $purpose, string $person, string $channel, array $subject ): array {
-						return array(
-							'authorized' => false,
-							'withdrawn'  => true,
-							'purchased'  => false,
-							'issue_open' => false,
-						);
-					}
-				}
-			)
-		);
-		return $reserve instanceof ReserveContact ? $reserve : throw new RuntimeException( 'reserve_unavailable' );
-	}
-
-	/**
 	 * Continuidad del chat web en WhatsApp (CAN04): enlace `wa.me` con código de un solo uso y resumen mínimo.
 	 *
 	 * El número oficial sale del ajuste `bsc_chat_whatsapp_number` (se edita por la API de configuración) y, de respaldo, de `BSC_CHAT_WHATSAPP_NUMBER`; sin él no hay enlace. Los códigos y el resumen viven en
@@ -7635,8 +8890,7 @@ final class Module {
 	}
 
 	/**
-	 * Contactos que la visitante deja fuera de horario (WEB04). Hoy solo se lee el teléfono guardado para comprobar el código de
-	 * CAN04: ninguna ruta guarda contactos, y el aviso al equipo falla cerrado hasta que se conecte.
+	 * Contacto voluntario fuera del horario publicado. La espera se avisa después de confirmar la transacción.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
@@ -7650,12 +8904,15 @@ final class Module {
 				self::copy(),
 				( new ContactVault( self::db(), self::crypto() ) )->ops(),
 				static fn(): bool => self::web_on(),
-				static fn(): ?BusinessHours => null,
-				static fn( string $sid ): bool => self::web_session_alive( $sid ),
-				static fn( string $sid ): bool => self::web_sessions()->hit( 'contact', $sid, 5, 3600 ),
-				static function (): void {
-					throw new RuntimeException( 'contact_notice_unavailable' );
+				static function (): ?BusinessHours {
+					$config = self::config()->published( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL );
+					$hours  = $config['personality']['hours'] ?? null;
+					return is_array( $hours ) ? BusinessHours::from_array( $hours ) : null;
 				},
+				static fn( string $sid ): bool => self::web_session_alive( $sid ),
+				// La cuota por hora al guardar es independiente de las consultas y retiradas por minuto.
+				static fn( string $sid ): bool => self::web_sessions()->hit( 'contactsave', $sid, 5, 3600 ),
+				static fn( Conversation $thread ) => self::queue_notice( $thread ),
 				static fn(): string => '',
 				static function ( string $action, int $actor, int $count ): void {
 					self::audit()->append( new Change( self::TEAM, 'web_contact', 1, self::clock()->now(), null, null, $actor > 0 ? $actor : null, substr( $action, 0, 40 ) . ':' . $count ) );
@@ -7745,6 +9002,86 @@ final class Module {
 		} catch ( Throwable $error ) {
 			self::contain( 'handoff_unavailable' );
 		}
+	}
+
+	/**
+	 * Continuidad entre hilos y reconocimiento de la clienta (CX04). Solo `recognise()` está conectado al turno: dice quién es la
+	 * clienta del hilo solo si su identidad está verificada contra una cuenta o su sesión trae un nonce válido. El código de
+	 * WhatsApp se conecta por `continue_on_whatsapp()` (CAN04): el código solo une si el teléfono que la visitante dejó coincide.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function link_threads(): LinkThreads {
+		$links = self::once(
+			'link_threads',
+			static function (): LinkThreads {
+				$store = new ThreadLinks( self::db(), self::work(), self::crypto(), self::audit(), static fn( string $sid ): ?array => self::page_context()->current( $sid ), self::TEAM );
+				$codes = self::continue_on_whatsapp();
+				return new LinkThreads(
+					self::clock(),
+					$codes,
+					$store->ops(),
+					$store->thread_of_session( ... ),
+					$store->identity_of( ... ),
+					$store->session_of( ... ),
+					$store->threads_of_customer( ... ),
+					// CAN04: el teléfono que la visitante dejó (E.164, guardado por el servidor). Sin él el código no une.
+					static function ( string $thread ): ?string {
+						try {
+							$contact = self::leave_contact()->contact_for_thread( $thread, self::TEAM );
+						} catch ( Throwable $error ) {
+							return null;
+						}
+						$phone = is_array( $contact ) ? ( $contact['phone'] ?? null ) : null;
+						return is_string( $phone ) && 1 === preg_match( '/^\+57[0-9]{10}$/D', $phone ) ? $phone : null;
+					},
+					$store->audit( ... )
+				);
+			}
+		);
+		return $links instanceof LinkThreads ? $links : throw new RuntimeException( 'link_threads_unavailable' );
+	}
+
+	/**
+	 * Clienta verificada del turno en curso, o nulo. Con la posventa apagada nadie está verificada y el asistente trata a toda
+	 * visitante como no verificada, como siempre.
+	 */
+	private static function turn_customer(): ?int {
+		if ( null === self::$turn_thread || ! self::postsale_on() ) {
+			return null;
+		}
+		try {
+			return self::link_threads()->recognise( self::$turn_thread );
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Reservas de contacto (OUT03). Las bajas, la identidad, las compras y las incidencias se comprueban al reservar.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function contact_reserve(): ReserveContact {
+		$reserve = self::once(
+			'contact_reserve',
+			static fn(): ReserveContact => new ReserveContact(
+				new ContactReservations( self::db() ),
+				self::commercial_contacts()
+			)
+		);
+		return $reserve instanceof ReserveContact ? $reserve : throw new RuntimeException( 'reserve_unavailable' );
+	}
+
+	private static function commercial_contacts(): CommercialContactFacts {
+		return new CommercialContactFacts(
+			self::db(), self::crypto(),
+			new ConsentStore( self::db(), self::work(), self::crypto() ),
+			static fn( string $channel ): ?string => self::channel_account( $channel ),
+			( new CommercialCommerce() )->facts( ... ),
+			static fn( string $email, int $user ): string => function_exists( 'bsc_marketing_reminder_person_key' ) ? (string) bsc_marketing_reminder_person_key( $email, $user ) : '',
+			self::TEAM
+		);
 	}
 
 	/**

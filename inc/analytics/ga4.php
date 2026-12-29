@@ -21,13 +21,11 @@ function bsc_ga4_consent_required(): bool {
 }
 
 function bsc_ga4_consent_state(): string {
-	if ( ! bsc_ga4_consent_required() ) {
-		return 'granted';
+	$value = $_COOKIE['bsc_analytics_consent'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Accept only literal preference values.
+	if ( in_array( $value, array( 'granted', 'denied' ), true ) ) {
+		return $value;
 	}
-
-	$value = isset( $_COOKIE['bsc_analytics_consent'] ) ? sanitize_key( wp_unslash( $_COOKIE['bsc_analytics_consent'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only consent state.
-
-	return in_array( $value, array( 'granted', 'denied' ), true ) ? $value : 'unknown';
+	return bsc_ga4_consent_required() ? 'unknown' : 'granted';
 }
 
 function bsc_ga4_has_consent(): bool {
@@ -41,7 +39,7 @@ function bsc_ga4_get_product_item( WC_Product $product, int $quantity = 1, int $
 
 	if ( $terms && ! is_wp_error( $terms ) ) {
 		foreach ( $terms as $term ) {
-			if ( ! $term instanceof WP_Term ) {
+			if ( ! $term instanceof WP_Term || ( function_exists( 'bsc_search_is_excluded_category_term' ) && bsc_search_is_excluded_category_term( $term ) ) ) {
 				continue;
 			}
 
@@ -90,6 +88,8 @@ function bsc_ga4_get_cart_items(): array {
 			$item = bsc_ga4_get_product_item( $product, (int) ( $cart_item['quantity'] ?? 1 ), $index++ );
 			if ( ! empty( $cart_item['bsc_workshop_slot'] ) ) {
 				$item['item_variant'] = (string) $cart_item['bsc_workshop_slot'];
+			} elseif ( ! empty( $cart_item['bsc_product_variant_key'] ) ) {
+				$item['item_variant'] = sanitize_key( (string) $cart_item['bsc_product_variant_key'] );
 			}
 			if ( isset( $cart_item['line_total'] ) ) {
 				$item['price'] = (float) $cart_item['line_total'] / $item['quantity'];
@@ -105,8 +105,10 @@ function bsc_ga4_items_value( array $items ): float {
 	return round( array_sum( array_map( static fn( array $item ): float => $item['price'] * $item['quantity'], $items ) ), wc_get_price_decimals() );
 }
 
-function bsc_ga4_order_items( WC_Abstract_Order $order ): array {
+function bsc_ga4_order_items( WC_Abstract_Order $order, ?WC_Order $parent = null ): array {
 	$items = array();
+	$originals = $order instanceof WC_Order_Refund && $parent && $parent->get_id() === $order->get_parent_id()
+		? $parent->get_items() : array();
 	foreach ( $order->get_items() as $item ) {
 		$quantity = abs( (int) $item->get_quantity() );
 		if ( 0 === $quantity ) {
@@ -117,10 +119,19 @@ function bsc_ga4_order_items( WC_Abstract_Order $order ): array {
 			'item_id'   => (string) ( $item->get_variation_id() ?: $item->get_product_id() ),
 			'quantity'  => $quantity,
 		);
-		$slot = $item->get_meta( '_bsc_workshop_slot' );
+		// WooCommerce may keep only the original line reference on the refund. Never infer the
+		// option from a matching SKU, since that same SKU may occur on several lines.
+		$source = $originals ? ( $originals[ absint( $item->get_meta( '_refunded_item_id' ) ) ] ?? null ) : null;
+		if ( ! $source || $source->get_product_id() !== $item->get_product_id() || $source->get_variation_id() !== $item->get_variation_id() ) {
+			$source = $item;
+		}
+		$slot    = $source->get_meta( '_bsc_workshop_slot' );
+		$variant = $source->get_meta( '_bsc_product_variant_key' );
 		if ( $slot ) {
 			$params['item_variant'] = (string) $slot;
 			$params['item_category'] = 'Talleres';
+		} elseif ( $variant ) {
+			$params['item_variant'] = sanitize_key( (string) $variant );
 		}
 		$params['item_name'] = wp_strip_all_tags( $item->get_name() );
 		$params['price']     = abs( (float) $item->get_total() ) / $quantity;
@@ -152,7 +163,7 @@ function bsc_ga4_refund_payload( WC_Order $order, WC_Order_Refund $refund ): arr
 		'shipping'       => $shipping,
 		'currency'       => $order->get_currency(),
 	);
-	$items = bsc_ga4_order_items( $refund );
+	$items = bsc_ga4_order_items( $refund, $order );
 	if ( $items ) {
 		$params['items'] = $items;
 	}
@@ -207,6 +218,36 @@ function bsc_ga4_checkout_fragment( array $fragments ): array {
 }
 add_filter( 'woocommerce_update_order_review_fragments', 'bsc_ga4_checkout_fragment' );
 
+/** Match the cards just rendered, including price and rank after a filter change. */
+function bsc_ga4_catalog_list( bool $search = false ): array {
+	$items = array();
+	foreach ( bsc_catalog_visible_items() as $index => $card ) {
+		if ( ! empty( $card['product_id'] ) ) {
+			$item = array(
+				'item_id'   => $card['sku'] ?: (string) $card['product_id'],
+				'item_name' => $card['name'],
+				'price'     => $card['price'],
+				'quantity'  => 1,
+				'index'     => $index,
+			);
+			if ( $card['brand'] ) {
+				$item['item_brand'] = $card['brand'];
+			}
+			foreach ( $card['categories'] as $i => $category ) {
+				$item[ 0 === $i ? 'item_category' : 'item_category' . ( $i + 1 ) ] = $category;
+			}
+			$items[] = $item;
+		}
+	}
+
+	return $items ? array(
+		'currency'       => get_woocommerce_currency(),
+		'item_list_id'   => $search ? 'search_results' : 'catalog',
+		'item_list_name' => $search ? 'Search results' : 'Catalog',
+		'items'          => $items,
+	) : array();
+}
+
 function bsc_ga4_output_page_events(): void {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		return;
@@ -251,36 +292,9 @@ function bsc_ga4_output_page_events(): void {
 	} elseif ( is_checkout() && ! is_wc_endpoint_url( 'order-pay' ) && ! is_wc_endpoint_url( 'cancelled' ) ) {
 		echo bsc_ga4_json_tag( 'bsc-ga4-checkout', bsc_ga4_checkout_data() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded JSON from WordPress's inline script helper.
 		return;
-	} elseif ( is_product_category() || is_search() ) {
-		$items = array();
-		foreach ( bsc_catalog_visible_items() as $index => $card ) {
-			if ( ! empty( $card['product_id'] ) ) {
-				$item = array(
-					'item_id'   => $card['sku'] ?: (string) $card['product_id'],
-					'item_name' => $card['name'],
-					'price'     => $card['price'],
-					'quantity'  => 1,
-					'index'     => $index,
-				);
-				if ( $card['brand'] ) {
-					$item['item_brand'] = $card['brand'];
-				}
-				foreach ( $card['categories'] as $i => $category ) {
-					$item[ 0 === $i ? 'item_category' : 'item_category' . ( $i + 1 ) ] = $category;
-				}
-				$items[] = $item;
-			}
-		}
-
-		if ( ! empty( $items ) ) {
-			$event_name = 'view_item_list';
-			$params     = array(
-				'currency'       => get_woocommerce_currency(),
-				'item_list_id'   => is_search() ? 'search_results' : 'catalog',
-				'item_list_name' => is_search() ? 'Search results' : 'Catalog',
-				'items'          => $items,
-			);
-		}
+	} elseif ( is_shop() || is_product_category() || is_search() ) {
+		$event_name = 'view_item_list';
+		$params     = bsc_ga4_catalog_list( is_search() );
 	}
 
 	if ( '' === $event_name || empty( $params ) ) {

@@ -136,7 +136,7 @@ async function mount(page, { width = 390, height = 844, srv = server() } = {}) {
 		if (url.origin !== ORIGIN) return route.abort('blockedbyclient');
 		if (url.pathname === '/producto/serum-de-ensayo/') return route.fulfill({ contentType: 'text/html', body: html });
 		if (url.pathname.startsWith('/wp-json/bsc-chat/v1/web/')) return srv.handle(route);
-		if (url.pathname.startsWith('/bsc-compra/')) {
+		if (url.pathname.startsWith('/bsc-compra/') || url.pathname.startsWith('/checkout/order-pay/')) {
 			navigations.push(url.href);
 			return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Revisión del pedido</title><h1>Revisión del pedido</h1>' });
 		}
@@ -177,6 +177,22 @@ async function shot(page, info, name) {
 }
 
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
+
+test('el pago pendiente de WooCommerce se abre tras el clic y solo dentro de la tienda', async ({ page }) => {
+	const { srv, navigations, outside } = await mount(page, { width: 390, height: 844 });
+	await conversation(page, srv);
+	const pending = ORIGIN + '/checkout/order-pay/123/?pay_for_order=true&key=wc_order_demo';
+	for (const bad of [pending + '&next=x', pending.replace(ORIGIN, 'https://otro.test')]) {
+		srv.goUrl = bad;
+		await action(page).click();
+		await expect(action(page)).toBeEnabled();
+		expect(navigations).toEqual([]);
+	}
+	srv.goUrl = pending;
+	await action(page).click();
+	await expect.poll(() => navigations).toEqual([pending]);
+	expect(outside).toEqual([]);
+});
 
 for (const [width, height] of [[390, 570], [1366, 768], [390, 844]]) {
 	test(`${width}×${height}: el botón aparece sin la dirección, se activa con el teclado y navega a la tienda`, async ({ page }, info) => {

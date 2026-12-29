@@ -121,7 +121,7 @@ final class ComposeReply {
 	 * @return array{status:string,text:?string,reason:string,violations:list<string>,tools:list<string>,citations:list<array{entry_id:int,title:string,source:string}>}
 	 * @throws InvalidArgumentException Si falta la plantilla de traspaso.
 	 */
-	public function handle( string $thread, string $request, #[SensitiveParameter] string $text, #[SensitiveParameter] SafeContext $context, AutonomyLevel $level, ?Closure $guidance = null, ?Intent $intent = null, #[SensitiveParameter] string $name = '' ): array {
+	public function handle( string $thread, string $request, #[SensitiveParameter] string $text, #[SensitiveParameter] SafeContext $context, AutonomyLevel $level, ?Closure $guidance = null, ?Intent $intent = null, #[SensitiveParameter] string $name = '', bool $with_card = false ): array {
 		if ( AutonomyLevel::Drafted !== $level && AutonomyLevel::Suggest !== $level ) {
 			return $this->result( 'skip', null, 'level_template' );
 		}
@@ -130,6 +130,8 @@ final class ComposeReply {
 		}
 		$block        = $this->guidance_text( $guidance );
 		$observations = array();
+		// El mapa de referencias vive solo durante el turno y nunca se incorpora al contexto del modelo.
+		$offers = array();
 		$used         = array();
 		for ( $step = 1; $step <= self::MAX_TOOLS + 1; $step++ ) {
 			$id = $request . '#' . $step;
@@ -153,7 +155,17 @@ final class ComposeReply {
 			}
 			$this->settle( $thread, $id, null === $tokens ? null : array( $cost, $tokens ), $started, null === $tokens );
 			if ( 'reply' === ( $next['kind'] ?? null ) && is_string( $next['text'] ?? null ) ) {
-				return $this->finish( $next['text'], $observations, $used, $level, self::guard_context( $context->text, $name ), $intent );
+				$out = $this->finish( $next['text'], $observations, $used, $level, self::guard_context( $context->text, $name ), $intent );
+				if ( $offers && 'reply' === $out['status'] && preg_match_all( '/\[\[name:(t[0-9]+p[0-9]+)\]\]/', $next['text'], $matches ) ) {
+					$refs = array_unique( $matches[1] );
+					if ( count( $refs ) <= 3 && count( $refs ) === count( $matches[1] ) && ! array_diff( $refs, array_keys( $offers ) ) ) {
+						$out['choices'] = array_map( static fn( string $ref ) => $offers[ $ref ], $refs );
+					}
+					if ( 1 === count( $refs ) && isset( $offers[ $refs[0] ] ) ) {
+						$out['offer'] = $offers[ $refs[0] ];
+					}
+				}
+				return $out;
 			}
 			if ( 'tool' !== ( $next['kind'] ?? null ) || ! is_string( $next['tool'] ?? null ) || ! is_array( $next['args'] ?? null ) ) {
 				return $this->handoff( 'writer_invalid', $used );
@@ -162,7 +174,11 @@ final class ComposeReply {
 				return $this->handoff( 'too_many_tools', $used );
 			}
 			try {
-				$result = $this->tools->run( $next['tool'], $next['args'], count( $observations ) + 1 );
+				$call = count( $observations ) + 1;
+				$remember = $with_card ? static function ( string $ref, \BSC\Chat\Domain\Sales\ProductOffer $offer ) use ( &$offers, $call ): void {
+					$offers[ 't' . $call . $ref ] = $offer;
+				} : null;
+				$result = $this->tools->run( $next['tool'], $next['args'], $call, $remember );
 			} catch ( InvalidArgumentException $error ) {
 				return $this->handoff( 'tool_rejected', $used );
 			} catch ( Throwable $error ) {

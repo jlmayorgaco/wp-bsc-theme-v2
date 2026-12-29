@@ -26,7 +26,7 @@ Guía de medición de PERF02 (cambio 922ed33 y PERF04). Sirve para repetir el en
 
 ```bash
 export PATH="$(ls -d $HOME/AppData/Roaming/Local/lightning-services/php-8.2*/bin/win64|head -1):$PATH"
-export BSC_WP_ROOT='C:\Users\walla\Local Sites\bsc\app\public'
+export BSC_WP_ROOT='/ruta/local/bsc/app/public'
 NODE_PATH="$PWD/node_modules" npx --no-install playwright test tests/e2e/smoke/bsc-chat-perf02.spec.js --project=desktop --workers=1 --retries=0
 # Coste SQL del servidor (MySQL desechable): ver el apartado siguiente.
 PERF04_MEDIR=1 php plugins/bsc-chat/tests/run.php PERF04

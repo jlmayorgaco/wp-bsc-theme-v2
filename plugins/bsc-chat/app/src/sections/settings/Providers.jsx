@@ -9,6 +9,7 @@
 import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, Notice, fatalKind } from '../assistant/common.jsx';
 import { whenYear } from './format.js';
+import { ConnectionGuide } from './Channels.jsx';
 
 const LABELS = {
   deepseek: 'DeepSeek',
@@ -28,7 +29,7 @@ const PURPOSES = {
   deepseek: 'Permite que el asistente redacte respuestas con DeepSeek.',
   openai: 'Reservada para OpenAI. Aún no tiene conexión en el chat.',
   anthropic: 'Reservada para Anthropic. Aún no tiene conexión en el chat.',
-  gemini: 'Reservada para Gemini. Aún no tiene conexión en el chat.',
+  gemini: 'Reconoce productos en fotos de WhatsApp con permiso. Requiere visión activa y límites de gasto.',
   transcriber: 'Permite transcribir las notas de voz de las clientas.',
   meta_token: 'Permite que el chat envíe y descargue mensajes de WhatsApp.',
   meta_app: 'Permite comprobar que los avisos que llegan de Meta son auténticos.',
@@ -226,6 +227,15 @@ export function Providers({ config, client }) {
   const alive = useRef(true);
   const root = useRef(null);
   const allowed = config.canManageKeys !== false;
+  const [connection, setConnection] = useState(null);
+  async function refreshConnection() {
+    if (!allowed) return;
+    try {
+      const data = await client.get('channel-setup');
+      setConnection(data.deepseek || null);
+    } catch { setConnection(null); }
+  }
+  useEffect(() => { refreshConnection(); }, [allowed, client]);
 
   useEffect(() => {
     if (!focus || !root.current) return;
@@ -301,6 +311,8 @@ export function Providers({ config, client }) {
       const next = await request();
       if (!valid(next)) throw new Error('Respuesta no válida.');
       setData(next);
+      setConnection(null);
+      await refreshConnection();
       ok(next);
     } catch (error) {
       if (!alive.current || lock(error)) return;
@@ -380,6 +392,7 @@ export function Providers({ config, client }) {
             </div>
           ) : (
             <div data-main>
+              {connection ? <ConnectionGuide connection={connection} client={client} onRefresh={refreshConnection} /> : null}
               <ul className="bsc-set__providers" data-providers aria-label="Proveedores">
                 {data.providers.map((p) => <ProviderRow p={p} file={data.file} busy={busy} onSave={saveKey} onDelete={removeKey} key={p.id} />)}
               </ul>

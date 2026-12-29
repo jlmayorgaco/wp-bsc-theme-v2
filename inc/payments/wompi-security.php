@@ -201,9 +201,15 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 			$fulfilled  = in_array( $order->get_status(), array( 'preparing', 'shipped', 'completed', 'refunded' ), true );
 			$recognized = '' !== $accepted ? $accepted : ( ( $paid || $fulfilled ) ? $order->get_transaction_id() : '' );
 			$action     = bsc_wompi_payment_action( $order->get_status(), $paid, $recognized, $id, $status );
+			$pending_id = (string) $order->get_meta( '_bsc_wompi_pending_id', true );
+			// Recheck under the order lock. A late decline must not release a newer attempt's stock.
+			if ( 'fail' === $action && '' !== $pending_id && $id !== $pending_id ) {
+				$action = 'ignore';
+			}
 			$verified   = $accepted === $id && $order->get_transaction_id() === $id && ( $paid || $fulfilled );
 			// Old versions could mark an APPROVED event handled without persisting its payment.
-			if ( in_array( $event_key, $seen, true ) && ( 'APPROVED' !== $status || $verified || ( 'review' === $action && 'multiple_approved_transactions' === $order->get_meta( '_bsc_payment_review_required', true ) ) ) ) {
+			$reviewed = 'review' === $action && in_array( $order->get_meta( '_bsc_payment_review_required', true ), array( 'multiple_approved_transactions', 'voided' ), true );
+			if ( in_array( $event_key, $seen, true ) && ( 'APPROVED' !== $status || $verified || $reviewed ) ) {
 				if ( 'APPROVED' === $status && $verified ) {
 					do_action( 'bsc_wompi_payment_verified', (int) $reference );
 				}
@@ -231,7 +237,9 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 					return new WP_Error( 'bsc_payment_incomplete', 'El estado del intento no quedó guardado.' );
 				}
 			} elseif ( 'review' === $action ) {
-				$order->update_meta_data( '_bsc_payment_review_required', 'multiple_approved_transactions' );
+				if ( 'voided' !== $order->get_meta( '_bsc_payment_review_required', true ) ) {
+					$order->update_meta_data( '_bsc_payment_review_required', 'multiple_approved_transactions' );
+				}
 				$note = 'Wompi reportó otra transacción aprobada: ' . $id . '. Revisar conciliación; se conservó el pago registrado.';
 			} elseif ( 'VOIDED' === $status && ( $paid || '' !== $accepted ) && $recognized === $id ) {
 				// Voids of a settled payment require reconciliation, not an automatic stock return.
@@ -240,6 +248,9 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 			}
 			if ( in_array( $action, array( 'approve', 'record' ), true ) ) {
 				$order->update_meta_data( '_bsc_wompi_approved_id', $id );
+				if ( $accepted !== $id || ! $order->get_meta( '_bsc_wompi_approved_environment', true ) ) {
+					$order->update_meta_data( '_bsc_wompi_approved_environment', bsc_wompi_environment() );
+				}
 				// Solo lectura para el chat: el monto que Wompi aprobó (ya coincide con el pedido en `bsc_wompi_transaction_matches_order`).
 				if ( is_numeric( $transaction->amount_in_cents ?? null ) ) {
 					$order->update_meta_data( '_bsc_wompi_approved_cents', (string) max( 0, (int) $transaction->amount_in_cents ) );
@@ -248,8 +259,7 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 					$note = 'Pago Wompi verificado. Transacción: ' . $id;
 				}
 			}
-			// Solo lectura para el chat: marca el cobro asíncrono (PSE, Nequi, transferencia) que sigue en curso y la quita con cualquier resultado.
-			$pending_id = (string) $order->get_meta( '_bsc_wompi_pending_id', true );
+			// Chat y checkout consultan esta marca mientras el banco resuelve el cobro asíncrono.
 			if ( 'PENDING' === $status ) {
 				if ( ! $paid && ! $fulfilled && '' === $accepted && $pending_id !== $id ) {
 					$order->update_meta_data( '_bsc_wompi_pending_id', $id );

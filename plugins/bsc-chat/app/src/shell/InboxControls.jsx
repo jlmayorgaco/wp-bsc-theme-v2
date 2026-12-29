@@ -2,9 +2,15 @@
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 
 const paths = {
+  add: 'M12 5v14M5 12h14',
+  person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a8 6 0 0 1 16 0v1',
+  tag: 'M3 3h9l9 9-9 9-9-9ZM8 8h.1',
+  forward: 'm9 6 6 6-6 6',
+  waves: 'M1 6q2.2-2.8 4.4 0t4.4 0 4.4 0 4.4 0 4.4 0M1 12q2.2-2.8 4.4 0t4.4 0 4.4 0 4.4 0 4.4 0M1 18q2.2-2.8 4.4 0t4.4 0 4.4 0 4.4 0 4.4 0',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   bag: 'M4 8h16l1 13H3L4 8Zm4 1V6a4 4 0 0 1 8 0v3',
   back: 'm15 5-7 7 7 7',
+  nextChat: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 11h8m-3-3 3 3-3 3',
   send: 'M12 20V4m-7 7 7-7 7 7',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
   close: 'm6 6 12 12M6 18 18 6',

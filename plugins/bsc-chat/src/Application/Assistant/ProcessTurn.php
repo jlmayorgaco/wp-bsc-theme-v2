@@ -172,7 +172,9 @@ final class ProcessTurn {
 		?callable $proposal = null,
 		?callable $after_sales = null,
 		?callable $cover = null,
-		private readonly ?Admission $admission = null
+		private readonly ?Admission $admission = null,
+		private readonly ?array $settings = null,
+		private readonly bool $whatsapp_checkout = false
 	) {
 		$this->cover      = null === $cover ? null : Closure::fromCallable( $cover );
 		$this->after_sales = null === $after_sales ? null : Closure::fromCallable( $after_sales );
@@ -227,6 +229,13 @@ final class ProcessTurn {
 		if ( ! ( $this->enabled )( $thread ) ) {
 			return 'discarded';
 		}
+		// Una solicitud explícita conserva su motivo aunque falle el aviso de espera o el canal sea manual.
+		$human_request = null !== $this->escape && $this->escape->is_request( $text );
+		// Una baja siempre se tramita. Un canal manual va a la bandeja antes de invocar IA o ejecutar una venta.
+		if ( null !== $this->settings && ( 'manual' === $this->settings['mode']
+			|| ! in_array( ( $this->channel )( $thread ), $this->settings['channels'], true ) ) ) {
+			return $this->hand_over( $id, $team, $generation, $version, $human_request ? EscapeHatch::REASON : 'action_or_classification_unavailable' );
+		}
 		$injected = self::injected( $text, $this->context );
 		// La salida a una asesora tiene prioridad sobre cualquier otro flujo. Una inyección no se contesta como pregunta de
 		// identidad, pero si además pide a una persona, la derivación sigue. Si el hatch falla, siguen las reglas locales.
@@ -240,11 +249,18 @@ final class ProcessTurn {
 				unset( $error );
 			}
 		}
+		// Un fallo al preparar la respuesta de traspaso nunca devuelve la petición al clasificador o al bot.
+		if ( $human_request ) {
+			return $this->hand_over( $id, $team, $generation, $version, EscapeHatch::REASON );
+		}
 		// Salud y riesgo (VENTA02): medicación, embarazo, menores, reacción adversa o enfermedad pasan a una asesora antes de cualquier
 		// cotización, cambio o respuesta. Un solo léxico en `AssistantPolicy`, igual para las reglas locales, el simulador y la IA.
 		$risky  = ! $injected && ( $risk || null !== AssistantPolicy::health_risk( $text ) );
 		$denies = AssistantPolicy::denies_action( $text );
 		// La respuesta a la pregunta de entrega (POS02) va antes del bot: «1», «2» o «3» no es una pregunta para el asistente (CON04).
+		if ( ! $thread->accepts_bot_reply( $generation, $version ) ) {
+			return 'discarded';
+		}
 		if ( null !== $this->after_sales && ! $injected && ! $risky ) {
 			try {
 				$done = ( $this->after_sales )( $thread, $text );
@@ -253,10 +269,13 @@ final class ProcessTurn {
 				}
 			} catch ( Throwable $error ) {
 				unset( $error );
+				if ( $this->whatsapp_checkout && 'whatsapp' === ( $this->channel )( $thread ) ) {
+					return $this->hand_over( $id, $team, $generation, $version );
+				}
 			}
 		}
 		// La aprobación de la selección va después de la salida a una asesora y solo con una cotización viva (CON03).
-		if ( null !== $this->sales && null !== $this->live && ! $injected && ! $risky ) {
+		if ( null !== $this->sales && null !== $this->live && ! $injected && ! $risky && $this->topic_enabled( 'catalog' ) ) {
 			$done = $this->sell( $thread, $generation, $version, $text, $denies );
 			if ( null !== $done ) {
 				return $done;
@@ -273,6 +292,7 @@ final class ProcessTurn {
 		$request = hash( 'sha256', $id . ':' . $generation . ':' . $version . ( 'voice' === $origin ? ':voice' : '' ) );
 		$held    = null;
 		$dropped = false;
+		$offer   = null;
 		if ( $injected ) {
 			// Una inyección no llega al modelo ni gasta: solo se anota en el resumen de admisión (IA32).
 			$this->admit( $thread, $request, $text, $origin, false, true );
@@ -324,8 +344,11 @@ final class ProcessTurn {
 					$classifier = ( $this->classifier )( $id, $request );
 					$intent     = null === $classifier ? Intent::Human : $classifier->classify( $context );
 				}
+				if ( in_array( $intent, array( Intent::Explore, Intent::Stock, Intent::PriceConcern, Intent::CompareSizes, Intent::LowerSpend, Intent::Buy ), true ) && ! $this->topic_enabled( 'catalog' ) ) {
+					$intent = Intent::Human;
+				}
 				if ( ! $dropped && Intent::Human !== $intent ) {
-					[ $reply, $handoff, $checked ] = $this->respond( $intent, $context, $thread, $request, $text, $model );
+					[ $reply, $handoff, $checked, $offer ] = $this->respond( $intent, $context, $thread, $request, $text, $model ) + array( 3 => null );
 				}
 			}
 		} catch ( Throwable $error ) {
@@ -343,7 +366,7 @@ final class ProcessTurn {
 			return 'limited';
 		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope ): string {
+			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope, $offer ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
@@ -385,6 +408,16 @@ final class ProcessTurn {
 					$this->store->save( $next, $current->version );
 					( $this->notify )( $next );
 					return null === $reply ? 'handoff' : 'suggested';
+				}
+				if ( 'web' === $channel && null !== $offer ) {
+					$marker = \BSC\Chat\Application\Web\ProductCards::marker( $offer->product_id, $offer->variation_id );
+					if ( mb_strlen( $reply . $marker, 'UTF-8' ) < 1988 ) {
+						$reply .= ' ' . $marker;
+					}
+				}
+				if ( 'whatsapp' === $channel && $this->whatsapp_checkout && is_array( $offer ) && $offer ) {
+					$marker = \BSC\Chat\Application\Sales\WhatsAppOptions::remember( $current, $offer, $this->clock->now()->getTimestamp() );
+					$current = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'system', 'event', $marker, Delivery::Internal ), $current->version );
 				}
 				$next = $this->store->append( $id, $team, new Message( $current->sequence_no + 1, 'bot', 'text', $reply, Delivery::Pending ), $current->version );
 				( $this->enqueue )( $next );
@@ -484,15 +517,18 @@ final class ProcessTurn {
 	 * @param string $id Hilo.
 	 * @param int    $team Equipo.
 	 */
-	private function hand_over( string $id, int $team ): string {
+	private function hand_over( string $id, int $team, ?int $generation = null, ?int $version = null, string $reason = 'action_or_classification_unavailable' ): string {
 		return $this->work->run(
-			function () use ( $id, $team ): string {
+			function () use ( $id, $team, $generation, $version, $reason ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ConversationState::Waiting === $current->state || ConversationState::Human === $current->state ) {
 					return 'discarded';
 				}
+				if ( null !== $generation && null !== $version && ! $current->accepts_bot_reply( $generation, $version ) ) {
+					return 'discarded';
+				}
 				$this->mark( $current );
-				$next = $current->request_human( 'action_or_classification_unavailable', $this->clock->now() );
+				$next = $current->request_human( $reason, $this->clock->now() );
 				$this->store->save( $next, $current->version );
 				( $this->notify )( $next );
 				return 'handoff';
@@ -590,7 +626,7 @@ final class ProcessTurn {
 	 */
 	private function respond( Intent $intent, SafeContext $context, Conversation $thread, string $request, #[\SensitiveParameter] string $text, bool $model = true ): array {
 		$level = $this->autonomy->level( $intent->value, ( $this->channel )( $thread ) );
-		if ( null !== $this->advisor && Intent::Explore === $intent ) {
+		if ( null !== $this->advisor && Intent::Explore === $intent && $this->topic_enabled( 'bundles' ) ) {
 			$step = $this->advisor->handle( $thread->id, $thread->team_id, $text );
 			if ( in_array( $step['status'], array( RoutineAdvisor::ASK, RoutineAdvisor::PROPOSE ), true ) && null !== $step['reply'] ) {
 				return array( $step['reply'], false, false );
@@ -601,10 +637,27 @@ final class ProcessTurn {
 		}
 		if ( $model && null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) && AutonomyLevel::Template !== $level ) {
 			$memory = null === $this->memory ? $context : $this->memory->context( $thread->id, $thread->team_id, $text );
-			$out    = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ) );
+			$channel = ( $this->channel )( $thread );
+			$wa = $this->whatsapp_checkout && 'whatsapp' === $channel;
+			$out = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ), $wa || 'web' === $channel );
 			switch ( $out['status'] ) {
 				case 'reply':
-					return array( $out['text'], false, false );
+					if ( $wa ) {
+						$choices = $out['choices'] ?? array();
+						$reply = $out['text'];
+						if ( preg_match( '~https?://|www\.~i', $reply ) ) {
+							if ( ! $choices ) {
+								return array( null, true, false );
+							}
+							$lines = array();
+							foreach ( $choices as $choice ) {
+								$lines[] = $choice->label . ' · $' . number_format( $choice->price->cents / 100, $choice->price->cents % 100 ? 2 : 0, ',', '.' );
+							}
+							$reply = implode( "\n", $lines ) . "\n" . ( 1 === count( $lines ) ? '¿Lo agrego a tu pedido? Dime «agrega ese».' : '¿Cuál te gusta más? Puedes decirme «el segundo».' );
+						}
+						return array( $reply, false, false, $choices );
+					}
+					return array( $out['text'], false, false, $out['offer'] ?? null );
 				case 'suggest':
 					return array( $out['text'], false, true );
 				case 'handoff':
@@ -612,6 +665,10 @@ final class ProcessTurn {
 			}
 		}
 		return array( $this->actions->execute( $intent, $context, $thread ), false, false );
+	}
+
+	private function topic_enabled( string $topic ): bool {
+		return null === $this->settings || in_array( $topic, $this->settings['topics'], true );
 	}
 
 	/**
@@ -640,7 +697,8 @@ final class ProcessTurn {
 		$pattern = '/(?<![\p{L}\p{N}])(?i:soy|me llamo|mi nombre es)\s+(\p{Lu}\p{Ll}{2,19}(?:\s+\p{Lu}\p{Ll}{2,19})?)/u';
 		$sources = array( $text );
 		try {
-			foreach ( array_reverse( $this->store->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - ThreadMemory::WINDOW ) ) ) as $message ) {
+			$recent = $this->store->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - ThreadMemory::WINDOW ) );
+			foreach ( array_reverse( ThreadMemory::without_checkout( $recent ) ) as $message ) {
 				if ( 'customer' === $message->author ) {
 					$sources[] = $message->body;
 				}

@@ -9,11 +9,11 @@
 | Campo de pruebas de Asistente | Conversación de prueba según la configuración permitida | No crea una tienda ficticia ni habilita API real |
 | [Demo de tienda](../PROBAR-LOCAL.md) | Widget y partes del flujo de prueba PHP | Puede escribir en su base configurada. Aún requiere ayuda técnica para simular pedidos |
 | [Ensayos por rol](PRUEBAS-ADVERSARIALES.md) | Comportamiento observado de componentes y UI compilada con datos inventados | No prueban cobro, envío ni publicación reales |
-| Selector integrado en wp-admin · pendiente SIM01–09 y QA11 | Mismos procesos de aplicación con adaptadores aislados | Solo se acepta con prueba de cero efectos externos |
+| [Selector integrado en wp-admin](../PROBAR-LOCAL.md) | Ocho áreas y práctica por canal con tres roles, compra guiada, fallos y transporte Meta local | La historia usa estados comerciales sintéticos. QA11 y el ensayo real de proveedores requieren evidencia independiente. |
 
 Para repetir la validación del prototipo desde la raíz del tema usar `node docs/chat-bsc/plan/probar-simulador.cjs`. Recorre cinco historias, 21 pasos, tres roles y alternativas en 1366 × 768, 390 × 844 y 320 × 640. Exige cero peticiones externas, enlaces de ficha existentes y notas privadas fuera de la vista de clienta.
 
-## Selector de datos pendiente de implementación
+## Selector de datos y práctica integrada
 
 | Contexto | Visualización | Efectos |
 |---|---|---|
@@ -23,12 +23,14 @@ Para repetir la validación del prototipo desde la raíz del tema usar `node doc
 
 [SIM01](tickets/SIM01.md) aísla la ejecución. [SIM08](tickets/SIM08.md) genera dos tamaños, muestra mínima y 50 perfiles con seis meses de actividad. [SIM02](tickets/SIM02.md) aporta rutas de ensayo. [SIM09](tickets/SIM09.md) conecta las vistas y separa caché, datos y efectos. [SIM03](tickets/SIM03.md) expone el interruptor. [SIM04](tickets/SIM04.md) da control de roles, reloj y actividad entrante. SIM05–07 amplían historias con pagos, incidentes, campañas y métricas.
 
-## Contrato del modo integrado
+## Contrato objetivo y alcance pendiente
+
+La interfaz de práctica usa `read?path=practice` y `commands` con `command=practice` sobre la ejecución activa. Ver [contrato REST](../contratos/Simulacion.yaml) y [guía de uso](../PROBAR-LOCAL.md). Las historias más amplias que siguen son objetivos de aceptación. El modo local todavía no reproduce todas las operaciones comerciales, adjuntos, automatizaciones o campañas del producto.
 
 La persona cambia de Tienda a Datos demo en la cabecera de Chat BSC. En móvil el control está dentro de Secciones. Practicar abre el escenario guiado del mismo entorno. Se conserva la navegación de WordPress. Encabezado persistente «Demo · sin envíos», modo real de tienda separado, botón Salir, escenario, rol y reloj. El rol representa la vista del ejercicio y jamás amplía permisos de la sesión WP. En móvil una sola tarea y regreso al punto anterior. Sin acceso denegar también en REST.
 
 - SIM01 crea una ejecución con semilla, zona horaria de la tienda, generación, caducidad y almacenamiento aislados por sitio y actor. Al terminar, borrar solo su mundo y anular trabajos viejos. Instanciar puertos falsos incluso si existen credenciales reales. Ausencia de adaptador bloquea el inicio.
-- SIM02 propone bajo `bsc-chat/v1` las rutas `GET /simulation/scenarios`, `POST /simulation/runs`, `GET /simulation/runs/{id}?after=cursor`, `POST /simulation/runs/{id}/events`, `POST /simulation/runs/{id}/advance` y `DELETE /simulation/runs/{id}`. Proteger por capacidad y nonce. Estas rutas son diseño pendiente. No confundirlas con la ruta actual del campo de pruebas.
+- SIM02 expone bajo `bsc-chat/v1` las rutas `GET /simulation/scenarios`, `POST /simulation/runs`, `GET /simulation/runs/{id}?after=cursor`, `POST /simulation/runs/{id}/events`, `POST /simulation/runs/{id}/advance` y `DELETE /simulation/runs/{id}`. SIM09 añade `GET /simulation/runs/{id}/read` y `POST /simulation/runs/{id}/commands`. Requieren capacidad y nonce. El campo de pruebas tiene una ruta distinta.
 - Los comandos incluyen `event_id`, `expected_version`, `role`, `kind` y datos validados contra el escenario. Devolver versión, hora virtual, vista filtrada, cambios y efectos interceptados. Misma clave y cuerpo devuelve el resultado original. Clave reutilizada con otro cuerpo o versión atrasada da conflicto. Rechazar destinos reales, URLs y archivos libres.
 - SIM03 y SIM04 muestran la conversación, la bandeja de prueba y supervisión de una ejecución. La clienta nunca ve notas, reglas internas o datos de terceros. La asesora no ve secretos ni puede otorgarse permisos. Solo supervisión puede inspeccionar la explicación redactada, nunca razonamiento interno del modelo. Al salir restaurar el hilo real y su borrador autorizado.
 - SIM05 usa Woo, Wompi y transportadora ficticios. SIM06 sustituye Web, WhatsApp, Instagram y DeepSeek. SIM07 controla calendario, campañas, taller e informes. No persistir entradas de ensayo en tablas comerciales, Pixel, CAPI, GA4, correos o cron de producción.

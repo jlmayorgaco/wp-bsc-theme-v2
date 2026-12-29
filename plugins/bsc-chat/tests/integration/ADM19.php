@@ -445,7 +445,8 @@ try {
 			$filters = Module::privacy_exporters( array( 'otro' => 1 ) );
 			adm19_same( $filters, array( 'otro' => 1 ), 'apagado: la privacidad no añade nada' );
 			$boot();
-			adm19_same( count( $GLOBALS['routes'] ), 98, 'encendido: 40 rutas previas más 8 de conocimiento, 3 de autonomía, 6 de guías, 4 de proveedores (ADM20) 14 de OPS04 y CAN04 (campo de pruebas, activación de canales y número público de WhatsApp, auditoría, acciones adicionales y seguimientos) y 13 de OPS05 (7 de campañas con resultados, 2 de reportes, 2 de automatizaciones y 2 de demanda perdida y objeciones) y 10 de guiones por etapa (IA27)' );
+			adm19_same( isset( $GLOBALS['routes']['POST /connection-check/verify'] ), true, 'comprobación explícita de acceso' );
+			adm19_same( count( $GLOBALS['routes'] ), 99, 'encendido: 40 rutas previas más 8 de conocimiento, 3 de autonomía, 6 de guías, 4 de proveedores (ADM20) 14 de OPS04 y CAN04 (campo de pruebas, activación de canales y número público de WhatsApp, auditoría, acciones adicionales y seguimientos) y 13 de OPS05 (7 de campañas con resultados, 2 de reportes, 2 de automatizaciones y 2 de demanda perdida y objeciones) y 10 de guiones por etapa (IA27), verificación de acceso (OPS13)' );
 			foreach ( $table as $row ) {
 				$found = false;
 				foreach ( array_keys( $GLOBALS['routes'] ) as $key ) {

@@ -63,7 +63,11 @@ final readonly class ControlSummary {
 		foreach ( array_values( array_unique( $channels ) ) as $channel ) {
 			HealthQueries::validate( $account, $team, $channel );
 			if ( 'web' === $channel ) {
-				$items[] = $this->web( $account, $team );
+				$web = $this->web( $account, $team );
+				$items[] = $web;
+				if ( ( $web['uncertain_jobs'] ?? 0 ) > 0 ) {
+					$alerts[] = self::alert( 'delivery_uncertain', 'critical', 'web', null );
+				}
 				continue;
 			}
 			$state   = $this->store->state( $account, $team, $channel );
@@ -80,6 +84,10 @@ final readonly class ControlSummary {
 				'checked_at'        => $metrics['checked_at'],
 				'queue_lag_seconds' => $metrics['queue_lag_seconds'],
 				'failed_jobs'       => $metrics['failed_jobs'],
+				'retries'           => $metrics['retries'] ?? null,
+				'uncertain_jobs'    => $metrics['uncertain_jobs'] ?? null,
+				'last_execution'    => $metrics['last_execution'] ?? null,
+				'max_elapsed_s'     => $metrics['max_elapsed_s'] ?? null,
 			);
 			if ( ! $connected ) {
 				$alerts[] = self::alert( 'channel_down', 'critical', $channel, 'channels' );
@@ -89,7 +97,10 @@ final readonly class ControlSummary {
 			if ( $metrics['queue_lag_seconds'] > self::LAG_LIMIT ) {
 				$alerts[] = self::alert( 'queue_lagging', 'warning', $channel, 'inbox' );
 			}
-			if ( $metrics['failed_jobs'] > 0 ) {
+			if ( ( $metrics['uncertain_jobs'] ?? 0 ) > 0 ) {
+				$alerts[] = self::alert( 'delivery_uncertain', 'critical', $channel, null );
+			}
+			if ( $metrics['failed_jobs'] > ( $metrics['uncertain_jobs'] ?? 0 ) ) {
 				$alerts[] = self::alert( 'failed_jobs', 'warning', $channel, 'inbox' );
 			}
 			if ( $metrics['review'] ) {
@@ -220,6 +231,11 @@ final readonly class ControlSummary {
 				'failed_jobs'       => 0,
 			);
 		}
+		try {
+			$metrics = $this->store->metrics( $account, $team, 'web' );
+		} catch ( Throwable ) {
+			$metrics = array();
+		}
 		return array(
 			'channel'           => 'web',
 			'state'             => $state['paused'] ? 'paused' : 'active',
@@ -229,8 +245,12 @@ final readonly class ControlSummary {
 			'paused'            => $state['paused'],
 			'version'           => $state['version'],
 			'checked_at'        => $state['checked_at'],
-			'queue_lag_seconds' => 0,
-			'failed_jobs'       => 0,
+			'queue_lag_seconds' => $metrics['queue_lag_seconds'] ?? null,
+			'failed_jobs'       => $metrics['failed_jobs'] ?? null,
+			'retries'           => $metrics['retries'] ?? null,
+			'uncertain_jobs'    => $metrics['uncertain_jobs'] ?? null,
+			'last_execution'    => $metrics['last_execution'] ?? null,
+			'max_elapsed_s'     => $metrics['max_elapsed_s'] ?? null,
 		);
 	}
 

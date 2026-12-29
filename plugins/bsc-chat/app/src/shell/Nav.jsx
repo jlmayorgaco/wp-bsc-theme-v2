@@ -2,6 +2,7 @@
 import { createElement } from '@wordpress/element';
 import { go, hrefOf } from '../router.js';
 import { Disclosure, Icon } from './InboxControls.jsx';
+import { DemoSelector } from '../sections/simulation/DemoSelector.jsx';
 
 const icons = {
   inicio: 'home', conversaciones: 'messages', campanas: 'campaigns', automatizaciones: 'flow',
@@ -10,14 +11,16 @@ const icons = {
   canales: 'messages', proveedores: 'plug', privacidad: 'lock', seguimiento: 'clock', acciones: 'flow',
 };
 
-export function Sections({ index, active }) {
+export function Sections({ index, active, simulation, onSearch }) {
   const entries = index.tabs.filter((tab) => tab.first);
   const shortcut = entries.find((tab) => tab.route === (active === 'conversaciones' ? '/inicio' : '/conversaciones'));
-  if (entries.length < 2 && entries[0]?.section === active) return null;
+  if (entries.length < 2 && entries[0]?.section === active && !simulation?.allowed && !simulation?.demo && !onSearch) return null;
   return (
     <nav className="bsc-conv__nav" aria-label="Secciones de Chat BSC">
       {shortcut ? <a className="bsc-conv__home" href={hrefOf(shortcut)}>{shortcut.sectionLabel}</a> : null}
       <Disclosure label="Más secciones de Chat BSC" caption="Secciones">
+        {onSearch ? <button type="button" onClick={onSearch}>Buscar en Chat BSC</button> : null}
+        {simulation ? <DemoSelector {...simulation} mobile /> : null}
         {entries.map((tab) => (
           <a key={tab.slug} href={hrefOf(tab)} aria-current={tab.section === active ? 'page' : undefined}>
             <Icon name={icons[tab.section] || 'guide'} />{tab.sectionLabel}

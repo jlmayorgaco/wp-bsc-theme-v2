@@ -13,7 +13,9 @@ function bsc_analytics_is_checkout_order( WC_Order $order ): bool {
 }
 
 function bsc_analytics_order_is_paid( WC_Order $order ): bool {
-	if ( 'shop_order' !== $order->get_type() || ! $order->get_date_paid() || (float) $order->get_total() <= 0 ) {
+	if ( 'shop_order' !== $order->get_type() || ! $order->get_date_paid() || (float) $order->get_total() <= 0
+		|| 'test' === $order->get_meta( '_bsc_wompi_approved_environment', true )
+		|| 'voided' === $order->get_meta( '_bsc_payment_review_required', true ) ) {
 		return false;
 	}
 	$method = $order->get_payment_method();

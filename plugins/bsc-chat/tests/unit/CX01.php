@@ -20,6 +20,7 @@ $root = dirname( __DIR__, 2 );
 require_once $root . '/src/Domain/Sales/Money.php';
 require_once $root . '/src/Domain/Sales/ProductOffer.php';
 require_once $root . '/src/Domain/Inbox/RichMessage.php';
+require_once $root . '/src/Ports/RichEncoder.php';
 require_once $root . '/src/Infrastructure/Meta/InteractiveCodec.php';
 
 /**

@@ -6,7 +6,7 @@
  * de leer el cuerpo o buscar la ejecución (SEC05). Cada ejecución es un mundo de ensayo de `Application\Simulation\Run` con
  * adaptadores falsos: ninguna ruta toca pedidos, clientas ni productos reales ni habla con un proveedor. Los comandos exigen
  * `Idempotency-Key` (recibo HTTP) y además `event_id` y `expected_version` (deduplicación y versión de la ejecución).
- * Un cuerpo nunca lleva destinos, URL, rutas ni texto libre: solo referencias a los datos ficticios del escenario.
+ * No acepta destinos, URL ni rutas. Practicar admite una frase breve de prueba sin datos de contacto.
  * Las rutas solo existen con `BSC_CHAT_SIMULATION_RUNS` encendida (ver `Module::resolve()`). Contrato en
  * docs/chat-bsc/contratos/Simulacion.yaml.
  *
@@ -187,11 +187,17 @@ return array(
 			),
 			'role'             => array(
 				'type'   => 'enum',
-				'values' => array( 'agent', 'supervisor' ),
+				'values' => array( 'agent', 'supervisor', 'customer' ),
 			),
 			'command'          => array(
 				'type'   => 'enum',
-				'values' => array( 'pause', 'thread_take', 'thread_resolve', 'thread_resume', 'thread_read', 'campaign_schedule', 'campaign_cancel', 'payment_prepare' ),
+				'values' => array( 'pause', 'thread_take', 'thread_resolve', 'thread_resume', 'thread_read', 'campaign_schedule', 'campaign_cancel', 'payment_prepare', 'practice' ),
+			),
+			'action'           => array(
+				'type' => 'string', 'min' => 1, 'max' => 32, 'required' => false,
+			),
+			'text'             => array(
+				'type' => 'string', 'min' => 1, 'max' => 180, 'required' => false,
 			),
 			'thread'           => array(
 				'type'     => 'string',

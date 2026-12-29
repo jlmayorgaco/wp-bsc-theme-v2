@@ -13,6 +13,7 @@ import { classify, isFatal, uuid } from '../../api.js';
 import { navigate } from '../../router.js';
 import { Forbidden, SessionExpired } from '../../shell/States.jsx';
 import { Cart } from './Cart.jsx';
+import { Callback } from './Callback.jsx';
 import { Composer } from './Composer.jsx';
 import { List } from './List.jsx';
 import { Thread } from './Thread.jsx';
@@ -34,7 +35,7 @@ function useOnline() {
   return online;
 }
 
-export function Inbox({ config, client, live, route, session }) {
+export function Inbox({ config, client, live, route, session, onPractice }) {
   const parsed = parseRoute(route.path);
   const id = parsed.id;
   const view = id ? (parsed.cart ? 'detail' : 'chat') : 'list';
@@ -571,8 +572,10 @@ export function Inbox({ config, client, live, route, session }) {
       const now = shortcuts.current;
       if (!now || event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (editable(event.target) || editable(document.activeElement)) return;
+      // Un <dialog> nativo tiene rol implícito. Escape debe cerrar la confirmación sin salir del hilo.
+      if (root.querySelector('dialog[open], [role="dialog"], [aria-modal="true"]')) return;
       if (event.key === 'Escape' && !event.altKey) {
-        if (root.querySelector('.bsc-conv__panel, .bsc-conv__options, [role="dialog"], [aria-modal="true"]') || now.view === 'list') return;
+        if (root.querySelector('.bsc-conv__panel, .bsc-conv__options') || now.view === 'list') return;
         event.preventDefault();
         now.back();
       } else if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -816,7 +819,15 @@ export function Inbox({ config, client, live, route, session }) {
         onRetry={() => { setHistory({ id: selected.id, status: 'loading', items: [], next: null, loadingOlder: false }); loadHistory(selected.id, undefined, false); }}
         onSeen={markSeen}
       >
-        <Composer
+        {selected.callback && selected.state === 'human' && String(selected.owner_id) === String(userId) && can('reply') ? (
+          <Callback key={selected.id} thread={selected} api={apiRef.current} onError={fail} />
+        ) : null}
+        {session.demo && selected.practice && onPractice ? (
+          <div className="bsc-practice-link">
+            <span>{selected.practice.summary}</span>
+            <button type="button" className="bsc-conv__button" onClick={() => onPractice(selected.channel)}>Continuar práctica</button>
+          </div>
+        ) : <Composer
           key={selected.id}
           thread={selected}
           userId={userId}
@@ -829,7 +840,7 @@ export function Inbox({ config, client, live, route, session }) {
           ownerName={ownerName}
           notice={notices[selected.id] || ''}
           run={run}
-        />
+        />}
       </Thread>
     );
   } else if (!id) {
@@ -864,7 +875,7 @@ export function Inbox({ config, client, live, route, session }) {
 
   return (
     <div className="bsc-conv" data-view={view}>
-      {simulation ? (
+      {simulation && !session.demo && !can('simulate') ? (
         <div className="bsc-conv__demo" data-demo-bar>
           {demo ? 'Simulación · Los mensajes no se envían' : 'Modo simulado · Sin conexión a canales externos'}
           {demo || id ? null : <button type="button" className="bsc-conv__button" data-demo-start onClick={startDemo}>Abrir demostración</button>}

@@ -74,7 +74,7 @@ final readonly class AssistantController {
 		$routes->bind(
 			'Assistant_save',
 			$scope,
-			fn( int $actor, array $params, array $body ): array => $this->save->handle( $key, $actor, $body ),
+			fn( int $actor, array $params, array $body ): array => $this->publish->preview( $key, $this->save->handle( $key, $actor, $body ), $body['version'] ),
 			$identity,
 			$empty_query
 		);

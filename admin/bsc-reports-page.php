@@ -43,7 +43,7 @@ function bsc_enqueue_reports_admin_assets(): void {
  * Keys become ?tab=<key> query arg values.
  */
 function bsc_get_report_tabs(): array {
-	return array(
+	$tabs = array(
 		'ventas' => array(
 			'label'    => 'Ventas',
 			'callback' => 'bsc_reports_tab_ventas',
@@ -52,8 +52,14 @@ function bsc_get_report_tabs(): array {
 			'label'    => 'Stock',
 			'callback' => 'bsc_reports_tab_stock',
 		),
-		// Future: 'productos', 'clientes', 'main'...
 	);
+	if ( function_exists( 'bsc_business_can_view' ) && bsc_business_can_view() ) {
+		$tabs['negocio'] = array(
+			'label'    => 'Análisis comercial',
+			'callback' => 'bsc_reports_tab_negocio',
+		);
+	}
+	return $tabs;
 }
 
 // CSV export only used by ventas tab

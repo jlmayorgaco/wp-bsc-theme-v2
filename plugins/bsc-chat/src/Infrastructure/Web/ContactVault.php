@@ -90,9 +90,11 @@ final class ContactVault {
 				'name'  => $name,
 			)
 		);
-		$mine    = $this->db->get_row( $this->db->prepare( "SELECT id,HEX(phone_fp) AS fp FROM `{$this->table()}` WHERE sid=%s FOR UPDATE", $sid ), ARRAY_A );
+		$mine    = $this->db->get_row( $this->db->prepare( "SELECT id,HEX(phone_fp) AS fp,preference,consent_version,consent_hash,expires_at FROM `{$this->table()}` WHERE sid=%s FOR UPDATE", $sid ), ARRAY_A );
 		if ( is_array( $mine ) ) {
-			if ( strtolower( (string) $mine['fp'] ) === $fp ) {
+			if ( strtolower( (string) $mine['fp'] ) === $fp && $preference === $mine['preference']
+				&& $consent_version === $mine['consent_version'] && $consent_hash === $mine['consent_hash']
+				&& (int) $mine['expires_at'] > $at->getTimestamp() ) {
 				return 'unchanged';
 			}
 			$sql = $this->db->prepare(
@@ -125,7 +127,9 @@ final class ContactVault {
 			return $done;
 		}
 		$id = (int) $this->db->insert_id;
-		$this->outcome( $this->db->query( $this->db->prepare( "UPDATE `{$this->table()}` SET contact_cipher=%s WHERE id=%d", $this->crypto->encrypt( $payload, 'web_contact:' . $id ), $id ) ), 'created' );
+		if ( $id < 1 || 1 !== $this->db->query( $this->db->prepare( "UPDATE `{$this->table()}` SET contact_cipher=%s WHERE id=%d", $this->crypto->encrypt( $payload, 'web_contact:' . $id ), $id ) ) ) {
+			throw new RuntimeException( 'contact_write_failed' );
+		}
 		return 'created';
 	}
 
@@ -153,7 +157,7 @@ final class ContactVault {
 	 * @return array{phone:string,name:?string,preference:string,left_at:string}|null
 	 */
 	public function for_thread( string $thread_id ): ?array {
-		$row = $this->db->get_row( $this->db->prepare( "SELECT id,contact_cipher,preference,created_at FROM `{$this->table()}` WHERE thread_id=%s ORDER BY id DESC LIMIT 1", $thread_id ), ARRAY_A );
+		$row = $this->db->get_row( $this->db->prepare( "SELECT id,contact_cipher,preference,created_at FROM `{$this->table()}` WHERE thread_id=%s AND expires_at>UNIX_TIMESTAMP() ORDER BY id DESC LIMIT 1", $thread_id ), ARRAY_A );
 		if ( ! is_array( $row ) ) {
 			return null;
 		}

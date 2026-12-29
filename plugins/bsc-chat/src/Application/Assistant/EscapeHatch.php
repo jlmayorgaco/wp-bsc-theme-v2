@@ -186,7 +186,9 @@ final class EscapeHatch {
 		callable $queue,
 		callable $hours,
 		callable $enqueue,
-		callable $notify
+		callable $notify,
+		private readonly ?string $handoff_text = null,
+		private readonly ?string $closed_text = null
 	) {
 		$this->queue   = Closure::fromCallable( $queue );
 		$this->hours   = Closure::fromCallable( $hours );
@@ -268,7 +270,7 @@ final class EscapeHatch {
 
 	/** Texto de derivación sin la estimación de espera. */
 	public function handoff_reply(): string {
-		return $this->disclosure( 'handoff' );
+		return $this->handoff_text ?? $this->disclosure( 'handoff' );
 	}
 
 	/**
@@ -294,6 +296,9 @@ final class EscapeHatch {
 		$when   = null;
 		$local  = $now->setTimezone( new DateTimeZone( BusinessHours::ZONE ) );
 		if ( null !== $hours && ( ! $hours->is_open( $now ) || ColombianHolidays::is_holiday( $local ) ) ) {
+			if ( null !== $this->closed_text && '' !== trim( $this->closed_text ) ) {
+				return $this->closed_text;
+			}
 			$when    = self::next_opening( $hours, $now );
 			$parts[] = null === $when ? 'closed_unknown' : 'closed';
 		} elseif ( null === $queue ) {

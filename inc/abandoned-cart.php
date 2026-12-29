@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/abandoned-cart-policy.php';
+
 function bsc_abandoned_cart_defaults(): array {
 	return array(
 		'enabled'        => 1,
@@ -35,6 +37,23 @@ function bsc_abandoned_cart_save_rows( array $rows ): void {
 	update_option( 'bsc_abandoned_carts', array_slice( array_values( $rows ), -1 * $max_rows ), false );
 }
 
+/** Keep read/modify/write operations short and never hold this lock during delivery. */
+function bsc_abandoned_cart_update_rows( callable $edit ): void {
+	$update = static function () use ( $edit ): void {
+		wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+		$rows = bsc_abandoned_cart_get_rows();
+		$next = $edit( $rows );
+		if ( $next !== $rows ) {
+			bsc_abandoned_cart_save_rows( $next );
+		}
+	};
+	if ( class_exists( 'BSC_DB_Lock' ) ) {
+		BSC_DB_Lock::run( 'abandoned-cart-rows', $update, 2 );
+	} else {
+		$update();
+	}
+}
+
 function bsc_abandoned_cart_get_cart_items(): array {
 	if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
 		return array();
@@ -44,19 +63,24 @@ function bsc_abandoned_cart_get_cart_items(): array {
 
 	foreach ( WC()->cart->get_cart() as $cart_item ) {
 		$product = $cart_item['data'] ?? null;
-		if ( ! $product instanceof WC_Product ) {
-			continue;
+		if ( ! $product instanceof WC_Product || ! empty( $cart_item['bsc_workshop_slot'] ) ) {
+			return array();
 		}
 
-		$items[] = array(
-			'product_id'   => (int) ( $cart_item['product_id'] ?? $product->get_id() ),
-			'variation_id' => (int) ( $cart_item['variation_id'] ?? 0 ),
-			'variation'    => is_array( $cart_item['variation'] ?? null ) ? $cart_item['variation'] : array(),
-			'quantity'     => max( 1, (int) ( $cart_item['quantity'] ?? 1 ) ),
-			'name'         => wp_strip_all_tags( $product->get_name() ),
-			'url'          => get_permalink( $product->get_id() ),
-			'image_url'    => wp_get_attachment_image_url( $product->get_image_id(), 'thumbnail' ) ?: '',
-			'price_html'   => wp_strip_all_tags( $product->get_price_html() ),
+		$unit_price = (float) ( $cart_item['bsc_product_variant_price'] ?? $product->get_price() );
+		$selection  = $cart_item['bsc_product_options'] ?? array();
+		$labels     = array_filter( array( $product->get_name(), $selection['color']['name'] ?? '', $selection['size']['name'] ?? '' ), 'strlen' );
+		$items[]    = array(
+			'bsc_product_variant_key' => (string) ( $cart_item['bsc_product_variant_key'] ?? '' ),
+			'unit_price'              => $unit_price,
+			'product_id'              => (int) ( $cart_item['product_id'] ?? $product->get_id() ),
+			'variation_id'            => (int) ( $cart_item['variation_id'] ?? 0 ),
+			'variation'               => is_array( $cart_item['variation'] ?? null ) ? $cart_item['variation'] : array(),
+			'quantity'                => max( 1, (int) ( $cart_item['quantity'] ?? 1 ) ),
+			'name'                    => wp_strip_all_tags( implode( ' · ', $labels ) ),
+			'url'                     => get_permalink( $product->get_id() ),
+			'image_url'               => wp_get_attachment_image_url( $product->get_image_id(), 'thumbnail' ) ?: '',
+			'price_html'              => wp_strip_all_tags( wc_price( $unit_price ) ),
 		);
 	}
 
@@ -66,78 +90,62 @@ function bsc_abandoned_cart_get_cart_items(): array {
 function bsc_abandoned_cart_capture(): void {
 	check_ajax_referer( 'bsc_ajax_action', 'nonce' );
 
+	$customer = get_current_user_id();
+	$email    = bsc_abandoned_cart_authorized_email( $customer );
+	if ( '' === $email ) {
+		wp_send_json_success( array( 'captured' => false ) );
+	}
 	if ( function_exists( 'bsc_rate_limit' ) ) {
 		bsc_rate_limit( 'abandoned_cart', 30, MINUTE_IN_SECONDS );
 	}
 
-	if ( ! bsc_abandoned_cart_is_enabled() || ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) {
-		wp_send_json_error( array( 'message' => 'Cart capture unavailable.' ), 400 );
-	}
-
-	$email = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) );
-	if ( ! is_email( $email ) ) {
-		wp_send_json_error( array( 'message' => 'Email required.' ), 400 );
-	}
-
-	$name  = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
-	$phone = sanitize_text_field( wp_unslash( $_POST['phone'] ?? '' ) );
 	$items = bsc_abandoned_cart_get_cart_items();
-
 	if ( empty( $items ) ) {
-		wp_send_json_error( array( 'message' => 'Empty cart.' ), 400 );
+		wp_send_json_success( array( 'captured' => false ) );
 	}
 
-	$cart_hash = md5( strtolower( $email ) . wp_json_encode( wp_list_pluck( $items, 'product_id' ) ) );
-	$rows      = bsc_abandoned_cart_get_rows();
-	$now       = current_time( 'mysql' );
-	$found     = false;
-
-	foreach ( $rows as &$row ) {
-		if ( ! is_array( $row ) || (string) ( $row['cart_hash'] ?? '' ) !== $cart_hash ) {
-			continue;
-		}
-
-		$row   = array_merge(
-			$row,
-			array(
-				'email'        => $email,
-				'name'         => $name,
-				'phone'        => $phone,
-				'items'        => $items,
-				'total_html'   => wp_strip_all_tags( WC()->cart->get_total() ),
-				'updated_at'   => $now,
-				'converted_at' => '',
-			)
+	$result = BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $items, $email, $customer ): bool {
+		wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+		$rows = bsc_abandoned_cart_prune_rows( bsc_abandoned_cart_get_rows() );
+		$now  = current_time( 'mysql' );
+		$hash = md5( $customer . '|' . $email );
+		$data = array(
+			'cart_hash'     => $hash,
+			'customer_id'   => $customer,
+			'authorized_at' => $now,
+			'email'         => $email,
+			'items'         => $items,
+			'total_html'    => wp_strip_all_tags( WC()->cart->get_total() ),
+			'updated_at'    => $now,
 		);
-		$found = true;
-		break;
-	}
-	unset( $row );
-
-	if ( ! $found ) {
-		$rows[] = array(
-			'cart_hash'    => $cart_hash,
+		foreach ( $rows as $index => $row ) {
+			if ( ( $row['cart_hash'] ?? '' ) !== $hash ) {
+				continue;
+			}
+			// A late tab must not reopen a purchase or rearm a stopped reminder.
+			if ( ! empty( $row['converted_at'] ) || ! empty( $row['reminded_at'] ) || ! empty( $row['stopped_at'] )
+				|| ! empty( $row['suppressed_at'] ) || ! empty( $row['recovered_at'] ) ) {
+				return false;
+			}
+			$rows[ $index ] = array_merge( $row, $data );
+			bsc_abandoned_cart_save_rows( $rows );
+			return true;
+		}
+		$rows[] = $data + array(
 			'token'        => wp_generate_password( 32, false, false ),
-			'email'        => $email,
-			'name'         => $name,
-			'phone'        => $phone,
-			'items'        => $items,
-			'total_html'   => wp_strip_all_tags( WC()->cart->get_total() ),
 			'created_at'   => $now,
-			'updated_at'   => $now,
 			'reminded_at'  => '',
 			'recovered_at' => '',
 			'converted_at' => '',
 		);
-
+		bsc_abandoned_cart_save_rows( $rows );
 		if ( function_exists( 'bsc_metrics_record_counter' ) ) {
 			bsc_metrics_record_counter( 'abandoned_cart_capture' );
 		}
-	}
+		return true;
+	}, 1 );
 
-	bsc_abandoned_cart_save_rows( bsc_abandoned_cart_prune_rows( $rows ) );
-
-	wp_send_json_success( array( 'captured' => true ) );
+	wp_send_json_success( array( 'captured' => true === $result ) );
 }
 add_action( 'wp_ajax_bsc_capture_abandoned_cart', 'bsc_abandoned_cart_capture' );
 add_action( 'wp_ajax_nopriv_bsc_capture_abandoned_cart', 'bsc_abandoned_cart_capture' );
@@ -203,18 +211,34 @@ function bsc_abandoned_cart_find_row( string $cart_hash ): ?array {
  * @param array<string,mixed> $fields Campos a cambiar.
  */
 function bsc_abandoned_cart_patch_row( string $cart_hash, array $fields ): void {
-	wp_cache_delete( 'bsc_abandoned_carts', 'options' );
-
-	$rows = bsc_abandoned_cart_get_rows();
-	foreach ( $rows as &$row ) {
-		if ( is_array( $row ) && (string) ( $row['cart_hash'] ?? '' ) === $cart_hash ) {
-			$row = array_merge( $row, $fields );
+	bsc_abandoned_cart_update_rows( static function ( array $rows ) use ( $cart_hash, $fields ): array {
+		foreach ( $rows as $index => $row ) {
+			if ( is_array( $row ) && (string) ( $row['cart_hash'] ?? '' ) === $cart_hash ) {
+				$rows[ $index ] = array_merge( $row, $fields );
+			}
 		}
-	}
-	unset( $row );
-
-	bsc_abandoned_cart_save_rows( $rows );
+		return $rows;
+	} );
 }
+
+/** Emptying the bag cancels the pending snapshot, even after withdrawing permission. */
+function bsc_abandoned_cart_cancel_empty(): void {
+	$customer = get_current_user_id();
+	if ( ! $customer || ! function_exists( 'WC' ) || ! WC()->cart || ! WC()->cart->is_empty() ) {
+		return;
+	}
+	bsc_abandoned_cart_update_rows( static function ( array $rows ) use ( $customer ): array {
+		foreach ( $rows as $index => $row ) {
+			if ( $customer === (int) ( $row['customer_id'] ?? 0 ) && empty( $row['converted_at'] ) && empty( $row['stopped_at'] ) ) {
+				$rows[ $index ]['stopped_at'] = current_time( 'mysql' );
+				$rows[ $index ]['token']      = '';
+			}
+		}
+		return $rows;
+	} );
+}
+add_action( 'woocommerce_cart_emptied', 'bsc_abandoned_cart_cancel_empty' );
+add_action( 'woocommerce_cart_item_removed', 'bsc_abandoned_cart_cancel_empty' );
 
 function bsc_process_abandoned_carts(): int {
 	if ( ! bsc_abandoned_cart_is_enabled() || ! function_exists( 'wc_get_checkout_url' ) ) {
@@ -227,7 +251,8 @@ function bsc_process_abandoned_carts(): int {
 	$sent_count    = 0;
 
 	foreach ( $rows as $row ) {
-		if ( ! is_array( $row ) || ! empty( $row['reminded_at'] ) || ! empty( $row['converted_at'] ) ) {
+		if ( ! is_array( $row ) || ! empty( $row['reminded_at'] ) || ! empty( $row['recovered_at'] )
+			|| ! empty( $row['converted_at'] ) || ! empty( $row['stopped_at'] ) ) {
 			continue;
 		}
 
@@ -250,7 +275,11 @@ function bsc_process_abandoned_carts(): int {
 		// Justo antes de enviar: la compra o el recordatorio de otra ejecución pudieron llegar después de la foto inicial.
 		$cart_hash = (string) ( $row['cart_hash'] ?? '' );
 		$fresh     = bsc_abandoned_cart_find_row( $cart_hash );
-		if ( null === $fresh || ! empty( $fresh['reminded_at'] ) || ! empty( $fresh['converted_at'] ) ) {
+		if ( $fresh !== $row || ! empty( $fresh['reminded_at'] ) || ! empty( $fresh['converted_at'] ) ) {
+			continue;
+		}
+		if ( true !== apply_filters( 'bsc_abandoned_cart_contact_eligible', true, $fresh ) ) {
+			bsc_abandoned_cart_patch_row( $cart_hash, array( 'stopped_at' => current_time( 'mysql' ), 'token' => '' ) );
 			continue;
 		}
 
@@ -262,7 +291,7 @@ function bsc_process_abandoned_carts(): int {
 			static function () use ( $email, $row ): bool {
 				return bsc_send_email_from_template(
 					$email,
-					'Tu carrito BSC te esta esperando',
+					'Tu bolsa de BSC te está esperando',
 					'bsc-abandoned-cart.php',
 					array(
 						'customer_name' => (string) ( $row['name'] ?? '' ),
@@ -276,14 +305,17 @@ function bsc_process_abandoned_carts(): int {
 		);
 
 		if ( 'suppressed' === $result || 'blocked' === $result ) {
-			if ( empty( $row['suppressed_at'] ) ) {
+			if ( 'blocked' === $result ) {
+				$now = current_time( 'mysql' );
+				bsc_abandoned_cart_patch_row( $cart_hash, array( 'suppressed_at' => $now, 'stopped_at' => $now, 'token' => '' ) );
+			} elseif ( empty( $row['suppressed_at'] ) ) {
 				bsc_abandoned_cart_patch_row( $cart_hash, array( 'suppressed_at' => current_time( 'mysql' ) ) );
 			}
 			continue;
 		}
 
 		if ( 'sent' === $result ) {
-			bsc_abandoned_cart_patch_row( $cart_hash, array( 'reminded_at' => current_time( 'mysql' ) ) );
+			bsc_abandoned_cart_patch_row( $cart_hash, array( 'reminded_at' => current_time( 'mysql' ), 'suppressed_at' => '' ) );
 			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
 				bsc_metrics_record_counter( 'abandoned_cart_email' );
 			}
@@ -291,55 +323,84 @@ function bsc_process_abandoned_carts(): int {
 		}
 	}
 
-	wp_cache_delete( 'bsc_abandoned_carts', 'options' );
-	bsc_abandoned_cart_save_rows( bsc_abandoned_cart_prune_rows( bsc_abandoned_cart_get_rows() ) );
+	bsc_abandoned_cart_update_rows( 'bsc_abandoned_cart_prune_rows' );
 	update_option( 'bsc_abandoned_cart_last_run', current_time( 'mysql' ), false );
 
 	return $sent_count;
 }
-add_action( 'bsc_process_abandoned_carts', static function (): void { bsc_process_abandoned_carts(); } );
-
-function bsc_abandoned_cart_restore_from_token(): void {
-	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Recovery token comes from the email link, not an admin form.
-	if ( empty( $_GET['bsc_recover_cart'] ) || ! function_exists( 'WC' ) || ! WC()->cart || ! function_exists( 'wc_get_checkout_url' ) ) {
+// Continue retention cleanup even when optional contacts are paused.
+function bsc_abandoned_cart_scheduled(): void {
+	if ( bsc_abandoned_cart_is_enabled() && bsc_abandoned_cart_has_provider()
+		&& has_filter( 'bsc_abandoned_cart_contact_eligible', 'bsc_abandoned_cart_can_contact' ) ) {
+		bsc_process_abandoned_carts();
 		return;
 	}
+	bsc_abandoned_cart_update_rows( 'bsc_abandoned_cart_prune_rows' );
+}
+add_action( 'bsc_process_abandoned_carts', 'bsc_abandoned_cart_scheduled' );
 
-	$token = sanitize_text_field( wp_unslash( $_GET['bsc_recover_cart'] ) );
-	// phpcs:enable WordPress.Security.NonceVerification.Recommended
-	$rows = bsc_abandoned_cart_get_rows();
+/** Keep an existing session intact, and never reveal which check rejected a link. */
+function bsc_abandoned_cart_restore( string $token ): bool {
+	if ( ! preg_match( '/^[a-zA-Z0-9]{32}$/D', $token ) || ! function_exists( 'WC' ) || ! WC()->cart
+		|| ! WC()->cart->is_empty() || ! get_current_user_id() || ! bsc_abandoned_cart_has_provider() ) {
+		return false;
+	}
 
-	foreach ( $rows as &$row ) {
-		if ( ! is_array( $row ) || ! hash_equals( (string) ( $row['token'] ?? '' ), $token ) ) {
-			continue;
-		}
-
-		$items = is_array( $row['items'] ?? null ) ? $row['items'] : array();
-		foreach ( $items as $item ) {
-			if ( ! is_array( $item ) ) {
+	return true === BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $token ): bool {
+		wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+		$rows = bsc_abandoned_cart_prune_rows( bsc_abandoned_cart_get_rows() );
+		foreach ( $rows as $index => $row ) {
+			if ( ! hash_equals( (string) ( $row['token'] ?? '' ), $token ) || empty( $row['reminded_at'] )
+				|| ! empty( $row['suppressed_at'] ) || get_current_user_id() !== (int) ( $row['customer_id'] ?? 0 )
+				|| ! bsc_abandoned_cart_has_permission( $row ) ) {
 				continue;
 			}
-
-			$product_id   = absint( $item['product_id'] ?? 0 );
-			$variation_id = absint( $item['variation_id'] ?? 0 );
-			$quantity     = max( 1, absint( $item['quantity'] ?? 1 ) );
-			$variation    = is_array( $item['variation'] ?? null ) ? $item['variation'] : array();
-			$product      = wc_get_product( $variation_id ?: $product_id );
-
-			if ( $product instanceof WC_Product && $product->is_purchasable() && $product->is_in_stock() ) {
-				WC()->cart->add_to_cart( $product_id, $quantity, $variation_id, $variation );
+			$items = bsc_abandoned_cart_available_items( $row );
+			if ( ! $items ) {
+				return false;
 			}
-		}
 
-		$row['recovered_at'] = current_time( 'mysql' );
-		if ( function_exists( 'bsc_metrics_record_counter' ) ) {
-			bsc_metrics_record_counter( 'abandoned_cart_recovered' );
+			$added = array();
+			foreach ( $items as $item ) {
+				$key = WC()->cart->add_to_cart(
+					$item['product_id'], $item['quantity'], $item['variation_id'], $item['variation'], $item['options']
+				);
+				if ( ! $key ) {
+					foreach ( $added as $cart_key ) {
+						WC()->cart->remove_cart_item( $cart_key );
+					}
+					return false;
+				}
+				$added[] = $key;
+			}
+			$rows[ $index ]['recovered_at'] = current_time( 'mysql' );
+			$rows[ $index ]['token']        = '';
+			bsc_abandoned_cart_save_rows( $rows );
+			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
+				bsc_metrics_record_counter( 'abandoned_cart_recovered' );
+			}
+			return true;
 		}
-		bsc_abandoned_cart_save_rows( $rows );
-		wp_safe_redirect( wc_get_checkout_url() );
-		exit;
+		return false;
+	}, 1 );
+}
+
+function bsc_abandoned_cart_restore_from_token(): void {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Private recovery link.
+	if ( ! isset( $_GET['bsc_recover_cart'] ) || ! function_exists( 'wc_get_checkout_url' ) ) {
+		return;
 	}
-	unset( $row );
+	$token = is_string( $_GET['bsc_recover_cart'] ) ? wp_unslash( $_GET['bsc_recover_cart'] ) : '';
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	nocache_headers();
+	if ( ! headers_sent() ) {
+		header( 'Referrer-Policy: no-referrer' );
+		header( 'X-Robots-Tag: noindex, nofollow', true );
+	}
+
+	bsc_abandoned_cart_restore( $token );
+	wp_safe_redirect( remove_query_arg( 'bsc_recover_cart', wc_get_checkout_url() ), 303 );
+	exit;
 }
 add_action( 'template_redirect', 'bsc_abandoned_cart_restore_from_token', 5 );
 
@@ -349,23 +410,37 @@ function bsc_abandoned_cart_mark_converted( int $order_id ): void {
 		return;
 	}
 
-	$email = strtolower( sanitize_email( (string) $order->get_billing_email() ) );
-	if ( '' === $email ) {
+	$email    = strtolower( sanitize_email( (string) $order->get_billing_email() ) );
+	$customer = (int) $order->get_customer_id();
+	if ( '' === $email && ! $customer ) {
 		return;
 	}
 
-	$rows = bsc_abandoned_cart_get_rows();
-	foreach ( $rows as &$row ) {
-		if ( is_array( $row ) && strtolower( (string) ( $row['email'] ?? '' ) ) === $email ) {
-			if ( empty( $row['converted_at'] ) && function_exists( 'bsc_metrics_record_counter' ) ) {
+	BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $order_id, $customer, $email ): void {
+		wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+		$rows    = bsc_abandoned_cart_get_rows();
+		$changed = false;
+		foreach ( $rows as $index => $row ) {
+			if ( ! is_array( $row ) || ! empty( $row['converted_at'] ) ) {
+				continue;
+			}
+			$matches_customer = $customer && $customer === (int) ( $row['customer_id'] ?? 0 );
+			$matches_email    = '' !== $email && strtolower( (string) ( $row['email'] ?? '' ) ) === $email;
+			if ( ! $matches_customer && ! $matches_email ) {
+				continue;
+			}
+			$rows[ $index ]['converted_at'] = current_time( 'mysql' );
+			$rows[ $index ]['order_id']     = $order_id;
+			$rows[ $index ]['token']        = '';
+			$changed = true;
+			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
 				bsc_metrics_record_counter( 'abandoned_cart_converted' );
 			}
-			$row['converted_at'] = current_time( 'mysql' );
-			$row['order_id']     = $order_id;
 		}
-	}
-	unset( $row );
-
-	bsc_abandoned_cart_save_rows( $rows );
+		if ( $changed ) {
+			bsc_abandoned_cart_save_rows( $rows );
+		}
+	}, 2 );
 }
 add_action( 'woocommerce_checkout_order_processed', 'bsc_abandoned_cart_mark_converted', 20 );
+add_action( 'woocommerce_payment_complete', 'bsc_abandoned_cart_mark_converted', 20 );

@@ -1,5 +1,7 @@
 # Índice de trabajo de Chat BSC
 
+[Venta integral P0–P4](VENTA-INTEGRAL.md) · [Pruebas y pendientes de WhatsApp](../evidencia/aceptacion/VENTA-INTEGRAL.md)
+
 [Plan completo](ROADMAP-PRODUCCION.md) · [Asignación](AGENTES.md) · [Simulación](SIMULACION.md) · [Pruebas adversariales](PRUEBAS-ADVERSARIALES.md)
 
 La ola expresa profundidad de dependencias. Para repartir tareas compatibles consultar el tablero. Los cierres revisados se leen de estado.json y el registro local añade las reservas. Para retomar el trabajo, abrir la [guía de continuidad](../CLAUDE.md).
@@ -66,7 +68,7 @@ La ola expresa profundidad de dependencias. Para repartir tareas compatibles con
 | [IA32](tickets/IA32.md) | Limitar abuso y coste por visitante, contacto y cuenta | Local | Sonnet | IA02, IA03, IA05, BAJA01 |
 | [ACC01](tickets/ACC01.md) | Accesibilidad completa de tienda y panel | Local | Luna | QA08, VENTA06, SIM04 |
 
-## R2 · Canales y asistencia (22)
+## R2 · Canales y asistencia (32)
 
 | Ficha | Entrega | Entorno | Agente | Depende de |
 |---|---|---|---|---|
@@ -92,8 +94,18 @@ La ola expresa profundidad de dependencias. Para repartir tareas compatibles con
 | [CNX06](tickets/CNX06.md) | Avisos privados y resumen operativo | Local | Sonnet | SEC05, OPS10 |
 | [UX13](tickets/UX13.md) | Buscar pedidos, productos y clientas con teclado | Local | Luna | UX10, VENTA07 |
 | [UX14](tickets/UX14.md) | Bandeja instalable sin almacenar conversaciones | Local | Sonnet | CNX06, UX13 |
+| [VT01](tickets/VT01.md) | Vincular una cuenta BSC desde WhatsApp | Local | Luna | VENTA07, CAN01, SEC02 |
+| [VT02](tickets/VT02.md) | Elegir opciones y cantidades en español colombiano | Local | Luna | VENTA03, CAN01 |
+| [VT03](tickets/VT03.md) | Corregir la selección sin perder líneas ni aceptar dudas | Local | Luna | VT02, MSG02 |
+| [VT04](tickets/VT04.md) | Permitir invitada con factura de consumidor final autorizada | Local | Luna | VENTA08, CAN01 |
+| [VT05](tickets/VT05.md) | Reutilizar el envío guardado sin exponer la dirección | Local | Luna | VT01, VT04 |
+| [VT06](tickets/VT06.md) | Recuperar un intento de Wompi sin duplicar pedidos | Local | Luna | PAGO02, CAN01 |
+| [VT07](tickets/VT07.md) | Reservar el último uso del cupón de WooCommerce | Local | Luna | VT04, VENTA05 |
+| [VT08](tickets/VT08.md) | Practicar la compra completa como invitada y como miembro | Local | Luna | SIM09, VT04, VT05 |
+| [VT09](tickets/VT09.md) | Caducar, revocar y limpiar el acceso a pedidos | Local | Luna | VT01, BAJA01 |
+| [VT12](tickets/VT12.md) | Recibir fotos de producto por Instagram y Web | Local | Luna | IA33, CAN02, CAN06 |
 
-## R3 · Operación y fidelización (19)
+## R3 · Operación y fidelización (27)
 
 | Ficha | Entrega | Entorno | Agente | Depende de |
 |---|---|---|---|---|
@@ -116,13 +128,21 @@ La ola expresa profundidad de dependencias. Para repartir tareas compatibles con
 | [BI16](tickets/BI16.md) | Medir satisfacción y ensayos de guion | Local | Luna | CNX05, BI15, IA29 |
 | [DAT01](tickets/DAT01.md) | Retirar vínculos, exportar y borrar por finalidad | Local | Sonnet | BI16, SEC05, CRM04 |
 | [SIM07](tickets/SIM07.md) | Simular ciclo de vida y comparar métricas | Local | Luna | SIM06, DAT01, TAL05, MKT16 |
+| [VT10](tickets/VT10.md) | Ofrecer el alta voluntaria tras una primera compra | Local | Luna | VT04, VT09 |
+| [VT11](tickets/VT11.md) | Canjear Bubble Points desde la conversación | Local | Luna | VT05, VT07, CRM05 |
+| [VT13](tickets/VT13.md) | Competir por un único descuento y comprobar rollback | Local | Luna | VT07 |
+| [VT14](tickets/VT14.md) | Cambiar destino y gestionar incidencias con trazabilidad | Local | Luna | VT05, ENV01, CNX04 |
+| [VT15](tickets/VT15.md) | Detectar retrasos y confirmar recepción sin duplicar avisos | Local | Luna | CNX04, ENV01 |
+| [VT16](tickets/VT16.md) | Despachar campañas y automatizaciones con control de contacto | Local | Luna | SEG01, SEG02, MKT15, MKT16 |
+| [VT17](tickets/VT17.md) | Atribuir venta del chat a la campaña correcta | Local | Luna | VT16, BI14, BI15 |
+| [VT18](tickets/VT18.md) | Ensayar la venta y posventa ante cortes de servicio | Local | Luna | VT06, VT08, VT09, VT13, OPS09, SIM06 |
 
-## R4 · Validación y entornos (20)
+## R4 · Validación y entornos (21)
 
 | Ficha | Entrega | Entorno | Agente | Depende de |
 |---|---|---|---|---|
 | [QA11](tickets/QA11.md) | Validar el simulador de extremo a extremo | Local | Sonnet | SIM07, ACC01, CONTR01 |
-| [QA12](tickets/QA12.md) | Demostrar conexión de cada capacidad desde el arranque real | Local | Sonnet | SIM07, OPS13, CONTR01, IA34 |
+| [QA12](tickets/QA12.md) | Demostrar conexión de cada capacidad desde el arranque real | Local | Sonnet | SIM07, OPS13, CONTR01, IA34, VT03, VT11, VT12, VT14, VT15, VT17, VT18, VT10 |
 | [REV01](tickets/REV01.md) | Revisión independiente de cobros y concurrencia | Local | Sonnet | QA11, QA12 |
 | [REV02](tickets/REV02.md) | Revisión independiente de privacidad y autonomía | Local | Sonnet | QA11, UX14, QA12 |
 | [OPS11](tickets/OPS11.md) | Medir carga y recuperar el entorno local | Local | Sonnet | QA11, OPS09 |
@@ -141,6 +161,7 @@ La ola expresa profundidad de dependencias. Para repartir tareas compatibles con
 | [POS06](tickets/POS06.md) | Preparación, despacho y transportadora conectada en pruebas | Autorizado | Sonnet | POS04, POS05, ENV01, STG01 |
 | [QA06](tickets/QA06.md) | Pagar en Wompi de pruebas y conciliar Meta | Autorizado | Sonnet | QA03, BI09, PAGO01, STG01, QA02 |
 | [QA05](tickets/QA05.md) | Auditoría de paquete y publicación gradual | Autorizado | Sonnet | QA04, QA01, QA07, QA02, QA06, OPS08, QA09, QA10 |
+| [VT19](tickets/VT19.md) | Validar facturación de invitada y correo del comercio | Autorizado | Luna | QA06, VT04, VT10 |
 
 ## R5 · Piloto y aceptación (9)
 
@@ -153,7 +174,7 @@ La ola expresa profundidad de dependencias. Para repartir tareas compatibles con
 | [LAN07](tickets/LAN07.md) | Habilitar Instagram de forma independiente | Autorizado | Sonnet | LAN04 |
 | [LAN05](tickets/LAN05.md) | Activar seguimiento por finalidad y canal | Autorizado | Sonnet | LAN07, CNX08, POS06 |
 | [LAN06](tickets/LAN06.md) | Medir primera campaña con control | Autorizado | Sonnet | LAN05, CNX09 |
-| [FIN02](tickets/FIN02.md) | Cerrar alcance completo y aceptar operación | Autorizado | Sonnet | LAN06, IA22, IA24, QA05, IA35 |
+| [FIN02](tickets/FIN02.md) | Cerrar alcance completo y aceptar operación | Autorizado | Sonnet | LAN06, IA22, IA24, QA05, IA35, VT19 |
 | [IA11](tickets/IA11.md) | Corpus de objeciones y evaluación supervisada | Autorizado | Sonnet | IA09, CAT05, CAT06, IA10, LAN02 |
 
 ## H0 · Base histórica (62)

@@ -6320,6 +6320,11 @@
       "tests/e2e/fixtures/chat-visual.json",
       "tests/e2e/fixtures/bsc-chat-visual/",
       "tests/e2e/smoke/bsc-chat-qa08.spec.js",
+      "plugins/bsc-chat/app/src/shell/InboxControls.jsx",
+      "plugins/bsc-chat/app/src/sections/conversations/Thread.jsx",
+      "sass/plugins/bsc-chat/assets/css/_inbox.scss",
+      "sass/plugins/bsc-chat/assets/css/_controls.scss",
+      "tests/e2e/smoke/bsc-chat-app02.spec.js",
       "docs/chat-bsc/evidencia/aceptacion/QA08.md"
     ],
     "suite": "e2e",
@@ -6496,6 +6501,8 @@
       "sass/plugins/bsc-chat/assets/css/_workspace.scss",
       "plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx",
       "plugins/bsc-chat/app/src/sections/conversations/demo.js",
+      "tests/e2e/smoke/bsc-chat-sim-fixture.cjs",
+      "tests/e2e/smoke/bsc-chat-sim09.spec.js",
       "docs/chat-bsc/evidencia/aceptacion/SIM03.md"
     ],
     "suite": "e2e",
@@ -6527,6 +6534,12 @@
       "plugins/bsc-chat/app/src/sections/simulation/Timeline.jsx",
       "plugins/bsc-chat/app/src/sections/simulation/Practice.jsx",
       "tests/e2e/smoke/bsc-chat-sim04.spec.js",
+      "plugins/bsc-chat/src/Application/Simulation/Practice.php",
+      "plugins/bsc-chat/src/Application/Simulation/PracticeSession.php",
+      "plugins/bsc-chat/src/Application/Simulation/Run.php",
+      "plugins/bsc-chat/tests/integration/SIM04.php",
+      "tests/e2e/smoke/bsc-chat-sim-fixture.cjs",
+      "plugins/bsc-chat/app/src/shell/Shell.jsx",
       "docs/chat-bsc/evidencia/aceptacion/SIM04.md"
     ],
     "suite": "e2e",
@@ -6541,7 +6554,11 @@
     ],
     "regression": [
       "plugins/bsc-chat/tests/integration/APP02.php",
-      "tests/e2e/smoke/bsc-chat-app02.spec.js"
+      "tests/e2e/smoke/bsc-chat-app02.spec.js",
+      "plugins/bsc-chat/tests/integration/SIM04.php",
+      "plugins/bsc-chat/tests/integration/SIM01.php",
+      "plugins/bsc-chat/tests/integration/SIM02.php",
+      "plugins/bsc-chat/tests/integration/SIM09.php"
     ]
   },
   {
@@ -6850,10 +6867,13 @@
       "VENTA06"
     ],
     "files": [
-      "plugins/bsc-chat/src/Infrastructure/Simulation/SalesScenario.php",
+      "plugins/bsc-chat/src/Application/Simulation/SalesScenario.php",
       "plugins/bsc-chat/app/src/sections/simulation/Events.jsx",
       "plugins/bsc-chat/tests/integration/SIM05.php",
       "tests/e2e/smoke/bsc-chat-sim05.spec.js",
+      "plugins/bsc-chat/src/Application/Simulation/Practice.php",
+      "plugins/bsc-chat/tests/integration/Practice.php",
+      "tools/check-chat-contracts.cjs",
       "docs/chat-bsc/evidencia/aceptacion/SIM05.md"
     ],
     "suite": "e2e",
@@ -7021,6 +7041,7 @@
     "files": [
       "docs/chat-bsc/pruebas/accesibilidad.md",
       "tests/e2e/smoke/bsc-chat-acc01.spec.js",
+      "plugins/bsc-chat/assets/js/widget.js",
       "docs/chat-bsc/evidencia/aceptacion/ACC01.md"
     ],
     "suite": "e2e",
@@ -7349,6 +7370,8 @@
       "plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx",
       "plugins/bsc-chat/tests/integration/IA28.php",
       "tests/e2e/smoke/bsc-chat-ia28.spec.js",
+      "plugins/bsc-chat/src/Application/Assistant/PublicationChecks.php",
+      "tests/e2e/smoke/bsc-chat-app03.spec.js",
       "docs/chat-bsc/evidencia/aceptacion/IA28.md"
     ],
     "suite": "e2e",
@@ -7634,6 +7657,11 @@
       "plugins/bsc-chat/src/Module.php",
       "plugins/bsc-chat/tests/integration/OPS09.php",
       "tests/e2e/smoke/bsc-chat-ops09.spec.js",
+      "plugins/bsc-chat/src/Infrastructure/Db/OperationsRecovery.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/OperationsStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/Outbox.php",
+      "plugins/bsc-chat/src/Application/Operations/Reconcile.php",
+      "plugins/bsc-chat/tests/integration/ops09-sql.php",
       "docs/chat-bsc/evidencia/aceptacion/OPS09.md"
     ],
     "suite": "e2e",
@@ -7673,6 +7701,10 @@
       "docs/chat-bsc/operacion/conexiones.md",
       "plugins/bsc-chat/tests/integration/OPS13.php",
       "tests/e2e/smoke/bsc-chat-ops13.spec.js",
+      "plugins/bsc-chat/src/Http/ChannelSetupController.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/ConnectionDiagnostics.php",
+      "plugins/bsc-chat/routes/connection-check.php",
+      "docs/chat-bsc/contratos/OPS13.yaml",
       "docs/chat-bsc/evidencia/aceptacion/OPS13.md"
     ],
     "suite": "integration",
@@ -7777,10 +7809,15 @@
       "plugins/bsc-chat/src/Http/RouteDescriptors.php",
       "plugins/bsc-chat/tests/integration/UX13.php",
       "tests/e2e/smoke/bsc-chat-ux13.spec.js",
+      "plugins/bsc-chat/routes/search.php",
+      "plugins/bsc-chat/app/src/shell/Header.jsx",
+      "plugins/bsc-chat/app/src/shell/Nav.jsx",
       "docs/chat-bsc/evidencia/aceptacion/UX13.md"
     ],
     "suite": "e2e",
-    "operations": [],
+    "operations": [
+      "Search_order"
+    ],
     "external": false,
     "review": "revisión estándar",
     "hito": "R2",
@@ -7843,6 +7880,9 @@
       "plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php",
       "plugins/bsc-chat/src/Module.php",
       "plugins/bsc-chat/tests/integration/CNX01.php",
+      "plugins/bsc-chat/src/Application/Outreach/RecoverCart.php",
+      "plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php",
+      "plugins/bsc-chat/tests/integration/OUT04.php",
       "docs/chat-bsc/evidencia/aceptacion/CNX01.md"
     ],
     "suite": "integration",
@@ -8535,7 +8575,15 @@
       "SIM07",
       "OPS13",
       "CONTR01",
-      "IA34"
+      "IA34",
+      "VT03",
+      "VT11",
+      "VT12",
+      "VT14",
+      "VT15",
+      "VT17",
+      "VT18",
+      "VT10"
     ],
     "files": [
       "plugins/bsc-chat/tests/fixtures/capabilities.json",
@@ -8859,6 +8907,15 @@
     "files": [
       "plugins/bsc-chat/tests/live/deepseek.php",
       "plugins/bsc-chat/tests/live/README.md",
+      "plugins/bsc-chat/src/Application/Assistant/PracticeAdvice.php",
+      "plugins/bsc-chat/src/Application/Assistant/PracticeLanguage.php",
+      "plugins/bsc-chat/src/Http/PracticeAdviceController.php",
+      "plugins/bsc-chat/src/Infrastructure/AI/PracticeQuota.php",
+      "plugins/bsc-chat/src/Application/Simulation/PracticeSession.php",
+      "plugins/bsc-chat/routes/practice-advice.php",
+      "plugins/bsc-chat/tests/integration/PracticeAdvice.php",
+      "tests/e2e/smoke/bsc-chat-practice-ai.spec.js",
+      "docs/chat-bsc/contratos/PracticaIA.yaml",
       "docs/chat-bsc/evidencia/aceptacion/IA10.md"
     ],
     "suite": "live",
@@ -9298,7 +9355,8 @@
       "IA22",
       "IA24",
       "QA05",
-      "IA35"
+      "IA35",
+      "VT19"
     ],
     "files": [
       "docs/chat-bsc/evidencia/ACEPTACION-FINAL.md",
@@ -9345,6 +9403,611 @@
     "baseline": [],
     "regression": [
       "plugins/bsc-chat/tests/unit/IA09.php"
+    ]
+  },
+  {
+    "id": "VT01",
+    "title": "Vincular una cuenta BSC desde WhatsApp",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 25,
+    "depends": [
+      "VENTA07",
+      "CAN01",
+      "SEC02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppIdentity.php",
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppLink.php",
+      "plugins/bsc-chat/src/Application/Sales/AssistCheckout.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/WhatsAppIdentityStore.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php",
+      "plugins/bsc-chat/src/Http/WhatsAppVerificationRoute.php",
+      "plugins/bsc-chat/src/Application/Assistant/ThreadMemory.php",
+      "plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Infrastructure/Configuration.php",
+      "plugins/bsc-chat/tests/integration/WA03.php",
+      "plugins/bsc-chat/tests/integration/WA05.php",
+      "plugins/bsc-chat/tests/integration/WA09.php",
+      "plugins/bsc-chat/tests/integration/WA10.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT01.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT01.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA03.php",
+      "plugins/bsc-chat/tests/integration/WA05.php",
+      "plugins/bsc-chat/tests/integration/WA09.php",
+      "plugins/bsc-chat/tests/integration/WA10.php"
+    ]
+  },
+  {
+    "id": "VT02",
+    "title": "Elegir opciones y cantidades en español colombiano",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 25,
+    "depends": [
+      "VENTA03",
+      "CAN01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppOptions.php",
+      "plugins/bsc-chat/tests/integration/WA04.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT02.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT02.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA04.php"
+    ]
+  },
+  {
+    "id": "VT03",
+    "title": "Corregir la selección sin perder líneas ni aceptar dudas",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "VT02",
+      "MSG02"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppOptions.php",
+      "plugins/bsc-chat/src/Application/Sales/BuildSelection.php",
+      "plugins/bsc-chat/tests/integration/WA04.php",
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT03.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT03.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA04.php",
+      "plugins/bsc-chat/tests/integration/WA01.php"
+    ]
+  },
+  {
+    "id": "VT04",
+    "title": "Permitir invitada con factura de consumidor final autorizada",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 25,
+    "depends": [
+      "VENTA08",
+      "CAN01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/AssistCheckout.php",
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppCheckout.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php",
+      "plugins/bsc-chat/src/Infrastructure/Configuration.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/WA06.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT04.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT04.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/WA06.php"
+    ]
+  },
+  {
+    "id": "VT05",
+    "title": "Reutilizar el envío guardado sin exponer la dirección",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "VT01",
+      "VT04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppCheckout.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/WA06.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT05.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT05.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/WA06.php"
+    ]
+  },
+  {
+    "id": "VT06",
+    "title": "Recuperar un intento de Wompi sin duplicar pedidos",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "PAGO02",
+      "CAN01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/WompiCheckout.php",
+      "plugins/bsc-chat/src/Application/Sales/ResendPayLink.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/WA02.php",
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT06.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT06.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA02.php",
+      "plugins/bsc-chat/tests/integration/WA01.php"
+    ]
+  },
+  {
+    "id": "VT07",
+    "title": "Reservar el último uso del cupón de WooCommerce",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "VT04",
+      "VENTA05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Infrastructure/Store/WaCouponReservation.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php",
+      "plugins/bsc-chat/tests/integration/WA07.php",
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT07.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT07.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA07.php",
+      "plugins/bsc-chat/tests/integration/WA01.php"
+    ]
+  },
+  {
+    "id": "VT08",
+    "title": "Practicar la compra completa como invitada y como miembro",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 27,
+    "depends": [
+      "SIM09",
+      "VT04",
+      "VT05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Simulation/Practice.php",
+      "plugins/bsc-chat/tests/integration/Practice.php",
+      "tests/e2e/smoke/bsc-chat-sim09.spec.js",
+      "plugins/bsc-chat/tests/integration/WA06.php",
+      "plugins/bsc-chat/tests/mocks.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT08.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT08.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA06.php",
+      "tests/e2e/smoke/bsc-chat-sim09.spec.js"
+    ]
+  },
+  {
+    "id": "VT09",
+    "title": "Caducar, revocar y limpiar el acceso a pedidos",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 26,
+    "depends": [
+      "VT01",
+      "BAJA01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Domain/Inbox/Identity.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/WhatsAppIdentityStore.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/tests/integration/WA09.php",
+      "plugins/bsc-chat/src/Application/Inbox/LinkThreads.php",
+      "plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php",
+      "plugins/bsc-chat/tests/integration/CX04.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT09.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT09.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA09.php",
+      "plugins/bsc-chat/tests/integration/CX04.php",
+      "plugins/bsc-chat/tests/integration/CAN04.php"
+    ]
+  },
+  {
+    "id": "VT10",
+    "title": "Ofrecer el alta voluntaria tras una primera compra",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 27,
+    "depends": [
+      "VT04",
+      "VT09"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/ProfileChoice.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooProfile.php",
+      "plugins/bsc-chat/src/Application/Sales/GuestProfile.php",
+      "plugins/bsc-chat/src/Module.php",
+      "plugins/bsc-chat/src/Application/Sales/OrderRequest.php",
+      "plugins/bsc-chat/src/Application/Sales/OnPaid.php",
+      "plugins/bsc-chat/src/Infrastructure/Configuration.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WooGuestProfile.php",
+      "plugins/bsc-chat/src/Http/GuestProfileRoute.php",
+      "plugins/bsc-chat/tests/integration/WA11.php",
+      "plugins/bsc-chat/tests/integration/WA12.php",
+      "plugins/bsc-chat/tests/integration/WA14.php",
+      "plugins/bsc-chat/tests/integration/SALE05.php",
+      "plugins/bsc-chat/tests/integration/WA05.php",
+      "plugins/bsc-chat/tests/mocks.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT10.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT10.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/SALE06.php",
+      "plugins/bsc-chat/tests/integration/WA05.php",
+      "plugins/bsc-chat/tests/integration/WA11.php",
+      "plugins/bsc-chat/tests/integration/WA12.php",
+      "plugins/bsc-chat/tests/integration/WA14.php",
+      "plugins/bsc-chat/tests/integration/SALE05.php"
+    ]
+  },
+  {
+    "id": "VT11",
+    "title": "Canjear Bubble Points desde la conversación",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 31,
+    "depends": [
+      "VT05",
+      "VT07",
+      "CRM05"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Loyalty/ChatRedemption.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php",
+      "plugins/bsc-chat/src/Application/Sales/WhatsAppCheckout.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT11.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT11.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA06.php",
+      "plugins/bsc-chat/tests/integration/CRM01.php"
+    ]
+  },
+  {
+    "id": "VT12",
+    "title": "Recibir fotos de producto por Instagram y Web",
+    "phase": "R2",
+    "group": "Canales y asistencia",
+    "wave": 28,
+    "depends": [
+      "IA33",
+      "CAN02",
+      "CAN06"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Assistant/MediaIntake.php",
+      "plugins/bsc-chat/src/Http/WebChatController.php",
+      "plugins/bsc-chat/src/Storefront/Widget.php",
+      "plugins/bsc-chat/src/Infrastructure/Meta/Instagram.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT12.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R2",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT12.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/IA31.php",
+      "plugins/bsc-chat/tests/unit/IA90.php"
+    ]
+  },
+  {
+    "id": "VT13",
+    "title": "Competir por un único descuento y comprobar rollback",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 27,
+    "depends": [
+      "VT07"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/WA13.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT13.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT13.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA07.php",
+      "plugins/bsc-chat/tests/integration/WA13.php"
+    ]
+  },
+  {
+    "id": "VT14",
+    "title": "Cambiar destino y gestionar incidencias con trazabilidad",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "VT05",
+      "ENV01",
+      "CNX04"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Sales/ChangeAddress.php",
+      "plugins/bsc-chat/src/Application/AfterSales/DeliveryCase.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/Delivery.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT14.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT14.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/POS01.php",
+      "plugins/bsc-chat/tests/integration/POS02.php"
+    ]
+  },
+  {
+    "id": "VT15",
+    "title": "Detectar retrasos y confirmar recepción sin duplicar avisos",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "CNX04",
+      "ENV01"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/AfterSales/DeliveryWatch.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/Delivery.php",
+      "plugins/bsc-chat/src/Application/Outreach/AskReview.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT15.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT15.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/POS02.php",
+      "plugins/bsc-chat/tests/integration/ENV01.php"
+    ]
+  },
+  {
+    "id": "VT16",
+    "title": "Despachar campañas y automatizaciones con control de contacto",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 35,
+    "depends": [
+      "SEG01",
+      "SEG02",
+      "MKT15",
+      "MKT16"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Outreach/PlanReorder.php",
+      "plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php",
+      "plugins/bsc-chat/src/Application/Outreach/PrepareSeasonal.php",
+      "plugins/bsc-chat/src/Application/Outreach/RecoverCart.php",
+      "plugins/bsc-chat/src/Module.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT16.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT16.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/OUT01.php",
+      "plugins/bsc-chat/tests/integration/MKT01.php"
+    ]
+  },
+  {
+    "id": "VT17",
+    "title": "Atribuir venta del chat a la campaña correcta",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 36,
+    "depends": [
+      "VT16",
+      "BI14",
+      "BI15"
+    ],
+    "files": [
+      "plugins/bsc-chat/src/Application/Analytics/ChatAttribution.php",
+      "plugins/bsc-chat/src/Infrastructure/Store/WompiCheckout.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT17.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT17.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/BI09.php",
+      "plugins/bsc-chat/tests/integration/BI04.php"
+    ]
+  },
+  {
+    "id": "VT18",
+    "title": "Ensayar la venta y posventa ante cortes de servicio",
+    "phase": "R3",
+    "group": "Operación y fidelización",
+    "wave": 30,
+    "depends": [
+      "VT06",
+      "VT08",
+      "VT09",
+      "VT13",
+      "OPS09",
+      "SIM06"
+    ],
+    "files": [
+      "plugins/bsc-chat/tests/integration/VT18.php",
+      "plugins/bsc-chat/src/Application/Simulation/Practice.php",
+      "docs/chat-bsc/evidencia/aceptacion/VT18.md"
+    ],
+    "suite": "integration",
+    "operations": [],
+    "external": false,
+    "review": "revisión especializada",
+    "hito": "R3",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT18.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA02.php",
+      "plugins/bsc-chat/tests/integration/CON04.php"
+    ]
+  },
+  {
+    "id": "VT19",
+    "title": "Validar facturación de invitada y correo del comercio",
+    "phase": "R4",
+    "group": "Validación y entornos",
+    "wave": 45,
+    "depends": [
+      "QA06",
+      "VT04",
+      "VT10"
+    ],
+    "files": [
+      "docs/chat-bsc/pruebas/facturacion-whatsapp.md",
+      "docs/chat-bsc/evidencia/aceptacion/VT19.md"
+    ],
+    "suite": "live",
+    "operations": [],
+    "external": true,
+    "review": "revisión especializada",
+    "hito": "R4",
+    "agent": "Luna",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT19.md",
+    "baseline": [],
+    "regression": [
+      "plugins/bsc-chat/tests/integration/WA01.php",
+      "plugins/bsc-chat/tests/integration/WA09.php"
     ]
   }
 ]

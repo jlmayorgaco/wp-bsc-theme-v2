@@ -27,6 +27,27 @@ final class WooCheckout implements StoreCart, CheckoutData {
 	public const HOLD     = '_bsc_chat_shipping_hold';
 	public const RELEASE  = '_bsc_chat_shipping_release';
 
+	/** El descuento y sus restricciones los decide WooCommerce en la sesión de la compradora. */
+	public function apply_coupon( #[\SensitiveParameter] string $code ): bool {
+		if ( ! function_exists( 'wc_coupons_enabled' ) || ! wc_coupons_enabled() || strlen( $code ) > 96
+			|| 1 !== preg_match( '/^[\p{L}\p{N}._-]{1,64}$/uD', $code ) ) {
+			return false;
+		}
+		$cart = $this->cart();
+		$code = wc_format_coupon_code( $code );
+		if ( $cart->has_discount( $code ) ) {
+			return true;
+		}
+		// Un cupón de uso individual podría retirar otro descuento sin consentimiento.
+		$coupon = new \WC_Coupon( $code );
+		if ( ! $coupon->get_id() || ! wc_is_same_coupon( $coupon->get_code(), $code )
+			|| ( $coupon->get_individual_use() && array() !== $cart->get_applied_coupons() ) || ! $cart->apply_coupon( $code ) ) {
+			return false;
+		}
+		$cart->calculate_totals();
+		return $cart->has_discount( $code );
+	}
+
 	/**
 	 * Obtiene el carrito vivo o falla de forma cerrada.
 	 *

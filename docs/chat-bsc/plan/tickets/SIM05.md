@@ -18,10 +18,13 @@ Dar controles para cotizar, agotar variante, pagar, duplicar webhook, devolver y
 
 ## Archivos propios
 
-- `plugins/bsc-chat/src/Infrastructure/Simulation/SalesScenario.php`
+- `plugins/bsc-chat/src/Application/Simulation/SalesScenario.php`
 - `plugins/bsc-chat/app/src/sections/simulation/Events.jsx`
 - `plugins/bsc-chat/tests/integration/SIM05.php`
 - `tests/e2e/smoke/bsc-chat-sim05.spec.js`
+- `plugins/bsc-chat/src/Application/Simulation/Practice.php`
+- `plugins/bsc-chat/tests/integration/Practice.php`
+- `tools/check-chat-contracts.cjs`
 - `docs/chat-bsc/evidencia/aceptacion/SIM05.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. Consultar [interfaz](../INTERFAZ.md). Integración recompila los artefactos compartidos desde las fuentes.

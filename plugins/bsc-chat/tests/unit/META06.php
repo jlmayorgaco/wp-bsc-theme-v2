@@ -10,6 +10,7 @@ $root = dirname( __DIR__, 2 );
 require_once $root . '/src/Ports/Clock.php';
 require_once $root . '/src/Application/Data/InboundEvent.php';
 require_once $root . '/src/Ports/ChannelPolicy.php';
+require_once $root . '/src/Ports/ChannelCapabilities.php';
 require_once $root . '/src/Infrastructure/Meta/ChannelPolicy.php';
 
 use BSC\Chat\Application\Data\InboundEvent;
@@ -46,6 +47,15 @@ foreach ( array( '2026-01-01T00:00:00Z' => false, '2025-12-31T23:59:59Z' => fals
 	check_meta06( $allowed === $result['allowed'] );
 }
 $fresh = $make_entry( '2026-01-01T23:59:59Z' );
+foreach ( array( 'message.image', 'message.audio' ) as $kind ) {
+	$media = array( 'kind' => $kind ) + $fresh;
+	check_meta06( $policy->decide( 'whatsapp', 'account-a', 'sender-a', 'service', null, $grant, array( $media ) )['allowed'] );
+	check_meta06( ! ChannelPolicy::opens_window( 'instagram', $kind ) );
+	foreach ( array( array( 'echo' => true ), array( 'private' => false ), $make_entry( '2026-01-01T00:00:00Z' ) ) as $change ) {
+		$invalid = array( 'kind' => $kind ) + $change + $media;
+		check_meta06( ! $policy->decide( 'whatsapp', 'account-a', 'sender-a', 'service', null, $grant, array( $invalid ) )['allowed'] );
+	}
+}
 foreach ( array( array( 'echo' => true ), array( 'private' => false ), array( 'kind' => 'read' ), array( 'kind' => 'comment' ), array( 'kind' => 'reaction' ) ) as $change ) {
 	$result = $policy->decide( 'whatsapp', 'account-a', 'sender-a', 'service', null, $grant, array( $change + $fresh ) );
 	check_meta06( ! $result['allowed'] && 'window_closed' === $result['reason'] );

@@ -150,7 +150,7 @@ final readonly class CheckoutStore implements Checkout {
 			SELECT %s,UNHEX(%s),t.id,'message.send','service',m.id,t.generation,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
 			FROM `{$p}messages` m JOIN `{$p}threads` t ON t.id=m.thread_id
 			WHERE t.id=%s AND t.id=%s AND t.team_id=%d AND t.version=%d AND t.generation=%d
-			AND m.sequence_no=%d AND m.kind='link' AND m.author='agent' AND m.delivery='pending' AND CONNECTION_ID()={$c}",
+			AND m.sequence_no=%d AND m.kind='link' AND m.author=%s AND m.delivery='pending' AND CONNECTION_ID()={$c}",
 				$id,
 				hash( 'sha256', 'checkout-share:' . $link->id ),
 				$next->id,
@@ -158,7 +158,8 @@ final readonly class CheckoutStore implements Checkout {
 				$next->team_id,
 				$next->version,
 				$next->generation,
-				$next->sequence_no
+				$next->sequence_no,
+				null === $context->thread->owner_id ? 'bot' : 'agent'
 			)
 		);
 	}

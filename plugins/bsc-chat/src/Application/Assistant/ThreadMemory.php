@@ -170,10 +170,41 @@ final class ThreadMemory {
 		$seen = array( Delivery::Received, Delivery::Sent, Delivery::Delivered, Delivery::Read );
 		return array_values(
 			array_filter(
-				$this->store->messages( $id, $team, max( 0, $thread->sequence_no - self::WINDOW ) ),
+				self::without_checkout( $this->store->messages( $id, $team, max( 0, $thread->sequence_no - self::WINDOW ) ) ),
 				static fn( Message $m ): bool => 'system' !== $m->author && 'text' === $m->kind && in_array( $m->delivery, $seen, true )
 			)
 		);
+	}
+
+	/** No trasladar nombres, direcciones ni respuestas de facturación al modelo. */
+	public static function without_checkout( array $messages ): array {
+		$result = array();
+		$private = false;
+		$prompt = false;
+		foreach ( $messages as $message ) {
+			if ( 'customer' === $message->author && filter_var( trim( $message->body ), FILTER_VALIDATE_EMAIL ) ) {
+				continue;
+			}
+			if ( 'system' === $message->author && 'event' === $message->kind && (
+				str_starts_with( $message->body, \BSC\Chat\Application\Sales\WhatsAppCheckout::PREFIX ) ||
+				str_starts_with( $message->body, \BSC\Chat\Application\Sales\WhatsAppLink::PREFIX )
+			) ) {
+				// Descartar también el inicio truncado de una captura más larga que la ventana.
+				$result = array();
+				$private = true;
+				$prompt = true;
+				continue;
+			}
+			if ( $private ) {
+				if ( in_array( $message->author, array( 'agent', 'bot' ), true ) ) {
+					$private = $prompt;
+					$prompt = false;
+				}
+				continue;
+			}
+			$result[] = $message;
+		}
+		return $result;
 	}
 
 	/**

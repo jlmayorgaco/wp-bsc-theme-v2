@@ -102,6 +102,14 @@ function server() {
 		}
 		const entry = s.sessions.get(body.session);
 		if (!entry) return route.fulfill({ status: 403, json: { code: 'bsc_chat_forbidden' } });
+		if (endpoint === 'contact') {
+			if (body.action === 'offer') return route.fulfill({ status: 200, json: s.offline ? {
+				offline: true, text: 'Volvemos mañana.', consent: 'Acepto el contacto para esta consulta.',
+				consent_version: 'web-offline-1', consent_hash: 'a'.repeat(64),
+			} : { offline: false } });
+			if (body.action === 'withdraw') return route.fulfill({ status: 200, json: { status: 'withdrawn', message: 'Retirada.' } });
+			return route.fulfill({ status: 200, json: { status: 'saved', message: 'Solicitud guardada.' } });
+		}
 		let rotated = {};
 		if (s.rotateOnce) {
 			s.rotateOnce = false;
@@ -174,6 +182,32 @@ async function shot(page, info, name) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+test('contacto voluntario en móvil, fuera del historial y con retirada', async ({ page }, info) => {
+	const srv = server();
+	srv.offline = true;
+	await mount(page, { srv });
+	await open(page);
+	await write(page, 'Quisiera asesoría');
+	await dialog(page).getByText('Fuera de horario · Solicitar contacto').click();
+	const phone = dialog(page).getByLabel('Celular en Colombia');
+	await phone.fill('3005550100');
+	const submit = dialog(page).getByRole('button', { name: 'Solicitar contacto', exact: true });
+	await submit.click();
+	const contactCalls = () => srv.calls.filter((call) => call.endpoint === 'contact');
+	expect(contactCalls().map(({ body }) => body.action)).toEqual(['offer']);
+	await dialog(page).getByRole('checkbox').check();
+	await submit.click();
+	await expect(dialog(page).getByText('Solicitud guardada.')).toBeVisible();
+	expect(contactCalls()[1].body).toMatchObject({ consent: true, preference: 'call', consent_hash: 'a'.repeat(64) });
+	expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('3005550100');
+	await expect(thread(page)).not.toContainText('3005550100');
+	expect(await noOverflow(page)).toBe(true);
+	await shot(page, info, 'contacto-guardado');
+	await dialog(page).getByRole('button', { name: 'Retirar solicitud' }).click();
+	await expect(dialog(page).getByText('Solicitud retirada')).toBeVisible();
+	expect(contactCalls()[2].body).not.toHaveProperty('phone');
+});
+
 // Dónde aparece y qué emite.
 // ---------------------------------------------------------------------------------------------------------------
 test('módulo apagado, canal apagado o página de pago: ni marcado ni script ni ganchos útiles', () => {
@@ -690,18 +724,44 @@ test('consultas: la pestaña oculta y los errores espacian las consultas y el é
 	}, hidden);
 	const hiddenCount = await count(120000, () => hide(true));
 	expect(hiddenCount).toBeLessThan(visible);
-	expect(hiddenCount).toBeLessThanOrEqual(5);
+	expect(hiddenCount).toBeLessThanOrEqual(1); // Solo puede terminar la lectura que ya estaba en vuelo.
 	await hide(false);
 	srv.fail.poll.push(503, 503, 503, 503, 503, 503, 503, 503);
 	await page.clock.runFor(1000);
 	const failing = await count(120000);
 	await expect(dialog(page).getByRole('status')).toContainText(/Reconectando|Sin conexión/);
 	srv.fail.poll.length = 0;
-	// Tras un éxito el estado se limpia.
-	await page.clock.runFor(70000);
+	// Avanzar por pasos para que una lectura real pueda terminar antes del límite de 15 s del widget.
+	await count(70000);
 	await expect(dialog(page).getByRole('status')).not.toContainText(/Reconectando|Sin conexión/);
 	expect(failing).toBeLessThan(visible + 1);
 	expect(failing).toBeLessThanOrEqual(12);
+});
+
+test('sin conexión deja de consultar, vuelve por cursor y respeta un 429 aunque se reabra el chat', async ({ page }) => {
+	await page.clock.install();
+	const { srv } = await mount(page);
+	await page.clock.runFor(4000);
+	await open(page);
+	await write(page, 'Hola');
+	await expect.poll(() => srv.sent.length).toBe(1);
+	await expect(dialog(page).getByRole('status')).toContainText('Esperando respuesta');
+	await page.context().setOffline(true);
+	await page.clock.runFor(90000);
+	expect(srv.count('poll')).toBe(0);
+	srv.fail.poll.push(429);
+	await page.context().setOffline(false);
+	await page.clock.runFor(1000);
+	await expect(dialog(page).getByRole('status')).toContainText(/Reconectando|Sin conexión/);
+	srv.say('El producto está disponible');
+	await page.keyboard.press('Escape');
+	await launcher(page).click();
+	await page.clock.runFor(45000);
+	expect(srv.count('poll')).toBe(1);
+	await page.clock.runFor(20000);
+	await expect(thread(page).getByText('El producto está disponible')).toHaveCount(1);
+	expect(srv.sent).toHaveLength(1);
+	expect(srv.opened).toBe(1);
 });
 
 test('con la ventana cerrada solo consulta poco tiempo y avisa de lo nuevo en la burbuja', async ({ page }) => {

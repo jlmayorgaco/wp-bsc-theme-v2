@@ -6,6 +6,8 @@
 import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { createAttempts, FatalState, Heading, Notice, TabPanel, Tabs, fatalKind } from './common.jsx';
 import { ApiState, Loading } from '../../shell/States.jsx';
+import { Icon } from '../../shell/InboxControls.jsx';
+import { readiness } from '../settings/channelReadiness.js';
 import {
   DAYS, EMOJIS, EXPLANATIONS, INITIAL_BASELINE, TONES, TOPICS, UNSAFE, compareText, draftOf, formOf, hoursProblem,
   isOpenAt, nowInBogota, toMinutes, weeklyOf, withEmojis,
@@ -46,6 +48,31 @@ async function readVersions(client) {
   return { list, next, active: found ? found.version : 1, baseline: found || INITIAL_BASELINE, hasActive: !!found };
 }
 
+const budgetStates = {
+  simulation: 'Simulación · DeepSeek no recibe mensajes.',
+  missing_caps: 'IA bloqueada · Configura los dos topes en el servidor.',
+  disabled: 'DeepSeek inactivo · Revisa el modo y las claves en Ajustes.',
+  configured: 'DeepSeek configurado · Cada turno se valida antes de enviarlo.',
+  exhausted: 'IA bloqueada · El saldo disponible no alcanza para otra reserva.',
+  unavailable: 'No se pudo consultar el presupuesto de IA.',
+};
+
+function Budget({ budget }) {
+  const money = (micro) => (micro / 1e6).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  const values = budget && [budget.today, budget.daily, budget.month, budget.monthly];
+  return (
+    <div data-limit>
+      <h3>Presupuesto de IA</h3>
+      <p>{budgetStates[budget?.state] || budgetStates.unavailable}</p>
+      {values?.every(Number.isSafeInteger) ? <>
+        <p>Hoy · {money(budget.today)} de {money(budget.daily)} USD<br />
+          Este mes · {money(budget.month)} de {money(budget.monthly)} USD</p>
+        <small>Incluye reservas pendientes al abrir el panel. Los límites se configuran en el servidor.</small>
+      </> : null}
+    </div>
+  );
+}
+
 export function Assistant({ config, client }) {
   const [phase, setPhase] = useState('loading');
   const [loadError, setLoadError] = useState(null);
@@ -69,6 +96,8 @@ export function Assistant({ config, client }) {
   const [sample, setSample] = useState({ lines: SAMPLE, reason: 'Ejemplo de respuesta a una pregunta fuera de tema.' });
   const [testText, setTestText] = useState('');
   const [testChannel, setTestChannel] = useState('whatsapp');
+  const [testResult, setTestResult] = useState(null);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [focusSelector, setFocusSelector] = useState('');
   const [, tick] = useState(0);
   const busyRef = useRef(false);
@@ -181,6 +210,8 @@ export function Assistant({ config, client }) {
   }
 
   function edit(patch) {
+    setTestResult(null);
+    setConfirmPublish(false);
     setForm((current) => ({ ...current, ...patch }));
     setDirty(true);
     setSample({ lines: ['Guarda el borrador para probar los cambios.'], reason: '' });
@@ -188,6 +219,8 @@ export function Assistant({ config, client }) {
     setStatus('Cambios sin guardar · Base v' + active);
   }
   function editDay(key, patch) {
+    setTestResult(null);
+    setConfirmPublish(false);
     setForm((current) => {
       const day = { ...current.days[key], ...patch };
       if (patch.open === true) {
@@ -220,6 +253,8 @@ export function Assistant({ config, client }) {
     run(async () => {
       const result = await send('settings/drafts', body);
       setSaved(result);
+      setTestResult(null);
+      setConfirmPublish(false);
       setDirty(false);
       kept = null;
       setVersions((current) => [result].concat(current.filter((v) => v.version !== result.version)));
@@ -228,7 +263,7 @@ export function Assistant({ config, client }) {
   }
 
   function publish() {
-    if (!saved || dirty || busyRef.current || saved.status !== 'draft') return;
+    if (!saved || dirty || busyRef.current || saved.status !== 'draft' || !confirmPublish || testResult?.version !== saved.version) return;
     const target = saved;
     run(async () => {
       const result = await send('settings/' + target.version + '/publish', { version: active });
@@ -236,7 +271,10 @@ export function Assistant({ config, client }) {
       setActive(result.version);
       setBaseline(result);
       setSaved(result);
-      setStatus('Versión v' + result.version + ' publicada.');
+      setConfirmPublish(false);
+      setTestResult(null);
+      const total = result.corpus?.total;
+      setStatus('Versión v' + result.version + ' publicada.' + (total ? ' Pasó ' + total + ' comprobaciones locales.' : ''));
     });
   }
 
@@ -246,6 +284,10 @@ export function Assistant({ config, client }) {
     const target = saved;
     run(async () => {
       const result = await send('settings/' + target.version + '/simulate', { text, channel: testChannel });
+      const prior = target.status === 'draft' && versions.some((v) => v.status === 'active')
+        ? await send('settings/' + active + '/simulate', { text, channel: testChannel }) : null;
+      setTestResult({ version: target.version, channel: testChannel, prior, result });
+      setConfirmPublish(false);
       setSample({ lines: [text, result.text], reason: EXPLANATIONS[result.reason] || 'Revisa esta respuesta antes de publicar.' });
       setStatus('Simulación completada sin envío. ' + (target.status === 'draft' ? 'Borrador v' : 'Activa v') + target.version);
     });
@@ -329,7 +371,8 @@ export function Assistant({ config, client }) {
   const when = toMinutes(check.time, false);
   const dayIndex = DAYS.findIndex(([key]) => key === check.day);
   const canTest = !busy && !dirty && !!saved;
-  const dailyLimit = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' }).format((baseline.daily_limit_cents || 0) / 100);
+  const review = !dirty && saved?.status === 'draft' ? saved.review : null;
+  const blocked = Boolean(review?.failed?.length);
   const lock = busy;
 
   return (
@@ -461,11 +504,14 @@ export function Assistant({ config, client }) {
 
           <TabPanel idPrefix="bsc-asst" id="channels" current={tab}>
             <h2>Canales</h2>
-            <p>Selecciona los canales habilitados para este ámbito.</p>
-            {[['whatsapp', 'WhatsApp'], ['instagram', 'Instagram']].map(([value, label]) => (
-              <label className="bsc-asst__check-line" key={value}><input type="checkbox" data-channel value={value} disabled={lock} checked={form.channels.includes(value)} onChange={() => toggle('channels', value)} /> {label}</label>
+            <p>Activa el asistente donde quieras usarlo. En los demás canales atenderá el equipo.</p>
+            {[['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['web', 'Chat web']].map(([value, label]) => (
+              <label className="bsc-asst__check-line" key={value}>
+                <input type="checkbox" data-channel value={value} disabled={lock} checked={form.channels.includes(value)} onChange={() => toggle('channels', value)} />
+                <span>{label}{readiness(config, value) && <><br /><small>{readiness(config, value)}</small></>}</span>
+              </label>
             ))}
-            <p data-limit>{'Límite diario · ' + dailyLimit}</p>
+            <Budget budget={config.assistant?.budget} />
           </TabPanel>
 
           <TabPanel idPrefix="bsc-asst" id="versions" current={tab}>
@@ -487,30 +533,51 @@ export function Assistant({ config, client }) {
         </div>
 
         <aside className="bsc-asst__preview" aria-label="Probar respuesta">
-          <button type="button" className="bsc-app__button bsc-asst__mobile" data-show-editor onClick={() => { setPane('editor'); setFocusSelector('[data-show-preview]'); }}>Volver al editor</button>
+          <button type="button" className="bsc-app__button bsc-asst__mobile" data-show-editor onClick={() => { setPane('editor'); setFocusSelector('[data-show-preview]'); }}><Icon name="back" />Volver al editor</button>
           <h2 tabIndex="-1" data-preview-title>Probar respuesta</h2>
           <p>Simulación sin envío a clientes</p>
           <div className="bsc-asst__sample" data-sample aria-live="polite">{sample.lines.map((line, i) => <p key={i}>{line}</p>)}</div>
+          <p data-reason>{sample.reason}</p>
           <form data-test onSubmit={(e) => { e.preventDefault(); simulate(); }}>
             <label className="bsc-asst__field">Mensaje de prueba
               <input data-text maxLength="2000" required placeholder="Escribe como cliente" value={testText} onChange={(e) => setTestText(e.target.value)} />
             </label>
             <label className="bsc-asst__field">Canal de prueba
-              <select data-test-channel value={testChannel} onChange={(e) => setTestChannel(e.target.value)}>
+              <select data-test-channel value={testChannel} onChange={(e) => { setTestChannel(e.target.value); setTestResult(null); setConfirmPublish(false); }}>
                 <option value="whatsapp">WhatsApp</option>
                 <option value="instagram">Instagram</option>
+                <option value="web">Chat web</option>
               </select>
             </label>
-            <button type="submit" className="bsc-app__button" disabled={!canTest}>Probar</button>
+            <button type="submit" className="bsc-app__button bsc-app__button--solid" disabled={!canTest}>Probar</button>
           </form>
-          <div className="bsc-asst__examples" aria-label="Ejemplos de prueba">
+          <div className="bsc-asst__examples" role="group" aria-label="Ejemplos de prueba">
+            <h3>Ejemplos de prueba</h3>
             {EXAMPLES.map(([label, text]) => (
-              <button type="button" className="bsc-app__button" data-example={text} key={label} disabled={!canTest} onClick={() => { setTestText(text); simulate(text); }}>{label}</button>
+              <button type="button" className="bsc-app__button" data-example={text} key={label} disabled={!canTest} onClick={() => { setTestText(text); simulate(text); }}>{label}<Icon name="play" /></button>
             ))}
           </div>
-          <p data-reason>{sample.reason}</p>
+          {testResult && saved && testResult.version === saved.version && !dirty ? <section aria-label="Comparación del ensayo">
+            <h3>Resultado del ensayo</h3>
+            {testResult.prior ? <p>Versión activa · {testResult.prior.route} · {testResult.prior.text}</p> : <p>Sin versión activa para comparar.</p>}
+            <p>Borrador o versión seleccionada · {testResult.result.route} · {testResult.result.text}</p>
+          </section> : null}
           {dirty ? <p data-hint>Guarda los cambios antes de probarlos.</p> : null}
-          <button type="button" className="bsc-app__button bsc-app__button--solid" data-publish disabled={busy || dirty || !saved || saved.status !== 'draft'} onClick={publish}>Publicar borrador</button>
+          {blocked ? <div role="alert">
+            <strong>El borrador sigue guardado. La versión activa se conserva.</strong>
+            {review.fields.length ? <p>Revisa el contenido de {review.fields.map((field) => ({
+              instructions: 'instrucciones', greeting: 'saludo', handoff: 'atención humana', after_hours: 'mensaje fuera de horario',
+            })[field]).join(', ')} y vuelve a guardar.</p> : null}
+            {review.total ? <details><summary>Ver pruebas fallidas ({review.failed.length})</summary>
+              <ul>{review.failed.map((id) => <li key={id}>{id.replace('-', ' · ')}</li>)}</ul>
+            </details> : <p>No se pudieron ejecutar las pruebas. Vuelve a guardar el borrador para repetirlas.</p>}
+          </div> : review ? <p>Pasó {review.total} comprobaciones locales. Publicar aplicará la versión a los siguientes mensajes.</p> : null}
+          <button type="button" className="bsc-app__button bsc-app__button--solid" data-publish disabled={busy || dirty || !saved || saved.status !== 'draft' || blocked || testResult?.version !== saved.version} onClick={() => setConfirmPublish(true)}>Publicar borrador</button>
+          {confirmPublish && !dirty && saved?.status === 'draft' ? <div role="group" aria-label="Confirmar publicación">
+            <p>¿Publicar v{saved.version} en los canales configurados: {saved.channels?.join(', ') || 'ninguno'}?</p>
+            <button type="button" disabled={busy} onClick={publish}>Confirmar publicación</button>
+            <button type="button" disabled={busy} onClick={() => setConfirmPublish(false)}>Cancelar</button>
+          </div> : null}
         </aside>
       </div>
     </div>

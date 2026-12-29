@@ -16,6 +16,7 @@ use BSC\Chat\Application\Assistant\Tools\OrderTool;
 use BSC\Chat\Application\Sales\ChangeAddress;
 use BSC\Chat\Application\Sales\OnTracking;
 use BSC\Chat\Application\Sales\ResendPayLink;
+use BSC\Chat\Application\Sales\OrderRequest;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
@@ -1970,6 +1971,14 @@ $copy    = new N3Mirror( $real, $root, $wired );
 if ( ! $wired && '--child' !== ( $argv[1] ?? '' ) ) {
 	echo "NEG03 nota: MarkdownReplies::MARKERS aún no trae 'order-status'; se usó la réplica N3Mirror.\n";
 }
+
+n3_check( 'review' === OrderRequest::intent( 'Necesito cambiar mi pedido' ), 'Cambios requieren revisión.' );
+n3_check( 'account' === OrderRequest::intent( '¿Ya estoy registrada?' ), 'Cuenta se verifica fuera del texto.' );
+n3_check( 'paylink' === OrderRequest::intent( 'Reenvíame el enlace de Wompi del pedido #123' ), 'Reenvío solicitado.' );
+n3_check( '' === OrderRequest::intent( 'No me envíes el link de pago' ), 'Negación.' );
+n3_check( 123 === OrderRequest::number( 'Cambiar la dirección del pedido #123 a Calle 2' ), 'Referencia inequívoca.' );
+n3_check( 0 === OrderRequest::number( 'pedido 123 o pedido 456' ) && 0 === OrderRequest::number( 'pedido 123 y 456' ), 'Varios pedidos.' );
+n3_check( 0 === OrderRequest::number( 'pedido reciente' ), 'Sin referencia no se adivina el pedido.' );
 
 $host = getenv( 'BSC_CHAT_TEST_DB_HOST' ) ?: '';
 $name = getenv( 'BSC_CHAT_TEST_DB_NAME' ) ?: '';

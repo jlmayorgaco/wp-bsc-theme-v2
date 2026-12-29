@@ -84,6 +84,28 @@ final class Schema {
 	 */
 	public function __construct( private readonly wpdb $db, private readonly ?string $root = null, private readonly ?\Closure $clock = null ) {}
 
+	/** Un descriptor nuevo debe invalidar la caché aun sin cambiar la versión histórica del núcleo. */
+	public static function cache_tag(): string {
+		require_once dirname( __DIR__ ) . '/DescriptorFiles.php';
+		$names = DescriptorFiles::names( dirname( __DIR__, 3 ), 'migrations' );
+		return hash( 'sha256', self::VERSION . ':' . implode( '|', $names ) );
+	}
+
+	/** Nombres lógicos, sin prefijo ni información de otras tablas. Solo para el diagnóstico de un esquema incompleto. */
+	public function missing_tables(): array {
+		$required = array_keys( $this->catalog()['base'] );
+		$names    = array_map( $this->table( ... ), $required );
+		$slots    = implode( ',', array_fill( 0, count( $names ), '%s' ) );
+		$existing = $this->db->get_col( $this->db->prepare(
+			"SELECT TABLE_NAME AS id FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ({$slots})",
+			...$names
+		) );
+		if ( ! is_array( $existing ) || '' !== (string) $this->db->last_error ) {
+			throw new RuntimeException( 'schema_check_failed' );
+		}
+		return array_values( array_filter( $required, fn( string $name ): bool => ! in_array( $this->table( $name ), $existing, true ) ) );
+	}
+
 	/**
 	 * Archivos de migración rechazados y su motivo.
 	 *

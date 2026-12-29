@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Http;
 
+use BSC\Chat\Application\Web\ProductCards;
 use BSC\Chat\Infrastructure\Security\RequestOrigin;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
+use BSC\Chat\Infrastructure\Web\WebEvidence;
 use BSC\Chat\Ports\EventStore;
 use Closure;
 use InvalidArgumentException;
@@ -61,6 +63,7 @@ final class WebChatController implements PublicGuard {
 		'/bsc-chat/v1/web/messages' => 'send',
 		'/bsc-chat/v1/web/poll'     => 'poll',
 		'/bsc-chat/v1/web/continue' => 'continue',
+		'/bsc-chat/v1/web/contact'  => 'contact',
 	);
 
 	/**
@@ -75,6 +78,7 @@ final class WebChatController implements PublicGuard {
 		'send' => array( 12, 60 ),
 		'poll' => array( 60, 60 ),
 		'continue' => array( 20, 60 ),
+		'contact'  => array( 12, 60 ),
 	);
 
 	/** Ruta de entrada admitida: solo ruta, sin dominio ni consulta. */
@@ -118,6 +122,13 @@ final class WebChatController implements PublicGuard {
 	private readonly array $origins;
 
 	/**
+	 * CX09: tarjetas de producto de las respuestas. Sin ellas los marcadores de producto se quitan y la respuesta sigue como texto.
+	 *
+	 * @var ProductCards|null
+	 */
+	private readonly ?ProductCards $cards;
+
+	/**
 	 * Conecta los servicios del canal.
 	 *
 	 * @param VisitorSession                   $sessions Sesiones y contadores.
@@ -130,6 +141,7 @@ final class WebChatController implements PublicGuard {
 	 * @param list<string>|null                $origins Orígenes permitidos (`https://tienda.test`). Null los deriva de home_url().
 	 * @param callable|null                    $hold `fn(string $sid): ?string`: si devuelve el aviso, tras recibir el mensaje se deja en la bandeja (CAN03).
 	 * @param callable|null                    $continue `fn(string $sid, bool $confirm, ?string $key): array`: continuidad a WhatsApp (CAN04). Sin él la ruta responde `unavailable`.
+	 * @param ProductCards|null                $cards Tarjetas de producto de las respuestas (CX09).
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -142,8 +154,12 @@ final class WebChatController implements PublicGuard {
 		array $limits = array(),
 		?array $origins = null,
 		?callable $hold = null,
-		?callable $continue = null
+		?callable $continue = null,
+		?ProductCards $cards = null,
+		private readonly ?Closure $contact = null,
+		private readonly ?WebEvidence $evidence = null
 	) {
+		$this->cards    = $cards;
 		$this->hold     = null === $hold ? null : Closure::fromCallable( $hold );
 		$this->continue = null === $continue ? null : Closure::fromCallable( $continue );
 		$merged = array_replace( self::LIMITS, $limits );
@@ -288,6 +304,7 @@ final class WebChatController implements PublicGuard {
 		} catch ( RuntimeException $error ) {
 			throw new Errors( 'event_content_conflict' === $error->getMessage() ? 'conflict' : 'unavailable' );
 		}
+		$this->evidence?->received();
 		// CAN03: el mensaje ya está recibido; el aviso es un extra que nunca debe hacerlo fallar.
 		if ( null !== $this->hold ) {
 			try {
@@ -324,8 +341,17 @@ final class WebChatController implements PublicGuard {
 		} catch ( Throwable $error ) {
 			throw new Errors( 'unavailable' );
 		}
+		// CX09: la tarjeta la arma el servidor desde el catálogo; sin catálogo o con un identificador inválido solo queda el texto.
+		$shown = array();
+		foreach ( $replies as $reply ) {
+			try {
+				$shown[] = null === $this->cards ? array_replace( $reply, array( 'text' => ProductCards::strip( $reply['text'] ) ) ) : $this->cards->decorate( $reply );
+			} catch ( Throwable $error ) {
+				$shown[] = array_replace( $reply, array( 'text' => ProductCards::strip( $reply['text'] ) ) );
+			}
+		}
 		return array(
-			'messages' => $replies,
+			'messages' => $shown,
 			'next'     => array() === $replies ? $after : $replies[ array_key_last( $replies ) ]['seq'],
 		) + $this->rotation( $touched );
 	}
@@ -362,6 +388,25 @@ final class WebChatController implements PublicGuard {
 			throw new Errors( 'unavailable' );
 		}
 		return $result + $this->rotation( $touched );
+	}
+
+	/** La identidad procede siempre de la sesión rotatoria, nunca de un teléfono declarado. */
+	public function contact( int $actor, array $params, #[\SensitiveParameter] array $body, array $query ): array {
+		$this->assert_enabled();
+		$action = $body['action'] ?? '';
+		if ( ! in_array( $action, array( 'offer', 'save', 'withdraw' ), true ) || ( 'save' !== $action && count( $body ) !== 2 ) ) {
+			throw new Errors( 'invalid_request' );
+		}
+		if ( null === $this->contact ) {
+			throw new Errors( 'unavailable' );
+		}
+		$touched = $this->touch( $body );
+		unset( $body['session'], $body['action'] );
+		try {
+			return ( $this->contact )( $touched['sid'], $action, $body ) + $this->rotation( $touched );
+		} catch ( Throwable $error ) {
+			throw new Errors( 'unavailable' );
+		}
 	}
 
 	/**

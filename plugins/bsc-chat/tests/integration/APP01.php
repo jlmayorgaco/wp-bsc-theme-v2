@@ -42,6 +42,9 @@ $GLOBALS['app01'] = array(
 
 // Dobles mínimos de WordPress. El módulo solo se enciende si WooCommerce existe.
 class WooCommerce {}
+function wp_get_environment_type(): string {
+	return $GLOBALS['app01_environment'] ?? 'production';
+}
 function current_user_can( string $capability ): bool {
 	return in_array( $capability, $GLOBALS['app01']['caps'], true );
 }
@@ -253,7 +256,13 @@ function app01_scenarios(): array {
 			app01_check( in_array( 'wp-element', $asset['dependencies'], true ) && in_array( 'wp-api-fetch', $asset['dependencies'], true ), 'Depende de wp-element y wp-api-fetch.' );
 			app01_check( 1 === preg_match( '/^[a-f0-9]{20}$/', $asset['version'] ), 'La versión es un hash del contenido.' );
 			$GLOBALS['app01']['screen'] = (object) array( 'id' => App::hook() );
+			$GLOBALS['concatenate_scripts'] = true;
 			Assets::enqueue();
+			app01_check( true === $GLOBALS['concatenate_scripts'], 'Producción conserva la política de recursos del sitio.' );
+			$GLOBALS['app01_environment'] = 'local';
+			Assets::enqueue();
+			app01_check( false === $GLOBALS['concatenate_scripts'], 'Local usa archivos estáticos de WordPress.' );
+			unset( $GLOBALS['app01_environment'], $GLOBALS['concatenate_scripts'] );
 			$script = $GLOBALS['app01']['scripts']['bsc-chat-spa'] ?? null;
 			$style  = $GLOBALS['app01']['styles']['bsc-chat-spa'] ?? null;
 			app01_check( null !== $script && 'https://example.test/theme/plugins/bsc-chat/assets/app/app.js' === $script[0] && $asset['dependencies'] === $script[1] && $asset['version'] === $script[2] && true === $script[3], 'El paquete se encola en el pie con las dependencias y la versión.' );

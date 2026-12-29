@@ -3,6 +3,7 @@
 // solo su estado; aquí tampoco se pide ni se guarda nada. Todo texto del servidor entra como texto de React.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, Notice, fatalKind } from '../assistant/common.jsx';
+import { readiness } from './channelReadiness.js';
 import { whenYear } from './format.js';
 
 const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Chat web' };
@@ -38,6 +39,80 @@ const MISSING = {
   templates: 'Todavía no hay plantillas aprobadas registradas.',
 };
 
+const CONNECTION_STEPS = {
+  environment: 'Entorno y configuración local', identity: 'Identidad de la cuenta',
+  credentials: 'Credenciales', permissions: 'Permisos del proveedor', callback: 'Callback',
+  subscription: 'Suscripción', queue: 'Cola y programador', inbound: 'Recepción',
+  outbound: 'Respuesta', template: 'Plantilla',
+};
+const CONNECTION_STATES = {
+  ok: 'Verificado', pending: 'Pendiente', expired: 'Caducado', wrong_account: 'Cuenta incorrecta',
+  missing_permission: 'Falta permiso', unverified: 'Sin verificar', stopped: 'Detenido',
+  rejected: 'Rechazado', unavailable: 'No disponible',
+};
+const CONNECTION_HELP = {
+  environment: 'Revisa la configuración del servidor para este entorno.',
+  identity: 'Confirma la identidad en la cuenta del proveedor.',
+  credentials: 'Revisa o rota la clave en Proveedores y vuelve a comprobar.',
+  permissions: 'Pide al titular que conceda los permisos necesarios.',
+  callback: 'Registra y verifica el callback en el proveedor.',
+  subscription: 'Suscribe la aplicación a la cuenta correcta.',
+  queue: 'Revisa el programador y la antigüedad de la cola.',
+  inbound: 'Recibe un mensaje de un destinatario de prueba autorizado.',
+  outbound: 'Prueba la respuesta desde la bandeja con un destinatario permitido.',
+  template: 'Revisa la aprobación y vigencia de la plantilla.',
+};
+
+/** La comprobación remota solo se ofrece cuando el servidor publica la acción autorizada. */
+export function ConnectionGuide({ connection, client, onRefresh }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  if (!connection || !Array.isArray(connection.steps)) return null;
+  async function verify() {
+    setBusy(true);
+    try {
+      await client.post('connection-check/verify', {
+        channel: connection.channel, environment: connection.environment,
+        purpose: connection.purpose, confirm: true,
+      });
+      setMessage('Comprobación terminada. Actualiza la lista para ver los resultados.');
+      setConfirm(false);
+      onRefresh?.();
+    } catch {
+      setMessage('No se pudo comprobar el acceso. Revisa los permisos y vuelve a intentar.');
+    } finally { setBusy(false); }
+  }
+  return (
+    <section aria-label="Guía de conexión" data-connection-guide>
+      <p>{connection.environment} · {connection.purpose}{connection.account_ref ? ' · Cuenta ' + connection.account_ref : ''}</p>
+      {connection.channel === 'deepseek' ? <p>La comprobación consulta la lista de modelos. El acceso a la lista no confirma el saldo ni permite dar por probada una respuesta del chat.</p> : null}
+      <ol>
+        {connection.steps.filter(step => CONNECTION_STEPS[step.id]).map(step => (
+          <li key={step.id}>
+            <strong>{CONNECTION_STEPS[step.id]}</strong>{' · '}{CONNECTION_STATES[step.state] || 'Sin comprobar'}
+            {step.at ? <small> · Última comprobación {whenYear(new Date(step.at * 1000).toISOString())}</small> : null}
+            {step.expires_at ? <small> · Caduca {whenYear(new Date(step.expires_at * 1000).toISOString())}</small> : null}
+            {step.state !== 'ok' ? <p>{CONNECTION_HELP[step.id]}</p> : null}
+          </li>
+        ))}
+      </ol>
+      {connection.can_configure && onRefresh ? <button type="button" className="bsc-app__button" disabled={busy} onClick={onRefresh}>Validar localmente</button> : null}
+      {connection.can_configure && connection.remote_action === true ? (
+        confirm ? <div role="group" aria-label="Autorizar comprobación remota">
+          <p>La comprobación consultará al proveedor para esta cuenta y entorno. No enviará mensajes.</p>
+          <button type="button" disabled={busy} onClick={verify}>Autorizar comprobación remota</button>{' '}
+          <button type="button" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
+        </div> : <button type="button" className="bsc-app__button" onClick={() => setConfirm(true)}>Comprobar acceso remoto</button>
+      ) : null}
+      <p role="status">{message}</p>
+      {connection.channel === 'deepseek'
+        ? <p>En el entorno local puedes probar una consulta de catálogo desde Datos demo → Practicar. Activar DeepSeek en la práctica consume saldo.</p>
+        : <p>Para probar una respuesta, abre una conversación con un destinatario permitido y verifica su ventana. Habilita el modo supervisado desde Ajustes cuando se completen las comprobaciones. Guardar una clave no activa envíos.</p>}
+    </section>
+  );
+}
+
 const names = (settings, states) => settings.filter((s) => states.includes(s.state)).map((s) => s.name).join(', ');
 
 function detailText(step) {
@@ -47,6 +122,7 @@ function detailText(step) {
     case 'malformed_settings': return 'Revisa el formato de: ' + names(settings, ['malformed']) + '.';
     case 'unchecked_settings': return 'No se pudo comprobar: ' + names(settings, ['unchecked']) + '.' + (settings.some((s) => ['missing', 'off'].includes(s.state)) ? ' Falta configurar: ' + names(settings, ['missing', 'off']) + '.' : '');
     case 'blocked_by_config': return 'Primero completa la configuración.';
+    case 'provider_acceptance_missing': return 'Aún falta que Meta acepte una respuesta. Usa un destinatario de prueba y revisa el estado del mensaje en la bandeja.';
     case 'no_record': return MISSING[step.id] || 'Todavía no hay registro.';
     case 'source_unavailable': return 'No hay evidencia local para comprobarlo todavía.';
     case 'invalid_data': return 'El registro local no es válido: no se da por cumplido.';
@@ -89,10 +165,40 @@ function Step({ channel, step }) {
   );
 }
 
-function Channel({ item }) {
+function MetaSetup({ config, channel, demo }) {
+  if (channel !== 'whatsapp' && channel !== 'instagram') return null;
+  const wa = channel === 'whatsapp';
+  const base = new URL(config.restUrl, window.location.origin);
+  const route = 'webhooks/' + channel;
+  if (base.searchParams.has('rest_route')) {
+    base.searchParams.set('rest_route', '/bsc-chat/v1/' + route);
+  } else {
+    base.pathname = base.pathname.replace(/\/?$/, '/') + route;
+  }
+  const local = /(?:\.local|\.invalid|\.test|localhost|127\.0\.0\.1)$/.test(base.hostname);
+  return (
+    <details className="bsc-page__details bsc-meta-setup">
+      <summary>Cómo conectar {wa ? 'WhatsApp' : 'Instagram'}</summary>
+      <ol>
+        <li>{wa ? 'Identifica el número mediante su Phone Number ID y la cuenta empresarial mediante su WABA ID.' : 'Elige Instagram Login y usa el ID de la cuenta profesional que recibirá los mensajes.'}</li>
+        <li>Configura {wa ? 'BSC_CHAT_WHATSAPP_ACCOUNT y BSC_CHAT_WHATSAPP_WABA' : 'BSC_CHAT_INSTAGRAM_ACCOUNT'} y la versión de Graph en el servidor. Guarda el token de acceso, el secreto de la app y el token de verificación en Ajustes → Proveedores.</li>
+        <li>Configura en Meta el webhook público y suscribe el campo <code>messages</code>.
+          <code className="bsc-meta-setup__url">{local || demo ? 'https://tu-dominio.com/wp-json/bsc-chat/v1/' + route : base.href}</code>
+          {local || demo ? <strong>Esta es una dirección de ejemplo. Meta necesita un dominio HTTPS público.</strong> : null}
+        </li>
+        <li>Con la salida en pausa, comprueba el reto y recibe un mensaje de prueba autorizado. En un entorno de ensayo, reanuda el canal, responde a esa persona y vuelve a comprobar la lista. La aceptación de Meta y la entrega al teléfono son pasos distintos.</li>
+        {wa ? <li>Para avisos de cupos, configura el ID de la plantilla y sincroniza su aprobación con <code>wp bsc-chat sync-templates</code>. La consulta no envía mensajes.</li> : null}
+      </ol>
+      {demo || config.mode === 'simulation' ? <p>En simulación puedes probar el recorrido desde Practicar. Las claves y los envíos reales se validan por separado.</p> : null}
+    </details>
+  );
+}
+
+function Channel({ item, config, demo, client, onRefresh }) {
   const label = CHANNELS[item.channel] || item.channel;
   const open = item.steps.filter((step) => step.state !== 'done' && step.state !== 'not_applicable');
   const titleId = 'bsc-channels-title-' + item.channel;
+  const evidence = readiness(config, item.channel, demo);
   return (
     <li className="bsc-set__channel" data-channel={item.channel} data-state={item.state}>
       <section aria-labelledby={titleId}>
@@ -101,7 +207,9 @@ function Channel({ item }) {
           <p className="bsc-set__state">{CHANNEL_STATE[item.state] || 'Sin comprobar'}</p>
         </div>
         <p className="bsc-set__activation" data-activation="">
-          {item.can_activate
+          {demo || config.mode === 'simulation'
+            ? evidence || 'Práctica local'
+            : item.can_activate
             ? 'Listo para activar: todos los pasos están cumplidos.'
             : 'No se puede activar: ' + open.length + (open.length === 1 ? ' paso pendiente.' : ' pasos pendientes.')}
         </p>
@@ -112,6 +220,8 @@ function Channel({ item }) {
             {item.steps.map((step) => <Step channel={item.channel} step={step} key={step.id} />)}
           </ol>
         </details>
+        <MetaSetup channel={item.channel} config={config} demo={demo} />
+        <ConnectionGuide connection={item.connection} client={client} onRefresh={onRefresh} />
       </section>
     </li>
   );
@@ -204,8 +314,9 @@ export function Channels({ config, client }) {
           {data.degraded ? <p className="bsc-app__manual bsc-set__degraded" data-degraded>No se pudieron leer todos los registros locales. Los pasos que dependen de ellos aparecen como «Sin comprobar».</p> : null}
           {data.channels.length === 0 ? <p className="bsc-set__empty" data-empty>No hay canales para mostrar.</p> : null}
           <ul className="bsc-set__list" data-channels aria-label="Canales">
-            {data.channels.map((item) => <Channel item={item} key={item.channel} />)}
+            {data.channels.map((item) => <Channel item={item} key={item.channel} config={config} demo={Boolean(client.runId)} client={client} onRefresh={load} />)}
           </ul>
+          {data.deepseek ? <ConnectionGuide connection={data.deepseek} client={client} onRefresh={load} /> : null}
         </div>
       )}
     </div>

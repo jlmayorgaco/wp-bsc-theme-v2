@@ -158,46 +158,8 @@ class BSC_Catalog_Filter_Sidebar_Renderer {
 		}
 
 		$available_term_ids = array();
-		$batch_size         = 250;
-		$page               = 1;
-
-		do {
-			$args = array(
-				'post_type'              => 'product',
-				'post_status'            => 'publish',
-				'fields'                 => 'ids',
-				'posts_per_page'         => $batch_size,
-				'paged'                  => $page,
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-				'orderby'                => 'ID',
-				'order'                  => 'ASC',
-				'tax_query'              => array(
-					array(
-						'taxonomy'         => 'product_cat',
-						'field'            => 'term_id',
-						'terms'            => array( $base_term->term_id ),
-						'include_children' => true,
-					),
-				),
-			);
-
-			if (class_exists( 'BSC_Stock' )) {
-				$args['meta_query'][] = BSC_Stock::get_available_stock_meta_query();
-			}
-
-			if (function_exists( 'bsc_apply_public_product_query_constraints' )) {
-				$args = bsc_apply_public_product_query_constraints( $args );
-			}
-
-			$query       = new WP_Query( $args );
-			$product_ids = array_values( array_filter( array_map( 'absint', $query->posts ) ) );
-
-			if (empty( $product_ids )) {
-				break;
-			}
-
+		$ids = ( new BSC_Catalog_Product_Query( $this->config ) )->get_available_ids( $base_category );
+		foreach ( array_chunk( $ids, 250 ) as $product_ids ) {
 			$term_ids = wp_get_object_terms(
 				$product_ids,
 				'product_cat',
@@ -219,9 +181,7 @@ class BSC_Catalog_Filter_Sidebar_Renderer {
 					}
 				}
 			}
-
-			++$page;
-		} while (count( $product_ids ) === $batch_size);
+		}
 
 		$this->available_term_ids_by_category[ $base_category ] = array_map( 'absint', array_keys( $available_term_ids ) );
 
@@ -231,7 +191,11 @@ class BSC_Catalog_Filter_Sidebar_Renderer {
 	private function render_price_group( BSC_Catalog_Request_Context $context ): void {
 		$display_min = $this->config->get_display_min_price();
 		$display_max = $this->config->get_display_max_price();
-		$step        = $this->config->get_price_step();
+		$step        = max( 1, $this->config->get_price_step() );
+		// The final stop is open-ended. A finite limit from a shared URL needs its own stop.
+		$finite      = max( $context->get_min_price(), $context->has_max_price() ? $context->get_max_price() : 0 );
+		$display_max = max( $display_max, ( floor( $finite / $step ) + 1 ) * $step );
+		$upper       = $context->has_max_price() ? $context->get_max_price() : $display_max;
 
 		echo '<div class="bsc__filters-group bsc__filters-group--price">';
 		echo '<div class="bsc__filters-price-title">Precio</div>';
@@ -251,12 +215,12 @@ class BSC_Catalog_Filter_Sidebar_Renderer {
 			esc_attr( (string) $display_min ),
 			esc_attr( (string) $display_max ),
 			esc_attr( (string) $step ),
-			esc_attr( (string) $context->get_max_price() )
+			esc_attr( (string) $upper )
 		);
 
 		echo '<div class="bsc__filters-price-values">';
 		echo '<output class="bsc__filters-price-output" id="min_price_output">' . esc_html( '$' . number_format( $context->get_min_price(), 0, ',', '.' ) ) . '</output>';
-		echo '<output class="bsc__filters-price-output" id="max_price_output">' . esc_html( '$' . number_format( $context->get_max_price(), 0, ',', '.' ) ) . '</output>';
+		echo '<output class="bsc__filters-price-output" id="max_price_output">' . esc_html( $context->has_max_price() ? '$' . number_format( $upper, 0, ',', '.' ) : 'Sin límite' ) . '</output>';
 		echo '</div>';
 		echo '</div>';
 		echo '</div>';

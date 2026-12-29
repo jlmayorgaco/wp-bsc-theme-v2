@@ -4,6 +4,7 @@ import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { isFatal, uuid } from '../api.js';
 import { hrefOf } from '../router.js';
 import { Sections } from './Nav.jsx';
+import { DemoChoice, DemoSelector } from '../sections/simulation/DemoSelector.jsx';
 
 export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Web' };
 export const MODES = { off: 'Apagado', simulation: 'Simulación', supervised: 'Supervisado', auto: 'Automático' };
@@ -239,13 +240,17 @@ function uncertainNote(channel) {
   return 'No se pudo confirmar el cambio en ' + channelName(channel) + ' ni leer su estado. No se vuelve a enviar hasta comprobarlo.';
 }
 
-export function Header({ config, index, client, control, active }) {
+export function Header({ config, index, client, control, active, simulation, onSearch }) {
   const { summary } = control;
   const attempts = useRef(new Map());
   // Resultado incierto de una pausa: sobrevive al cierre del diálogo hasta leer el estado real.
   const pending = useRef(null);
   const pauseButton = useRef(null);
   const [dialog, setDialog] = useState(null);
+  const [scenario, setScenario] = useState(simulation?.demo?.scenario || 'tienda_completa');
+  useEffect(() => { if (simulation?.demo?.scenario) setScenario(simulation.demo.scenario); }, [simulation?.demo?.scenario]);
+  const [choosing, setChoosing] = useState(false);
+  const selector = simulation ? { ...simulation, onChoose: () => setChoosing(true) } : null;
   const mode = summary?.mode || config.mode;
   const attention = summary ? summary.attention : null;
   const channels = summary ? summary.channels : [];
@@ -308,7 +313,11 @@ export function Header({ config, index, client, control, active }) {
           </svg>
         </button>
       ) : null}
-      <Sections index={index} active={active} />
+      {selector ? <DemoSelector {...selector} /> : null}
+      <Sections index={index} active={active} simulation={selector} onSearch={onSearch} />
+      {choosing && simulation?.allowed ? (
+        <DemoChoice {...simulation} scenario={scenario} setScenario={setScenario} onClose={() => setChoosing(false)} />
+      ) : null}
       {dialog ? <PauseDialog client={client} control={control} intent={dialog.intent} initialScope={dialog.scope} attempts={attempts.current} identity={config.userId} pending={pending} onClose={close} /> : null}
     </header>
   );

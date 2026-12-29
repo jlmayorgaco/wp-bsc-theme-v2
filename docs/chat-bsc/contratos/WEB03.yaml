@@ -185,8 +185,77 @@ paths:
           description: Límite de frecuencia superado.
         '503':
           description: Almacén, registro de canje o enlace de compra no disponibles.
+  /web/nudge:
+    post:
+      operationId: Web_nudge
+      tags:
+        - Web
+      summary: Dice si la visitante recibe una invitación de ayuda ahora (CX09)
+      description: >-
+        El cuerpo solo declara la página (`product`, `category`, `home` u `other`) y la señal observada (`settled` o
+        `dwell`). No lleva sesión de chat ni datos de la visitante: el carrito, el umbral de envío gratis y el estado del canal salen
+        del servidor (cookie de la tienda), y el texto, la acción y el cierre salen del catálogo de textos. Responde `nudge.show`
+        falso sin motivo, o la invitación completa. Nunca agrega nada al carrito. El navegador muestra a lo sumo una por sesión de
+        la pestaña. Límite de 6 por minuto y por IP.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NudgeInput'
+      responses:
+        '200':
+          description: Decisión de la invitación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NudgeResult'
+        '400':
+          description: Página o señal fuera de la lista, o campo de más.
+        '403':
+          description: Origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '429':
+          description: Límite de frecuencia superado.
 components:
   schemas:
+    NudgeInput:
+      type: object
+      additionalProperties: false
+      required: [page, signal]
+      properties:
+        page:
+          type: string
+          enum: [product, category, home, other]
+        signal:
+          type: string
+          enum: [settled, dwell]
+    NudgeResult:
+      type: object
+      required: [nudge]
+      properties:
+        nudge:
+          type: object
+          required: [show]
+          properties:
+            show:
+              type: boolean
+            kind:
+              type: string
+              description: Tipo de invitación; el navegador solo lo copia en un atributo de datos.
+            text:
+              type: string
+              maxLength: 220
+            action:
+              type: string
+              maxLength: 40
+            dismiss:
+              type: string
+              maxLength: 40
     CheckoutInput:
       type: object
       additionalProperties: false

@@ -878,7 +878,7 @@ try {
 	$module = dirname( __DIR__, 2 );
 	$found  = RouteDescriptors::discover( $module, array(), true );
 	w1_check( ! isset( $found['rejected']['web.php'] ), 'El descriptor web.php se acepta: ' . ( $found['rejected']['web.php'] ?? '' ) );
-	$ids = array( 'Web_open' => 201, 'Web_send' => 202, 'Web_poll' => 200 );
+	$ids = array( 'Web_open' => 201, 'Web_send' => 202, 'Web_poll' => 200, 'Web_contact' => 200, 'Web_continue' => 200 );
 	foreach ( $ids as $id => $status ) {
 		$d = $found['accepted'][ $id ] ?? null;
 		w1_check( null !== $d && 'public' === $d['access'] && '' === $d['capability'] && WebChatController::class === $d['guard'] && $status === $d['status'] && 'POST' === $d['method'], "Descriptor público de {$id}." );
@@ -891,7 +891,7 @@ try {
 	}
 	w1_check( 1 === preg_match( '/^openapi: 3\.1\.0\r?$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
 	w1_check( 1 === preg_match( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web\.php\r?$/m', $contract ), 'El contrato apunta al descriptor.' );
-	w1_check( 4 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las cuatro operaciones (con la de continuidad de CAN04) se declaran sin sesión de WordPress.' );
+	w1_check( count( $ids ) === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las operaciones del widget no requieren sesión de WordPress.' );
 	foreach ( array( 'sk-', 'secret', 'wpdb', 'password' ) as $leak ) {
 		w1_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 	}

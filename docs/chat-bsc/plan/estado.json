@@ -1910,5 +1910,189 @@
     "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN05.md",
     "reviewer": "revisor-can05",
     "integrated": "7f34596"
+  },
+  "TAL05": {
+    "status": "done",
+    "owner": "sonnet-tal05",
+    "updated": "2026-12-21T21:17:33.779Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/TAL05.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/TAL05.md"
+  },
+  "CX09": {
+    "status": "done",
+    "owner": "luna-cx09",
+    "updated": "2026-12-21T21:17:34.443Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CX09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/CX09.md"
+  },
+  "CAN06": {
+    "status": "done",
+    "owner": "sonnet-can06",
+    "updated": "2026-12-21T21:17:35.026Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN06.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/CAN06.md"
+  },
+  "VT01": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:17:46.104Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT01.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT01.md"
+  },
+  "VT02": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:46.941Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT02.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT02.md"
+  },
+  "VT03": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:47.679Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT03.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT03.md"
+  },
+  "VT04": {
+    "status": "done",
+    "owner": "codex-integracion",
+    "updated": "2026-12-21T21:17:48.582Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT04.md",
+    "reviewer": "luna-pagos-wa",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT04.md"
+  },
+  "VT05": {
+    "status": "done",
+    "owner": "codex-integracion",
+    "updated": "2026-12-21T21:17:49.356Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT05.md",
+    "reviewer": "luna-pagos-wa",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT05.md"
+  },
+  "VT06": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:50.083Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT06.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT06.md"
+  },
+  "VT07": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:50.939Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT07.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT07.md"
+  },
+  "VT08": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:51.777Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT08.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT08.md"
+  },
+  "VT09": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:17:52.665Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT09.md"
+  },
+  "VT13": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:53.592Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT13.md"
+  },
+  "SIM03": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:29:48.054Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM03.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM03.md"
+  },
+  "VT10": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:29:48.585Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT10.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT10.md"
+  },
+  "QA08": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:29:49.131Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA08.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/QA08.md"
+  },
+  "SIM04": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:41:00.424Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM04.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM04.md"
+  },
+  "SIM05": {
+    "status": "done",
+    "owner": "luna-venta-sim",
+    "updated": "2026-12-21T22:15:34.070Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM05.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM05.md"
+  },
+  "UX13": {
+    "status": "done",
+    "owner": "luna-venta-sim",
+    "updated": "2026-12-21T22:15:34.616Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/UX13.md"
+  },
+  "OPS09": {
+    "status": "done",
+    "owner": "luna-salud",
+    "updated": "2026-12-21T22:15:35.110Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/OPS09.md"
+  },
+  "IA28": {
+    "status": "done",
+    "owner": "luna-acceso",
+    "updated": "2026-12-21T22:15:35.835Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA28.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/IA28.md"
+  },
+  "OPS13": {
+    "status": "done",
+    "owner": "luna-salud",
+    "updated": "2026-12-21T22:17:37.863Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/OPS13.md"
+  },
+  "IA29": {
+    "status": "done",
+    "owner": "luna-acceso",
+    "updated": "2026-12-21T22:26:06.065Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA29.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/IA29.md"
   }
 }

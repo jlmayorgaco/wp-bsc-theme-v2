@@ -4,6 +4,22 @@ const fs = require('fs');
 const path = require('path');
 
 const root = process.cwd();
+// These private pages use no external resources. Their only style block
+// must carry the random nonce declared by the response's CSP.
+const privatePages = new Set([
+  'plugins/bsc-chat/src/Http/GuestProfileRoute.php',
+  'plugins/bsc-chat/src/Http/WhatsAppVerificationRoute.php',
+]);
+
+function isPrivatePageStyle(file, text, match) {
+  return privatePages.has(file)
+    && match.startsWith('<style nonce="<?php echo esc_attr( $key ); ?>">')
+    && !match.slice(match.indexOf('?>') + 2).includes('<?')
+    && text.includes('$key = bin2hex( random_bytes( 16 ) );')
+    && text.includes('header( "Content-Security-Policy: default-src \'none\';')
+    && text.includes("style-src 'nonce-$key';");
+}
+
 const allowed = new Map([
   ['admin/order-label-print.php', ['<style id="bsc-label-dynamic-size"></style>']],
   ['inc/custom-header.php', ['wp_add_inline_style']],
@@ -58,7 +74,7 @@ for (const file of walk(root)) {
     for (const match of matches) {
       const isAllowed = fileAllowlist.some((token) => match.includes(token));
 
-      if (!isAllowed) {
+      if (!isAllowed && !(label === '<style>' && matches.length === 1 && isPrivatePageStyle(relative, text, match))) {
         findings.push(`${relative}: static inline style found (${label})`);
       }
     }

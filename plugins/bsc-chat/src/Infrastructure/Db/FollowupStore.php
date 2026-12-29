@@ -11,6 +11,7 @@ namespace BSC\Chat\Infrastructure\Db;
 
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Infrastructure\Security\Encryption;
+use BSC\Chat\Infrastructure\Store\FollowupRecipient;
 use BSC\Chat\Ports\FollowupStore as Store;
 use Closure;
 use DateTimeImmutable;
@@ -41,7 +42,7 @@ final readonly class FollowupStore implements Store {
 	 * @phpstan-param Closure(array<string,mixed>,array<string,mixed>):array<string,mixed> $facts
 	 * @throws InvalidArgumentException Si el sitio o la conexión no son válidos.
 	 */
-	public function __construct( private wpdb $db, private UnitOfWork $work, private Encryption $crypto, private Closure $account, private Closure $facts, private int|Closure $actor ) {
+	public function __construct( private wpdb $db, private UnitOfWork $work, private Encryption $crypto, private Closure $account, private Closure $facts, private int|Closure $actor, private ?FollowupRecipient $recipient = null ) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,43}$/D', $db->prefix ) || ( is_int( $actor ) && $actor < 0 ) ) {
 			throw new InvalidArgumentException( 'invalid_followup_connection' );
 		}
@@ -343,6 +344,11 @@ final readonly class FollowupStore implements Store {
 		$this->work->lock( 'followups' );
 		$owner                    = $this->owner( $scope, $job['thread_id'] );
 		$facts                    = ( $this->facts )( $scope, $job );
+		// Sin identidad efectiva y cuenta activa comprobadas no hay evidencia suficiente.
+		$recipient = $this->recipient?->resolve( $scope, $job['thread_id'] );
+		if ( null === $recipient || $recipient->id !== $owner['id'] ) {
+			$facts['evidence_complete'] = false;
+		}
 		$purpose                  = 'marketing' === $job['purpose_class'] ? 'marketing' : 'order_updates';
 		$consent                  = $this->rows(
 			$this->db->prepare(
@@ -356,7 +362,8 @@ final readonly class FollowupStore implements Store {
 		$facts['consent_current'] = ( 'granted' === ( $consent['decision'] ?? null ) && 1 === (int) ( $consent['proof'] ?? 0 ) )
 			|| ( 'seat_notice' === $job['purpose'] && true === ( $facts['explicit_request'] ?? false ) );
 		$facts['human_clear']     = in_array( $owner['state'], array( 'bot', 'resolved' ), true ) && true === ( $facts['human_clear'] ?? false );
-		$facts['person_linked']   = null !== $owner['verified_at'] && (int) $owner['customer_id'] > 0;
+		$facts['person_linked']   = null !== $recipient && $recipient->id === $owner['id']
+			&& null !== $recipient->verified_at && null !== $owner['verified_at'] && (int) $owner['customer_id'] > 0;
 		if ( 'marketing' === $purpose && $facts['person_linked'] ) {
 			// Una reserva incierta no se libera por un reintento. Se excluye el trabajo actual.
 			$reserved                    = $this->rows(

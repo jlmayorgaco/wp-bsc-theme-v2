@@ -45,8 +45,11 @@ function bsc_meta_revoke_purchase_consent(): void {
 		wp_send_json_error( null, 405 );
 	}
 	$key = bsc_meta_purchase_consent_key();
-	if ( '' !== $key && ! bsc_meta_has_consent() && 'granted' === get_transient( $key ) ) {
-		$revoked = BSC_DB_Lock::run( $key, static fn() => set_transient( $key, 'denied', WEEK_IN_SECONDS ) || 'denied' === get_transient( $key ) );
+	if ( '' !== $key && ! bsc_meta_has_consent() ) {
+		$revoked = BSC_DB_Lock::run( $key, static function () use ( $key ): bool {
+			delete_transient( 'bsc_return_' . $key );
+			return 'granted' !== get_transient( $key ) || set_transient( $key, 'denied', WEEK_IN_SECONDS ) || 'denied' === get_transient( $key );
+		} );
 		if ( true !== $revoked ) {
 			wp_send_json_error( null, 503 );
 		}
@@ -68,9 +71,14 @@ function bsc_meta_capture_purchase_consent( WC_Order $order ): void {
 	}
 
 	// Wompi can confirm the transaction after the shopper leaves the site.
-	$recorded = BSC_DB_Lock::run( $key, static function () use ( $key ): bool {
-		return 'denied' !== get_transient( $key ) && ( set_transient( $key, 'granted', WEEK_IN_SECONDS ) || 'granted' === get_transient( $key ) );
-	}, 0 );
+	try {
+		$recorded = BSC_DB_Lock::run( $key, static function () use ( $key ): bool {
+			return 'denied' !== get_transient( $key ) && ( set_transient( $key, 'granted', WEEK_IN_SECONDS ) || 'granted' === get_transient( $key ) );
+		}, 0 );
+	} catch ( Throwable $error ) {
+		// Consent storage is optional. Never reuse consent on a failed checkout retry.
+		$recorded = false;
+	}
 	if ( true !== $recorded ) {
 		$order->delete_meta_data( BSC_META_PURCHASE_CONSENT );
 		return;
@@ -98,13 +106,16 @@ add_action( 'woocommerce_receipt_wompi', static function ( int $order_id ): void
 function bsc_meta_confirmed_purchase( int $order_id ): ?WC_Order {
 	$order = wc_get_order( $order_id );
 	if ( ! $order instanceof WC_Order || ! bsc_is_wompi_gateway_id( $order->get_payment_method() ) || ! $order->get_date_paid()
+		|| 'prod' !== bsc_wompi_environment()
 		|| $order->get_date_paid()->getTimestamp() < time() - 2 * DAY_IN_SECONDS
 		|| ! $order->has_status( array( 'processing', 'preparing', 'shipped', 'completed', 'on-hold' ) ) ) {
 		return null;
 	}
 	$order->read_meta_data( true );
 	$transaction = (string) $order->get_meta( '_bsc_wompi_approved_id', true );
-	return '' !== $transaction && $transaction === $order->get_transaction_id() ? $order : null;
+	return '' !== $transaction && $transaction === $order->get_transaction_id()
+		&& 'voided' !== $order->get_meta( '_bsc_payment_review_required', true )
+		&& 'test' !== $order->get_meta( '_bsc_wompi_approved_environment', true ) ? $order : null;
 }
 
 function bsc_meta_purchase_has_consent( WC_Order $order ): bool {
@@ -246,13 +257,31 @@ function bsc_meta_send_wompi_purchase( int $order_id, int $attempt ): void {
 add_action( 'bsc_meta_send_wompi_purchase', 'bsc_meta_send_wompi_purchase', 10, 2 );
 
 function bsc_meta_render_wompi_purchase( int $order_id ): void {
-	if ( ! apply_filters( 'facebook_for_woocommerce_integration_pixel_enabled', true ) ) {
+	try {
+		bsc_meta_output_wompi_purchase( $order_id );
+	} catch ( Throwable $error ) {
+		// A plugin or scheduler outage must not hide the order confirmation.
+		wc_get_logger()->warning( 'No se pudo preparar Purchase en la confirmación.', array( 'source' => 'bsc-meta-purchase', 'order_id' => $order_id ) );
+	}
+}
+
+function bsc_meta_output_wompi_purchase( int $order_id ): void {
+	if ( ! bsc_meta_has_consent() ) {
 		return;
 	}
 	$order = bsc_meta_confirmed_purchase( $order_id );
 	$key   = bsc_meta_purchase_consent_key();
 	if ( ! $order || '' === $key || ( $order->get_meta( BSC_META_PURCHASE_CONSENT, true )['key'] ?? '' ) !== $key
 		|| ! bsc_meta_purchase_has_consent( $order ) || $order->get_meta( '_meta_purchase_tracked_browser', true ) ) {
+		return;
+	}
+	if ( bsc_analytics_sensitive_request() ) {
+		// The authorized CAPI event can go now. The Pixel must wait for a page with no order key.
+		bsc_meta_queue_wompi_purchase( $order_id );
+		set_transient( 'bsc_return_' . $key, $order_id, 1800 );
+		return;
+	}
+	if ( ! apply_filters( 'facebook_for_woocommerce_integration_pixel_enabled', true ) ) {
 		return;
 	}
 	$pixel = bsc_meta_purchase_pixel();
@@ -271,5 +300,21 @@ function bsc_meta_render_wompi_purchase( int $order_id ): void {
 		),
 		array( 'type' => 'application/json', 'id' => 'bsc-meta-purchase' )
 	);
+	delete_transient( 'bsc_return_' . $key );
 }
 add_action( 'woocommerce_thankyou', 'bsc_meta_render_wompi_purchase', 40 );
+
+// Only the original, still-consenting browser on a non-cacheable storefront view can resume.
+function bsc_meta_resume_wompi_purchase(): void {
+	if ( ! bsc_meta_is_private_view() || ! bsc_meta_tracking_allowed() ) {
+		return;
+	}
+	$key = bsc_meta_purchase_consent_key();
+	if ( '' !== $key ) {
+		$order_id = (int) get_transient( 'bsc_return_' . $key );
+		if ( $order_id > 0 ) {
+			bsc_meta_render_wompi_purchase( $order_id );
+		}
+	}
+}
+add_action( 'wp_footer', 'bsc_meta_resume_wompi_purchase', 14 );

@@ -75,7 +75,9 @@ final readonly class ResolveLink {
 	 */
 	private function resolve( MessageDeliveryContext $delivery ): string {
 		$m = $delivery->message;
-		if ( 'agent' !== $m->author || 'link' !== $m->kind || Delivery::Pending !== $m->delivery || null === $m->actor_id ) {
+		$bot = 'bot' === $m->author && null === $m->actor_id && 'service' === $delivery->purpose
+			&& null === $delivery->courtesy_event && $m->sequence_no === $delivery->thread->sequence_no;
+		if ( 'link' !== $m->kind || Delivery::Pending !== $m->delivery || ( ! $bot && ( 'agent' !== $m->author || null === $m->actor_id ) ) ) {
 			throw new OperationRejected( 'conflict' );
 		}
 		$c = $this->checkout->context( $delivery->thread->id );
@@ -85,12 +87,19 @@ final readonly class ResolveLink {
 			|| $c->identity->subject !== $delivery->identity->subject ) {
 			throw new OperationRejected( 'conflict' );
 		}
-		$this->rules->check( $c, $m->actor_id, $c->thread->version, $c->cart->version );
+		if ( $bot ) {
+			$this->rules->check_bot( $c, $delivery->thread->version, $c->cart->version );
+		} else {
+			$this->rules->check( $c, $m->actor_id, $c->thread->version, $c->cart->version );
+		}
 		$link = $this->checkout->link( $m->body );
 		if ( null === $link || 'shared' !== $link->state || $link->expires_at <= $this->clock->now()
 			|| ! hash_equals( $link->binding, $c->binding() ) ) {
 			throw new OperationRejected( 'conflict' );
 		}
-		return 'Enlace de compra BSC: ' . $this->base . rawurlencode( $this->checkout->reveal( $link->id, $c ) );
+		$intro = $bot && 'web' !== $c->identity->channel
+			? "Tu selección está lista. Revisa el carrito, aplica tu cupón y completa los datos de envío. Verás el total antes de elegir Wompi y pagar. Usa este enlace privado en los próximos minutos.\n"
+			: 'Enlace de compra BSC: ';
+		return $intro . $this->base . rawurlencode( $this->checkout->reveal( $link->id, $c ) );
 	}
 }

@@ -14,7 +14,9 @@ declare(strict_types=1);
 
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Web\AddToCart;
+use BSC\Chat\Application\Web\NudgeRules;
 use BSC\Chat\Application\Web\PageContext;
+use BSC\Chat\Application\Web\WebNudge;
 use BSC\Chat\Http\Errors;
 use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\RouteDescriptors;
@@ -452,7 +454,7 @@ final class W3World {
 	public array $routes = array();
 
 	/** @param array<string,array{0:int,1:int}> $limits Límites propios por cubeta. */
-	public function __construct( public string $prefix, array $limits = array(), ?mysqli $connection = null ) {
+	public function __construct( public string $prefix, array $limits = array(), ?mysqli $connection = null, ?\BSC\Chat\Application\Web\WebNudge $nudge = null ) {
 		W3Shop::reset();
 		$this->db       = new W3Db( $connection ?? w3_connect(), $prefix );
 		$this->crypto   = new Encryption( 'v1', array( 'v1' => str_repeat( 'e', 32 ) ), str_repeat( 'h', 32 ) );
@@ -494,7 +496,9 @@ final class W3World {
 			array( 'https://tienda.test', 'https://www.tienda.test' ),
 			fn(): bool => $this->login_cookie,
 			fn( string $nonce ): bool => in_array( $nonce, array( 'nonce-bueno', 'nonce-invitada' ), true ),
-			fn(): int => W3Shop::$request_user
+			fn(): int => W3Shop::$request_user,
+			null,
+			$nudge
 		);
 		$guard    = ( new ReflectionClass( RequestGuard::class ) )->newInstanceWithoutConstructor();
 		$resolver = fn( string $class ): object => WebCartController::class === $class ? $this->controller : throw new RuntimeException( 'sin resolver' );
@@ -1245,6 +1249,56 @@ $cases = array(
 		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_X_FORWARDED_FOR'] );
 	},
 
+	'CX09: aviso de ayuda sin sesión de chat, con hechos del servidor, cuerpo cerrado y límite por IP' => static function ( W3World $w ): void {
+		$facts = array( 'units' => 2, 'threshold_cents' => 30000000, 'subtotal_cents' => 27000000, 'free_shipping_coupon' => false );
+		$copy  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/messages/es_CO/nudge-free-shipping.md' );
+		$rules = new NudgeRules( static fn( string $template, array $vars ): string => str_replace( '{{amount}}', $vars['amount'] ?? '', $copy ) );
+		$on    = true;
+		$nudge = new WebNudge( $rules, static function () use ( &$facts ): array {
+			return $facts;
+		}, static function () use ( &$on ): bool {
+			return $on;
+		} );
+		$limited = new W3World( $w->prefix, array( 'nudge' => array( 3, 60 ), 'cartip' => array( 50, 60 ) ), $w->db->connection, $nudge );
+		[ $status, $data ] = $limited->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( 200 === $status && true === $data['nudge']['show'] && 'free_shipping' === $data['nudge']['kind'] && str_contains( $data['nudge']['text'], '$30.000' ), 'Cerca del envío gratis: invitación con el monto exacto que sale del servidor: ' . json_encode( $data ) );
+		w3_check( array( 'show', 'kind', 'text', 'action', 'dismiss' ) === array_keys( $data['nudge'] ), 'Solo la invitación, sin el motivo interno.' );
+		$facts['subtotal_cents'] = 1000;
+		[ , $data ] = $limited->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( array( 'show' => false ) === $data['nudge'], 'Lejos del umbral y sin permanencia: nada.' );
+		[ , $data ] = $limited->call( 'nudge', array( 'page' => 'product', 'signal' => 'dwell' ) );
+		w3_check( true === $data['nudge']['show'] && 'product_dwell' === $data['nudge']['kind'], 'Permanencia en la ficha: invitación sin cifras.' );
+		[ $status ] = $limited->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( 429 === $status, 'La cuarta del minuto desde la misma IP se limita.' );
+		$fresh = new W3World( $w->prefix, array( 'nudge' => array( 50, 60 ), 'cartip' => array( 500, 60 ) ), $w->db->connection, $nudge );
+		$fresh->ip = '198.51.100.20';
+		foreach ( array(
+			array( 'page' => 'checkout', 'signal' => 'settled' ),
+			array( 'page' => 'product', 'signal' => 'cart_return' ),
+			array( 'page' => 'product', 'signal' => 'settled', 'units' => 9 ),
+			array( 'page' => 'product', 'signal' => 'settled', 'session' => 'x' ),
+			array( 'page' => 'product' ),
+		) as $body ) {
+			[ $status ] = $fresh->call( 'nudge', $body );
+			w3_check( 400 === $status, 'Cuerpo fuera del contrato: ' . json_encode( $body ) . ' dio ' . $status );
+		}
+		$on = false;
+		[ , $data ] = $fresh->call( 'nudge', array( 'page' => 'product', 'signal' => 'dwell' ) );
+		w3_check( array( 'show' => false ) === $data['nudge'], 'Con el canal apagado no hay invitación.' );
+		$on          = true;
+		$fresh->origin = 'https://otro.test';
+		[ $status ] = $fresh->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( 403 === $status, 'Origen ajeno: rechazado.' );
+		$fresh->origin = 'https://tienda.test';
+		$fresh->login_cookie = true;
+		[ $status ] = $fresh->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( 403 === $status, 'Clienta con sesión de WordPress sin nonce: no se toca su tienda.' );
+		$bare = new W3World( $w->prefix, array(), $w->db->connection );
+		[ $status, $data ] = $bare->call( 'nudge', array( 'page' => 'product', 'signal' => 'settled' ) );
+		w3_check( 200 === $status && array( 'show' => false ) === $data['nudge'], 'Sin servicio conectado no hay invitación.' );
+		w3_check( 0 === $w->count( 'web_sessions' ), 'El aviso no abre sesiones de chat.' );
+	},
+
 	'contrato, descriptor y adaptador de la tienda' => static function ( W3World $w ): void {
 		$module = dirname( __DIR__, 2 );
 		$found  = RouteDescriptors::discover( $module, array(), true );
@@ -1258,14 +1312,15 @@ $cases = array(
 		}
 		w3_check( 5 === $found['accepted']['Web_cartOffer']['body']['quantity']['max'] && 36 === $found['accepted']['Web_cartAdd']['body']['key']['min'], 'El contrato limita cantidad y exige UUID.' );
 		w3_check( array( 'product', 'category' ) === $found['accepted']['Web_context']['body']['kind']['values'], 'Solo producto o categoría.' );
-		w3_check( 4 === count( array_filter( array_keys( $w->routes ), static fn( string $k ): bool => str_contains( $k, '/web/' ) ) ), 'Con el resolvedor del módulo se registran estas cuatro rutas web (las de WEB01 quedan fuera del resolvedor de la prueba).' );
+		w3_check( 5 === count( array_filter( array_keys( $w->routes ), static fn( string $k ): bool => str_contains( $k, '/web/' ) ) ), 'Con el resolvedor del módulo se registran estas cinco rutas web (las de WEB01 quedan fuera del resolvedor de la prueba).' );
 		$contract = (string) file_get_contents( dirname( $module, 2 ) . '/docs/chat-bsc/contratos/WEB03.yaml' );
 		foreach ( array_keys( $ids ) as $id ) {
 			w3_check( 1 === preg_match( '/^\s+operationId: ' . $id . '\r?$/m', $contract ), "El contrato declara {$id}." );
 		}
 		w3_check( 1 === preg_match( '/^openapi: 3\.1\.0\r?$/m', $contract ), 'El contrato es OpenAPI 3.1.' );
-		w3_check( 4 === preg_match_all( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web-cart\.php\r?$/m', $contract ), 'Cada operación apunta al descriptor.' );
-		w3_check( 4 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las cuatro se declaran sin sesión de WordPress.' );
+		w3_check( 5 === preg_match_all( '/^\s+x-descriptor: plugins\/bsc-chat\/routes\/web-cart\.php\r?$/m', $contract ), 'Cada operación apunta al descriptor.' );
+		w3_check( 5 === preg_match_all( '/^\s+security: \[\]\r?$/m', $contract ), 'Las cinco se declaran sin sesión de WordPress.' );
+		w3_check( array( 'product', 'category', 'home', 'other' ) === $found['accepted']['Web_nudge']['body']['page']['values'] && array( 'settled', 'dwell' ) === $found['accepted']['Web_nudge']['body']['signal']['values'] && 1 === preg_match( '/^\s+operationId: Web_nudge\r?$/m', $contract ), 'CX09: el aviso solo admite página y señal cerradas y consta en el contrato.' );
 		foreach ( array( 'sk-', 'secret', 'wpdb', 'password', 'wc_session', 'cart_id', 'customer_id' ) as $leak ) {
 			w3_check( ! str_contains( strtolower( $contract ), $leak ), "El contrato no menciona {$leak}." );
 		}

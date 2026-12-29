@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Infrastructure\Meta;
 
 use BSC\Chat\Domain\Inbox\RichMessage;
+use BSC\Chat\Ports\RichEncoder;
 use InvalidArgumentException;
 
 /**
@@ -20,7 +21,7 @@ use InvalidArgumentException;
  * Límites aplicados antes de enviar (WhatsApp e Instagram): hasta 3 respuestas, título de 20, cuerpo interactivo de
  * WhatsApp de 1024, título y subtítulo de la plantilla de Instagram de 80. Meta puede cambiarlos: revisar al conectar.
  */
-final readonly class InteractiveCodec {
+final readonly class InteractiveCodec implements RichEncoder {
 	private const WA_BODY   = 1024;
 	private const IG_FIELD  = 80;
 	private const LINK_TEXT = 'Ver producto';
@@ -30,16 +31,100 @@ final readonly class InteractiveCodec {
 	 *
 	 * @param RichMessage $message Mensaje ya validado.
 	 * @param string      $channel `whatsapp`, `instagram`, `web` u otro, que degrada a texto.
-	 * @return array{kind:string,messages:list<array<string,mixed>>} `kind` es `interactive`, `web` o `text`.
-	 * @throws InvalidArgumentException Con `channel_limit` si el resultado no cabe en el canal.
+	 * @param array<string,mixed>|null $capabilities CAN06: matriz de `ChannelPolicy::capabilities`. Con ella, lo que la cuenta no admite
+	 *                                se degrada de forma explícita (botones a lista numerada, tarjeta a texto) y el resultado añade
+	 *                                `degraded`; si ni el texto sale, se rechaza. Sin ella, se conserva el comportamiento anterior.
+	 * @return array{kind:string,messages:list<array<string,mixed>>} `kind` es `interactive`, `web` o `text`. Con matriz, también `degraded`.
+	 * @throws InvalidArgumentException Con `channel_limit` si el resultado no cabe en el canal, o `channel_blocked` si la matriz no deja enviar.
 	 */
-	public function encode( RichMessage $message, string $channel ): array {
+	public function encode( RichMessage $message, string $channel, ?array $capabilities = null ): array {
+		if ( null !== $capabilities ) {
+			return $this->constrained( $message, $channel, $capabilities );
+		}
 		return match ( $channel ) {
 			'whatsapp'  => $this->whatsapp( $message ),
 			'instagram' => $this->instagram( $message ),
 			'web'       => $this->web( $message ),
 			default     => $this->text( $message ),
 		};
+	}
+
+	/**
+	 * CAN06: codificación sujeta a la matriz de capacidades de la cuenta.
+	 *
+	 * @param RichMessage         $message Mensaje.
+	 * @param string              $channel Canal.
+	 * @param array<string,mixed> $capabilities Matriz.
+	 * @return array{kind:string,messages:list<array<string,mixed>>,degraded:list<array{format:string,to:string,reason:string,text:string}>}
+	 * @throws InvalidArgumentException Con `channel_blocked` o `channel_limit`.
+	 */
+	private function constrained( RichMessage $message, string $channel, array $capabilities ): array {
+		if ( true !== ( $capabilities['outbound'] ?? false ) || ( $capabilities['channel'] ?? $channel ) !== $channel ) {
+			throw new InvalidArgumentException( 'channel_blocked' );
+		}
+		$asks     = array();
+		$degraded = array();
+		if ( array() !== $message->wire_replies() ) {
+			$asks[] = 'buttons';
+		}
+		if ( null !== $message->card ) {
+			$asks[] = 'card';
+		}
+		foreach ( $asks as $format ) {
+			$resolved = ChannelPolicy::resolve( $format, $capabilities );
+			if ( 'blocked' === $resolved['mode'] ) {
+				throw new InvalidArgumentException( 'channel_blocked' );
+			}
+			if ( 'degraded' === $resolved['mode'] ) {
+				$degraded[] = array(
+					'format' => $format,
+					'to'     => (string) $resolved['format'],
+					'reason' => (string) $resolved['reason'],
+					'text'   => (string) $resolved['text'],
+				);
+			}
+		}
+		if ( array() === $degraded ) {
+			$out             = $this->encode( $message, $channel );
+			$out['degraded'] = array();
+			return $out;
+		}
+		// Cualquier degradación lleva el mensaje entero a texto: una tarjeta o unas opciones sueltas cambiarían su sentido.
+		$numbered = true === ( $capabilities['formats']['numbered_text']['allowed'] ?? false ) && array() !== $message->wire_replies();
+		$body     = $numbered ? $this->numbered( $message ) : $message->to_text();
+		$limits   = $capabilities['formats']['numbered_text']['limits'] ?? array();
+		if ( ( isset( $limits['max_chars'] ) && mb_strlen( $body, 'UTF-8' ) > $limits['max_chars'] ) || ( isset( $limits['max_bytes'] ) && strlen( $body ) > $limits['max_bytes'] ) ) {
+			throw new InvalidArgumentException( 'channel_limit' );
+		}
+		return array(
+			'kind'     => 'text',
+			'messages' => array(
+				array(
+					'type' => 'text',
+					'body' => $body,
+				),
+			),
+			'degraded' => $degraded,
+		);
+	}
+
+	/**
+	 * Texto con las opciones numeradas. La respuesta de la clienta entra por el flujo normal: no es un botón.
+	 *
+	 * @param RichMessage $message Mensaje.
+	 */
+	private function numbered( RichMessage $message ): string {
+		$lines = array( $message->text );
+		if ( null !== $message->card ) {
+			$lines[] = $message->card['name'] . ' — ' . $message->status_label();
+			$lines[] = $message->card['url'];
+		}
+		$lines[] = 'Opciones:';
+		foreach ( array_values( $message->wire_replies() ) as $index => $reply ) {
+			$lines[] = ( $index + 1 ) . '. ' . $reply['title'];
+		}
+		$lines[] = 'Escríbenos el número o el nombre de la opción que prefieras.';
+		return implode( "\n", $lines );
 	}
 
 	/**

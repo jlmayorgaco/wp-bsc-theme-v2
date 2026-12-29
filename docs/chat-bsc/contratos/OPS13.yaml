@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · OPS13 Comprobación de conexión
+  version: 0.1.0
+  description: >-
+    La lista existente de channel-setup puede incluir una conexión con pasos,
+    tiempos y capacidad de comprobación remota. La configuración vigente y
+    su huella se resuelven en el servidor. No se devuelven claves ni huellas.
+    La comprobación remota requiere permiso, configuración y confirmación
+    explícita. No envía mensajes ni habilita envíos.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /connection-check/verify:
+    post:
+      operationId: Connection_verify
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/connection-check.php
+      x-application: BSC\Chat\Application\Operations\ConnectionCheck
+      parameters:
+        - { in: header, name: Idempotency-Key, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, environment, purpose, confirm]
+              properties:
+                channel: { type: string, enum: [web, whatsapp, instagram, deepseek] }
+                environment: { type: string, enum: [local, staging, production] }
+                purpose: { type: string, enum: [support, assistant] }
+                confirm: { type: boolean, const: true }
+      responses:
+        '200':
+          description: Proyección pública de pasos con estado, fecha y caducidad.
+        '400': { description: Entrada inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso, configuración o autorización. }
+        '409': { description: Clave de idempotencia reutilizada con otro cuerpo. }
+        '503': { description: Comprobación no disponible. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }

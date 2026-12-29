@@ -31,6 +31,24 @@ final readonly class PublishConfig {
 		return null !== $this->gate;
 	}
 
+	/** La vista previa es informativa. Al publicar se vuelve a comprobar la versión persistida. */
+	public function preview( string $scope, array $draft, int $expected ): array {
+		if ( null === $this->gate ) {
+			return $draft;
+		}
+		try {
+			$report = $this->gate->check( $scope, $draft['version'], $expected );
+			$review = array(
+				'total'  => $report['total'],
+				'failed' => $report['critical_failed'],
+				'fields' => PublicationChecks::blocked_fields( $draft ),
+			);
+		} catch ( \Throwable $error ) {
+			$review = array( 'total' => 0, 'failed' => array( 'unavailable' ), 'fields' => array() );
+		}
+		return $draft + array( 'review' => $review );
+	}
+
 	/**
 	 * Publica el borrador si la revisión activa sigue vigente.
 	 *
@@ -51,12 +69,12 @@ final readonly class PublishConfig {
 		$report = $this->gate->check( $scope, $draft, $expected );
 		if ( ! $report['publishable'] ) {
 			// El detalle queda en $gate->blocked_by(). El controlador solo traduce el 409.
-			$this->gate->record( $scope, $report, 'blocked' );
+			$this->gate->record( $scope, $report, 'blocked', $actor );
 			throw new OperationRejected( 'conflict' );
 		}
 		$result = $this->store->publish( $scope, $actor, $draft, $expected );
 		// Ya publicada, un fallo del registro no revierte ni lanza: se señala en el resultado.
-		$recorded = $this->gate->record( $scope, $report, 'published' );
+		$recorded = $this->gate->record( $scope, $report, 'published', $actor );
 		return $result + array(
 			'corpus'          => $report,
 			'corpus_recorded' => $recorded,

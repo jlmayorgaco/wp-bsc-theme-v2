@@ -1520,8 +1520,10 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 	}
 
 	function bsc_get_checkout_shipping_destination( array $package = array() ): array {
-		$posted_destination = bsc_normalize_checkout_destination( bsc_get_posted_checkout_destination() );
-		if ( bsc_checkout_destination_has_rate_context( $posted_destination ) ) {
+		$fields             = bsc_checkout_destination_fields();
+		$posted_destination = bsc_get_posted_checkout_destination( $fields );
+		// An explicitly cleared department must not revive a previous quote from the session.
+		if ( bsc_checkout_destination_has_rate_context( $posted_destination ) || isset( $fields['billing_state'] ) || isset( $fields['s_state'] ) || ! empty( $fields['ship_to_different_address'] ) ) {
 			return $posted_destination;
 		}
 
@@ -1552,63 +1554,57 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 		);
 	}
 
-	function bsc_get_posted_checkout_destination( ?array $posted = null ): array {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checkout/AJAX callers validate their own WooCommerce nonce before this helper reads posted data.
+	function bsc_checkout_destination_fields( ?array $posted = null ): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Callers verify the WooCommerce or BSC nonce.
 		$posted = $posted ?? wp_unslash( $_POST );
-
 		if ( isset( $posted['post_data'] ) && is_string( $posted['post_data'] ) ) {
-			$checkout_post_data = array();
-			parse_str( wp_unslash( $posted['post_data'] ), $checkout_post_data );
-			$posted = array_merge( $checkout_post_data, $posted );
+			parse_str( $posted['post_data'], $fields );
+			unset( $posted['post_data'] );
+			$posted = array_merge( $fields, $posted );
 		}
+		return $posted;
+	}
 
-		$normalized_destination = bsc_normalize_checkout_destination(
-			array(
-				'country'  => $posted['s_country'] ?? $posted['country'] ?? 'CO',
-				'state'    => $posted['s_state'] ?? $posted['state'] ?? '',
-				'city'     => $posted['s_city'] ?? $posted['city'] ?? '',
-				'postcode' => $posted['s_postcode'] ?? $posted['postcode'] ?? '',
-			)
-		);
-
-		if ( bsc_checkout_destination_is_complete( $normalized_destination ) ) {
-			return $normalized_destination;
-		}
-
-		$ship_to_different = ! empty( $posted['ship_to_different_address'] );
-		$prefix            = $ship_to_different && ! empty( $posted['shipping_state'] )
-		? 'shipping'
-		: 'billing';
-
+	function bsc_checkout_address_from_fields( array $fields, string $prefix ): array {
+		$state    = $fields[ $prefix . 'state' ] ?? '';
+		$city     = $fields[ $prefix . 'city' ] ?? '';
+		$postcode = $fields[ $prefix . 'postcode' ] ?? '';
 		return bsc_normalize_checkout_destination(
 			array(
-				'country'  => sanitize_text_field( (string) ( $posted[ "{$prefix}_country" ] ?? 'CO' ) ),
-				'state'    => sanitize_text_field( (string) ( $posted[ "{$prefix}_state" ] ?? '' ) ),
-				'city'     => sanitize_text_field( (string) ( $posted[ "{$prefix}_city" ] ?? '' ) ),
-				'postcode' => sanitize_text_field( (string) ( $posted[ "{$prefix}_postcode" ] ?? '' ) ),
+				'state'    => is_string( $state ) ? $state : '',
+				'city'     => ! empty( $state ) && is_string( $city ) ? $city : '',
+				'postcode' => is_string( $postcode ) ? $postcode : '',
 			)
 		);
 	}
 
-	function bsc_get_customer_checkout_destination(): array {
-		if ( ! function_exists( 'WC' ) || ! WC()->customer ) {
-			return array(
-				'country'  => 'CO',
-				'state'    => '',
-				'city'     => '',
-				'postcode' => '',
-			);
+	function bsc_get_posted_checkout_destination( ?array $posted = null ): array {
+		$fields = bsc_checkout_destination_fields( $posted );
+		// Prefer the serialized form, including an empty selection, to the previous address.
+		if ( ! empty( $fields['ship_to_different_address'] ) ) {
+			$prefix = isset( $fields['shipping_state'] ) ? 'shipping_' : 's_';
+		} elseif ( isset( $fields['billing_state'] ) ) {
+			$prefix = 'billing_';
+		} else {
+			$prefix = isset( $fields['s_state'] ) ? 's_' : '';
 		}
 
-		$customer_state = WC()->customer->get_shipping_state() ?: WC()->customer->get_billing_state();
-		$customer_city  = WC()->customer->get_shipping_city() ?: WC()->customer->get_billing_city();
+		return bsc_checkout_address_from_fields( $fields, $prefix );
+	}
 
+	function bsc_get_customer_checkout_destination(): array {
+		if ( ! function_exists( 'WC' ) || ! WC()->customer ) {
+			return bsc_normalize_checkout_destination( array() );
+		}
+
+		// Never combine a new shipping department with a city code from the billing address.
+		$customer = WC()->customer;
+		$prefix   = $customer->get_shipping_state() ? 'get_shipping_' : 'get_billing_';
 		return bsc_normalize_checkout_destination(
 			array(
-				'country'  => WC()->customer->get_shipping_country() ?: WC()->customer->get_billing_country() ?: 'CO',
-				'state'    => $customer_state,
-				'city'     => $customer_city,
-				'postcode' => WC()->customer->get_shipping_postcode() ?: WC()->customer->get_billing_postcode(),
+				'state'    => $customer->{ $prefix . 'state' }(),
+				'city'     => $customer->{ $prefix . 'city' }(),
+				'postcode' => $customer->{ $prefix . 'postcode' }(),
 			)
 		);
 	}
@@ -1643,25 +1639,28 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 			return;
 		}
 
-		$destination = bsc_get_posted_checkout_destination( $posted );
-		if ( ! bsc_checkout_destination_has_rate_context( $destination ) ) {
+		$fields = bsc_checkout_destination_fields( $posted );
+		if ( ! isset( $fields['billing_state'] ) && ! isset( $fields['s_state'] ) && ! isset( $fields['state'] ) && ! isset( $fields['shipping_state'] ) ) {
 			return;
 		}
 
-		WC()->customer->set_billing_country( $destination['country'] ?: 'CO' );
-		WC()->customer->set_billing_state( $destination['state'] );
-		WC()->customer->set_billing_postcode( $destination['postcode'] );
-		WC()->customer->set_shipping_country( $destination['country'] ?: 'CO' );
-		WC()->customer->set_shipping_state( $destination['state'] );
-		WC()->customer->set_shipping_postcode( $destination['postcode'] );
+		$shipping = bsc_get_posted_checkout_destination( $fields );
+		$billing  = bsc_checkout_address_from_fields( $fields, isset( $fields['billing_state'] ) ? 'billing_' : '' );
+		$customer = WC()->customer;
 
-		if ( $destination['city'] !== '' ) {
-			WC()->customer->set_billing_city( $destination['city'] );
-			WC()->customer->set_shipping_city( $destination['city'] );
+		if ( isset( $fields['billing_state'] ) || isset( $fields['state'] ) ) {
+			$customer->set_billing_country( $billing['country'] );
+			$customer->set_billing_state( $billing['state'] );
+			$customer->set_billing_postcode( $billing['postcode'] );
+			$customer->set_billing_city( $billing['city'] );
 		}
 
-		WC()->customer->save();
+		$customer->set_shipping_country( $shipping['country'] );
+		$customer->set_shipping_state( $shipping['state'] );
+		$customer->set_shipping_postcode( $shipping['postcode'] );
+		$customer->set_shipping_city( $shipping['city'] );
 
+		// WooCommerce persists the checkout session after processing all address fields.
 		bsc_clear_cached_shipping_packages();
 	}
 
@@ -1867,16 +1866,20 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 		return $city;
 	}
 
-	add_action( 'woocommerce_checkout_update_order_meta', 'bsc_normalize_colombia_order_city_labels', 20 );
-	function bsc_normalize_colombia_order_city_labels( $order_id ): void {
+	add_action( 'woocommerce_checkout_update_order_meta', 'bsc_normalize_colombia_order_city_labels', 20, 2 );
+	function bsc_normalize_colombia_order_city_labels( $order_id, $data = array() ): void {
 		$order = wc_get_order( $order_id );
 
 		if ( ! $order instanceof WC_Order ) {
 			return;
 		}
 
-		$billing_city  = bsc_resolve_colombia_city_label( (string) $order->get_billing_city() );
-		$shipping_city = bsc_resolve_colombia_city_label( (string) $order->get_shipping_city() );
+		// The city plugin strips a fixed-length suffix even from a bare locality code or a saved label.
+		// Use WooCommerce's validated fields before that truncation, keeping each address separate.
+		$billing  = $data['billing_city'] ?? '';
+		$shipping = $data['shipping_city'] ?? '';
+		$billing_city  = bsc_resolve_colombia_city_label( 'CO' === $order->get_billing_country() && is_string( $billing ) && '' !== trim( $billing ) ? $billing : (string) $order->get_billing_city() );
+		$shipping_city = bsc_resolve_colombia_city_label( 'CO' === $order->get_shipping_country() && is_string( $shipping ) && '' !== trim( $shipping ) ? $shipping : (string) $order->get_shipping_city() );
 		$changed       = false;
 
 		if ( '' !== $billing_city && $billing_city !== $order->get_billing_city() ) {
@@ -2259,3 +2262,4 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 	add_filter( 'woocommerce_my_account_my_orders_query', 'bsc_my_account_orders_query_limit' );
 
 require_once __DIR__ . '/product/description.php';
+require_once __DIR__ . '/product/store-api.php';

@@ -24,7 +24,6 @@ $sidebar-mobile-cta-radius: 30px;
   padding: 0 16px 32px;
 
   background-color: #fff;
-  box-shadow: 2px 8px 23px 3px rgba(0, 0, 0, 0.2);
 
   font-family: $sidebar-mobile-font-family;
   font-size: 13px;
@@ -315,6 +314,11 @@ $sidebar-mobile-cta-radius: 30px;
 
   &.is-open {
     transform: translateX(0);
+    box-shadow: 2px 8px 23px 3px rgba(0, 0, 0, 0.2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 

@@ -353,7 +353,7 @@ final class LeaveContact {
 		if ( 1 !== preg_match( '/^[0-9a-f]{32}$/D', $sid ) || ! $this->session_alive( $sid ) ) {
 			return $this->reject( 'no_session', 'session_expired' );
 		}
-		$removed = ( $this->vault['withdraw'] )( $sid );
+		$removed = $this->work->run( fn(): int => ( $this->vault['withdraw'] )( $sid ) );
 		return $removed > 0 ? $this->say( 'withdrawn', 'withdrawn' ) : $this->reject( 'nothing_to_withdraw', 'withdraw_none' );
 	}
 

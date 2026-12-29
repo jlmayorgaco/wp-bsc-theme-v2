@@ -50,11 +50,19 @@ function bsc_get_order_status_display( string $status, bool $is_archived = false
  *
  * @param string $status       WooCommerce status slug.
  * @param string $order_number Public order number.
+ * @param bool   $void_review Whether Wompi reported a void after approval.
  * @return array{title:string,message:string}
  */
-function bsc_get_order_confirmation_copy( string $status, string $order_number ): array {
+function bsc_get_order_confirmation_copy( string $status, string $order_number, bool $void_review = false ): array {
 	$status       = preg_replace( '/^wc-/', '', $status );
 	$order_number = esc_html( $order_number );
+
+	if ( $void_review && ! in_array( $status, array( 'refunded', 'cancelled' ), true ) ) {
+		return array(
+			'title'   => 'Pago anulado por Wompi',
+			'message' => 'Estamos revisando el pedido <strong>#' . $order_number . '</strong>. No repitas el pago mientras confirmamos su estado.',
+		);
+	}
 
 	if ( 'abono-pendiente' === $status ) {
 		return array(
@@ -229,5 +237,8 @@ function bsc_map_order_to_bar( WC_Order $order ): string {
 		return BSC_Order_Progress_Bar::ARCHIVED;
 	}
 
+	if ( 'voided' === $order->get_meta( '_bsc_payment_review_required', true ) && $order->has_status( array( 'pending', 'processing', 'preparing' ) ) ) {
+		return BSC_Order_Progress_Bar::ON_HOLD;
+	}
 	return bsc_map_order_status_to_bar( $order->get_status() );
 }

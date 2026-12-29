@@ -123,7 +123,8 @@ final class ConfirmSelection {
 		}
 		$plain = trim( (string) preg_replace( '/[^a-z0-9 ]+/', ' ', RoutineQuestion::fold( $text ) ) );
 		$plain = (string) preg_replace( '/ +/', ' ', $plain );
-		return '' !== $plain && 1 === preg_match( self::AFFIRM, $plain );
+		return '' !== $plain && ( 1 === preg_match( self::AFFIRM, $plain )
+			|| 1 === preg_match( '/^(?:si )?(?:acepto|confirmo) (?:la (?:cotizacion|compra|seleccion)|el pedido)$/D', $plain ) );
 	}
 
 	/**
@@ -277,8 +278,12 @@ final class ConfirmSelection {
 		if ( is_array( $proposal ) && array_key_exists( 'quote', $proposal ) ) {
 			return $this->seed( $thread, $text, $proposal );
 		}
+		if ( is_array( $proposal ) && array_key_exists( 'add', $proposal ) ) {
+			return $this->extend( $thread, $text, $proposal );
+		}
 		$affirm = null === $proposal && self::affirms( $text );
-		if ( null === $proposal && ! $affirm && ! $doubt ) {
+		$refresh = null === $proposal && 1 === preg_match( '/^¿?(?:(?:quiero|necesito|puedes) )?(?:cotizar|cotiza|cotizame|cuanto cuesta|cuanto vale|cuanto es|(?:una )?cotizacion de) (?:mi |el |la )?(?:carrito|seleccion|bolsa|combo)[?.! ]*$/uD', trim( RoutineQuestion::fold( $text ) ) );
+		if ( null === $proposal && ! $affirm && ! $doubt && ! $refresh ) {
 			return array( 'status' => 'not_applicable' );
 		}
 		$cart = $this->carts->current( $thread->id );
@@ -291,6 +296,18 @@ final class ConfirmSelection {
 		}
 		if ( $doubt ) {
 			return $this->doubt( $cart, $state );
+		}
+		if ( $refresh && 'approved' !== ( $state['kind'] ?? '' ) ) {
+			$wanted = array_map( static fn( CartLine $line ): int => $line->quantity, $cart->lines );
+			$check = $this->recheck( $cart, $wanted );
+			if ( array() !== $check['stock'] ) {
+				return $this->clarify( 'stock_changed', 'stock', $cart, $check['stock'] );
+			}
+			$changed = array() !== $check['price'];
+			return $this->requote( $cart, $wanted, $changed ? 'price_changed' : 'unchanged', $changed );
+		}
+		if ( $refresh ) {
+			return array( 'status' => 'duplicate', 'reason' => 'already_approved', 'settled' => $state['settled'] );
 		}
 		return $affirm ? $this->accept( $cart, $state ) : $this->propose( $cart, $state, $proposal );
 	}
@@ -337,11 +354,11 @@ final class ConfirmSelection {
 	 * @param array        $proposal `array{quote:list<array{product_id:int,quantity:int,variation_id?:int,variant_key?:string}>}`.
 	 * @return array<string,mixed>
 	 */
-	private function seed( Conversation $thread, #[SensitiveParameter] string $text, array $proposal ): array {
+	private function seed( Conversation $thread, #[SensitiveParameter] string $text, array $proposal, ?Cart $current = null ): array {
 		$none = array( 'status' => 'not_applicable' );
 		$list = $proposal['quote'];
 		if ( self::rejects( $text ) || array_keys( $proposal ) !== array( 'quote' ) || ! is_array( $list ) || ! array_is_list( $list ) || array() === $list
-			|| count( $list ) > Cart::MAX_LINES || null !== $this->carts->current( $thread->id ) ) {
+			|| count( $list ) > Cart::MAX_LINES || ( null === $current && null !== $this->carts->current( $thread->id ) ) ) {
 			return $none;
 		}
 		$lines = array();
@@ -375,9 +392,45 @@ final class ConfirmSelection {
 			'section' => 'confirm',
 			'lines'   => $lines,
 			'changed' => true,
-			'cart'    => null,
-			'seed'    => true,
+			'cart'    => $current,
+			'seed'    => null === $current,
 		);
+	}
+
+	/** Suma unidades de la misma variante y conserva todas las líneas de la versión leída. */
+	private function extend( Conversation $thread, string $text, array $proposal ): array {
+		$cart = $this->carts->current( $thread->id );
+		if ( null === $cart || $cart->id !== ( $proposal['cart'] ?? null ) || $cart->version !== ( $proposal['version'] ?? null )
+			|| ! is_array( $proposal['add'] ) || ! array_is_list( $proposal['add'] ) || array() === $proposal['add']
+			|| count( $proposal['add'] ) > BuildSelection::MAX_LINES ) {
+			return array( 'status' => 'not_applicable' );
+		}
+		// «El segundo» solo amplía un carrito si coincide con la oferta entregada en este hilo.
+		if ( ! BuildSelection::requested( $text ) && $proposal !== WhatsAppOptions::selection(
+			$thread, $cart, $text, $this->clock->now()->getTimestamp(),
+			fn(): array => $this->threads->messages( $thread->id, $thread->team_id, max( 0, $thread->sequence_no - 8 ) )
+		) ) {
+			return array( 'status' => 'not_applicable' );
+		}
+		$lines = array();
+		foreach ( $cart->lines as $line ) {
+			$offer = $line->offer;
+			$lines[] = array( 'product_id' => $offer->product_id, 'variation_id' => $offer->variation_id, 'variant_key' => $offer->variant_key, 'quantity' => $line->quantity );
+		}
+		foreach ( $proposal['add'] as $extra ) {
+			if ( ! is_array( $extra ) || ! is_int( $extra['quantity'] ?? null ) || $extra['quantity'] < 1 || $extra['quantity'] > CartLine::MAX_QUANTITY ) {
+				return array( 'status' => 'not_applicable' );
+			}
+			foreach ( $lines as $i => $line ) {
+				if ( $line['product_id'] === ( $extra['product_id'] ?? null ) && ( $line['variation_id'] ?? null ) === ( $extra['variation_id'] ?? null )
+					&& ( $line['variant_key'] ?? null ) === ( $extra['variant_key'] ?? null ) ) {
+					$lines[ $i ]['quantity'] += $extra['quantity'];
+					continue 2;
+				}
+			}
+			$lines[] = $extra;
+		}
+		return $this->seed( $thread, $text, array( 'quote' => $lines ), $cart );
 	}
 
 	/**
@@ -539,7 +592,7 @@ final class ConfirmSelection {
 					'settled' => $state['settled'],
 				);
 			}
-				if ( 'proposed' === $state['kind'] && $state['valid'] ) {
+			if ( 'proposed' === $state['kind'] && $state['valid'] ) {
 				if ( $state['customers'] >= self::REPEATS ) {
 					return array(
 						'status' => 'handoff',

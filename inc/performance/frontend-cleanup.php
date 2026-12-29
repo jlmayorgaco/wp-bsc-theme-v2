@@ -7,6 +7,29 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * The BSC checkout renders a classic form, and /cart/ normally redirects back
+ * to it. WooCommerce otherwise prefetches the unused cart block and its React
+ * dependencies whenever the customer has something in their bag.
+ */
+function bsc_skip_unused_cart_block_prefetch( string $template ): string {
+	if ( 'page-checkout.php' !== basename( $template ) || ! function_exists( 'is_checkout' ) || ! is_checkout()
+		|| ! has_action( 'template_redirect', 'bsc_2_0_redirect_cart_page_to_checkout' )
+		|| ( function_exists( 'bsc_workshops_cart_has_tickets' ) && bsc_workshops_cart_has_tickets() )
+		|| ! class_exists( \Automattic\WooCommerce\Blocks\Package::class ) ) {
+		return $template;
+	}
+
+	try {
+		$controller = \Automattic\WooCommerce\Blocks\Package::container()->get( \Automattic\WooCommerce\Blocks\AssetsController::class );
+		remove_filter( 'wp_resource_hints', array( $controller, 'add_resource_hints' ), 10 );
+	} catch ( Throwable $error ) {
+		// Keep WooCommerce's defaults when a version has a different asset controller.
+	}
+	return $template;
+}
+add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
+
 /** Only the two custom templates that render their own catalog and booking controls. */
 function bsc_uses_landing_assets(): bool {
 	return ! is_admin() && ! is_rtl() && ! is_customize_preview()
@@ -49,7 +72,8 @@ function bsc_should_bypass_page_cache(): bool {
 		return true;
 	}
 
-	if ( function_exists( 'bsc_meta_is_private_view' ) && bsc_meta_is_private_view() ) {
+	if ( ( function_exists( 'bsc_meta_is_private_view' ) && bsc_meta_is_private_view() )
+		|| ( function_exists( 'bsc_analytics_sensitive_request' ) && bsc_analytics_sensitive_request() ) ) {
 		return true;
 	}
 

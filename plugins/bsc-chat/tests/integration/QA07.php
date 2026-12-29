@@ -87,6 +87,9 @@ function user_can( int $user, string $capability ): bool {
 function current_user_can( string $capability ): bool {
 	return user_can( $GLOBALS['user'], $capability );
 }
+function get_user_option( string $option, int $user ): int|false {
+	return 'bsc_chat_team_id' === $option ? ( $GLOBALS['qa07_teams'][ $user ] ?? false ) : false;
+}
 function get_users( array $args ): array {
 	$found = array();
 	foreach ( $GLOBALS['caps'] as $id => $caps ) {
@@ -572,9 +575,9 @@ try {
 		'inventario'        => static function () use ( $matrix, $registered, $declared, $contracts, $rows ): void {
 			$problems = qa07_inventory( $matrix, $registered, $declared, $contracts );
 			qa07_same( $problems, array(), 'matriz frente a rutas, código y contratos' );
-			qa07_same( count( $registered ), 105, 'rutas registradas por el arranque simulado' );
-			qa07_same( count( $rows ), 132, 'filas: 105 registradas, 15 privadas sin conectar (8 de simulación), 8 públicas de la web y 4 webhooks' );
-			// Las 39 operaciones del contrato inicial están en la matriz con la capacidad del YAML.
+			qa07_same( count( $registered ), 107, 'rutas registradas por el arranque simulado' );
+			qa07_same( count( $rows ), 137, 'filas: 107 registradas, 16 privadas sin conectar (8 de simulación y 1 de práctica IA), 10 públicas de la web y 4 webhooks' );
+			// Las 40 operaciones del contrato inicial están en la matriz con la capacidad del YAML.
 			$openapi = 0;
 			foreach ( $contracts as $operation => $entries ) {
 				foreach ( $entries as $entry ) {
@@ -584,7 +587,7 @@ try {
 					}
 				}
 			}
-			qa07_same( $openapi, 39, 'operaciones de openapi.yaml' );
+			qa07_same( $openapi, 40, 'operaciones de openapi.yaml' );
 			// Las filas de hilo cumplen las reglas escritas aparte (responsable, lectura ajena, tomar).
 			foreach ( $rows as $row ) {
 				if ( 'thread' === $row['scope'] ) {
@@ -690,7 +693,7 @@ try {
 		// ------------------------------------------------------ Rutas de hilo: de quién es el hilo decide quién entra
 		'hilos'             => static function () use ( $by_scope, $matrix ): void {
 			$threads = $by_scope( 'thread' );
-			qa07_same( count( $threads ), 20, 'rutas de hilo recorridas' );
+			qa07_same( count( $threads ), 21, 'rutas de hilo recorridas' );
 			$own = array();
 			foreach ( array( 'asesora', 'supervisora', 'administradora' ) as $role ) {
 				$own[ $role ] = qa07_thread( 'own-' . $role, 'Mensaje de prueba de ' . $role, QA07_USER[ $role ] );
@@ -1087,7 +1090,9 @@ try {
 			$own   = array( $canary['telefono'], $canary['correo'], $canary['nombre'], $canary['direccion'], $canary['nota'] );
 			$other = 'CANARIO-43-UNICO';
 			$t42   = qa07_thread( 'c42', "Soy {$canary['nombre']}, mi correo {$canary['correo']}, mi celular {$canary['telefono']}, envío a {$canary['direccion']}", QA07_USER['asesora'] );
-			$t43   = qa07_thread( 'c43', "Mensaje de otra clienta {$other}", QA07_USER['asesora_b'] );
+			// El detector busca subcadenas. «c43» también puede aparecer en el UUID aleatorio de la titular.
+			$foreign_sender = 'remitente-externa-43-qa07';
+			$t43   = qa07_thread( $foreign_sender, "Mensaje de otra clienta {$other}", QA07_USER['asesora_b'] );
 			qa07_note( $t42, QA07_USER['asesora'], "{$canary['nota']} confirmar con {$canary['nombre']}" );
 			$db = $GLOBALS['wpdb'];
 			foreach ( array( $t42 => 42, $t43 => 43 ) as $thread => $customer ) {
@@ -1113,7 +1118,7 @@ try {
 			qa07_same( array( qa07_count( 'messages' ), qa07_count( 'threads' ), qa07_count( 'identities' ) ), $before, 'nada cambió tras los intentos rechazados' );
 			$GLOBALS['user'] = QA07_USER['privacidad'];
 			$export = $exporter( 'ana@example.test', 1 );
-			qa07_same( qa07_leaks( $export, array( $other, 'c43' ) ), array(), 'la exportación de una titular no incluye a otra' );
+			qa07_same( qa07_leaks( $export, array( $other, $foreign_sender, $t43 ) ), array(), 'la exportación de una titular no incluye a otra' );
 			qa07_same( qa07_leaks( $export, array( $canary['nota'] ) ), array(), 'la exportación no incluye las notas internas' );
 			qa07_same( qa07_leaks( $export, array( $t43 ) ), array(), 'la exportación no incluye el hilo de otra clienta' );
 			$unknown = $exporter( 'nadie@example.test', 1 );
@@ -1351,7 +1356,8 @@ try {
 
 			// Asignar a una persona sin permisos del chat se rechaza siempre.
 			qa07_error( qa07_call( $assign, QA07_USER['administradora'], 'valid', array( 'version' => qa07_version( $real ), 'assignee_id' => $cl ), array(), array( 'thread_id' => $real ), true ), 'forbidden', 403, 'asignar a la clienta' );
-			// Quien «es del equipo B» tiene los mismos permisos de chat: el módulo no la distingue por equipo (solo existe el equipo 1).
+			// Con los mismos permisos, una asignación explícita a otro equipo prevalece.
+			$GLOBALS['qa07_teams'][ QA07_USER['asesora_equipo_b'] ] = 2;
 			$moved = qa07_call( $assign, QA07_USER['administradora'], 'valid', array( 'version' => qa07_version( $real ), 'assignee_id' => QA07_USER['asesora_equipo_b'] ), array(), array( 'thread_id' => $real ), true );
 			$listed = str_contains( json_encode( qa07_ok( qa07_call( $agents, QA07_USER['supervisora'], 'valid', null, array(), array(), true ), 200, 'agentes' ) ), '"user_id":' . QA07_USER['asesora_equipo_b'] ) || str_contains( json_encode( qa07_ok( qa07_call( $agents, QA07_USER['supervisora'], 'valid', null, array(), array(), true ), 200, 'agentes' ) ), '"id":' . QA07_USER['asesora_equipo_b'] );
 			// La bolsa de compra de un hilo ajeno: el contrato (Sales_quote) pide el permiso de venta y ser la responsable (SEC01: 404 uniforme).
@@ -1362,7 +1368,9 @@ try {
 			qa07_finding( 'QA07-H04', true === $cart, 'quien solo puede leer y asignar no lee la bolsa de compra de un hilo ajeno' );
 			qa07_error( $cart, 'not_found', 404, 'quien solo lee y asigna no lee la bolsa ajena' );
 			qa07_error( qa07_call( $quote, QA07_USER['asesora'], 'valid', null, array(), array( 'thread_id' => $other_t ) ), 'not_found', 404, 'otra asesora sin asignar no lee la bolsa' );
-			qa07_finding( 'QA07-H03', $moved instanceof WP_REST_Response && 200 === $moved->status && $listed, 'una asesora del equipo B no puede recibir ni figurar como candidata de hilos del equipo A' );
+			qa07_error( $moved, 'forbidden', 403, 'una asesora del equipo B no puede recibir hilos del equipo A' );
+			qa07_finding( 'QA07-H03', $listed, 'una asesora del equipo B no puede figurar como candidata de hilos del equipo A' );
+			unset( $GLOBALS['qa07_teams'] );
 		},
 	);
 

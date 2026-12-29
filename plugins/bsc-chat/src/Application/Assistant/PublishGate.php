@@ -49,14 +49,15 @@ final class PublishGate {
 	public function check( string $scope, int $draft, int $expected ): array {
 		$this->blocked_by = array();
 		// El borrador se comprueba antes de gastar el corpus. Un borrador ausente da not_found.
-		if ( 'draft' !== $this->store->get( $scope, $draft )['status'] ) {
+		$candidate = $this->store->get( $scope, $draft );
+		if ( 'draft' !== $candidate['status'] ) {
 			throw new OperationRejected( 'conflict' );
 		}
-		$cases = ( $this->corpus )();
+		$cases = ( $this->corpus )( $candidate );
 		if ( ! is_array( $cases ) ) {
 			throw new OperationRejected( 'invalid_corpus' );
 		}
-		$report                = $this->runner->handle( $scope, $cases, $draft, $this->baseline( $scope, $draft, $expected ) );
+		$report                = $this->runner->handle( $scope, $cases, $draft, $this->baseline( $scope, $expected ) );
 		$report['publishable'] = array() === $report['critical_failed'];
 		$this->blocked_by      = $report['critical_failed'];
 		return $report;
@@ -79,12 +80,12 @@ final class PublishGate {
 	 * @param string              $outcome «published» o «blocked».
 	 * @return bool Verdadero si quedó registrado.
 	 */
-	public function record( string $scope, array $report, string $outcome ): bool {
+	public function record( string $scope, array $report, string $outcome, ?int $actor = null ): bool {
 		if ( null === $this->record ) {
 			return true;
 		}
 		try {
-			( $this->record )( $scope, array( 'outcome' => $outcome ) + $report );
+			( $this->record )( $scope, array( 'outcome' => $outcome, 'actor' => $actor ) + $report );
 			return true;
 		} catch ( Throwable $error ) {
 			return false;
@@ -95,18 +96,30 @@ final class PublishGate {
 	 * Resuelve la versión activa solo si existe y es distinta del borrador.
 	 *
 	 * @param string $scope Ámbito.
-	 * @param int    $draft Borrador.
 	 * @param int    $expected Versión esperada.
 	 * @return ?int Versión activa o nulo.
 	 */
-	private function baseline( string $scope, int $draft, int $expected ): ?int {
-		if ( $expected === $draft ) {
-			return null;
+	private function baseline( string $scope, int $expected ): ?int {
+		$cursor = null;
+		do {
+			$page = $this->store->versions( $scope, $cursor, 50 );
+			foreach ( $page['items'] as $row ) {
+				if ( 'active' === $row['status'] ) {
+					if ( $expected !== $row['version'] ) {
+						throw new OperationRejected( 'conflict' );
+					}
+					return $row['version'];
+				}
+			}
+			$next = isset( $page['next_cursor'] ) ? (int) $page['next_cursor'] : null;
+			if ( null !== $next && ( $next < 1 || ( null !== $cursor && $next >= $cursor ) ) ) {
+				throw new OperationRejected( 'conflict' );
+			}
+			$cursor = $next;
+		} while ( null !== $cursor );
+		if ( 1 !== $expected ) {
+			throw new OperationRejected( 'conflict' );
 		}
-		try {
-			return 'active' === $this->store->get( $scope, $expected )['status'] ? $expected : null;
-		} catch ( OperationRejected $error ) {
-			return null;
-		}
+		return null;
 	}
 }

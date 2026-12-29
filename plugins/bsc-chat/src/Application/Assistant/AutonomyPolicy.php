@@ -88,6 +88,13 @@ final class AutonomyPolicy {
 		return $policy;
 	}
 
+	/** Conserva la medición y el almacén, pero limita el turno a sugerencias para la asesora. */
+	public function suggestions_only(): self {
+		$copy        = clone $this;
+		$copy->fixed = AutonomyLevel::Suggest;
+		return $copy;
+	}
+
 	/**
 	 * Identificador estable de la sugerencia interna de un hilo.
 	 *

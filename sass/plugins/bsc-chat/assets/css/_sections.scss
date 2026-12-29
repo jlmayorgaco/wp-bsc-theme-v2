@@ -784,6 +784,10 @@
 		}
 
 		.bsc-asst--assistant {
+			&:has(.bsc-asst__layout[data-pane="preview"]) > [data-show-preview] {
+				display: none;
+			}
+
 			.bsc-asst__mobile {
 				display: inline-flex;
 			}

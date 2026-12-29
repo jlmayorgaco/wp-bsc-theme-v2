@@ -24,8 +24,9 @@ function bsc_ga4_revoke_order_consent(): void {
 		wp_send_json_error( null, 405 );
 	}
 	$key = bsc_ga4_receipt_key();
-	if ( $key && ! bsc_ga4_has_consent() && 'granted' === get_transient( $key ) ) {
-		$result = BSC_DB_Lock::run( $key, static fn(): bool => set_transient( $key, 'denied', 180 * DAY_IN_SECONDS ) || 'denied' === get_transient( $key ) );
+	if ( $key && ! bsc_ga4_has_consent() ) {
+		$result = BSC_DB_Lock::run( $key, static fn(): bool => 'granted' !== get_transient( $key )
+			|| set_transient( $key, 'denied', 180 * DAY_IN_SECONDS ) || 'denied' === get_transient( $key ) );
 		if ( true !== $result ) {
 			wp_send_json_error( null, 503 );
 		}
@@ -38,7 +39,7 @@ add_action( 'wp_ajax_nopriv_bsc_ga4_revoke_order_consent', 'bsc_ga4_revoke_order
 function bsc_ga4_capture_order_context( WC_Order $order ): void {
 	$measurement = bsc_ga4_get_measurement_id();
 	$key         = bsc_ga4_receipt_key();
-	if ( ! bsc_ga4_has_consent() || ! $measurement || ! $key ) {
+	if ( ! bsc_ga4_has_consent() || ! $measurement || ! $key || ! bsc_ga4_live_payment( $order ) ) {
 		$order->delete_meta_data( BSC_GA4_ORDER_CONTEXT );
 		return;
 	}
@@ -78,10 +79,16 @@ function bsc_ga4_capture_order_context( WC_Order $order ): void {
 }
 add_action( 'woocommerce_checkout_create_order', 'bsc_ga4_capture_order_context' );
 
+function bsc_ga4_live_payment( WC_Order $order ): bool {
+	return ! bsc_is_wompi_gateway_id( $order->get_payment_method() ) || 'prod' === bsc_wompi_environment();
+}
+
+function bsc_ga4_order_trackable( WC_Order $order ): bool {
+	return bsc_analytics_is_checkout_order( $order ) && bsc_analytics_order_is_paid( $order ) && bsc_ga4_live_payment( $order );
+}
+
 function bsc_ga4_purchase_trackable( WC_Order $order ): bool {
-	return bsc_analytics_is_checkout_order( $order ) && bsc_analytics_order_is_paid( $order )
-		&& $order->get_date_paid()->getTimestamp() >= time() - 3 * DAY_IN_SECONDS
-		&& ( ! bsc_is_wompi_gateway_id( $order->get_payment_method() ) || 'prod' === bsc_wompi_environment() );
+	return bsc_ga4_order_trackable( $order ) && $order->get_date_paid()->getTimestamp() >= time() - 3 * DAY_IN_SECONDS;
 }
 
 function bsc_ga4_server_context( WC_Order $order ): array {
@@ -132,7 +139,7 @@ add_action( 'bsc_wompi_payment_verified', 'bsc_ga4_queue_purchase', 90 );
 function bsc_ga4_queue_refund( int $order_id, int $refund_id ): void {
 	try {
 		$order = wc_get_order( $order_id );
-		if ( $order instanceof WC_Order && bsc_analytics_order_is_paid( $order ) && bsc_ga4_server_context( $order ) ) {
+		if ( $order instanceof WC_Order && bsc_ga4_order_trackable( $order ) && bsc_ga4_server_context( $order ) ) {
 			bsc_ga4_queue_event( 'refund', $refund_id );
 		}
 	} catch ( Throwable $error ) {
@@ -147,13 +154,13 @@ function bsc_ga4_deliver_order_event( string $event, int $id, int $attempt ): vo
 		if ( 'refund' === $event && $record instanceof WC_Order_Refund && (float) $record->get_amount() > 0 ) {
 			$order = wc_get_order( $record->get_parent_id() );
 			$date  = $record->get_date_created();
-		} elseif ( 'purchase' === $event && $record instanceof WC_Order && bsc_ga4_purchase_trackable( $record ) ) {
+		} elseif ( 'purchase' === $event && $record instanceof WC_Order ) {
 			$order = $record;
 			$date  = $order->get_date_paid();
 		} else {
 			return 'skipped';
 		}
-		if ( ! $order instanceof WC_Order || ! bsc_analytics_order_is_paid( $order ) || ! $date || $date->getTimestamp() < time() - 3 * DAY_IN_SECONDS ) {
+		if ( ! $order instanceof WC_Order || ! bsc_ga4_order_trackable( $order ) || ! $date || $date->getTimestamp() < time() - 3 * DAY_IN_SECONDS ) {
 			return 'skipped';
 		}
 		$record->read_meta_data( true );
@@ -163,6 +170,11 @@ function bsc_ga4_deliver_order_event( string $event, int $id, int $attempt ): vo
 		$context = bsc_ga4_server_context( $order );
 		if ( ! $context ) {
 			return 'skipped';
+		}
+		// A fast refund may run before the purchase worker. Never send it against an unknown sale.
+		// For a late return the three-day window applies to the refund, not the original payment.
+		if ( 'refund' === $event && 'accepted' !== $order->get_meta( BSC_GA4_DELIVERED, true ) ) {
+			return bsc_ga4_purchase_trackable( $order ) ? 'retry' : 'missing_purchase';
 		}
 
 		$params = 'refund' === $event ? bsc_ga4_refund_payload( $order, $record ) : bsc_ga4_get_order_payload( $order );

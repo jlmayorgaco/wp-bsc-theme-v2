@@ -3,8 +3,8 @@
   "descripcion": "Inventario de contratos HTTP activos de BSC Chat. Lo valida tools/check-chat-contracts.cjs contra las rutas reales.",
   "baseline": {
     "openapi": {
-      "operations": 39,
-      "paths": 33,
+      "operations": 40,
+      "paths": 34,
       "schemas": 44
     },
     "operations": 39
@@ -53,7 +53,8 @@
         "Sales_quote",
         "Sales_replace",
         "Sales_search",
-        "Sales_share"
+        "Sales_share",
+        "Search_order"
       ],
       "note": "Base: 35 operaciones del panel (Routes::OPERATIONS) y 4 retos y entregas de webhooks (WebhookController)."
     },
@@ -242,6 +243,14 @@
       "note": "Sin rutas nuevas: fija la recuperación incremental de GET /threads/{thread_id}/messages?sync=."
     },
     {
+      "file": "docs/chat-bsc/contratos/CapacidadesCanal.yaml",
+      "ticket": "CAN06",
+      "kind": "schema",
+      "operations": [],
+      "extends": "Inbox_list",
+      "note": "Sin rutas nuevas: fija el objeto capabilities de los hilos y los avisos de canal del historial."
+    },
+    {
       "file": "docs/chat-bsc/contratos/InboxPage.yaml",
       "ticket": "PERF03",
       "kind": "schema",
@@ -304,6 +313,7 @@
       "ticket": "WEB01",
       "kind": "extension",
       "operations": [
+        "Web_contact",
         "Web_continue",
         "Web_open",
         "Web_poll",
@@ -318,11 +328,33 @@
         "Web_cartAdd",
         "Web_cartCheckout",
         "Web_cartOffer",
-        "Web_context"
+        "Web_context",
+        "Web_nudge"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/OPS13.yaml",
+      "ticket": "OPS13",
+      "kind": "extension",
+      "operations": [
+        "Connection_verify"
+      ]
+    },
+    {
+      "file": "docs/chat-bsc/contratos/PracticaIA.yaml",
+      "ticket": "IA10",
+      "kind": "extension",
+      "operations": [
+        "PracticeAdvice_turn"
       ]
     }
   ],
   "routeFiles": {
+    "routes/connection-check.php": {
+      "operations": [
+        "Connection_verify"
+      ]
+    },
     "routes/audit.php": {
       "operations": [
         "Audit_download",
@@ -486,16 +518,29 @@
         "Web_cartAdd",
         "Web_cartCheckout",
         "Web_cartOffer",
-        "Web_context"
+        "Web_context",
+        "Web_nudge"
       ]
     },
     "routes/web.php": {
       "operations": [
+        "Web_contact",
         "Web_continue",
         "Web_open",
         "Web_poll",
         "Web_send"
       ]
+    },
+    "routes/search.php": {
+      "operations": [
+        "Search_order"
+      ]
+    },
+    "routes/practice-advice.php": {
+      "operations": [
+        "PracticeAdvice_turn"
+      ],
+      "condition": "PracticeAdviceController::class === $class && 'simulation' === self::$mode && self::simulation_runs_flag()"
     }
   },
   "internal": [],

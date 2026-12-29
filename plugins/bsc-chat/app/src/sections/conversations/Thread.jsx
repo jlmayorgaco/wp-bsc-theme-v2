@@ -2,11 +2,12 @@
 // Paridad con assets/js/thread.js. Mensaje nuevo con la persona leyendo más arriba: la posición se mantiene y se
 // ofrece «Saltar al último», que ancla al primero sin leer. Pegada al final, la vista sigue el último mensaje.
 // MSG02: los mensajes salen individuales, en orden estable de hilo y una vez cada uno; la respuesta indica a cuáles cubrió.
-import { Fragment, createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Fragment, cloneElement, createElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Avatar, labelOf } from './List.jsx';
 import { Icon } from '../../shell/InboxControls.jsx';
 import { channelName } from './store.js';
 import { deliveryLabel } from './Link.jsx';
+import { capabilitySummary, Composer } from './Composer.jsx';
 
 const NEAR_END = 32;
 
@@ -35,6 +36,18 @@ function isReply(message) {
   if (message.author === 'bot') return message.kind !== 'note' && message.kind !== 'event';
   if (message.author === 'agent') return message.kind !== 'note' && message.delivery !== 'internal';
   return message.author === 'system' && message.kind === 'event' && /^Sugerencia:/.test(message.body || '');
+}
+
+// Solo la propuesta posterior al último turno de la clienta sigue siendo útil para responder.
+export function latestSuggestion(items) {
+  for (let index = items.length - 1; index >= 0; index--) {
+    const message = items[index];
+    if (message.author === 'system' && message.kind === 'event' && /^Sugerencia:/.test(message.body || '')) {
+      return String(message.body).replace(/^Sugerencia:\s*/, '').trim();
+    }
+    if (message.author === 'customer' || (isReply(message) && message.author !== 'system')) return '';
+  }
+  return '';
 }
 
 /**
@@ -68,13 +81,16 @@ const CANCEL = {
 
 // IA31: marcas internas de los adjuntos (permiso, revisión, transcripción). La asesora ve el estado, nunca la marca ni un enlace al medio.
 const MEDIA_MARK = /\s*\[media:(voice|image):([a-z]+):[0-9a-f-]{36}(?::[0-9]+)?\]/;
-const OTHER_MARK = /\s*\[(?:media_consent:granted|auto_transcript:[0-9a-f]{12}|voice_(?:claim|wait):[0-9a-f]{12})\]/g;
+const OTHER_MARK = /\s*\[(?:media_consent:granted|auto_transcript:[0-9a-f]{12}|voice_(?:claim|wait):[0-9a-f]{12}|capability:[a-z_:]{1,80})\]/g;
+// CAN06: avisos de capacidad que dejó el servidor. `blocked`: no salió el acuse; `voice_untranscribed`: nota sin texto; `degraded`: se envió en otro formato.
+const CAPABILITY_MARK = /\[capability:(blocked|voice_untranscribed|degraded)(?::([a-z_]{1,40}))?(?::([a-z_]{1,24}))?\]/;
 
 function Message({ message, covered, answeredBy, burst }) {
   const date = new Date(message.at);
   const valid = !Number.isNaN(date.getTime());
   const outgoing = message.author !== 'customer';
   const event = message.kind === 'event' || message.author === 'system';
+  const suggestion = isReply(message) && message.author === 'system';
   const who = outgoing && !event ? (message.actor_name || (message.author === 'bot' ? 'Asistente BSC' : 'Asesora')) + ' · ' : '';
   const time = valid ? date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false }) : 'Hora no disponible';
   const label = outgoing ? deliveryLabel(message.delivery) : '';
@@ -87,12 +103,13 @@ function Message({ message, covered, answeredBy, burst }) {
   const cancelled = outgoing && message.delivery === 'cancelled';
   const media = event ? MEDIA_MARK.exec(message.body || '') : null;
   const transcript = event && /\[auto_transcript:/.test(message.body || '');
-  const text = event ? String(message.body || '').replace(MEDIA_MARK, '').replace(OTHER_MARK, '').trim() : message.body || '';
+  const capability = event ? CAPABILITY_MARK.exec(message.body || '') : null;
+  const text = event ? String(message.body || '').replace(MEDIA_MARK, '').replace(OTHER_MARK, '').replace(suggestion ? /^Sugerencia:\s*/ : /^$/, '').trim() : message.body || '';
   const why = cancelled ? 'No se envió' + (CANCEL[message.cancel_reason] ? ': ' + CANCEL[message.cancel_reason] : '') : '';
   return (
-    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '') + (media ? ' bsc-conv__message--media' : '')} data-media-kind={media ? media[1] : undefined} data-media-state={media ? media[2] : undefined} data-transcript={transcript ? 'auto' : undefined} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
+    <div className={'bsc-conv__message' + (outgoing ? ' bsc-conv__message--out' : '') + (event ? ' bsc-conv__message--event' : '') + (media ? ' bsc-conv__message--media' : '')} data-media-kind={media ? media[1] : undefined} data-media-state={media ? media[2] : undefined} data-transcript={transcript ? 'auto' : undefined} data-capability={capability ? capability[1] : undefined} data-capability-reason={capability && capability[2] ? capability[2] : undefined} data-sequence={message.sequence} data-answered-by={answeredBy || undefined} data-covers={covered && covered.length ? covered.join(',') : undefined}>
       <div className="bsc-conv__bubble">
-        {event ? <strong>Aviso interno · </strong> : null}
+        {event ? <strong>{suggestion ? 'Sugerencia privada del asistente · ' : capability ? 'Aviso de canal · ' : 'Aviso interno · '}</strong> : null}
         {message.kind === 'photo' ? <p className="bsc-conv__channel">Imagen no disponible.</p> : null}
         {message.kind === 'product' ? <strong>Producto</strong> : null}
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
@@ -217,8 +234,15 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
         <div>
           <h2 tabIndex="-1" ref={titleRef}>{labelOf(thread)}</h2>
           <span className="bsc-conv__channel">{channelName(thread.channel)}{owner ? ' · Contigo' : ''}</span>
+          {capabilitySummary(thread) ? <span className="bsc-conv__channel" data-state="capability-summary">{capabilitySummary(thread)}</span> : null}
         </div>
-        {onNext ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__next" data-next-pending onClick={onNext} title="Abre el siguiente chat por revisar sin tomarlo">Siguiente pendiente</button> : null}
+        {onNext ? (
+          <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__next" data-next-pending onClick={onNext}
+            aria-label="Siguiente pendiente" title="Abre el siguiente chat por revisar sin tomarlo">
+            <Icon name="nextChat" />
+            <span>Siguiente pendiente</span>
+          </button>
+        ) : null}
         {canSell ? <button type="button" className="bsc-conv__button bsc-conv__button--secondary bsc-conv__bag" onClick={onBag} aria-label="Bolsa"><Icon name="bag" /><span>Bolsa</span>{quantity > 0 ? <b>{quantity}</b> : null}</button> : null}
       </div>
       <div className="bsc-conv__history-wrap">
@@ -244,7 +268,13 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
         </div>
         {unseen ? <button type="button" className="bsc-conv__button bsc-conv__new-messages" onClick={jump}>Mensajes nuevos · Saltar al último</button> : null}
       </div>
-      {children}
+      {ReactChildrenWithSuggestion(children, history.status === 'ready' ? latestSuggestion(items) : '')}
     </section>
   );
+}
+
+function ReactChildrenWithSuggestion(children, suggestion) {
+  return Array.isArray(children)
+    ? children.map((child) => ReactChildrenWithSuggestion(child, suggestion))
+    : isValidElement(children) && children.type === Composer ? cloneElement(children, { suggestion }) : children;
 }

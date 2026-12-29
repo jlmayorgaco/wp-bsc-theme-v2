@@ -75,7 +75,7 @@ La prueba no puede crear el pedido desde el checkout: pagarlo implicaría Wompi.
 ## Datos creados en Local (todos de prueba)
 
 - Producto `Serum Demo MVP` (id 69670, SKU `MVP01-DEMO`, 50.000 COP). `preparar` repone su stock a 20 y lo deja publicado.
-- Usuaria `con04-clienta` (id 92, de CON04): contraseña fijada en `Prueba-BSC-2026` por `preparar`.
+- La clienta sintética recibe una contraseña aleatoria al ejecutar el comando de preparación. La salida solo se usa para iniciar la sesión de ese ensayo. Evitar guardarla.
 - Pedidos de las corridas (69671 en adelante, uno por corrida, pagados con la transacción sintética `mvp01-tx-<pedido>`, con guía `22…` y entrega confirmada), con sus hilos web, cotizaciones, enlaces y eventos en las tablas del chat. Efectos del pago en WooCommerce: stock descontado y puntos Bubble para la clienta de prueba.
 - Tres corridas sin éxito parcial dejaron hilos y cotizaciones sueltos y algún pedido pendiente o pagado sin cerrar.
 - Los hilos de la asesora (admin, id 2) quedan en «Con el bot».

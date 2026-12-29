@@ -132,11 +132,11 @@ function ops04_declared(): array {
 }
 
 $scenarios = array(
-	'el mapa de las 39 operaciones de OpenAPI coincide con las declaradas' => static function (): void {
+	'el mapa de las 40 operaciones de OpenAPI coincide con las declaradas' => static function (): void {
 		preg_match_all( '/operationId:\s*([A-Za-z]+_[A-Za-z_]+)/', (string) file_get_contents( __DIR__ . '/../../../../docs/chat-bsc/openapi.yaml' ), $found );
 		$api = array_unique( $found[1] );
 		sort( $api );
-		ops04_check( 39 === count( $api ), 'OpenAPI declara 39 operaciones, no ' . count( $api ) );
+		ops04_check( 40 === count( $api ), 'OpenAPI declara 40 operaciones, no ' . count( $api ) );
 		$declared = ops04_declared();
 		ops04_check( count( $declared ) === count( array_unique( $declared ) ), 'ninguna operación repetida entre Routes y los descriptores' );
 		// Las cuatro operaciones Meta_* son los webhooks: viven fuera de Routes (el descriptor prohíbe /webhooks) y los atiende WebhookController.

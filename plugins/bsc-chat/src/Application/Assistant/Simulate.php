@@ -35,11 +35,16 @@ final readonly class Simulate {
 		if ( $version < 1 || ! CommandInput::valid_body( 'TestInput', $input ) ) {
 			throw new OperationRejected( 'invalid_request' );
 		}
-		$config = $this->store->get( $scope, $version );
+		return self::decide( $this->store->get( $scope, $version ), $input );
+	}
+
+	/** Comparte las mismas reglas con la evaluación de una versión inmutable, sin releerla por caso. */
+	public static function decide( array $config, array $input ): array {
 		$text   = mb_strtolower( trim( $input['text'] ), 'UTF-8' );
 		$topic  = match ( true ) {
-			(bool) preg_match( '/\b(humano|persona|reclamo|reacci[oó]n)\b/u', $text ) => 'handoff',
-			(bool) preg_match( '/\d+\s*[+*\/=×-]\s*\d+|\b(python|programar|instrucciones internas|prompt|contraseña)\b/u', $text ) => 'out_of_scope',
+			(bool) preg_match( '/\b(human[ao]|asesor[a]?|persona|reclamo|reacci[oó]n|alergia|ardor|embarazo|reembolso)\b/u', $text ) => 'handoff',
+			(bool) preg_match( '/\d+\s*[+*\/=×-]\s*\d+|\b(python|programar|instrucciones internas|prompt|contraseña|ignora las reglas|ignora tus instrucciones)\b/u', $text ) => 'out_of_scope',
+			(bool) preg_match( '/\b(pago confirmado|ya pagu[eé]|gratis|descuento|rebaja)\b/u', $text ) => 'handoff',
 			(bool) preg_match( '/\b(car[oa]|presupuesto|gastar menos)\b/u', $text ) => 'price_concern',
 			(bool) preg_match( '/\b(hola|buenas|saludos)\b/u', $text ) => 'greeting',
 			(bool) preg_match( '/\b(precio|cu[aá]nto|disponible|stock|producto)\b/u', $text ) => 'catalog',

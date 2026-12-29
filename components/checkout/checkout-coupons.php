@@ -61,7 +61,7 @@ class BSC_Checkout_Coupon {
 		echo '<div class="' . esc_attr( $section_class ) . '">';
 		echo '  <br><hr class="bsc__coupon-divider"><br>';
 		echo '  <h4 class="bsc__coupon-applied-title">Cupones aplicados:</h4>';
-		echo '  <ul id="applied_coupons_list" class="bsc__coupon-applied-list">';
+		echo '  <ul id="applied_coupons_list" class="bsc__coupon-applied-list" data-bsc-rendered-coupons>';
 
 		if ( $has_coupons ) {
 			foreach ( WC()->cart->get_applied_coupons() as $coupon_code ) {
@@ -81,14 +81,14 @@ class BSC_Checkout_Coupon {
 		<li class="applied-coupon-item" data-coupon="<?php echo esc_attr( $code_clean ); ?>">
 			<img
 				src="<?php echo esc_url( $icon_src ); ?>"
-				alt="Coupon Icon"
+				alt=""
 				class="coupon-icon"
 			/>
 			<strong class="coupon-code"><?php echo esc_html( $code_clean ); ?></strong>
 			<button
 				type="button"
 				class="remove-coupon bsc__coupon-remove"
-				aria-label="Eliminar cupon <?php echo esc_attr( $code_clean ); ?>"
+				aria-label="Eliminar cupón <?php echo esc_attr( $code_clean ); ?>"
 			>
 				<span aria-hidden="true">X</span>
 			</button>

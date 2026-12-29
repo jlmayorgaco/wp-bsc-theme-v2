@@ -81,8 +81,29 @@ final class OnPaid {
 		private readonly Closure $enqueue,
 		private readonly Closure $enabled,
 		private readonly Closure $uuid,
-		private readonly string $currency = 'COP'
+		private readonly string $currency = 'COP',
+		private readonly ?Closure $automatic = null,
+		private readonly ?Closure $offer_profile = null
 	) {}
+
+	/** Revalidar el cobro conciliado antes de conceder acceso posterior a un pedido. */
+	public function confirmed_for( string $thread, int $team, int $order_id ): bool {
+		if ( ! ( $this->enabled )() || $order_id < 1 || $team < 1 || '' === $thread ) {
+			return false;
+		}
+		$row = $this->ledger->row( $order_id );
+		if ( ! $row || $row['review'] || $team !== $row['team_id'] || $thread !== $row['thread_id'] || '' === $row['verified'] ) {
+			return false;
+		}
+		$order = $this->ledger->order( $order_id );
+		return $order && $this->accredited( $order ) && ! $order['payment_review'] && ! $order['stock_review']
+			&& $order['thread_id'] === $thread && $order['cart_id'] === $row['cart_id'] && $order['cart_version'] === $row['cart_version']
+			&& hash_equals( $row['verified'], self::approval( $order ) );
+	}
+
+	private static function approval( array $order ): string {
+		return hash( 'sha256', 'bsc-chat-paid|' . $order['approved_id'] );
+	}
 
 	/**
 	 * Reintenta los avisos que `handle()` no pudo completar. El tema no vuelve a emitir `bsc_wompi_payment_verified` si el
@@ -171,7 +192,7 @@ final class OnPaid {
 			&& '' !== $order['approved_id'] && $order['approved_id'] === $order['transaction_id']
 			&& $order['currency'] === $this->currency
 			&& $order['total_cents'] > 0
-			&& ( null === $order['paid_cents'] || $order['paid_cents'] === $order['total_cents'] );
+			&& $order['paid_cents'] === $order['total_cents'];
 	}
 
 	/**
@@ -253,7 +274,7 @@ final class OnPaid {
 	 * @throws Throwable Si falla la persistencia.
 	 */
 	private function confirm( int $order_id, array $order, array $row ): string {
-		$key     = hash( 'sha256', 'bsc-chat-paid|' . $order['approved_id'] );
+		$key     = self::approval( $order );
 		$texts   = $this->texts( $order_id, $order );
 		$thread  = (string) $row['thread_id'];
 		$team    = (int) $row['team_id'];
@@ -273,7 +294,7 @@ final class OnPaid {
 						if ( null === $read ) {
 							return self::VERIFIED;
 						}
-						if ( ConversationState::Human === $read->state ) {
+						if ( ConversationState::Bot !== $read->state || ( null !== $this->automatic && ! ( $this->automatic )( $read ) ) ) {
 							// Con una asesora activa el aviso es una sugerencia interna: ella decide qué decirle a la clienta.
 							$this->threads->append( $thread, $team, new Message( $read->sequence_no + 1, 'system', 'event', $texts['label'] . ' ' . $texts['text'], Delivery::Internal ), $read->version );
 							return self::SUGGESTED;
@@ -310,8 +331,18 @@ final class OnPaid {
 		if ( ! isset( $out[ $name ], $out['suggestion'] ) || '' === $out[ $name ] || '' === $out['suggestion'] ) {
 			throw new DomainException( 'missing_section' );
 		}
+		$message = $out[ $name ];
+		if ( 'confirmed' === $name && null !== $this->offer_profile ) {
+			try {
+				if ( true === ( $this->offer_profile )( $order['thread_id'], $order_id ) ) {
+					$message .= "\n\nSi quieres guardar esta compra en una cuenta BSC, escribe «crear mi perfil para el pedido $order_id». Te pediremos confirmación por correo. Es opcional.";
+				}
+			} catch ( Throwable ) {
+				// Una incidencia de perfiles no debe bloquear el acuse del pago.
+			}
+		}
 		return array(
-			'text'  => $out[ $name ],
+			'text'  => $message,
 			'label' => $out['suggestion'],
 		);
 	}

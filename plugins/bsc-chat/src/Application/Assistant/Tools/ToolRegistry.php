@@ -74,7 +74,7 @@ final readonly class ToolRegistry {
 	 * @return array{tool:string,empty:bool,confidence:float,items:list<array<string,mixed>>}
 	 * @throws InvalidArgumentException `tool_not_allowed` o `tool_args`.
 	 */
-	public function run( string $name, array $args, int $call ): array {
+	public function run( string $name, array $args, int $call, ?\Closure $remember = null ): array {
 		if ( ! isset( self::ARGS[ $name ] ) || ! $this->has( $name ) || $call < 1 ) {
 			throw new InvalidArgumentException( 'tool_not_allowed' );
 		}
@@ -91,7 +91,7 @@ final readonly class ToolRegistry {
 			$clean[ $key ] = $value;
 		}
 		$result = match ( $name ) {
-			CatalogTool::NAME   => $this->catalog->run( $clean ),
+			CatalogTool::NAME   => $this->catalog->run( $clean, $remember ),
 			KnowledgeTool::NAME => $this->knowledge->run( $clean ),
 			OrderTool::NAME     => $this->order?->run( $clean ) ?? throw new InvalidArgumentException( 'tool_not_allowed' ),
 			PointsTool::NAME    => $this->points?->run( $clean ) ?? throw new InvalidArgumentException( 'tool_not_allowed' ),

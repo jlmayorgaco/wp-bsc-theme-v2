@@ -306,6 +306,23 @@ function ia14_writer_error( ModelReplyWriter $writer, string $code, string $labe
 // ------------------------------------------------------------------ Escenarios
 $scenarios = array();
 
+$scenarios['solo el chat web recibe la oferta comprobada que respalda el nombre'] = static function (): void {
+	foreach ( array( true, false ) as $web ) {
+		$writer = new IA14Writer(
+			array(
+				ia14_tool( 'catalog', array( 'query' => 'Espuma Calmante' ) ),
+				ia14_reply( '[[name:t1p1]] cuesta [[price:t1p1]].' ),
+			)
+		);
+		$compose = ia14_build( $writer )['compose'];
+		$out     = $compose->handle( 'thread', 'req', 'precio espuma calmante', new SafeContext( 'C: precio espuma calmante' ), AutonomyLevel::Drafted, with_card: $web );
+		ia14_check( 'reply' === $out['status'] && $web === isset( $out['offer'] ), 'la oferta es optativa por canal' );
+		if ( $web ) {
+			ia14_check( 1 === $out['offer']->product_id && $out['offer']->available, 'el id viene de la consulta al catálogo' );
+		}
+	}
+};
+
 $scenarios['camino normal: precio y stock del catálogo, nombre y precio por marcador'] = static function (): void {
 	$writer = new IA14Writer(
 		array(

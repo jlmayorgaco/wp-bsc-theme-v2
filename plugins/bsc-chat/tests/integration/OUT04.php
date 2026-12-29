@@ -328,6 +328,10 @@ $tests['quote_normal'] = static function (): void {
 	o4_expect( 'scheduled' === $plan['status'] && 'quote' === $plan['kind'] && 1 === count( $e['store']->rows ), 'quote draft' );
 	o4_expect( 'draft' === array_values( $e['store']->rows )[0]['reason'], 'borrador' );
 	o4_expect( $plan === $e['recover']->schedule( $e['scope'], $e['thread'] ), 'schedule idempotente' );
+	$lines = array( new CartLine( o4_offer( 8500000, true ), 2 ) );
+	o4_expect( RecoverCart::matches_cart( new Cart( 'cart-1', $e['thread'], 1, $lines ), $plan['job_id'] ), 'trabajo ligado al carrito original' );
+	o4_expect( ! RecoverCart::matches_cart( new Cart( 'cart-1', $e['thread'], 2, $lines ), $plan['job_id'] ), 'no heredar el trabajo de otra versión' );
+	o4_expect( ! RecoverCart::matches_cart( new Cart( 'cart-1', 'otro', 1, $lines ), $plan['job_id'] ), 'no heredar el trabajo de otro hilo' );
 	o4_expect( 1 === count( $e['store']->rows ), 'un solo trabajo' );
 	o4_expect( 'not_due' === $e['recover']->before_send( $e['scope'], $e['thread'] )['status'], 'antes de la fecha no sale' );
 	o4_expect( 0 === $e['source']->links && 0 === o4_held( $e ), 'sin enlace ni reserva antes de tiempo' );

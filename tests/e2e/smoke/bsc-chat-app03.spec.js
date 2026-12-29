@@ -166,6 +166,7 @@ async function serve(context, over = {}) {
     if (endpoint === 'settings/drafts') {
       if (body.version !== active().version) return json(409, {});
       const v = { ...body, version: Math.max(...state.settings.map((x) => x.version)) + 1, status: 'draft', created_at: new Date().toISOString() };
+      if (state.review) v.review = state.review;
       state.settings.push(v);
       return done(201, v);
     }
@@ -370,6 +371,23 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await shot(page, info, 'app03-1440-pruebas-inicio');
   });
 
+  test('personalidad: un fallo de publicación identifica el campo y conserva la versión activa', async ({ context, page }) => {
+    const state = await serve(context);
+    state.review = { total: 36, failed: ['web-saludo'], fields: ['greeting'] };
+    await open(page);
+    await expect(status(page)).toHaveText('Activa v1');
+    await page.locator('[data-field="greeting"]').fill('Saludo de prueba');
+    await page.getByRole('button', { name: 'Guardar borrador' }).click();
+    await expect(page.getByText(/Revisa el contenido de saludo/)).toBeVisible();
+    await expect(page.locator('[data-publish]')).toBeDisabled();
+    await page.getByText(/Ver pruebas fallidas/).click();
+    await expect(page.getByText('web · saludo')).toBeVisible();
+    expect(state.settings.find((v) => v.status === 'active').version).toBe(1);
+    await page.getByRole('tab', { name: 'Canales', exact: true }).click();
+    await expect(page.locator('[data-channel][value="web"]')).toBeVisible();
+    await expect(page.locator('[data-limit]')).not.toContainText('COP');
+  });
+
   test('personalidad: edita, guarda un borrador con la clave de idempotencia y el cuerpo completo', async ({ context, page }, info) => {
     const state = await serve(context);
     await open(page);
@@ -403,6 +421,7 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await expect(page.locator('[data-reason]')).toHaveText('Objeción de precio · El asistente pregunta por el presupuesto.');
     // Publicar cambia la versión activa y no deja otra.
     await page.locator('[data-publish]').click();
+    await page.getByRole('button', { name: 'Confirmar publicación' }).click();
     await expect(status(page)).toHaveText('Versión v2 publicada.');
     expect(state.settings.map((v) => v.status)).toEqual(['archived', 'active']);
   });
@@ -515,7 +534,7 @@ test.describe('Asistente en la aplicación de Chat BSC', () => {
     await page.locator('[data-tab="versions"]').click();
     await page.getByRole('button', { name: 'Abrir borrador v2' }).click();
     await expect(page.locator('[data-field="instructions"]')).toHaveValue('Texto del borrador guardado.');
-    await expect(page.locator('[data-publish]')).toBeEnabled();
+    await expect(page.locator('[data-publish]')).toBeDisabled();
   });
 
   test('conocimiento: lista, filtros, nueva entrada, publicar con confirmación y borrar un borrador', async ({ context, page }, info) => {

@@ -2,7 +2,7 @@ const { chromium } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
-const OUT = 'C:/Users/walla/Local Sites/bsc/app/public/wp-content/themes/wp-bsc-theme-v2/docs/chat-bsc/evidencia/APP04-capturas';
+const OUT = dir;
 async function open(width = 1440, height = 900) {
   const raw = fs.readFileSync(path.join(dir, 'cookie.txt'), 'utf8').trim();
   const b = await chromium.launch();

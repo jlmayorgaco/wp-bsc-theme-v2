@@ -468,6 +468,25 @@
             "free": []
         },
         {
+            "operation": "Search_order",
+            "contract": [
+                "openapi.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/search-order",
+            "capability": "bsc_chat_orders",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
             "operation": "Identity_request",
             "contract": [
                 "openapi.yaml"
@@ -1006,6 +1025,21 @@
             ],
             "method": "GET",
             "path": "/channel-setup",
+            "capability": "bsc_chat_configure",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Connection_verify",
+            "contract": [
+                "OPS13.yaml"
+            ],
+            "method": "POST",
+            "path": "/connection-check/verify",
             "capability": "bsc_chat_configure",
             "access": "private",
             "registered": true,
@@ -1905,6 +1939,21 @@
             ]
         },
         {
+            "operation": "PracticeAdvice_turn",
+            "contract": [
+                "PracticaIA.yaml"
+            ],
+            "method": "POST",
+            "path": "/practice-ai/{run_id}/turn",
+            "capability": "bsc_chat_simulate",
+            "access": "private",
+            "registered": false,
+            "scope": "global",
+            "allow": [
+                "administradora"
+            ]
+        },
+        {
             "operation": "Providers_status",
             "contract": [
                 "ADM20.yaml"
@@ -2083,6 +2132,18 @@
             "scope": "public"
         },
         {
+            "operation": "Web_nudge",
+            "contract": [
+                "WEB03.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/nudge",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
             "operation": "Web_cartAdd",
             "contract": [
                 "WEB03.yaml"
@@ -2137,6 +2198,18 @@
             ],
             "method": "POST",
             "path": "/web/poll",
+            "capability": "",
+            "access": "public",
+            "registered": false,
+            "scope": "public"
+        },
+        {
+            "operation": "Web_contact",
+            "contract": [
+                "WEB01.yaml"
+            ],
+            "method": "POST",
+            "path": "/web/contact",
             "capability": "",
             "access": "public",
             "registered": false,
@@ -2205,12 +2278,12 @@
     ],
     "known_findings": {
         "QA07-H03": {
-            "status": "abierto",
+            "status": "corregido",
             "severity": "informativa",
-            "title": "La pertenencia a un equipo no existe por persona",
-            "where": "src/Module.php::member() (solo exige bsc_chat_read y el equipo constante 1); Module::agents() lista a todas las que pueden responder",
-            "repro": "La administradora asigna un hilo del equipo A a una usuaria sintética «del equipo B» con los mismos permisos: 200. Esa usuaria figura en GET /agents.",
-            "impact": "Hoy hay un solo equipo (constante TEAM = 1), así que no hay fuga. Cuando se active un segundo equipo hará falta un mapa persona→equipo; sin él cualquier persona con permisos del chat entra al equipo 1. El aislamiento actual es por objeto (team_id del hilo), no por persona."
+            "title": "Una asignación explícita a otro equipo excluye a la persona",
+            "where": "src/Module.php::member(), people() y agents()",
+            "repro": "Con bsc_chat_team_id igual a 2, asignar un hilo del equipo 1 devuelve 403 y la persona queda fuera de GET /agents.",
+            "impact": "La tienda opera el equipo 1. La ausencia de asignación conserva el comportamiento de equipo único."
         }
     }
 }

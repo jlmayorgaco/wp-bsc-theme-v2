@@ -8,7 +8,8 @@
 defined( 'ABSPATH' ) || exit;
 
 $show_button = ! isset( $args['show_button'] ) || (bool) $args['show_button'];
-$shop_url = function_exists( 'wc_get_page_permalink' )
+$reset_url   = (string) ( $args['reset_url'] ?? '' );
+$shop_url    = function_exists( 'wc_get_page_permalink' )
 	? wc_get_page_permalink( 'shop' )
 	: home_url( '/shop/' );
 ?>
@@ -22,11 +23,22 @@ $shop_url = function_exists( 'wc_get_page_permalink' )
 		height="166"
 	>
 	<h2 class="bsc__title bsc__title--cart-empty bsc__products-empty-title" role="status">
-		No se encontraron <strong>productos</strong>.
+		<?php if ( $reset_url ) : ?>
+			No hay productos con <strong>estos filtros</strong>.
+		<?php else : ?>
+			No encontramos <strong>productos</strong> disponibles.
+		<?php endif; ?>
 	</h2>
-	<?php if ( $show_button ) : ?>
-		<a class="bsc__button bsc__button--product-card bsc__button-add-to-cart" href="<?php echo esc_url( $shop_url ); ?>">
+	<?php if ( $reset_url ) : ?>
+		<a class="bsc__button bsc__button--product-card" href="<?php echo esc_url( $reset_url ); ?>">
+			<span>Quitar filtros</span>
+		</a>
+	<?php elseif ( $show_button ) : ?>
+		<p>Prueba con el nombre de la marca o con una palabra más corta.</p>
+		<a class="bsc__button bsc__button--product-card" href="<?php echo esc_url( $shop_url ); ?>">
 			<span>Volver a la tienda</span>
 		</a>
+	<?php else : ?>
+		<a href="<?php echo esc_url( $shop_url ); ?>">Explorar otras categorías</a>
 	<?php endif; ?>
 </div>

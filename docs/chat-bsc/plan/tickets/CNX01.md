@@ -23,6 +23,9 @@ Componer consentimiento por fin, última compra, agenda, canal y cumpleaños mí
 - `plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php`
 - `plugins/bsc-chat/src/Module.php`
 - `plugins/bsc-chat/tests/integration/CNX01.php`
+- `plugins/bsc-chat/src/Application/Outreach/RecoverCart.php`
+- `plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php`
+- `plugins/bsc-chat/tests/integration/OUT04.php`
 - `docs/chat-bsc/evidencia/aceptacion/CNX01.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. No ampliar el alcance a otras integraciones.

@@ -41,11 +41,13 @@ final class WindowStatus {
 	 * @param string                 $channel Canal del hilo: whatsapp, instagram o web. Se normaliza a minúsculas.
 	 * @param string                 $account Cuenta empresarial.
 	 * @param string                 $sender Remitente opaco.
-	 * @param DateTimeImmutable|null $last_inbound Último mensaje de texto de la clienta.
+	 * @param DateTimeImmutable|null $last_inbound Último mensaje válido de la clienta.
+	 * @param DateTimeImmutable|null $comment_at Último comentario pendiente.
+	 * @param bool                   $human Permite aplicar las excepciones de atención humana.
 	 * @return array{channel:string,state:string,can_send:string,closes_at:?string,seconds_left:?int,reason:string}
 	 * @throws InvalidArgumentException Si el canal no existe.
 	 */
-	public function for_thread( string $channel, string $account, string $sender, ?DateTimeImmutable $last_inbound, ?DateTimeImmutable $comment_at = null ): array {
+	public function for_thread( string $channel, string $account, string $sender, ?DateTimeImmutable $last_inbound, ?DateTimeImmutable $comment_at = null, bool $human = true ): array {
 		$channel = strtolower( trim( $channel ) );
 		if ( 'web' === $channel ) {
 			return $this->build( $channel, 'none', 'text', null, null, 'no_window' );
@@ -64,7 +66,7 @@ final class WindowStatus {
 			);
 		}
 		// CAN02: el último comentario sin responder habilita, solo a una persona, una respuesta privada.
-		if ( null !== $comment_at ) {
+		if ( $human && null !== $comment_at ) {
 			$events[] = array(
 				'event'   => new InboundEvent( $channel, $account, $sender, 'window-status-comment', 'window-status-comment', $comment_at->setTimezone( new DateTimeZone( 'UTC' ) ) ),
 				'kind'    => 'comment',
@@ -79,8 +81,7 @@ final class WindowStatus {
 			'sender'  => $sender,
 			'purpose' => 'service',
 			'granted' => true,
-			// La bandeja describe lo que puede hacer una asesora: la política decide si su respuesta tiene un plazo ampliado.
-			'human'   => true,
+			'human'   => $human,
 		);
 		$decision = $this->policy->decide( $channel, $account, $sender, 'service', null, $grant, $events );
 		if ( 'unknown_policy' === $decision['reason'] ) {

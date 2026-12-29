@@ -12,6 +12,18 @@
 declare(strict_types=1);
 
 use BSC\Chat\Application\Sales\OnPaid;
+use BSC\Chat\Application\Sales\ApprovedCheckout;
+use BSC\Chat\Application\Sales\AssistCheckout;
+use BSC\Chat\Application\Sales\ConfirmSelection;
+use BSC\Chat\Application\Sales\LinkRules;
+use BSC\Chat\Application\Sales\QuoteCart;
+use BSC\Chat\Application\Sales\ResolveLink;
+use BSC\Chat\Application\Data\MessageDeliveryContext;
+use BSC\Chat\Domain\Assistant\AutonomyLevel;
+use BSC\Chat\Domain\Sales\Money;
+use BSC\Chat\Domain\Sales\ProductOffer;
+use BSC\Chat\Infrastructure\Db\CartStore;
+use BSC\Chat\Infrastructure\Db\CheckoutStore;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
@@ -414,7 +426,7 @@ function s5_env( mysqli $conn, string $prefix, string $text ): array {
 	$racy   = new Sale05Racy( $store );
 	$ledger = new WooPaid( $db, $work );
 	$paid   = new OnPaid( $ledger, $orders, $racy, $work, $copy, static fn( Conversation $thread ) => $queue->enqueue_bot( $thread ), static fn(): bool => $flags['enabled'], s5_uuid( ... ) );
-	return compact( 'conn', 'prefix', 'db', 'work', 'store', 'queue', 'flags', 'orders', 'copy', 'racy', 'ledger', 'paid' );
+	return compact( 'conn', 'prefix', 'db', 'work', 'store', 'queue', 'flags', 'orders', 'copy', 'racy', 'ledger', 'paid', 'crypto' );
 }
 
 /** @param array<string,mixed> $env Entorno. @param string $sql Consulta escalar. */
@@ -473,6 +485,7 @@ function s5_world( array $env, array $opt = array() ): array {
 	$order    = new WC_Order( $order_id );
 	$order->txn = 'tx-' . $order_id;
 	$order->update_meta_data( '_bsc_wompi_approved_id', $order->txn );
+	$order->update_meta_data( '_bsc_wompi_approved_cents', '8500000' );
 	$vinc = new OrderLink( $cart, 1, $thread->id, $link, s5_fp( $session ), $lines, 'att-' . $n );
 	if ( ! array_key_exists( 'marks', $opt ) || $opt['marks'] ) {
 		$env['orders']->stamp( $order, $vinc );
@@ -571,12 +584,70 @@ function s5_touched_stock( array $env ): bool {
 
 // ------------------------------------------------------------------ escenarios
 
+/** Ejercita las transacciones reales de cotización y enlace, sin transporte ni tienda externos. */
+function s5_checkout( array $env ): void {
+	$clock = new class() implements \BSC\Chat\Ports\Clock {
+		public function now(): DateTimeImmutable {
+			return new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
+		}
+	};
+	$catalog = new class() implements \BSC\Chat\Ports\Catalog {
+		public function find( int $product_id, ?int $variation_id = null, ?string $variant_key = null ): ?ProductOffer {
+			return new ProductOffer( 1, null, null, 'web', true, new Money( 4800000, 'COP' ), 'Protector solar', 'https://example.test/protector' );
+		}
+	};
+	$store = $env['store'];
+	$work = $env['work'];
+	$db = $env['db'];
+	$carts = new CartStore( $db, $work, new AuditStore( $db, $work ), static fn(): array => array( 'label' => 'Protector solar', 'url' => 'https://example.test/protector' ) );
+	$checkout = new CheckoutStore( $db, $work, $store, $carts, $env['crypto'] );
+	$rules = new LinkRules( $catalog, $clock, static fn(): bool => true, static fn(): bool => false, static fn(): bool => true );
+	$guard = new GroundingGuard();
+	$sale = new AssistCheckout(
+		new ConfirmSelection( $carts, $catalog, $store, $clock, static fn(): bool => true, static fn(): bool => false ),
+		new QuoteCart( $catalog, $carts, static fn(): bool => true, s5_uuid( ... ) ),
+		$store, $work, new MarkdownReplies( require __DIR__ . '/../../generated/copy.php' ), $clock,
+		static fn(): AutonomyLevel => AutonomyLevel::Drafted,
+		static fn( string $draft, array $results ): bool => $guard->check( $draft, $results )['ok'],
+		static function (): void {}, $env['queue']->enqueue_bot( ... ),
+		new ApprovedCheckout( $checkout, $store, $rules, $clock, s5_uuid( ... ) )
+	);
+	$identity = $store->identity( new Identity( 'web', 'bsc-web', bin2hex( random_bytes( 16 ) ) ) );
+	$t = $store->thread( $identity->id, 1 );
+	$text = 'Cotízame un protector solar';
+	$t = $store->append( $t->id, 1, new Message( 1, 'customer', 'text', $text, Delivery::Received ), $t->version );
+	$result = $sale->handle( $t->id, 1, $t->generation, $t->version, $text, array( 'quote' => array( array( 'product_id' => 1, 'quantity' => 1 ) ) ) );
+	s5_check( 'proposed' === $result['status'], 'La cotización se guarda con su propuesta de entrega. ' . $result['reason'] );
+	$table = s5_t( $env, 'messages' );
+	$db->query( "UPDATE {$table} SET delivery='accepted' WHERE thread_id='{$t->id}' AND author='bot' AND delivery='pending'" );
+	$t = $store->get( $t->id, 1 );
+	$t = $store->append( $t->id, 1, new Message( $t->sequence_no + 1, 'customer', 'text', 'Sí', Delivery::Received ), $t->version );
+	$result = $sale->handle( $t->id, 1, $t->generation, $t->version, 'Sí' );
+	s5_check( 'approved' === $result['status'], 'La aprobación y el enlace se confirman juntos. ' . $result['reason'] );
+	$again = $sale->handle( $t->id, 1, $t->generation, $t->version, 'Sí' );
+	s5_check( 'discarded' === $again['status'], 'Una repetición vieja no prepara otro enlace.' );
+	$t = $store->get( $t->id, 1 );
+	$history = $store->messages( $t->id, 1, 0 );
+	$message = end( $history );
+	$jobs = s5_t( $env, 'jobs' );
+	s5_check( 'link' === $message->kind && 36 === strlen( $message->body ) && 1 === (int) s5_val( $env, "SELECT COUNT(*) FROM {$jobs} j JOIN {$table} m ON m.id=j.ref_id WHERE j.thread_id='{$t->id}' AND j.purpose='service' AND m.kind='link'" ), 'Solo se encola una referencia.' );
+	$resolver = new ResolveLink( $checkout, $work, $rules, $clock, 'https://example.test/bsc-compra/' );
+	$wire = $resolver->handle( new MessageDeliveryContext( $t, $identity, $message, $t->generation, null, false, 'service', array(), array() ) );
+	s5_check( 1 === preg_match( '~^Enlace de compra BSC: https://example.test/bsc-compra/[a-f0-9]{64}$~D', $wire ), 'Formato compatible con el botón del chat web.' );
+}
+
 /** Camino normal: una confirmación, un mensaje encolado de forma duradera y un registro. */
 function s5_normal( array $env ): void {
 	$w     = s5_world( $env );
+	s5_check( ! $env['paid']->confirmed_for( $w['thread'], 1, $w['id'] ), 'La marca de Woo sola no da acceso al alta.' );
 	$stock = s5_stock( $env );
 	$env   = s5_mark( $env );
 	s5_check( OnPaid::SENT === $env['paid']->handle( $w['id'] ), 'Camino normal: enviado.' );
+	s5_check( $env['paid']->confirmed_for( $w['thread'], 1, $w['id'] ), 'Cobro conciliado en el hilo correcto.' );
+	s5_check( ! $env['paid']->confirmed_for( 'otro', 1, $w['id'] ) && ! $env['paid']->confirmed_for( $w['thread'], 2, $w['id'] ), 'Sin alta entre hilos o equipos.' );
+	$w['order']->update_meta_data( '_bsc_wompi_approved_cents', '1' );
+	s5_check( ! $env['paid']->confirmed_for( $w['thread'], 1, $w['id'] ), 'Una modificación del importe invalida la autorización.' );
+	$w['order']->update_meta_data( '_bsc_wompi_approved_cents', '8500000' );
 	$bot = s5_bot_messages( $env, $w );
 	s5_check( 1 === count( $bot ) && 1 === s5_jobs( $env, $w ) && 1 === s5_rows( $env, $w ), 'Un mensaje, un trabajo y un registro.' );
 	s5_check( str_contains( $bot[0]->body, '#' . $w['id'] ) && Delivery::Pending === $bot[0]->delivery, 'El texto lleva el pedido y queda pendiente de entrega.' );
@@ -612,6 +683,9 @@ function s5_mismatch( array $env ): void {
 		},
 		'monto'             => static function ( WC_Order $o ): void {
 			$o->update_meta_data( '_bsc_wompi_approved_cents', '8400000' );
+		},
+		'sin monto'         => static function ( WC_Order $o ): void {
+			$o->delete_meta_data( '_bsc_wompi_approved_cents' );
 		},
 		'total cero'        => static function ( WC_Order $o ): void {
 			$o->total = 0.0;
@@ -711,6 +785,7 @@ function s5_conflict( array $env ): void {
 	$stray->meta = array();
 	$env['orders']->stamp( $stray, $w['link'] );
 	$stray->update_meta_data( '_bsc_wompi_approved_id', $stray->txn );
+	$stray->update_meta_data( '_bsc_wompi_approved_cents', '8500000' );
 	s5_check( OnPaid::REVIEW === $env['paid']->handle( $other['id'] ), 'd) otro pedido pagado por la misma cotización: revisión.' );
 	s5_check( 0 === s5_rows( $env, $other ) && 0 === s5_jobs( $env, $other ) && 1 === s5_rows( $env, $w ), 'd) el vínculo del primero no se toca y el segundo no entra.' );
 	// e) Un intento de otro pedido en curso sobre esa cotización.
@@ -850,7 +925,10 @@ function s5_guard( string $template ): void {
 		}
 		// «Quedó confirmado» es un estado: lo envía el servidor (`OnPaid`) tras leer el pago, así que el hecho del pedido acompaña al texto.
 		$facts = array( array( 'items' => array( array( 'ref' => 'o1', 'kind' => 'order', 'label' => 'Pedido', 'text' => 'Pedido #1234', 'order_number' => '1234', 'order_state' => array( 'confirmed' ) ) ) ) );
-		$check = $guard->check( str_replace( '{{order}}', '#1234', trim( $section[2] ) ), $facts );
+		$draft = str_replace( '{{order}}', '#1234', trim( $section[2] ) );
+		s5_check( ! $guard->check( $draft, $facts )['ok'], 'No se anuncia el pago solo por tener un pedido confirmado.' );
+		$facts[0]['items'][0]['order_state'][] = 'paid';
+		$check = $guard->check( $draft, $facts );
 		s5_check( $check['ok'], 'GroundingGuard ' . $section[1] . ': ' . implode( ',', $check['violations'] ) );
 		$seen[] = $section[1];
 	}
@@ -932,6 +1010,7 @@ function s5_child( array $env, array $w ): void {
 	$order      = new WC_Order( (int) $w['id'] );
 	$order->txn = 'tx-' . $w['id'];
 	$order->update_meta_data( '_bsc_wompi_approved_id', $order->txn );
+	$order->update_meta_data( '_bsc_wompi_approved_cents', '8500000' );
 	foreach ( (array) $w['marks'] as $key => $value ) {
 		$order->update_meta_data( (string) $key, (string) $value );
 	}
@@ -1061,6 +1140,7 @@ try {
 			s5_check( true === $conn->query( $sql ), 'setup: ' . $conn->error );
 		}
 		$list = array(
+			'checkout'  => 's5_checkout',
 			'normal'    => 's5_normal',
 			'repeat'    => 's5_repeat',
 			'mismatch'  => 's5_mismatch',

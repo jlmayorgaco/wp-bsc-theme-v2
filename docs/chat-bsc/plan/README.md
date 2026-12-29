@@ -1,5 +1,7 @@
 # Plan de ejecución de Chat BSC
 
+[Venta integral P0–P4](VENTA-INTEGRAL.md) · [Pruebas y pendientes de WhatsApp](../evidencia/aceptacion/VENTA-INTEGRAL.md)
+
 [Retomar en Claude](../CLAUDE.md) · [Qué cambió tras la auditoría](ENTREGA.md) · [Producto y criterios de salida](ROADMAP-PRODUCCION.md) · [Índice de fichas](INDICE.md)
 
 ## Cómo elegir trabajo
@@ -11,12 +13,12 @@ $tablero = 'docs/chat-bsc/plan/tablero.cjs'
 node $tablero check
 node $tablero resumen
 node $tablero hitos
-node $tablero next --objetivo=SIM03
-node $tablero brief SIM01
+node $tablero next --objetivo=SIM05
+node $tablero brief SIM05
 node $tablero next --objetivo=FIN01 --limit=4
 ```
 
-La [primera entrega visible](SIMULACION.md) es poder alternar Tienda y Datos demo sin mezclar datos. Desarrollar primero el aislamiento. Al corte se pueden iniciar SIM01, SEC01, SUP01 y MSG01 sin solapar sus rutas. Confirmarlo con el tablero en cada sesión. **La reserva no se hace con `brief`**. Ver [instrucciones para repartir y revisar](AGENTES.md).
+La [simulación](SIMULACION.md) ya admite las tres rutas de compra de WhatsApp. Usa el [roadmap comercial](VENTA-INTEGRAL.md) para priorizar y consulta el tablero antes de repartir archivos. La reserva se realiza con `claim`. Lee las [instrucciones de revisión](AGENTES.md).
 
 | Hito | Resultado | Control |
 |---|---|---|

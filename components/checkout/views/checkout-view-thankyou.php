@@ -26,7 +26,13 @@ $order_view->set_logo(
 	get_template_directory_uri() . '/images/bsc_rainbow.png',
 	'Bubble Skin Care'
 );
-$confirmation_copy = bsc_get_order_confirmation_copy( $order->get_status(), (string) $order->get_order_number() );
+$void_review       = 'voided' === $order->get_meta( '_bsc_payment_review_required', true );
+$confirmation_copy = bsc_get_order_confirmation_copy( $order->get_status(), (string) $order->get_order_number(), $void_review );
+$waiting_for_bank  = bsc_wompi_waiting_for_bank( $order );
+if ( $waiting_for_bank ) {
+	$confirmation_copy['title']   = 'Pago en verificación';
+	$confirmation_copy['message'] = 'Wompi está esperando la respuesta de tu banco. No repitas el pago mientras esté en verificación. Puedes consultar el estado aquí.';
+}
 $order_view->set_heading(
 	$confirmation_copy['title'],
 	$confirmation_copy['message']
@@ -45,12 +51,12 @@ $order_actions = array(
 	),
 );
 
-if ( $order->needs_payment() ) {
+if ( ! $void_review && $order->needs_payment() ) {
 	array_unshift(
 		$order_actions,
 		array(
-			'label' => 'Completar pago',
-			'url'   => $order->get_checkout_payment_url(),
+			'label' => $waiting_for_bank ? 'Consultar estado del pago' : 'Completar pago',
+			'url'   => $waiting_for_bank ? bsc_wompi_order_status_url( $order ) : $order->get_checkout_payment_url(),
 		)
 	);
 }

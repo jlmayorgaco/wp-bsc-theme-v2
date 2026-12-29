@@ -31,7 +31,7 @@ final readonly class CatalogTool {
 	 * @param array<string,string> $args Solo `query`.
 	 * @return array{tool:string,empty:bool,confidence:float,items:list<array<string,mixed>>}
 	 */
-	public function run( array $args ): array {
+	public function run( array $args, ?\Closure $remember = null ): array {
 		$items = array();
 		foreach ( $this->stock->lookup( $args['query'] ?? null ) as $offer ) {
 			if ( count( $items ) >= self::MAX_ITEMS ) {
@@ -40,8 +40,12 @@ final readonly class CatalogTool {
 			if ( ToolRegistry::is_injected( $offer->label ) || 1 !== preg_match( '/^[\p{L}\p{N} .,+()\/%-]+$/uD', $offer->label ) ) {
 				continue;
 			}
+			$ref = 'p' . ( count( $items ) + 1 );
+			if ( null !== $remember && $offer->available ) {
+				$remember( $ref, $offer );
+			}
 			$items[] = array(
-				'ref'         => 'p' . ( count( $items ) + 1 ),
+				'ref'         => $ref,
 				'kind'        => 'product',
 				'label'       => $offer->label,
 				'price_cents' => $offer->price->cents,

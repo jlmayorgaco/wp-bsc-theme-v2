@@ -99,6 +99,92 @@ final class EventCodec {
 		);
 	}
 
+	/** CAN06: segundos tras los que una historia ya no puede seguir publicada (24 h desde su respuesta, como mucho). */
+	private const STORY_SECONDS = 86400;
+
+	/**
+	 * CAN06: cómo se presenta cada tipo de hecho. Recepción, presentación y envío son cosas distintas: aquí solo la presentación.
+	 * `turn` indica si abre una pregunta nueva para el asistente; `review`, si una persona debe verlo; `halts`, si detiene la
+	 * automatización porque el equipo ya respondió por su cuenta.
+	 *
+	 * @var array<string,array{category:string,label:string,turn:bool,review:bool,halts:bool}>
+	 */
+	private const PRESENTATION = array(
+		'message.text'        => array( 'category' => 'message', 'label' => 'Mensaje', 'turn' => true, 'review' => false, 'halts' => false ),
+		'message.echo'        => array( 'category' => 'echo', 'label' => 'Respuesta enviada por el equipo desde la app del canal', 'turn' => false, 'review' => false, 'halts' => true ),
+		'comment.echo'        => array( 'category' => 'echo', 'label' => 'Comentario del equipo', 'turn' => false, 'review' => false, 'halts' => true ),
+		'reaction'            => array( 'category' => 'reaction', 'label' => 'Reacción', 'turn' => false, 'review' => false, 'halts' => false ),
+		'message.edited'      => array( 'category' => 'edit', 'label' => 'Mensaje editado por la clienta', 'turn' => false, 'review' => true, 'halts' => false ),
+		'message.deleted'     => array( 'category' => 'retired', 'label' => 'Mensaje retirado por la clienta', 'turn' => false, 'review' => false, 'halts' => false ),
+		'story.reply'         => array( 'category' => 'story', 'label' => 'Respuesta a una historia', 'turn' => false, 'review' => true, 'halts' => false ),
+		'story.mention'       => array( 'category' => 'story', 'label' => 'Mención en una historia', 'turn' => false, 'review' => true, 'halts' => false ),
+		'comment'             => array( 'category' => 'comment', 'label' => 'Comentario público', 'turn' => false, 'review' => true, 'halts' => false ),
+		'message.attachment'  => array( 'category' => 'attachment', 'label' => 'Adjunto', 'turn' => false, 'review' => true, 'halts' => false ),
+		'message.image'       => array( 'category' => 'attachment', 'label' => 'Imagen', 'turn' => false, 'review' => true, 'halts' => false ),
+		'message.audio'       => array( 'category' => 'attachment', 'label' => 'Nota de voz', 'turn' => false, 'review' => true, 'halts' => false ),
+		'message.unsupported' => array( 'category' => 'unsupported', 'label' => 'Contenido que el canal no permite mostrar', 'turn' => false, 'review' => true, 'halts' => false ),
+	);
+
+	/**
+	 * CAN06: presentación de un hecho. Un tipo que no se reconoce se muestra como tal y pide revisión: nunca se descarta ni
+	 * se trata como pregunta nueva, y no afecta a los demás hechos de su lote.
+	 *
+	 * @param ChannelEvent $item Hecho decodificado.
+	 * @return array{category:string,label:string,turn:bool,review:bool,halts:bool,supported:bool,dm_permission:bool,receipt:bool}
+	 */
+	public static function present( #[\SensitiveParameter] ChannelEvent $item ): array {
+		$kind    = $item->kind;
+		$receipt = str_starts_with( $kind, 'status.' );
+		$known   = self::PRESENTATION[ $kind ] ?? null;
+		if ( null === $known && $receipt ) {
+			// Un acuse (enviado, entregado, leído) no es conversación; uno desconocido pide revisión.
+			$known = array( 'category' => 'receipt', 'label' => 'Acuse del canal', 'turn' => false, 'review' => 'status.unsupported' === $kind, 'halts' => false );
+		}
+		$supported = null !== $known;
+		$known   ??= array( 'category' => 'unknown', 'label' => 'Tipo de hecho que BSC no reconoce', 'turn' => false, 'review' => true, 'halts' => false );
+		return $known + array(
+			'supported'     => $supported,
+			// Un comentario público no es permiso de mensaje directo: solo habilita, a una persona, una respuesta privada.
+			'dm_permission' => false,
+			'receipt'       => $receipt,
+		);
+	}
+
+	/**
+	 * CAN06: estado del contexto al que alude un hecho: una historia que caducó, o un mensaje de una reacción que ya no está.
+	 *
+	 * @param ChannelEvent               $item Hecho decodificado.
+	 * @param \DateTimeImmutable         $now Ahora.
+	 * @param array<string,bool>|null    $known_ids Identificadores de mensaje del propio hilo, por clave. Nulo si no se conocen.
+	 * @return array{state:string,label:?string}
+	 */
+	public static function context( #[\SensitiveParameter] ChannelEvent $item, \DateTimeImmutable $now, ?array $known_ids = null ): array {
+		if ( in_array( $item->kind, array( 'story.reply', 'story.mention' ), true ) ) {
+			$age = $now->getTimestamp() - $item->event->occurred_at->getTimestamp();
+			return $age >= self::STORY_SECONDS
+				? array( 'state' => 'expired', 'label' => 'La historia ya caducó: solo queda el texto de la clienta.' )
+				: array( 'state' => 'maybe_available', 'label' => null );
+		}
+		if ( 'reaction' === $item->kind ) {
+			$target = $item->metadata['message_id'] ?? null;
+			if ( ! is_string( $target ) || '' === $target || ( null !== $known_ids && ! isset( $known_ids[ $target ] ) ) ) {
+				return array( 'state' => 'absent', 'label' => 'Reacción a un mensaje que ya no está en esta conversación.' );
+			}
+			return array( 'state' => 'available', 'label' => null );
+		}
+		return array( 'state' => 'none', 'label' => null );
+	}
+
+	/**
+	 * CAN06: identidad de un hecho entre canales. El mismo identificador visible en WhatsApp, Instagram o la web son hechos distintos.
+	 *
+	 * @param ChannelEvent $item Hecho decodificado.
+	 */
+	public static function identity( #[\SensitiveParameter] ChannelEvent $item ): string {
+		$event = $item->event;
+		return hash( 'sha256', implode( "\0", array( $event->channel, $event->account, $event->sender, $item->kind, $event->event_id ) ) );
+	}
+
 	/**
 	 * Referencia y duración del audio de una nota de voz, o nulo si el hecho no es una nota de voz con referencia.
 	 *

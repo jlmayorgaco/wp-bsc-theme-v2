@@ -317,7 +317,12 @@ try {
 	$budget = GuardBudget::explicit( '5000000', $zone );
 	ia26_check( $budget instanceof GuardBudget && $budget->enabled() && 5000000 === $budget->daily && 10000 === $budget->reservation && $budget->thread <= $budget->daily, '1 tope válido: presupuesto con reserva acotada' );
 	ia26_check( null === GuardBudget::explicit( '5000', $zone ), '1 un tope diario menor que la reserva no crea presupuesto' );
-	ia26_check( 2 === $budget->cost( 1, 1 ) && 3800 === $budget->cost( 10000, 1000 ), '1 el costo se redondea hacia arriba con las tarifas por millón' );
+	foreach ( array( null, '', '0', '9999', '1e5', '-50000', '1000000000000' ) as $bad ) {
+		ia26_check( null === GuardBudget::for_provider( '10000', $bad, $zone ), '1 bloquea el proveedor sin reserva mensual válida' );
+		ia26_check( null === GuardBudget::for_provider( $bad, '10000', $zone ), '1 bloquea el proveedor sin reserva diaria válida' );
+	}
+	ia26_check( GuardBudget::for_provider( '10000', '10000', $zone ) instanceof GuardBudget, '1 admite exactamente una reserva' );
+	ia26_check( 2 === $budget->cost( 1, 1 ) && 4200 === $budget->cost( 10000, 1000 ), '1 el costo se redondea hacia arriba con las tarifas por millón' );
 
 	// 2. Contrato del clasificador con doble HTTP: una sola llamada en el caso feliz.
 	$sleeps = array();
@@ -343,7 +348,12 @@ try {
 	$sleeps = array();
 	$http   = new IA26Http( array( ia26_status( 500 ), ia26_status( 503 ), ia26_ok( '{"intent":"buy"}' ) ) );
 	[ $intent ] = ia26_try( ia26_classifier( $http, $sleeps ) );
-	ia26_check( Intent::Buy === $intent && 3 === count( $http->calls ) && array( 250, 750 ) === $sleeps, '3 5xx dos veces: tres llamadas y pausas crecientes' );
+	ia26_check( null === $intent && 2 === count( $http->calls ) && array( 250 ) === $sleeps, '3 dos fallos 5xx de coste incierto cortan el tercer intento' );
+	$sleeps = array();
+	$http   = new IA26Http( array( ia26_status( 500 ), ia26_ok( '{"intent":"buy"}', array( 'prompt_tokens' => 90, 'completion_tokens' => 8 ) ) ) );
+	$model  = ia26_classifier( $http, $sleeps );
+	[ $intent ] = ia26_try( $model );
+	ia26_check( Intent::Buy === $intent && 2 === count( $http->calls ) && $model->usage()['prompt_tokens'] > 90 && $model->usage()['completion_tokens'] > 8, '3 se provisiona también el primer intento de coste incierto' );
 	$sleeps = array();
 	$http   = new IA26Http( array(), ia26_status( 429 ) );
 	$model  = ia26_classifier( $http, $sleeps );
@@ -855,7 +865,11 @@ try {
 	ia26_check( str_contains( $module, 'self::live_compose( $copy ) ?? ( null === $sim ? null : self::simulated_compose( $sim, $copy ) )' ), '11 el redactor en vivo se inyecta en el turno real' );
 	$start = (int) strpos( $module, 'private static function deepseek(): ?array' );
 	$block = substr( $module, $start, 2600 );
-	foreach ( array( "'supervised' !== self::\$mode", "\$config['deepseek']", "Secrets::get( 'deepseek' )", 'BSC_CHAT_AI_MONTHLY_CAP_MICRO', 'BSC_CHAT_AI_DAILY_CAP_MICRO', 'GuardBudget::explicit', 'hash_equals' ) as $needle ) {
+	$limits = substr( $module, (int) strpos( $module, 'private static function ai_budget()' ), 530 );
+	foreach ( array( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO', 'BSC_CHAT_AI_DAILY_CAP_MICRO', 'GuardBudget::for_provider' ) as $needle ) {
+		ia26_check( str_contains( $limits, $needle ), '11 el presupuesto exige ' . $needle );
+	}
+	foreach ( array( "'supervised' !== self::\$mode", "\$config['deepseek']", "Secrets::get( 'deepseek' )", 'self::ai_budget()', 'hash_equals' ) as $needle ) {
 		ia26_check( str_contains( $block, $needle ), '11 la conexión exige ' . $needle );
 	}
 	ia26_check( ! str_contains( $block, 'BSC_CHAT_DEEPSEEK_URL' ) && str_contains( $module, 'DeepSeekClassifier::URL' ), '11 el destino es fijo y no sale de la configuración ni de la persona usuaria' );
@@ -867,6 +881,27 @@ try {
 		$source = (string) file_get_contents( $root . '/' . $file );
 		ia26_check( 1 !== preg_match( '/\bwp_remote_(?:post|get|request)\s*\(|\bcurl_|fsockopen|stream_socket_client/', $source ), '11 ' . $file . ' solo habla por el transporte inyectado' );
 	}
+	// Multimedia comparte los contadores globales y no duplica la reserva al liquidar.
+	$alerts = array();
+	[ $media_admit, $media_ledger ] = ia26_build( $db, $clock, array( 'global' => array( 'daily' => 1000000000000, 'monthly' => 1000000000000 ) ), $alerts, $budget );
+	$media = new \BSC\Chat\Infrastructure\AI\MediaUsageStore( $media_ledger, $media_admit );
+	$day = $budget->period( $clock->now() );
+	$month = $budget->month( $clock->now() );
+	$before = $media_ledger->global_usage( $day, $month );
+	ia26_check( $media->reserve( 'media-test', 'image-test', $day, 1000, 1000000000000, 1000000000000, 3 ), 'media reserva' );
+	$held = $media_ledger->global_usage( $day, $month );
+	ia26_check( $held['today'] === $before['today'] + 1000 && $held['month'] === $before['month'] + 1000, 'media reserva global diaria y mensual' );
+	$media->settle( 'otro-hilo', 'image-test', 0, null, null, 0, 'test', 'v1', false );
+	ia26_check( $held === $media_ledger->global_usage( $day, $month ), 'media no libera ajenas' );
+	$media->settle( 'media-test', 'image-test', 400, null, null, 1, 'test', 'v1', false );
+	$settled = $media_ledger->global_usage( $day, $month );
+	ia26_check( $settled['today'] === $before['today'] + 400 && $settled['month'] === $before['month'] + 400, 'media concilia una sola vez' );
+	ia26_check( ! $media->reserve( 'media-test', 'image-test', $day, 1000, 1000000000000, 1000000000000, 3 ), 'media no repite tras liquidar' );
+	$voice_meter = new \BSC\Chat\Infrastructure\AI\MediaUsageStore( $media_ledger, $media_admit, true );
+	ia26_check( $voice_meter->reserve( 'media-test', 'voice-test', $day, 1000, 1000000000000, 1000000000000, 3 ), 'voz reserva' );
+	$voice_meter->settle( 'media-test', 'voice-test', null, null, null, 1, 'test', 'v1', true );
+	$uncertain = $media_ledger->global_usage( $day, $month );
+	ia26_check( $uncertain['today'] === $settled['today'] + 1000 && $uncertain['month'] === $settled['month'] + 1000, 'voz incierta conserva reserva' );
 	echo "IA26 OK\n";
 } catch ( Throwable $error ) {
 	fwrite( STDERR, $error->getMessage() . " (línea " . $error->getLine() . ")\n" );

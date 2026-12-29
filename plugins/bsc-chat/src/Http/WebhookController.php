@@ -37,7 +37,7 @@ final class WebhookController {
 	 * @param Closure                                                                                                                          $receive Receptor durable del lote.
 	 * @phpstan-param Closure(list<ChannelEvent>):void $receive
 	 */
-	public function __construct( #[\SensitiveParameter] private array $channels, private Closure $receive ) {
+	public function __construct( #[\SensitiveParameter] private array $channels, private Closure $receive, private ?Closure $observe = null ) {
 		$this->challenges = new WeakMap();
 	}
 
@@ -96,9 +96,16 @@ final class WebhookController {
 			|| ! is_string( $challenge ) || 1 !== preg_match( '/^[a-zA-Z0-9_.:-]{1,512}$/D', $challenge ) ) {
 			return $this->error( 403 );
 		}
-		foreach ( $this->channels[ $channel ]['accounts'] ?? array() as $account ) {
+		foreach ( $this->channels[ $channel ]['accounts'] ?? array() as $id => $account ) {
 			$expected = $account['verify_token'];
 			if ( '' !== $expected && hash_equals( $expected, $token ) ) {
+				try {
+					if ( null !== $this->observe ) {
+						( $this->observe )( 'challenge', $channel, (string) $id, array() );
+					}
+				} catch ( Throwable ) {
+					return $this->error( 503 );
+				}
 				$response                      = new WP_REST_Response(
 					$challenge,
 					200,
@@ -183,6 +190,11 @@ final class WebhookController {
 		}
 		try {
 			( $this->receive )( $events );
+			if ( null !== $this->observe ) {
+				foreach ( array_keys( $verified ) as $id ) {
+					( $this->observe )( 'inbound', $channel, (string) $id, $events );
+				}
+			}
 		} catch ( Throwable $error ) {
 			return $this->error( 503 );
 		}

@@ -12,6 +12,7 @@ namespace BSC\Chat\Http;
 use BSC\Chat\Application\Web\AddToCart;
 use BSC\Chat\Application\Web\CheckoutAction;
 use BSC\Chat\Application\Web\PageContext;
+use BSC\Chat\Application\Web\WebNudge;
 use BSC\Chat\Infrastructure\Web\VisitorSession;
 use Closure;
 use InvalidArgumentException;
@@ -54,6 +55,7 @@ final class WebCartController implements PublicGuard {
 		'/bsc-chat/v1/web/cart/offer' => array( 'offer', 'cartoffer' ),
 		'/bsc-chat/v1/web/cart/items' => array( 'add', 'cartadd' ),
 		'/bsc-chat/v1/web/cart/checkout' => array( 'checkout', 'cartgo' ),
+		'/bsc-chat/v1/web/nudge'      => array( 'nudge', 'nudge' ),
 	);
 
 	/** Límites por defecto: operaciones y segundos de ventana. `cartip` cubre todas las rutas. */
@@ -63,6 +65,7 @@ final class WebCartController implements PublicGuard {
 		'cartoffer' => array( 30, 60 ),
 		'cartadd'   => array( 12, 60 ),
 		'cartgo'    => array( 20, 60 ),
+		'nudge'     => array( 6, 60 ),
 	);
 
 	/**
@@ -121,6 +124,7 @@ final class WebCartController implements PublicGuard {
 	 * @param Closure|null                     $nonce_ok `fn(string): bool`: el nonce vale para `wp_rest`. Por defecto `wp_verify_nonce`.
 	 * @param Closure|null                     $user_id `fn(): int`: usuario fijado por WordPress. Por defecto `get_current_user_id`.
 	 * @param CheckoutAction|null              $checkout Acción de checkout del widget (VENTA06). Sin ella la ruta responde `unavailable`.
+	 * @param WebNudge|null                    $nudge Invitación proactiva (CX09). Sin ella la ruta responde que no hay invitación.
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -134,7 +138,8 @@ final class WebCartController implements PublicGuard {
 		?Closure $login_cookie = null,
 		?Closure $nonce_ok = null,
 		?Closure $user_id = null,
-		private readonly ?CheckoutAction $checkout = null
+		private readonly ?CheckoutAction $checkout = null,
+		private readonly ?WebNudge $nudge = null
 	) {
 		$merged = array_replace( self::LIMITS, $limits );
 		foreach ( $merged as $name => $pair ) {
@@ -220,6 +225,11 @@ final class WebCartController implements PublicGuard {
 		}
 		try {
 			$this->consume( 'cartip', $ip );
+			if ( 'nudge' === $route[0] ) {
+				// CX09: la invitación no necesita sesión de chat (la visitante aún no ha escrito): solo origen, cookie de la tienda e IP.
+				$this->consume( 'nudge', $ip );
+				return true;
+			}
 			$body = $request->get_body();
 			if ( strlen( $body ) > self::MAX_BODY ) {
 				throw new Errors( 'invalid_request' );
@@ -353,6 +363,27 @@ final class WebCartController implements PublicGuard {
 			? $this->checkout->go( $touched['sid'], $body['key'] ?? null, $body['after'] ?? null )
 			: $this->checkout->preview( $touched['sid'], $body['after'] ?? null );
 		return $result + $this->rotation( $touched );
+	}
+
+	/**
+	 * Decide si la visitante recibe una invitación de ayuda ahora (CX09).
+	 *
+	 * El cuerpo solo declara la página y la señal observada. El carrito, el umbral de envío gratis y el canal salen del servidor, y la
+	 * respuesta no lleva datos de la visitante. Sin sesión de chat, sin datos personales y con el límite de la IP.
+	 *
+	 * @param int                 $actor Siempre 0.
+	 * @param array<string,mixed> $params Marcadores de la ruta (ninguno).
+	 * @param array<string,mixed> $body Cuerpo validado: `page` y `signal`.
+	 * @param array<string,mixed> $query Consulta (ninguna).
+	 * @return array{nudge:array<string,mixed>}
+	 * @throws Errors Con `forbidden`.
+	 */
+	public function nudge( int $actor, array $params, array $body, array $query ): array {
+		$this->assert_enabled();
+		if ( null === $this->nudge ) {
+			return array( 'nudge' => array( 'show' => false ) );
+		}
+		return array( 'nudge' => $this->nudge->decide( (string) ( $body['page'] ?? '' ), (string) ( $body['signal'] ?? '' ) ) );
 	}
 
 	/**

@@ -13,7 +13,8 @@ info:
     (`customer`, `agent`, `supervisor`) describe la vista y nunca amplía permisos de WordPress. Ninguna operación toca
     pedidos, clientas ni productos reales, ni llama a un proveedor: los nueve adaptadores son falsos y un intento de red es un
     fallo de aislamiento (503). Los datos son solo la tienda ficticia («Lab Ficticio», teléfonos 57000555xxxx). Un
-    cuerpo no admite destinos, URL, rutas, archivos ni texto libre: los eventos citan hilos y guiones del escenario.
+    cuerpo no admite destinos, URL, rutas ni archivos. Solo practice con acción message admite una frase ficticia
+    acotada. Se valida en servidor y se guarda en el diario de esa ejecución, nunca en los hilos de la tienda.
 
     Repetición y orden. Los comandos exigen `Idempotency-Key` (recibo HTTP: misma clave y cuerpo devuelven la respuesta
     original; misma clave con otro cuerpo da 409) y además `event_id` (deduplicación dentro de la ejecución) y
@@ -30,10 +31,16 @@ info:
     sección pediría (`control`, `threads`, `campaigns`, `reports/*`, `settings`, `providers`, `team`...), calculado con
     los datos de la ejecución y los comandos ya aplicados, nunca con WooCommerce, la base comercial ni un proveedor. Una
     ruta sin proyección responde 400. `commands` es una lista cerrada (pausa, tomar, reanudar, resolver o leer un hilo,
-    programar o cancelar una campaña y preparar un pago de prueba) que cambia solo el estado de la ejecución y sus
+    programar o cancelar una campaña, preparar un pago de prueba y practicar una venta) que cambia solo el estado de la ejecución y sus
     adaptadores falsos; hilos y campañas se citan por su identificador opaco. Cualquier otra escritura de las secciones
     queda desactivada con su motivo en la aplicación y no tiene respaldo a la API comercial. Salir de la demostración o
-    purgar la sesión (SEC04) borra la ejecución y con ella todo lo anterior.
+    purgar la sesión (SEC04) retira los datos del navegador. La ejecución se elimina al salir o por caducidad.
+
+    Practicar se consulta con GET read, path=practice y params codificado con channel y role.
+    El resultado contiene run y result con la proyección del rol, messages, items, total, stage, next_role y actions.
+    POST commands acepta command=practice, channel, role y una action devuelta por el servidor. Solo customer
+    puede usar action=message con text. La lectura general de eventos no devuelve el contenido de la historia.
+    La proyección customer excluye notas y trazas. Reiniciar una historia solo afecta a ese canal.
 servers:
   - url: /wp-json/bsc-chat/v1
 security:
@@ -455,7 +462,7 @@ components:
         run: { $ref: '#/components/schemas/Run' }
     Command:
       type: string
-      enum: [pause, thread_take, thread_resolve, thread_resume, thread_read, campaign_schedule, campaign_cancel, payment_prepare]
+      enum: [pause, thread_take, thread_resolve, thread_resume, thread_read, campaign_schedule, campaign_cancel, payment_prepare, practice]
     CommandBody:
       type: object
       additionalProperties: false
@@ -463,7 +470,9 @@ components:
       properties:
         event_id: { type: string, minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9_.:-]{1,80}$' }
         expected_version: { type: integer, minimum: 0, maximum: 100000 }
-        role: { type: string, enum: [agent, supervisor] }
+        role: { type: string, enum: [agent, supervisor, customer], description: customer solo para practice. }
+        action: { type: string, minLength: 1, maxLength: 32, description: Acción de practice ofrecida al rol o message para una frase de clienta. }
+        text: { type: string, minLength: 1, maxLength: 180, description: Solo practice con message. Frase ficticia sin direcciones ni datos de contacto. }
         command: { $ref: '#/components/schemas/Command' }
         thread: { type: string, minLength: 1, maxLength: 64, description: Identificador opaco del hilo. }
         campaign: { type: string, minLength: 1, maxLength: 64, description: Identificador opaco de la campaña. }

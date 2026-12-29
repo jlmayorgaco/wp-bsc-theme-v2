@@ -30,6 +30,9 @@ $bsc_chat_review = in_array( $bsc_chat_status, array( Redemption::REVIEW, Redemp
 		<p role="status"><?php echo esc_html__( 'Dejamos tu carrito como estaba. El enlace sigue disponible mientras no venza.', 'bsc-2-0' ); ?></p>
 	<?php elseif ( Redemption::APPLIED === $bsc_chat_status ) : ?>
 		<p role="status"><?php echo esc_html__( 'Tu selección ya está en tu carrito.', 'bsc-2-0' ); ?></p>
+		<?php if ( ! empty( $coupon_failed ) ) : ?>
+			<p class="bsc-cart-review__notice" role="alert"><?php echo esc_html__( 'No pudimos aplicar el cupón. Revisa tus descuentos y el total antes de pagar. Puedes intentar otro código en el pago.', 'bsc-2-0' ); ?></p>
+		<?php endif; ?>
 		<p><a href="<?php echo esc_url( $checkout_url ); ?>"><?php echo esc_html__( 'Ir al pago', 'bsc-2-0' ); ?></a></p>
 	<?php elseif ( Redemption::BUSY === $bsc_chat_status ) : ?>
 		<p role="status"><?php echo esc_html__( 'Estamos aplicando tu selección. Recarga en unos segundos.', 'bsc-2-0' ); ?></p>
@@ -69,7 +72,10 @@ $bsc_chat_review = in_array( $bsc_chat_status, array( Redemption::REVIEW, Redemp
 			<?php endforeach; ?>
 			</tbody>
 		</table>
-		<p><?php echo esc_html__( 'El envío, los impuestos y los descuentos se calculan en el pago.', 'bsc-2-0' ); ?></p>
+		<p><?php echo esc_html__( 'En el siguiente paso, revisa tu nombre, teléfono, ciudad y dirección de entrega. Verás el envío, los impuestos y los descuentos antes de pagar.', 'bsc-2-0' ); ?></p>
+		<?php if ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) : ?>
+			<p><?php echo esc_html__( 'Estás usando tu cuenta de BSC. Confirma que la dirección de entrega esté actualizada.', 'bsc-2-0' ); ?></p>
+		<?php endif; ?>
 	<?php endif; ?>
 
 	<?php if ( Redemption::BLOCKED === $bsc_chat_status ) : ?>
@@ -79,6 +85,10 @@ $bsc_chat_review = in_array( $bsc_chat_status, array( Redemption::REVIEW, Redemp
 			<input type="hidden" name="token" value="<?php echo esc_attr( $token ); ?>">
 			<input type="hidden" name="csrf" value="<?php echo esc_attr( $challenge ); ?>">
 			<input type="hidden" name="seen" value="<?php echo esc_attr( $result->fingerprint ); ?>">
+			<?php if ( ! empty( $coupon_enabled ) ) : ?>
+				<label for="bsc-review-coupon"><?php echo esc_html__( 'Cupón de descuento (opcional)', 'bsc-2-0' ); ?></label>
+				<input id="bsc-review-coupon" name="coupon" type="text" maxlength="64" autocapitalize="off" autocomplete="off">
+			<?php endif; ?>
 			<?php if ( array() !== $result->existing ) : ?>
 				<fieldset>
 					<legend><?php echo esc_html__( 'Ya tienes productos en tu carrito', 'bsc-2-0' ); ?></legend>

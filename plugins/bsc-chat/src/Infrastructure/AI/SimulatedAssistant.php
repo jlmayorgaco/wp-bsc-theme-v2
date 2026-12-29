@@ -39,6 +39,9 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 	/** Palabras de saludo y cortesía que no piden nada. */
 	private const GREETING = '/\b(?:hola|holi|hey|buenas|buenos|buen|dias|dia|tardes|noches|saludos|que|tal|como|estas|estan|todo|bien)\b/u';
 
+	/** «Recomiéndame» por sí solo también puede introducir una búsqueda con límite de precio. */
+	private const ROUTINE_CONTEXT = '/\b(?:rutinas?|paso a paso|piel|que (?:uso|usar|me sirve))\b/u';
+
 	/** Temas por palabras clave, en orden de prioridad. */
 	private const TOPICS = array(
 		'points'   => '/\b(?:puntos?|bubble points|saldo|canje\w*)\b/u',
@@ -156,7 +159,7 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		}
 		// Un tope de gasto («tengo 80 mil», «máximo 100.000», «entre 50 y 70 mil», «hasta 1 palo») es una recomendación dentro del presupuesto
 		// (VENTA04), también si menciona el envío. La cuenta (puntos, pedidos) y la rutina siguen sus propios caminos.
-		if ( 1 !== preg_match( self::TOPICS['points'], $text ) && 1 !== preg_match( self::TOPICS['order'], $text ) && 1 !== preg_match( self::TOPICS['routine'], $text ) && ( WithinBudget::mentions( $message ) || WithinBudget::clears( $message ) ) ) {
+		if ( 1 !== preg_match( self::TOPICS['points'], $text ) && 1 !== preg_match( self::TOPICS['order'], $text ) && 1 !== preg_match( self::ROUTINE_CONTEXT, $text ) && ( WithinBudget::mentions( $message ) || WithinBudget::clears( $message ) ) ) {
 			return 'budget';
 		}
 		foreach ( self::TOPICS as $topic => $pattern ) {
@@ -303,7 +306,7 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 			// Recomendar dentro del tope (VENTA04): el servidor lee el monto y filtra con precios y existencias reales.
 			return $this->budgeted( $message, $observations );
 		}
-		if ( 'routine' === $topic && null !== $this->remembered() && 1 !== preg_match( '/\b(?:rutina|paso a paso|piel)\b/u', $raw ) ) {
+		if ( 'routine' === $topic && null !== $this->remembered() && 1 !== preg_match( self::ROUTINE_CONTEXT, $raw ) ) {
 			// «¿Qué limpiador me recomiendas?» después de «tengo 80 mil»: se usa el tope del hilo si el mensaje nombra un producto.
 			$rest = WithinBudget::strip( self::plain( $message ) );
 			if ( '' !== $rest && array() !== BuildSelection::requests( $rest ) ) {
@@ -548,10 +551,14 @@ final class SimulatedAssistant implements IntentClassifier, ReplyWriter {
 		$note   = 'Ten en cuenta que el precio es solo del producto y el envío se calcula al finalizar la compra. Si necesitas el total exacto, te paso con una asesora.';
 		$ask    = '¿Tu presupuesto incluye el envío? ' . $note;
 		if ( 1 === count( $sets ) && 1 === $sets[0]['qty'] ) {
-			$out = $engine->select( $sets[0]['items'], $budget );
+			$out    = $engine->select( $sets[0]['items'], $budget );
+			$prices = array_column( $sets[0]['items'], 'price_cents', 'ref' );
+			// «Menos de 50 mil» excluye 50 mil aunque el precio sea igual al límite.
+			$at_limit = $budget['strict'] && ( $prices[ $out['nearest'] ] ?? null ) === $budget['high'];
+			$above    = $at_limit ? 'no cumple el límite que pediste.' : 'supera tu presupuesto.';
 			return match ( $out['status'] ) {
 				WithinBudget::OK            => $this->reply( implode( "\n", array_merge( array( 'Para tu presupuesto tengo estas opciones:' ), array_map( $fact, $out['refs'] ), $out['ask_shipping'] ? array( $ask ) : ( $out['product_only'] ? array( $note ) : array() ), array( 'Dime cuál te interesa y la cotizo.' ) ) ) ),
-				WithinBudget::IMPOSSIBLE    => $this->reply( 'Con ese presupuesto no encuentro una opción que quepa. Lo más cercano es [[name:' . $out['nearest'] . ']], que cuesta [[price:' . $out['nearest'] . ']] y ' . ( 'above' === $out['side'] ? 'supera tu presupuesto.' : 'no llega al rango que buscabas.' ) . ' ¿Quieres que lo considere o prefieres ajustar el presupuesto?' ),
+				WithinBudget::IMPOSSIBLE    => $this->reply( 'Con ese presupuesto no encuentro una opción que quepa. Lo más cercano es [[name:' . $out['nearest'] . ']], que cuesta [[price:' . $out['nearest'] . ']] y ' . ( 'above' === $out['side'] ? $above : 'no llega al rango que buscabas.' ) . ' ¿Quieres que lo considere o prefieres ajustar el presupuesto?' ),
 				default                     => $this->reply( 'No encuentro eso con seguridad.' ),
 			};
 		}

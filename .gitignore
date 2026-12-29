@@ -1,6 +1,18 @@
 node_modules/**/*
 node_modules/
 
+# Local configuration and payment credentials
+.env
+.env.*
+.env-*
+!.env.example
+!.env.sample
+bsc-chat.env
+debug.log
+cookie.txt
+cookies.txt
+*.har
+
 # vendor/ — La mayoría ignorada (Composer autoload, etc.)
 # Excepción: Font Awesome y Swiper se sirven local y deben llegar a producción.
 vendor/*
@@ -29,6 +41,7 @@ scripts/backup-config.sh
 .playwright-cli/
 playwright-report/
 test-results/
+/output/playwright/
 
 # Local review captures
 Videos/
@@ -37,5 +50,7 @@ Videos/
 tools/php-vendor/
 
 # Codex local working state
+/.codex-attachments/
+/.codex-remote-attachments/
 .Codex/tickets/
 .Codex/tmp/

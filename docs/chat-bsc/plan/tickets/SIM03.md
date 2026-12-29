@@ -31,6 +31,8 @@ Consultar el [contrato de esta entrega](../SIMULACION.md) y conservar los flujos
 - `sass/plugins/bsc-chat/assets/css/_workspace.scss`
 - `plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx`
 - `plugins/bsc-chat/app/src/sections/conversations/demo.js`
+- `tests/e2e/smoke/bsc-chat-sim-fixture.cjs`
+- `tests/e2e/smoke/bsc-chat-sim09.spec.js`
 - `docs/chat-bsc/evidencia/aceptacion/SIM03.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. Consultar [interfaz](../INTERFAZ.md). Integración recompila los artefactos compartidos desde las fuentes.

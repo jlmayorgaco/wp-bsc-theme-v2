@@ -1,7 +1,3 @@
-// BSC-038: client-side search cache (session-only, max 20 unique queries)
-const searchCache = {};
-const SEARCH_CACHE_MAX = 20;
-
 document.addEventListener('DOMContentLoaded', () => {
   const MOBILE_BREAKPOINT = 1024;
 
@@ -9,16 +5,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return window.innerWidth <= MOBILE_BREAKPOINT;
   }
 
-  async function runSearch(query, resultsList, signal) {
-    if (searchCache[query]) {
-      renderResults(
-        searchCache[query].products || [],
-        searchCache[query].suggestions || [],
-        resultsList
-      );
-      return;
-    }
+  function goToSearch(query) {
+    const url = new URL(window.bsc_search?.search_url || '/', window.location.href);
+    url.searchParams.set('s', query);
+    window.location.assign(url.href);
+  }
 
+  async function runSearch(query, resultsList, signal) {
     setSingleResultMessage(resultsList, 'search-loading', 'Buscando...');
 
     const ajaxUrl =
@@ -34,40 +27,31 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(
         ajaxUrl + '?action=bsc_search_products&q=' + encodeURIComponent(query) + '&nonce=' + encodeURIComponent(nonce),
-        { signal }
+        { signal, cache: 'no-store' }
       );
 
+      if (signal.aborted || resultsList.dataset.query !== query) return;
       if (!res.ok) {
-        throw new Error('Network error ' + res.status);
+        const wait = Number(res.headers.get('Retry-After'));
+        const delay = wait > 0 && wait <= 60 ? ' Vuelve a intentar en ' + wait + (wait === 1 ? ' segundo.' : ' segundos.') : '';
+        renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.' + delay);
+        return;
       }
 
       const data = await res.json();
-
-      const products = data.success && Array.isArray(data.data.products) ? data.data.products : [];
-      const suggestions = data.success && Array.isArray(data.data.suggestions) ? data.data.suggestions : [];
-
-      if (!data.success || (products.length === 0 && suggestions.length === 0)) {
-        setSingleResultMessage(resultsList, 'search-empty', 'No se encontraron productos.');
+      if (signal.aborted || resultsList.dataset.query !== query) return;
+      if (!data?.success || !Array.isArray(data.data?.products)) {
+        renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.');
         return;
       }
-
-      const cacheKeys = Object.keys(searchCache);
-      if (cacheKeys.length >= SEARCH_CACHE_MAX) {
-        delete searchCache[cacheKeys[0]];
-      }
-      searchCache[query] = { products, suggestions };
-
-      renderResults(products, suggestions, resultsList);
+      renderResults(data.data.products, Array.isArray(data.data.suggestions) ? data.data.suggestions : [], resultsList);
     } catch (err) {
-      if (err.name === 'AbortError') {
-        return;
-      }
-
-      setSingleResultMessage(resultsList, 'search-empty', 'Error al buscar. Intenta de nuevo.');
+      if (signal.aborted || err.name === 'AbortError' || resultsList.dataset.query !== query) return;
+      renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.');
     }
   }
 
-  function renderResults(products, suggestions, resultsList) {
+  function renderResults(products, suggestions, resultsList, error = '') {
     resultsList.innerHTML = '';
     const cleanSuggestions = dedupeSuggestions(suggestions || []);
 
@@ -76,6 +60,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ? window.bsc_search.placeholder_img
         : '';
 
+    const alternatives = document.createDocumentFragment();
+    if (!products.length) {
+      const message = cleanSuggestions.length
+        ? 'Sin coincidencias disponibles. Otras opciones para explorar'
+        : 'No encontramos productos disponibles.';
+      setSingleResultMessage(resultsList, 'search-empty', error || message);
+    }
     cleanSuggestions.forEach((suggestion) => {
       const li = document.createElement('li');
       li.classList.add('search-result-item', 'search-result-item--suggestion');
@@ -114,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
 
-      resultsList.appendChild(li);
+      alternatives.appendChild(li);
     });
 
     products.forEach((product) => {
@@ -178,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       resultsList.appendChild(li);
     });
 
+    resultsList.appendChild(alternatives);
     const query = resultsList.dataset.query || '';
     if (query) {
       const viewAll = document.createElement('li');
@@ -185,26 +177,18 @@ document.addEventListener('DOMContentLoaded', () => {
       viewAll.tabIndex = 0;
       viewAll.setAttribute('role', 'option');
       viewAll.setAttribute('aria-selected', 'false');
-      viewAll.textContent = 'Ver todos los resultados';
+      viewAll.textContent = error ? 'Abrir búsqueda completa' : (products.length ? 'Ver todos los resultados' : 'Ver opciones en la tienda');
 
-      const goToSearch = () => {
-        const baseUrl =
-          window.bsc_search && window.bsc_search.search_url
-            ? window.bsc_search.search_url
-            : '/';
-
-        window.location.href = baseUrl + '?s=' + encodeURIComponent(query);
-      };
-
-      viewAll.addEventListener('click', goToSearch);
+      viewAll.addEventListener('click', () => goToSearch(query));
       viewAll.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          goToSearch();
+          goToSearch(query);
         }
       });
 
-      resultsList.appendChild(viewAll);
+      if (products.length) resultsList.appendChild(viewAll);
+      else resultsList.insertBefore(viewAll, resultsList.children[1] || null);
     }
   }
 
@@ -385,9 +369,17 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (event.key === 'End' && options.length) {
         event.preventDefault();
         setActiveOption(options.length - 1);
-      } else if (event.key === 'Enter' && activeIndex >= 0 && options[activeIndex]) {
+      } else if (event.key === 'Enter' && !event.isComposing) {
         event.preventDefault();
-        options[activeIndex].click();
+        if (activeIndex >= 0 && options[activeIndex]) {
+          options[activeIndex].click();
+        } else {
+          const query = searchInput.value.trim();
+          if (query.length < 2) return;
+          clearTimeout(searchTimeout);
+          activeController?.abort();
+          goToSearch(query);
+        }
       }
     });
 

@@ -57,13 +57,15 @@ class BSC_Checkout_Main_View {
 							src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_checkout_logo.svg"
 							alt="Bubble Skin Care Checkout"
 							width="300"  loading="eager">
+						<h2 class="bsc-checkout-step">Tus datos</h2>
 						<?php require get_template_directory() . '/components/checkout/checkout-form.php'; ?>
 						<?php if ( WC()->cart->needs_shipping() ) { $this->render_trust_signals(); } ?>
 					</div>
 				</div>
 
 				<div class="bsc__page-2 bg-accent">
-					<div class="bsc__container bsc__container--to-left">
+					<div class="bsc__container bsc__container--to-left bsc-checkout-bag">
+						<h2 class="bsc-checkout-step">Tu bolsa</h2>
 						<?php
 							$cart_renderer = new BSC_Checkout_Cart();
 							$cart_renderer->render();
@@ -74,7 +76,8 @@ class BSC_Checkout_Main_View {
 							$review_summary_renderer = new BSC_Checkout_Review_Summary();
 							$review_summary_renderer->render();
 						?>
-
+					</div>
+					<div class="bsc__container bsc__container--to-left bsc-checkout-final">
 						<div class="bsc bsc__review-order">
 							<div class="review-order__container">
 								<div id="order_review" class="woocommerce-checkout-review-order">

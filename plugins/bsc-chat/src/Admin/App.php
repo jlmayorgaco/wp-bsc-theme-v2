@@ -285,6 +285,8 @@ final class App {
 			'userId'        => function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0,
 			'canConfigure'  => current_user_can( Menu::CONFIGURE ),
 			'canManageKeys' => self::can_manage_keys(),
+			'practiceAI'    => Module::practice_ai_remaining(),
+			'practiceCatalog' => Module::practice_catalog_available(),
 			'capabilities'  => array_values( array_filter( Capabilities::ALL, 'current_user_can' ) ),
 			'sections'      => $sections,
 			'known'         => array_values( array_unique( $known ) ),
@@ -378,6 +380,8 @@ final class App {
 			return $data;
 		}
 		$data['scripts'] = true;
+		$data['budget']  = Module::assistant_budget();
+		$data['channels'] = Module::channel_readiness();
 		if ( class_exists( '\\BSC\\Chat\\Domain\\Assistant\\Playbook' ) ) {
 			$data['asks'] = \BSC\Chat\Domain\Assistant\Playbook::ASKS;
 		}

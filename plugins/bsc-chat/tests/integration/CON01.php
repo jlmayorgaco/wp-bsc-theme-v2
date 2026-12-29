@@ -331,6 +331,9 @@ function c1_guard(): void {
 				'review'            => array( 'confirmed' ),
 			);
 			$results = c1_results();
+			if ( 'messages/es_CO/paid.md' === $file && isset( $server[ $name ] ) ) {
+				$server[ $name ][] = 'paid';
+			}
 			if ( isset( $server[ $name ] ) ) {
 				c1_check( ! $guard->check( $draft, c1_results() )['ok'], $file . ' [' . $name . ']: sin el pedido en los hechos del servidor, el estado no sale.' );
 				$results[] = array( 'items' => array( array( 'ref' => 'ord1', 'kind' => 'order', 'label' => 'Pedido', 'order_number' => '1234', 'order_state' => $server[ $name ], 'text' => 'Pedido #1234', 'price_cents' => null, 'available' => null, 'url' => null ) ) );

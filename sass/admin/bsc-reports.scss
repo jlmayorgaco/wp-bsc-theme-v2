@@ -316,6 +316,221 @@
     color: #c05621;
 }
 
+.bsc-business {
+    font-variant-numeric: tabular-nums;
+
+    .bsc-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    }
+
+    .bsc-kpi-card {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .bsc-kpi-label {
+        color: admin.$text-neutral;
+    }
+
+    section {
+        min-width: 0;
+    }
+
+    summary {
+        padding: admin.$space-4 0;
+        font-weight: 600;
+        cursor: pointer;
+        color: admin.$wp-blue;
+    }
+
+    .widefat {
+        min-width: 640px;
+    }
+
+    section .widefat {
+        min-width: 0;
+    }
+
+    tbody th {
+        overflow-wrap: anywhere;
+    }
+}
+
+.bsc-business__nav,
+.bsc-business__filters {
+    @include admin.inline-stack;
+
+    margin-block: admin.$space-5;
+}
+
+.bsc-business__nav {
+    border-block: 1px solid admin.$border-strong;
+    padding-block: admin.$space-3;
+
+    a {
+        padding: admin.$space-3 admin.$space-4;
+        border-radius: admin.$radius-sm;
+        color: admin.$text-admin;
+        text-decoration: none;
+        font-weight: 600;
+
+        &:hover {
+            background: admin.$info-surface;
+        }
+
+        &[aria-current="page"] {
+            background: admin.$wp-blue;
+            color: admin.$surface;
+        }
+    }
+}
+
+.bsc-business__filters label {
+    max-width: 100%;
+
+    input,
+    select {
+        max-width: 100%;
+    }
+}
+
+.bsc-business__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+    gap: admin.$space-5;
+    padding-block: admin.$space-4;
+
+    label {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: admin.$space-2;
+        min-width: 0;
+        font-weight: 500;
+    }
+
+    input {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+.bsc-business__filters select {
+    width: min(480px, 100%);
+}
+
+.bsc-business details,
+.bsc-business .widefat th {
+    overflow-wrap: anywhere;
+}
+
+.bsc-business .bsc-business__ranking {
+    min-width: 980px;
+
+    tbody th {
+        width: 24%;
+    }
+}
+
+.bsc-business__spark {
+    width: 96px;
+    fill: admin.$wp-blue;
+
+    rect:nth-of-type(-n+8) {
+        fill: admin.$text-subtle;
+    }
+}
+
+.bsc-business__up {
+    color: admin.$success;
+}
+
+.bsc-business__down {
+    color: admin.$danger;
+}
+
+.bsc-business .bsc-business__heat {
+    border-spacing: 2px;
+    min-width: 950px;
+
+    caption {
+        padding-block: admin.$space-4;
+        text-align: left;
+    }
+
+    th,
+    td {
+        text-align: center;
+        padding: admin.$space-3 admin.$space-1;
+    }
+
+    th:first-child {
+        position: sticky;
+        left: 0;
+        background: admin.$surface;
+        text-align: left;
+    }
+
+    td {
+        background: admin.$surface-muted;
+        border-radius: admin.$radius-xs;
+    }
+
+    [data-level="1"] {
+        background: admin.$info-surface;
+    }
+
+    [data-level="2"] {
+        background: admin.$info-border;
+        color: admin.$text;
+    }
+
+    [data-level="3"] {
+        background: admin.$wp-blue;
+        color: admin.$surface;
+    }
+
+    [data-level="4"] {
+        background: #123c63;
+        color: admin.$surface;
+        font-weight: 700;
+    }
+}
+
+.bsc-business__actions,
+.bsc-business__warning {
+    border-left: 4px solid admin.$wp-blue;
+    background: admin.$info-surface;
+    padding: admin.$space-5 admin.$space-6;
+    list-style: decimal inside;
+    margin: 0;
+}
+
+.bsc-business__warning {
+    border-color: admin.$warning;
+    background: admin.$surface-warning;
+}
+
+.bsc-business__scroll {
+    overflow-x: auto;
+}
+
+.bsc-business__driver {
+    display: inline-block;
+    margin-right: admin.$space-7;
+}
+
+.bsc-business__trend {
+    width: 100%;
+    max-height: 180px;
+    fill: admin.$wp-blue;
+
+    rect:nth-of-type(-n+8) {
+        fill: admin.$text-subtle;
+    }
+}
+
 @media (max-width: 960px) {
     .bsc-admin-reports__split-grid {
         grid-template-columns: 1fr;

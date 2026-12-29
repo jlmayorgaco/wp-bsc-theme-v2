@@ -23,8 +23,9 @@ final readonly class ScheduleFollowup {
 	 * @param FollowupStore $store Agenda duradera.
 	 * @param Clock         $clock Reloj UTC.
 	 * @param ContactPolicy $policy Política de contacto.
+	 * @param bool          $require_fresh Exige caducidad explícita en los hechos de CNX01.
 	 */
-	public function __construct( private FollowupStore $store, private Clock $clock, private ContactPolicy $policy ) {}
+	public function __construct( private FollowupStore $store, private Clock $clock, private ContactPolicy $policy, private bool $require_fresh = false ) {}
 
 	/**
 	 * Registra un borrador con clave estable.
@@ -72,6 +73,10 @@ final readonly class ScheduleFollowup {
 				}
 				$rules                = $this->store->rules( $scope );
 				$job['channel']       = $scope['channel'];
+				if ( $this->require_fresh ) {
+					// El instante proviene del reloj del servidor y se conserva al repetir el comando.
+					$job['scheduled_at'] = $this->clock->now()->getTimestamp();
+				}
 				$job['status']        = 'scheduled';
 				$job['reason']        = 'draft';
 				$job['version']       = 1;
@@ -116,8 +121,12 @@ final readonly class ScheduleFollowup {
 				if ( false === $due || $due > $now ) {
 					throw new OperationRejected( 'not_due' );
 				}
-				$rules  = $this->store->rules( $scope );
-				$reason = $this->policy->decide( $job, $this->store->evidence( $scope, $job ), $rules, $now );
+				$rules = $this->store->rules( $scope );
+				$facts = $this->store->evidence( $scope, $job );
+				// La lectura puede tardar. El reloj se vuelve a consultar antes de decidir.
+				$now = $this->clock->now()->getTimestamp();
+				$fresh = is_int( $facts['expires_at'] ?? null ) && $facts['expires_at'] > $now;
+				$reason = $this->require_fresh && ! $fresh ? 'evidence_missing' : $this->policy->decide( $job, $facts, $rules, $now );
 				$status = 'allowed' === $reason ? 'held' : 'blocked';
 				if ( ( $job['status'] ?? null ) === $status && ( $job['reason'] ?? null ) === $reason
 					&& ( $rules['version'] ?? null ) === ( $job['rules_version'] ?? null ) ) {

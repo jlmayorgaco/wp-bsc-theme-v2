@@ -10,9 +10,14 @@ declare(strict_types=1);
 namespace BSC\Chat\Admin;
 
 use BSC\Chat\Application\Workshops\BuildSessionCart;
+use BSC\Chat\Application\Workshops\CheckIn;
 use BSC\Chat\Domain\Sales\CartLine;
+use BSC\Chat\Infrastructure\Db\Attendance;
 use BSC\Chat\Ports\Catalog;
+use BSC\Chat\Ports\Clock;
 use Closure;
+use SensitiveParameter;
+use Throwable;
 
 /**
  * Pantalla del personal para curar el kit de cada sesión. Nada se registra solo: el módulo la engancha cuando se decida.
@@ -25,6 +30,11 @@ use Closure;
  *
  * El permiso (`can`) y el desafío (`csrf`) los pone el módulo. No toca la base ni las funciones de WordPress: lee y escribe a
  * través de `load`, `store` y `slot_exists`.
+ *
+ * TAL05: con `CheckIn`, el libro de asistencia y el reloj, el personal también entrega el kit (`act('deliver')`) y lo corrige
+ * (`act('revert')`). La entrega exige permiso de pedidos del equipo, desafío de la página, plaza confirmada y pagada y asistencia
+ * registrada; ocurre una sola vez por plaza y descuenta el inventario en la misma transacción. `state` solo lee. Nada de esto lo
+ * llama el asistente: solo la página del personal.
  */
 final class WorkshopKits {
 	/** Entradas máximas por sesión. */
@@ -45,6 +55,10 @@ final class WorkshopKits {
 	 * @phpstan-param Closure(int,string):list<array<string,mixed>> $load
 	 * @phpstan-param Closure(int,string,list<array<string,mixed>>):bool $store
 	 * @phpstan-param Closure(int,string):bool $slot_exists
+	 * @param CheckIn|null    $check Identifica la plaza de un código del QR (entrega del kit, TAL05).
+	 * @param Attendance|null $ledger Libro de asistencia y entregas (TAL05).
+	 * @param Clock|null      $clock Reloj UTC (TAL05).
+	 * @param Closure|null    $page_csrf Valida el desafío de la página del QR (TAL05): `fn(string):bool`.
 	 * @phpstan-param Closure(int):bool $is_ticket
 	 */
 	public function __construct(
@@ -54,7 +68,11 @@ final class WorkshopKits {
 		private Closure $load,
 		private Closure $store,
 		private Closure $slot_exists,
-		private Closure $is_ticket
+		private Closure $is_ticket,
+		private ?CheckIn $check = null,
+		private ?Attendance $ledger = null,
+		private ?Clock $clock = null,
+		private ?Closure $page_csrf = null
 	) {}
 
 	/**
@@ -154,6 +172,120 @@ final class WorkshopKits {
 				. '<td><input type="checkbox" name="rows[' . $i . '][per_seat]" value="1"' . ( $row['per_seat'] ? ' checked' : '' ) . '></td></tr>';
 		}
 		return $html . '</tbody></table><button type="submit">Guardar kit</button></form>';
+	}
+
+	/**
+	 * Estado de la plaza de un código para el personal: asistencia y kit. Solo lee.
+	 *
+	 * @param string $code Código del QR.
+	 * @param int    $user Persona del personal.
+	 * @param int    $team Equipo con el que actúa.
+	 * @return array{status:string,attended:bool,present:int,configured:bool,kit:string}
+	 */
+	public function state( #[SensitiveParameter] string $code, int $user, int $team ): array {
+		$none = array(
+			'status'     => 'unavailable',
+			'attended'   => false,
+			'present'    => 0,
+			'configured' => false,
+			'kit'        => 'none',
+		);
+		if ( null === $this->check || null === $this->ledger ) {
+			return $none;
+		}
+		$seat = $this->check->resolve( $code, $user, $team );
+		if ( 'ok' !== $seat['status'] ) {
+			return array( 'status' => $seat['status'] ) + $none;
+		}
+		try {
+			$entries = self::shape( ( $this->load )( $seat['workshop'], $seat['slot'] ) );
+			$given   = $this->ledger->kit( $seat['order'], $seat['workshop'], $seat['slot'] );
+		} catch ( Throwable $error ) {
+			return array( 'status' => 'failed' ) + $none;
+		}
+		return array(
+			'status'     => 'ok',
+			'attended'   => $seat['present'] > 0,
+			'present'    => $seat['present'],
+			'configured' => array() !== $entries,
+			'kit'        => null === $given ? ( array() === $entries ? 'none' : 'pending' ) : $given['state'],
+		);
+	}
+
+	/**
+	 * Entrega o corrige el kit de una plaza. Solo personal autorizado, con desafío, con asistencia registrada y una sola vez.
+	 *
+	 * `deliver` descuenta el inventario y deja la fila en una sola transacción; repetirlo o hacerlo desde dos pantallas a la vez entrega
+	 * una vez y responde `duplicate`. `revert` devuelve lo descontado y permite entregar de nuevo. Ninguna otra pieza (ni la IA) las llama.
+	 *
+	 * @param string $op `deliver` o `revert`.
+	 * @param string $code Código del QR.
+	 * @param int    $user Persona del personal.
+	 * @param int    $team Equipo con el que actúa.
+	 * @param string $nonce Desafío de la página.
+	 * @return array{status:string,reason:string,title:string,label:string,present:int,times:int}
+	 */
+	public function act( string $op, #[SensitiveParameter] string $code, int $user, int $team, #[SensitiveParameter] string $nonce ): array {
+		if ( null === $this->check || null === $this->ledger || null === $this->clock || ! in_array( $op, array( 'deliver', 'revert' ), true ) ) {
+			return $this->done( 'off', 'disabled' );
+		}
+		if ( null === $this->page_csrf || true !== ( $this->page_csrf )( $nonce ) ) {
+			return $this->done( 'denied', 'csrf' );
+		}
+		$seat = $this->check->resolve( $code, $user, $team );
+		if ( 'ok' !== $seat['status'] ) {
+			return $this->done( $seat['status'], $seat['reason'], $seat );
+		}
+		if ( $seat['present'] < 1 ) {
+			return $this->done( 'no_attendance', 'attendance', $seat );
+		}
+		$now = $this->clock->now()->getTimestamp();
+		try {
+			if ( 'revert' === $op ) {
+				$out = $this->ledger->revert_kit( $seat['order'], $seat['workshop'], $seat['slot'], $user, $now );
+				return $this->done( $out['status'], $out['status'], $seat, $out['times'] );
+			}
+			$entries = self::shape( ( $this->load )( $seat['workshop'], $seat['slot'] ) );
+			if ( array() === $entries ) {
+				return $this->done( 'no_kit', 'empty', $seat );
+			}
+			$lines = array();
+			foreach ( $entries as $entry ) {
+				$offer = $this->catalog->find( $entry['product_id'], $entry['variation_id'], $entry['variant_key'] );
+				if ( null === $offer || $offer->product_id !== $entry['product_id'] ) {
+					return $this->done( 'unknown_product', 'catalog', $seat );
+				}
+				$lines[] = array(
+					'product_id'   => $entry['product_id'],
+					'variation_id' => $offer->variation_id,
+					'quantity'     => $entry['quantity'] * ( $entry['per_seat'] ? $seat['present'] : 1 ),
+				);
+			}
+			$out = $this->ledger->deliver_kit( $seat['order'], $seat['workshop'], $seat['slot'], $user, $lines, BuildSessionCart::fingerprint( $entries ), $now );
+			return $this->done( $out['status'], $out['status'], $seat, $out['times'] );
+		} catch ( Throwable $error ) {
+			return $this->done( 'failed', 'store', $seat );
+		}
+	}
+
+	/**
+	 * Respuesta de `act` con forma fija.
+	 *
+	 * @param string              $status Estado.
+	 * @param string              $reason Motivo.
+	 * @param array<string,mixed> $seat Plaza leída, si la hay.
+	 * @param int                 $times Entregas.
+	 * @return array{status:string,reason:string,title:string,label:string,present:int,times:int}
+	 */
+	private function done( string $status, string $reason, array $seat = array(), int $times = 0 ): array {
+		return array(
+			'status'  => $status,
+			'reason'  => $reason,
+			'title'   => (string) ( $seat['title'] ?? '' ),
+			'label'   => (string) ( $seat['label'] ?? '' ),
+			'present' => (int) ( $seat['present'] ?? 0 ),
+			'times'   => $times,
+		);
 	}
 
 	/**

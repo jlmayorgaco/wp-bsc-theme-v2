@@ -35,7 +35,8 @@ final readonly class Redemption {
 		public string $status,
 		public array $lines = array(),
 		public array $existing = array(),
-		public string $fingerprint = ''
+		public string $fingerprint = '',
+		public bool $newly_applied = false
 	) {
 		if ( ! in_array( $status, array( self::UNAVAILABLE, self::REVIEW, self::CHOOSE, self::BLOCKED, self::BUSY, self::FAILED, self::KEPT, self::APPLIED ), true ) ) {
 			throw new InvalidArgumentException( 'invalid_status' );

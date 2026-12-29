@@ -48,7 +48,13 @@ export function mergeThreads(current, items) {
     const previous = next[thread.id];
     if (!previous || thread.version >= previous.version) {
       if (next === current) next = { ...current };
-      next[thread.id] = previous ? { ...previous, ...thread } : thread;
+      const merged = previous ? { ...previous, ...thread } : { ...thread };
+      // La bandeja solo necesita saber que hay una solicitud. El teléfono no forma parte de la caché.
+      if (merged.callback) {
+        merged.callback = merged.state === 'human' && (!previous || previous.owner_id === merged.owner_id || thread.callback)
+          ? { preference: merged.callback.preference } : null;
+      }
+      next[thread.id] = merged;
     }
   }
   return next;
@@ -261,6 +267,7 @@ export const isOwner = (thread, userId) => Boolean(thread && thread.state === 'h
 
 /** Motivo visible de la solo lectura, o '' si la bolsa se puede editar. */
 export function lockReason(thread, userId, canSell) {
+  if (thread?.practice && canSell) return 'Puedes cambiar la bolsa desde «Continuar práctica».';
   if (!canSell) return 'Tu rol no tiene permiso de vender: la bolsa es de solo lectura.';
   if (!thread) return '';
   if (thread.state === 'resolved') return 'Este chat está resuelto: la bolsa es de solo lectura.';

@@ -6,7 +6,17 @@
 
 <?php require_once get_template_directory() . '/components/products/card.php'; ?>
 <?php require_once get_template_directory() . '/components/products/slider.php'; ?>
-<?php $home_options = get_option( 'bsc_home_favorites', array() ); ?>
+<?php
+$home_options = get_option( 'bsc_home_favorites', array() );
+$render_home_slider = static function ( string $group ) use ( $home_options ): void {
+	// A missing or invalid list uses the slider's existing in-stock fallback.
+	$list   = is_array( $home_options ) ? ( $home_options[ $group ] ?? '' ) : '';
+	$slider = new BSC_Products_Sliders();
+	$slider->setSkus( is_string( $list ) ? explode( ',', $list ) : array() );
+	$slider->setSlug( $group );
+	$slider->render();
+};
+?>
 <?php $theme_uri = get_template_directory_uri(); ?>
 
 <main class="bsc bsc__page page-home">
@@ -22,13 +32,7 @@
 				<strong>Últimos</strong> Lanzamientos
 				</h2>
 				<?php
-				$key     = 'ultimos_lanzamientos';
-				$options = $home_options;
-				$skus    = explode( ',', $options[ $key ] );
-				$slider  = new BSC_Products_Sliders();
-				$slider->setSkus( $skus );
-				$slider->setSlug( $key );
-				$slider->render();
+				$render_home_slider( 'ultimos_lanzamientos' );
 				?>
 			</div>
 			<div class="section__container">
@@ -71,68 +75,32 @@
 				<div class="tabs__content">
 					<div class="tab__content active" data-tab-name="piel-seca">
 					<?php
-					$key     = 'piel_seca';
-					$options = $home_options;
-					$skus    = explode( ',', $options[ $key ] );
-					$slider  = new BSC_Products_Sliders();
-					$slider->setSkus( $skus );
-					$slider->setSlug( $key );
-					$slider->render();
+					$render_home_slider( 'piel_seca' );
 					?>
 					</div>
 					<div class="tab__content" data-tab-name="piel-normal" hidden>
 					<?php
-						$key     = 'piel_normal';
-						$options = $home_options;
-						$skus    = explode( ',', $options[ $key ] );
-						$slider  = new BSC_Products_Sliders();
-						$slider->setSkus( $skus );
-						$slider->setSlug( $key );
-						$slider->render();
+						$render_home_slider( 'piel_normal' );
 					?>
 					</div>
 					<div class="tab__content" data-tab-name="piel-mixta" hidden>
 						<?php
-						$key     = 'piel_mixta';
-						$options = $home_options;
-						$skus    = explode( ',', $options[ $key ] );
-						$slider  = new BSC_Products_Sliders();
-						$slider->setSkus( $skus );
-						$slider->setSlug( $key );
-						$slider->render();
+						$render_home_slider( 'piel_mixta' );
 						?>
 					</div>
 					<div class="tab__content" data-tab-name="piel-grasa" hidden>
 					<?php
-						$key     = 'piel_grasa';
-						$options = $home_options;
-						$skus    = explode( ',', $options[ $key ] );
-						$slider  = new BSC_Products_Sliders();
-						$slider->setSkus( $skus );
-						$slider->setSlug( $key );
-						$slider->render();
+						$render_home_slider( 'piel_grasa' );
 					?>
 					</div>
 					<div class="tab__content" data-tab-name="hair-care" hidden>
 					<?php
-						$key     = 'hair_care';
-						$options = $home_options;
-						$skus    = explode( ',', $options[ $key ] );
-						$slider  = new BSC_Products_Sliders();
-						$slider->setSkus( $skus );
-						$slider->setSlug( $key );
-						$slider->render();
+						$render_home_slider( 'hair_care' );
 					?>
 					</div>
 					<div class="tab__content" data-tab-name="maquillaje" hidden>
 					<?php
-						$key     = 'maquillaje';
-						$options = $home_options;
-						$skus    = explode( ',', $options[ $key ] );
-						$slider  = new BSC_Products_Sliders();
-						$slider->setSkus( $skus );
-						$slider->setSlug( $key );
-						$slider->render();
+						$render_home_slider( 'maquillaje' );
 					?>
 					</div>
 				</div>
@@ -279,13 +247,7 @@
 				<strong>Productos</strong> Destacados
 				</h2>
 				<?php
-				$key     = 'productos_destacados';
-				$options = $home_options;
-				$skus    = ! empty( $options[ $key ] ) ? explode( ',', (string) $options[ $key ] ) : array();
-				$slider  = new BSC_Products_Sliders();
-				$slider->setSkus( $skus );
-				$slider->setSlug( $key );
-				$slider->render();
+				$render_home_slider( 'productos_destacados' );
 				?>
 		</div>
 	</section>

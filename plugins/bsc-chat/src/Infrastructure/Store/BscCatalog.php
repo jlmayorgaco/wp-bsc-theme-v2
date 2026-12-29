@@ -188,8 +188,50 @@ final class BscCatalog implements Catalog {
 				}
 			}
 		}
+		return $this->offers_for( $this->candidate_ids( $query ), $query, $include_sold_out, 10 );
+	}
+
+	/** Señales verificables de la ficha pública. Nunca exponemos HTML ni texto de la descripción al modelo. */
+	public function textures( ProductOffer $offer ): array {
+		$product = wc_get_product( $offer->product_id );
+		if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || ! $product->is_visible() ) {
+			return array();
+		}
+		$copy = $product->get_short_description() . ' ' . $product->get_description();
+		$copy = strtolower( remove_accents( wp_strip_all_tags( $copy ) ) );
+		$copy = preg_replace( '/\s+/', ' ', $copy );
+		$traits = array(
+			'acuosa' => '/\b(?:(?:textura|acabado|base|consistencia|formula)\s*:?\s*(?:es |de |muy )?acuos[ao]|textura (?:tipo|de) agua)\b/',
+			'ligera' => '/\b(?:textura|acabado|consistencia|formula)\s*:?\s*(?:muy |ultra ?|acuos[ao][, ]+(?:y )?)?liger[ao]\b/',
+			'gel' => '/\b(?:en gel|tipo gel|textura (?:de )?gel)\b/',
+			'cremosa' => '/\b(?:textura|acabado|consistencia|formula)\s*:?\s*cremos[ao]\b/',
+		);
+		return array_keys( array_filter( $traits, static fn( string $pattern ): bool => 1 === preg_match( $pattern, $copy ) ) );
+	}
+
+	/** Intersección de categorías públicas, incluidas sus presentaciones y sus agotados.
+	 * @param list<string> $slugs
+	 * @return list<ProductOffer>
+	 */
+	public function category_offers( array $slugs ): array {
+		if ( ! $slugs || count( $slugs ) > 4 || ! function_exists( 'get_posts' ) || ! function_exists( 'wc_get_product' ) ) {
+			return array();
+		}
+		$ids = get_posts( array(
+			'post_type' => 'product', 'post_status' => 'publish', 'has_password' => false,
+			'fields' => 'ids', 'numberposts' => 80, 'orderby' => 'ID', 'order' => 'ASC',
+			'tax_query' => array( array(
+				'taxonomy' => 'product_cat', 'field' => 'slug', 'terms' => $slugs,
+				'operator' => 'AND', 'include_children' => false,
+			) ),
+		) );
+		return $this->offers_for( $ids, '', true, 100 );
+	}
+
+	/** Misma validación de bodega, precio y visibilidad para búsquedas y categorías. */
+	private function offers_for( array $ids, string $query, bool $include_sold_out, int $limit ): array {
 		$offers = array();
-		foreach ( $this->candidate_ids( $query ) as $candidate_id ) {
+		foreach ( $ids as $candidate_id ) {
 			$product = wc_get_product( $candidate_id );
 			if ( ! $product instanceof WC_Product || 'publish' !== $product->get_status() || ! $product->is_visible() ) {
 				continue;
@@ -213,7 +255,7 @@ final class BscCatalog implements Catalog {
 						$offer = $this->offer( $id, (int) $child_id, null, $include_sold_out );
 						if ( null !== $offer ) {
 							$offers[] = $offer;
-							if ( count( $offers ) >= 10 ) {
+							if ( count( $offers ) >= $limit ) {
 								return $offers;
 							}
 						}
@@ -226,7 +268,7 @@ final class BscCatalog implements Catalog {
 				$offer = $this->offer( $id, null, $key, $include_sold_out );
 				if ( null !== $offer ) {
 					$offers[] = $offer;
-					if ( count( $offers ) >= 10 ) {
+					if ( count( $offers ) >= $limit ) {
 						return $offers;
 					}
 				}
@@ -300,7 +342,7 @@ final class BscCatalog implements Catalog {
 	 * @param string $query Public search term.
 	 */
 	private function matches( string $text, string $query ): bool {
-		return false !== stripos( remove_accents( $text ), remove_accents( $query ) );
+		return '' === $query || false !== stripos( remove_accents( $text ), remove_accents( $query ) );
 	}
 
 	/**

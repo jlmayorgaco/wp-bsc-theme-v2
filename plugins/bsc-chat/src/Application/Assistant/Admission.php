@@ -233,6 +233,29 @@ final class Admission {
 		}
 	}
 
+	/** Reserva gasto multimedia en los mismos topes globales, sin contar otro turno. */
+	public function reserve_media( string $thread, string $operation, int $amount, int $thread_limit ): bool {
+		if ( '' === $thread || '' === $operation || ! $this->budget->enabled() || $amount < 1 || $thread_limit < $amount ) {
+			return false;
+		}
+		try {
+			$now = $this->clock->now();
+			$result = ( $this->reserve )( array(
+				'op' => $operation, 'channel' => 'media', 'bag' => 'media', 'pre' => null, 'text' => '',
+				'now' => $now->getTimestamp(), 'day' => $this->budget->period( $now ), 'month' => $this->budget->month( $now ),
+				'amount' => $amount, 'cooldown' => $this->limits['cooldown'], 'repeat' => $this->limits['repeat_seconds'],
+				'budget_only' => true,
+				'scopes' => array(
+					$this->scope( 'global', 'all' ),
+					array( 'scope' => 'media_thread', 'key' => $thread, 'window' => 60, 'max' => 1, 'daily' => $thread_limit, 'monthly' => $this->limits['global']['monthly'] ),
+				),
+			) );
+			return true === ( $result['ok'] ?? false );
+		} catch ( Throwable $error ) {
+			return false;
+		}
+	}
+
 	/**
 	 * Revisión local sin estado: tamaño, adjuntos, relleno y texto repetitivo.
 	 *

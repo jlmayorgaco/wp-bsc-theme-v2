@@ -18,6 +18,13 @@
  * pasos: el primer clic pide el enlace (con un código de un solo uso que vence en una hora) y el segundo, ya con el aviso a la
  * vista, abre WhatsApp con el mensaje escrito. Nada se envía hasta que la clienta pulse Enviar allí. El enlace solo se abre si es
  * `https://wa.me/57` + diez dígitos con un único parámetro `text`; el código no se guarda en ningún almacenamiento ni se escribe en el DOM.
+ *
+ * Tarjetas y ayuda visible (CX09): un mensaje del servidor puede traer `rich` (tarjeta de producto con nombre, imagen, precio y
+ * disponibilidad del catálogo). `widget-cards.js` se carga solo en ese momento; si no carga, se pinta `text`, el equivalente
+ * completo. «Agregar a la bolsa» pide la oferta firmada (`/web/cart/offer`) y la agrega con la clave del clic
+ * (`/web/cart/items`); si el precio de la oferta no es el que muestra la tarjeta, o cambia al agregar, se muestra la revisión
+ * y no se agrega nada hasta que la clienta confirme. `widget-nudge.js` (aviso discreto, una vez por pestaña) se carga solo si
+ * la pestaña aún no mostró ni descartó el aviso.
  */
 (function (root) {
 	'use strict';
@@ -29,6 +36,8 @@
 	const MAX_ITEMS = 100;
 	const ACTIVE_MS = 10 * 60 * 1000;
 	const WAIT_MS = 90 * 1000;
+	const POLL_TIMEOUT_MS = 15000;
+	const POLL_COOLDOWN_MS = 60000;
 	const COOLDOWN_SEND = 15 * 1000;
 	const COOLDOWN_OPEN = 60 * 1000;
 	const TEXT = {
@@ -76,8 +85,11 @@
 		waOpen: 'Abrir WhatsApp',
 		waExpired: 'El enlace de WhatsApp venció. Pulsa «Seguir por WhatsApp» para pedir otro.',
 		waFailure: 'No pudimos preparar WhatsApp. Revisa tu conexión y pulsa el botón otra vez; tu conversación aquí sigue igual.',
-		waGone: 'Por ahora no podemos seguir por WhatsApp. Puedes seguir escribiendo aquí.'
+		waGone: 'Por ahora no podemos seguir por WhatsApp. Puedes seguir escribiendo aquí.',
+		helpDraft: 'Quiero hablar con una asesora sobre: '
 	};
+	const NUDGE_KEY = 'bsc-web-nudge';
+	const CONSENT_COOKIE = 'bsc_analytics_consent';
 
 	function uuid() {
 		if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
@@ -124,7 +136,11 @@
 		if (typeof value !== 'string' || value.length > 300) return '';
 		let url;
 		try { url = new URL(value); } catch (e) { return ''; }
-		if (url.protocol !== 'https:' || url.origin !== root.location.origin || url.username || url.password || url.search || url.hash) return '';
+		if (url.protocol !== 'https:' || url.origin !== root.location.origin || url.username || url.password || url.hash) return '';
+		if (url.search) {
+			const order = /^\/(?:[a-zA-Z0-9_-]+\/)*order-pay\/[1-9]\d{0,8}\/?$/.test(url.pathname);
+			return order && /^\?pay_for_order=true&key=wc_order_[a-zA-Z0-9_-]+$/.test(url.search) ? url.href : '';
+		}
 		return /^\/(?:[A-Za-z0-9._-]+\/)*[a-f0-9]{64}$/.test(url.pathname) ? url.href : '';
 	}
 
@@ -151,6 +167,22 @@
 	}
 
 	/** Ruta de la página que acepta el contrato: sin dominio ni consulta y con el alfabeto permitido. */
+	/** Precio en pesos con el mismo formato del servidor (CAT03): miles con punto. */
+	function priceText(cents) {
+		if (!Number.isInteger(cents) || cents < 0 || cents > 100000000000) return '';
+		const pesos = Math.floor(cents / 100);
+		const fraction = cents % 100;
+		const text = '$' + String(pesos).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+		return fraction === 0 ? text : text + ',' + String(fraction).padStart(2, '0');
+	}
+
+	/** Una oferta válida del servidor, o null. */
+	function validOffer(raw) {
+		if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.price_cents) || raw.price_cents < 1) return null;
+		if (typeof raw.ticket !== 'string' || raw.ticket.length < 1 || raw.ticket.length > 100 || !priceText(raw.price_cents)) return null;
+		return raw;
+	}
+
 	function pagePath() {
 		const clean = String(root.location.pathname || '/').replace(/[^A-Za-z0-9._~%/-]/g, '-').slice(0, 199);
 		return clean.charAt(0) === '/' ? clean : '/' + clean;
@@ -171,6 +203,7 @@
 			this.knownAt = 0;
 			const saved = this.load();
 			this.session = saved.session;
+			this.callbackRequested = Boolean(saved.callbackRequested);
 			this.after = saved.after;
 			this.items = saved.items;
 			this.activity = saved.activity;
@@ -189,6 +222,7 @@
 			this.timer = 0;
 			this.waitTimer = 0;
 			this.polling = false;
+			this.pollAfter = 0;
 			this.opening = null;
 			this.queue = Promise.resolve();
 			this.previous = null;
@@ -209,6 +243,9 @@
 			this.waBusy = false;
 			this.waUrl = '';
 			this.waTimer = 0;
+			// CX09: guiones cargados bajo demanda y aviso de ayuda.
+			this.scripts = new Map();
+			this.nudge = null;
 		}
 
 		// ----- Almacenamiento: solo sessionStorage, con un tope de mensajes. -----
@@ -225,7 +262,7 @@
 					root.sessionStorage.removeItem(STORE);
 					return empty;
 				}
-				return { session: data.session.slice(0, 200), after: Number(data.after) > 0 ? Number(data.after) : 0, items, activity: Number(data.activity) || 0 };
+				return { session: data.session.slice(0, 200), after: Number(data.after) > 0 ? Number(data.after) : 0, items, activity: Number(data.activity) || 0, callbackRequested: data.callbackRequested === true };
 			} catch (e) {
 				return empty;
 			}
@@ -237,6 +274,7 @@
 			try {
 				root.sessionStorage.setItem(STORE, JSON.stringify({
 					v: 1, viewer: this.viewer, session: this.session, after: this.after, activity: this.activity,
+					callbackRequested: this.callbackRequested,
 					items: this.items.slice(-MAX_ITEMS).map((m) => ({ id: m.id, from: m.from, text: m.text, key: m.key, state: m.state }))
 				}));
 			} catch (e) {
@@ -316,14 +354,19 @@
 			input.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.submit(); }
 			});
-			input.addEventListener('input', () => this.counter());
+			input.addEventListener('input', () => {
+				if (this.fieldError) this.alert('');
+				this.counter();
+			});
 			dialog.addEventListener('keydown', (event) => this.keys(event));
 			doc.addEventListener('focusin', (event) => {
 				// El aviso de analítica de la tienda tiene prioridad: si está visible, la trampa no le quita el foco.
 				const notice = this.consent();
 				if (this.isOpen && !this.host.contains(event.target) && !(notice && notice.contains(event.target))) this.focusFirst();
 			});
-			doc.addEventListener('visibilitychange', () => { if (!doc.hidden) this.wake(); });
+			doc.addEventListener('visibilitychange', () => this.wake());
+			root.addEventListener('offline', () => root.clearTimeout(this.timer));
+			root.addEventListener('online', () => this.wake());
 			this.items.forEach((item) => this.draw(item));
 			this.refresh();
 		}
@@ -360,6 +403,7 @@
 			this.isOpen = true;
 			this.dialog.hidden = false;
 			this.launcher.setAttribute('aria-expanded', 'true');
+			this.quiet();
 			this.unread = 0;
 			this.touch();
 			this.refresh();
@@ -372,6 +416,7 @@
 			this.isOpen = false;
 			this.dialog.hidden = true;
 			this.launcher.setAttribute('aria-expanded', 'false');
+			this.quiet();
 			this.touch();
 			const back = this.previous && doc.contains(this.previous) ? this.previous : this.launcher;
 			this.previous = null;
@@ -437,11 +482,22 @@
 		}
 
 		/** Un solo aviso accionable a la vez; se crea y retira para que se anuncie cada vez. */
-		alert(text) {
+		alert(text, { fieldError = false } = {}) {
+			if (this.fieldError) {
+				this.input.removeAttribute('aria-invalid');
+				this.input.removeAttribute('aria-describedby');
+				this.fieldError = false;
+			}
 			if (this.alertNode) { this.alertNode.remove(); this.alertNode = null; }
 			if (!text) return;
 			const node = element('p', 'bsc-web__alert', text);
 			node.setAttribute('role', 'alert');
+			if (fieldError) {
+				node.id = 'bsc-web-field-error';
+				this.input.setAttribute('aria-invalid', 'true');
+				this.input.setAttribute('aria-describedby', node.id);
+				this.fieldError = true;
+			}
 			this.alertNode = node;
 			this.dialog.insertBefore(node, this.form);
 		}
@@ -450,10 +506,11 @@
 			let entry = this.nodes.get(item.id);
 			if (!entry) {
 				const wrap = element('div', 'bsc-web__msg bsc-web__msg--' + item.from);
-				const bubble = element('p', 'bsc-web__bubble');
 				const who = element('span', 'bsc-web__sr', item.from === 'me' ? TEXT.me : TEXT.bsc);
-				const body = element('span', '', item.text);
-				bubble.append(who, body);
+				const rich = item.from === 'bsc' && item.rich && root.BSCWebCards ? this.richNode(item.rich) : null;
+				const bubble = element(rich ? 'div' : 'p', 'bsc-web__bubble' + (rich ? ' bsc-web__bubble--rich' : ''));
+				if (rich) bubble.append(who, rich);
+				else bubble.append(who, element('span', '', item.text));
 				const meta = element('div', 'bsc-web__meta');
 				wrap.append(bubble, meta);
 				this.log.appendChild(wrap);
@@ -463,6 +520,87 @@
 				this.scroll();
 			}
 			return entry;
+		}
+
+		/** Nodo de la tarjeta, o null si no es válida: entonces se pinta el texto equivalente. */
+		richNode(rich) {
+			try {
+				// La web no tiene aún ruta para respuestas rápidas: se pintan sin ellas (el texto equivalente las menciona).
+				return root.BSCWebCards.render(doc, root.location.origin, Object.assign({}, rich, { replies: [] }), null, {
+					add: (line, shown) => this.bag(line, shown),
+					help: (name) => this.help(name)
+				});
+			} catch (e) {
+				return null;
+			}
+		}
+
+		/** Carga un guion del propio sitio, junto a la hoja de estilos. Una sola vez; si falla, la conversación sigue sin él. */
+		loadScript(name) {
+			if (this.scripts.has(name)) return this.scripts.get(name);
+			const pending = new Promise((resolve) => {
+				const url = new URL('../js/' + name, this.css);
+				if (url.origin !== root.location.origin) { resolve(false); return; }
+				const node = doc.createElement('script');
+				node.async = true;
+				node.src = url.href;
+				node.addEventListener('load', () => resolve(true), { once: true });
+				node.addEventListener('error', () => resolve(false), { once: true });
+				doc.head.appendChild(node);
+			});
+			this.scripts.set(name, pending);
+			return pending;
+		}
+
+		/** «Hablar con una asesora»: deja un borrador en el cuadro de texto y el foco en él. No envía nada. */
+		help(name) {
+			if (this.denied) return;
+			if (!this.isOpen) this.openWindow();
+			if (!this.input.value.trim()) {
+				this.input.value = (TEXT.helpDraft + String(name || '')).slice(0, 200);
+				this.counter();
+			}
+			this.input.focus();
+		}
+
+		/**
+		 * Agrega a la bolsa la línea de una tarjeta: oferta firmada, revisión si el precio no es el de la tarjeta y, solo con un
+		 * precio que la clienta vio, agregar con la clave del clic. Devuelve `added`, `review` (con `price` y `confirm()`),
+		 * `unavailable` o `error`.
+		 */
+		async bag(line, shown) {
+			try {
+				await this.ensure('');
+			} catch (e) {
+				return { status: 'error' };
+			}
+			const res = await this.call('cart/offer', Object.assign({ session: this.session }, line), true);
+			if (res.status === 422) return { status: 'unavailable' };
+			if (res.status !== 200 || !res.data) return { status: 'error' };
+			this.take(res.data);
+			const offer = validOffer(res.data.offer);
+			if (!offer) return { status: 'error' };
+			if (shown && shown !== priceText(offer.price_cents)) return this.review(line, offer);
+			return this.commit(line, offer);
+		}
+
+		/** Revisión de precio: nada se agrega hasta que la clienta confirme la oferta nueva, con su propia clave. */
+		review(line, offer) {
+			return { status: 'review', price: priceText(offer.price_cents), confirm: () => this.commit(line, offer) };
+		}
+
+		async commit(line, offer) {
+			const body = Object.assign({ session: this.session, key: uuid(), ticket: offer.ticket, confirm: true, price_cents: offer.price_cents }, line);
+			const res = await this.call('cart/items', body, true);
+			if (res.status === 422) return { status: 'unavailable' };
+			if (res.status !== 200 || !res.data) return { status: 'error' };
+			this.take(res.data);
+			if (res.data.status === 'added' || res.data.status === 'repeated') return { status: 'added' };
+			if (res.data.status === 'price_changed') {
+				const next = validOffer(res.data.offer);
+				return next ? this.review(line, next) : { status: 'error' };
+			}
+			return { status: 'error' };
 		}
 
 		state(item, last) {
@@ -509,22 +647,26 @@
 			return url;
 		}
 
-		/** Solo `/web/context` lleva la cookie de WordPress y el nonce (`signed`); todo lo demás va sin credenciales. */
+		/** Solo las llamadas firmadas (`/web/context`, el carrito y el aviso) llevan la cookie de WordPress y el nonce (`signed`); todo lo demás va sin credenciales. */
 		async call(path, body, signed) {
-			let response;
+			// Los reintentos automáticos se limitan a lecturas. El envío conserva su clave original.
+			const reader = path === 'poll' ? new AbortController() : null;
+			const timeout = reader && root.setTimeout(() => reader.abort(), POLL_TIMEOUT_MS);
 			try {
 				const headers = { 'Content-Type': 'application/json' };
 				if (signed && this.nonce) headers['X-WP-Nonce'] = this.nonce;
-				response = await root.fetch(this.url(path), {
+				const response = await root.fetch(this.url(path), {
 					method: 'POST', credentials: signed ? 'same-origin' : 'omit', cache: 'no-store', redirect: 'error',
-					headers, body: JSON.stringify(body)
+					headers, body: JSON.stringify(body), signal: reader ? reader.signal : undefined
 				});
+				let data = null;
+				try { data = await response.json(); } catch (e) { data = null; }
+				return { status: response.status, data };
 			} catch (e) {
 				return { status: 0, data: null };
+			} finally {
+				if (reader) root.clearTimeout(timeout);
 			}
-			let data = null;
-			try { data = await response.json(); } catch (e) { data = null; }
-			return { status: response.status, data };
 		}
 
 		take(data) {
@@ -579,6 +721,7 @@
 			this.renew = false;
 			this.hideAction();
 			this.hideWhatsApp();
+			this.clearContact();
 			try { root.sessionStorage.removeItem(STORE); } catch (e) { /* sin almacenamiento no hay nada que borrar */ }
 			this.alert(TEXT.denied);
 			this.refresh();
@@ -680,6 +823,100 @@
 			this.going = false;
 			this.goKey = '';
 			if (this.go && !this.go.hidden) { this.go.disabled = false; this.go.textContent = TEXT.actionGo; }
+		}
+
+		// El teléfono se envía aparte del historial y solo se mantiene en el campo del formulario.
+		clearContact() {
+			this.contactBox?.remove();
+			this.contactBox = null;
+			this.callbackRequested = false;
+			this.checkedHours = false;
+		}
+
+		async checkHours() {
+			if (this.checkedHours || this.denied || !this.session || this.contactBox) return;
+			this.checkedHours = true;
+			if (this.callbackRequested) { this.showContact(null); return; }
+			const session = this.session;
+			const res = await this.call('contact', { session, action: 'offer' });
+			if (this.denied || session !== this.session || res.status !== 200 || !res.data) return;
+			this.take(res.data);
+			if (res.data.offline && res.data.consent && res.data.consent_hash && res.data.consent_version) this.showContact(res.data);
+		}
+
+		showContact(offer) {
+			const box = element('details', 'bsc-web__contact');
+			this.contactBox = box;
+			const summary = element('summary', '', offer ? 'Fuera de horario · Solicitar contacto' : 'Contacto solicitado');
+			const status = element('p', '', offer ? offer.text : '');
+			status.setAttribute('role', 'status');
+			const form = element('form');
+			const phone = element('input');
+			phone.type = 'tel';
+			phone.autocomplete = 'tel';
+			phone.maxLength = 24;
+			phone.minLength = 10;
+			phone.required = true;
+			phone.placeholder = 'Celular en Colombia';
+			phone.setAttribute('aria-label', phone.placeholder);
+			const preference = element('select');
+			preference.setAttribute('aria-label', 'Cómo prefieres que te contactemos');
+			for (const [value, text] of [['call', 'Llamada'], ['whatsapp', 'WhatsApp']]) {
+				const option = element('option', '', text);
+				option.value = value;
+				preference.append(option);
+			}
+			const label = element('label');
+			const consent = element('input');
+			consent.type = 'checkbox';
+			consent.required = true;
+			label.append(consent, ' ' + (offer?.consent || ''));
+			const send = element('button', 'bsc-web__send', 'Solicitar contacto');
+			send.type = 'submit';
+			const withdraw = element('button', 'bsc-web__send', 'Retirar solicitud');
+			withdraw.type = 'button';
+			withdraw.hidden = Boolean(offer);
+			form.append(phone, preference, label, send);
+			form.hidden = !offer;
+			box.append(summary, status, form, withdraw);
+			this.box.after(box);
+			const submit = async (action, fields = {}) => {
+				if (send.disabled || this.denied || !this.session) return;
+				send.disabled = withdraw.disabled = true;
+				const session = this.session;
+				const res = await this.call('contact', { session, action, ...fields });
+				if (this.contactBox !== box || this.denied) return;
+				send.disabled = withdraw.disabled = false;
+				if (session !== this.session || res.status !== 200 || !res.data) {
+					status.textContent = 'No pudimos confirmar la solicitud. Inténtalo de nuevo.';
+					return;
+				}
+				this.take(res.data);
+				status.textContent = res.data.message || 'Revisa los datos e inténtalo de nuevo.';
+				if (res.data.reason === 'consent_stale') {
+					consent.checked = false;
+					label.replaceChildren(consent, ' ' + res.data.consent);
+					offer = res.data;
+					return;
+				}
+				const removed = res.data.status === 'withdrawn' || res.data.reason === 'nothing_to_withdraw';
+				if (!removed && !['saved', 'duplicate'].includes(res.data.status)) return;
+				phone.value = '';
+				consent.checked = false;
+				form.hidden = true;
+				withdraw.hidden = removed;
+				this.callbackRequested = !removed;
+				this.save();
+				summary.textContent = removed ? 'Solicitud retirada' : 'Contacto solicitado';
+				summary.focus();
+			};
+			form.addEventListener('submit', (event) => {
+				event.preventDefault();
+				if (form.hidden || !offer || !consent.checked) return;
+				submit('save', { phone: phone.value.trim(), preference: preference.value, consent: true,
+					consent_hash: offer.consent_hash, consent_version: offer.consent_version });
+			});
+			withdraw.addEventListener('click', () => submit('withdraw'));
 		}
 
 		// ----- Continuidad a WhatsApp (CAN04). -----
@@ -801,9 +1038,10 @@
 			const text = this.input.value.replace(/\r\n?/g, '\n').trim();
 			const problem = check(text);
 			if (problem === 'empty') { this.input.focus(); return; }
-			if (problem) { this.alert(TEXT[problem]); this.input.focus(); return; }
+			if (problem) { this.alert(TEXT[problem], { fieldError: true }); this.input.focus(); return; }
 			if (Date.now() < this.blockedUntil) { this.alert(TEXT.pause); this.input.focus(); return; }
 			this.alert('');
+			this.quiet();
 			const item = this.add('me', text, { state: 'sending', key: uuid() });
 			this.input.value = '';
 			this.counter();
@@ -869,7 +1107,7 @@
 				if (res.status === 403 && !renewed) {
 					// La sesión venció o se revocó: se abre otra y se reenvía con la misma clave (la clave vale por sesión).
 					renewed = true;
-					if (this.session === used) { this.session = ''; this.after = 0; }
+					if (this.session === used) { this.clearContact(); this.session = ''; this.after = 0; }
 					continue;
 				}
 				if (res.status === 403) { item.state = 'failed'; this.deny(); this.save(); return; }
@@ -889,27 +1127,33 @@
 		}
 
 		delay() {
-			const base = Math.min(15000, 2000 * Math.pow(1.5, this.idle));
+			const ceiling = Date.now() - this.activity >= ACTIVE_MS ? 30000 : 15000;
+			const base = Math.min(ceiling, 2000 * Math.pow(1.5, Math.min(8, this.idle)));
 			let wait = base * Math.pow(2, Math.min(this.errors, 5));
 			if (!this.isOpen) wait *= 3;
-			if (doc.hidden) wait *= 6;
 			return Math.min(60000, wait);
+		}
+
+		// Al volver, el cursor permite recoger lo acumulado sin mantener un sondeo de fondo.
+		canPoll() {
+			return !doc.hidden && root.navigator.onLine !== false && this.allowed();
 		}
 
 		schedule(wait) {
 			root.clearTimeout(this.timer);
-			if (!this.allowed()) return;
-			this.timer = root.setTimeout(() => this.poll(), wait === undefined ? this.delay() : wait);
+			if (!this.canPoll()) return;
+			const delay = Math.max(this.pollAfter - Date.now(), wait === undefined ? this.delay() : wait);
+			this.timer = root.setTimeout(() => this.poll(), delay);
 		}
 
 		/** Al volver a la pestaña o abrir la ventana se consulta ya, sin esperar el intervalo largo. */
 		wake() {
-			if (this.allowed()) this.schedule(0);
+			this.schedule(0);
 		}
 
 		async poll() {
 			if (this.polling) return;
-			if (!this.allowed()) return;
+			if (!this.canPoll()) return;
 			this.polling = true;
 			if (!this.session) {
 				await this.renewSession();
@@ -920,16 +1164,22 @@
 			const res = await this.call('poll', { session, after: this.after });
 			this.polling = false;
 			if (session !== this.session) { this.schedule(0); return; }
+			const updateStatus = !this.loaded || this.reconnecting;
 			this.loaded = true;
 			if (res.status === 200 && res.data && Array.isArray(res.data.messages)) {
 				this.take(res.data);
+				this.checkHours();
 				this.errors = 0;
 				this.renewals = 0;
 				this.reconnecting = false;
 				const fresh = res.data.messages.filter((m) => m && Number.isInteger(m.seq) && m.seq > this.after && typeof m.text === 'string');
-				fresh.forEach((m) => { this.add('bsc', hideLink(m.text), { seq: m.seq }); });
+				// CX09: la tarjeta solo se pinta si su guion cargó; si no, se pinta el texto equivalente.
+				if (fresh.some((m) => m.rich && typeof m.rich === 'object')) await this.loadScript('widget-cards.js');
+				if (session !== this.session) { this.schedule(0); return; }
+				fresh.forEach((m) => { this.add('bsc', hideLink(m.text), m.rich && typeof m.rich === 'object' ? { seq: m.seq, rich: m.rich } : { seq: m.seq }); });
 				const next = Number.isInteger(res.data.next) ? res.data.next : this.after;
-				this.after = Math.max(next, fresh.reduce((top, m) => Math.max(top, m.seq), this.after));
+				const cursor = this.after;
+				this.after = Math.max(next, fresh.reduce((top, m) => Math.max(top, m.seq), cursor));
 				if (fresh.length) {
 					this.idle = 0;
 					this.waiting = false;
@@ -939,9 +1189,11 @@
 					this.touch();
 					this.checkAction(fresh.reduce((low, m) => Math.min(low, m.seq), fresh[0].seq) - 1);
 					this.checkWhatsApp();
-				} else this.idle += 1;
-				this.save();
-				this.refresh();
+				} else {
+					this.idle += 1;
+					if (cursor !== this.after) this.save();
+				}
+				if (fresh.length || updateStatus) this.refresh();
 				this.schedule();
 				return;
 			}
@@ -950,12 +1202,14 @@
 				// al consultar, no es caducidad: el chat se da por denegado y no se abren más sesiones.
 				if (this.renewals >= 1) { this.deny(); return; }
 				this.renewals += 1;
+				this.clearContact();
 				this.session = '';
 				this.after = 0;
 				this.renew = true;
 				await this.renewSession();
 				return;
 			}
+			if (res.status === 429) this.pollAfter = Date.now() + POLL_COOLDOWN_MS;
 			this.errors += 1;
 			this.reconnecting = true;
 			this.refresh();
@@ -982,8 +1236,44 @@
 			}
 		}
 
+		// ----- Aviso de ayuda (CX09). -----
+		/** Arranca el aviso discreto solo si la pestaña aún no lo mostró ni lo descartó; si ya ocurrió, ni siquiera se carga el guion. */
+		async startNudge() {
+			try {
+				const saved = JSON.parse(root.sessionStorage.getItem(NUDGE_KEY) || 'null');
+				if (saved && saved.shown === true) return;
+			} catch (e) { /* Sin almacenamiento o valor alterado: el módulo decide. */ }
+			if (!(await this.loadScript('widget-nudge.js')) || !root.BSCWebNudge || this.denied) return;
+			const path = String(root.location.pathname || '/');
+			const page = this.kind === 'product' ? 'product' : this.kind === 'category' ? 'category' : path === '/' ? 'home' : 'other';
+			this.nudge = root.BSCWebNudge.start({
+				doc, win: root, storage: root.sessionStorage, now: () => Date.now(),
+				setTimeout: (fn, ms) => root.setTimeout(fn, ms), clearTimeout: (id) => root.clearTimeout(id),
+				page, enabled: true, consentRequired: true,
+				consent: () => {
+					const match = doc.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(CONSENT_COOKIE + '='));
+					const value = match ? match.slice(CONSENT_COOKIE.length + 1) : '';
+					return value === 'granted' || value === 'denied' ? value : 'unknown';
+				},
+				request: async (signal) => {
+					// Sin sesión de chat y sin datos de la visitante: el servidor decide con el carrito de la tienda (cookie) y la IP.
+					const res = await this.call('nudge', { page, signal }, true);
+					return res.status === 200 && res.data ? res.data.nudge : null;
+				},
+				isTyping: () => doc.activeElement === this.input,
+				isChatOpen: () => this.isOpen,
+				mount: this.host,
+				onAccept: () => this.openWindow()
+			});
+		}
+
+		quiet() {
+			if (this.nudge) this.nudge.activity();
+		}
+
 		start() {
 			this.build();
+			this.startNudge();
 			if (this.session && this.allowed()) this.schedule(0);
 			// Conversación recargada: si ya hubo respuestas, el servidor dice si la acción sigue vigente.
 			if (this.session && this.allowed() && this.items.some((m) => m.from === 'bsc')) { this.checkAction(0); this.checkWhatsApp(); }

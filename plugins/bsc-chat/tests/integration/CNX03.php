@@ -1231,7 +1231,9 @@ function c3_wiring(): void {
 		'entrega del aviso'             => 'new \\BSC\\Chat\\Application\\Workshops\\DeliverSeatNotice(',
 		'la entrada va antes del bot'   => 'self::postsale_on() || self::workshops_on() ? static fn( Conversation $thread, string $text ): ?string => self::after_sales_turn( $thread, $text ) : null,',
 		'el servidor responde la espera' => 'self::seat_requests()->handle(',
-		'hechos reales para la agenda'  => "'seat_notice' === ( \$job['purpose'] ?? '' ) ? self::seat_job_facts( \$job ) : array(),",
+		'lector de la agenda'           => 'self::followup_facts( ... ),',
+		'avisos de cupo separados'      => "if ( 'seat_notice' === \$job['purpose'] )",
+		'hechos de cupo con caducidad'  => "return self::seat_job_facts( \$job ) + array( 'expires_at' => \$now + 60 );",
 		'plantilla por el emisor real'  => 'self::send_seat_template( $thread, $name, $variables )',
 		'plantilla en la política'      => "'whatsapp' === \$channel ? self::seat_templates() : array(),",
 		'apagado por defecto'           => "self::flag( 'BSC_CHAT_WORKSHOPS', \$invalid )",
@@ -1239,6 +1241,7 @@ function c3_wiring(): void {
 	foreach ( $checks as $what => $needle ) {
 		c3_check( 1 === substr_count( $module, $needle ), 'cableado: ' . $what . '.' );
 	}
+	c3_check( 2 === substr_count( $module, 'new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ), true )' ), 'cableado: campañas y talleres exigen evidencia vigente.' );
 	// El gancho de pedido es el mismo de CNX03: el evento que libera es el que confirma.
 	c3_check( str_contains( $module, "'bsc_workshops_expire_order'" ) && str_contains( $module, "'woocommerce_order_status_changed'" ), 'cableado: vencimiento y cambio de estado alcanzan el gancho.' );
 }

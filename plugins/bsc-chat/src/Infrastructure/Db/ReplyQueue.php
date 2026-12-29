@@ -129,13 +129,14 @@ final class ReplyQueue {
 			}
 		}
 		$purpose = $courtesy || $rating ? ',purpose' : '';
+		$kind = 'bot' === $author && ! $courtesy && ! $rating ? "m.kind IN ('text','link')" : "m.kind='text'";
 		$value   = $courtesy ? ",'courtesy'" : ( $rating ? ",'rating'" : '' );
 		$sql     = $this->db->prepare(
 			"INSERT INTO `{$prefix}jobs` (id,dedupe_key,thread_id,kind{$purpose},ref_id,generation,state,due_at,created_at)
 			SELECT %s,UNHEX(%s),t.id,'message.send'{$value},m.id,t.generation,'pending',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
 			FROM `{$prefix}messages` m JOIN `{$prefix}threads` t ON t.id=m.thread_id
 			WHERE t.id=%s AND t.team_id=%d AND t.version=%d AND t.generation=%d AND m.sequence_no=%d
-			AND m.author=%s AND m.kind='text' AND m.delivery='pending'{$state_sql} AND CONNECTION_ID()={$connection}",
+			AND m.author=%s AND {$kind} AND m.delivery='pending'{$state_sql} AND CONNECTION_ID()={$connection}",
 			$id,
 			$key,
 			$thread->id,

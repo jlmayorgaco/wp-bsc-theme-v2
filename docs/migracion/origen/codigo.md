@@ -1,0 +1,1181 @@
+# Directorio del código
+
+[Índice](../README.md) · [Generador](../inventario.php)
+
+Archivos del tema y módulos con funciones y métodos nombrados, incluidos privados. Los archivos JS se enumeran sin analizar su contenido. Se excluyen pruebas, semillas, dependencias, generated, assets/app y arranque de PHPStan. Una declaración puede estar inactiva.
+
+## admin
+
+- [admin/bsc-access-page.php](../../../admin/bsc-access-page.php) — bsc_enqueue_access_admin_assets, bsc_access_role_labels, bsc_access_managed_pages, bsc_access_visible_pages, bsc_access_role_controllable_pages, bsc_access_default_config, bsc_access_required_pages, bsc_access_normalize_config, bsc_access_get_config, bsc_access_role_has_page, bsc_current_user_has_bsc_page_access, bsc_current_user_has_any_bsc_page_access, bsc_handle_access_control_save, bsc_guard_restricted_admin_pages, bsc_render_access_page
+- [admin/bsc-admin-menu.php](../../../admin/bsc-admin-menu.php) — bsc_enqueue_dashboard_assets, bsc_dashboard_count_orders, bsc_dashboard_user_can_view_financials, bsc_dashboard_range_options, bsc_dashboard_parse_date_input, bsc_dashboard_get_range, bsc_dashboard_quick_links, bsc_dashboard_format_percent, bsc_dashboard_empty_metrics, bsc_add_admin_menu, bsc_restrict_admin_menus, bsc_render_dashboard, bsc_render_settings_page
+- [admin/bsc-admin-ui.php](../../../admin/bsc-admin-ui.php) — bsc_enqueue_admin_ui_assets
+- [admin/bsc-contact-page.php](../../../admin/bsc-contact-page.php) — bsc_enqueue_contact_admin_assets, bsc_contact_user_can_manage, bsc_contact_handle_admin_actions, bsc_contact_export_csv, bsc_render_contact_page
+- [admin/bsc-coupons-page.php](../../../admin/bsc-coupons-page.php) — bsc_enqueue_coupons_admin_assets, bsc_coupons_handle_actions, bsc_render_coupons_page
+- [admin/bsc-creators-page.php](../../../admin/bsc-creators-page.php) — bsc_enqueue_creators_admin_assets, bsc_creators_user_can_manage, bsc_creators_get_applications, bsc_creators_save_applications, bsc_creators_status_options, bsc_creators_normalize_status, bsc_creators_handle_actions, bsc_creators_export_csv, bsc_render_creators_page
+- [admin/bsc-customers-page.php](../../../admin/bsc-customers-page.php) — bsc_enqueue_customers_admin_assets, bsc_customers_user_can_manage, bsc_customers_skin_type_options, bsc_customers_sensitivity_options, bsc_customers_needs_placeholders, bsc_customers_is_valid_birthday, bsc_customers_list_url, bsc_customers_edit_url, bsc_customers_find_users, bsc_customers_get_user_roles_label, bsc_customers_get_profile, bsc_customers_profile_completion, bsc_customers_format_birthday, bsc_customers_get_editor_values, bsc_customers_set_form_error, bsc_customers_get_form_error, bsc_customers_update_optional_meta, bsc_customers_notice_key, bsc_customers_notice_message, bsc_customers_notice_is_error, bsc_customers_field_is_invalid, bsc_customers_handle_admin_update, bsc_customers_redirect_after_update, bsc_render_customers_page, bsc_render_customers_directory, bsc_render_customer_editor
+- [admin/bsc-customers.js](../../../admin/bsc-customers.js) — Interfaz JS
+- [admin/bsc-followup-emails-page.php](../../../admin/bsc-followup-emails-page.php) — bsc_enqueue_followup_admin_assets, bsc_get_preview_email_manifest_row, bsc_email_debug_is_secret_key, bsc_email_debug_mask_secret, bsc_email_debug_secret_summary, bsc_get_bsc_smtp_password_source, bsc_get_bsc_smtp_value_source, bsc_get_known_email_debug_secrets, bsc_email_debug_sanitize_string, bsc_email_debug_sanitize_value, bsc_email_debug_sanitize_smtp_line, bsc_get_smtp_settings_debug, bsc_identify_phpmailer_password_source, bsc_get_smtp_credential_report, bsc_get_phpmailer_debug_snapshot, bsc_describe_wp_hook_callback, bsc_get_phpmailer_hook_debug, bsc_get_active_mail_plugins_debug, bsc_get_mail_plugin_options_debug, bsc_get_email_server_debug, bsc_get_email_diagnostic_warnings, bsc_get_email_transport_diagnostics, bsc_summarize_smtp_debug_lines, bsc_capture_email_send_diagnostics, bsc_send_preview_email_to_target, bsc_store_preview_debug, bsc_get_preview_debug_logs, bsc_debug_json_pretty, bsc_render_email_debug_json, bsc_render_email_debug_list, bsc_sanitize_smtp_secure_value, bsc_sanitize_smtp_provider_value, bsc_save_email_transport_settings_from_post, bsc_render_followup_emails_page
+- [admin/bsc-header-menus-page.php](../../../admin/bsc-header-menus-page.php) — bsc_enqueue_header_menus_admin_assets, bsc_ajax_header_menu_search_categories, bsc_header_menu_build_category_slug, bsc_ajax_header_menu_create_category, bsc_handle_header_menus_save, bsc_render_header_menus_page, bsc_render_header_menu_cover_card, bsc_render_header_menu_editor, bsc_render_header_menu_section, bsc_render_header_menu_item, bsc_render_header_menu_category_select
+- [admin/bsc-monitoring-page.php](../../../admin/bsc-monitoring-page.php) — bsc_enqueue_monitoring_admin_assets, bsc_monitoring_default_settings, bsc_monitoring_get_settings, bsc_handle_monitoring_settings_save, bsc_monitoring_status_label, bsc_monitoring_badge_class, bsc_monitoring_count_orders, bsc_monitoring_count_email_failures, bsc_monitoring_hours_since_mysql, bsc_monitoring_rate_limit_blocks_since, bsc_monitoring_recent_rate_limit_rows, bsc_monitoring_format_bytes, bsc_monitoring_system_memory_kb, bsc_monitoring_read_system_memory, bsc_monitoring_read_cpu_cores, bsc_monitoring_read_uptime_seconds, bsc_monitoring_format_uptime, bsc_monitoring_measure_temp_directory, bsc_monitoring_status_severity, bsc_monitoring_worst_status, bsc_monitoring_build_system_metrics, bsc_monitoring_build_checks, bsc_render_monitoring_page
+- [admin/bsc-newsletter-page.php](../../../admin/bsc-newsletter-page.php) — bsc_enqueue_newsletter_admin_assets, bsc_newsletter_user_can_manage, bsc_newsletter_handle_admin_actions, bsc_newsletter_export_csv, bsc_render_newsletter_page
+- [admin/bsc-orders-page.php](../../../admin/bsc-orders-page.php) — bsc_handle_bulk_export, bsc_orders_status_tabs, bsc_normalize_order_status_slug, bsc_orders_archive_status_key, bsc_orders_is_archive_status, bsc_orders_tab_is_archived, bsc_archive_order_from_admin, bsc_unarchive_order_from_admin, bsc_normalize_order_statuses, bsc_unarchived_orders_meta_query, bsc_archived_orders_meta_query, bsc_count_orders_for_statuses, bsc_count_archived_orders, bsc_simplified_order_status_label, bsc_render_orders_page, bsc_orders_address_change_mark, bsc_orders_address_gate, bsc_orders_render_skipped_notice, bsc_orders_render_address_notice, bsc_ajax_update_order_status, bsc_ajax_save_tracking, bsc_ajax_pack_order_item_stock, bsc_resolve_tracking_link, bsc_send_shipping_email, bsc_maybe_send_shipping_email_for_order, bsc_export_orders_csv, bsc_csv_safe_value, bsc_csv_safe_row, bsc_render_packing_view
+- [admin/bsc-packing-view.js](../../../admin/bsc-packing-view.js) — Interfaz JS
+- [admin/bsc-product-edit-page.php](../../../admin/bsc-product-edit-page.php) — bsc_product_edit_page_is_active, bsc_get_product_edit_category_tree_data, bsc_get_product_edit_current_category_ids, bsc_product_edit_root_slugs, bsc_product_edit_user_can_manage_categories, bsc_product_edit_parent_is_descendant, bsc_product_edit_validate_category_parent, bsc_product_edit_category_ajax_payload, bsc_product_edit_ajax_guard, bsc_ajax_product_category_create, bsc_ajax_product_category_update, bsc_ajax_product_category_delete, bsc_get_product_edit_status_value, bsc_apply_product_edit_status, bsc_product_edit_normalize_color_hex, bsc_product_edit_sanitize_variant_price_value, bsc_product_edit_variant_enabled, bsc_product_edit_sanitize_variant_row_values, bsc_product_edit_sanitize_color_variants, bsc_product_edit_get_color_variants, bsc_product_edit_sanitize_size_variants, bsc_product_edit_get_size_variants, bsc_product_edit_build_variant_matrix_from_rows, bsc_product_edit_variant_rows_from_matrix, bsc_get_product_edit_script_data, bsc_product_edit_chat_facts_available, bsc_enqueue_product_edit_page_assets, bsc_render_product_edit_page
+- [admin/bsc-products-page.php](../../../admin/bsc-products-page.php) — bsc_sanitize_product_price_value, bsc_update_product_price_values, bsc_admin_products_stock_query, bsc_admin_products_counts, bsc_admin_product_discount_label, bsc_ajax_update_product_status, bsc_ajax_update_product_stock, bsc_ajax_update_product_stocks, bsc_ajax_apply_product_discount, bsc_ajax_trash_product, bsc_ajax_adjust_stock, bsc_ajax_get_stock_log, bsc_products_format_variant_matrix_response, bsc_ajax_get_product_variant_matrix, bsc_ajax_save_product_variant_matrix, bsc_enqueue_products_page_assets, bsc_render_products_page
+- [admin/bsc-reports-page.php](../../../admin/bsc-reports-page.php) — bsc_enqueue_reports_admin_assets, bsc_get_report_tabs, bsc_reports_get_date, bsc_reports_showroom_origin, bsc_reports_payment_label, bsc_reports_showroom_inventory, bsc_reports_get_statuses, bsc_reports_for_each_order, bsc_reports_get_stock_row_class, bsc_reports_get_stock_value_class, bsc_render_reports_page, bsc_reports_tab_ventas, bsc_reports_render_showroom_sales, bsc_reports_get_stock_request_args, bsc_reports_get_stock_from_sql, bsc_reports_get_stock_where_sql, bsc_reports_tab_stock
+- [admin/bsc-sale-recovery-page.php](../../../admin/bsc-sale-recovery-page.php) — bsc_sale_recovery_is_page, bsc_sale_recovery_settings, bsc_sale_recovery_upload, bsc_sale_recovery_download, bsc_sale_recovery_actions, bsc_sale_recovery_action_field, bsc_render_sale_recovery
+- [admin/bsc-showroom-deposits-page.php](../../../admin/bsc-showroom-deposits-page.php) — bsc_showroom_deposit_order_url, bsc_render_showroom_deposit_order, bsc_handle_showroom_final_payment, bsc_showroom_render_deposit_order_link
+- [admin/bsc-showroom-page.php](../../../admin/bsc-showroom-page.php) — bsc_enqueue_showroom_admin_assets, bsc_showroom_payment_methods, bsc_showroom_sale_origins, bsc_showroom_render_order_origin, bsc_showroom_render_shipping_city, bsc_render_showroom_page, bsc_showroom_find_products, bsc_ajax_showroom_search, bsc_ajax_register_showroom_sale, bsc_ajax_showroom_coupon
+- [admin/class-bsc-order-label-layout.php](../../../admin/class-bsc-order-label-layout.php) — fonts, lines, uppercase, line, block, wrap
+- [admin/class-bsc-order-label-view-model.php](../../../admin/class-bsc-order-label-view-model.php) — __construct, from_order, resolve_name, resolve_phone, resolve_address, resolve_city, resolve_state, resolve_observations
+- [admin/class-bsc-order-labels.php](../../../admin/class-bsc-order-labels.php) — bsc_render_order_labels, bsc_handle_order_labels_pdf_request, bsc_render_order_labels_pdf, bsc_build_order_labels_pdf, bsc_build_order_label_pdf_stream, bsc_label_pdf_escape_text
+- [admin/class-bsc-orders-table.php](../../../admin/class-bsc-orders-table.php) — __construct, get_columns, get_sortable_columns, get_bulk_actions, prepare_items, column_cb, column_order_id, column_date, column_city, column_customer, column_items, column_total, column_status, normalize_status_select_value, order_age_badge, status_badge, simplified_status_for_order, column_tracking, column_default, single_row, no_items
+- [admin/order-label-print.php](../../../admin/order-label-print.php) — Plantilla, declaración o arranque
+
+## bsc-business
+
+- [plugins/bsc-business/admin.php](../../../plugins/bsc-business/admin.php) — bsc_business_can_view, bsc_business_can_see_people, bsc_business_private_rows, bsc_business_download_movements, bsc_business_filter, bsc_business_download, bsc_reports_tab_negocio
+- [plugins/bsc-business/analysis.php](../../../plugins/bsc-business/analysis.php) — reconcile, total, period, drivers, forecast, unit_forecast, project, opportunities
+- [plugins/bsc-business/cli.php](../../../plugins/bsc-business/cli.php) — bsc_business_history_windows
+- [plugins/bsc-business/customers.php](../../../plugins/bsc-business/customers.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/economics.php](../../../plugins/bsc-business/economics.php) — __construct, money, reference, inventory, payment, record, totals, finish
+- [plugins/bsc-business/explore.php](../../../plugins/bsc-business/explore.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/finance-admin.php](../../../plugins/bsc-business/finance-admin.php) — bsc_business_can_manage_finance, bsc_business_finance, bsc_business_finance_csv, bsc_business_finance_action
+- [plugins/bsc-business/finance-input.php](../../../plugins/bsc-business/finance-input.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/finance-plan.php](../../../plugins/bsc-business/finance-plan.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/finance-view.php](../../../plugins/bsc-business/finance-view.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/hours.php](../../../plugins/bsc-business/hours.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/index.php](../../../plugins/bsc-business/index.php) — bsc_business_load, bsc_business_schedule, bsc_business_build, bsc_business_refresh
+- [plugins/bsc-business/inputs.php](../../../plugins/bsc-business/inputs.php) — headers, format, targets, values, date, number, parse, changes, invoice, csv
+- [plugins/bsc-business/insights.php](../../../plugins/bsc-business/insights.php) — __construct, refund, payment, record, basket, associations, median, customers, finish
+- [plugins/bsc-business/ledger.php](../../../plugins/bsc-business/ledger.php) — install, revision, load, at, commit, observe, history
+- [plugins/bsc-business/purchasing.php](../../../plugins/bsc-business/purchasing.php) — demand, evaluate, allocate
+- [plugins/bsc-business/store.php](../../../plugins/bsc-business/store.php) — changes, warehouse_inventory, records, channel, movements, event, catalog, collect
+- [plugins/bsc-business/view.php](../../../plugins/bsc-business/view.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/warehouse/Command.php](../../../plugins/bsc-business/warehouse/Command.php) — run, execute, checkRegister
+- [plugins/bsc-business/warehouse/Contract.php](../../../plugins/bsc-business/warehouse/Contract.php) — cents, day, movement, verify
+- [plugins/bsc-business/warehouse/Costs.php](../../../plugins/bsc-business/warehouse/Costs.php) — __construct, share, enrich
+- [plugins/bsc-business/warehouse/Database.php](../../../plugins/bsc-business/warehouse/Database.php) — __construct, connect, query, transaction, exclusive, insert
+- [plugins/bsc-business/warehouse/Inputs.php](../../../plugins/bsc-business/warehouse/Inputs.php) — date, amount, row, import
+- [plugins/bsc-business/warehouse/Inventory.php](../../../plugins/bsc-business/warehouse/Inventory.php) — holds, capture, save
+- [plugins/bsc-business/warehouse/Loader.php](../../../plugins/bsc-business/warehouse/Loader.php) — __construct, load, cursor, replace
+- [plugins/bsc-business/warehouse/Privacy.php](../../../plugins/bsc-business/warehouse/Privacy.php) — token, blocked, export, sync, erase
+- [plugins/bsc-business/warehouse/Projector.php](../../../plugins/bsc-business/warehouse/Projector.php) — channel, method, payments, line, charges, project
+- [plugins/bsc-business/warehouse/Publisher.php](../../../plugins/bsc-business/warehouse/Publisher.php) — __construct, facts, publish, coverage, pending, reconcile
+- [plugins/bsc-business/warehouse/Report.php](../../../plugins/bsc-business/warehouse/Report.php) — month, render
+- [plugins/bsc-business/warehouse/Schema.php](../../../plugins/bsc-business/warehouse/Schema.php) — migrate, tables
+- [plugins/bsc-business/warehouse/bootstrap.php](../../../plugins/bsc-business/warehouse/bootstrap.php) — Plantilla, declaración o arranque
+- [plugins/bsc-business/warehouse/manual.php](../../../plugins/bsc-business/warehouse/manual.php) — bsc_dw_manual_fields, bsc_dw_manual_allowed
+
+## bsc-catalog
+
+- [plugins/bsc-catalog/classes/class-bsc-catalog-ajax-controller.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-ajax-controller.php) — register_hooks, handle_request
+- [plugins/bsc-catalog/classes/class-bsc-catalog-filter-config.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-filter-config.php) — __construct, get_groups, get_group_filters, get_group_field_names, is_valid_group, get_display_min_price, get_display_max_price, get_price_step, get_default_query_max_price, get_orderby_options, normalize_orderby
+- [plugins/bsc-catalog/classes/class-bsc-catalog-filter-sidebar-renderer.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-filter-sidebar-renderer.php) — __construct, render, render_hidden_inputs, render_group, get_available_term_ids, render_price_group, render_sort_group
+- [plugins/bsc-catalog/classes/class-bsc-catalog-legacy-seed-repository.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-legacy-seed-repository.php) — get_category_seed_path, get_product_seed_path, load_category_seed, load_product_seed, load_json_file
+- [plugins/bsc-catalog/classes/class-bsc-catalog-legacy-shortcodes.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-legacy-shortcodes.php) — register_hooks, render_menu_shortcode, render_simple_carousel_shortcode, render_tabs_carousel_shortcode, render_products_slider, load_slider_dependencies, enqueue_tabs_script, parse_skus, get_product_category_url, tab_icon_label, tabs_categories, menu_shortcode_items
+- [plugins/bsc-catalog/classes/class-bsc-catalog-product-query.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-product-query.php) — __construct, get_query, get_query_args, apply_ordering
+- [plugins/bsc-catalog/classes/class-bsc-catalog-product-renderer.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-product-renderer.php) — render_query_results, render_pagination, get_catalog_base_url
+- [plugins/bsc-catalog/classes/class-bsc-catalog-request-context.php](../../../plugins/bsc-catalog/classes/class-bsc-catalog-request-context.php) — __construct, from_request, from_request_uri, sanitize_request_array, get_group, get_subgroup, get_category, get_subcat, get_min_price, get_max_price, has_min_price, has_max_price, get_orderby, get_selected_values, get_public_query_args, sanitize_scalar
+- [plugins/bsc-catalog/config/filter-groups.php](../../../plugins/bsc-catalog/config/filter-groups.php) — Plantilla, declaración o arranque
+- [plugins/bsc-catalog/helpers/compat.php](../../../plugins/bsc-catalog/helpers/compat.php) — bsc_render_custom_filters_sidebar, bsc_filter_products
+- [plugins/bsc-catalog/index.php](../../../plugins/bsc-catalog/index.php) — Plantilla, declaración o arranque
+
+## bsc-chat-demo
+
+- [plugins/bsc-chat-demo/admin.php](../../../plugins/bsc-chat-demo/admin.php) — register, menu, assets, url, form_fields, post, save_settings, posted, get, require_access, render, render_inbox, render_thread, message_form, render_settings
+- [plugins/bsc-chat-demo/assistant.php](../../../plugins/bsc-chat-demo/assistant.php) — settings, has_model_key, model_key, respond, normalize, classify_locally, classify_with_luna, catalog_reply, product_link, find_products, public_product, handoff
+- [plugins/bsc-chat-demo/inbox.php](../../../plugins/bsc-chat-demo/inbox.php) — threads, mutate, thread, append, wait_for_human
+- [plugins/bsc-chat-demo/index.php](../../../plugins/bsc-chat-demo/index.php) — Plantilla, declaración o arranque
+
+## bsc-chat/Admin
+
+- [plugins/bsc-chat/src/Admin/App.php](../../../plugins/bsc-chat/src/Admin/App.php) — hook, reset, url, capability, add_page, legacy_inbox_target, legacy_assistant_target, legacy_settings_target, legacy_automations_target, redirect_legacy_automations, redirect_legacy_settings, redirect_legacy_assistant, redirect_legacy_inbox, is_screen, route, config, can_manage_keys, calendar_data, assistant_data, asset, render
+- [plugins/bsc-chat/src/Admin/Assets.php](../../../plugins/bsc-chat/src/Admin/Assets.php) — register, active, declared, body_class, app, enqueue_app, trim_app, dependencies, enqueue, enqueue_declared, handle, version
+- [plugins/bsc-chat/src/Admin/Capabilities.php](../../../plugins/bsc-chat/src/Admin/Capabilities.php) — known
+- [plugins/bsc-chat/src/Admin/CustomerTab.php](../../../plugins/bsc-chat/src/Admin/CustomerTab.php) — __construct, available, print_for, enqueue, visible, output, view, wordpress, membership, next_purchase, allowed, reply, safe_name, identities, threads, rows, threads_section, privacy_sections, is_member, skin_section, consents_section, points_section, repurchase_section, section, panel, date, capital
+- [plugins/bsc-chat/src/Admin/InstallCommand.php](../../../plugins/bsc-chat/src/Admin/InstallCommand.php) — register, install, incidents, migrate, recover_payments, status, preflight, sync_templates, queue_advice, notice, handle_migrate, apply_from_admin, site_status_tests, site_health, apply, guard_target, grants, report, environment, prefix, code
+- [plugins/bsc-chat/src/Admin/Menu.php](../../../plugins/bsc-chat/src/Admin/Menu.php) — entry, register, parent_file, submenu_file, is_module_screen, admin_title, add_menu, screen
+- [plugins/bsc-chat/src/Admin/OrderLink.php](../../../plugins/bsc-chat/src/Admin/OrderLink.php) — __construct, available, url, locator, print_for, handle_request, output, view, orders_of_thread, handle_post, denied, action, identity, allowed, reply, notice, summary, form, blocked, panel, wordpress, now, gate, module_rule, membership
+- [plugins/bsc-chat/src/Admin/PrivacyEraser.php](../../../plugins/bsc-chat/src/Admin/PrivacyEraser.php) — __construct, register, register_retention, filter, erase
+- [plugins/bsc-chat/src/Admin/PrivacyExporter.php](../../../plugins/bsc-chat/src/Admin/PrivacyExporter.php) — __construct, register, filter, export
+- [plugins/bsc-chat/src/Admin/ProductFields.php](../../../plugins/bsc-chat/src/Admin/ProductFields.php) — prepare, save, error_code, notice, enqueue, render, substitutes_note, can_edit
+- [plugins/bsc-chat/src/Admin/Reports/CampaignReport.php](../../../plugins/bsc-chat/src/Admin/Reports/CampaignReport.php) — __construct, prepare, export, gaps
+- [plugins/bsc-chat/src/Admin/Reports/ConversationReport.php](../../../plugins/bsc-chat/src/Admin/Reports/ConversationReport.php) — __construct, prepare, export, channels, gaps
+- [plugins/bsc-chat/src/Admin/Reports/RetentionReport.php](../../../plugins/bsc-chat/src/Admin/Reports/RetentionReport.php) — __construct, prepare, export, flatten, cell
+- [plugins/bsc-chat/src/Admin/Screens.php](../../../plugins/bsc-chat/src/Admin/Screens.php) — load, root, accepted, rejected, by_section, navigation, entry, section_of, set_hook, for_hook, discover, support, from_file, ensure, validate, inside
+- [plugins/bsc-chat/src/Admin/TeamPolicy.php](../../../plugins/bsc-chat/src/Admin/TeamPolicy.php) — __construct, wordpress, session_active, member, capable, holds, allows, can_take, can_assign
+- [plugins/bsc-chat/src/Admin/WorkshopKits.php](../../../plugins/bsc-chat/src/Admin/WorkshopKits.php) — __construct, read, save, render, state, act, done, entry, shape, esc, reply
+
+## bsc-chat/Application
+
+- [plugins/bsc-chat/src/Application/Actions/BuildBundle.php](../../../plugins/bsc-chat/src/Application/Actions/BuildBundle.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/CheckStock.php](../../../plugins/bsc-chat/src/Application/Actions/CheckStock.php) — __construct, lookup, handle, available, safe_label
+- [plugins/bsc-chat/src/Application/Actions/DeclineOffTopic.php](../../../plugins/bsc-chat/src/Application/Actions/DeclineOffTopic.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/ExplainReturns.php](../../../plugins/bsc-chat/src/Application/Actions/ExplainReturns.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/ExplainShipping.php](../../../plugins/bsc-chat/src/Application/Actions/ExplainShipping.php) — __construct, handle, valid_policy, public_text
+- [plugins/bsc-chat/src/Application/Actions/GetPrice.php](../../../plugins/bsc-chat/src/Application/Actions/GetPrice.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/Greet.php](../../../plugins/bsc-chat/src/Application/Actions/Greet.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/RecommendProducts.php](../../../plugins/bsc-chat/src/Application/Actions/RecommendProducts.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Actions/SuggestSubstitute.php](../../../plugins/bsc-chat/src/Application/Actions/SuggestSubstitute.php) — __construct, suggest, curated, option, item, read_offer, result, derive, safe_label
+- [plugins/bsc-chat/src/Application/AfterSales/AskAboutDelivery.php](../../../plugins/bsc-chat/src/Application/AfterSales/AskAboutDelivery.php) — __construct, guide_key, deadline, question, body, sections, sweep, handle, send
+- [plugins/bsc-chat/src/Application/AfterSales/OfferGuide.php](../../../plugins/bsc-chat/src/Application/AfterSales/OfferGuide.php) — __construct, fold, is_reaction, negated_all, screen, evidence, before_send, finished, react, record_reaction, evaluate, usage, section, cancel_all, permanent, persist, release, stop
+- [plugins/bsc-chat/src/Application/AfterSales/OpenIssue.php](../../../plugins/bsc-chat/src/Application/AfterSales/OpenIssue.php) — __construct, reasons, request_address, open, join, delivery_text, hand_off, waiting, responsible, note_text
+- [plugins/bsc-chat/src/Application/AfterSales/PrepareShipment.php](../../../plugins/bsc-chat/src/Application/AfterSales/PrepareShipment.php) — __construct, prepare, reconcile, observe, sweep, paid, issue, poll, escalate, safely
+- [plugins/bsc-chat/src/Application/AfterSales/RecordDeliveryReply.php](../../../plugins/bsc-chat/src/Application/AfterSales/RecordDeliveryReply.php) — __construct, handle, interpret, reply_text, record, apply, received, negative, say, done, repair
+- [plugins/bsc-chat/src/Application/AfterSales/RequestReview.php](../../../plugins/bsc-chat/src/Application/AfterSales/RequestReview.php) — __construct, question, interpret, valid_url, before_send, finished, reply, reply_text, private_text, choose, gate, reply_result, evaluate, states
+- [plugins/bsc-chat/src/Application/Analytics/AskReport.php](../../../plugins/bsc-chat/src/Application/Analytics/AskReport.php) — __construct, menu, ask, fold, daily_sales, money, local, pulse, updated, stop, parse_choice, filters, local_choice, days, run, sales, products, first_reply
+- [plugins/bsc-chat/src/Application/Analytics/AssignOrderCredit.php](../../../plugins/bsc-chat/src/Application/Analytics/AssignOrderCredit.php) — __construct, assign, report, export, ledger, episode, contact
+- [plugins/bsc-chat/src/Application/Analytics/BuildReport.php](../../../plugins/bsc-chat/src/Application/Analytics/BuildReport.php) — __construct, period, build, export, percentile, campaigns, service, stat, products, hours, clock, comments, episodes, small, tally, protect, cells, flatten, cell
+- [plugins/bsc-chat/src/Application/Analytics/CohortReport.php](../../../plugins/bsc-chat/src/Application/Analytics/CohortReport.php) — __construct, window, stamp, guard, milli, build, orders, links, units, summary, rate, bucket
+- [plugins/bsc-chat/src/Application/Analytics/DailyBrief.php](../../../plugins/bsc-chat/src/Application/Analytics/DailyBrief.php) — __construct, build, sales, missing, unowned, sold_out, anomaly, lines
+- [plugins/bsc-chat/src/Application/Analytics/EraseSubject.php](../../../plugins/bsc-chat/src/Application/Analytics/EraseSubject.php) — __construct, unlink, purge
+- [plugins/bsc-chat/src/Application/Analytics/ExperimentReport.php](../../../plugins/bsc-chat/src/Application/Analytics/ExperimentReport.php) — __construct, assign, build, episodes, card, odd, strata, objections, workshop, compare
+- [plugins/bsc-chat/src/Application/Analytics/ImportAdSpend.php](../../../plugins/bsc-chat/src/Application/Analytics/ImportAdSpend.php) — __construct, import
+- [plugins/bsc-chat/src/Application/Analytics/LinkOrder.php](../../../plugins/bsc-chat/src/Application/Analytics/LinkOrder.php) — __construct, link
+- [plugins/bsc-chat/src/Application/Analytics/LostDemand.php](../../../plugins/bsc-chat/src/Application/Analytics/LostDemand.php) — __construct, build, periods, windows
+- [plugins/bsc-chat/src/Application/Analytics/ObjectionReport.php](../../../plugins/bsc-chat/src/Application/Analytics/ObjectionReport.php) — __construct, build, periods
+- [plugins/bsc-chat/src/Application/Analytics/ProjectInteraction.php](../../../plugins/bsc-chat/src/Application/Analytics/ProjectInteraction.php) — __construct, project, rebuild, comments
+- [plugins/bsc-chat/src/Application/Analytics/RebuildWindow.php](../../../plugins/bsc-chat/src/Application/Analytics/RebuildWindow.php) — __construct, rebuild
+- [plugins/bsc-chat/src/Application/Analytics/ReconcilePayments.php](../../../plugins/bsc-chat/src/Application/Analytics/ReconcilePayments.php) — __construct, reconcile, reconcile_order, blank, settle, ledger, collect, build, write, inside
+- [plugins/bsc-chat/src/Application/Analytics/RecordReferral.php](../../../plugins/bsc-chat/src/Application/Analytics/RecordReferral.php) — __construct, record
+- [plugins/bsc-chat/src/Application/Analytics/RecoverPayments.php](../../../plugins/bsc-chat/src/Application/Analytics/RecoverPayments.php) — __construct, run
+- [plugins/bsc-chat/src/Application/Analytics/SyncCampaigns.php](../../../plugins/bsc-chat/src/Application/Analytics/SyncCampaigns.php) — __construct, sync, day
+- [plugins/bsc-chat/src/Application/Assistant/ActionRegistry.php](../../../plugins/bsc-chat/src/Application/Assistant/ActionRegistry.php) — __construct, execute
+- [plugins/bsc-chat/src/Application/Assistant/Admission.php](../../../plugins/bsc-chat/src/Application/Assistant/Admission.php) — __construct, defaults, admit, settle, reserve_media, screen, spam, fingerprint, scope, merge
+- [plugins/bsc-chat/src/Application/Assistant/ApplyPlaybook.php](../../../plugins/bsc-chat/src/Application/Assistant/ApplyPlaybook.php) — __construct, review, check_text, preview, build, priorities_for, avoid_phrases_for, follow_ups_for, team_note_for, block_for, guidance, guide_for, drop, lines_within, names, check_phrase, normalized_avoid, normalize_text, contains_avoided, has_data, negated, leet, join_letters, base64, foreign, problem, cut
+- [plugins/bsc-chat/src/Application/Assistant/AutonomyPolicy.php](../../../plugins/bsc-chat/src/Application/Assistant/AutonomyPolicy.php) — __construct, fixed, suggestions_only, suggestion_id, level, sampled, track, change, review, assert_scope, allowed, valid_scope, window_start, since, now
+- [plugins/bsc-chat/src/Application/Assistant/BusinessHours.php](../../../plugins/bsc-chat/src/Application/Assistant/BusinessHours.php) — __construct, from_array, is_open, to_array, minutes, segments
+- [plugins/bsc-chat/src/Application/Assistant/CampaignContext.php](../../../plugins/bsc-chat/src/Application/Assistant/CampaignContext.php) — __construct, for_thread, line, handle, intent, context, found, decision
+- [plugins/bsc-chat/src/Application/Assistant/ColombianHolidays.php](../../../plugins/bsc-chat/src/Application/Assistant/ColombianHolidays.php) — is_holiday, holidays, easter
+- [plugins/bsc-chat/src/Application/Assistant/ComposeReply.php](../../../plugins/bsc-chat/src/Application/Assistant/ComposeReply.php) — __construct, handle, sanitize_guidance, style_from, overrides, states_facts, guidance_text, reserve, settle, finish, follow_ups, avoided, guard_context, expand, money, citations, handoff, result
+- [plugins/bsc-chat/src/Application/Assistant/ConfigQueries.php](../../../plugins/bsc-chat/src/Application/Assistant/ConfigQueries.php) — __construct, versions
+- [plugins/bsc-chat/src/Application/Assistant/EscapeHatch.php](../../../plugins/bsc-chat/src/Application/Assistant/EscapeHatch.php) — __construct, is_request, asks_identity, intro, identity_reply, handoff_reply, estimate, handle, gate, read_queue, read_hours, valid_queue, disclosure, sections, next_opening, holidays, easter, day_label, time_label, mentions, parse, classify, distance
+- [plugins/bsc-chat/src/Application/Assistant/ExplainTurn.php](../../../plugins/bsc-chat/src/Application/Assistant/ExplainTurn.php) — __construct, write, usage, reserve, settle, explain, to_case, intent, autonomy, tools, sources, guards, sensitive, guard_entry, cost, editions
+- [plugins/bsc-chat/src/Application/Assistant/GuardBudget.php](../../../plugins/bsc-chat/src/Application/Assistant/GuardBudget.php) — for_provider, explicit, __construct, enabled, period, month, cost
+- [plugins/bsc-chat/src/Application/Assistant/HandleMedia.php](../../../plugins/bsc-chat/src/Application/Assistant/HandleMedia.php) — __construct, handle, transcribe, capability_of, voice_enabled, claim, voice_usage, reserve, settle, run, wake, wake_in_place, open, recorded, tag
+- [plugins/bsc-chat/src/Application/Assistant/MatchProductName.php](../../../plugins/bsc-chat/src/Application/Assistant/MatchProductName.php) — available
+- [plugins/bsc-chat/src/Application/Assistant/MediaReview.php](../../../plugins/bsc-chat/src/Application/Assistant/MediaReview.php) — __construct, receive, answer, decision, ask, analyze, review_image, propose, alternative, handoff, mark_only, save_marks, append_system, wake, compose, mark, name, provider_on, declared_ok, groups, describe, close_group, close_in_transaction, has_mark, has_state, recent, settle
+- [plugins/bsc-chat/src/Application/Assistant/PlayTurn.php](../../../plugins/bsc-chat/src/Application/Assistant/PlayTurn.php) — __construct, run, done
+- [plugins/bsc-chat/src/Application/Assistant/PracticeAdvice.php](../../../plugins/bsc-chat/src/Application/Assistant/PracticeAdvice.php) — __construct, answer, reply, offer, catalog, price
+- [plugins/bsc-chat/src/Application/Assistant/PracticeConversation.php](../../../plugins/bsc-chat/src/Application/Assistant/PracticeConversation.php) — publicFocus, closing, resolve
+- [plugins/bsc-chat/src/Application/Assistant/PracticeLanguage.php](../../../plugins/bsc-chat/src/Application/Assistant/PracticeLanguage.php) — __construct, references, correct, build
+- [plugins/bsc-chat/src/Application/Assistant/PracticePlan.php](../../../plugins/bsc-chat/src/Application/Assistant/PracticePlan.php) — mentioned, budget, overview, prompt, read
+- [plugins/bsc-chat/src/Application/Assistant/PracticeStore.php](../../../plugins/bsc-chat/src/Application/Assistant/PracticeStore.php) — __construct, turn, search, guide, discover, selection, bundle, sku, reference, filter, keywords, price, suggest, current, accept
+- [plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php](../../../plugins/bsc-chat/src/Application/Assistant/ProcessTurn.php) — __construct, handle, admit, mark, sell, hand_over, escape, injected, respond, topic_enabled, guidance, customer_name
+- [plugins/bsc-chat/src/Application/Assistant/PromptCatalog.php](../../../plugins/bsc-chat/src/Application/Assistant/PromptCatalog.php) — empty_book, book, stage_for, default_script, review, sources, resolve, preview, save_draft, publish, revert, retire, approve_source, revoke_source, compare, dropped, block_of, mask, commits, flatten, release, log, hash, unapproved, attribution, result, refuse, done, clean_sources, clean_version, clean_draft, find, valid_approval, problem, cut
+- [plugins/bsc-chat/src/Application/Assistant/ProtectedTopics.php](../../../plugins/bsc-chat/src/Application/Assistant/ProtectedTopics.php) — topics, quantity, claims, topics_of, asserts, segment_commits, statuses_of, order_number
+- [plugins/bsc-chat/src/Application/Assistant/PublicationChecks.php](../../../plugins/bsc-chat/src/Application/Assistant/PublicationChecks.php) — __construct, gate, cases, safe, blocked_fields, evaluate
+- [plugins/bsc-chat/src/Application/Assistant/PublishConfig.php](../../../plugins/bsc-chat/src/Application/Assistant/PublishConfig.php) — __construct, gated, preview, handle
+- [plugins/bsc-chat/src/Application/Assistant/PublishGate.php](../../../plugins/bsc-chat/src/Application/Assistant/PublishGate.php) — __construct, check, blocked_by, record, baseline
+- [plugins/bsc-chat/src/Application/Assistant/RecordSuggestionOutcome.php](../../../plugins/bsc-chat/src/Application/Assistant/RecordSuggestionOutcome.php) — __construct, record
+- [plugins/bsc-chat/src/Application/Assistant/ReviewScreenshot.php](../../../plugins/bsc-chat/src/Application/Assistant/ReviewScreenshot.php) — read, unknown, interpret
+- [plugins/bsc-chat/src/Application/Assistant/RunCorpus.php](../../../plugins/bsc-chat/src/Application/Assistant/RunCorpus.php) — __construct, handle, validated, routes
+- [plugins/bsc-chat/src/Application/Assistant/SaveDraft.php](../../../plugins/bsc-chat/src/Application/Assistant/SaveDraft.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Assistant/ShadowReport.php](../../../plugins/bsc-chat/src/Application/Assistant/ShadowReport.php) — __construct, summarize, blank, add, rates, ratio
+- [plugins/bsc-chat/src/Application/Assistant/ShadowRun.php](../../../plugins/bsc-chat/src/Application/Assistant/ShadowRun.php) — __construct, run, reserve, settle, is_enabled, close, outcome, compare, act, prices, products, overlap, codes
+- [plugins/bsc-chat/src/Application/Assistant/Simulate.php](../../../plugins/bsc-chat/src/Application/Assistant/Simulate.php) — __construct, handle, decide
+- [plugins/bsc-chat/src/Application/Assistant/ThreadMemory.php](../../../plugins/bsc-chat/src/Application/Assistant/ThreadMemory.php) — __construct, state, context, state_from, compose, visible, without_checkout, first_chars, truncate
+- [plugins/bsc-chat/src/Application/Assistant/Tools/CatalogTool.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/CatalogTool.php) — __construct, run
+- [plugins/bsc-chat/src/Application/Assistant/Tools/KnowledgeTool.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/KnowledgeTool.php) — __construct, run, covers, names_only_known_places, content_words, plain
+- [plugins/bsc-chat/src/Application/Assistant/Tools/OrderTool.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/OrderTool.php) — __construct, run, typed, normalise, exact_order, resolve_customer, login, account, describe, guide, sections, pick, safe_access, item, fact, found, nothing
+- [plugins/bsc-chat/src/Application/Assistant/Tools/PointsTool.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/PointsTool.php) — __construct, run, login, account, upcoming, soft, section, safe_url, item, found, nothing
+- [plugins/bsc-chat/src/Application/Assistant/Tools/ShippingTool.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/ShippingTool.php) — __construct, run
+- [plugins/bsc-chat/src/Application/Assistant/Tools/ToolRegistry.php](../../../plugins/bsc-chat/src/Application/Assistant/Tools/ToolRegistry.php) — __construct, names, has, run, normalize, is_directive, is_injected
+- [plugins/bsc-chat/src/Application/Assistant/TranscribeVoice.php](../../../plugins/bsc-chat/src/Application/Assistant/TranscribeVoice.php) — __construct, handle, unsafe, is_reliable, settle
+- [plugins/bsc-chat/src/Application/Assistant/VoiceOutcome.php](../../../plugins/bsc-chat/src/Application/Assistant/VoiceOutcome.php) — __construct, text, fallback, is_text, marker, __debugInfo
+- [plugins/bsc-chat/src/Application/Data/Actor.php](../../../plugins/bsc-chat/src/Application/Data/Actor.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/Change.php](../../../plugins/bsc-chat/src/Application/Data/Change.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/ChannelEvent.php](../../../plugins/bsc-chat/src/Application/Data/ChannelEvent.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/CommandInput.php](../../../plugins/bsc-chat/src/Application/Data/CommandInput.php) — uuid, valid_body
+- [plugins/bsc-chat/src/Application/Data/DeliveryResult.php](../../../plugins/bsc-chat/src/Application/Data/DeliveryResult.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/InboundEvent.php](../../../plugins/bsc-chat/src/Application/Data/InboundEvent.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/Job.php](../../../plugins/bsc-chat/src/Application/Data/Job.php) — __construct
+- [plugins/bsc-chat/src/Application/Data/MessageDeliveryContext.php](../../../plugins/bsc-chat/src/Application/Data/MessageDeliveryContext.php) — __construct
+- [plugins/bsc-chat/src/Application/Extensions/ExtensionActions.php](../../../plugins/bsc-chat/src/Application/Extensions/ExtensionActions.php) — __construct, catalog, preview, confirm, canonical, on, ready, secret, allowed, input, sign, valid, reread
+- [plugins/bsc-chat/src/Application/Inbox/AddNote.php](../../../plugins/bsc-chat/src/Application/Inbox/AddNote.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Inbox/AutoAssign.php](../../../plugins/bsc-chat/src/Application/Inbox/AutoAssign.php) — __construct, distribute, save_shift, save_settings, roster, authorize, names, on_duty, pick, claim, warn, member
+- [plugins/bsc-chat/src/Application/Inbox/ConversationTurn.php](../../../plugins/bsc-chat/src/Application/Inbox/ConversationTurn.php) — due, is_late, fold
+- [plugins/bsc-chat/src/Application/Inbox/DeliverMessage.php](../../../plugins/bsc-chat/src/Application/Inbox/DeliverMessage.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Inbox/InboxQueries.php](../../../plugins/bsc-chat/src/Application/Inbox/InboxQueries.php) — __construct, list, get, find, enrich, capability_view, history, notes, changes, agents, message_page, attachment_notice, project, visible_body, thread_key, compare, page, encode, decode, limit, visible, authorize
+- [plugins/bsc-chat/src/Application/Inbox/IngestBatch.php](../../../plugins/bsc-chat/src/Application/Inbox/IngestBatch.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Inbox/LinkThreads.php](../../../plugins/bsc-chat/src/Application/Inbox/LinkThreads.php) — __construct, from_whatsapp, by_account, recognise_returning, recognise, view, same_person, unlink, erase_thread, purge, looks_like_code, proves_code, customers_of_groups, canonical, candidates, persist, customer_of, resolve_identity, channel_of, result
+- [plugins/bsc-chat/src/Application/Inbox/MarkRead.php](../../../plugins/bsc-chat/src/Application/Inbox/MarkRead.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Inbox/ProcessEvent.php](../../../plugins/bsc-chat/src/Application/Inbox/ProcessEvent.php) — __construct, review_entry, handle
+- [plugins/bsc-chat/src/Application/Inbox/QuickReplies.php](../../../plugins/bsc-chat/src/Application/Inbox/QuickReplies.php) — __construct, match, save, remove, attach_product, attach_coupon, sorted, demand
+- [plugins/bsc-chat/src/Application/Inbox/RequestRating.php](../../../plugins/bsc-chat/src/Application/Inbox/RequestRating.php) — __construct, request, answer
+- [plugins/bsc-chat/src/Application/Inbox/SendReply.php](../../../plugins/bsc-chat/src/Application/Inbox/SendReply.php) — __construct, handle, validate_text
+- [plugins/bsc-chat/src/Application/Inbox/Snooze.php](../../../plugins/bsc-chat/src/Application/Inbox/Snooze.php) — __construct, snooze, resume, on_message, wake_due, hidden, authorize, now
+- [plugins/bsc-chat/src/Application/Inbox/StartFromOrder.php](../../../plugins/bsc-chat/src/Application/Inbox/StartFromOrder.php) — __construct, can_read, check, handle, reason
+- [plugins/bsc-chat/src/Application/Inbox/SyncConversation.php](../../../plugins/bsc-chat/src/Application/Inbox/SyncConversation.php) — __construct, handle, encode, delivery_changes, decode, scope
+- [plugins/bsc-chat/src/Application/Inbox/Tags.php](../../../plugins/bsc-chat/src/Application/Inbox/Tags.php) — __construct, add, remove, for_thread, catalog, filters, save_filter, delete_filter, normalize, tag_key, key, encode_filter, fold, clean_filter, readable, authorize
+- [plugins/bsc-chat/src/Application/Inbox/ThreadSummary.php](../../../plugins/bsc-chat/src/Application/Inbox/ThreadSummary.php) — build, reason, taken_reason, short
+- [plugins/bsc-chat/src/Application/Inbox/Transfer.php](../../../plugins/bsc-chat/src/Application/Inbox/Transfer.php) — __construct, take, request, assign, resume, resolve, request_from_turn, change
+- [plugins/bsc-chat/src/Application/Inbox/WindowStatus.php](../../../plugins/bsc-chat/src/Application/Inbox/WindowStatus.php) — __construct, for_thread, public_view, build
+- [plugins/bsc-chat/src/Application/Knowledge/ApprovedPairs.php](../../../plugins/bsc-chat/src/Application/Knowledge/ApprovedPairs.php) — __construct, record, load, parse
+- [plugins/bsc-chat/src/Application/Knowledge/CheckCompatibility.php](../../../plugins/bsc-chat/src/Application/Knowledge/CheckCompatibility.php) — __construct, check, answer, order_part, derive, mentions_health, clean_source, name, usable
+- [plugins/bsc-chat/src/Application/Knowledge/FindAnswer.php](../../../plugins/bsc-chat/src/Application/Knowledge/FindAnswer.php) — __construct, find, purge_gaps, entries, entry, gaps, allow, question, record, protect, score, groups_of, synonym_points, near_any, fold, topics_of, guess_topic, tokens, stem
+- [plugins/bsc-chat/src/Application/Knowledge/RoutineOrder.php](../../../plugins/bsc-chat/src/Application/Knowledge/RoutineOrder.php) — compare, sequence, is_night_only
+- [plugins/bsc-chat/src/Application/Knowledge/SaveEntry.php](../../../plugins/bsc-chat/src/Application/Knowledge/SaveEntry.php) — __construct, save, delete, write, close_gap, gap_view, allow, text, day
+- [plugins/bsc-chat/src/Application/Loyalty/CustomerSummary.php](../../../plugins/bsc-chat/src/Application/Loyalty/CustomerSummary.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Loyalty/GetBalance.php](../../../plugins/bsc-chat/src/Application/Loyalty/GetBalance.php) — __construct, execute
+- [plugins/bsc-chat/src/Application/Loyalty/GiftSelection.php](../../../plugins/bsc-chat/src/Application/Loyalty/GiftSelection.php) — __construct, create, open, offers
+- [plugins/bsc-chat/src/Application/Loyalty/PointsValue.php](../../../plugins/bsc-chat/src/Application/Loyalty/PointsValue.php) — __construct, cents, format_points, tiers, best_tier
+- [plugins/bsc-chat/src/Application/Loyalty/Referral.php](../../../plugins/bsc-chat/src/Application/Loyalty/Referral.php) — __construct, record
+- [plugins/bsc-chat/src/Application/Loyalty/SaveRoutine.php](../../../plugins/bsc-chat/src/Application/Loyalty/SaveRoutine.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Loyalty/SaveSkinProfile.php](../../../plugins/bsc-chat/src/Application/Loyalty/SaveSkinProfile.php) — __construct, handle, erase, read, for_context
+- [plugins/bsc-chat/src/Application/Loyalty/SegmentEligibility.php](../../../plugins/bsc-chat/src/Application/Loyalty/SegmentEligibility.php) — __construct, benefit
+- [plugins/bsc-chat/src/Application/Loyalty/TakeSpecialOrder.php](../../../plugins/bsc-chat/src/Application/Loyalty/TakeSpecialOrder.php) — __construct, handle, consent_text, requests_for_thread, export, erase, purge, persist, escalate, permitted, answer, resolve_product, injected, safe_name, verified_customer, required_deposit, exists, contact_name, subject, require_actor, say, sections, result
+- [plugins/bsc-chat/src/Application/OperationRejected.php](../../../plugins/bsc-chat/src/Application/OperationRejected.php) — __construct
+- [plugins/bsc-chat/src/Application/Operations/AuditQueries.php](../../../plugins/bsc-chat/src/Application/Operations/AuditQueries.php) — __construct, list, review, export, download, purge_expired, erase, replay, find, require_privacy, record, append, collect, snapshot, item, only_ref, number, code, action_filter, instant, email, uuid
+- [plugins/bsc-chat/src/Application/Operations/ChannelChecklist.php](../../../plugins/bsc-chat/src/Application/Operations/ChannelChecklist.php) — __construct, summarize, assert_ready, scope, channel, settings, label, shape, raw_key, config_step, evidence, real_past, templates, step
+- [plugins/bsc-chat/src/Application/Operations/ConnectionCheck.php](../../../plugins/bsc-chat/src/Application/Operations/ConnectionCheck.php) — __construct, fingerprint, scope, steps, inspect, verify_remote
+- [plugins/bsc-chat/src/Application/Operations/ControlSummary.php](../../../plugins/bsc-chat/src/Application/Operations/ControlSummary.php) — __construct, summarize, payments_review, limit_rows, web, attention, spend, percent, alert
+- [plugins/bsc-chat/src/Application/Operations/DailyDigest.php](../../../plugins/bsc-chat/src/Application/Operations/DailyDigest.php) — __construct, send, to_user, ids, validate, body
+- [plugins/bsc-chat/src/Application/Operations/HealthQueries.php](../../../plugins/bsc-chat/src/Application/Operations/HealthQueries.php) — __construct, validate, status, channels
+- [plugins/bsc-chat/src/Application/Operations/NotifyTeam.php](../../../plugins/bsc-chat/src/Application/Operations/NotifyTeam.php) — __construct, notify, to_user, deliver, ids, attempt
+- [plugins/bsc-chat/src/Application/Operations/PauseChannel.php](../../../plugins/bsc-chat/src/Application/Operations/PauseChannel.php) — __construct, handle, id
+- [plugins/bsc-chat/src/Application/Operations/ProviderKeys.php](../../../plugins/bsc-chat/src/Application/Operations/ProviderKeys.php) — __construct, status, save, delete, generate_encryption, change, write, install_state, assert_writable
+- [plugins/bsc-chat/src/Application/Operations/Reconcile.php](../../../plugins/bsc-chat/src/Application/Operations/Reconcile.php) — __construct, run
+- [plugins/bsc-chat/src/Application/Operations/Retention.php](../../../plugins/bsc-chat/src/Application/Operations/Retention.php) — __construct, export, erase, run, validate_email
+- [plugins/bsc-chat/src/Application/Outreach/AdvanceSequence.php](../../../plugins/bsc-chat/src/Application/Outreach/AdvanceSequence.php) — __construct, start, before_send, finished, stop, halt, ensure_second, schedule, job_id, answer, uuid
+- [plugins/bsc-chat/src/Application/Outreach/ArbitrateSend.php](../../../plugins/bsc-chat/src/Application/Outreach/ArbitrateSend.php) — __construct, decide, plan, beats, normalize, result
+- [plugins/bsc-chat/src/Application/Outreach/AskReview.php](../../../plugins/bsc-chat/src/Application/Outreach/AskReview.php) — __construct, pick_product, review_url, plan, withdraw, before_send, finished, arbitrate, with_product, section, drop
+- [plugins/bsc-chat/src/Application/Outreach/AutomationQueries.php](../../../plugins/bsc-chat/src/Application/Outreach/AutomationQueries.php) — __construct, list, update, cancel_pending, validate, missing, status_of, requires_template, item, state, write, funnel_for, funnel_item
+- [plugins/bsc-chat/src/Application/Outreach/BuildAudience.php](../../../plugins/bsc-chat/src/Application/Outreach/BuildAudience.php) — __construct, handle, select, ids
+- [plugins/bsc-chat/src/Application/Outreach/CampaignOutcome.php](../../../plugins/bsc-chat/src/Application/Outreach/CampaignOutcome.php) — __construct, handle, empty
+- [plugins/bsc-chat/src/Application/Outreach/CampaignResults.php](../../../plugins/bsc-chat/src/Application/Outreach/CampaignResults.php) — compute, lift, z
+- [plugins/bsc-chat/src/Application/Outreach/CancelFollowup.php](../../../plugins/bsc-chat/src/Application/Outreach/CancelFollowup.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Outreach/ChooseChannel.php](../../../plugins/bsc-chat/src/Application/Outreach/ChooseChannel.php) — __construct, key, choose, finish, read, pick, taken, recorded, refusal, drop, answer, token
+- [plugins/bsc-chat/src/Application/Outreach/DraftCopy.php](../../../plugins/bsc-chat/src/Application/Outreach/DraftCopy.php) — __construct, propose, manual, approve, reject, verified, render, meta_text, valid_value, violation, request, parse_model, build, used, fold, seal, intact, shape, outcome
+- [plugins/bsc-chat/src/Application/Outreach/EvaluateTriggers.php](../../../plugins/bsc-chat/src/Application/Outreach/EvaluateTriggers.php) — __construct, evaluate, apply, cancel, person, job_id, skip
+- [plugins/bsc-chat/src/Application/Outreach/InterestList.php](../../../plugins/bsc-chat/src/Application/Outreach/InterestList.php) — __construct, register, members, interest_id, job_id, index, uuid_from, uuid
+- [plugins/bsc-chat/src/Application/Outreach/IssueOffer.php](../../../plugins/bsc-chat/src/Application/Outreach/IssueOffer.php) — __construct, issue, state, guarded, locked, existing_or, remaining, result
+- [plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php](../../../plugins/bsc-chat/src/Application/Outreach/NotifyInterested.php) — __construct, published, before_send, close, offer
+- [plugins/bsc-chat/src/Application/Outreach/NotifyRestock.php](../../../plugins/bsc-chat/src/Application/Outreach/NotifyRestock.php) — __construct, inventory_changed, before_send, close, active, offer
+- [plugins/bsc-chat/src/Application/Outreach/OfferRecoveryCoupon.php](../../../plugins/bsc-chat/src/Application/Outreach/OfferRecoveryCoupon.php) — __construct, decorate, coupon_text, confirm, retire, reason, without
+- [plugins/bsc-chat/src/Application/Outreach/OfferReferral.php](../../../plugins/bsc-chat/src/Application/Outreach/OfferReferral.php) — __construct, valid_program, attach, finished, evaluate, section, release
+- [plugins/bsc-chat/src/Application/Outreach/OutreachQueries.php](../../../plugins/bsc-chat/src/Application/Outreach/OutreachQueries.php) — __construct, jobs, rules, public_job
+- [plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php](../../../plugins/bsc-chat/src/Application/Outreach/PlanBirthday.php) — __construct, parse_month_day, falls_on, ask, learn, benefit, before_send, finished, guard, birthday, subject, check_coupon, blocker, release, vars, say, skip, error, token
+- [plugins/bsc-chat/src/Application/Outreach/PlanReactivation.php](../../../plugins/bsc-chat/src/Application/Outreach/PlanReactivation.php) — __construct, plan, before_send, finished, eligible, due_at, subject_of, guard, subject, last, cancel_slot, on
+- [plugins/bsc-chat/src/Application/Outreach/PlanReorder.php](../../../plugins/bsc-chat/src/Application/Outreach/PlanReorder.php) — __construct, repeat, defer, plan, before_send, finished, sections, judge, from_reserve, from_agenda, cancel_job, job_id, period, slot, date_label, result, subject_of, money, clean, join_names, signature, say, section, compose, available, offer, pending, model, cycle, guard, subject, history, prefs, default_days, cancel_slot, on
+- [plugins/bsc-chat/src/Application/Outreach/PrepareSeasonal.php](../../../plugins/bsc-chat/src/Application/Outreach/PrepareSeasonal.php) — __construct, run, campaign_id, draft
+- [plugins/bsc-chat/src/Application/Outreach/RecordConsent.php](../../../plugins/bsc-chat/src/Application/Outreach/RecordConsent.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Outreach/RecoverCart.php](../../../plugins/bsc-chat/src/Application/Outreach/RecoverCart.php) — __construct, schedule, before_send, finished, state, payment, due_at, read_facts, from_agenda, from_reserve, totals, compose, cancel, subject, matches_cart, job_id, period, money, safe_url, on, result
+- [plugins/bsc-chat/src/Application/Outreach/ReplenishmentClock.php](../../../plugins/bsc-chat/src/Application/Outreach/ReplenishmentClock.php) — __construct, runout, lead_days, plan, before_send, finished, is_own, signature, compose, money, available, pending, model, days, guard, subject, history, prefs, cancel_own, on
+- [plugins/bsc-chat/src/Application/Outreach/ReserveContact.php](../../../plugins/bsc-chat/src/Application/Outreach/ReserveContact.php) — __construct, parse, key, reserve, finish, reconcile_stale, blocker, drop, subject, token
+- [plugins/bsc-chat/src/Application/Outreach/ScheduleCampaign.php](../../../plugins/bsc-chat/src/Application/Outreach/ScheduleCampaign.php) — __construct, schedule, enqueue, advance, follow, touch, cancel, summary, count, ids
+- [plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php](../../../plugins/bsc-chat/src/Application/Outreach/ScheduleFollowup.php) — __construct, handle, uuid, due, cancel_restock
+- [plugins/bsc-chat/src/Application/Outreach/SeasonCalendar.php](../../../plugins/bsc-chat/src/Application/Outreach/SeasonCalendar.php) — __construct, from_file, occurrences, find, holidays, is_holiday, send_day, due, pending, easter, resolve, check_pending, int_in, check_year, midnight
+- [plugins/bsc-chat/src/Application/Outreach/SubmitTemplate.php](../../../plugins/bsc-chat/src/Application/Outreach/SubmitTemplate.php) — __construct, submit, fail, result
+- [plugins/bsc-chat/src/Application/Outreach/Triggers/AskedNoPurchase.php](../../../plugins/bsc-chat/src/Application/Outreach/Triggers/AskedNoPurchase.php) — kind, hits
+- [plugins/bsc-chat/src/Application/Outreach/Triggers/BoughtDaysAgo.php](../../../plugins/bsc-chat/src/Application/Outreach/Triggers/BoughtDaysAgo.php) — __construct, kind, hits
+- [plugins/bsc-chat/src/Application/Outreach/Triggers/FirstPurchase.php](../../../plugins/bsc-chat/src/Application/Outreach/Triggers/FirstPurchase.php) — __construct, kind, hits
+- [plugins/bsc-chat/src/Application/Outreach/Triggers/Inactive.php](../../../plugins/bsc-chat/src/Application/Outreach/Triggers/Inactive.php) — __construct, kind, hits
+- [plugins/bsc-chat/src/Application/Outreach/Triggers/PointsExpiring.php](../../../plugins/bsc-chat/src/Application/Outreach/Triggers/PointsExpiring.php) — __construct, kind, hits
+- [plugins/bsc-chat/src/Application/Outreach/UpdateRules.php](../../../plugins/bsc-chat/src/Application/Outreach/UpdateRules.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Outreach/WatchVariant.php](../../../plugins/bsc-chat/src/Application/Outreach/WatchVariant.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Outreach/WithdrawConsent.php](../../../plugins/bsc-chat/src/Application/Outreach/WithdrawConsent.php) — __construct, handle_scope, handle
+- [plugins/bsc-chat/src/Application/Sales/Advise.php](../../../plugins/bsc-chat/src/Application/Sales/Advise.php) — __construct, handle, amount, safe_label
+- [plugins/bsc-chat/src/Application/Sales/ApprovedCheckout.php](../../../plugins/bsc-chat/src/Application/Sales/ApprovedCheckout.php) — __construct, enqueue
+- [plugins/bsc-chat/src/Application/Sales/AssistCheckout.php](../../../plugins/bsc-chat/src/Application/Sales/AssistCheckout.php) — __construct, handle, turn, duplicate, stop, clarify, propose, approve, deliver, event, text, section, expand, safe_label, result
+- [plugins/bsc-chat/src/Application/Sales/BindOrder.php](../../../plugins/bsc-chat/src/Application/Sales/BindOrder.php) — __construct, blocked, validate, shipping, stamp, link, pending, release, closed, recover_stale, raise, linked_session, safe_payable, resolve, session
+- [plugins/bsc-chat/src/Application/Sales/BudgetMemory.php](../../../plugins/bsc-chat/src/Application/Sales/BudgetMemory.php) — __construct, get, set, clear
+- [plugins/bsc-chat/src/Application/Sales/BuildSelection.php](../../../plugins/bsc-chat/src/Application/Sales/BuildSelection.php) — __construct, requests, is_bare_order, is_removal_correction, request, queries, singular, proposal, requested, build, resolve, edit, match_line
+- [plugins/bsc-chat/src/Application/Sales/CancelCart.php](../../../plugins/bsc-chat/src/Application/Sales/CancelCart.php) — __construct, handle, release
+- [plugins/bsc-chat/src/Application/Sales/ChangeAddress.php](../../../plugins/bsc-chat/src/Application/Sales/ChangeAddress.php) — __construct, handle, requests_for_thread, purge, resolve_request, settle, persist, escalate, closed_reason, annotate, refuse, say, texts, on, exists, verified, safe_url, clean_address, result
+- [plugins/bsc-chat/src/Application/Sales/CompleteRoutine.php](../../../plugins/bsc-chat/src/Application/Sales/CompleteRoutine.php) — __construct, suggest, decline, valid_key, read_cart, pick, candidate, compatible, cited_offer, item, none, safe_label
+- [plugins/bsc-chat/src/Application/Sales/ConfirmCod.php](../../../plugins/bsc-chat/src/Application/Sales/ConfirmCod.php) — __construct, offered, deposit_for, late_payment, question, body, sections, sweep, handle, handle_button, reply_text, confirm_by_advisor, record, ask, review, apply, enter_review, hold, text, after, say, team_event, wake, transact, label
+- [plugins/bsc-chat/src/Application/Sales/ConfirmSelection.php](../../../plugins/bsc-chat/src/Application/Sales/ConfirmSelection.php) — __construct, marker, affirms, yes_shaped, clean, doubtful, rejects, state, blank, evaluate, doubt, seed, extend, items, item, accept, propose, resolve, recheck, requote, clarify
+- [plugins/bsc-chat/src/Application/Sales/FreeShippingGap.php](../../../plugins/bsc-chat/src/Application/Sales/FreeShippingGap.php) — __construct, missing_cents, evaluate, reply, to_cents, format, shippable_subtotal, none
+- [plugins/bsc-chat/src/Application/Sales/GetDepositStatus.php](../../../plugins/bsc-chat/src/Application/Sales/GetDepositStatus.php) — __construct, execute
+- [plugins/bsc-chat/src/Application/Sales/GiftFinder.php](../../../plugins/bsc-chat/src/Application/Sales/GiftFinder.php) — __construct, suggest, occasion_key, eligible, candidate, gift_facts, distinct, reply, plain, section, item, safe_label
+- [plugins/bsc-chat/src/Application/Sales/GuestProfile.php](../../../plugins/bsc-chat/src/Application/Sales/GuestProfile.php) — eligible, parse
+- [plugins/bsc-chat/src/Application/Sales/LinkRules.php](../../../plugins/bsc-chat/src/Application/Sales/LinkRules.php) — __construct, check, check_bot, validate_offer
+- [plugins/bsc-chat/src/Application/Sales/OnPaid.php](../../../plugins/bsc-chat/src/Application/Sales/OnPaid.php) — __construct, confirmed_for, approval, sweep, handle, accredited, review, rebuild, settled, confirm, texts, session
+- [plugins/bsc-chat/src/Application/Sales/OnTracking.php](../../../plugins/bsc-chat/src/Application/Sales/OnTracking.php) — __construct, carrier, code, fingerprint, digest, stages, promotions_suspended, sweep, handle, skip, guide, owner, notify, annotate, texts
+- [plugins/bsc-chat/src/Application/Sales/OrderRequest.php](../../../plugins/bsc-chat/src/Application/Sales/OrderRequest.php) — guest_profile, intent, number, address
+- [plugins/bsc-chat/src/Application/Sales/PrepareLink.php](../../../plugins/bsc-chat/src/Application/Sales/PrepareLink.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Sales/ProfileChoice.php](../../../plugins/bsc-chat/src/Application/Sales/ProfileChoice.php) — __construct, choose, complete, pending_fields, asks_sensitive, plain
+- [plugins/bsc-chat/src/Application/Sales/QuoteCart.php](../../../plugins/bsc-chat/src/Application/Sales/QuoteCart.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Sales/ReconcileOrder.php](../../../plugins/bsc-chat/src/Application/Sales/ReconcileOrder.php) — __construct, paid, refunded, reasons, observe, settle_visibility, flag, problem, review, result
+- [plugins/bsc-chat/src/Application/Sales/RedeemCart.php](../../../plugins/bsc-chat/src/Application/Sales/RedeemCart.php) — __construct, preview, apply, settle, roll_back, session, applied_here, usable, current, review
+- [plugins/bsc-chat/src/Application/Sales/ResendPayLink.php](../../../plugins/bsc-chat/src/Application/Sales/ResendPayLink.php) — __construct, handle, hand_off, escalate, why_not, refuse, say, texts, on, exists, verified, safe_access, safe_url, result
+- [plugins/bsc-chat/src/Application/Sales/ReserveForPickup.php](../../../plugins/bsc-chat/src/Application/Sales/ReserveForPickup.php) — __construct, availability, reserve, collect, cancel, expire, finish, guard, product, variant
+- [plugins/bsc-chat/src/Application/Sales/ResolveLink.php](../../../plugins/bsc-chat/src/Application/Sales/ResolveLink.php) — __construct, handle, for_delivery, resolve
+- [plugins/bsc-chat/src/Application/Sales/RoutineAdvisor.php](../../../plugins/bsc-chat/src/Application/Sales/RoutineAdvisor.php) — __construct, handle, health_risk, can_ask_consent, declines, asked, dedup_key, remembers_condition, awaiting_consent, progress, questions, valid_wording, visible, without_current, replay, index_of, complete, known, ask, propose, curate, sheet, fits, in_use_order, remember, ranked, bundle, result, amount, safe_label
+- [plugins/bsc-chat/src/Application/Sales/SalesQueries.php](../../../plugins/bsc-chat/src/Application/Sales/SalesQueries.php) — __construct, products, cart, orders, valid_summary, product_data, empty_cart, cart_data
+- [plugins/bsc-chat/src/Application/Sales/ShareLink.php](../../../plugins/bsc-chat/src/Application/Sales/ShareLink.php) — __construct, handle
+- [plugins/bsc-chat/src/Application/Sales/VerifyCustomer.php](../../../plugins/bsc-chat/src/Application/Sales/VerifyCustomer.php) — __construct, request, confirm
+- [plugins/bsc-chat/src/Application/Sales/WhatsAppCheckout.php](../../../plugins/bsc-chat/src/Application/Sales/WhatsAppCheckout.php) — start, marker, pending, advance, forget_profile_field, profile, missing, lines, retry, ask, fold, value
+- [plugins/bsc-chat/src/Application/Sales/WhatsAppIdentity.php](../../../plugins/bsc-chat/src/Application/Sales/WhatsAppIdentity.php) — __construct, request
+- [plugins/bsc-chat/src/Application/Sales/WhatsAppLink.php](../../../plugins/bsc-chat/src/Application/Sales/WhatsAppLink.php) — requested, marker, answer
+- [plugins/bsc-chat/src/Application/Sales/WhatsAppOptions.php](../../../plugins/bsc-chat/src/Application/Sales/WhatsAppOptions.php) — remember, options, selection
+- [plugins/bsc-chat/src/Application/Sales/WithinBudget.php](../../../plugins/bsc-chat/src/Application/Sales/WithinBudget.php) — parse, mentions, clears, strip, select, combo, gate, open, fits, distance, product, normalize, words_to_int, amounts, cue_ok, number, is_range, pair, shipping
+- [plugins/bsc-chat/src/Application/Simulation/Practice.php](../../../plugins/bsc-chat/src/Application/Simulation/Practice.php) — initial, normalize, interpret, apply, transport_id, view, message, cop, describe
+- [plugins/bsc-chat/src/Application/Simulation/PracticeCatalog.php](../../../plugins/bsc-chat/src/Application/Simulation/PracticeCatalog.php) — sensitive, accepts, family, matches, lookup
+- [plugins/bsc-chat/src/Application/Simulation/PracticeSession.php](../../../plugins/bsc-chat/src/Application/Simulation/PracticeSession.php) — states, public_event, inputs, read, timeline, project, phrase, command
+- [plugins/bsc-chat/src/Application/Simulation/ProjectViews.php](../../../plugins/bsc-chat/src/Application/Simulation/ProjectViews.php) — read_home, read_conversations, conv_list, conv_find, conv_items, conv_state, conv_owner_id, conv_owner_name, conv_preview, conv_window, conv_now, conv_messages, conv_message, conv_raw, conv_cart, practice_cart, conv_orders, conv_products, conv_offer, conv_skus, conv_agents, read_campaigns, camp_local, camp_status, camp_allows, camp_result, camp_all, camp_extras, camp_id, camp_body, camp_iso, camp_public, camp_results, rep_windows, read_reports, rep_build, rep_period, rep_day, rep_micros, rep_small, rep_tally, rep_protect, rep_cells, rep_episodes, rep_service, rep_stat, rep_hours, rep_clock, rep_products, rep_campaigns, rep_comments, rep_export, rep_flatten, rep_cell, rep_demand, read_assistant, asst_versions, asst_settings_page, asst_simulate, asst_topic, asst_entries, asst_entries_page, asst_gaps, asst_gaps_page, asst_answer, asst_tokens, asst_guides, asst_guide_summary, asst_autonomy, asst_examples, asst_playground, asst_turn, asst_limit, asst_iso, asst_moment, asst_day, read_automations, auto_list, auto_rules, auto_extensions, auto_jobs, auto_followups_page, read_settings, sett_channels, sett_last_inbound, sett_step, sett_providers, sett_audit, sett_log, sett_review, read_team, team_user_id, team_threads, team_plans, team_roster, size, context, with_practice_threads, fold, read, command, apply_delta, plan_pause, plan_thread, plan_payment, plan_campaign
+- [plugins/bsc-chat/src/Application/Simulation/Run.php](../../../plugins/bsc-chat/src/Application/Simulation/Run.php) — __construct, start, resume, sweep, draw, id, slot, effects, describe, submit, advance, events, restart, end, callback, accept, commit, guard, refresh, clock, view, mac, build, clean, canonical, stamp
+- [plugins/bsc-chat/src/Application/Simulation/SalesScenario.php](../../../plugins/bsc-chat/src/Application/Simulation/SalesScenario.php) — quote, __construct, find, current, replace, cancel, order_ids, financial
+- [plugins/bsc-chat/src/Application/Web/AddToCart.php](../../../plugins/bsc-chat/src/Application/Web/AddToCart.php) — __construct, offer, add, line, id, current, quote, verify, mac, canonical, held, summary
+- [plugins/bsc-chat/src/Application/Web/CheckoutAction.php](../../../plugins/bsc-chat/src/Application/Web/CheckoutAction.php) — __construct, preview, go, find
+- [plugins/bsc-chat/src/Application/Web/ContinueOnWhatsApp.php](../../../plugins/bsc-chat/src/Application/Web/ContinueOnWhatsApp.php) — __construct, available, link, redeem, claim_summary, summarize, plain, take_summary, forget, erase_session, purge, official_number, on, session_alive, permitted, new_code, sections, section, parse, result
+- [plugins/bsc-chat/src/Application/Web/LeaveContact.php](../../../plugins/bsc-chat/src/Application/Web/LeaveContact.php) — __construct, normalize_phone, offer, handle, withdraw, contact_for_thread, export, erase, require_actor, purge, persist, note, on, closed, session_alive, permitted, read_opening, clean_name, reject, say, result, sections
+- [plugins/bsc-chat/src/Application/Web/NudgeRules.php](../../../plugins/bsc-chat/src/Application/Web/NudgeRules.php) — __construct, decide, gap, offer, line, valid, format, none
+- [plugins/bsc-chat/src/Application/Web/PageContext.php](../../../plugins/bsc-chat/src/Application/Web/PageContext.php) — __construct, record, current, label, cart, now
+- [plugins/bsc-chat/src/Application/Web/ProductCards.php](../../../plugins/bsc-chat/src/Application/Web/ProductCards.php) — __construct, marker, strip, decorate
+- [plugins/bsc-chat/src/Application/Web/RecordHandoffSummary.php](../../../plugins/bsc-chat/src/Application/Web/RecordHandoffSummary.php) — __construct, describe, record
+- [plugins/bsc-chat/src/Application/Web/WebNudge.php](../../../plugins/bsc-chat/src/Application/Web/WebNudge.php) — __construct, decide
+- [plugins/bsc-chat/src/Application/Web/WhatsAppNumber.php](../../../plugins/bsc-chat/src/Application/Web/WhatsAppNumber.php) — __construct, normalize, status, current, save
+- [plugins/bsc-chat/src/Application/Workshops/AnnounceSeats.php](../../../plugins/bsc-chat/src/Application/Workshops/AnnounceSeats.php) — __construct, handle, close_waits
+- [plugins/bsc-chat/src/Application/Workshops/BuildSessionCart.php](../../../plugins/bsc-chat/src/Application/Workshops/BuildSessionCart.php) — __construct, fingerprint, origin_text, handle, clean, done
+- [plugins/bsc-chat/src/Application/Workshops/CheckIn.php](../../../plugins/bsc-chat/src/Application/Workshops/CheckIn.php) — __construct, can_confirm, issue, preview, confirm, resolve, open, seat, result
+- [plugins/bsc-chat/src/Application/Workshops/DeliverSeatNotice.php](../../../plugins/bsc-chat/src/Application/Workshops/DeliverSeatNotice.php) — __construct, handle, by_template, noted
+- [plugins/bsc-chat/src/Application/Workshops/NotifySeats.php](../../../plugins/bsc-chat/src/Application/Workshops/NotifySeats.php) — __construct, wish_id, join, seats_changed, twin, claimed, inventory_changed, plan, before_send, finished, close, evaluate, judge_wish, fits, best, reopen, close_wish, put_back, subject, plain, on
+- [plugins/bsc-chat/src/Application/Workshops/OnBookingConfirmed.php](../../../plugins/bsc-chat/src/Application/Workshops/OnBookingConfirmed.php) — __construct, state, describe, handle, released, forget_release, transfer_request, classify, sections, text, render_line, parts, when, plain, key, deliver, escalate
+- [plugins/bsc-chat/src/Application/Workshops/PlanReminder.php](../../../plugins/bsc-chat/src/Application/Workshops/PlanReminder.php) — __construct, line_key, job_id, plan, before_send, finished, evaluate, judge_line, ineligible, judge, guard, on
+- [plugins/bsc-chat/src/Application/Workshops/PrepareBookingLink.php](../../../plugins/bsc-chat/src/Application/Workshops/PrepareBookingLink.php) — __construct, handle, apply, fields, binding
+- [plugins/bsc-chat/src/Application/Workshops/QuoteSeats.php](../../../plugins/bsc-chat/src/Application/Workshops/QuoteSeats.php) — __construct, quote
+- [plugins/bsc-chat/src/Application/Workshops/RequestSeatWait.php](../../../plugins/bsc-chat/src/Application/Workshops/RequestSeatWait.php) — __construct, asks, seats_in, handle, say, fold
+- [plugins/bsc-chat/src/Application/Workshops/SeatTemplate.php](../../../plugins/bsc-chat/src/Application/Workshops/SeatTemplate.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Application/Workshops/SeatWindow.php](../../../plugins/bsc-chat/src/Application/Workshops/SeatWindow.php) — __construct, __invoke
+
+## bsc-chat/Domain
+
+- [plugins/bsc-chat/src/Domain/Analytics/AttributionPolicy.php](../../../plugins/bsc-chat/src/Domain/Analytics/AttributionPolicy.php) — __construct, code, utm, click, assign, funnel, project, micros, after
+- [plugins/bsc-chat/src/Domain/Analytics/EpisodePolicy.php](../../../plugins/bsc-chat/src/Domain/Analytics/EpisodePolicy.php) — __construct, micros, split
+- [plugins/bsc-chat/src/Domain/Analytics/MetricDefinitions.php](../../../plugins/bsc-chat/src/Domain/Analytics/MetricDefinitions.php) — catalog, bounds, spend, roas, join, export_row, add_money, finish, campaigns, totals, unattributed, midnight
+- [plugins/bsc-chat/src/Domain/Analytics/MoneyMovement.php](../../../plugins/bsc-chat/src/Domain/Analytics/MoneyMovement.php) — key, make, line, day, dedupe, hold, totals, orders, by_day_sku
+- [plugins/bsc-chat/src/Domain/Analytics/ResponseClock.php](../../../plugins/bsc-chat/src/Domain/Analytics/ResponseClock.php) — measure
+- [plugins/bsc-chat/src/Domain/Assistant/AssistantPolicy.php](../../../plugins/bsc-chat/src/Domain/Assistant/AssistantPolicy.php) — is_opt_out, opt_out_scope, asks_how_to_opt_out, matches, clauses, whole_message, negated, patterns, health_risk, off_topic, denies_action, local
+- [plugins/bsc-chat/src/Domain/Assistant/AutonomyLevel.php](../../../plugins/bsc-chat/src/Domain/Assistant/AutonomyLevel.php) — rank, is_automatic
+- [plugins/bsc-chat/src/Domain/Assistant/Decision.php](../../../plugins/bsc-chat/src/Domain/Assistant/Decision.php) — __construct, for_intent
+- [plugins/bsc-chat/src/Domain/Assistant/DecisionReason.php](../../../plugins/bsc-chat/src/Domain/Assistant/DecisionReason.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Domain/Assistant/DecisionRoute.php](../../../plugins/bsc-chat/src/Domain/Assistant/DecisionRoute.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Domain/Assistant/Intent.php](../../../plugins/bsc-chat/src/Domain/Assistant/Intent.php) — from_response
+- [plugins/bsc-chat/src/Domain/Assistant/Playbook.php](../../../plugins/bsc-chat/src/Domain/Assistant/Playbook.php) — __construct, from_array, discarded, allows, to_array, is_empty, too_long, parts, same_as, over, text, closed, clean
+- [plugins/bsc-chat/src/Domain/Assistant/SafeContext.php](../../../plugins/bsc-chat/src/Domain/Assistant/SafeContext.php) — __construct
+- [plugins/bsc-chat/src/Domain/Assistant/SaleState.php](../../../plugins/bsc-chat/src/Domain/Assistant/SaleState.php) — __construct, empty, is_empty, missing, observe, render, fold, last_label, presentation_in, budget_in
+- [plugins/bsc-chat/src/Domain/Assistant/ScriptDefaults.php](../../../plugins/bsc-chat/src/Domain/Assistant/ScriptDefaults.php) — default_script, sources, defaults
+- [plugins/bsc-chat/src/Domain/Inbox/Conversation.php](../../../plugins/bsc-chat/src/Domain/Inbox/Conversation.php) — __construct, request_human, take, assign, resume, resolve, reopen, accepts_bot_reply, receive_event, owned_by, assert_version, next_message, transition
+- [plugins/bsc-chat/src/Domain/Inbox/ConversationState.php](../../../plugins/bsc-chat/src/Domain/Inbox/ConversationState.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Domain/Inbox/Delivery.php](../../../plugins/bsc-chat/src/Domain/Inbox/Delivery.php) — apply_receipt
+- [plugins/bsc-chat/src/Domain/Inbox/Identity.php](../../../plugins/bsc-chat/src/Domain/Inbox/Identity.php) — __construct, is_verified_at
+- [plugins/bsc-chat/src/Domain/Inbox/MediaKind.php](../../../plugins/bsc-chat/src/Domain/Inbox/MediaKind.php) — from_type, needs_human, reply_key, reason
+- [plugins/bsc-chat/src/Domain/Inbox/Message.php](../../../plugins/bsc-chat/src/Domain/Inbox/Message.php) — __construct, is_internal, is_note
+- [plugins/bsc-chat/src/Domain/Inbox/Rating.php](../../../plugins/bsc-chat/src/Domain/Inbox/Rating.php) — __construct, from_payload, payload, payloads, is_complaint_reason
+- [plugins/bsc-chat/src/Domain/Inbox/RichMessage.php](../../../plugins/bsc-chat/src/Domain/Inbox/RichMessage.php) — __construct, build, card_from_offer, wire_id, wire_replies, resolve, status_label, to_text, clean, check_card, format, is_own, check_replies
+- [plugins/bsc-chat/src/Domain/Inbox/Shift.php](../../../plugins/bsc-chat/src/Domain/Inbox/Shift.php) — __construct, from_strings, on_duty, window_strings, zone_valid
+- [plugins/bsc-chat/src/Domain/Inbox/ThreadLink.php](../../../plugins/bsc-chat/src/Domain/Inbox/ThreadLink.php) — __construct, between, is_active, involves, other, revoked
+- [plugins/bsc-chat/src/Domain/Knowledge/Compatibility.php](../../../plugins/bsc-chat/src/Domain/Knowledge/Compatibility.php) — __construct, from_record, is_sensitive, has_sensitive_family, present, clean
+- [plugins/bsc-chat/src/Domain/Knowledge/Entry.php](../../../plugins/bsc-chat/src/Domain/Knowledge/Entry.php) — __construct, plain, day_start, day_end, day_label, moment, live_at, to_array
+- [plugins/bsc-chat/src/Domain/Loyalty/SkinProfile.php](../../../plugins/bsc-chat/src/Domain/Loyalty/SkinProfile.php) — __construct, from_input, from_stored, to_stored, to_json, to_array, conflicts, canonical, subset, fold
+- [plugins/bsc-chat/src/Domain/Loyalty/SpecialOrder.php](../../../plugins/bsc-chat/src/Domain/Loyalty/SpecialOrder.php) — __construct, verified, key, clean_product, clean_catalog_name, name_ok, compose, clean_contact_name, parse_quantity
+- [plugins/bsc-chat/src/Domain/Outreach/Campaign.php](../../../plugins/bsc-chat/src/Domain/Outreach/Campaign.php) — __construct, create, check_text, with_audience, scheduled, completed, cancelled, move, window_start, in_window, from_array, to_array
+- [plugins/bsc-chat/src/Domain/Outreach/Consent.php](../../../plugins/bsc-chat/src/Domain/Outreach/Consent.php) — __construct, allows, public_data
+- [plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php](../../../plugins/bsc-chat/src/Domain/Outreach/ContactPolicy.php) — __construct, decide
+- [plugins/bsc-chat/src/Domain/Outreach/ControlGroup.php](../../../plugins/bsc-chat/src/Domain/Outreach/ControlGroup.php) — __construct, holds_out, split
+- [plugins/bsc-chat/src/Domain/Outreach/FrequencyCap.php](../../../plugins/bsc-chat/src/Domain/Outreach/FrequencyCap.php) — __construct, priority, recent, allows, quiet, next_open, day, local
+- [plugins/bsc-chat/src/Domain/Outreach/Offer.php](../../../plugins/bsc-chat/src/Domain/Outreach/Offer.php) — __construct, is_coupon, commitment, open_at, expires_at, discount_type, amount
+- [plugins/bsc-chat/src/Domain/Outreach/RecoveryCouponRule.php](../../../plugins/bsc-chat/src/Domain/Outreach/RecoveryCouponRule.php) — __construct, offer_at, period, cutoff, why_not, benefit, pesos, offer_for
+- [plugins/bsc-chat/src/Domain/Outreach/SeasonalDate.php](../../../plugins/bsc-chat/src/Domain/Outreach/SeasonalDate.php) — __construct, year, ymd, starts_at, prepare_from, is_preparing, send_day, campaign_name, zone
+- [plugins/bsc-chat/src/Domain/Outreach/Segment.php](../../../plugins/bsc-chat/src/Domain/Outreach/Segment.php) — __construct, from_array, to_array, since
+- [plugins/bsc-chat/src/Domain/Outreach/Sequence.php](../../../plugins/bsc-chat/src/Domain/Outreach/Sequence.php) — __construct, second_due, may_send, valid, stop_reason
+- [plugins/bsc-chat/src/Domain/Outreach/Trigger.php](../../../plugins/bsc-chat/src/Domain/Outreach/Trigger.php) — kind, hits
+- [plugins/bsc-chat/src/Domain/Sales/Cart.php](../../../plugins/bsc-chat/src/Domain/Sales/Cart.php) — __construct, subtotal
+- [plugins/bsc-chat/src/Domain/Sales/CartLine.php](../../../plugins/bsc-chat/src/Domain/Sales/CartLine.php) — __construct, subtotal
+- [plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php](../../../plugins/bsc-chat/src/Domain/Sales/CodConfirmation.php) — is_cod, window, reply_by, ask_by, can_move, valid_reason, offered, deposit_cents, hold_until, hold_allows, late_payment, interpret
+- [plugins/bsc-chat/src/Domain/Sales/LinkContext.php](../../../plugins/bsc-chat/src/Domain/Sales/LinkContext.php) — __construct, binding
+- [plugins/bsc-chat/src/Domain/Sales/Money.php](../../../plugins/bsc-chat/src/Domain/Sales/Money.php) — __construct, plus, times
+- [plugins/bsc-chat/src/Domain/Sales/OrderLink.php](../../../plugins/bsc-chat/src/Domain/Sales/OrderLink.php) — __construct, attempt, owner, same_checkout, is_covered_by, key
+- [plugins/bsc-chat/src/Domain/Sales/PreparedLink.php](../../../plugins/bsc-chat/src/Domain/Sales/PreparedLink.php) — __construct
+- [plugins/bsc-chat/src/Domain/Sales/ProductOffer.php](../../../plugins/bsc-chat/src/Domain/Sales/ProductOffer.php) — __construct
+- [plugins/bsc-chat/src/Domain/Sales/RedeemableLink.php](../../../plugins/bsc-chat/src/Domain/Sales/RedeemableLink.php) — __construct
+- [plugins/bsc-chat/src/Domain/Sales/Redemption.php](../../../plugins/bsc-chat/src/Domain/Sales/Redemption.php) — __construct, changed
+- [plugins/bsc-chat/src/Domain/Sales/RoutineQuestion.php](../../../plugins/bsc-chat/src/Domain/Sales/RoutineQuestion.php) — prompt, read, is_skip, is_health, is_persistent, conditional_hit, is_promise, is_unsafe, is_off_topic, fold, without_ampoule_products, sound, term_pattern, clauses, unnegated, first_unnegated, first_label, steps_in, budget_in
+- [plugins/bsc-chat/src/Domain/Sales/SecureLink.php](../../../plugins/bsc-chat/src/Domain/Sales/SecureLink.php) — __construct, token, __debugInfo, __serialize
+- [plugins/bsc-chat/src/Domain/Sales/SizeOptions.php](../../../plugins/bsc-chat/src/Domain/Sales/SizeOptions.php) — __construct, usable_for, ranked, volume
+
+## bsc-chat/Http
+
+- [plugins/bsc-chat/src/Http/AssistantController.php](../../../plugins/bsc-chat/src/Http/AssistantController.php) — __construct, bind, version
+- [plugins/bsc-chat/src/Http/AuditController.php](../../../plugins/bsc-chat/src/Http/AuditController.php) — __construct, bind, person
+- [plugins/bsc-chat/src/Http/AutomationsController.php](../../../plugins/bsc-chat/src/Http/AutomationsController.php) — __construct, bind, list, update, scope
+- [plugins/bsc-chat/src/Http/AutonomyController.php](../../../plugins/bsc-chat/src/Http/AutonomyController.php) — __construct, bind, matrix, change, examples, snapshot, cell, read_ledger, since, person
+- [plugins/bsc-chat/src/Http/CampaignsController.php](../../../plugins/bsc-chat/src/Http/CampaignsController.php) — __construct, bind, list, get, create, audience, schedule, cancel, results, expect, scope, view, public, uuid
+- [plugins/bsc-chat/src/Http/CartPage.php](../../../plugins/bsc-chat/src/Http/CartPage.php) — __construct, handle, show, challenge, session_key, expected_origin, same_origin, vars, render, reply
+- [plugins/bsc-chat/src/Http/ChannelSetupController.php](../../../plugins/bsc-chat/src/Http/ChannelSetupController.php) — __construct, connection_context, checklist, bind, listed
+- [plugins/bsc-chat/src/Http/ChannelsController.php](../../../plugins/bsc-chat/src/Http/ChannelsController.php) — __construct, bind, web
+- [plugins/bsc-chat/src/Http/ControlController.php](../../../plugins/bsc-chat/src/Http/ControlController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/DemandController.php](../../../plugins/bsc-chat/src/Http/DemandController.php) — __construct, scope, lost, objections, filters, now
+- [plugins/bsc-chat/src/Http/Errors.php](../../../plugins/bsc-chat/src/Http/Errors.php) — __construct, response
+- [plugins/bsc-chat/src/Http/ExtensionsController.php](../../../plugins/bsc-chat/src/Http/ExtensionsController.php) — __construct, bind, list, preview, confirm, person
+- [plugins/bsc-chat/src/Http/FollowupsController.php](../../../plugins/bsc-chat/src/Http/FollowupsController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/GuestProfileRoute.php](../../../plugins/bsc-chat/src/Http/GuestProfileRoute.php) — __construct, register, serve
+- [plugins/bsc-chat/src/Http/IdentityController.php](../../../plugins/bsc-chat/src/Http/IdentityController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/InboxController.php](../../../plugins/bsc-chat/src/Http/InboxController.php) — __construct, bind, revision, handle, validated, authorized_scope, resolve_actor, stored_message, project, detail, project_item
+- [plugins/bsc-chat/src/Http/InboxToolsController.php](../../../plugins/bsc-chat/src/Http/InboxToolsController.php) — __construct, bind, person, translate
+- [plugins/bsc-chat/src/Http/KnowledgeController.php](../../../plugins/bsc-chat/src/Http/KnowledgeController.php) — __construct, bind, answer, page, guarded, person
+- [plugins/bsc-chat/src/Http/LinkController.php](../../../plugins/bsc-chat/src/Http/LinkController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/MetaEndpoints.php](../../../plugins/bsc-chat/src/Http/MetaEndpoints.php) — whatsapp, connect, valid
+- [plugins/bsc-chat/src/Http/NotesController.php](../../../plugins/bsc-chat/src/Http/NotesController.php) — __construct, bind, handle
+- [plugins/bsc-chat/src/Http/NotifyController.php](../../../plugins/bsc-chat/src/Http/NotifyController.php) — __construct, bind, status, preferences, subscribe, unsubscribe, state
+- [plugins/bsc-chat/src/Http/OpsController.php](../../../plugins/bsc-chat/src/Http/OpsController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/PlaygroundController.php](../../../plugins/bsc-chat/src/Http/PlaygroundController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/PracticeAdviceController.php](../../../plugins/bsc-chat/src/Http/PracticeAdviceController.php) — __construct, scope, turn
+- [plugins/bsc-chat/src/Http/PrivacyController.php](../../../plugins/bsc-chat/src/Http/PrivacyController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/ProviderKeysController.php](../../../plugins/bsc-chat/src/Http/ProviderKeysController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/PublicGuard.php](../../../plugins/bsc-chat/src/Http/PublicGuard.php) — allow
+- [plugins/bsc-chat/src/Http/ReportsController.php](../../../plugins/bsc-chat/src/Http/ReportsController.php) — __construct, scope, get, export, filters, now
+- [plugins/bsc-chat/src/Http/RequestGuard.php](../../../plugins/bsc-chat/src/Http/RequestGuard.php) — __construct, actor, require_capability, authorize, authorize_take, authorize_assign, command, canonical
+- [plugins/bsc-chat/src/Http/RouteDescriptors.php](../../../plugins/bsc-chat/src/Http/RouteDescriptors.php) — discover, valid_value, valid_body, from_file, validate, path, markers, pattern_ok, input, query, handler, class_ok, valid_spec, range, marker, entry, overlaps
+- [plugins/bsc-chat/src/Http/RouteHandler.php](../../../plugins/bsc-chat/src/Http/RouteHandler.php) — scope
+- [plugins/bsc-chat/src/Http/Routes.php](../../../plugins/bsc-chat/src/Http/Routes.php) — __construct, support, discover, operation_ids, operation, rejected, uuid, bind, resolve_declared, register, allow_public, prepare, dispatch, etag, steady, matches, valid_query, valid_body
+- [plugins/bsc-chat/src/Http/SalesController.php](../../../plugins/bsc-chat/src/Http/SalesController.php) — __construct, bind
+- [plugins/bsc-chat/src/Http/ScriptController.php](../../../plugins/bsc-chat/src/Http/ScriptController.php) — __construct, scope, list, get, draft, preview, publish, revert, retire, compare, approve, revoke, sourced, stage, change, guarded, summary, detail, revoked, iso
+- [plugins/bsc-chat/src/Http/SearchController.php](../../../plugins/bsc-chat/src/Http/SearchController.php) — __construct, bind, order
+- [plugins/bsc-chat/src/Http/SimulationController.php](../../../plugins/bsc-chat/src/Http/SimulationController.php) — __construct, scope, scenarios, create, read, event, advance, view, command, delete, open, practice, shop, sweep, thread_ids
+- [plugins/bsc-chat/src/Http/TeamController.php](../../../plugins/bsc-chat/src/Http/TeamController.php) — __construct, bind, person
+- [plugins/bsc-chat/src/Http/VerificationPage.php](../../../plugins/bsc-chat/src/Http/VerificationPage.php) — __construct, render, submit
+- [plugins/bsc-chat/src/Http/WebCartController.php](../../../plugins/bsc-chat/src/Http/WebCartController.php) — __construct, login_cookie_name, has_login_cookie, server_ip, allow, context, offer, add, checkout, nudge, touch, rotation, consume, assert_enabled, site_origins, origin_list, normalize_ip
+- [plugins/bsc-chat/src/Http/WebChatController.php](../../../plugins/bsc-chat/src/Http/WebChatController.php) — __construct, server_ip, allow, open, send, poll, continue, contact, touch, rotation, consume, assert_enabled, site_origins, origin_list, normalize_ip
+- [plugins/bsc-chat/src/Http/WebhookController.php](../../../plugins/bsc-chat/src/Http/WebhookController.php) — __construct, register, challenge_text, verify, ingest, error
+- [plugins/bsc-chat/src/Http/WhatsAppVerificationRoute.php](../../../plugins/bsc-chat/src/Http/WhatsAppVerificationRoute.php) — __construct, register, customer, serve
+- [plugins/bsc-chat/src/Http/WorkshopPage.php](../../../plugins/bsc-chat/src/Http/WorkshopPage.php) — __construct, handle, register, kit_reply, staff_panel, expected_origin, same_origin, document, esc, reply
+
+## bsc-chat/Infrastructure
+
+- [plugins/bsc-chat/src/Infrastructure/AI/ConnectionDiagnostics.php](../../../plugins/bsc-chat/src/Infrastructure/AI/ConnectionDiagnostics.php) — __construct, checks, context, local, read, probe
+- [plugins/bsc-chat/src/Infrastructure/AI/ContextBuilder.php](../../../plugins/bsc-chat/src/Infrastructure/AI/ContextBuilder.php) — approved_guidance, build
+- [plugins/bsc-chat/src/Infrastructure/AI/DeepSeekClassifier.php](../../../plugins/bsc-chat/src/Infrastructure/AI/DeepSeekClassifier.php) — usage, __construct, classify, revalidate, valid_target, exchange, attempt
+- [plugins/bsc-chat/src/Infrastructure/AI/GeminiMediaAnalyzer.php](../../../plugins/bsc-chat/src/Infrastructure/AI/GeminiMediaAnalyzer.php) — __construct, __debugInfo, analyze
+- [plugins/bsc-chat/src/Infrastructure/AI/GroundingGuard.php](../../../plugins/bsc-chat/src/Infrastructure/AI/GroundingGuard.php) — check, markers, valid_marker, stock, facts, claims, backed_status, promises_delivery, names, context_names
+- [plugins/bsc-chat/src/Infrastructure/AI/HistoryContext.php](../../../plugins/bsc-chat/src/Infrastructure/AI/HistoryContext.php) — build, is_sensitive, minimize, has_content, first_chars, truncate, normalize, swap, sensitive_pattern, protect_quantities, safe_digit, safe_map, swap_numeral_runs, redact_capitalized, finish
+- [plugins/bsc-chat/src/Infrastructure/AI/LocalRules.php](../../../plugins/bsc-chat/src/Infrastructure/AI/LocalRules.php) — intercept, classify
+- [plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php](../../../plugins/bsc-chat/src/Infrastructure/AI/MarkdownReplies.php) — __construct, bundled, render, plain_text
+- [plugins/bsc-chat/src/Infrastructure/AI/MediaUsageStore.php](../../../plugins/bsc-chat/src/Infrastructure/AI/MediaUsageStore.php) — __construct, reserve, settle, operation
+- [plugins/bsc-chat/src/Infrastructure/AI/MeteredClassifier.php](../../../plugins/bsc-chat/src/Infrastructure/AI/MeteredClassifier.php) — __construct, classify
+- [plugins/bsc-chat/src/Infrastructure/AI/ModelReplyWriter.php](../../../plugins/bsc-chat/src/Infrastructure/AI/ModelReplyWriter.php) — __construct, usage, write, parse
+- [plugins/bsc-chat/src/Infrastructure/AI/PracticeQuota.php](../../../plugins/bsc-chat/src/Infrastructure/AI/PracticeQuota.php) — __construct, reserve, remaining, keys
+- [plugins/bsc-chat/src/Infrastructure/AI/ResponseGuard.php](../../../plugins/bsc-chat/src/Infrastructure/AI/ResponseGuard.php) — parse
+- [plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php](../../../plugins/bsc-chat/src/Infrastructure/AI/SimulatedAssistant.php) — read_turn, keep_budget, topic, postsale, order_number, order_reference, new_address, product_query, catalog_alias, classify, write, usage, message, plain, reply, order, budgeted, remembered, budget_reply, gather, head, usable, compose
+- [plugins/bsc-chat/src/Infrastructure/AI/SpeechTranscriber.php](../../../plugins/bsc-chat/src/Infrastructure/AI/SpeechTranscriber.php) — __construct, key_from_secrets, transcribe, parse, is_whisper, seconds, signals
+- [plugins/bsc-chat/src/Infrastructure/Analytics/AdsCsv.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/AdsCsv.php) — read
+- [plugins/bsc-chat/src/Infrastructure/Analytics/AnalyticsErasureStore.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/AnalyticsErasureStore.php) — __construct, unlink_threads, installed, list, change
+- [plugins/bsc-chat/src/Infrastructure/Analytics/MetaInsightsReader.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/MetaInsightsReader.php) — __construct, read, row
+- [plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAdSpendStore.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAdSpendStore.php) — __construct, replace, write
+- [plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAnalyticsStore.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/MySqlAnalyticsStore.php) — __construct, migrate, table, verify, put, literal, read, purge
+- [plugins/bsc-chat/src/Infrastructure/Analytics/MySqlInteractionProjectionStore.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/MySqlInteractionProjectionStore.php) — __construct, replace, assert_lock
+- [plugins/bsc-chat/src/Infrastructure/Analytics/TouchReader.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/TouchReader.php) — __construct, for_episode, episode, period, credits, clean
+- [plugins/bsc-chat/src/Infrastructure/Analytics/WooOrderReader.php](../../../plugins/bsc-chat/src/Infrastructure/Analytics/WooOrderReader.php) — __construct, paid_page, refunded_page, order, page, range, snapshots, safe, snapshot, minor, increment, utc, source
+- [plugins/bsc-chat/src/Infrastructure/Configuration.php](../../../plugins/bsc-chat/src/Infrastructure/Configuration.php) — value, flag, report, problems, parse, from_env, raw_constant, from_constant
+- [plugins/bsc-chat/src/Infrastructure/Db/Attendance.php](../../../plugins/bsc-chat/src/Infrastructure/Db/Attendance.php) — __construct, find, claim, kit, deliver_kit, revert_kit, export, erase, record, outcome, ids
+- [plugins/bsc-chat/src/Infrastructure/Db/AuditStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/AuditStore.php) — __construct, append, since, search
+- [plugins/bsc-chat/src/Infrastructure/Db/AutomationSettings.php](../../../plugins/bsc-chat/src/Infrastructure/Db/AutomationSettings.php) — __construct, read, save
+- [plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/AutonomyStore.php) — __construct, level, lock, set_level, last_auto_demotion, track, decide, stats, recent, ledger, examples, remember_example, iso, assert_scope, write, stamp
+- [plugins/bsc-chat/src/Infrastructure/Db/CampaignStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/CampaignStore.php) — __construct, transaction, insert, update, find, list, people, replace_members, members, mark_member, release_identity, campaign, account_hash, nullable, text, uuid, rows, write
+- [plugins/bsc-chat/src/Infrastructure/Db/CartStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/CartStore.php) — __construct, current, order_ids, replace, cancel, lock_thread, active_row, invalidate, hydrate, record, write, transact, contention, check_read
+- [plugins/bsc-chat/src/Infrastructure/Db/ChatStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ChatStore.php) — __construct, identity, thread, get, save, append, messages, mark_read, read_position, update, write, rows, one, hydrate, date, format, now, validate_id, uuid
+- [plugins/bsc-chat/src/Infrastructure/Db/CheckoutStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/CheckoutStore.php) — __construct, context, prepare, link, enqueue, receipt, reveal, one, write_one, date
+- [plugins/bsc-chat/src/Infrastructure/Db/ConfigStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ConfigStore.php) — __construct, scope, project, versions, get, active, published, draft, publish
+- [plugins/bsc-chat/src/Infrastructure/Db/ConsentStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ConsentStore.php) — __construct, transaction, assert_version, list, latest, append, lock_scope, hydrate, check_read
+- [plugins/bsc-chat/src/Infrastructure/Db/CorpusCases.php](../../../plugins/bsc-chat/src/Infrastructure/Db/CorpusCases.php) — __construct, add, total
+- [plugins/bsc-chat/src/Infrastructure/Db/EventStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/EventStore.php) — __construct, record, same_instagram_read, batches, claim, fresh, turn, channel_key, frame, uuid
+- [plugins/bsc-chat/src/Infrastructure/Db/FollowupStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/FollowupStore.php) — __construct, transaction, scope_key, account_hash, rules, save_rules, find, by_key, jobs, job_state, select, save_job, owner, evidence, rows, write
+- [plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php](../../../plugins/bsc-chat/src/Infrastructure/Db/InboxReader.php) — __construct, threads, list_filter, unread, alias, alias_sql, entry, page_threads, after_key, messages, cancel_reasons, changes, message, rows, date
+- [plugins/bsc-chat/src/Infrastructure/Db/InboxRevision.php](../../../plugins/bsc-chat/src/Infrastructure/Db/InboxRevision.php) — __construct, tag, scope, attention
+- [plugins/bsc-chat/src/Infrastructure/Db/InboxToolsStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/InboxToolsStore.php) — __construct, thread_scope, replies, put_reply, remove_reply, thread_tags, put_thread_tags, tag_catalog, filters, put_filters, snooze, release, hidden, due, waiting, attention, write, uuid
+- [plugins/bsc-chat/src/Infrastructure/Db/KnowledgeStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/KnowledgeStore.php) — __construct, insert, delete_draft, unlink_gaps, purge_gaps, update, find, entries, live, record_gap, gaps, gap, close_gap, entry, gap_row, write
+- [plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/MessageDeliveryStore.php) — __construct, provider_key, start, record, recover_uncertain, delivery_changes, denial_reason, one, write, date, validate_id
+- [plugins/bsc-chat/src/Infrastructure/Db/Migrations.php](../../../plugins/bsc-chat/src/Infrastructure/Db/Migrations.php) — __construct, parse, merge, state, apply, settle, present, alter, write
+- [plugins/bsc-chat/src/Infrastructure/Db/NotifyStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/NotifyStore.php) — __construct, preferences, save_preferences, subscribe, lock_name, unsubscribe, endpoints, protect_legacy, subscribers, delete_user, protect_row, seal, open, has_secret_column, subscriptions, claim, remember, holds, release, purge, chat_figures, chat_orders, write
+- [plugins/bsc-chat/src/Infrastructure/Db/OperationsRecovery.php](../../../plugins/bsc-chat/src/Infrastructure/Db/OperationsRecovery.php) — __construct, key, rows, write, reservations, payments, jobs
+- [plugins/bsc-chat/src/Infrastructure/Db/OperationsStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/OperationsStore.php) — __construct, key, initial, decode, state, metrics, pause, read_failed, gate
+- [plugins/bsc-chat/src/Infrastructure/Db/Outbox.php](../../../plugins/bsc-chat/src/Infrastructure/Db/Outbox.php) — __construct, incidents, acknowledge, claim, begin_transport, finish, recover, due_ids, date, token, validate_id, write
+- [plugins/bsc-chat/src/Infrastructure/Db/PlaybookStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/PlaybookStore.php) — __construct, draft, save_draft, publish, unpublish, live, published, overview, history, locked_draft, live_row, playbook_from, discarded_from, encode, missing_terms, draft_from, live_from, assert_intent, write
+- [plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/PrivacyStore.php) — __construct, export, erase, prune, base_total, extras, encode, customer, write
+- [plugins/bsc-chat/src/Infrastructure/Db/RedeemLinks.php](../../../plugins/bsc-chat/src/Infrastructure/Db/RedeemLinks.php) — __construct, find, claim, complete, release, valid, stamp, write, check
+- [plugins/bsc-chat/src/Infrastructure/Db/ReplyQueue.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ReplyQueue.php) — __construct, enqueue, enqueue_bot, enqueue_courtesy, enqueue_rating, has_rating, queue
+- [plugins/bsc-chat/src/Infrastructure/Db/RestockStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/RestockStore.php) — __construct, transaction, context, find, save
+- [plugins/bsc-chat/src/Infrastructure/Db/Schema.php](../../../plugins/bsc-chat/src/Infrastructure/Db/Schema.php) — __construct, cache_tag, missing_tables, rejected, core, discover_migrations, load_migration, template_valid, column_type, ready, pending, migrate, settings, options_table, version, assert_lock, definitions, catalog, table, verify
+- [plugins/bsc-chat/src/Infrastructure/Db/ScriptStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ScriptStore.php) — __construct, read, mutate, write
+- [plugins/bsc-chat/src/Infrastructure/Db/ShadowStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/ShadowStore.php) — __construct, claim, finish, spent, summary, export_identity, erase_identity, prune, check_ids
+- [plugins/bsc-chat/src/Infrastructure/Db/SkinProfileStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/SkinProfileStore.php) — __construct, read, save, withdraw, export_customer, erase_customer, authorized, decode, open, fail
+- [plugins/bsc-chat/src/Infrastructure/Db/TeamStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/TeamStore.php) — __construct, shifts, save_shift, settings, save_settings, waiting, loads, record_alert, write
+- [plugins/bsc-chat/src/Infrastructure/Db/TurnStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/TurnStore.php) — __construct, schedule, late, close, burst, cover, release, channel_key, moment, uuid
+- [plugins/bsc-chat/src/Infrastructure/Db/UnitOfWork.php](../../../plugins/bsc-chat/src/Infrastructure/Db/UnitOfWork.php) — __construct, uses_connection, run, run_or_join, lock, connection_id, assert_connection
+- [plugins/bsc-chat/src/Infrastructure/Db/UsageStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/UsageStore.php) — __construct, reserve, settle, admit, release_admission, summary, purge, tally, quota_key, global_usage, load, put, key, find, encode, decode
+- [plugins/bsc-chat/src/Infrastructure/Db/VerificationStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/VerificationStore.php) — __construct, issue, consume
+- [plugins/bsc-chat/src/Infrastructure/Db/WhatsAppIdentityStore.php](../../../plugins/bsc-chat/src/Infrastructure/Db/WhatsAppIdentityStore.php) — __construct, eligible, unlink, revoke_challenges, purge, verifier, preview, consume, issue
+- [plugins/bsc-chat/src/Infrastructure/DescriptorFiles.php](../../../plugins/bsc-chat/src/Infrastructure/DescriptorFiles.php) — names, load
+- [plugins/bsc-chat/src/Infrastructure/Meta/ChannelEvidence.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/ChannelEvidence.php) — __construct, wordpress, save_latest, fingerprint, verified, accepted, received, status, record, base
+- [plugins/bsc-chat/src/Infrastructure/Meta/ChannelPolicy.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/ChannelPolicy.php) — __construct, opens_window, decide, window_seconds, capabilities, resolve, reason_text, check_media, screen_identifiers, first_allowed
+- [plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/EventCodec.php) — encode, decode, present, context, identity, voice_ref
+- [plugins/bsc-chat/src/Infrastructure/Meta/GraphHttp.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/GraphHttp.php) — __construct, __invoke
+- [plugins/bsc-chat/src/Infrastructure/Meta/GraphTemplateHttp.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/GraphTemplateHttp.php) — __construct, __invoke
+- [plugins/bsc-chat/src/Infrastructure/Meta/GraphTemplateReader.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/GraphTemplateReader.php) — __construct, read
+- [plugins/bsc-chat/src/Infrastructure/Meta/Instagram.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/Instagram.php) — __construct, normalize, parse, event, identifier, message_id, timestamp, send, send_rich, send_human_agent, send_as_human_agent, reply_privately, private_reply_open, send_private_reply, recipient_ok
+- [plugins/bsc-chat/src/Infrastructure/Meta/InstagramCredentials.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/InstagramCredentials.php) — decide
+- [plugins/bsc-chat/src/Infrastructure/Meta/InteractiveCodec.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/InteractiveCodec.php) — encode, constrained, numbered, text, whatsapp, instagram, web
+- [plugins/bsc-chat/src/Infrastructure/Meta/MediaFetcher.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/MediaFetcher.php) — __construct, fetch, fetch_image, get_media, metadata, download, request, host, header
+- [plugins/bsc-chat/src/Infrastructure/Meta/Receipts.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/Receipts.php) — __construct, record, drain, apply_key, reconcile_job, reconcile_echo, announce, park, load, save
+- [plugins/bsc-chat/src/Infrastructure/Meta/ReferralCodec.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/ReferralCodec.php) — decode, from_metadata, identifier
+- [plugins/bsc-chat/src/Infrastructure/Meta/SeatApproval.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/SeatApproval.php) — __construct, wordpress, approved, refresh
+- [plugins/bsc-chat/src/Infrastructure/Meta/Signature.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/Signature.php) — valid
+- [plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/TemplateRegistry.php) — __construct, valid_name, reserve, submitted, submit_failed, apply_meta_status, get, export, approved_names, link_campaign, gate_campaign, notices, write, clean_reason
+- [plugins/bsc-chat/src/Infrastructure/Meta/TemplateSender.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/TemplateSender.php) — __construct, with_reference, normalize, send, send_rich, send_template
+- [plugins/bsc-chat/src/Infrastructure/Meta/Transport.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/Transport.php) — __construct, with_reference, supports, normalize, send, send_rich, rich_payload, send_tagged, send_private_reply, send_template, post
+- [plugins/bsc-chat/src/Infrastructure/Meta/WabaTemplateGate.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/WabaTemplateGate.php) — __construct, allows
+- [plugins/bsc-chat/src/Infrastructure/Meta/WhatsApp.php](../../../plugins/bsc-chat/src/Infrastructure/Meta/WhatsApp.php) — __construct, parse, send, sender, identifier, event, items
+- [plugins/bsc-chat/src/Infrastructure/Notify/CampaignMail.php](../../../plugins/bsc-chat/src/Infrastructure/Notify/CampaignMail.php) — __construct, send, sections, invalid, subject_invalid, result
+- [plugins/bsc-chat/src/Infrastructure/Notify/Mail.php](../../../plugins/bsc-chat/src/Infrastructure/Notify/Mail.php) — __construct, send
+- [plugins/bsc-chat/src/Infrastructure/Notify/WebPush.php](../../../plugins/bsc-chat/src/Infrastructure/Notify/WebPush.php) — __construct, send, allowed
+- [plugins/bsc-chat/src/Infrastructure/Queue/ActionScheduler.php](../../../plugins/bsc-chat/src/Infrastructure/Queue/ActionScheduler.php) — enqueue, sweep
+- [plugins/bsc-chat/src/Infrastructure/Queue/Watchdog.php](../../../plugins/bsc-chat/src/Infrastructure/Queue/Watchdog.php) — __construct, sweep
+- [plugins/bsc-chat/src/Infrastructure/Queue/Worker.php](../../../plugins/bsc-chat/src/Infrastructure/Queue/Worker.php) — __construct, run
+- [plugins/bsc-chat/src/Infrastructure/Security/Encryption.php](../../../plugins/bsc-chat/src/Infrastructure/Security/Encryption.php) — __construct, encrypt, decrypt, fingerprint, __debugInfo, __serialize
+- [plugins/bsc-chat/src/Infrastructure/Security/EnvFile.php](../../../plugins/bsc-chat/src/Infrastructure/Security/EnvFile.php) — __construct, locate, valid_value, path, read, signature, writable, update, canonical, lock, commit, parse, normalize, collapse, inside
+- [plugins/bsc-chat/src/Infrastructure/Security/RateLimiter.php](../../../plugins/bsc-chat/src/Infrastructure/Security/RateLimiter.php) — __construct, allow
+- [plugins/bsc-chat/src/Infrastructure/Security/Redaction.php](../../../plugins/bsc-chat/src/Infrastructure/Security/Redaction.php) — error, job_args
+- [plugins/bsc-chat/src/Infrastructure/Security/RequestOrigin.php](../../../plugins/bsc-chat/src/Infrastructure/Security/RequestOrigin.php) — __construct, proxies, resolve, key, normalize, is_trusted, within, parse_range
+- [plugins/bsc-chat/src/Infrastructure/Security/Secrets.php](../../../plugins/bsc-chat/src/Infrastructure/Security/Secrets.php) — get, setting_name, identifiers, status, location, store, reset, unreadable, witness, resolve, entries, master_key
+- [plugins/bsc-chat/src/Infrastructure/Simulation/MetaSandbox.php](../../../plugins/bsc-chat/src/Infrastructure/Simulation/MetaSandbox.php) — exchange, scenario, now
+- [plugins/bsc-chat/src/Infrastructure/Simulation/PersistentStore.php](../../../plugins/bsc-chat/src/Infrastructure/Simulation/PersistentStore.php) — __construct, create, find, restart, append, settle, events, delete, sweep, runs_of, audit, audit_log, expiries, id, typed, state, save, read, insert, remove, write, encode, stamp, seconds
+- [plugins/bsc-chat/src/Infrastructure/Simulation/ScenarioData.php](../../../plugins/bsc-chat/src/Infrastructure/Simulation/ScenarioData.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Infrastructure/Simulation/SeedShop.php](../../../plugins/bsc-chat/src/Infrastructure/Simulation/SeedShop.php) — __construct, generate, encode, content_hash, opaque_ids, load, apply, build, build_catalog, practice_offers, build_customers, pick_channel, build_orders, make_order, line, build_campaigns, finish_orders, build_stock, build_workshops, build_carts, build_threads, make_thread, build_points, finish_customers, derive, metric, d, rank, day_start, day_index, is_closed, shift, shift_ts, iso, ts, local, span, customer, index_of_customer, product_by_id, vars, slug
+- [plugins/bsc-chat/src/Infrastructure/Simulation/World.php](../../../plugins/bsc-chat/src/Infrastructure/Simulation/World.php) — factory, memory_store, create, find, restart, append, settle, events, delete, sweep, __construct, slots, clock, now, set, network, request, attempts, identities, customer, agent, person, woo, place, mark, effects, meta, normalize, send, outbox, ai, classify, write, usage, mail, analytics, put, read, purge, payments, charge, refund, net
+- [plugins/bsc-chat/src/Infrastructure/Store/AddressRequests.php](../../../plugins/bsc-chat/src/Infrastructure/Store/AddressRequests.php) — __construct, ops, table, fp, save, seal, for_thread, purge, resolve, thread_of, export, erase
+- [plugins/bsc-chat/src/Infrastructure/Store/BirthdayBenefit.php](../../../plugins/bsc-chat/src/Infrastructure/Store/BirthdayBenefit.php) — __construct, ledger, birthday, save_birthday, subject, benefit, mark_chat, owner, theme_accepts
+- [plugins/bsc-chat/src/Infrastructure/Store/BscCatalog.php](../../../plugins/bsc-chat/src/Infrastructure/Store/BscCatalog.php) — find, offer, search, search_with_availability, lookup, textures, category_offers, offers_for, candidate_ids, option_ids, matches, money
+- [plugins/bsc-chat/src/Infrastructure/Store/CampaignSources.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CampaignSources.php) — __construct, buyers, expiring, purchases, paid, has_item
+- [plugins/bsc-chat/src/Infrastructure/Store/CarrierSandbox.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CarrierSandbox.php) — __construct, key, live, inject, advance, query, issue, cancel, reconcile, known, replay, fault, result, digest, valid_key, invalid_fields
+- [plugins/bsc-chat/src/Infrastructure/Store/CodConfirmations.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CodConfirmations.php) — __construct, functions, order, owner, row, move, mark, alert, note, unasked, pending, asked_order, hold, hold_state, release_cart, release_cancelled, stock, check
+- [plugins/bsc-chat/src/Infrastructure/Store/CommercialCommerce.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CommercialCommerce.php) — facts
+- [plugins/bsc-chat/src/Infrastructure/Store/CommercialContactFacts.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CommercialContactFacts.php) — __construct, facts
+- [plugins/bsc-chat/src/Infrastructure/Store/CommercialDeliveryGuard.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CommercialDeliveryGuard.php) — __construct, allows
+- [plugins/bsc-chat/src/Infrastructure/Store/ContactFactsAdapter.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ContactFactsAdapter.php) — __construct, for_job
+- [plugins/bsc-chat/src/Infrastructure/Store/ContactReservations.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ContactReservations.php) — __construct, claim, recent, settle, expire_stale, assert_key, assert_channel, assert_token, uuid
+- [plugins/bsc-chat/src/Infrastructure/Store/CouponIssuer.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CouponIssuer.php) — __construct, ledger, code_for, existing, paused, pause, spent, reserve, release, email, create, matches, person_key, require_woocommerce
+- [plugins/bsc-chat/src/Infrastructure/Store/CustomerProfile.php](../../../plugins/bsc-chat/src/Infrastructure/Store/CustomerProfile.php) — __construct, read, write, authorized, decode
+- [plugins/bsc-chat/src/Infrastructure/Store/Delivery.php](../../../plugins/bsc-chat/src/Infrastructure/Store/Delivery.php) — __construct, order, owner, row, asked_order, ask, answer, claim_case, mark_case, confirm, confirmation, note, candidates, carrier, ship_facts, ship_row, ship_request, ship_advance, ship_review, ship_candidates, ship_open, once_row, ship_key, once, writable, order_key, uuid
+- [plugins/bsc-chat/src/Infrastructure/Store/FollowupRecipient.php](../../../plugins/bsc-chat/src/Infrastructure/Store/FollowupRecipient.php) — __construct, resolve, matches
+- [plugins/bsc-chat/src/Infrastructure/Store/GrowthBundles.php](../../../plugins/bsc-chat/src/Infrastructure/Store/GrowthBundles.php) — __construct, offers
+- [plugins/bsc-chat/src/Infrastructure/Store/LoyaltyReader.php](../../../plugins/bsc-chat/src/Infrastructure/Store/LoyaltyReader.php) — __construct, balance, deposit, customer, cents
+- [plugins/bsc-chat/src/Infrastructure/Store/PointsSource.php](../../../plugins/bsc-chat/src/Infrastructure/Store/PointsSource.php) — __construct, tiers, expiries
+- [plugins/bsc-chat/src/Infrastructure/Store/ProductFacts.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ProductFacts.php) — validate, stored, for_product, lines, replenishment_days, ingredients, missing, to_meta, incomplete_query_args, looks_like_instruction, rule_available, public_product, is_invalid, normalize, join, read_list, clean_skin_types, clean_warnings, closed_list, clean_routine_step, clean_duration, clean_ingredients, clean_substitutes, split_ingredients, merge_incomplete_filter, exists_as_product
+- [plugins/bsc-chat/src/Infrastructure/Store/Repurchase.php](../../../plugins/bsc-chat/src/Infrastructure/Store/Repurchase.php) — __construct, ledger, owner, subject, history, prefs, defer, mark_notified, email_sent, default_days, inactive_months, reactivated_for, mark_reactivated, job_ref, save_job_ref
+- [plugins/bsc-chat/src/Infrastructure/Store/ShippingRelease.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ShippingRelease.php) — __construct, register, release, handle, panel
+- [plugins/bsc-chat/src/Infrastructure/Store/ShowroomStock.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ShowroomStock.php) — __construct, verified_customer, showroom_units, active_pickup, reserve, close, release_due, register_failure, over_limit, reserve_locked, release_locked, close_locked, mark_closed, give_back, uuid
+- [plugins/bsc-chat/src/Infrastructure/Store/ThreadLinks.php](../../../plugins/bsc-chat/src/Infrastructure/Store/ThreadLinks.php) — __construct, ops, t, hydrate, link, active, find, revoke, erase, reserve, settle, purge, identity_of, session_of, thread_of_session, threads_of_customer, audit
+- [plugins/bsc-chat/src/Infrastructure/Store/Tracking.php](../../../plugins/bsc-chat/src/Infrastructure/Store/Tracking.php) — __construct, theme_meta, order, link, account, claim, skip, pending, note, open_case, close_case, mark_address_change, clear_address_change, address_change, case_open, writable, settled, order_key, skip_key, uuid
+- [plugins/bsc-chat/src/Infrastructure/Store/WaCouponReservation.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WaCouponReservation.php) — supported, apply
+- [plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WhatsAppOrder.php) — __construct, buyer, shipping_profile, saved_shipping, checkout, needs_email, binding, destination, draft, cop, price, shipping, place
+- [plugins/bsc-chat/src/Infrastructure/Store/WompiCheckout.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WompiCheckout.php) — keys, ready, url, eligible, renew, message
+- [plugins/bsc-chat/src/Infrastructure/Store/WooCheckout.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooCheckout.php) — apply_coupon, cart, session_key, lines, can_buy, snapshot, restore, begin, pending, add, mark_applied, applied, shipping, seen, hold, released, remember
+- [plugins/bsc-chat/src/Infrastructure/Store/WooGuestProfile.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooGuestProfile.php) — __construct, eligible, email, request, confirm
+- [plugins/bsc-chat/src/Infrastructure/Store/WooOrders.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooOrders.php) — __construct, is_classic_request, register, intent, pending_intent, status, bound_order, marked_order, reserve, bind, pending, release, undo, recover_stale, payable, stamp, marks, unstamp, message, quoted_lines, classify, reopen, forget_links, lock_cart, applied_ids, awaiting_order, crud, table, write, check_read
+- [plugins/bsc-chat/src/Infrastructure/Store/WooPaid.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooPaid.php) — __construct, order, payment_in_progress, row, verify, review, pending
+- [plugins/bsc-chat/src/Infrastructure/Store/WooPaymentReviews.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooPaymentReviews.php) — record, resolve, count
+- [plugins/bsc-chat/src/Infrastructure/Store/WooProfile.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WooProfile.php) — __construct, connect, register, page, render, capture, after_payment, lock, unlock, erase, read, write, issue, consume, now, serve, owned
+- [plugins/bsc-chat/src/Infrastructure/Store/WorkshopCatalog.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WorkshopCatalog.php) — offers
+- [plugins/bsc-chat/src/Infrastructure/Store/WorkshopCheckout.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WorkshopCheckout.php) — __construct, add, bind_session, wish, save_wish, move, waiting, promised, title, in_scope, read_wishes, mutate_wishes, person_wishes, for_thread, note, last_attempt, record_request, requested, match_title, fold, terms_accepted, policy, order, claim_notice, release_notice, review, seat_state, state_of, notices, locked
+- [plugins/bsc-chat/src/Infrastructure/Store/WorkshopContactFacts.php](../../../plugins/bsc-chat/src/Infrastructure/Store/WorkshopContactFacts.php) — __construct, ttl, facts, withdrawn
+- [plugins/bsc-chat/src/Infrastructure/Web/ContactVault.php](../../../plugins/bsc-chat/src/Infrastructure/Web/ContactVault.php) — __construct, ops, table, handoff, fingerprint, save, outcome, for_thread, withdraw, export, erase, purge, count
+- [plugins/bsc-chat/src/Infrastructure/Web/HandoffVault.php](../../../plugins/bsc-chat/src/Infrastructure/Web/HandoffVault.php) — __construct, ops, table, fingerprint, issue, redeem, erase_session, purge, keep, take, remember, recall, run
+- [plugins/bsc-chat/src/Infrastructure/Web/VisitorSession.php](../../../plugins/bsc-chat/src/Infrastructure/Web/VisitorSession.php) — __construct, open, peek, touch, revoke, hit, resolve, row, mint, mac, purge, now
+- [plugins/bsc-chat/src/Infrastructure/Web/WebChannel.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WebChannel.php) — __construct, normalize, send, notice, replies, recent, mask, plain
+- [plugins/bsc-chat/src/Infrastructure/Web/WebEvidence.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WebEvidence.php) — __construct, wordpress, save, received, accepted, facts, record
+- [plugins/bsc-chat/src/Infrastructure/Web/WebHold.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WebHold.php) — __construct, __invoke
+- [plugins/bsc-chat/src/Infrastructure/Web/WooCardMedia.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WooCardMedia.php) — __invoke
+- [plugins/bsc-chat/src/Infrastructure/Web/WooNudgeFacts.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WooNudgeFacts.php) — __invoke
+- [plugins/bsc-chat/src/Infrastructure/Web/WooSessionCart.php](../../../plugins/bsc-chat/src/Infrastructure/Web/WooSessionCart.php) — __construct, session_key, lines, can_buy, handoff_lines, snapshot, restore, begin, pending, add, mark_applied, applied, product_page, category_page, ready
+
+## bsc-chat/Module.php
+
+- [plugins/bsc-chat/src/Module.php](../../../plugins/bsc-chat/src/Module.php) — register, configuration, boot, mode, failure, override, install, schema_status, health, capability_health, key_health, receive, rest, meta_config, seat_approval, sync_templates, meta_transport, observe_acceptance, instagram_config, instagram_adapter, connect_meta, receipts, rest_bootstrap, resolve, practice_catalog_available, practice_ai_available, practice_ai_remaining, simulation_runs_flag, simulation_controller, schedule, retire, run_job, watchdog, flush, privacy_exporters, privacy_web_contacts, privacy_erasers, handle_job, fail_exhausted, drain_receipts, job, contain, schema_guard, once, db, clock, __construct, now, work, encryption, crypto, bind_key_to_installation, key_install, has_encrypted_rows, cursor_key, audit, budget_memory, forget_budget, chat, events, turns, turn_seconds, outbox, replies, config, publication_gate, incidents, ops, reconcile, retention, process_event, build_process_event, transfer, process_turn, media_job, run_media_job, media_source, media_answer, media_any, media_voice_parts, media_image_parts, media_handler, media_automatic, media_plain, media_review, usage_ledger, admission, notify_limits, simulated_drafted, simulated_courtesy, simulated_actions, simulated_compose, assistant_budget, channel_readiness, integration_status, ai_budget, deepseek, live_classifier, live_compose, script_style, script_store, orders_query, shipping_policy, copy, window_policies, deliver, adapter, normalize, send, thread_windows, assert_window_open, owner_names, window_events, comment_open, channel_account, thread_capabilities, media_capability, accounts, account_key, evidence_scope, probe, meta_evidence_ready, withdraw, thread_scope, thread_channel, inbox_revision, revision_reader, reader, extend, extension_actions, followup_store, followup_facts, contact_origin, contact_channel, followup_recipient, channel_checklist, audit_queries, campaigns_on, analytics_on, analytics_store, reports_controller, demand_controller, campaign_sources, campaign_store, campaign_planner, campaigns_controller, advance_campaigns, automation_queries, unlink_identity, sync_analytics, playground_controller, play_turn, providers_controller, provider_keys, actor, policy, instant, team_store, tools, forget_removed_accounts, notify_store, auto_assign, people, holders, eligible, on_duty, notifier, notify_team, alert_team, claim, web_push, mailer, daily_digest, digest_figures, notify_controller, quick_replies, snoozes, tags, coupon, spend, queue_notice, notify_waiting, alert_supervisors, wake_on_message, periodic, daily, autonomy_store, autonomy_policy, knowledge_read, knowledge_write, skin_store, routine_advisor, routine_scope, keep_routine_profile, shadow_store, user_name, product_terms, playbook_store, bind_playbook, playbook_state, playbook_summary, send_digest, uuid, current_user, agents, member, web_flag, web_on, web_bot_paused, web_ready, web_session_alive, web_sessions, web_channel, web_events, record, web_remote_ip, web_controller, web_evidence, delivery_policy, decide, window_seconds, event_item, ingest_web, checkout_link_on, connect_checkout, connect_profile, shipping_hold_alert, bind_order, carts, checkout_store, describe, can_fulfill, quote_cart, link_rules, redeem_base, resolve_link, private_link, web_payment_marker, web_payment_url, bind_sales, sales_cursor, order_summary, sales_turn, shopping_enabled, whatsapp_checkout_enabled, whatsapp_buyer, wa_identity_enabled, wa_identity_store, wa_guest_profile_enabled, wa_guest_order, wa_guest_profile, wa_identity_turn, whatsapp_checkout_turn, shopping_automatic, selection_proposal, cart_page, web_cart_controller, postsale_on, connect_postsale, on_payment_verified, connect_cod_gate, on_cod_order, filter_cod_gateway, on_order_refunded, on_tracking_saved, on_ship_guide, on_ship_order, ship_on, prepare_shipment, on_address_validated, loyalty_on, points_source, workshops_on, connect_workshops, connect_workshop_checkout, connect_workshop_attendance, workshop_route_code, serve_workshop_page, workshop_admin_menu, workshop_admin_page, workshop_link_notice, workshop_page_url, workshop_ledger, check_in, workshop_kits, workshop_page, privacy_workshop_rows, on_workshop_order, on_workshop_checkout, on_workshop_checkout_saved, bind_workshop_order, announce_seats, seat_notifier, seat_facts, seat_templates, seat_job_facts, send_seat_template, seat_identity, seat_user, seat_subject, seat_window, deliver_seat_notice, seat_requests, after_sales_turn, workshop_wait_reply, on_booking, tracking_ledger, paid_ledger, order_store, say, recover_payments, reconcile_order, on_paid, on_tracking, delivery, transit_days, open_issue, order_contactable, ask_delivery, record_delivery, cod_on, cod_int_option, cod_store, confirm_cod, cod_reply, delivery_reply, postsale_turn, review_order, manage_order, order_reply, simulated_postsale, address_requests, access_url, change_address, resend_pay_link, page_context, continue_on_whatsapp, whatsapp_number, leave_contact, web_continue, continue_from_whatsapp, link_threads, turn_customer, contact_reserve, commercial_contacts, flag
+
+## bsc-chat/Ports
+
+- [plugins/bsc-chat/src/Ports/AdSpendReader.php](../../../plugins/bsc-chat/src/Ports/AdSpendReader.php) — read
+- [plugins/bsc-chat/src/Ports/AdSpendStore.php](../../../plugins/bsc-chat/src/Ports/AdSpendStore.php) — replace
+- [plugins/bsc-chat/src/Ports/AnalyticsErasure.php](../../../plugins/bsc-chat/src/Ports/AnalyticsErasure.php) — unlink_threads
+- [plugins/bsc-chat/src/Ports/AnalyticsStore.php](../../../plugins/bsc-chat/src/Ports/AnalyticsStore.php) — put, read, purge
+- [plugins/bsc-chat/src/Ports/AudioClip.php](../../../plugins/bsc-chat/src/Ports/AudioClip.php) — __construct, base_type, is_allowed, __debugInfo
+- [plugins/bsc-chat/src/Ports/AudioSource.php](../../../plugins/bsc-chat/src/Ports/AudioSource.php) — fetch
+- [plugins/bsc-chat/src/Ports/AuditStore.php](../../../plugins/bsc-chat/src/Ports/AuditStore.php) — append
+- [plugins/bsc-chat/src/Ports/AutonomyStore.php](../../../plugins/bsc-chat/src/Ports/AutonomyStore.php) — level, lock, last_auto_demotion, set_level, track, decide, stats, recent
+- [plugins/bsc-chat/src/Ports/BatchAdapter.php](../../../plugins/bsc-chat/src/Ports/BatchAdapter.php) — parse, send
+- [plugins/bsc-chat/src/Ports/CampaignStore.php](../../../plugins/bsc-chat/src/Ports/CampaignStore.php) — transaction, insert, update, find, list, people, replace_members, members, mark_member
+- [plugins/bsc-chat/src/Ports/CarrierGateway.php](../../../plugins/bsc-chat/src/Ports/CarrierGateway.php) — key, live, query, issue, cancel, reconcile
+- [plugins/bsc-chat/src/Ports/CartStore.php](../../../plugins/bsc-chat/src/Ports/CartStore.php) — current, replace, cancel, order_ids
+- [plugins/bsc-chat/src/Ports/Catalog.php](../../../plugins/bsc-chat/src/Ports/Catalog.php) — find
+- [plugins/bsc-chat/src/Ports/ChannelAdapter.php](../../../plugins/bsc-chat/src/Ports/ChannelAdapter.php) — normalize, send
+- [plugins/bsc-chat/src/Ports/ChannelCapabilities.php](../../../plugins/bsc-chat/src/Ports/ChannelCapabilities.php) — capabilities
+- [plugins/bsc-chat/src/Ports/ChannelPolicy.php](../../../plugins/bsc-chat/src/Ports/ChannelPolicy.php) — decide, window_seconds
+- [plugins/bsc-chat/src/Ports/Checkout.php](../../../plugins/bsc-chat/src/Ports/Checkout.php) — context, prepare, link, enqueue, receipt, reveal
+- [plugins/bsc-chat/src/Ports/CheckoutData.php](../../../plugins/bsc-chat/src/Ports/CheckoutData.php) — shipping, seen, remember, hold, released
+- [plugins/bsc-chat/src/Ports/Clock.php](../../../plugins/bsc-chat/src/Ports/Clock.php) — now
+- [plugins/bsc-chat/src/Ports/ConfigStore.php](../../../plugins/bsc-chat/src/Ports/ConfigStore.php) — versions, get, draft, publish
+- [plugins/bsc-chat/src/Ports/ConsentStore.php](../../../plugins/bsc-chat/src/Ports/ConsentStore.php) — assert_version, transaction, list, latest, append
+- [plugins/bsc-chat/src/Ports/ContactFacts.php](../../../plugins/bsc-chat/src/Ports/ContactFacts.php) — facts
+- [plugins/bsc-chat/src/Ports/ContactReservations.php](../../../plugins/bsc-chat/src/Ports/ContactReservations.php) — claim, recent, settle, expire_stale
+- [plugins/bsc-chat/src/Ports/ContextBuilder.php](../../../plugins/bsc-chat/src/Ports/ContextBuilder.php) — build
+- [plugins/bsc-chat/src/Ports/ContextMinimizer.php](../../../plugins/bsc-chat/src/Ports/ContextMinimizer.php) — minimize, has_content, is_sensitive
+- [plugins/bsc-chat/src/Ports/ConversationStore.php](../../../plugins/bsc-chat/src/Ports/ConversationStore.php) — identity, thread, get, save, append, messages, mark_read, read_position
+- [plugins/bsc-chat/src/Ports/DeliveryLedger.php](../../../plugins/bsc-chat/src/Ports/DeliveryLedger.php) — order, owner, row, ask, answer, claim_case, mark_case, confirm, confirmation, note, candidates
+- [plugins/bsc-chat/src/Ports/EventStore.php](../../../plugins/bsc-chat/src/Ports/EventStore.php) — record
+- [plugins/bsc-chat/src/Ports/ExtensionAction.php](../../../plugins/bsc-chat/src/Ports/ExtensionAction.php) — preview, apply, verify
+- [plugins/bsc-chat/src/Ports/ExtensionLedger.php](../../../plugins/bsc-chat/src/Ports/ExtensionLedger.php) — claim, token_used, recall, settle, release, recent
+- [plugins/bsc-chat/src/Ports/FollowupStore.php](../../../plugins/bsc-chat/src/Ports/FollowupStore.php) — transaction, find, jobs, rules, save_rules, save_job, by_key, evidence
+- [plugins/bsc-chat/src/Ports/HumanAgentChannelAdapter.php](../../../plugins/bsc-chat/src/Ports/HumanAgentChannelAdapter.php) — send_as_human_agent, reply_privately
+- [plugins/bsc-chat/src/Ports/ImageClip.php](../../../plugins/bsc-chat/src/Ports/ImageClip.php) — __construct, sniff, base_type, is_allowed, __debugInfo
+- [plugins/bsc-chat/src/Ports/ImageSource.php](../../../plugins/bsc-chat/src/Ports/ImageSource.php) — fetch_image
+- [plugins/bsc-chat/src/Ports/IntentClassifier.php](../../../plugins/bsc-chat/src/Ports/IntentClassifier.php) — classify
+- [plugins/bsc-chat/src/Ports/InteractionProjectionStore.php](../../../plugins/bsc-chat/src/Ports/InteractionProjectionStore.php) — replace
+- [plugins/bsc-chat/src/Ports/JobQueue.php](../../../plugins/bsc-chat/src/Ports/JobQueue.php) — claim, begin_transport, finish, recover
+- [plugins/bsc-chat/src/Ports/KnowledgeStore.php](../../../plugins/bsc-chat/src/Ports/KnowledgeStore.php) — insert, delete_draft, unlink_gaps, purge_gaps, update, find, entries, live, record_gap, gaps, gap, close_gap
+- [plugins/bsc-chat/src/Ports/LoyaltyReader.php](../../../plugins/bsc-chat/src/Ports/LoyaltyReader.php) — balance, deposit
+- [plugins/bsc-chat/src/Ports/MediaAnalyzer.php](../../../plugins/bsc-chat/src/Ports/MediaAnalyzer.php) — analyze
+- [plugins/bsc-chat/src/Ports/MessageDeliveryStore.php](../../../plugins/bsc-chat/src/Ports/MessageDeliveryStore.php) — start, record
+- [plugins/bsc-chat/src/Ports/OperationsStore.php](../../../plugins/bsc-chat/src/Ports/OperationsStore.php) — state, metrics, pause
+- [plugins/bsc-chat/src/Ports/OrderStore.php](../../../plugins/bsc-chat/src/Ports/OrderStore.php) — intent, pending_intent, status, bound_order, marked_order, reserve, bind, pending, release, undo, recover_stale, payable, stamp, marks, unstamp
+- [plugins/bsc-chat/src/Ports/PaidLedger.php](../../../plugins/bsc-chat/src/Ports/PaidLedger.php) — order, payment_in_progress, row, verify, review, pending
+- [plugins/bsc-chat/src/Ports/PaymentReviews.php](../../../plugins/bsc-chat/src/Ports/PaymentReviews.php) — record, resolve, count
+- [plugins/bsc-chat/src/Ports/PrivacyStore.php](../../../plugins/bsc-chat/src/Ports/PrivacyStore.php) — export, erase, prune
+- [plugins/bsc-chat/src/Ports/RecoverySource.php](../../../plugins/bsc-chat/src/Ports/RecoverySource.php) — candidate, reminded, mark_reminded, link
+- [plugins/bsc-chat/src/Ports/RedeemLinks.php](../../../plugins/bsc-chat/src/Ports/RedeemLinks.php) — find, claim, complete, release
+- [plugins/bsc-chat/src/Ports/ReferencedChannelAdapter.php](../../../plugins/bsc-chat/src/Ports/ReferencedChannelAdapter.php) — with_reference
+- [plugins/bsc-chat/src/Ports/ReplyComposer.php](../../../plugins/bsc-chat/src/Ports/ReplyComposer.php) — render
+- [plugins/bsc-chat/src/Ports/ReplyWriter.php](../../../plugins/bsc-chat/src/Ports/ReplyWriter.php) — write, usage
+- [plugins/bsc-chat/src/Ports/RestockStore.php](../../../plugins/bsc-chat/src/Ports/RestockStore.php) — transaction, find, save
+- [plugins/bsc-chat/src/Ports/RichChannelAdapter.php](../../../plugins/bsc-chat/src/Ports/RichChannelAdapter.php) — send_rich
+- [plugins/bsc-chat/src/Ports/RichEncoder.php](../../../plugins/bsc-chat/src/Ports/RichEncoder.php) — encode
+- [plugins/bsc-chat/src/Ports/ScreenshotReader.php](../../../plugins/bsc-chat/src/Ports/ScreenshotReader.php) — read
+- [plugins/bsc-chat/src/Ports/ShadowStore.php](../../../plugins/bsc-chat/src/Ports/ShadowStore.php) — claim, finish, spent, summary
+- [plugins/bsc-chat/src/Ports/ShipmentLedger.php](../../../plugins/bsc-chat/src/Ports/ShipmentLedger.php) — ship_facts, owner, ship_row, ship_request, ship_advance, ship_review, mark_case, note, ship_candidates, ship_open
+- [plugins/bsc-chat/src/Ports/SimulationStore.php](../../../plugins/bsc-chat/src/Ports/SimulationStore.php) — create, find, restart, append, settle, events, delete, sweep
+- [plugins/bsc-chat/src/Ports/SkinProfileStore.php](../../../plugins/bsc-chat/src/Ports/SkinProfileStore.php) — read, save, withdraw, export_customer, erase_customer
+- [plugins/bsc-chat/src/Ports/StoreCart.php](../../../plugins/bsc-chat/src/Ports/StoreCart.php) — session_key, lines, can_buy, snapshot, restore, begin, pending, add, mark_applied, applied
+- [plugins/bsc-chat/src/Ports/TeamAccess.php](../../../plugins/bsc-chat/src/Ports/TeamAccess.php) — session_active, member, capable
+- [plugins/bsc-chat/src/Ports/TemplateChannelAdapter.php](../../../plugins/bsc-chat/src/Ports/TemplateChannelAdapter.php) — send_template
+- [plugins/bsc-chat/src/Ports/TemplateStore.php](../../../plugins/bsc-chat/src/Ports/TemplateStore.php) — reserve, submitted, submit_failed
+- [plugins/bsc-chat/src/Ports/TrackingLedger.php](../../../plugins/bsc-chat/src/Ports/TrackingLedger.php) — order, link, account, claim, skip, pending, note, mark_address_change, clear_address_change, address_change, case_open
+- [plugins/bsc-chat/src/Ports/Transcriber.php](../../../plugins/bsc-chat/src/Ports/Transcriber.php) — transcribe
+- [plugins/bsc-chat/src/Ports/Transcription.php](../../../plugins/bsc-chat/src/Ports/Transcription.php) — __construct, __debugInfo
+- [plugins/bsc-chat/src/Ports/TranscriptionFailure.php](../../../plugins/bsc-chat/src/Ports/TranscriptionFailure.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/src/Ports/TranscriptionResult.php](../../../plugins/bsc-chat/src/Ports/TranscriptionResult.php) — __construct, ok, fail
+- [plugins/bsc-chat/src/Ports/UnitOfWork.php](../../../plugins/bsc-chat/src/Ports/UnitOfWork.php) — run, run_or_join
+- [plugins/bsc-chat/src/Ports/UsageStore.php](../../../plugins/bsc-chat/src/Ports/UsageStore.php) — reserve, settle
+- [plugins/bsc-chat/src/Ports/VerificationStore.php](../../../plugins/bsc-chat/src/Ports/VerificationStore.php) — issue, consume
+- [plugins/bsc-chat/src/Ports/WorkshopBookings.php](../../../plugins/bsc-chat/src/Ports/WorkshopBookings.php) — add, terms_accepted, policy, order, claim_notice, release_notice, review
+- [plugins/bsc-chat/src/Ports/Workshops.php](../../../plugins/bsc-chat/src/Ports/Workshops.php) — offers
+
+## bsc-chat/Storefront
+
+- [plugins/bsc-chat/src/Storefront/CartRoute.php](../../../plugins/bsc-chat/src/Storefront/CartRoute.php) — __construct, register, token, respond, serve, plain, document
+- [plugins/bsc-chat/src/Storefront/Widget.php](../../../plugins/bsc-chat/src/Storefront/Widget.php) — __construct, register, enqueue, render, session_attributes, assets, visible, allowed
+
+## bsc-chat/app
+
+- [plugins/bsc-chat/app/src/api.js](../../../plugins/bsc-chat/app/src/api.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/index.jsx](../../../plugins/bsc-chat/app/src/index.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/live.js](../../../plugins/bsc-chat/app/src/live.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/router.js](../../../plugins/bsc-chat/app/src/router.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/Autonomy.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/Autonomy.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/Knowledge.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/Knowledge.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/Playbook.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/Playground.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/Playground.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/common.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/common.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/personality.js](../../../plugins/bsc-chat/app/src/sections/assistant/personality.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/stepDrafts.js](../../../plugins/bsc-chat/app/src/sections/assistant/stepDrafts.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/assistant/steps.jsx](../../../plugins/bsc-chat/app/src/sections/assistant/steps.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/automations/Automations.jsx](../../../plugins/bsc-chat/app/src/sections/automations/Automations.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/automations/Extensions.jsx](../../../plugins/bsc-chat/app/src/sections/automations/Extensions.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/automations/Followups.jsx](../../../plugins/bsc-chat/app/src/sections/automations/Followups.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx](../../../plugins/bsc-chat/app/src/sections/campaigns/Builder.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/campaigns/Calendar.jsx](../../../plugins/bsc-chat/app/src/sections/campaigns/Calendar.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/campaigns/Campaigns.jsx](../../../plugins/bsc-chat/app/src/sections/campaigns/Campaigns.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/campaigns/Results.jsx](../../../plugins/bsc-chat/app/src/sections/campaigns/Results.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Callback.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Callback.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Cart.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Cart.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Composer.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Composer.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Link.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Link.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/List.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/List.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/Thread.jsx](../../../plugins/bsc-chat/app/src/sections/conversations/Thread.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/demo.js](../../../plugins/bsc-chat/app/src/sections/conversations/demo.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/conversations/store.js](../../../plugins/bsc-chat/app/src/sections/conversations/store.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/home/Home.jsx](../../../plugins/bsc-chat/app/src/sections/home/Home.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/reports/Demand.jsx](../../../plugins/bsc-chat/app/src/sections/reports/Demand.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/reports/Reports.jsx](../../../plugins/bsc-chat/app/src/sections/reports/Reports.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/settings/Channels.jsx](../../../plugins/bsc-chat/app/src/sections/settings/Channels.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/settings/Privacy.jsx](../../../plugins/bsc-chat/app/src/sections/settings/Privacy.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/settings/Providers.jsx](../../../plugins/bsc-chat/app/src/sections/settings/Providers.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/settings/channelReadiness.js](../../../plugins/bsc-chat/app/src/sections/settings/channelReadiness.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/settings/format.js](../../../plugins/bsc-chat/app/src/sections/settings/format.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/DemoClient.js](../../../plugins/bsc-chat/app/src/sections/simulation/DemoClient.js) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/DemoSelector.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/DemoSelector.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/Events.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/Events.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/Practice.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/Practice.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/PracticeSteps.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/PracticeSteps.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/Roles.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/Roles.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/SimulationDialog.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/SimulationDialog.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/simulation/Timeline.jsx](../../../plugins/bsc-chat/app/src/sections/simulation/Timeline.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/sections/team/Team.jsx](../../../plugins/bsc-chat/app/src/sections/team/Team.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/Header.jsx](../../../plugins/bsc-chat/app/src/shell/Header.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/InboxControls.jsx](../../../plugins/bsc-chat/app/src/shell/InboxControls.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/Nav.jsx](../../../plugins/bsc-chat/app/src/shell/Nav.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/Search.jsx](../../../plugins/bsc-chat/app/src/shell/Search.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/Shell.jsx](../../../plugins/bsc-chat/app/src/shell/Shell.jsx) — Interfaz JS
+- [plugins/bsc-chat/app/src/shell/States.jsx](../../../plugins/bsc-chat/app/src/shell/States.jsx) — Interfaz JS
+
+## bsc-chat/assets
+
+- [plugins/bsc-chat/assets/js/api.js](../../../plugins/bsc-chat/assets/js/api.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/cart.js](../../../plugins/bsc-chat/assets/js/cart.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/composer.js](../../../plugins/bsc-chat/assets/js/composer.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/customer-tab.js](../../../plugins/bsc-chat/assets/js/customer-tab.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/inbox-tools.js](../../../plugins/bsc-chat/assets/js/inbox-tools.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/notify-worker.js](../../../plugins/bsc-chat/assets/js/notify-worker.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/notify.js](../../../plugins/bsc-chat/assets/js/notify.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/product-fields.js](../../../plugins/bsc-chat/assets/js/product-fields.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/thread-summary.js](../../../plugins/bsc-chat/assets/js/thread-summary.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/widget-cards.js](../../../plugins/bsc-chat/assets/js/widget-cards.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/widget-nudge.js](../../../plugins/bsc-chat/assets/js/widget-nudge.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/widget.js](../../../plugins/bsc-chat/assets/js/widget.js) — Interfaz JS
+- [plugins/bsc-chat/assets/js/window-clock.js](../../../plugins/bsc-chat/assets/js/window-clock.js) — Interfaz JS
+
+## bsc-chat/bootstrap.php
+
+- [plugins/bsc-chat/bootstrap.php](../../../plugins/bsc-chat/bootstrap.php) — autoload
+
+## bsc-chat/config
+
+- [plugins/bsc-chat/config/calendario-co.php](../../../plugins/bsc-chat/config/calendario-co.php) — Plantilla, declaración o arranque
+
+## bsc-chat/index.php
+
+- [plugins/bsc-chat/index.php](../../../plugins/bsc-chat/index.php) — Plantilla, declaración o arranque
+
+## bsc-chat/migrations
+
+- [plugins/bsc-chat/migrations/001_tables.php](../../../plugins/bsc-chat/migrations/001_tables.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/002_capabilities.php](../../../plugins/bsc-chat/migrations/002_capabilities.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/003_analytics.php](../../../plugins/bsc-chat/migrations/003_analytics.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/004_preferences.php](../../../plugins/bsc-chat/migrations/004_preferences.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/005_restock.php](../../../plugins/bsc-chat/migrations/005_restock.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/006_web.php](../../../plugins/bsc-chat/migrations/006_web.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/007_knowledge.php](../../../plugins/bsc-chat/migrations/007_knowledge.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/008_autonomy.php](../../../plugins/bsc-chat/migrations/008_autonomy.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/009_pickups.php](../../../plugins/bsc-chat/migrations/009_pickups.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/010_team.php](../../../plugins/bsc-chat/migrations/010_team.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/011_inbox_tools.php](../../../plugins/bsc-chat/migrations/011_inbox_tools.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/012_notify.php](../../../plugins/bsc-chat/migrations/012_notify.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/013_playbook.php](../../../plugins/bsc-chat/migrations/013_playbook.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/014_skin_profile.php](../../../plugins/bsc-chat/migrations/014_skin_profile.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/015_autonomy_examples.php](../../../plugins/bsc-chat/migrations/015_autonomy_examples.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/016_shadow.php](../../../plugins/bsc-chat/migrations/016_shadow.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/017_redeem.php](../../../plugins/bsc-chat/migrations/017_redeem.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/018_postsale.php](../../../plugins/bsc-chat/migrations/018_postsale.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/019_campaigns.php](../../../plugins/bsc-chat/migrations/019_campaigns.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/020_corpus_cases.php](../../../plugins/bsc-chat/migrations/020_corpus_cases.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/021_automation_settings.php](../../../plugins/bsc-chat/migrations/021_automation_settings.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/022_jobs_ref_id_index.php](../../../plugins/bsc-chat/migrations/022_jobs_ref_id_index.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/023_notify_subs_secret.php](../../../plugins/bsc-chat/migrations/023_notify_subs_secret.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/024_cod.php](../../../plugins/bsc-chat/migrations/024_cod.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/025_scripts.php](../../../plugins/bsc-chat/migrations/025_scripts.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/026_web_handoff.php](../../../plugins/bsc-chat/migrations/026_web_handoff.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/migrations/027_workshop_attendance.php](../../../plugins/bsc-chat/migrations/027_workshop_attendance.php) — Plantilla, declaración o arranque
+
+## bsc-chat/routes
+
+- [plugins/bsc-chat/routes/audit.php](../../../plugins/bsc-chat/routes/audit.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/automations.php](../../../plugins/bsc-chat/routes/automations.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/autonomy.php](../../../plugins/bsc-chat/routes/autonomy.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/campaigns.php](../../../plugins/bsc-chat/routes/campaigns.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/channel-setup.php](../../../plugins/bsc-chat/routes/channel-setup.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/connection-check.php](../../../plugins/bsc-chat/routes/connection-check.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/control.php](../../../plugins/bsc-chat/routes/control.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/demand.php](../../../plugins/bsc-chat/routes/demand.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/extensions.php](../../../plugins/bsc-chat/routes/extensions.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/inbox-tools.php](../../../plugins/bsc-chat/routes/inbox-tools.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/knowledge.php](../../../plugins/bsc-chat/routes/knowledge.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/notify.php](../../../plugins/bsc-chat/routes/notify.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/playbook.php](../../../plugins/bsc-chat/routes/playbook.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/playground.php](../../../plugins/bsc-chat/routes/playground.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/practice-advice.php](../../../plugins/bsc-chat/routes/practice-advice.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/providers.php](../../../plugins/bsc-chat/routes/providers.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/reports.php](../../../plugins/bsc-chat/routes/reports.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/scripts.php](../../../plugins/bsc-chat/routes/scripts.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/search.php](../../../plugins/bsc-chat/routes/search.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/simulation.php](../../../plugins/bsc-chat/routes/simulation.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/team.php](../../../plugins/bsc-chat/routes/team.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/web-cart.php](../../../plugins/bsc-chat/routes/web-cart.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/routes/web.php](../../../plugins/bsc-chat/routes/web.php) — Plantilla, declaración o arranque
+
+## bsc-chat/views
+
+- [plugins/bsc-chat/views/cart-review.php](../../../plugins/bsc-chat/views/cart-review.php) — Plantilla, declaración o arranque
+- [plugins/bsc-chat/views/verify.php](../../../plugins/bsc-chat/views/verify.php) — Plantilla, declaración o arranque
+
+## bsc-growth
+
+- [plugins/bsc-growth/assets/skin-quiz.js](../../../plugins/bsc-growth/assets/skin-quiz.js) — Interfaz JS
+- [plugins/bsc-growth/classes/class-bsc-growth-ai-service.php](../../../plugins/bsc-growth/classes/class-bsc-growth-ai-service.php) — recommend_with_image, recommend_with_image_locked, has_api_key, analyze_image, generate_after_image, build_ai_response, fallback_response, validate_image, call_generate_content, extract_text, extract_inline_image, parse_json, analysis_prompt, after_prompt, enhance_generated_image, sanitize_profile, sanitize_makeup_look, sanitize_makeup_selection, sanitize_client_makeup_products, sanitize_makeup_role, sanitize_hex_color, makeup_preview_prompt, sanitize_assessment, sanitize_product_rationale, product_rationale_from_steps, attach_product_rationale, sanitize_diagnostic_scores, derive_diagnostic_scores, sanitize_steps, usage_summary, combine_usage, answers_from_profile, api_key, analysis_model, image_model
+- [plugins/bsc-growth/classes/class-bsc-growth-bundle-repository.php](../../../plugins/bsc-growth/classes/class-bsc-growth-bundle-repository.php) — get_bundles, find_bundle, recommend_bundles, get_bundle_cards, product_to_card, format_bundle_for_response, format_dynamic_bundle_for_response, product_image_url, find_replacement_product, products_total, get_catalog_context, get_makeup_catalog_context, get_makeup_product_context, product_term_names, product_attributes_context, product_to_makeup_context, is_makeup_product, makeup_category_slugs, get_need_catalog, get_custom_bundles, get_custom_bundle_by_id, post_to_bundle, get_default_bundles, resolve_product_ids, split_list_meta, normalize_keys
+- [plugins/bsc-growth/classes/class-bsc-growth-bundles.php](../../../plugins/bsc-growth/classes/class-bsc-growth-bundles.php) — register_hooks, register_post_type, register_admin_menu, register_meta_boxes, render_meta_box, save_bundle_meta, ajax_add_bundle_to_cart, ajax_add_products_to_cart, add_products_to_cart
+- [plugins/bsc-growth/classes/class-bsc-growth-conversion.php](../../../plugins/bsc-growth/classes/class-bsc-growth-conversion.php) — register_hooks, register_admin_menu, enqueue_assets, render_page, build_funnel, build_skin_quiz_funnel, render_metric_card, get_range, empty_summary, format_rate, abandoned_label
+- [plugins/bsc-growth/classes/class-bsc-growth-crm.php](../../../plugins/bsc-growth/classes/class-bsc-growth-crm.php) — register_hooks, register_admin_menu, enqueue_assets, handle_note_save, render_page, render_customer_detail, get_customer_rows, append_customer_row, customer_order_summary, customer_profile, abandoned_count, find_customer_row, customer_key, get_notes
+- [plugins/bsc-growth/classes/class-bsc-growth-plugin.php](../../../plugins/bsc-growth/classes/class-bsc-growth-plugin.php) — register_hooks, path, url, asset_version, admin_css_version, cart, cart_url, checkout_url, shop_url, placeholder_image, price_html, orders, products, order_statuses
+- [plugins/bsc-growth/classes/class-bsc-growth-repurchase.php](../../../plugins/bsc-growth/classes/class-bsc-growth-repurchase.php) — register_hooks, render_account_panel, get_customer_items, get_repurchase_days, format_due_message
+- [plugins/bsc-growth/classes/class-bsc-growth-search-service.php](../../../plugins/bsc-growth/classes/class-bsc-growth-search-service.php) — get_suggestions, need_suggestions, bundle_suggestions, term_suggestions, unique_suggestions, normalize
+- [plugins/bsc-growth/classes/class-bsc-growth-skin-quiz-admin.php](../../../plugins/bsc-growth/classes/class-bsc-growth-skin-quiz-admin.php) — register_hooks, register_admin_menu, enqueue_assets, handle_settings_save, render_page, metric, range, funnel, rate
+- [plugins/bsc-growth/classes/class-bsc-growth-skin-quiz-store.php](../../../plugins/bsc-growth/classes/class-bsc-growth-skin-quiz-store.php) — register_hooks, maybe_install, retention_days, runs_table, events_table, create_run, record_event, get_run, get_run_by_token, get_user_runs, recent_runs, summary, image_url, share_url, whatsapp_url, ajax_private_image, ajax_delete_run, ajax_send_routine, cleanup_expired_runs, delete_run, install_tables, ensure_cleanup_schedule, ensure_private_directory, private_storage_dir, is_safe_private_path, migrate_legacy_images, store_private_selfie, trim_answers_for_storage, trim_ai_for_storage, trim_products_for_storage, normalize_run, can_view_run, can_delete_run, can_view_shared_or_owned_run, share_token, current_variant, email_body
+- [plugins/bsc-growth/classes/class-bsc-growth-skin-quiz.php](../../../plugins/bsc-growth/classes/class-bsc-growth-skin-quiz.php) — can_access, register_hooks, is_request, body_class, prevent_404, enqueue_assets, render_page, prepare_virtual_query, virtual_post, ajax_recommend, ajax_ai_recommend, ajax_track_event, require_access, render_normal_form, render_ai_form, render_common_fields, render_ai_visual, render_radio_group, render_checkbox_group, render_bundle_card, sanitize_answers, merge_goal_need, sanitize_vision_signals, build_age_context, build_progress_context, latest_progress_snapshot, save_customer_progress_snapshot, progress_signal_subset, progress_delta, persist_submission, update_customer_profile, save_customer_last_routine, get_saved_routine_payload, get_shared_routine_payload, attach_run_meta_to_bundles, sanitize_tracking_meta, track_event, get_tracking_summary, unique_bundles, skin_type_options, skin_goal_options, age_range_options, need_options, allowed_value
+- [plugins/bsc-growth/helpers/compat.php](../../../plugins/bsc-growth/helpers/compat.php) — bsc_growth_search_suggestions, bsc_growth_bundle_repository
+- [plugins/bsc-growth/index.php](../../../plugins/bsc-growth/index.php) — Plantilla, declaración o arranque
+
+## bsc-importer
+
+- [plugins/bsc-importer/admin/categories/category-overview.php](../../../plugins/bsc-importer/admin/categories/category-overview.php) — bsc_theme_importer_category_overview_config, bsc_theme_importer_get_terms_for_parent_slug, bsc_theme_importer_get_category_label
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Config.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Config.php) — getUploadDirectory, getPhotoZipDirectory, getPhotoZipFilename, getExtractedFolderName, getSupportedPrefixes, getBatchSize
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_FileManager.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_FileManager.php) — __construct, getSubfolders, getFilesInFolder, isFolderValid, extractGroupAndProductId, getUploadDirectory, cleanAndExtractZip, deleteFolder, unzipFile, isUnsafeZipEntry, isAllowedZipEntry, normalizeExtractedFolder
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Init.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Init.php) — init, log
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_MediaCleaner.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_MediaCleaner.php) — cleanMediaLibrary, cleanIncompleteMedia
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_MediaManager.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_MediaManager.php) — uploadImage
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Processor.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_Processor.php) — __construct, process, processFolder, log
+- [plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_ProductManager.php](../../../plugins/bsc-importer/admin/classes/BSC_Theme_Importer_PPU_ProductManager.php) — clearImages, attachImages, getProductBySku
+- [plugins/bsc-importer/admin/importer-page.php](../../../plugins/bsc-importer/admin/importer-page.php) — bsc_theme_importer_plugin_capability, bsc_theme_importer_require_capability, bsc_theme_importer_plugin_asset_url, bsc_theme_importer_plugin_asset_path, bsc_theme_importer_enqueue_assets, bsc_theme_importer_nonce_field, bsc_theme_importer_get_uploaded_file, bsc_theme_importer_make_notice, bsc_theme_importer_upload_error_message, bsc_theme_importer_woocommerce_ready, bsc_theme_importer_require_woocommerce, bsc_theme_importer_requires_confirmation, bsc_theme_importer_validate_action_confirmation, bsc_theme_importer_read_uploaded_json, bsc_theme_importer_validate_categories_payload, bsc_theme_importer_product_row_is_placeholder, bsc_theme_importer_validate_products_payload, bsc_theme_importer_count_product_categories, bsc_theme_importer_count_products, bsc_theme_importer_upload_subpath, bsc_theme_importer_capture_output, bsc_theme_importer_excerpt_output, bsc_theme_importer_product_photos_zip_path, bsc_theme_importer_product_photos_zip_status, bsc_theme_importer_is_unsafe_zip_entry, bsc_theme_importer_validate_product_photos_zip, bsc_theme_importer_upload_product_photos_zip, bsc_theme_importer_process_product_photos, bsc_theme_importer_process_post_action, bsc_theme_importer_build_categories_export_data, bsc_theme_importer_handle_download_categories, bsc_theme_importer_render_notice, bsc_theme_importer_render_action_form_start, bsc_theme_importer_render_confirmation_checkbox, bsc_theme_importer_get_log_excerpt, bsc_theme_importer_render_admin_page
+- [plugins/bsc-importer/admin/reset-categories.php](../../../plugins/bsc-importer/admin/reset-categories.php) — bsc_theme_importer_uncategorized_term_id, bsc_theme_importer_product_cat_taxonomy_exists, bsc_theme_importer_delete_categories
+- [plugins/bsc-importer/admin/reset-products.php](../../../plugins/bsc-importer/admin/reset-products.php) — bsc_theme_importer_delete_products
+- [plugins/bsc-importer/admin/seed-categories.php](../../../plugins/bsc-importer/admin/seed-categories.php) — uploadCategories, updateCategory, updateCategoryMeta, categoryExists, getParentCategoryId, createCategory, addCategoryMeta, handleCategoryError, outputMessage, outputCategoryInfo, createMenu, deleteExistingMenu, setPrimaryMenuLocation, addMenuItem, addChildCategoriesToMenu, getChildCategoriesForGroup, getChildCategories, bsc_theme_importer_categories_by_parent_slug, bsc_theme_importer_filter_non_complementos, bsc_theme_importer_filter_complementos, bsc_theme_importer_generate_menu_slug, bsc_theme_importer_create_custom_menus, bsc_theme_importer_upload_categories, bsc_theme_importer_after_upload_categories
+- [plugins/bsc-importer/admin/seed-products.php](../../../plugins/bsc-importer/admin/seed-products.php) — bsc_theme_importer_product_exists_by_sku, bsc_theme_importer_product_exists_by_name, bsc_theme_importer_upload_products
+- [plugins/bsc-importer/assets/js/bsc-importer-admin.js](../../../plugins/bsc-importer/assets/js/bsc-importer-admin.js) — Interfaz JS
+- [plugins/bsc-importer/index.php](../../../plugins/bsc-importer/index.php) — bsc_theme_importer_register_admin_menu, bsc_theme_importer_hide_legacy_plugin_menu, bsc_theme_importer_enqueue_admin_assets_for_page, bsc_theme_importer_is_legacy_plugin_loaded
+
+## bubble-points
+
+- [plugins/bubble-points/admin/admin-actions.php](../../../plugins/bubble-points/admin/admin-actions.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/admin/admin-handlers.php](../../../plugins/bubble-points/admin/admin-handlers.php) — bsc_bp_handle_manual_adjust, bsc_bp_redirect_back
+- [plugins/bubble-points/admin/admin-menu.php](../../../plugins/bubble-points/admin/admin-menu.php) — bsc_bp_enqueue_admin_assets, bsc_bp_render_adjust_form, bsc_bp_render_admin_notice, bsc_bp_render_admin_screen, bsc_bp_render_settings_screen
+- [plugins/bubble-points/admin/bsc-bp-admin.js](../../../plugins/bubble-points/admin/bsc-bp-admin.js) — Interfaz JS
+- [plugins/bubble-points/admin/class-bsc-bp-list-table.php](../../../plugins/bubble-points/admin/class-bsc-bp-list-table.php) — __construct, get_columns, get_sortable_columns, no_items, prepare_items, column_user, column_default, column_actions, query_users_with_points, extra_tablenav
+- [plugins/bubble-points/admin/user-history.php](../../../plugins/bubble-points/admin/user-history.php) — bsc_bp_render_user_history_screen
+- [plugins/bubble-points/ajax/ajax-handlers.php](../../../plugins/bubble-points/ajax/ajax-handlers.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/ajax/redeem.php](../../../plugins/bubble-points/ajax/redeem.php) — bsc_bp_ajax_redeem_points, currency_to_points, points_to_currency
+- [plugins/bubble-points/classes/class-bsc-bubble-points-coupon.php](../../../plugins/bubble-points/classes/class-bsc-bubble-points-coupon.php) — __construct, img_src, hover_variant, get_html, render
+- [plugins/bubble-points/classes/class-bsc-bubble-points.php](../../../plugins/bubble-points/classes/class-bsc-bubble-points.php) — get, add, deduct, set, has_enough, get_current
+- [plugins/bubble-points/config/coupons.php](../../../plugins/bubble-points/config/coupons.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/helpers/helpers.php](../../../plugins/bubble-points/helpers/helpers.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/hooks/hooks-admin.php](../../../plugins/bubble-points/hooks/hooks-admin.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/hooks/hooks-front.php](../../../plugins/bubble-points/hooks/hooks-front.php) — bsc_bp_enqueue_scripts
+- [plugins/bubble-points/includes/guest-orders.php](../../../plugins/bubble-points/includes/guest-orders.php) — bsc_bp_recover_linked_order_points, bsc_bp_guest_recovery_prompt, bsc_bp_account_recovery_prompt, bsc_bp_show_guest_recovery_prompt, bsc_bp_send_guest_recovery_email, bsc_bp_guest_recovery_copy
+- [plugins/bubble-points/includes/install.php](../../../plugins/bubble-points/includes/install.php) — bsc_bp_install_schema, bsc_bp_maybe_install
+- [plugins/bubble-points/includes/redeem.php](../../../plugins/bubble-points/includes/redeem.php) — bsc_bp_normalize_order_status, bsc_bp_awardable_order_statuses, bsc_bp_order_is_awardable, bsc_bp_calculate_order_points, bsc_bp_award_order_points, bsc_bp_award_order_points_on_status_change, bsc_bp_award_order_points_on_payment_complete, bsc_bp_reconcile_order_points
+- [plugins/bubble-points/includes/store.php](../../../plugins/bubble-points/includes/store.php) — bsc_bp_table, bsc_bp_get_balance, bsc_bp_set_balance, bsc_bp_with_user_lock, bsc_bp_add_ledger_entry, bsc_bp_recalc_balance_from_ledger, bsc_bp_get_user_ledger
+- [plugins/bubble-points/index.php](../../../plugins/bubble-points/index.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/scripts/bubble-points-copy.js](../../../plugins/bubble-points/scripts/bubble-points-copy.js) — Interfaz JS
+- [plugins/bubble-points/scripts/bubble-points-modal.js](../../../plugins/bubble-points/scripts/bubble-points-modal.js) — Interfaz JS
+- [plugins/bubble-points/scripts/bubble-points-scroll.js](../../../plugins/bubble-points/scripts/bubble-points-scroll.js) — Interfaz JS
+- [plugins/bubble-points/views/coupons-bubble-points.php](../../../plugins/bubble-points/views/coupons-bubble-points.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/views/modal-bubble-points.php](../../../plugins/bubble-points/views/modal-bubble-points.php) — Plantilla, declaración o arranque
+- [plugins/bubble-points/views/profile-bubble-points.php](../../../plugins/bubble-points/views/profile-bubble-points.php) — Plantilla, declaración o arranque
+
+## components
+
+- [components/checkout/checkout-cart.php](../../../components/checkout/checkout-cart.php) — __construct, render, render_cart_item, get_brand_data
+- [components/checkout/checkout-coupons.php](../../../components/checkout/checkout-coupons.php) — render, render_coupon_input, render_coupon_message_and_button, render_applied_coupons, render_coupon_item
+- [components/checkout/checkout-form.php](../../../components/checkout/checkout-form.php) — Plantilla, declaración o arranque
+- [components/checkout/checkout-payment.php](../../../components/checkout/checkout-payment.php) — Plantilla, declaración o arranque
+- [components/checkout/checkout-summary.php](../../../components/checkout/checkout-summary.php) — __construct, render, render_row, render_free_shipping_progress
+- [components/checkout/class-bsc-checkout-form-view.php](../../../components/checkout/class-bsc-checkout-form-view.php) — __construct, prepare_fields, render, render_locked_country_field
+- [components/checkout/class-bsc-checkout-main-view.php](../../../components/checkout/class-bsc-checkout-main-view.php) — __construct, render, render_trust_signals
+- [components/checkout/class-bsc-checkout-view-router.php](../../../components/checkout/class-bsc-checkout-view-router.php) — get_state, render, get_template_path
+- [components/checkout/views/checkout-view-cancelled.php](../../../components/checkout/views/checkout-view-cancelled.php) — Plantilla, declaración o arranque
+- [components/checkout/views/checkout-view-empty.php](../../../components/checkout/views/checkout-view-empty.php) — Plantilla, declaración o arranque
+- [components/checkout/views/checkout-view-main.php](../../../components/checkout/views/checkout-view-main.php) — Plantilla, declaración o arranque
+- [components/checkout/views/checkout-view-order.php](../../../components/checkout/views/checkout-view-order.php) — Plantilla, declaración o arranque
+- [components/checkout/views/checkout-view-pay.php](../../../components/checkout/views/checkout-view-pay.php) — Plantilla, declaración o arranque
+- [components/checkout/views/checkout-view-thankyou.php](../../../components/checkout/views/checkout-view-thankyou.php) — Plantilla, declaración o arranque
+- [components/footer.php](../../../components/footer.php) — Plantilla, declaración o arranque
+- [components/header.php](../../../components/header.php) — Plantilla, declaración o arranque
+- [components/header/BSC_HeaderNav.class.php](../../../components/header/BSC_HeaderNav.class.php) — setId, setClass, setMenus, getMenus, addMenu, renderNavButtons, renderNavContent
+- [components/header/BSC_MenuNav.class.php](../../../components/header/BSC_MenuNav.class.php) — setName, getName, setImage, getImage, setLink, getLink, setSlug, setCover, setMenus, getMenus, appendMenu, renderButton, renderContent
+- [components/header/header-menu-config.php](../../../components/header/header-menu-config.php) — bsc_get_header_menu_default_configs, bsc_get_header_menu_configs, bsc_get_header_menu_editable_slugs, bsc_header_menu_strip_auto_number, bsc_header_menu_item_is_numbered, bsc_header_menu_section_is_numbered, bsc_header_menu_format_item_title, bsc_header_menu_configs_to_content_options, bsc_sanitize_header_menu_content_options, bsc_get_header_menu_content_options, bsc_header_menu_content_has_saved_options, bsc_get_header_product_cat_term_id_from_link, bsc_get_header_product_cat_link_by_term_id, bsc_build_header_menu_sections_from_content_option, bsc_apply_header_menu_content_overrides, bsc_get_header_menu_product_category_label, bsc_get_header_menu_product_category_choice, bsc_search_header_menu_product_category_choices, bsc_get_header_menu_product_category_choices, bsc_get_header_menu_native_menu_object, bsc_get_header_menu_native_meta, bsc_get_header_menu_default_cover_image, bsc_get_header_menu_default_cover_link, bsc_get_header_menu_native_cover_image_url, bsc_get_header_menu_native_configs, bsc_get_header_menu_fallback_configs_for_native_seed, bsc_save_header_menu_native_from_options, bsc_ensure_header_menu_native_menu, bsc_create_header_menu, bsc_normalize_header_link, bsc_get_header_taxonomy_link_from_path, bsc_get_header_page_link_from_path, bsc_get_header_shared_links, bsc_build_header_nav, bsc_get_header_account_links
+- [components/header/partials/header-desktop.php](../../../components/header/partials/header-desktop.php) — Plantilla, declaración o arranque
+- [components/header/partials/header-mobile-sidebar.php](../../../components/header/partials/header-mobile-sidebar.php) — Plantilla, declaración o arranque
+- [components/header/partials/header-mobile.php](../../../components/header/partials/header-mobile.php) — Plantilla, declaración o arranque
+- [components/my-account/my-account-header.php](../../../components/my-account/my-account-header.php) — __construct, setCurrentRoute, isActive, render
+- [components/orders/class-bsc-order-view.php](../../../components/orders/class-bsc-order-view.php) — __construct, set_variant, set_page_classes, set_logo, set_heading, set_actions, render, render_header, render_overview, format_order_date, render_items, render_summary, render_shipping_details, render_actions, get_brand_data, get_thumbnail_url, get_shipping_rows, get_bubble_points_value
+- [components/orders/order-progress-bar.php](../../../components/orders/order-progress-bar.php) — __construct, setStatus, setDisplayMode, render, build_progress_config
+- [components/orders/orders-table.php](../../../components/orders/orders-table.php) — set_customer_orders, set_current_page, set_button_class, render, format_order_date, render_progress_bar
+- [components/orders/orders-zero-state.php](../../../components/orders/orders-zero-state.php) — order_zero_state
+- [components/product-category.php](../../../components/product-category.php) — __construct, getDefaultChildTermForGroup, computeUrlDepth, computeShowFilters, getImageUrl, termHasVisibleProducts, normalizeProductIds, primeProductCardCaches, getProductCategoryTermsByProductId, renderActiveFiltersBar, productIdHasCatalogStock, getVisibleProductIdsForTerm, shouldCollapseMiddleBreadcrumb, renderBreadcrumbs, renderCategoryGrid, renderLevel1, renderLevel2, renderLevel3, renderProducts, render
+- [components/products/card.php](../../../components/products/card.php) — setProduct, getDiscountPercent, getDiscountPercentFromPrices, setCategoryTerms, getProductBrand, setImagePriority, render_images, render_discount_badge, render_rating, render_title, render_brand, render_price, render_button, getCartStateForProduct, render
+- [components/products/categories-meta.php](../../../components/products/categories-meta.php) — __construct, load_categories, render
+- [components/products/empty-state.php](../../../components/products/empty-state.php) — Plantilla, declaración o arranque
+- [components/products/filters.php](../../../components/products/filters.php) — Plantilla, declaración o arranque
+- [components/products/slider.php](../../../components/products/slider.php) — setMax, setSkus, set_excluded_product_ids, setLabel, setSlug, render, getFallbackProductIds, queryFallbackProductIds, resolveProductTokenToId, isEligibleProductId, isEligibleProduct
+- [components/shop.php](../../../components/shop.php) — Plantilla, declaración o arranque
+- [components/swiper.php](../../../components/swiper.php) — Plantilla, declaración o arranque
+- [components/whatsapp.php](../../../components/whatsapp.php) — Plantilla, declaración o arranque
+
+## emails
+
+- [emails/bsc-abandoned-cart.php](../../../emails/bsc-abandoned-cart.php) — Plantilla, declaración o arranque
+- [emails/bsc-birthday-email.php](../../../emails/bsc-birthday-email.php) — Plantilla, declaración o arranque
+- [emails/bsc-email-design-system.php](../../../emails/bsc-email-design-system.php) — bsc_email_asset_url, bsc_email_shop_url, bsc_email_account_url, bsc_email_first_name, bsc_email_name_from_user, bsc_email_name_from_order, bsc_email_money, bsc_email_supported_html, bsc_email_typography_style, bsc_email_render_asset_img, bsc_email_render_button, bsc_email_render_button_row, bsc_email_render_message, bsc_email_render_status_bar, bsc_email_render_coupon, bsc_email_render_tracking_ticket, bsc_email_render_order_summary, bsc_email_render_product_grid
+- [emails/bsc-email-footer.php](../../../emails/bsc-email-footer.php) — Plantilla, declaración o arranque
+- [emails/bsc-email-header.php](../../../emails/bsc-email-header.php) — Plantilla, declaración o arranque
+- [emails/bsc-email-helpers.php](../../../emails/bsc-email-helpers.php) — bsc_get_email_from_name, bsc_get_email_from_address, bsc_get_email_headers, bsc_get_email_public_base_url, bsc_email_publicize_url, bsc_email_publicize_image_url, bsc_get_email_instagram_url, bsc_get_email_tiktok_url, bsc_get_smtp_string_setting, bsc_get_smtp_password, bsc_smtp_password_is_configured, bsc_get_smtp_provider, bsc_get_smtp_settings, bsc_get_email_whatsapp_url, bsc_render_email_template, bsc_send_email_from_template, bsc_get_order_email_log, bsc_order_email_was_sent, bsc_append_order_email_log, bsc_get_recent_order_email_log_rows, bsc_get_email_template_manifest
+- [emails/bsc-email-previews.php](../../../emails/bsc-email-previews.php) — bsc_get_email_preview_definitions, bsc_get_email_preview_url, bsc_get_email_preview_customer, bsc_get_email_preview_product, bsc_get_email_preview_order, bsc_get_email_preview_context, bsc_render_email_preview_page
+- [emails/bsc-emails.php](../../../emails/bsc-emails.php) — bsc_get_email_template_map, bsc_get_order_email_recipient, bsc_send_order_email, bsc_deliver_order_email, bsc_note_delivered_email_held, bsc_handle_order_status_email, bsc_handle_payment_complete_order_email, bsc_queue_order_email, bsc_order_email_job
+- [emails/bsc-followup-emails.php](../../../emails/bsc-followup-emails.php) — bsc_get_followup_email_defaults, bsc_get_followup_email_setting, bsc_is_followup_emails_enabled, bsc_is_password_reset_email_enabled, bsc_get_email_shop_url, bsc_get_email_account_url, bsc_marketing_reminder_kinds, bsc_marketing_reminder_now, bsc_marketing_reminder_person_key, bsc_marketing_reminder_period, bsc_marketing_reminder_context, bsc_marketing_reminder_ref, bsc_marketing_reminder_decision, bsc_marketing_reminder_allowed, bsc_marketing_reminder_report, bsc_marketing_reminder_send, bsc_followup_postpone_state_retry, bsc_followup_postpone_suppressed, bsc_followup_state_origin, bsc_schedule_followup_email_jobs, bsc_get_followup_paid_statuses, bsc_get_followup_contact_key, bsc_get_followup_order_recipient, bsc_get_followup_date_label, bsc_get_repurchase_inactivity_days, bsc_get_inactivity_followup_months, bsc_get_inactivity_due_timestamp, bsc_parse_birthday_month_day, bsc_handle_new_customer_welcome_email, bsc_customize_password_reset_email, bsc_password_reset_title_fallback, bsc_password_reset_message_fallback, bsc_get_password_reset_email_subject, bsc_force_password_reset_notification_email_subject, bsc_force_password_reset_title_fallback, bsc_force_password_reset_message_fallback, bsc_customize_woocommerce_password_reset_subject, bsc_customize_woocommerce_password_reset_heading, bsc_customize_password_changed_email, bsc_create_followup_coupon, bsc_process_birthday_followup_emails, bsc_process_inactivity_followup_emails, bsc_get_order_product_ids, bsc_get_product_category_slugs, bsc_repurchase_recommendation_is_eligible, bsc_get_repurchase_recommendations_for_order, bsc_process_repurchase_followup_emails, bsc_run_followup_email_jobs
+- [emails/bsc-followup-inactive.php](../../../emails/bsc-followup-inactive.php) — Plantilla, declaración o arranque
+- [emails/bsc-followup-repurchase.php](../../../emails/bsc-followup-repurchase.php) — Plantilla, declaración o arranque
+- [emails/bsc-followup-state.php](../../../emails/bsc-followup-state.php) — bsc_get_followup_state_table, bsc_followup_state_table_exists, bsc_followup_state_table_is_ready, bsc_delete_followup_state, bsc_maybe_install_followup_state_table, bsc_get_followup_purchase_timestamp, bsc_followup_meta_date_to_utc, bsc_sync_followup_state_for_order, bsc_handle_followup_payment_complete, bsc_handle_followup_order_status_change, bsc_refresh_followup_state_after_order_change, bsc_backfill_followup_state_batch, bsc_get_followup_email_batch_size, bsc_get_due_followup_states, bsc_reschedule_pending_followup_states, bsc_delay_followup_state_retry, bsc_mark_followup_state_sent, bsc_get_valid_followup_state_order, bsc_acquire_followup_state_lock, bsc_release_followup_state_lock
+- [emails/bsc-order-cancelled.php](../../../emails/bsc-order-cancelled.php) — Plantilla, declaración o arranque
+- [emails/bsc-order-confirmed.php](../../../emails/bsc-order-confirmed.php) — Plantilla, declaración o arranque
+- [emails/bsc-order-delivered.php](../../../emails/bsc-order-delivered.php) — Plantilla, declaración o arranque
+- [emails/bsc-order-items-table.php](../../../emails/bsc-order-items-table.php) — Plantilla, declaración o arranque
+- [emails/bsc-order-preparing.php](../../../emails/bsc-order-preparing.php) — Plantilla, declaración o arranque
+- [emails/bsc-order-shipped.php](../../../emails/bsc-order-shipped.php) — Plantilla, declaración o arranque
+- [emails/bsc-password-changed-email.php](../../../emails/bsc-password-changed-email.php) — Plantilla, declaración o arranque
+- [emails/bsc-password-reset-email.php](../../../emails/bsc-password-reset-email.php) — Plantilla, declaración o arranque
+- [emails/bsc-welcome-email.php](../../../emails/bsc-welcome-email.php) — Plantilla, declaración o arranque
+- [emails/bsc-workshop.php](../../../emails/bsc-workshop.php) — Plantilla, declaración o arranque
+
+## helpers
+
+- [helpers/recommended_products.php](../../../helpers/recommended_products.php) — bsc_recommendation_product_is_eligible, bsc_recommendation_collect_skus, bsc_recommendation_get_category_slugs, bsc_recommendation_query_ids, bsc_recommendation_fill_from_latest, get_related_product_skus, get_cart_recommendation_skus
+
+## inc
+
+- [inc/abandoned-cart.php](../../../inc/abandoned-cart.php) — bsc_abandoned_cart_defaults, bsc_abandoned_cart_setting, bsc_abandoned_cart_is_enabled, bsc_abandoned_cart_get_rows, bsc_abandoned_cart_save_rows, bsc_abandoned_cart_get_cart_items, bsc_abandoned_cart_capture, bsc_abandoned_cart_prune_rows, bsc_abandoned_cart_schedule, bsc_abandoned_cart_recover_url, bsc_abandoned_cart_find_row, bsc_abandoned_cart_patch_row, bsc_process_abandoned_carts, bsc_abandoned_cart_restore_from_token, bsc_abandoned_cart_mark_converted
+- [inc/admin/product-covers.php](../../../inc/admin/product-covers.php) — bsc_product_covers_render, bsc_product_stock_render
+- [inc/ajax/cart-actions.php](../../../inc/ajax/cart-actions.php) — bsc_cart_item_stock_total, bsc_cart_item_stock_key, bsc_cart_item_requested_stock_quantity, bsc_cart_item_has_enough_stock, bsc_refresh_ajax_nonce, bsc_ajax_add_to_cart_handler, bsc_update_cart_quantity, bsc_get_cart_quantities, bsc_remove_cart_item
+- [inc/ajax/checkout-actions.php](../../../inc/ajax/checkout-actions.php) — bsc_reload_city_fields, bsc_render_checkout_city_field, bsc_format_checkout_city_option_value, bsc_get_checkout_cities_for_state
+- [inc/ajax/contact-actions.php](../../../inc/ajax/contact-actions.php) — bsc_get_contact_email_recipient, bsc_contact_form_submit
+- [inc/ajax/coupons-actions.php](../../../inc/ajax/coupons-actions.php) — bsc_apply_coupon, bsc_remove_coupon, bsc_get_applied_coupons, bsc_get_coupon_totals_payload, bsc_get_posted_coupon_code, bsc_coupon_plain_text, bsc_coupon_error_in_spanish
+- [inc/ajax/creator-actions.php](../../../inc/ajax/creator-actions.php) — bsc_creator_is_platform_url, bsc_get_creator_email_recipient, bsc_creator_apply
+- [inc/ajax/filters-actions.php](../../../inc/ajax/filters-actions.php) — Plantilla, declaración o arranque
+- [inc/ajax/newsletter-actions.php](../../../inc/ajax/newsletter-actions.php) — bsc_newsletter_subscribe
+- [inc/ajax/review-summary-actions.php](../../../inc/ajax/review-summary-actions.php) — bsc_get_review_summary
+- [inc/ajax/search-actions.php](../../../inc/ajax/search-actions.php) — bsc_search_product_has_available_stock, bsc_search_product_is_eligible, bsc_search_filter_eligible_product_ids, bsc_search_is_excluded_category_term, bsc_search_get_excluded_category_term_ids, bsc_search_filter_suggestions, bsc_search_apply_public_query_constraints, bsc_search_products, bsc_search_rate_limit_passed, bsc_get_search_cache_version, bsc_bump_search_cache_version, bsc_maybe_bump_search_cache_version_for_product_meta
+- [inc/analytics/consent.php](../../../inc/analytics/consent.php) — bsc_meta_has_consent, bsc_meta_is_private_view, bsc_meta_tracking_allowed, bsc_meta_filter_tracking, bsc_meta_remove_signals_script, bsc_meta_gate_signals_ajax, bsc_meta_gate_conversion_requests, bsc_cookie_preferences_render
+- [inc/analytics/ga4-delivery.php](../../../inc/analytics/ga4-delivery.php) — bsc_ga4_api_secret, bsc_ga4_receipt_key, bsc_ga4_revoke_order_consent, bsc_ga4_capture_order_context, bsc_ga4_purchase_trackable, bsc_ga4_server_context, bsc_ga4_queue_event, bsc_ga4_queue_purchase, bsc_ga4_queue_refund, bsc_ga4_deliver_order_event
+- [inc/analytics/ga4.php](../../../inc/analytics/ga4.php) — bsc_ga4_get_measurement_id, bsc_ga4_consent_required, bsc_ga4_consent_state, bsc_ga4_has_consent, bsc_ga4_get_product_item, bsc_ga4_get_cart_items, bsc_ga4_items_value, bsc_ga4_order_items, bsc_ga4_get_order_payload, bsc_ga4_refund_payload, bsc_ga4_order_from_confirmation, bsc_ga4_checkout_data, bsc_ga4_json_tag, bsc_ga4_checkout_fragment, bsc_ga4_output_page_events, bsc_ga4_localize_cart_data
+- [inc/analytics/meta-purchase.php](../../../inc/analytics/meta-purchase.php) — bsc_meta_guard_wompi_purchases, bsc_meta_purchase_consent_key, bsc_meta_revoke_purchase_consent, bsc_meta_capture_purchase_consent, bsc_meta_confirmed_purchase, bsc_meta_purchase_has_consent, bsc_meta_purchase_event_id, bsc_meta_purchase_data, bsc_meta_purchase_pixel, bsc_meta_queue_wompi_purchase, bsc_meta_send_wompi_purchase, bsc_meta_render_wompi_purchase
+- [inc/analytics/metrics.php](../../../inc/analytics/metrics.php) — bsc_metrics_default_store, bsc_metrics_get_store, bsc_metrics_save_store, bsc_metrics_retention_days, bsc_metrics_prune_store, bsc_metrics_empty_counters, bsc_metrics_current_date, bsc_metrics_actor_hash, bsc_metrics_should_record_once, bsc_metrics_is_probable_bot, bsc_metrics_record_counter, bsc_metrics_record_product_event, bsc_metrics_normalize_query, bsc_metrics_record_search, bsc_metrics_record_frontend_context, bsc_metrics_record_add_to_cart_from_hook, bsc_metrics_date_in_range, bsc_metrics_get_abandoned_cart_snapshot, bsc_metrics_order_records, bsc_metrics_period_sales, bsc_metrics_get_summary, bsc_metrics_rate
+- [inc/analytics/orders.php](../../../inc/analytics/orders.php) — bsc_analytics_is_checkout_order, bsc_analytics_order_is_paid
+- [inc/asset-version.php](../../../inc/asset-version.php) — bsc_get_asset_version
+- [inc/bsc-contact-options.php](../../../inc/bsc-contact-options.php) — bsc_get_whatsapp_number, bsc_get_whatsapp_url, bsc_get_whatsapp_display
+- [inc/bsc-static-pages.php](../../../inc/bsc-static-pages.php) — bsc_render_static_page_template
+- [inc/bsc-url-helpers.php](../../../inc/bsc-url-helpers.php) — bsc_get_static_page_url, bsc_get_shop_url, bsc_get_shipping_returns_url, bsc_get_account_orders_url
+- [inc/checkout-account.php](../../../inc/checkout-account.php) — bsc_checkout_generate_credentials, bsc_checkout_mark_new_account, bsc_checkout_enable_account_email, bsc_checkout_existing_account_message, bsc_checkout_account_email_title
+- [inc/checkout-review-summary-helpers.php](../../../inc/checkout-review-summary-helpers.php) — bsc_recalculate_checkout_totals, bsc_get_checkout_shipping_method_label, bsc_get_checkout_summary_payload, bsc_get_free_shipping_progress_payload
+- [inc/contact-store.php](../../../inc/contact-store.php) — bsc_contact_status_options, bsc_contact_normalize_status, bsc_contact_normalize_message, bsc_contact_get_messages, bsc_contact_save_messages
+- [inc/custom-header.php](../../../inc/custom-header.php) — bsc_2_0_custom_header_setup, bsc_2_0_enqueue_custom_header_style
+- [inc/customizer.php](../../../inc/customizer.php) — bsc_2_0_customize_register, bsc_2_0_customize_partial_blogname, bsc_2_0_customize_partial_blogdescription, bsc_2_0_customize_preview_js
+- [inc/functions_bsc.php](../../../inc/functions_bsc.php) — bsc_format_date_es
+- [inc/header-menu-covers.php](../../../inc/header-menu-covers.php) — bsc_get_header_menu_cover_definitions, bsc_sanitize_header_menu_cover_options, bsc_get_header_menu_cover_options, bsc_get_header_menu_cover_saved_value, bsc_get_header_menu_cover_image_url, bsc_get_header_menu_cover_link, bsc_apply_header_menu_cover_overrides
+- [inc/home-brands.php](../../../inc/home-brands.php) — bsc_home_brands_default_items, bsc_home_brand_resolve_term, bsc_sanitize_home_brand_items, bsc_get_home_brand_items, bsc_home_brand_get_default_image_url, bsc_home_brand_get_image_url, bsc_home_brand_get_term, bsc_home_brand_get_link, bsc_home_brands_get_available_terms, bsc_home_brands_get_term_label
+- [inc/jetpack.php](../../../inc/jetpack.php) — bsc_2_0_jetpack_setup, bsc_2_0_infinite_scroll_render
+- [inc/local-url-scheme.php](../../../inc/local-url-scheme.php) — bsc_local_match_request_scheme
+- [inc/merchant-center-feed.php](../../../inc/merchant-center-feed.php) — bsc_merchant_center_feed_url, bsc_merchant_center_is_enabled, bsc_merchant_center_xml, bsc_merchant_center_price, bsc_merchant_display_price, bsc_merchant_center_get_brand, bsc_merchant_center_get_identifier, bsc_merchant_center_get_item_id, bsc_merchant_center_get_description, bsc_merchant_center_get_title, bsc_merchant_center_get_image_urls, bsc_merchant_center_get_availability, bsc_merchant_center_get_product_type, bsc_merchant_center_product_is_feedable, bsc_merchant_center_write_tag, bsc_merchant_center_write_url_tag, bsc_merchant_center_write_item, bsc_merchant_center_feed_cache_key, bsc_merchant_center_flush_feed_cache, bsc_merchant_center_build_feed_xml, bsc_merchant_center_output_feed, bsc_merchant_center_register_feed
+- [inc/newsletter-store.php](../../../inc/newsletter-store.php) — bsc_newsletter_status_options, bsc_newsletter_normalize_status, bsc_newsletter_normalize_subscriber, bsc_newsletter_get_subscribers, bsc_newsletter_save_subscribers
+- [inc/order-status.php](../../../inc/order-status.php) — bsc_get_order_status_display, bsc_get_order_confirmation_copy, bsc_order_ships_by_carrier, bsc_delivery_state, bsc_get_order_delivery_state, bsc_order_may_send_delivered_email, bsc_map_order_status_to_bar, bsc_map_order_to_bar
+- [inc/payments/wompi-compat.php](../../../inc/payments/wompi-compat.php) — bsc_is_wompi_gateway_id, bsc_should_hide_wompi_gateway_branding, bsc_filter_wompi_gateway_title, bsc_filter_wompi_gateway_icon, bsc_filter_wompi_gateway_description, bsc_render_wompi_receipt, bsc_remove_official_wompi_receipt_callback, bsc_get_wompi_gateway, bsc_get_wompi_gateway_public_key, bsc_get_wompi_gateway_integrity_key, bsc_get_wompi_widget_inline_script, createCheckout, openCheckout, appendReturnParams, boot, bsc_maybe_complete_wompi_return, bsc_get_wompi_return_query_value, bsc_get_wompi_transaction_for_return, bsc_wompi_transaction_matches_order, bsc_update_order_from_wompi_transaction
+- [inc/payments/wompi-recovery.php](../../../inc/payments/wompi-recovery.php) — bsc_wompi_schedule_reconciliation, bsc_wompi_retry_transaction
+- [inc/payments/wompi-security.php](../../../inc/payments/wompi-security.php) — bsc_wompi_valid_transaction_id, bsc_wompi_environment, bsc_wompi_log, bsc_wompi_error_http_status, bsc_wompi_secure_http, bsc_wompi_event_secret, bsc_wompi_valid_event, bsc_wompi_payment_action, bsc_wompi_reconcile_transaction, bsc_wompi_webhook_response, bsc_wompi_process_webhook, bsc_wompi_secure_webhook
+- [inc/performance/frontend-cleanup.php](../../../inc/performance/frontend-cleanup.php) — bsc_uses_landing_assets, bsc_should_bypass_page_cache, bsc_frontend_page_cache_headers, bsc_disable_frontend_page_cache, bsc_should_load_woocommerce_block_assets, bsc_dequeue_password_meter_without_password_form
+- [inc/privacy-data.php](../../../inc/privacy-data.php) — bsc_form_data_lock, bsc_form_data_revision, bsc_form_data_guard_admin, bsc_privacy_get_form_retention_days, bsc_privacy_hash_value, bsc_privacy_current_ip_hash, bsc_privacy_form_metadata, bsc_privacy_delete_indexed_row, bsc_privacy_row_timestamp, bsc_privacy_prune_rows, bsc_privacy_prune_form_data, bsc_privacy_schedule_form_data_prune
+- [inc/privacy-skin-quiz.php](../../../inc/privacy-skin-quiz.php) — bsc_skin_quiz_clear_profile, bsc_skin_quiz_privacy_erase, bsc_skin_quiz_privacy_export
+- [inc/product-category-labels.php](../../../inc/product-category-labels.php) — bsc_get_product_category_display_name
+- [inc/product-price.php](../../../inc/product-price.php) — bsc_product_price_variation_is_available, bsc_get_product_lowest_available_price, bsc_format_product_available_price_html, bsc_storefront_price_amount, bsc_get_product_available_price_html
+- [inc/product/description.php](../../../inc/product/description.php) — bsc_clean_product_description
+- [inc/product/product-extra-images.php](../../../inc/product/product-extra-images.php) — bsc_render_extra_images
+- [inc/product/product-location-code.php](../../../inc/product/product-location-code.php) — bsc_normalize_product_location_code, bsc_is_valid_product_location_code, bsc_get_product_location_code, bsc_update_product_location_code
+- [inc/responsive-images.php](../../../inc/responsive-images.php) — bsc_normalize_theme_image_path, bsc_get_theme_image_url, bsc_get_theme_image_file, bsc_get_theme_image_srcset_items, bsc_get_responsive_theme_image_html, bsc_responsive_theme_image
+- [inc/routing/frontend-routing.php](../../../inc/routing/frontend-routing.php) — bsc_is_account_password_reset_request, bsc_redirect_my_account_guests, bsc_redirect_uncategorized_products, bsc_is_local_storefront_request, bsc_is_parking_page_enabled, bsc_purge_parking_page_cache, bsc_send_parking_page_nocache_headers, bsc_is_parking_page_auth_request, bsc_allow_auth_routes_through_woocommerce_coming_soon, bsc_allow_auth_routes_through_woocommerce_coming_soon_visibility, bsc_current_user_can_bypass_parking_page, bsc_maybe_render_parking_page
+- [inc/scripts/enqueue-scripts.php](../../../inc/scripts/enqueue-scripts.php) — bsc_2_0_scripts
+- [inc/security/admin-action-permissions.php](../../../inc/security/admin-action-permissions.php) — bsc_admin_action_page, bsc_admin_action_allowed, bsc_guard_admin_ajax_permissions
+- [inc/security/rest-batch-compat.php](../../../inc/security/rest-batch-compat.php) — bsc_reject_invalid_rest_batch_paths
+- [inc/security/security-hooks.php](../../../inc/security/security-hooks.php) — bsc_send_base_security_headers, bsc_protect_private_response, bsc_protect_sensitive_routes, bsc_send_security_headers, bsc_send_rest_security_headers, bsc_restrict_rest_user_endpoints, bsc_hide_public_blog_rest_endpoints, bsc_exclude_blog_posts_from_rest_search, bsc_exclude_blog_terms_from_rest_search, bsc_disable_public_default_routes, bsc_get_request_ip, bsc_is_trusted_proxy, bsc_ip_in_cidr, bsc_rate_limit_key, bsc_rate_limit_passed, bsc_rate_limit, bsc_record_rate_limit_blocked, bsc_get_recent_rate_limit_blocks, bsc_count_rate_limit_blocks_since
+- [inc/security/store-health.php](../../../inc/security/store-health.php) — bsc_check_admin_protection
+- [inc/seo/meta.php](../../../inc/seo/meta.php) — bsc_seo_trim_text, bsc_seo_get_post_meta_value, bsc_seo_get_term_meta_value, bsc_seo_get_default_title, bsc_seo_get_default_description, bsc_seo_get_current_product, bsc_seo_get_current_title, bsc_seo_get_current_description, bsc_seo_get_canonical_url, bsc_seo_has_filter_query, bsc_seo_should_noindex, bsc_seo_get_primary_image_url, bsc_seo_get_product_identifier, bsc_seo_valid_gtin, bsc_seo_filter_document_title, bsc_seo_filter_robots, bsc_seo_output_meta_tags, bsc_seo_parse_faq_lines, bsc_seo_get_term_faqs, bsc_seo_render_product_category_content, bsc_seo_render_product_fields, bsc_seo_save_product_fields, bsc_seo_register_page_metabox, bsc_seo_render_page_metabox, bsc_seo_save_page_metabox, bsc_seo_render_product_cat_add_fields, bsc_seo_render_product_cat_edit_fields, bsc_seo_save_product_cat_fields, bsc_seo_filter_sitemap_pages, bsc_seo_redirect_duplicate_bubble_points, bsc_seo_hide_uncategorized_product_cat, bsc_seo_hide_users_sitemap, bsc_seo_hide_blog_post_sitemap, bsc_seo_hide_blog_taxonomy_sitemaps, bsc_seo_filter_robots_txt
+- [inc/seo/structured-data.php](../../../inc/seo/structured-data.php) — bsc_seo_get_product_brand, bsc_seo_get_product_image_urls, bsc_seo_get_availability_url, bsc_seo_get_product_schema, bsc_seo_get_breadcrumb_schema, bsc_catalog_visible_items, bsc_seo_get_item_list_schema, bsc_seo_get_organization_schema, bsc_seo_get_website_schema, bsc_seo_get_faq_schema, bsc_seo_print_json_ld, bsc_seo_output_structured_data
+- [inc/setup/extras.php](../../../inc/setup/extras.php) — Plantilla, declaración o arranque
+- [inc/setup/theme-setup.php](../../../inc/setup/theme-setup.php) — bsc_2_0_setup, bsc_2_0_content_width, bsc_create_default_pages, bsc_create_default_pages_once, bsc_load_theme_plugins, bsc_clear_slider_cache, bsc_clear_category_cache, bsc_disable_default_account_edit_notices, bsc_account_edit_notice_message, bsc_print_account_edit_notices
+- [inc/setup/widgets-setup.php](../../../inc/setup/widgets-setup.php) — bsc_2_0_widgets_init
+- [inc/shipping-rates.php](../../../inc/shipping-rates.php) — bsc_free_shipping_copy, bsc_get_bogota_shipping_price, bsc_get_other_shipping_price, bsc_get_san_andres_shipping_price, bsc_upgrade_shipping_prices_2026_11, bsc_format_cop_shipping_price, bsc_upgrade_shipping_prices_2026_09
+- [inc/template-functions.php](../../../inc/template-functions.php) — bsc_2_0_body_classes, bsc_2_0_pingback_header
+- [inc/template-tags.php](../../../inc/template-tags.php) — bsc_2_0_posted_on, bsc_get_products_empty_state_html, bsc_render_products_empty_state, bsc_2_0_posted_by, bsc_2_0_entry_footer, bsc_2_0_post_thumbnail, wp_body_open
+- [inc/woocommerce.php](../../../inc/woocommerce.php) — bsc_2_0_woocommerce_setup, bsc_2_0_woocommerce_scripts, bsc_2_0_woocommerce_active_body_class, bsc_2_0_get_checkout_url, bsc_product_variants_normalize_hex, bsc_product_variants_sanitize_price_value, bsc_product_variants_normalize_price, bsc_product_variant_matrix_key, bsc_product_variant_bool, bsc_product_variant_effective_price, bsc_product_variant_stock_total, bsc_product_variant_is_publicly_available, bsc_get_legacy_product_color_variants, bsc_get_legacy_product_size_variants, bsc_sanitize_product_variant_matrix, bsc_get_product_saved_variant_matrix, bsc_product_has_saved_variant_matrix, bsc_build_legacy_product_variant_matrix, bsc_get_product_variant_matrix, bsc_get_product_variant_matrix_public_data, bsc_sync_product_variant_parent_stock, bsc_get_product_color_variants, bsc_get_product_size_variants, bsc_product_has_public_variant_options, bsc_find_product_variant_matrix_row, bsc_get_selected_product_variant_options, bsc_build_product_variant_cart_item_data, bsc_apply_product_variant_price_to_cart, bsc_add_product_variant_item_data, bsc_get_order_item_product_variant_data, bsc_format_order_item_variant_label, bsc_format_order_item_name_with_variant, bsc_add_product_variant_meta_to_order_item, bsc_2_0_force_cart_url_to_checkout, bsc_2_0_redirect_cart_page_to_checkout, bsc_get_public_product_visibility_tax_query, bsc_get_public_product_archive_meta_query, bsc_apply_public_product_query_constraints, bsc_product_is_publicly_listable, bsc_get_product_brand_category_term, bsc_sync_product_brand_attribute_from_category, bsc_sync_product_brand_attribute_after_category_terms_set, bsc_2_0_woocommerce_related_products_args, bsc_2_0_woocommerce_wrapper_before, bsc_2_0_woocommerce_wrapper_after, bsc_2_0_woocommerce_cart_link_fragment, bsc_2_0_woocommerce_cart_link, bsc_2_0_woocommerce_header_cart, bsc_woocommerce_single_image_size, bsc_woocommerce_thumbnail_image_size, bsc_product_gallery_image_loading_attrs, bsc_add_billing_cedula_field, bsc_translate_password_reset_woocommerce_text, bsc_translate_address_woocommerce_text, bsc_translate_placeholders, bsc_billing_field_placeholders, bsc_shipping_field_placeholders, bsc_custom_order_button_text, bsc_calculate_order_bubble_points, bsc_get_order_bubble_points_earned, bsc_get_order_bubble_points_balance, bsc_cart_has_free_shipping_coupon, bsc_cart_free_shipping_subtotal, bsc_cart_qualifies_for_free_shipping, bsc_force_hide_free_shipping_if_under_discount_threshold, bsc_force_shipping_by_location, bsc_update_customer_destination_from_checkout_post, bsc_force_checkout_shipping_package_destination, bsc_get_checkout_shipping_destination, bsc_get_posted_checkout_destination, bsc_get_customer_checkout_destination, bsc_checkout_destination_is_complete, bsc_checkout_destination_has_rate_context, bsc_normalize_checkout_destination, bsc_sync_customer_shipping_destination, bsc_clear_cached_shipping_packages, bsc_apply_location_shipping_rates, bsc_normalize_shipping_text, bsc_get_colombia_shipping_places, bsc_get_colombia_city_code_candidates, bsc_lookup_colombia_city_location, bsc_resolve_colombia_city_label, bsc_normalize_colombia_order_city_labels, bsc_shipping_text_contains_any, bsc_is_san_andres_destination, bsc_is_bogota_or_cundinamarca_destination, bsc_flat_rate_matches_destination, bsc_set_shipping_rate_cost, bsc_limit_wc_countries_to_colombia, bsc_force_checkout_posted_countries_to_colombia, bsc_register_order_statuses, bsc_add_order_statuses_to_woo, bsc_dual_stock_product_id, bsc_dual_stock_quantity_filter, bsc_dual_stock_status_filter, bsc_dual_stock_is_in_stock_filter, bsc_dual_stock_add_to_cart_validation, bsc_deduct_dual_stock_for_paid_order, bsc_schedule_order_archiver, bsc_mark_order_archived, bsc_run_order_archiver, bsc_archive_orders_batch, bsc_my_account_orders_query_limit
+
+## includes
+
+- [includes/class-bsc-db-lock.php](../../../includes/class-bsc-db-lock.php) — acquire, release, run, within_existing_transaction, transaction
+- [includes/class-bsc-order-stock.php](../../../includes/class-bsc-order-stock.php) — init, allow_native_order_stock, prevent_native_backorder_stock, native_manage_stock, checkout, order_items_removed, checkout_exception, showroom, set_showroom_shipping, finish_showroom, sync_showroom_customer, sync_showroom_account, sync_showroom_customer_orders, showroom_discounts, showroom_line, showroom_quote, save, preview_discounts, paid, allocate, product_id, restore_item, release, expire, status_changed, refund
+- [includes/class-bsc-permissions.php](../../../includes/class-bsc-permissions.php) — init, get_allowed_pages, restrict_admin_access
+- [includes/class-bsc-roles.php](../../../includes/class-bsc-roles.php) — create, sync_operational_caps, grant_admin_wc_caps, remove
+- [includes/class-bsc-sale-backup.php](../../../includes/class-bsc-sale-backup.php) — init, settings, table, install, changed, flush, log_failure, metadata, plain, items, snapshot, encrypt, decrypt, validate, capture, schedule, send, sweep
+- [includes/class-bsc-sale-recovery.php](../../../includes/class-bsc-sale-recovery.php) — existing, product, preview, transactional_tables, isolated, check, restore, restore_items, deduct_stock, restore_points
+- [includes/class-bsc-showroom-deposits.php](../../../includes/class-bsc-showroom-deposits.php) — methods, is_deposit_order, save_initial_payment, balance, record_final_payment, protect_unpaid_status
+- [includes/class-bsc-stock.php](../../../includes/class-bsc-stock.php) — deduct_bodega, deduct_web_order, deduct_tienda, get_stock, has_dual_stock, get_total_stock, sync_stock_status, get_available_stock_meta_query, allocate_for_quantity, allocate_and_deduct, allocate_and_deduct_locked, get_variant_stock, allocate_variant_for_quantity, allocate_variant_and_deduct, allocate_variant_and_deduct_locked, adjust_variant_stock_strict, adjust_variant_stock_strict_locked, adjust_variant_stock, source_from_allocation, allocation_label, get_order_item_source_label, adjust, adjust_strict, adjust_strict_locked, get_log, get_low_stock_products, normalize_type, meta_key_for_type, ensure_stock_meta_exists, log_movement, get_saved_variant_row, find_variant_index_by_key, variant_label, with_product_lock, revision, save_variant_matrix
+
+## index.php
+
+- [plugins/index.php](../../../plugins/index.php) — Plantilla, declaración o arranque
+
+## js
+
+- [js/abandoned-cart.js](../../../js/abandoned-cart.js) — Interfaz JS
+- [js/account-address.js](../../../js/account-address.js) — Interfaz JS
+- [js/account-edit.js](../../../js/account-edit.js) — Interfaz JS
+- [js/account-page.js](../../../js/account-page.js) — Interfaz JS
+- [js/account-view-order.js](../../../js/account-view-order.js) — Interfaz JS
+- [js/admin/bsc-header-menus.js](../../../js/admin/bsc-header-menus.js) — Interfaz JS
+- [js/admin/bsc-home-products.js](../../../js/admin/bsc-home-products.js) — Interfaz JS
+- [js/admin/bsc-home-slides.js](../../../js/admin/bsc-home-slides.js) — Interfaz JS
+- [js/admin/bsc-order-label-print.js](../../../js/admin/bsc-order-label-print.js) — Interfaz JS
+- [js/admin/bsc-product-edit.js](../../../js/admin/bsc-product-edit.js) — Interfaz JS
+- [js/admin/bsc-products.js](../../../js/admin/bsc-products.js) — Interfaz JS
+- [js/admin/bsc-reports.js](../../../js/admin/bsc-reports.js) — Interfaz JS
+- [js/admin/bsc-showroom.js](../../../js/admin/bsc-showroom.js) — Interfaz JS
+- [js/admin/product-covers.js](../../../js/admin/product-covers.js) — Interfaz JS
+- [js/analytics.js](../../../js/analytics.js) — Interfaz JS
+- [js/bsc-admin-coupons.js](../../../js/bsc-admin-coupons.js) — Interfaz JS
+- [js/bsc-admin-orders.js](../../../js/bsc-admin-orders.js) — Interfaz JS
+- [js/bsc-slider-mobile-hint.js](../../../js/bsc-slider-mobile-hint.js) — Interfaz JS
+- [js/cart.js](../../../js/cart.js) — Interfaz JS
+- [js/category-filter.js](../../../js/category-filter.js) — Interfaz JS
+- [js/checkout.js](../../../js/checkout.js) — Interfaz JS
+- [js/contact.js](../../../js/contact.js) — Interfaz JS
+- [js/coupons.js](../../../js/coupons.js) — Interfaz JS
+- [js/creator-apply.js](../../../js/creator-apply.js) — Interfaz JS
+- [js/customizer.js](../../../js/customizer.js) — Interfaz JS
+- [js/filters.js](../../../js/filters.js) — Interfaz JS
+- [js/login.js](../../../js/login.js) — Interfaz JS
+- [js/mobile-menu.js](../../../js/mobile-menu.js) — Interfaz JS
+- [js/navigation.js](../../../js/navigation.js) — Interfaz JS
+- [js/newsletter.js](../../../js/newsletter.js) — Interfaz JS
+- [js/product-slider-progress.js](../../../js/product-slider-progress.js) — Interfaz JS
+- [js/register.js](../../../js/register.js) — Interfaz JS
+- [js/search.js](../../../js/search.js) — Interfaz JS
+- [js/swiper-init.js](../../../js/swiper-init.js) — Interfaz JS
+- [js/tabs.js](../../../js/tabs.js) — Interfaz JS
+
+## scripts
+
+- [scripts/script_custom_types.php](../../../scripts/script_custom_types.php) — bsc_register_home_slide_post_type, bsc_add_home_slide_meta_box, bsc_remove_home_slide_featured_image_box, bsc_render_home_slide_image_field, bsc_render_home_slide_fields, bsc_save_home_slide_meta, bsc_home_slide_admin_assets, bsc_home_slide_admin_columns, bsc_home_slide_admin_column_content, bsc_home_slide_sortable_columns, bsc_home_slide_admin_default_order, bsc_home_favorites_settings_init_legacy, bsc_home_favorites_categories, bsc_home_favorites_settings_page, bsc_home_favorites_render_selector_card, bsc_home_brands_render_admin_section, bsc_home_brands_render_admin_card, bsc_home_favorites_settings_init, bsc_home_favorites_admin_assets, bsc_home_favorites_sanitize_options, bsc_home_favorites_render_product_selector, bsc_home_favorites_value_to_product_ids, bsc_home_favorites_token_to_product_id, bsc_home_favorites_get_selector_products
+- [scripts/script_init.php](../../../scripts/script_init.php) — bsc_enqueue_fontawesome, bsc_enqueue_swiper_assets
+
+## talleres
+
+- [plugins/talleres/admin.js](../../../plugins/talleres/admin.js) — Interfaz JS
+- [plugins/talleres/admin.php](../../../plugins/talleres/admin.php) — bsc_workshops_admin_url, bsc_workshops_admin_guard, bsc_workshops_admin_slot_fields, bsc_workshops_admin_video_item, bsc_workshops_render_admin, bsc_workshops_revision, bsc_workshops_admin_redirect, bsc_workshops_admin_save_hero, bsc_workshops_admin_save_gallery, bsc_workshops_admin_video_poster, bsc_workshops_admin_save, bsc_workshops_render_bookings, bsc_workshops_admin_booking
+- [plugins/talleres/analytics.js](../../../plugins/talleres/analytics.js) — Interfaz JS
+- [plugins/talleres/analytics.php](../../../plugins/talleres/analytics.php) — bsc_workshops_track_result
+- [plugins/talleres/card.php](../../../plugins/talleres/card.php) — Plantilla, declaración o arranque
+- [plugins/talleres/checkout.php](../../../plugins/talleres/checkout.php) — bsc_workshops_seat_policy, bsc_workshops_terms_accepted, bsc_workshops_terms_url, bsc_workshops_product, bsc_workshops_add_to_cart, bsc_workshops_cart_id, bsc_workshops_cart_has_tickets, bsc_workshops_cart_available
+- [plugins/talleres/gallery.php](../../../plugins/talleres/gallery.php) — Plantilla, declaración o arranque
+- [plugins/talleres/index.php](../../../plugins/talleres/index.php) — bsc_workshops_register, bsc_workshops_is_page, bsc_workshops_input, bsc_workshops_public_url, bsc_workshops_submit, bsc_workshops_message
+- [plugins/talleres/mail.php](../../../plugins/talleres/mail.php) — bsc_workshops_email_types, bsc_workshops_kick_mail, bsc_workshops_queue_waiting, bsc_workshops_process_mail, bsc_workshops_send_due_mail
+- [plugins/talleres/orders.php](../../../plugins/talleres/orders.php) — bsc_workshops_order_slots, bsc_workshops_order_is_paid, bsc_workshops_sync_order, bsc_workshops_hold_order_slot, bsc_workshops_reserve_checkout, bsc_workshops_update_order
+- [plugins/talleres/privacy.php](../../../plugins/talleres/privacy.php) — bsc_workshops_privacy_export, bsc_workshops_privacy_erase
+- [plugins/talleres/store.php](../../../plugins/talleres/store.php) — bsc_workshops_table, bsc_workshops_install, bsc_workshops_get, bsc_workshops_is_demo, bsc_workshops_posts, bsc_workshops_video_ids, bsc_workshops_gallery_ids, bsc_workshops_hero_id, bsc_workshops_settings, bsc_workshops_counts, bsc_workshops_available, bsc_workshops_open_slots, bsc_workshops_agenda_state, bsc_workshops_price, bsc_workshops_price_label, bsc_workshops_unit_price, bsc_workshops_seat_label, bsc_workshops_waitlist_guest
+- [plugins/talleres/talleres.js](../../../plugins/talleres/talleres.js) — Interfaz JS
+
+## tema
+
+- [404.php](../../../404.php) — Plantilla, declaración o arranque
+- [archive.php](../../../archive.php) — Plantilla, declaración o arranque
+- [comments.php](../../../comments.php) — Plantilla, declaración o arranque
+- [footer.php](../../../footer.php) — Plantilla, declaración o arranque
+- [front-page.php](../../../front-page.php) — Plantilla, declaración o arranque
+- [functions.php](../../../functions.php) — Plantilla, declaración o arranque
+- [header.php](../../../header.php) — Plantilla, declaración o arranque
+- [index.php](../../../index.php) — Plantilla, declaración o arranque
+- [page-bubble-creators.php](../../../page-bubble-creators.php) — Plantilla, declaración o arranque
+- [page-bubble-points.php](../../../page-bubble-points.php) — Plantilla, declaración o arranque
+- [page-cart.php](../../../page-cart.php) — Plantilla, declaración o arranque
+- [page-checkout.php](../../../page-checkout.php) — Plantilla, declaración o arranque
+- [page-claims.php](../../../page-claims.php) — Plantilla, declaración o arranque
+- [page-contact-us.php](../../../page-contact-us.php) — Plantilla, declaración o arranque
+- [page-cookies.php](../../../page-cookies.php) — Plantilla, declaración o arranque
+- [page-copyrights.php](../../../page-copyrights.php) — Plantilla, declaración o arranque
+- [page-faq.php](../../../page-faq.php) — Plantilla, declaración o arranque
+- [page-login.php](../../../page-login.php) — Plantilla, declaración o arranque
+- [page-mi-cuenta.php](../../../page-mi-cuenta.php) — Plantilla, declaración o arranque
+- [page-policies.php](../../../page-policies.php) — Plantilla, declaración o arranque
+- [page-privacy.php](../../../page-privacy.php) — Plantilla, declaración o arranque
+- [page-register.php](../../../page-register.php) — Plantilla, declaración o arranque
+- [page-registro-familia-bubbles.php](../../../page-registro-familia-bubbles.php) — Plantilla, declaración o arranque
+- [page-shipping-returns.php](../../../page-shipping-returns.php) — Plantilla, declaración o arranque
+- [page-talleres.php](../../../page-talleres.php) — Plantilla, declaración o arranque
+- [page.php](../../../page.php) — Plantilla, declaración o arranque
+- [search.php](../../../search.php) — bsc_search_get_product_ids
+- [sidebar.php](../../../sidebar.php) — Plantilla, declaración o arranque
+- [single.php](../../../single.php) — Plantilla, declaración o arranque
+- [template-bsc-shop-landing.php](../../../template-bsc-shop-landing.php) — Plantilla, declaración o arranque
+
+## template-parts
+
+- [template-parts/content-none.php](../../../template-parts/content-none.php) — Plantilla, declaración o arranque
+- [template-parts/content-page.php](../../../template-parts/content-page.php) — Plantilla, declaración o arranque
+- [template-parts/content-search.php](../../../template-parts/content-search.php) — Plantilla, declaración o arranque
+- [template-parts/content.php](../../../template-parts/content.php) — Plantilla, declaración o arranque
+
+## woocommerce
+
+- [woocommerce/archive-product.php](../../../woocommerce/archive-product.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cart-empty.php](../../../woocommerce/cart/cart-empty.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cart-item-data.php](../../../woocommerce/cart/cart-item-data.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cart-shipping.php](../../../woocommerce/cart/cart-shipping.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cart-totals.php](../../../woocommerce/cart/cart-totals.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cart.php](../../../woocommerce/cart/cart.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/cross-sells.php](../../../woocommerce/cart/cross-sells.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/mini-cart.php](../../../woocommerce/cart/mini-cart.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/proceed-to-checkout-button.php](../../../woocommerce/cart/proceed-to-checkout-button.php) — Plantilla, declaración o arranque
+- [woocommerce/cart/shipping-calculator.php](../../../woocommerce/cart/shipping-calculator.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/cart-errors.php](../../../woocommerce/checkout/cart-errors.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-billing.php](../../../woocommerce/checkout/form-billing.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-checkout.php](../../../woocommerce/checkout/form-checkout.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-coupon.php](../../../woocommerce/checkout/form-coupon.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-login.php](../../../woocommerce/checkout/form-login.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-pay.php](../../../woocommerce/checkout/form-pay.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-shipping.php](../../../woocommerce/checkout/form-shipping.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/form-verify-email.php](../../../woocommerce/checkout/form-verify-email.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/order-receipt.php](../../../woocommerce/checkout/order-receipt.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/order-received.php](../../../woocommerce/checkout/order-received.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/payment-method.php](../../../woocommerce/checkout/payment-method.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/payment.php](../../../woocommerce/checkout/payment.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/review-order.php](../../../woocommerce/checkout/review-order.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/terms.php](../../../woocommerce/checkout/terms.php) — Plantilla, declaración o arranque
+- [woocommerce/checkout/thankyou.php](../../../woocommerce/checkout/thankyou.php) — Plantilla, declaración o arranque
+- [woocommerce/coming-soon.php](../../../woocommerce/coming-soon.php) — Plantilla, declaración o arranque
+- [woocommerce/emails/customer-new-account.php](../../../woocommerce/emails/customer-new-account.php) — Plantilla, declaración o arranque
+- [woocommerce/emails/customer-reset-password.php](../../../woocommerce/emails/customer-reset-password.php) — Plantilla, declaración o arranque
+- [woocommerce/emails/plain/customer-new-account.php](../../../woocommerce/emails/plain/customer-new-account.php) — Plantilla, declaración o arranque
+- [woocommerce/emails/plain/customer-reset-password.php](../../../woocommerce/emails/plain/customer-reset-password.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/dashboard.php](../../../woocommerce/myaccount/dashboard.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/downloads.php](../../../woocommerce/myaccount/downloads.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-add-payment-method.php](../../../woocommerce/myaccount/form-add-payment-method.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-edit-account.php](../../../woocommerce/myaccount/form-edit-account.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-edit-address.php](../../../woocommerce/myaccount/form-edit-address.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-login.php](../../../woocommerce/myaccount/form-login.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-lost-password.php](../../../woocommerce/myaccount/form-lost-password.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/form-reset-password.php](../../../woocommerce/myaccount/form-reset-password.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/lost-password-confirmation.php](../../../woocommerce/myaccount/lost-password-confirmation.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/my-account.php](../../../woocommerce/myaccount/my-account.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/my-address.php](../../../woocommerce/myaccount/my-address.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/my-downloads.php](../../../woocommerce/myaccount/my-downloads.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/my-orders.php](../../../woocommerce/myaccount/my-orders.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/navigation.php](../../../woocommerce/myaccount/navigation.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/orders.php](../../../woocommerce/myaccount/orders.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/payment-methods.php](../../../woocommerce/myaccount/payment-methods.php) — Plantilla, declaración o arranque
+- [woocommerce/myaccount/view-order.php](../../../woocommerce/myaccount/view-order.php) — Plantilla, declaración o arranque
+- [woocommerce/single-product.php](../../../woocommerce/single-product.php) — Plantilla, declaración o arranque

@@ -18,14 +18,19 @@ function bsc_seo_get_product_brand( WC_Product $product ): string {
 	if ( $terms && ! is_wp_error( $terms ) ) {
 		foreach ( $terms as $term ) {
 			if ( $term instanceof WP_Term && false !== strpos( $term->slug, '-marca' ) ) {
-				return $term->name;
+				return html_entity_decode( $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			}
 		}
 	}
 
-	$brand = $product->get_attribute( 'brand' );
+	if ( taxonomy_exists( 'product_brand' ) ) {
+		$brands = get_the_terms( $product->get_id(), 'product_brand' );
+		if ( is_array( $brands ) && 1 === count( $brands ) ) {
+			return html_entity_decode( reset( $brands )->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		}
+	}
 
-	return $brand;
+	return html_entity_decode( $product->get_attribute( 'brand' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 }
 
 /**
@@ -135,6 +140,10 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 	if ( '' === $schema['brand']['name'] ) {
 		unset( $schema['brand'] );
 	}
+	$option_name = bsc_get_product_lowest_available_price( $product )['option_name'] ?? '';
+	if ( '' !== $option_name ) {
+		$schema['offers']['name'] = $product->get_name() . ' - ' . $option_name;
+	}
 	$end = $product->get_date_on_sale_to();
 	if ( '' === $product->get_price() ) {
 		unset( $schema['offers'] );
@@ -176,39 +185,32 @@ function bsc_seo_get_breadcrumb_schema(): array {
 	);
 
 	if ( function_exists( 'is_product' ) && is_product() ) {
-		$product_id = get_the_ID();
-		$terms      = get_the_terms( $product_id, 'product_cat' );
-		$position   = 2;
-
-		if ( $terms && ! is_wp_error( $terms ) ) {
-			$term = reset( $terms );
-			if ( $term instanceof WP_Term ) {
-				$ancestors = array_reverse( get_ancestors( $term->term_id, 'product_cat' ) );
-				foreach ( $ancestors as $ancestor_id ) {
-					$ancestor = get_term( $ancestor_id, 'product_cat' );
-					if ( $ancestor instanceof WP_Term ) {
-						$items[] = array(
-							'@type'    => 'ListItem',
-							'position' => $position++,
-							'name'     => $ancestor->name,
-							'item'     => get_term_link( $ancestor ),
-						);
-					}
+		$product_id = (int) get_queried_object_id();
+		$terms = get_the_terms( $product_id, 'product_cat' );
+		// A product may be filed under a brand, routine and format. Use the same public group as the page.
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			$ancestors = array_merge( array( $term->term_id ), get_ancestors( $term->term_id, 'product_cat' ) );
+			foreach ( $ancestors as $term_id ) {
+				$group = get_term( $term_id, 'product_cat' );
+				if ( ! $group instanceof WP_Term || ! in_array( $group->slug, array( 'group-skin-care', 'group-hair-care', 'group-make-up' ), true ) ) {
+					continue;
 				}
-
-				$items[] = array(
-					'@type'    => 'ListItem',
-					'position' => $position++,
-					'name'     => $term->name,
-					'item'     => get_term_link( $term ),
-				);
+				$link = get_term_link( $group );
+				if ( ! is_wp_error( $link ) ) {
+					$items[] = array(
+						'@type'    => 'ListItem',
+						'position' => 2,
+						'name'     => bsc_get_product_category_display_name( $group ),
+						'item'     => $link,
+					);
+					break 2;
+				}
 			}
 		}
-
 		$items[] = array(
 			'@type'    => 'ListItem',
-			'position' => $position ?? 2,
-			'name'     => get_the_title(),
+			'position' => count( $items ) + 1,
+			'name'     => get_the_title( $product_id ),
 			'item'     => get_permalink( $product_id ),
 		);
 	} elseif ( function_exists( 'is_product_category' ) && is_product_category() ) {
@@ -223,7 +225,7 @@ function bsc_seo_get_breadcrumb_schema(): array {
 					$items[] = array(
 						'@type'    => 'ListItem',
 						'position' => $position++,
-						'name'     => $ancestor->name,
+						'name'     => bsc_get_product_category_display_name( $ancestor ),
 						'item'     => get_term_link( $ancestor ),
 					);
 				}
@@ -232,7 +234,7 @@ function bsc_seo_get_breadcrumb_schema(): array {
 			$items[] = array(
 				'@type'    => 'ListItem',
 				'position' => $position,
-				'name'     => $term->name,
+				'name'     => bsc_get_product_category_display_name( $term ),
 				'item'     => get_term_link( $term ),
 			);
 		}
@@ -248,7 +250,7 @@ function bsc_seo_get_breadcrumb_schema(): array {
 /** Use only cards actually rendered, in display order, without repeating the catalog query. */
 function bsc_catalog_visible_items( array $card = array() ): array {
 	static $cards = array();
-	if ( $card && count( $cards ) < 12 ) {
+	if ( $card && count( $cards ) < 200 ) {
 		$cards[ $card['url'] ] = $card;
 	}
 	return array_values( $cards );

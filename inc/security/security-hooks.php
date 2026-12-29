@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/store-health.php';
+require_once __DIR__ . '/cart-rate-metrics.php';
 
 add_filter( 'the_generator', '__return_empty_string' );
 add_filter( 'xmlrpc_enabled', '__return_false' );
@@ -326,9 +327,21 @@ function bsc_rate_limit_key( string $scope ): string {
 	return 'bsc_rl_' . sanitize_key( $scope ) . '_' . md5( $actor );
 }
 
-function bsc_rate_limit_passed( string $scope, int $limit, int $window_seconds ): bool {
-	$key  = bsc_rate_limit_key( $scope );
-	if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) {
+// Shared networks must not extend shop lookup limits on each successful lookup.
+function bsc_uses_fixed_rate_window( string $scope ): bool {
+	return isset( bsc_cart_rate_actions()[ $scope ] ) || in_array( $scope, array( 'checkout_city_reload', 'review_summary', 'coupon_list', 'search' ), true );
+}
+
+/**
+ * A return value of false with zero retry seconds indicates a storage error.
+ * This is separate from a shopper exceeding the configured allowance.
+ */
+function bsc_rate_limit_passed( string $scope, int $limit, int $window_seconds, ?int &$retry_after = null ): bool {
+	$key         = bsc_rate_limit_key( $scope );
+	$fixed       = bsc_uses_fixed_rate_window( $scope );
+	$retry_after = $window_seconds;
+	$external    = function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache();
+	if ( $external ) {
 		$group = 'bsc-rate-limit';
 		if ( false === wp_cache_get( $key, $group ) ) {
 			wp_cache_add( $key, 0, $group, $window_seconds );
@@ -345,31 +358,75 @@ function bsc_rate_limit_passed( string $scope, int $limit, int $window_seconds )
 		}
 	}
 
-	$result = BSC_DB_Lock::run( 'rate:' . $key, static function () use ( $key, $scope, $limit, $window_seconds ) {
+	$result = BSC_DB_Lock::run( 'rate:' . $key, static function () use ( $key, $scope, $limit, $window_seconds, $fixed, $external, &$retry_after ) {
 		wp_cache_delete( '_transient_' . $key, 'options' );
 		wp_cache_delete( '_transient_timeout_' . $key, 'options' );
-		$hits = (int) get_transient( $key );
+		$stored = get_transient( $key );
+		$hits   = (int) ( $fixed && $external && is_array( $stored ) ? ( $stored['hits'] ?? 0 ) : $stored );
+		$now    = time();
+		if ( $fixed && $external ) {
+			// A cache without native increments also lacks a DB timeout option.
+			// Keep an absolute deadline in the fallback entry under this lock.
+			$deadline = (int) ( $stored['expires'] ?? ( $now + $window_seconds ) );
+			if ( $deadline <= $now ) {
+				$hits = 0;
+			} else {
+				$retry_after = min( $window_seconds, $deadline - $now );
+			}
+		} elseif ( $fixed && $hits > 0 ) {
+			// Cache increments keep the original expiry. In the DB, set_transient()
+			// renews it on every write unless we only pass the remaining lifetime.
+			$deadline = (int) get_option( '_transient_timeout_' . $key, 0 );
+			if ( $deadline > $now ) {
+				$retry_after = min( $window_seconds, $deadline - $now );
+			} elseif ( $deadline > 0 ) {
+				// Core may still return the previous value at the exact deadline.
+				if ( ! delete_transient( $key ) ) {
+					return null;
+				}
+				$hits = 0;
+			}
+		}
 		if ( $hits >= $limit ) {
 			do_action( 'bsc_rate_limit_blocked', sanitize_key( $scope ), bsc_get_request_ip(), get_current_user_id() );
 			return false;
 		}
-		return set_transient( $key, $hits + 1, $window_seconds );
-	}, 0 );
+		$next = $fixed && $external
+			? array( 'hits' => $hits + 1, 'expires' => $now + $retry_after )
+			: $hits + 1;
+		return set_transient( $key, $next, $retry_after ) ? true : null;
+	}, $fixed ? 1 : 0 );
+	if ( $fixed && ! is_bool( $result ) ) {
+		$retry_after = 0;
+	}
 	return true === $result;
 }
 
 function bsc_rate_limit( string $scope, int $limit, int $window_seconds ): void {
-	if ( bsc_rate_limit_passed( $scope, $limit, $window_seconds ) ) {
+	$passed = bsc_rate_limit_passed( $scope, $limit, $window_seconds, $retry_after );
+	if ( isset( bsc_cart_rate_actions()[ $scope ] ) ) {
+		$outcome = $passed ? 'passed' : ( $retry_after ? 'limited' : 'busy' );
+		do_action( 'bsc_cart_rate_decision', $scope, $outcome, get_current_user_id() > 0 ? 'account' : 'guest' );
+	}
+	if ( $passed ) {
 		return;
 	}
 
+	$busy = 0 === $retry_after;
+	$wait = $busy ? 2 : $retry_after;
+	$busy_message = isset( bsc_cart_rate_actions()[ $scope ] )
+		? __( 'Tu bolsa no cambió. Intenta de nuevo en unos segundos.', 'bsc-2-0' )
+		: __( 'No pudimos actualizar los datos. Intenta de nuevo en unos segundos.', 'bsc-2-0' );
+	if ( ! headers_sent() ) {
+		header( 'Retry-After: ' . $wait );
+	}
 	wp_send_json_error(
 		array(
-			'message'     => __( 'Demasiadas solicitudes. Intenta de nuevo en un momento.', 'bsc-2-0' ),
-			'status'      => 'rate_limited',
-			'retry_after' => $window_seconds,
+			'message'     => $busy ? $busy_message : __( 'Demasiadas solicitudes. Intenta de nuevo en un momento.', 'bsc-2-0' ),
+			'status'      => $busy ? ( isset( bsc_cart_rate_actions()[ $scope ] ) ? 'cart_busy' : 'checkout_busy' ) : 'rate_limited',
+			'retry_after' => $wait,
 		),
-		429
+		$busy ? 503 : 429
 	);
 }
 
@@ -382,12 +439,15 @@ function bsc_record_rate_limit_blocked( string $scope, string $ip, int $user_id 
 		$rows = array();
 	}
 
-	$rows[] = array(
+	$entry = array(
 		'blocked_at' => current_time( 'mysql' ),
 		'scope'      => sanitize_key( $scope ),
-		'ip'         => substr( wp_hash( $ip ), 0, 16 ),
-		'user_id'    => max( 0, $user_id ),
 	);
+	if ( ! bsc_uses_fixed_rate_window( $scope ) ) {
+		$entry['ip']      = substr( wp_hash( $ip ), 0, 16 );
+		$entry['user_id'] = max( 0, $user_id );
+	}
+	$rows[] = $entry;
 
 	update_option( 'bsc_rate_limit_blocked_log', array_slice( $rows, -100 ), false );
 }

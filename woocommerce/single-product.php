@@ -53,40 +53,23 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 
 <main class="bsc bsc__product--page">
 	<div class="bsc__container">
-	<nav class="bsc__breadcrumbs">
-		<?php
-		$group_slugs = array( 'group-skin-care', 'group-hair-care', 'group-make-up' );
-		$group_term  = null;
-		$terms       = get_the_terms( $product_id, 'product_cat' );
-
-		if ($terms && !is_wp_error( $terms )) {
-			foreach ($terms as $term) {
-				if (in_array( $term->slug, $group_slugs, true )) {
-					$group_term = $term;
-					break;
-				}
-
-				foreach (get_ancestors( $term->term_id, 'product_cat' ) as $ancestor_id) {
-					$ancestor = get_term( $ancestor_id, 'product_cat' );
-					if ($ancestor && !is_wp_error( $ancestor ) && in_array( $ancestor->slug, $group_slugs, true )) {
-						$group_term = $ancestor;
-						break 2;
-					}
-				}
-			}
-		}
-		?>
-		<nav class="woocommerce-breadcrumb" aria-label="Breadcrumb">
-		<a href="<?php echo esc_url( home_url( '/' ) ); ?>">Home</a>
-		<?php
-		if ($group_term) :
-			$group_link = get_term_link( $group_term );
+	<div class="bsc__breadcrumbs">
+		<nav class="woocommerce-breadcrumb" aria-label="Ruta de navegación">
+			<?php
+			$trail = bsc_seo_get_breadcrumb_schema()['itemListElement'];
+			foreach ( $trail as $index => $crumb ) :
+				if ( $index > 0 ) :
+					?><span aria-hidden="true"> / </span><?php
+				endif;
+				if ( $index === count( $trail ) - 1 ) :
+					?><span aria-current="page"><?php echo esc_html( $crumb['name'] ); ?></span><?php
+				else :
+					?><a href="<?php echo esc_url( $crumb['item'] ); ?>"><?php echo esc_html( $crumb['name'] ); ?></a><?php
+				endif;
+			endforeach;
 			?>
-			&nbsp;/&nbsp;<a href="<?php echo esc_url( is_wp_error( $group_link ) ? '#' : $group_link ); ?>"><?php echo esc_html( $group_term->name ); ?></a>
-		<?php endif; ?>
-		&nbsp;/&nbsp;<?php the_title(); ?>
 		</nav>
-	</nav>
+	</div>
 
 	<div class="bsc__product-layout">
 		<div class="bsc__product-gallery">
@@ -147,26 +130,24 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<script type="application/json" data-bsc-product-variant-matrix><?php echo wp_json_encode( $variant_matrix ); ?></script>
 
 			<?php if ( ! empty( $color_variants ) ) : ?>
-			<section class="bsc-product-options__group bsc-product-options__group--color" aria-label="Color">
+			<section class="bsc-product-options__group bsc-product-options__group--color" aria-label="Tono">
 				<div class="bsc-product-options__header">
-					<span class="bsc-product-options__label">Tono: </span>
-					<span class="bsc-product-options__selected" data-bsc-color-current-label>Escoge un tono</span>
+					<span class="bsc-product-options__label">Tono</span>
+					<span class="bsc-product-options__selected" data-bsc-color-current-label></span>
 				</div>
-				<div class="bsc-product-options__color-list" data-bsc-color-list role="listbox" aria-label="Color">
-					<?php foreach ( $color_variants as $index => $variant ) : ?>
+				<div class="bsc-product-options__color-list" data-bsc-color-list role="group" aria-label="Tono">
+					<?php foreach ( $color_variants as $variant ) : ?>
 					<?php
-					$is_selected_color = false;
-					$color_label       = sprintf( 'Color %s', (string) $variant['name'] );
+					$color_label = sprintf( 'Tono %s', (string) $variant['name'] );
 					?>
 					<button
 						type="button"
-						class="bsc-product-options__color-option<?php echo esc_attr( $is_selected_color ? ' is-selected' : '' ); ?>"
+						class="bsc-product-options__color-option"
 						data-bsc-color-option
 						data-name="<?php echo esc_attr( $variant['name'] ); ?>"
 						data-hex="<?php echo esc_attr( $variant['hex'] ); ?>"
 						data-price="<?php echo esc_attr( $variant['price'] ); ?>"
-						role="option"
-						aria-selected="<?php echo esc_attr( $is_selected_color ? 'true' : 'false' ); ?>"
+						aria-pressed="false"
 						aria-label="<?php echo esc_attr( $color_label ); ?>"
 						title="<?php echo esc_attr( (string) $variant['name'] ); ?>"
 					>
@@ -182,21 +163,17 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<section class="bsc-product-options__group bsc-product-options__group--size" aria-label="Tamaño">
 				<div class="bsc-product-options__header">
 					<span class="bsc-product-options__label">Tama&ntilde;o</span>
-					<span class="bsc-product-options__selected" data-bsc-size-current-label>Escoge un tama&ntilde;o</span>
+					<span class="bsc-product-options__selected" data-bsc-size-current-label></span>
 				</div>
-				<div class="bsc-product-options__size-list" role="listbox">
-					<?php foreach ( $size_variants as $index => $variant ) : ?>
-					<?php
-					$is_selected_size = false;
-					?>
+				<div class="bsc-product-options__size-list" role="group" aria-label="Tamaño">
+					<?php foreach ( $size_variants as $variant ) : ?>
 					<button
 						type="button"
-						class="bsc-product-options__size-option<?php echo esc_attr( $is_selected_size ? ' is-selected' : '' ); ?>"
+						class="bsc-product-options__size-option"
 						data-bsc-size-option
 						data-name="<?php echo esc_attr( $variant['name'] ); ?>"
 						data-price="<?php echo esc_attr( $variant['price'] ); ?>"
-						role="option"
-						aria-selected="<?php echo esc_attr( $is_selected_size ? 'true' : 'false' ); ?>"
+						aria-pressed="false"
 					>
 						<span class="bsc-product-options__option-name"><?php echo esc_html( $variant['name'] ); ?></span>
 						<?php if ( $variant['price'] !== '' ) : ?>

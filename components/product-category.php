@@ -16,9 +16,10 @@ class BSCShopPage {
 	private ?WP_Term $parent;
 	private ?WP_Term $grandparent;
 	private bool $showFilters;
-	private int $urlDepth; // NEW: depth after "product-category" in the URL
+	private int $urlDepth;
 	/** @var BSC_Catalog_Request_Context|null */
 	private ?BSC_Catalog_Request_Context $catalog_context = null;
+	private ?WP_Query $products_query = null;
 
 	// ------------------------------
 	// CONSTRUCTOR & CONTEXT
@@ -32,7 +33,8 @@ class BSCShopPage {
 			? get_term( $this->parent->parent, 'product_cat' )
 			: null;
 
-		$this->urlDepth    = $this->computeUrlDepth();
+		// Pagination segments are not category levels. Use the taxonomy, including custom permalinks.
+		$this->urlDepth    = $this->category ? 1 + count( get_ancestors( $this->category->term_id, 'product_cat', 'taxonomy' ) ) : 0;
 		$this->showFilters = $this->computeShowFilters();
 	}
 
@@ -108,26 +110,15 @@ class BSCShopPage {
 		return $fallback;
 	}
 
-	/**
-	 * Depth from URL: number of segments after "product-category"
-	 * /product-category/                      → depth 0
-	 * /product-category/group-skin-care/      → depth 1
-	 * /product-category/group-skin-care/foo/  → depth 2
-	 */
-	private function computeUrlDepth(): int {
-		$path      = isset( $_SERVER['REQUEST_URI'] )
-			? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) )
-			: '/';
-		$cleanPath = trim( parse_url( $path, PHP_URL_PATH ) ?? '', '/' );
-		$segments  = explode( '/', $cleanPath );
-
-		$index = array_search( 'product-category', $segments, true );
-		if ($index === false) {
-			return 0;
+	public function hasRequestedPage(): bool {
+		if ( (int) get_query_var( 'paged' ) < 2 ) {
+			return true;
 		}
-
-		// number of segments after "product-category"
-		return count( $segments ) - $index - 1;
+		$base = $this->category;
+		if ( 1 === $this->urlDepth && $base instanceof WP_Term ) {
+			$base = $this->getDefaultChildTermForGroup( $base );
+		}
+		return $base instanceof WP_Term && $this->getProductsQuery( $base )->post_count > 0;
 	}
 
 	private function computeShowFilters(): bool {
@@ -502,17 +493,8 @@ class BSCShopPage {
 			return;
 		}
 
-		$filter_context     = null;
-		$has_filter_sidebar = function_exists( 'bsc_render_custom_filters_sidebar' ) && class_exists( 'BSC_Catalog_Request_Context' );
-		if ($has_filter_sidebar) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filters.
-			$request_params             = BSC_Catalog_Request_Context::sanitize_request_array( $_GET );
-			$request_params['group']    = $cat->slug;
-			$request_params['category'] = $defaultChild->slug;
-			$filter_context = BSC_Catalog_Request_Context::from_request(
-				$request_params
-			);
-		}
+		$filter_context     = $this->getFilterContext( $defaultChild );
+		$has_filter_sidebar = $filter_context && function_exists( 'bsc_render_custom_filters_sidebar' );
 		$selected_subcat = $filter_context ? $filter_context->get_subcat() : '';
 
 		echo "<div class='shop__main shop__main--group'>";
@@ -654,41 +636,8 @@ class BSCShopPage {
 			echo '</div>'; // .bsc__subsubcategory-links
 		}
 
-		// Keep the group catalog capped at 120 products in both the initial view
-		// and AJAX responses. Public filter URLs must use the same combined query.
-		$has_public_filters = $filter_context
-			&& ! empty( $filter_context->get_public_query_args( new BSC_Catalog_Filter_Config() ) );
-		if ( $has_public_filters && class_exists( 'BSC_Catalog_Product_Query' ) ) {
-			$products_query = ( new BSC_Catalog_Product_Query() )->get_query(
-				$filter_context,
-				array(
-					'posts_per_page' => 120,
-					'no_found_rows'  => true,
-				)
-			);
-		} else {
-			$product_ids_for_level = $this->getVisibleProductIdsForTerm( $defaultChild, 120 );
-			$products_query        = new WP_Query(
-				array(
-					'post_type'              => 'product',
-					'post_status'            => 'publish',
-					'post__in'               => ! empty( $product_ids_for_level ) ? $product_ids_for_level : array( 0 ),
-					'orderby'                => 'post__in',
-					'posts_per_page'         => max( 1, count( $product_ids_for_level ) ),
-					'no_found_rows'          => true, // Skip COUNT(*) — pagination is not used here.
-					'update_post_meta_cache' => true,
-					'update_post_term_cache' => true,
-					'tax_query'              => array(
-						array(
-							'taxonomy'         => 'product_cat',
-							'field'            => 'term_id',
-							'terms'            => array( $defaultChild->term_id ),
-							'include_children' => true,
-						),
-					),
-				)
-			);
-		}
+		// Use the same paginated query for the group, its public URLs and its AJAX results.
+		$products_query = $this->getProductsQuery( $defaultChild );
 
 		$catalog_layout_class = $has_filter_sidebar ? 'shop__catalog-layout' : 'shop__catalog-layout shop__catalog-layout--full';
 
@@ -757,10 +706,11 @@ class BSCShopPage {
 			wp_reset_postdata();
 
 		} else {
-			bsc_render_products_empty_state( false );
+			bsc_render_products_empty_state( false, $filter_context ? $filter_context->get_reset_url() : '' );
 		}
 
 		echo '</div>'; // #bscProductsContainer
+		$this->renderPagination( $products_query );
 		echo '</div>'; // .shop__products-region
 		echo '</div>'; // .shop__catalog-layout
 		if ( function_exists( 'bsc_seo_render_product_category_content' ) ) {
@@ -793,7 +743,7 @@ class BSCShopPage {
 		echo "<div class='shop__main'>";
 		if ($this->showFilters && function_exists( 'bsc_render_custom_filters_sidebar' )) {
 			echo "<aside class='shop__sidebar'>";
-			bsc_render_custom_filters_sidebar();
+			bsc_render_custom_filters_sidebar( $this->getFilterContext( $cat ) );
 			echo '</aside>';
 		}
 
@@ -803,6 +753,16 @@ class BSCShopPage {
 		$products_query = $this->renderProducts( $cat );
 		echo '</div>';
 
+		$this->renderPagination( $products_query );
+
+		if ( function_exists( 'bsc_seo_render_product_category_content' ) ) {
+			bsc_seo_render_product_category_content( $cat );
+		}
+
+		echo '</section></div>';
+	}
+
+	private function renderPagination( WP_Query $products_query ): void {
 		echo '<div id="bscPaginationContainer">';
 		if ( $this->catalog_context instanceof BSC_Catalog_Request_Context && class_exists( 'BSC_Catalog_Product_Renderer' ) ) {
 			$pagination_html = ( new BSC_Catalog_Product_Renderer() )->render_pagination(
@@ -813,30 +773,33 @@ class BSCShopPage {
 			echo wp_kses_post( $pagination_html );
 		}
 		echo '</div>';
-
-		if ( function_exists( 'bsc_seo_render_product_category_content' ) ) {
-			bsc_seo_render_product_category_content( $cat );
-		}
-
-		echo '</section></div>';
 	}
 
-	private function renderProducts( WP_Term $category ): WP_Query {
-		$paged = max( 1, get_query_var( 'paged' ) );
-		$this->catalog_context = null;
+	/** Reuse the taxonomy context for server results, pagination and the AJAX form. */
+	private function getFilterContext( WP_Term $category ): ?BSC_Catalog_Request_Context {
+		if ( ! class_exists( 'BSC_Catalog_Request_Context' ) || ! class_exists( 'BSC_Catalog_Filter_Config' ) ) {
+			return null;
+		}
+		if ( null === $this->catalog_context ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filters.
+			$params = BSC_Catalog_Request_Context::sanitize_request_array( $_GET );
+			$group  = $this->grandparent ?: ( $this->parent ?: $this->category );
+			$params['group']    = $group ? $group->slug : '';
+			$params['subgroup'] = 1 === $this->urlDepth ? '' : ( $this->grandparent ? $this->parent->slug : $category->slug );
+			$params['category'] = $category->slug;
+			$this->catalog_context = BSC_Catalog_Request_Context::from_request( $params );
+		}
+		return $this->catalog_context;
+	}
 
-		if (class_exists( 'BSC_Catalog_Filter_Config' ) && class_exists( 'BSC_Catalog_Product_Query' )) {
-			$config = new BSC_Catalog_Filter_Config();
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only catalog filter query.
-			$request_params                = BSC_Catalog_Request_Context::sanitize_request_array( $_GET );
-			$request_params['group']       = $this->grandparent instanceof WP_Term ? $this->grandparent->slug : '';
-			$request_params['category']    = $category->slug;
-			$context                       = BSC_Catalog_Request_Context::from_request(
-				$request_params,
-				$config
-			);
-			$this->catalog_context       = $context;
-			$args                       = ( new BSC_Catalog_Product_Query( $config ) )->get_query_args(
+	private function getProductsQuery( WP_Term $category ): WP_Query {
+		if ( $this->products_query instanceof WP_Query ) {
+			return $this->products_query;
+		}
+		$paged = max( 1, get_query_var( 'paged' ) );
+		$context = $this->getFilterContext( $category );
+		if ( $context && class_exists( 'BSC_Catalog_Product_Query' ) ) {
+			$args = ( new BSC_Catalog_Product_Query() )->get_query_args(
 				$context,
 				array(
 					'posts_per_page' => 24,
@@ -863,8 +826,12 @@ class BSCShopPage {
 			);
 		}
 
-		$query = new WP_Query( $args );
+		$this->products_query = new WP_Query( $args );
+		return $this->products_query;
+	}
 
+	private function renderProducts( WP_Term $category ): WP_Query {
+		$query = $this->getProductsQuery( $category );
 		if ($query->have_posts()) {
 			$product_ids                 = wp_list_pluck( $query->posts, 'ID' );
 			$this->primeProductCardCaches( $product_ids );
@@ -883,7 +850,7 @@ class BSCShopPage {
 			}
 			wp_reset_postdata();
 		} else {
-			bsc_render_products_empty_state( false );
+			bsc_render_products_empty_state( false, $this->catalog_context ? $this->catalog_context->get_reset_url() : '' );
 		}
 
 		return $query;
@@ -911,13 +878,3 @@ class BSCShopPage {
 		echo '</div></div>';
 	}
 }
-
-// --------------------------------------------------
-// 🏁 ENTRY POINT
-// --------------------------------------------------
-$page = new BSCShopPage();
-$page->render();
-
-?>
-
-<!-- Category filter script enqueued via js/category-filter.js -->

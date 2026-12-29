@@ -118,6 +118,28 @@ return array(
 		),
 	),
 	array(
+		'operation' => 'Web_nudge',
+		'method'    => 'POST',
+		'path'      => '/web/nudge',
+		'access'    => 'public',
+		'guard'     => $controller,
+		'status'    => 200,
+		'body'      => array(
+			'page'   => array(
+				'type'   => 'enum',
+				'values' => array( 'product', 'category', 'home', 'other' ),
+			),
+			'signal' => array(
+				'type'   => 'enum',
+				'values' => array( 'settled', 'dwell' ),
+			),
+		),
+		'handler'   => array(
+			'class'  => $controller,
+			'method' => 'nudge',
+		),
+	),
+	array(
 		'operation' => 'Web_cartCheckout',
 		'method'    => 'POST',
 		'path'      => '/web/cart/checkout',

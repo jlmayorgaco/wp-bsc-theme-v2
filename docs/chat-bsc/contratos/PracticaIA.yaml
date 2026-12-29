@@ -1,0 +1,72 @@
+openapi: 3.0.3
+info:
+  title: Asesoría de catálogo en la práctica local
+  version: 1.1.0
+  description: >-
+    Con catalog=bsc se consulta el catálogo público de WooCommerce local en modo de solo lectura.
+    Se requieren permisos de simulación y venta. El carrito vive únicamente en el diario de práctica.
+    Sin catalog, el ejercicio sintético anterior requiere autorización explícita de DeepSeek.
+    Sale una frase reconstruida del vocabulario público y, en una continuación, filtros permitidos
+    de categoría, textura y tipo de piel del mismo canal. El modelo solo propone objetivo, hasta
+    tres categorías, textura y preferencia de precio. El servidor valida el stock y el precio de
+    todas las líneas antes de agregar una propuesta. Pagos y envíos siguen siendo ficticios.
+    Cada reserva de la cuota local de 12 se toma antes de contactar al proveedor.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /practice-ai/{run_id}/turn:
+    post:
+      operationId: PracticeAdvice_turn
+      summary: Turno de práctica local con catálogo BSC o clasificación opcional
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/practice-advice.php
+      parameters:
+        - { in: path, name: run_id, required: true, schema: { type: string, pattern: '^[a-z0-9_]{36}$' } }
+        - { in: header, name: Idempotency-Key, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [event_id, expected_version, channel, allow_deepseek]
+              properties:
+                event_id: { type: string, minLength: 1, maxLength: 80 }
+                expected_version: { type: integer, minimum: 0, maximum: 100000 }
+                channel: { type: string, enum: [whatsapp, instagram, web] }
+                text: { type: string, minLength: 1, maxLength: 180 }
+                catalog: { type: string, enum: [bsc] }
+                action: { type: string, minLength: 1, maxLength: 32, description: "Por defecto message. Solo message requiere y admite text." }
+                role: { type: string, enum: [customer, agent, supervisor] }
+                allow_deepseek: { type: boolean, description: "Solo true con autorización de claves y un mensaje de clienta. Con false se exige catalog=bsc y no se contacta al proveedor." }
+      responses:
+        '201':
+          description: Proyección del rol solicitado. Incluye advice si se autorizó usar el clasificador.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run, event, result]
+                properties:
+                  run: { type: object }
+                  event: { type: object }
+                  result: { type: object }
+                  advice:
+                    type: object
+                    required: [source]
+                    properties:
+                      source: { type: string, enum: [local, deepseek, limited, unavailable, replayed] }
+                      remaining: { type: integer, minimum: 0, maximum: 12 }
+        '400': { description: Entrada inválida o dato de contacto }
+        '401': { description: Sesión caducada }
+        '403': { description: Falta permiso de administración o consentimiento }
+        '404': { description: Ejecución ajena o caducada }
+        '409': { description: Versión desactualizada o clave reutilizada }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }

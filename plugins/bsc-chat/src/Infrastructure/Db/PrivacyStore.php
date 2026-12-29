@@ -160,7 +160,7 @@ final class PrivacyStore implements PrivacyStorePort {
 					$this->write(
 						$this->db->prepare(
 							"UPDATE `{$p}links` l INNER JOIN `{$p}threads` t ON t.id=l.thread_id
-							SET l.state='revoked',l.secret_cipher=NULL,l.session_key=NULL WHERE t.identity_id=%s AND l.purpose='identity'",
+							SET l.state='revoked',l.secret_cipher=NULL,l.session_key=NULL WHERE t.identity_id=%s AND l.purpose IN ('identity','wa_identity')",
 							$id
 						)
 					);

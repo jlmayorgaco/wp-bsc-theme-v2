@@ -45,6 +45,56 @@ final class Outbox implements JobQueue {
 		$this->table = $db->prefix . 'bsc_chat_jobs';
 	}
 
+	/** Revisión por CLI sin mensajes, destinatarios ni credenciales. Incluye entradas sin hilo. */
+	public function incidents( array $kinds ): array {
+		$p    = $this->db->prefix . 'bsc_chat_';
+		$list = implode( ',', array_fill( 0, count( $kinds ), '%s' ) );
+		$rows = $this->db->get_results(
+			$this->db->prepare(
+				"SELECT j.id,j.version,j.kind,j.state,j.attempts,j.last_reason,i.channel,
+					GREATEST(0,TIMESTAMPDIFF(SECOND,j.created_at,UTC_TIMESTAMP())) age_s
+				FROM `{$this->table}` j LEFT JOIN `{$p}threads` t ON t.id=j.thread_id
+				LEFT JOIN `{$p}identities` i ON i.id=t.identity_id
+				WHERE j.state IN ('failed','uncertain') AND j.kind IN ({$list})
+				ORDER BY j.created_at,j.id LIMIT 50",
+				...$kinds
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) || '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'incidents_unavailable' );
+		}
+		return array_map(
+			static function ( array $row ): array {
+				$row['channel'] = match ( $row['kind'] ) {
+					'meta_ingest_whatsapp'  => 'whatsapp',
+					'meta_ingest_instagram' => 'instagram',
+					'web_ingest'            => 'web',
+					default                 => $row['channel'] ?? 'unknown',
+				};
+				if ( ! preg_match( '/^[a-z][a-z_.-]{1,63}$/D', (string) $row['last_reason'] ) ) {
+					$row['last_reason'] = 'unknown';
+				}
+				return $row;
+			},
+			$rows
+		);
+	}
+
+	/** Solo un fallo definitivo, sin reenvío ni destrucción de la evidencia. */
+	public function acknowledge( string $id, int $version, string $connection, array $kinds ): void {
+		$this->validate_id( $id );
+		$list = implode( ',', array_fill( 0, count( $kinds ), '%s' ) );
+		$sql  = $this->db->prepare(
+			"UPDATE `{$this->table}` SET state='reviewed',version=version+IF(kind='assistant.turn',0,1)
+			WHERE id=%s AND version=%d AND state='failed' AND CONNECTION_ID()=%d AND kind IN ({$list})",
+			$id, $version, $connection, ...$kinds
+		);
+		if ( $version < 1 || 1 !== $this->db->query( $sql ) ) {
+			throw new RuntimeException( 'incident_changed' );
+		}
+	}
+
 	/**
 	 * Reserva un trabajo pendiente mediante una escritura condicional.
 	 *
@@ -142,8 +192,9 @@ final class Outbox implements JobQueue {
 	 *
 	 * @throws RuntimeException Si falla la escritura.
 	 */
-	public function recover(): int {
+	public function recover( bool $unthreaded_only = false ): int {
 		$stamp = $this->date( $this->clock->now() );
+		$scope = $unthreaded_only ? ' AND thread_id IS NULL' : '';
 		$count = 0;
 		foreach ( array(
 			'leased'    => 'IF(attempts>=4,\'failed\',\'pending\')',
@@ -151,7 +202,7 @@ final class Outbox implements JobQueue {
 		) as $from => $state ) {
 			$count += $this->write(
 				$this->db->prepare(
-					"UPDATE `{$this->table}` SET state={$state},lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+IF(kind='assistant.turn',0,1) WHERE state=%s AND lease_until<=%s",
+					"UPDATE `{$this->table}` SET state={$state},lease_id=NULL,lease_until=NULL,last_reason='lease_expired',version=version+IF(kind='assistant.turn',0,1) WHERE state=%s AND lease_until<=%s{$scope}",
 					$from,
 					$stamp
 				)

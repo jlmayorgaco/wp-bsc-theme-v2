@@ -11,6 +11,8 @@ use BSC\Chat\Application\Data\Actor;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Sales\LinkRules;
+use BSC\Chat\Application\Sales\ApprovedCheckout;
+use BSC\Chat\Application\Sales\ConfirmSelection;
 use BSC\Chat\Application\Sales\PrepareLink;
 use BSC\Chat\Application\Sales\ResolveLink;
 use BSC\Chat\Application\Sales\ShareLink;
@@ -71,6 +73,7 @@ final class Sale02Memory implements Checkout, ConversationStore, UnitOfWork, Clo
 	public bool $stock = true;
 	public bool $permission = true;
 	public int $queued = 0;
+	public array $history = array();
 	/** @var array<string,PreparedLink> */
 	private array $links = array();
 	/** @var array<string,string> */
@@ -136,6 +139,7 @@ final class Sale02Memory implements Checkout, ConversationStore, UnitOfWork, Clo
 
 	public function append( string $id, int $team_id, Message $message, int $expected ): Conversation {
 		$this->thread_state->assert_version( $expected );
+		$this->history[] = $message;
 		return $this->thread_state = $this->thread_state->next_message();
 	}
 
@@ -152,7 +156,7 @@ final class Sale02Memory implements Checkout, ConversationStore, UnitOfWork, Clo
 	}
 
 	public function messages( string $id, int $team_id, int $after ): array {
-		return array();
+		return array_filter( $this->history, static fn( Message $m ): bool => $m->sequence_no > $after );
 	}
 
 	public function mark_read( string $id, int $team_id, int $agent_id, int $sequence ): void {}
@@ -217,4 +221,28 @@ $memory->stock = true;
 $memory->time = $memory->time->modify( '+16 minutes' );
 sale02_reject( static fn() => $resolve->handle( $delivery ) );
 sale02_check( 1 === $memory->queued, 'still_one' );
+
+foreach ( array( 'web', 'whatsapp', 'instagram' ) as $channel ) {
+	$bot = new Sale02Memory();
+	$bot->thread_state = new Conversation( 'thread', 'identity', 1 );
+	$bot->recipient = new Identity( $channel, 'account', 'subject', null, null, 'identity' );
+	$policy = new LinkRules( $bot, $bot, static fn(): bool => $bot->stock, static fn(): bool => false, static fn( string $ch ): bool => $bot->permission && $channel === $ch );
+	$auto = new ApprovedCheckout( $bot, $bot, $policy, $bot, static fn(): string => $id );
+	$bot->append( 'thread', 1, new Message( 1, 'customer', 'text', 'Sí', Delivery::Received ), 1 );
+	sale02_reject( static fn() => $auto->enqueue( $bot->thread_state, $bot->cart ) );
+	$confirmed = $bot->append( 'thread', 1, new Message( 2, 'system', 'event', ConfirmSelection::marker( 'approved', 'cart', 2 ), Delivery::Internal ), 2 );
+	$auto->enqueue( $confirmed, $bot->cart );
+	sale02_reject( static fn() => $auto->enqueue( $confirmed, $bot->cart ) );
+	$message = end( $bot->history );
+	sale02_check( 1 === $bot->queued && $id === $message->body && 'bot' === $message->author && null === $message->actor_id, 'bot_reference_only' );
+	$delivery = new MessageDeliveryContext( $bot->thread_state, $bot->recipient, $message, 1, null, false, 'service', array(), array() );
+	$resolve = new ResolveLink( $bot, $bot, $policy, $bot, 'https://example.test/bsc-compra/' );
+	$secret = $resolve->handle( $delivery );
+	sale02_check( str_contains( $secret, $bot->reveal( $id, $bot->context( 'thread' ) ) ) && ( 'web' === $channel ? str_starts_with( $secret, 'Enlace de compra BSC: ' ) : str_contains( $secret, 'Wompi' ) ), 'private_checkout' );
+	$bot->permission = false;
+	sale02_check( null === $resolve->for_delivery( $delivery ), 'automatic_mode_revoked' );
+	$bot->permission = true;
+	$bot->stock = false;
+	sale02_check( null === $resolve->for_delivery( $delivery ), 'no_stock_no_link' );
+}
 echo "SALE02 OK\n";

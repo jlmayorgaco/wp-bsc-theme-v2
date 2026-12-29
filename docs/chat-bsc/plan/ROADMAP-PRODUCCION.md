@@ -1,5 +1,7 @@
 # Chat BSC · Plan de producto y operación
 
+[Venta integral P0–P4](VENTA-INTEGRAL.md) · [Pruebas y pendientes de WhatsApp](../evidencia/aceptacion/VENTA-INTEGRAL.md)
+
 [Índice completo](INDICE.md) · [Reparto por agentes](AGENTES.md) · [Probar el recorrido](simulador.html) · [Auditoría por rol](PRUEBAS-ADVERSARIALES.md)
 
 **Meta de aceptación** · Una clienta puede pasar de una duda a un pedido verificado, pedir atención humana, reservar un taller o resolver una entrega. El equipo puede intervenir, saber qué se hizo, detener el flujo y medir el resultado. La venta se mantiene operativa si la IA o Meta fallan.
@@ -74,7 +76,7 @@ Ante incidente congelar solo el alcance afectado, preservar la tienda, marcar en
 
 ## 11. Orden de ejecución recalibrado
 
-Los cortes ordenan la prioridad. Las tareas independientes se pueden preparar en paralelo si el tablero las ofrece. Para entregar la demo con permisos correctos, usar `next --objetivo=SIM03` y comenzar por SIM01 cuando esté libre. En paralelo avanzar controles de hilo, envío y pausa. BOL01, BAJA01 y VENTA01 siguen siendo bloqueos de salida. Cada ficha tiene entradas explícitas en el [índice](INDICE.md).
+Los cortes ordenan la prioridad. Las tareas independientes se pueden preparar en paralelo si el tablero las ofrece. Para entregar la demo con permisos correctos, usar `next --objetivo=SIM05` y consultar la evidencia de SIM01 a SIM04 antes de ampliar la práctica. En paralelo avanzar controles de hilo, envío y pausa. BOL01, BAJA01 y VENTA01 siguen siendo bloqueos de salida. Cada ficha tiene entradas explícitas en el [índice](INDICE.md).
 
 ### R0 · Atender bien antes de abrir canales
 
@@ -94,17 +96,23 @@ Aplicar el [contrato por canal](CANALES.md) y el [control del asistente](ASISTEN
 
 [CAN01](tickets/CAN01.md) · [CAN02](tickets/CAN02.md) · [CAN03](tickets/CAN03.md) · [CAN04](tickets/CAN04.md) · [CAN05](tickets/CAN05.md) · [CAN06](tickets/CAN06.md) · [IA26](tickets/IA26.md) · [IA27](tickets/IA27.md) · [IA28](tickets/IA28.md) · [IA29](tickets/IA29.md) · [IA30](tickets/IA30.md) · [IA31](tickets/IA31.md) · [IA33](tickets/IA33.md) · [IA34](tickets/IA34.md) · [CX09](tickets/CX09.md) · [SIM06](tickets/SIM06.md) · [OPS09](tickets/OPS09.md) · [OPS13](tickets/OPS13.md) · [OPS10](tickets/OPS10.md) · [CNX06](tickets/CNX06.md) · [UX13](tickets/UX13.md) · [UX14](tickets/UX14.md)
 
+[VT01](tickets/VT01.md) · [VT02](tickets/VT02.md) · [VT03](tickets/VT03.md) · [VT04](tickets/VT04.md) · [VT05](tickets/VT05.md) · [VT06](tickets/VT06.md) · [VT07](tickets/VT07.md) · [VT08](tickets/VT08.md) · [VT09](tickets/VT09.md) · [VT12](tickets/VT12.md)
+
 ### R3 · Operación y fidelización
 
 Talleres, despacho, recepción, posventa, puntos, cumpleaños, remarketing, cohortes y atribución con control. Verificar el recorrido de un mes con reloj acelerado y la supresión al retirar permisos.
 
 [CNX01](tickets/CNX01.md) · [CRM04](tickets/CRM04.md) · [CRM05](tickets/CRM05.md) · [CNX03](tickets/CNX03.md) · [TAL05](tickets/TAL05.md) · [ENV01](tickets/ENV01.md) · [CNX04](tickets/CNX04.md) · [SEG01](tickets/SEG01.md) · [SEG02](tickets/SEG02.md) · [MKT14](tickets/MKT14.md) · [CNX02](tickets/CNX02.md) · [MKT15](tickets/MKT15.md) · [MKT16](tickets/MKT16.md) · [BI14](tickets/BI14.md) · [BI15](tickets/BI15.md) · [CNX05](tickets/CNX05.md) · [BI16](tickets/BI16.md) · [DAT01](tickets/DAT01.md) · [SIM07](tickets/SIM07.md)
 
+[VT10](tickets/VT10.md) · [VT11](tickets/VT11.md) · [VT13](tickets/VT13.md) · [VT14](tickets/VT14.md) · [VT15](tickets/VT15.md) · [VT16](tickets/VT16.md) · [VT17](tickets/VT17.md) · [VT18](tickets/VT18.md)
+
 ### R4 · Cierre local y ensayos autorizados
 
 QA11, QA12, REV01, REV02 y OPS11 cierran la preparación para FIN01. Después de esa aceptación se valida staging y se distingue cada integración en entorno de ensayo del producto instalado.
 
 [QA11](tickets/QA11.md) · [QA12](tickets/QA12.md) · [REV01](tickets/REV01.md) · [REV02](tickets/REV02.md) · [OPS11](tickets/OPS11.md) · [FIN01](tickets/FIN01.md) · [STG01](tickets/STG01.md) · [OPS08](tickets/OPS08.md) · [QA09](tickets/QA09.md) · [QA10](tickets/QA10.md) · [CNX08](tickets/CNX08.md) · [CNX09](tickets/CNX09.md) · [IA10](tickets/IA10.md) · [IA22](tickets/IA22.md) · [IA24](tickets/IA24.md) · [IA35](tickets/IA35.md) · [QA02](tickets/QA02.md) · [POS06](tickets/POS06.md) · [QA06](tickets/QA06.md) · [QA05](tickets/QA05.md)
+
+[VT19](tickets/VT19.md)
 
 ### R5 · Piloto y aceptación completa
 

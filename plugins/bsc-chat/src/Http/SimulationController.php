@@ -11,6 +11,8 @@ namespace BSC\Chat\Http;
 
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Simulation\ProjectViews;
+use BSC\Chat\Application\Simulation\PracticeSession;
+use BSC\Chat\Infrastructure\Simulation\MetaSandbox;
 use BSC\Chat\Application\Simulation\Run;
 use BSC\Chat\Infrastructure\Simulation\PersistentStore;
 use BSC\Chat\Infrastructure\Simulation\ScenarioData;
@@ -224,6 +226,8 @@ final class SimulationController implements RouteHandler {
 		$run    = $this->open( (string) ( $params['run_id'] ?? '' ), $actor );
 		$after  = (int) ( $query['after'] ?? 0 );
 		$events = $run->events( $after );
+		// El historial genérico solo expone metadatos. El texto y las notas se proyectan por rol.
+		$events = array_map( array( PracticeSession::class, 'public_event' ), $events );
 		$cursor = array() === $events ? $after : (int) end( $events )['version'];
 		return array(
 			'run'    => $run->describe(),
@@ -328,6 +332,9 @@ final class SimulationController implements RouteHandler {
 			}
 			$clean = $decoded;
 		}
+		if ( 'practice' === $path ) {
+			return PracticeSession::read( $run, $clean );
+		}
 		try {
 			return ProjectViews::read( ProjectViews::context( $run, $actor, $this->shop() ), $path, $clean );
 		} catch ( OperationRejected $error ) {
@@ -353,6 +360,14 @@ final class SimulationController implements RouteHandler {
 	 */
 	public function command( int $actor, array $params, array $body, array $query ): array {
 		$run  = $this->open( (string) ( $params['run_id'] ?? '' ), $actor );
+		if ( 'practice' === $body['command'] ) {
+			$reply = $this->practice( $run, $body );
+			( $this->audit )( $actor, 'command', $run->id(), (int) $reply['event']['version'], $reply['event']['replayed'] ? 'replayed' : 'accepted' );
+			return $reply;
+		}
+		if ( 'customer' === $body['role'] || isset( $body['action'] ) || isset( $body['text'] ) ) {
+			throw new OperationRejected( 'invalid_request' );
+		}
 		$view = ProjectViews::command( $run, ProjectViews::context( $run, $actor, $this->shop() ), $body );
 		( $this->audit )( $actor, 'command', $run->id(), (int) $view['version'], true === $view['replayed'] ? 'replayed' : 'accepted' );
 		return array(
@@ -401,12 +416,26 @@ final class SimulationController implements RouteHandler {
 	 * @param int    $actor Persona.
 	 * @throws Errors `not_found`.
 	 */
-	private function open( string $run_id, int $actor ): Run {
+	public function open( string $run_id, int $actor ): Run {
 		try {
 			return Run::resume( $this->store, $this->factory, $this->real, $run_id, $this->site, $actor );
 		} catch ( OperationRejected $error ) {
 			throw 'not_found' === $error->reason || 'expired' === $error->reason ? new Errors( 'not_found' ) : $error;
 		}
+	}
+
+	/** Los turnos con y sin IA usan el mismo catálogo de la ejecución ya autorizada. */
+	public function practice( Run $run, array $body, ?Closure $advisor = null ): array {
+		return PracticeSession::command(
+			$run, $body, MetaSandbox::exchange( ... ), $advisor,
+			static function ( array $events ) use ( $run ): array {
+				$seed = $events[0]['event_id'] ?? '';
+				if ( ! preg_match( '/^seed\.(min|full)\.g[0-9]+$/D', $seed, $match ) ) {
+					return array();
+				}
+				return SeedShop::practice_offers( $run->describe()['seed'], $match[1] );
+			}
+		);
 	}
 
 	/**

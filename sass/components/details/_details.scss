@@ -11,13 +11,12 @@ $accordion-margin-bottom: 12px;
 
 $accordion-transition-speed: 400ms;
 
-$summary-height: 32px;
+$summary-height: 44px;
 $summary-font-weight: 600;
 $summary-letter-spacing: 2px;
 $summary-border-color: #333;
 $summary-icon-size: 24px;
 $summary-icon-right: 12px;
-$summary-icon-top: -7px;
 
 $summary-font-family: 'Helvetica', sans-serif;
 $summary-font-weight-icon: 100;
@@ -33,13 +32,17 @@ $paragraph-letter-spacing: 2px;
 }
 
 .bsc__product-detail-category {
-  padding-top: $accordion-padding-top;
-  padding-bottom: $accordion-padding-bottom;
+  padding-block: 6px;
   transition: max-height $accordion-transition-speed ease-out;
 
   summary {
     position: relative;
-    height: $summary-height;
+    display: flex;
+    align-items: center;
+    min-height: $summary-height;
+    padding: 6px 44px 6px 0;
+    box-sizing: border-box;
+    list-style: none;
     width: 100%;
     cursor: pointer;
     color: $summary-border-color;
@@ -51,12 +54,23 @@ $paragraph-letter-spacing: 2px;
       content: "";
     }
 
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $summary-border-color;
+      outline-offset: 3px;
+    }
+
     &::after {
       content: "+";
       color: $summary-border-color;
       position: absolute;
       right: $summary-icon-right;
-      top: $summary-icon-top;
+      top: 50%;
+      transform: translateY(-50%);
+      line-height: 1;
       font-size: $summary-icon-size;
       font-weight: $summary-font-weight-icon;
       font-family: $summary-font-family;
@@ -81,7 +95,7 @@ $paragraph-letter-spacing: 2px;
   }
 
   // Toggle icon on open
-  details[open] & > summary::after {
-    content: "-";
+  &[open] > summary::after {
+    content: "−";
   }
 }

@@ -51,11 +51,7 @@ if ($slides_query->have_posts()) {
 
 		$button_text = (string) get_post_meta( $slide_post_id, '_slide_button_text', true );
 		$button_link = (string) get_post_meta( $slide_post_id, '_slide_button_link', true );
-		// Migrate only the legacy attendance CTA. Other slides share the WhatsApp URL.
-		if ( preg_match( '/^\s*¡?\s*quiero+\s+asistir\s*!?\s*$/iu', $button_text )
-			&& ( '' === $button_link || in_array( wp_parse_url( $button_link, PHP_URL_HOST ), array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true ) ) ) {
-			$button_link = bsc_workshops_public_url() . '#talleres-agenda';
-		}
+		list( $button_text, $button_link ) = bsc_workshops_slide_cta( $button_text, $button_link );
 
 		$slides[] = array(
 			'title'            => get_the_title(),

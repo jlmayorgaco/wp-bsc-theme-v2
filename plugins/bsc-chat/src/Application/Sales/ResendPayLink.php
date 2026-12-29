@@ -153,7 +153,7 @@ final class ResendPayLink {
 	 * @param mixed  $order_id Pedido de WooCommerce (entero mayor que cero).
 	 * @return array{status:string,reason:string,message:string,access:?string}
 	 */
-	public function handle( string $thread_id, int $team, mixed $order_id ): array {
+	public function handle( string $thread_id, int $team, mixed $order_id, bool $allow_handoff = true ): array {
 		if ( ! $this->on() ) {
 			return self::result( 'off', '', '' );
 		}
@@ -200,7 +200,7 @@ final class ResendPayLink {
 			if ( $this->clock->now()->getTimestamp() - $since <= self::STALE_SECONDS ) {
 				return $this->refuse( 'paying', 'link_paying', $number );
 			}
-			return $this->hand_off( $thread_id, $team, $number );
+			return $allow_handoff ? $this->hand_off( $thread_id, $team, $number ) : $this->refuse( 'review', 'link_paying_stale', $number );
 		}
 		try {
 			$url = self::safe_url( ( $this->pay_url )( $order_id ) );

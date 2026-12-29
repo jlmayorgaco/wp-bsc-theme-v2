@@ -71,7 +71,7 @@ final class MetaEndpoints {
 	 * @phpstan-param Closure(list<\BSC\Chat\Application\Data\ChannelEvent>):void $receive
 	 * @return WebhookController|null El controlador registrado, o null si ningún canal está completo.
 	 */
-	public static function connect( #[\SensitiveParameter] ?array $whatsapp, #[\SensitiveParameter] ?array $instagram, Closure $receive ): ?WebhookController {
+	public static function connect( #[\SensitiveParameter] ?array $whatsapp, #[\SensitiveParameter] ?array $instagram, Closure $receive, ?Closure $observe = null ): ?WebhookController {
 		$channels = array();
 		$wa       = $whatsapp['config'] ?? null;
 		if ( is_array( $wa ) && self::valid( $wa, array( 'account', 'waba_id' ) ) ) {
@@ -102,7 +102,7 @@ final class MetaEndpoints {
 		if ( array() === $channels ) {
 			return null;
 		}
-		$controller = new WebhookController( $channels, $receive );
+		$controller = new WebhookController( $channels, $receive, $observe );
 		$controller->register();
 		return $controller;
 	}

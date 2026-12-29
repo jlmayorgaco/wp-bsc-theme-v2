@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/order-attribution.php';
+
 const BSC_META_PRIVATE_VIEW = 'bsc_meta_view';
 
 function bsc_meta_has_consent(): bool {
@@ -17,6 +19,31 @@ function bsc_meta_is_private_view(): bool {
 	return isset( $_GET[ BSC_META_PRIVATE_VIEW ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cache routing only.
 }
 
+// Pixel captures the address and referrer itself. Never load it on a credential-bearing page.
+function bsc_analytics_sensitive_request(): bool {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only used to suppress tracking, never output.
+	$uri = (string) ( $_SERVER['REQUEST_URI'] ?? '' );
+	if ( preg_match( '~/(?:order-pay|order-received|view-order|reset-password|lost-password)(?:/|[?]|$)~i', $uri ) ) {
+		return true;
+	}
+	foreach ( $_GET as $name => $value ) {
+		if ( preg_match( '/^(?:key|pay_for_order|bsc_recover_cart|bsc_wompi_transaction_id|transaction_id|reset_key|login|user_login|token|password|pass|email|phone|tel|billing_.+|shipping_.+|_wpnonce|nonce)$/i', (string) $name )
+			|| ( is_string( $value ) && bsc_campaign_sensitive_value( (string) $name, $value ) )
+			|| ( is_array( $value ) && preg_match( '/^(s$|utm_)/i', (string) $name ) ) ) {
+			return true;
+		}
+	}
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
+	return false;
+}
+
+add_filter( 'wp_headers', static function ( array $headers ): array {
+	if ( bsc_analytics_sensitive_request() ) {
+		$headers['Referrer-Policy'] = 'no-referrer';
+	}
+	return $headers;
+} );
+
 function bsc_meta_tracking_allowed(): bool {
 	if ( ! bsc_meta_has_consent() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 		return false;
@@ -26,7 +53,7 @@ function bsc_meta_tracking_allowed(): bool {
 		return true;
 	}
 
-	if ( is_admin() ) {
+	if ( is_admin() || bsc_analytics_sensitive_request() ) {
 		return false;
 	}
 
@@ -80,7 +107,9 @@ function bsc_meta_gate_conversion_requests( $preempt, array $request, string $ur
 add_filter( 'pre_http_request', 'bsc_meta_gate_conversion_requests', PHP_INT_MAX, 3 );
 
 function bsc_cookie_preferences_render(): void {
-	$analytics = bsc_ga4_consent_required() && '' !== bsc_ga4_get_measurement_id();
+	$ga        = '' !== bsc_ga4_get_measurement_id();
+	$orders    = function_exists( 'wp_script_is' ) && wp_script_is( 'wc-order-attribution', 'enqueued' );
+	$analytics = $orders || ( bsc_ga4_consent_required() && $ga );
 	$meta      = function_exists( 'facebook_for_woocommerce' );
 	if ( ! $analytics && ! $meta ) {
 		return;
@@ -91,12 +120,17 @@ function bsc_cookie_preferences_render(): void {
 			<h2 id="bsc-cookie-title" tabindex="-1">Preferencias de cookies</h2>
 			<button type="button" class="bsc-analytics-consent__close" data-bsc-cookie-close aria-label="Cerrar preferencias">&times;</button>
 		</div>
-		<p>Las cookies esenciales mantienen activa tu sesión y tu carrito. <a href="<?php echo esc_url( bsc_get_static_page_url( 'cookies' ) ); ?>">Política de cookies</a></p>
-		<form class="bsc-analytics-consent__form">
+		<p>Las esenciales mantienen tu bolsa. <?php if ( $analytics && $meta ) : ?>Con las opcionales medimos cómo llegas a la tienda y personalizamos anuncios con Meta.<?php elseif ( $analytics ) : ?>Con tu permiso medimos cómo llegas a la tienda.<?php else : ?>Con tu permiso medimos y personalizamos anuncios con Meta.<?php endif; ?> <a href="<?php echo esc_url( bsc_get_static_page_url( 'cookies' ) ); ?>">Política de cookies</a></p>
+		<div class="bsc-analytics-consent__actions" data-bsc-cookie-summary>
+			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-accept>Aceptar</button>
+			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-reject>Rechazar</button>
+			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-customize>Personalizar</button>
+		</div>
+		<form class="bsc-analytics-consent__form" data-bsc-cookie-details hidden>
 			<div class="bsc-analytics-consent__options">
 				<?php if ( $analytics ) : ?>
 					<label><input type="checkbox" name="bsc_analytics_consent" aria-describedby="bsc-cookie-analytics-description"> <strong>Analítica</strong></label>
-					<p id="bsc-cookie-analytics-description">Google Analytics nos ayuda a entender cómo se usa la tienda.</p>
+					<p id="bsc-cookie-analytics-description">Medimos visitas, búsquedas y compras.<?php if ( $orders ) : ?> Guardamos de dónde vienen los pedidos.<?php endif; ?><?php if ( $ga ) : ?> Usamos Google Analytics.<?php endif; ?></p>
 				<?php endif; ?>
 				<?php if ( $meta ) : ?>
 					<label><input type="checkbox" name="bsc_meta_consent" aria-describedby="bsc-cookie-meta-description"> <strong>Publicidad de Meta</strong></label>

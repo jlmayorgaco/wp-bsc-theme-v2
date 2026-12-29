@@ -266,6 +266,7 @@ final class WP_REST_Request {
 /** Conexión real con la forma mínima de wpdb. */
 final class W5Db {
 	public string $last_error = '';
+	public int $insert_id = 0;
 	public string $options;
 	public string $charset    = 'utf8mb4';
 	public string $collate    = 'utf8mb4_unicode_ci';
@@ -289,6 +290,7 @@ final class W5Db {
 	public function query( string $sql ): int|bool {
 		$r                = $this->connection->query( $sql );
 		$this->last_error = $this->connection->error;
+		$this->insert_id  = (int) $this->connection->insert_id;
 		return $r instanceof mysqli_result ? true : ( true === $r && preg_match( '/^(INSERT|UPDATE|DELETE|REPLACE)/', $sql ) ? $this->connection->affected_rows : $r );
 	}
 	public function get_results( string $sql, string $format = ARRAY_A ): array {
@@ -547,20 +549,20 @@ try {
 	w5_do( 'rest_api_init' );
 	$all_web    = array_filter( array_keys( $GLOBALS['routes'] ), static fn( string $r ): bool => str_contains( $r, '/web/' ) );
 	// VENTA06: la ruta de checkout es opcional (sin BSC_CHAT_CHECKOUT_LINK responde 503 sin conceder nada): no condiciona el widget.
-	$optional   = array_filter( $all_web, static fn( string $r ): bool => str_ends_with( $r, '/web/cart/checkout' ) );
+	$optional   = array_filter( $all_web, static fn( string $r ): bool => str_ends_with( $r, '/web/cart/checkout' ) || str_ends_with( $r, '/web/nudge' ) );
 	$web_routes = array_diff( $all_web, $optional );
 	w5_check( isset( $GLOBALS['hooks']['wp_enqueue_scripts'], $GLOBALS['hooks']['wp_footer'] ), 'el widget se registra con el canal encendido' );
 	ob_start();
 	w5_do( 'wp_footer' );
 	$footer = (string) ob_get_clean();
 	// CON03 conectó WebCartController: a las tres rutas del chat se suman las tres del carrito (contexto, oferta y agregar) y, desde CAN04, la de continuidad a WhatsApp.
-	w5_check( ( 7 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece si y solo si las siete rutas obligatorias están conectadas (la de checkout es opcional)' );
+	w5_check( ( 8 === count( $web_routes ) ) === str_contains( $footer, 'data-bsc-web' ), 'el widget aparece con las ocho rutas obligatorias, incluido el contacto fuera de horario' );
 	w5_check(
-		7 === count( $web_routes ),
+		8 === count( $web_routes ),
 		'BLOQUEADO: con la bandera encendida no se registraron las tres rutas web (' . count( $web_routes ) . '). Falta que InboxReader, MessageDeliveryStore::provider_key y NotifyTeam admitan el canal web (ver «Dependencias» en docs/chat-bsc/evidencia/WEB05.md).'
 	);
-	w5_check( 1 === count( $optional ), 'la ruta opcional de checkout se registra una vez con el canal web' );
-	w5_check( $off_routes + 8 === count( $GLOBALS['routes'] ), 'siete rutas obligatorias y la de checkout más que apagado: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
+	w5_check( 2 === count( $optional ), 'las rutas opcionales (checkout y aviso de ayuda, CX09) se registran una vez con el canal web' );
+	w5_check( $off_routes + 10 === count( $GLOBALS['routes'] ), 'ocho rutas obligatorias más checkout y aviso: ' . count( $GLOBALS['routes'] ) . ' contra ' . $off_routes );
 
 	// ---------------------------------------------------------- Equipo y avisos
 	$transport = new W5Transport();
@@ -709,6 +711,10 @@ try {
 		)
 	);
 	$cont = w5_open( '198.51.100.60' );
+	w5_check( false === w5_ok( w5_call( 'POST', '/web/contact', array( 'session' => $cont, 'action' => 'offer' ) ) )['offline'], 'sin horario publicado no se solicita teléfono' );
+	w5_error( w5_call( 'POST', '/web/contact', array( 'session' => $cont, 'action' => 'list' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/contact', array( 'session' => $cont, 'action' => 'offer', 'phone' => '3000000000' ) ), 400, 'invalid_request' );
+	w5_error( w5_call( 'POST', '/web/contact', array( 'session' => 'bsc1.' . str_repeat( 'x', 60 ), 'action' => 'withdraw' ) ), 403, 'forbidden' );
 	w5_check( 'none' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont ) ) )['status'], 'CAN04: sin número configurado no se ofrece' );
 	w5_check( 'rejected' === w5_ok( w5_call( 'POST', '/web/continue', array( 'session' => $cont, 'confirm' => true, 'key' => w5_uuid() ) ) )['status'], 'CAN04: sin número no hay enlace' );
 	$GLOBALS['options']['bsc_chat_whatsapp_number'] = '+57 300 555 0100';
@@ -890,6 +896,47 @@ try {
 	}
 	w5_drain();
 	w5_check( 1 === w5_count( 'messages', "author='customer'" ) - $customer_before_off, 'y repetirlo no duplica' );
+
+	// Contacto fuera de horario con el servicio de configuración, la ruta y la bóveda del módulo.
+	$store = ( new ReflectionMethod( Module::class, 'config' ) )->invoke( null );
+	$gate  = ( new ReflectionMethod( Module::class, 'publication_gate' ) )->invoke( null, $store );
+	$scope = '1:1:whatsapp';
+	$draft = ( new BSC\Chat\Application\Assistant\SaveDraft( $store ) )->handle(
+		$scope, 1, array(
+			'version' => 1, 'instructions' => 'Atiende.', 'topics' => array( 'catalog' ),
+			'greeting' => 'Hola.', 'handoff' => 'Te paso con una asesora.',
+			'mode' => 'suggest', 'daily_limit_cents' => 0, 'channels' => array( 'web' ),
+			'personality' => array(
+				'tone' => 'close', 'emoji' => 'none', 'after_hours' => 'Ahora estamos fuera de horario.',
+				'hours' => array( 'timezone' => 'America/Bogota', 'weekly' => array() ),
+			),
+		)
+	);
+	( new BSC\Chat\Application\Assistant\PublishConfig( $store, $gate ) )->handle( $scope, 1, $draft['version'], 1 );
+	$session = w5_open( '198.51.100.51' );
+	$call    = static fn( string $action, array $data = array() ): array => w5_ok( w5_call( 'POST', '/web/contact', array( 'session' => $session, 'action' => $action ) + $data ) );
+	$offer   = $call( 'offer' );
+	w5_check( true === $offer['offline'] && ! empty( $offer['consent'] ), 'la oferta muestra el consentimiento vigente cuando la tienda está cerrada' );
+	$fields = array( 'phone' => '3005550100', 'preference' => 'call', 'consent_hash' => $offer['consent_hash'], 'consent_version' => $offer['consent_version'] );
+	w5_check( 'consent_required' === $call( 'save', $fields )['reason'], 'no se asume consentimiento' );
+	$fields['consent'] = true;
+	w5_check( 'consent_stale' === $call( 'save', array( 'consent_hash' => str_repeat( '0', 64 ) ) + $fields )['reason'], 'cambio de texto exige volver a consentir' );
+	$saved = $call( 'save', $fields );
+	w5_check( 'saved' === $saved['status'] && ! str_contains( json_encode( $saved ), $fields['phone'] ), 'se guarda sin reflejar el número, estado ' . $saved['status'] . ' ' . $saved['reason'] );
+	w5_check( 'duplicate' === $call( 'save', $fields )['status'], 'repetir no duplica el contacto' );
+	$callback_thread = $db->get_var( "SELECT thread_id FROM `{$prefix}bsc_chat_web_contacts` ORDER BY id DESC LIMIT 1" );
+	$params = array( 'thread_id' => $callback_thread );
+	$detail = static fn( int $user ): array => w5_ok( w5_call( 'GET', '/threads/{thread_id}', array(), array(), $params, $user ) );
+	$waiting = $detail( 7 );
+	w5_check( 'waiting' === $waiting['state'] && ! isset( $waiting['callback'] ), 'el teléfono no se ve en espera' );
+	w5_ok( w5_call( 'POST', '/threads/{thread_id}/take', array( 'version' => $waiting['version'] ), array(), $params, 5 ) );
+	$visible = $detail( 5 )['callback'] ?? array();
+	w5_check( str_ends_with( $visible['phone'] ?? '', $fields['phone'] ) && false === $visible['verified'] && 'call' === $visible['preference'], 'solo la responsable del hilo ve el contacto como no verificado' );
+	w5_check( ! isset( $detail( 7 )['callback'] ), 'el permiso para asignar no basta para revelar el teléfono' );
+	w5_check( ! str_contains( json_encode( w5_ok( w5_call( 'GET', '/threads', array(), array( 'limit' => 50 ), array(), 5 ) ) ), $fields['phone'] ), 'el número no viaja en la lista' );
+	w5_check( 'saved' === $call( 'save', array( 'preference' => 'whatsapp' ) + $fields )['status'] && 'whatsapp' === $detail( 5 )['callback']['preference'], 'la misma persona puede cambiar su preferencia con autorización vigente' );
+	w5_check( 'withdrawn' === $call( 'withdraw' )['status'] && 'nothing_to_withdraw' === $call( 'withdraw' )['reason'], 'la retirada elimina el contacto de la sesión' );
+	w5_check( ! isset( $detail( 5 )['callback'] ), 'la próxima consulta deja de mostrar el número retirado' );
 
 	// ---------------------------------------------------------- Canal apagado: nada registrado, nada escrito, el widget no aparece
 	$fresh_session = w5_open( '198.51.100.50' );

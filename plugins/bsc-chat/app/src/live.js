@@ -74,7 +74,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
   let generation = 0;
 
   const visible = () => doc.visibilityState !== 'hidden';
-  const post = (message) => { if (channel) channel.postMessage({ ...message, from: id }); };
+  const post = (message) => { if (channel && !destroyed) channel.postMessage({ ...message, from: id }); };
   const state = (topic) => {
     if (!polls.has(topic)) polls.set(topic, { timer: 0, controller: null, etag: '', failures: 0, idle: 0, fatal: false, running: false, at: 0, data: null });
     return polls.get(topic);
@@ -285,6 +285,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
 
   return {
     watch(next) {
+      if (destroyed) return;
       const fresh = [...next].some((topic) => !wanted.has(topic));
       // BOL01: una vista que vuelve a pedir un tema detenido por 401/403 lo reactiva: el permiso pudo regresar mientras estaba fuera.
       [...next].filter((topic) => !wanted.has(topic) && polls.has(topic) && polls.get(topic).fatal).forEach((topic) => {
@@ -297,6 +298,7 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       sync();
     },
     async refresh(topic) {
+      if (destroyed) return { type: 'error', error: new ApiError(0, { code: 'purged', message: 'Lectura descartada.' }) };
       const st = state(topic);
       st.fatal = false;
       st.failures = 0;
@@ -338,11 +340,13 @@ export function createPollingTransport({ client, topics, deliver, onRole = () =>
       forget();
     },
     destroy() {
+      if (destroyed) return;
+      post({ t: 'bye' });
       destroyed = true;
+      forget();
       win.clearTimeout(beat);
       stopPolling();
       drop();
-      post({ t: 'bye' });
       doc.removeEventListener('visibilitychange', onVisibility);
       ['pointerdown', 'keydown'].forEach((name) => doc.removeEventListener(name, onActivity, true));
       win.removeEventListener('focus', onActivity);

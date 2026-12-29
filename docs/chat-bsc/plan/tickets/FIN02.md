@@ -17,6 +17,7 @@ Consultar el [contrato de esta entrega](../ENTREGA.md) y conservar los flujos ya
 - [IA24](IA24.md) Prueba real de transcripción de voz
 - [QA05](QA05.md) Auditoría de paquete y publicación gradual
 - [IA35](IA35.md) Validar OCR con un proveedor autorizado en ensayo
+- [VT19](VT19.md) Validar facturación de invitada y correo del comercio
 - [Plan y decisiones](../ROADMAP-PRODUCCION.md) · [Reglas de trabajo](../AGENTES.md) · [Calidad](../CALIDAD.md) · [Escenarios](../SIMULACION.md) · [Hallazgos por rol](../PRUEBAS-ADVERSARIALES.md).
 
 ## Archivos propios

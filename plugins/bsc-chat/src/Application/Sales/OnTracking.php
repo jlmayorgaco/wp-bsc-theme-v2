@@ -395,7 +395,7 @@ final class OnTracking {
 		$texts   = $this->texts( $order_id, $order, $guide );
 		$thread  = (string) $owner['thread_id'];
 		$team    = (int) $owner['team_id'];
-		$auto    = true === ( $this->autonomy )( (string) $owner['channel'] ) && ! $order['case_open'];
+		$auto    = ! $order['case_open'] && true === ( $this->autonomy )( (string) $owner['channel'], $thread, $team );
 		$failure = null;
 		for ( $try = 0; $try < self::ATTEMPTS; ++$try ) {
 			$read = $this->threads->get( $thread, $team );
@@ -412,7 +412,7 @@ final class OnTracking {
 						}
 						$correction = TrackingLedger::CHANGED === $claim;
 						$text       = $correction ? $texts['corrected'] : $texts['shipped'];
-						if ( ! $auto || ConversationState::Human === $read->state ) {
+						if ( ! $auto || ConversationState::Bot !== $read->state ) {
 							// Con una asesora activa, un caso abierto o sin autonomía automática el aviso es un borrador interno.
 							$next    = $this->threads->append( $thread, $team, new Message( $read->sequence_no + 1, 'system', 'event', $texts['label'] . ' ' . $text, Delivery::Internal ), $read->version );
 							$outcome = self::SUGGESTED;

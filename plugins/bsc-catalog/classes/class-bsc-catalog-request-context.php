@@ -55,6 +55,7 @@ class BSC_Catalog_Request_Context {
 		$query_params = self::sanitize_request_array( $query_params );
 
 		$path           = trim( (string) parse_url( $request_uri, PHP_URL_PATH ), '/' );
+		$path           = preg_replace( '#/page/[1-9][0-9]*$#', '', $path ) ?? $path;
 		$segments       = $path === '' ? array() : explode( '/', $path );
 		$category_index = array_search( 'product-category', $segments, true );
 
@@ -65,7 +66,7 @@ class BSC_Catalog_Request_Context {
 		if ($category_index !== false) {
 			$group    = self::sanitize_scalar( $segments[ $category_index + 1 ] ?? '' );
 			$subgroup = self::sanitize_scalar( $segments[ $category_index + 2 ] ?? '' );
-			$category = self::sanitize_scalar( $segments[ $category_index + 3 ] ?? '' );
+			$category = self::sanitize_scalar( $segments[ $category_index + 3 ] ?? $subgroup );
 		}
 
 		return new self(
@@ -195,7 +196,19 @@ class BSC_Catalog_Request_Context {
 		return $public_args;
 	}
 
+	/** Return to the current unfiltered category when a combination has no results. */
+	public function get_reset_url(): string {
+		$args = $this->get_public_query_args( new BSC_Catalog_Filter_Config() );
+		unset( $args['orderby'] );
+		if ( ! $args ) {
+			return '';
+		}
+		$slug = '' === $this->subgroup ? $this->group : ( $this->category ?: $this->subgroup );
+		$link = $slug ? get_term_link( $slug, 'product_cat' ) : '';
+		return is_string( $link ) ? $link : '';
+	}
+
 	private static function sanitize_scalar( $value ): string {
-		return sanitize_text_field( (string) $value );
+		return is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
 	}
 }

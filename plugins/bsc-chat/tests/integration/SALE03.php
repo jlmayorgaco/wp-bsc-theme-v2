@@ -461,4 +461,60 @@ sale03_check( Redemption::REVIEW === $late->status && $late->changed() && 15000 
 // 11. El secreto no se filtra en un valor de plantilla ni en el estado de la clase de dominio.
 sale03_check( ! str_contains( serialize( $first ), $token ), 'result_has_no_token' );
 
+foreach ( array( 'DEMO10', 'VENCIDO' ) as $coupon ) {
+	list( $redeem, $ledger, $store, $catalog, $clock, $token ) = sale03_env();
+	$calls = 0;
+	$page = new CartPage( $redeem, static fn(): bool => true, $store, static fn(): bool => true, 'server-salt-0123456789', 'https://example.test/checkout-link/', 'https://example.test/checkout/', __DIR__ . '/../../views/cart-review.php',
+		static function ( string $code ) use ( &$calls ): bool {
+			++$calls;
+			return 'DEMO10' === $code;
+		}
+	);
+	$get = $page->handle( 'GET', $token, array(), array() );
+	preg_match( '/name="csrf" value="([a-f0-9]+)"/', $get['body'], $csrf );
+	preg_match( '/name="seen" value="([a-f0-9]+)"/', $get['body'], $seen );
+	$post = array( 'csrf' => $csrf[1], 'seen' => $seen[1], 'coupon' => $coupon );
+	sale03_check( str_contains( $get['body'], 'name="coupon"' ) && 0 === $calls, 'private_review' );
+	$page->handle( 'POST', $token, $post, array( 'origin' => 'https://else.test' ) );
+	sale03_check( 0 === $calls, 'no_cross_site_coupon' );
+	$result = $page->handle( 'POST', $token, $post, array() );
+	sale03_check( 'DEMO10' === $coupon ? 303 === $result['status'] : str_contains( $result['body'], 'No pudimos aplicar' ), 'coupon_feedback' );
+	$post['coupon'] = 'OTHER';
+	$page->handle( 'POST', $token, $post, array() );
+	sale03_check( 1 === $calls && 2 === $store->adds, 'no_repeated_coupon' );
+}
+// Dobles de la sesión de WooCommerce. La capa del chat jamás calcula un descuento de producción.
+final class WC_Coupon {
+	public function __construct( private string $code ) {}
+	public function get_id(): int { return 'unknown' === $this->code ? 0 : 12; }
+	public function get_code(): string { return $this->code; }
+	public function get_individual_use(): bool { return 'exclusive' === $this->code; }
+}
+final class WC_Cart {
+	public array $codes = array();
+	public int $totals = 0;
+	public function has_discount( string $code ): bool { return in_array( $code, $this->codes, true ); }
+	public function get_applied_coupons(): array { return $this->codes; }
+	public function apply_coupon( string $code ): bool {
+		if ( 'demo10' !== $code ) {
+			return false;
+		}
+		$this->codes[] = $code;
+		return true;
+	}
+	public function calculate_totals(): void { ++$this->totals; }
+}
+function WC(): object {
+	static $store;
+	return $store ??= (object) array( 'cart' => new WC_Cart(), 'session' => new stdClass() );
+}
+function wc_coupons_enabled(): bool { return true; }
+function wc_format_coupon_code( string $code ): string { return strtolower( $code ); }
+function wc_is_same_coupon( string $one, string $two ): bool { return $one === $two; }
+$woo = new \BSC\Chat\Infrastructure\Store\WooCheckout();
+sale03_check( $woo->apply_coupon( 'DEMO10' ) && $woo->apply_coupon( 'demo10' ), 'valid_or_already_applied' );
+foreach ( array( 'unknown', 'expired', 'exclusive', '10%', '<script>', str_repeat( 'x', 97 ) ) as $invalid ) {
+	sale03_check( ! $woo->apply_coupon( $invalid ), 'reject_invalid_or_conflicting_discount' );
+}
+sale03_check( array( 'demo10' ) === WC()->cart->codes && 1 === WC()->cart->totals, 'one_discount_one_calculation' );
 echo "SALE03 OK\n";

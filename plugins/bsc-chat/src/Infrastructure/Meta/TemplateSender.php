@@ -13,6 +13,7 @@ use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Ports\ReferencedChannelAdapter;
+use BSC\Chat\Ports\RichChannelAdapter;
 
 /**
  * Añade al transporte las plantillas, y solo las de una lista cerrada.
@@ -20,7 +21,7 @@ use BSC\Chat\Ports\ReferencedChannelAdapter;
  * Fuera de la ventana de 24 h el único mensaje permitido es una plantilla aprobada. La política decide antes de llegar aquí y
  * esta lista es la segunda barrera: una plantilla que no figure con su idioma aprobado no genera ninguna petición.
  */
-final readonly class TemplateSender implements ReferencedChannelAdapter {
+final readonly class TemplateSender implements ReferencedChannelAdapter, RichChannelAdapter {
 	/**
 	 * Envuelve el transporte con las plantillas aprobadas.
 	 *
@@ -56,6 +57,17 @@ final readonly class TemplateSender implements ReferencedChannelAdapter {
 	 */
 	public function send( string $account, #[\SensitiveParameter] string $sender, #[\SensitiveParameter] string $body ): DeliveryResult {
 		return $this->transport->send( $account, $sender, $body );
+	}
+
+	/**
+	 * CAN06: envía un mensaje enriquecido (botones, tarjeta o lista numerada). La política de la ventana ya lo autorizó.
+	 *
+	 * @param string              $account Cuenta.
+	 * @param string              $sender Destinatario.
+	 * @param array<string,mixed> $encoded Carga del codificador.
+	 */
+	public function send_rich( string $account, #[\SensitiveParameter] string $sender, array $encoded ): DeliveryResult {
+		return $this->transport->send_rich( $account, $sender, $encoded );
 	}
 
 	/**

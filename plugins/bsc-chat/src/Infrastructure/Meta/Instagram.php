@@ -15,6 +15,7 @@ use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Ports\BatchAdapter;
 use BSC\Chat\Ports\HumanAgentChannelAdapter;
+use BSC\Chat\Ports\RichChannelAdapter;
 use DateTimeImmutable;
 use InvalidArgumentException;
 
@@ -25,7 +26,7 @@ use InvalidArgumentException;
  * ni un teléfono, y nunca se fusiona con la de WhatsApp. Ninguna URL de un adjunto se conserva ni se abre: el adjunto, la mención
  * de historia y la respuesta a una historia llegan como hechos que piden revisión de una persona.
  */
-final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter {
+final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter, RichChannelAdapter {
 	/** Tipos de adjunto que se anotan tal cual. Cualquier otro se anota como `other`. */
 	private const ATTACHMENT_TYPES = array( 'image', 'video', 'audio', 'file', 'share', 'story_mention', 'ig_reel', 'reel', 'like_heart', 'location', 'template' );
 
@@ -277,6 +278,21 @@ final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter
 			return new DeliveryResult( Delivery::Failed );
 		}
 		return $this->transport->send( $account, $sender, $body );
+	}
+
+	/**
+	 * CAN06: envía un mensaje enriquecido (respuestas rápidas, tarjeta o lista numerada) a una cuenta configurada.
+	 *
+	 * @param string              $account Cuenta profesional.
+	 * @param string              $sender IGSID del destinatario.
+	 * @param array<string,mixed> $encoded Carga del codificador.
+	 * @throws InvalidArgumentException Si la carga es inválida.
+	 */
+	public function send_rich( string $account, string $sender, array $encoded ): DeliveryResult {
+		if ( ! $this->recipient_ok( $account, $sender ) ) {
+			return new DeliveryResult( Delivery::Failed );
+		}
+		return $this->transport->send_rich( $account, $sender, $encoded );
 	}
 
 	/**

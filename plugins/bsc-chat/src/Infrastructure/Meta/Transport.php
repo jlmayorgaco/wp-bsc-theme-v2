@@ -13,6 +13,7 @@ use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\Clock;
+use BSC\Chat\Ports\RichChannelAdapter;
 use BSC\Chat\Application\Data\DeliveryResult;
 use Closure;
 use DateTimeImmutable;
@@ -20,7 +21,7 @@ use InvalidArgumentException;
 use Throwable;
 
 /** Adaptador sin cliente HTTP que delega únicamente en un transporte inyectado. */
-final readonly class Transport implements ChannelAdapter {
+final readonly class Transport implements ChannelAdapter, RichChannelAdapter {
 	/** Códigos de error de Graph que significan «demasiado rápido, vuelve a intentarlo»: tasa de la app, de la cuenta y por destinatario. */
 	private const RATE_LIMIT_CODES = array( 4, 80007, 130429, 131056 );
 
@@ -41,7 +42,8 @@ final readonly class Transport implements ChannelAdapter {
 		#[\SensitiveParameter] private array $accounts,
 		private Clock $clock,
 		private Closure $request,
-		private ?string $reference = null
+		private ?string $reference = null,
+		private ?Closure $accepted = null
 	) {
 		if ( ! in_array( $channel, array( 'whatsapp', 'instagram' ), true ) || 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $version ) ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
@@ -66,7 +68,7 @@ final readonly class Transport implements ChannelAdapter {
 		if ( 1 !== preg_match( '/^[0-9a-f-]{36}$/D', $reference ) ) {
 			throw new InvalidArgumentException( 'invalid_reference' );
 		}
-		return new self( $this->channel, $this->version, $this->accounts, $this->clock, $this->request, $reference );
+		return new self( $this->channel, $this->version, $this->accounts, $this->clock, $this->request, $reference, $this->accepted );
 	}
 
 	/**
@@ -137,6 +139,87 @@ final readonly class Transport implements ChannelAdapter {
 				'message'   => array( 'text' => $body ),
 			);
 		return $this->post( $account, $sender, $payload );
+	}
+
+	/**
+	 * CAN06: envía los fragmentos de un mensaje enriquecido ya codificado y respetado por la matriz de la cuenta.
+	 *
+	 * Hasta dos fragmentos (Instagram manda la pregunta y la tarjeta por separado). Si el primero sale y otro no, el resultado es
+	 * incierto: reintentarlo duplicaría el primero.
+	 *
+	 * @param string              $account Cuenta empresarial.
+	 * @param string              $sender Destinatario.
+	 * @param array<string,mixed> $encoded Carga de `InteractiveCodec::encode` (`messages`).
+	 * @throws InvalidArgumentException Si el destinatario o la carga son inválidos.
+	 */
+	public function send_rich( string $account, #[\SensitiveParameter] string $sender, array $encoded ): DeliveryResult {
+		$fragments = $encoded['messages'] ?? null;
+		if ( 1 !== preg_match( '/^[a-zA-Z0-9_.:-]{1,200}$/D', $sender ) || ! is_array( $fragments ) || ! array_is_list( $fragments ) || array() === $fragments || count( $fragments ) > 2 ) {
+			throw new InvalidArgumentException( 'invalid_message' );
+		}
+		$config = $this->accounts[ $account ] ?? null;
+		if ( null === $config || '' === trim( $config['token'] ) ) {
+			return new DeliveryResult( Delivery::Failed );
+		}
+		$payloads = array();
+		foreach ( $fragments as $fragment ) {
+			$payloads[] = $this->rich_payload( $sender, is_array( $fragment ) ? $fragment : array() );
+		}
+		$first = null;
+		foreach ( $payloads as $index => $payload ) {
+			$result = $this->post( $account, $sender, $payload );
+			if ( Delivery::Sent !== $result->delivery ) {
+				return 0 === $index ? $result : new DeliveryResult( Delivery::Uncertain );
+			}
+			$first ??= $result;
+		}
+		return $first ?? new DeliveryResult( Delivery::Uncertain );
+	}
+
+	/**
+	 * Carga de un fragmento para el canal del transporte. El texto sale con los mismos límites que `send()`.
+	 *
+	 * @param string              $sender Destinatario.
+	 * @param array<string,mixed> $fragment Fragmento del codificador.
+	 * @return array<string,mixed>
+	 * @throws InvalidArgumentException Si el fragmento no es de un tipo conocido.
+	 */
+	private function rich_payload( #[\SensitiveParameter] string $sender, array $fragment ): array {
+		$whatsapp = 'whatsapp' === $this->channel;
+		$body     = $fragment['body'] ?? null;
+		if ( 'text' === ( $fragment['type'] ?? null ) ) {
+			if ( ! is_string( $body ) || '' === trim( $body ) || strlen( $body ) > 8000 || 1 !== preg_match( '/^.{1,2000}$/usD', $body ) ) {
+				throw new InvalidArgumentException( 'invalid_message' );
+			}
+			return $whatsapp
+				? array(
+					'messaging_product' => 'whatsapp',
+					'recipient_type'    => 'individual',
+					'to'                => $sender,
+					'type'              => 'text',
+					'text'              => array( 'body' => $body ),
+				)
+				: array(
+					'recipient' => array( 'id' => $sender ),
+					'message'   => array( 'text' => $body ),
+				);
+		}
+		if ( $whatsapp && 'interactive' === ( $fragment['type'] ?? null ) && is_array( $fragment['interactive'] ?? null ) ) {
+			return array(
+				'messaging_product' => 'whatsapp',
+				'recipient_type'    => 'individual',
+				'to'                => $sender,
+				'type'              => 'interactive',
+				'interactive'       => $fragment['interactive'],
+			);
+		}
+		if ( ! $whatsapp && is_array( $fragment['message'] ?? null ) ) {
+			return array(
+				'recipient' => array( 'id' => $sender ),
+				'message'   => $fragment['message'],
+			);
+		}
+		throw new InvalidArgumentException( 'invalid_message' );
 	}
 
 	/**
@@ -283,16 +366,36 @@ final readonly class Transport implements ChannelAdapter {
 			return new DeliveryResult( Delivery::Uncertain );
 		}
 		// El cliente de pruebas también admite un acuse normalizado.
+		$native = false;
 		$id = 1 === count( $result ) ? ( $result['message_id'] ?? null ) : null;
 		if ( $whatsapp && 'whatsapp' === ( $result['messaging_product'] ?? null )
 			&& ! array_diff( array_keys( $result ), array( 'messaging_product', 'contacts', 'messages' ) )
 			&& is_array( $result['messages'] ?? null ) && 1 === count( $result['messages'] ) ) {
+			// Una respuesta contradictoria no confirma la entrega ni se puede repetir a ciegas.
+			if ( array_key_exists( 'contacts', $result ) ) {
+				$contacts = $result['contacts'];
+				if ( ! is_array( $contacts ) || 1 !== count( $contacts ) || ! is_array( $contacts[0] ?? null )
+					|| ( $contacts[0]['input'] ?? $contacts[0]['wa_id'] ?? null ) !== $sender ) {
+					return new DeliveryResult( Delivery::Uncertain );
+				}
+			}
 			$id = $result['messages'][0]['id'] ?? null;
+			$native = 'accepted' === ( $result['messages'][0]['message_status'] ?? 'accepted' );
 		} elseif ( ! $whatsapp && 2 === count( $result ) && ( $same_recipient ? ( $result['recipient_id'] ?? null ) === $sender : 1 === preg_match( '/^[0-9]{1,30}$/D', (string) ( $result['recipient_id'] ?? '' ) ) ) ) {
 			$id = $result['message_id'] ?? null;
+			$native = true;
 		}
 		if ( is_string( $id ) && 1 === preg_match( '#^[a-zA-Z0-9_.:/+=-]{1,300}$#D', $id ) ) {
-			return new DeliveryResult( Delivery::Sent, $id );
+			$sent = new DeliveryResult( Delivery::Sent, $id );
+			if ( $native && null !== $this->accepted ) {
+				try {
+					// El observador recibe la configuración efectiva y debe cotejarla antes de guardar evidencia.
+					( $this->accepted )( $this->channel, $account, $config['destination'], $config['token'], $this->version, $sent );
+				} catch ( Throwable ) {
+					// Un fallo de evidencia nunca debe provocar el reenvío de un mensaje aceptado.
+				}
+			}
+			return $sent;
 		}
 		return new DeliveryResult( Delivery::Uncertain );
 	}

@@ -8,7 +8,7 @@
  *
  * Uso: php tools/bsc-chat-local-demo.php <subcomando> [argumentos]
  *
- *   preparar          Deja lista a la clienta de prueba (con contraseña conocida) y el producto de prueba con stock.
+ *   preparar          Deja lista a la clienta de prueba (con contraseña aleatoria) y el producto de prueba con stock.
  *   pedido            Crea el pedido pendiente de la última venta del chat (el que saldría del checkout) y lo liga al hilo.
  *   pagar <pedido>    Simula el pago aprobado con un evento sintético. No llama a Wompi.
  *   guia <pedido>     Guarda una guía de Servientrega, como en Pedidos BSC.
@@ -27,7 +27,6 @@ if ( 'cli' !== PHP_SAPI ) {
 }
 
 const DEMO_LOGIN    = 'con04-clienta';
-const DEMO_PASSWORD = 'Prueba-BSC-2026';
 const DEMO_EMAIL    = 'con04-clienta@example.invalid';
 const DEMO_SKU      = 'MVP01-DEMO';
 
@@ -77,6 +76,11 @@ $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 define( 'WP_USE_THEMES', false );
 require $root . '/wp-load.php';
 
+if ( 'local' !== wp_get_environment_type() || 'bsc.local' !== wp_parse_url( get_option( 'home' ), PHP_URL_HOST ) ) {
+	fwrite( STDERR, "La demo se limita a la tienda de ensayo local.\n" );
+	exit( 1 );
+}
+
 if ( ! class_exists( \BSC\Chat\Module::class ) ) {
 	fwrite( STDERR, "El chat está apagado. Prende la demo con: php tools/bsc-chat-local-demo.php encender\n" );
 	exit( 1 );
@@ -125,12 +129,13 @@ if ( 'cookie' === $step ) {
 }
 
 if ( 'preparar' === $step ) {
+	$demo_password = wp_generate_password( 32, true, false );
 	$user = get_user_by( 'login', DEMO_LOGIN );
 	if ( ! $user ) {
 		$id = wp_insert_user(
 			array(
 				'user_login'   => DEMO_LOGIN,
-				'user_pass'    => DEMO_PASSWORD,
+				'user_pass'    => $demo_password,
 				'user_email'   => DEMO_EMAIL,
 				'display_name' => 'Clienta CON04',
 				'first_name'   => 'Clienta',
@@ -143,8 +148,14 @@ if ( 'preparar' === $step ) {
 			exit( 1 );
 		}
 		$user = get_user_by( 'id', $id );
+	} else {
+		// Protege las cuentas reales y las cuentas con permisos de administración.
+		if ( DEMO_EMAIL !== $user->user_email || array( 'customer' ) !== array_values( $user->roles ) || user_can( $user, 'manage_options' ) ) {
+			fwrite( STDERR, "La cuenta existente no coincide con la clienta de la demo.\n" );
+			exit( 1 );
+		}
+		wp_set_password( $demo_password, $user->ID );
 	}
-	wp_set_password( DEMO_PASSWORD, $user->ID );
 	// Un carrito guardado de otra vuelta haría que el enlace pregunte si se combina con el carrito: se parte de cero.
 	delete_user_meta( $user->ID, '_woocommerce_persistent_cart_' . get_current_blog_id() );
 	$wpdb->delete( $wpdb->prefix . 'woocommerce_sessions', array( 'session_key' => (string) $user->ID ) );
@@ -167,7 +178,7 @@ if ( 'preparar' === $step ) {
 	echo wp_json_encode(
 		array(
 			'clienta'    => DEMO_LOGIN,
-			'contrasena' => DEMO_PASSWORD,
+			'contrasena' => $demo_password,
 			'usuario_id' => $user->ID,
 			'producto'   => $product->get_name(),
 			'producto_id' => $pid,

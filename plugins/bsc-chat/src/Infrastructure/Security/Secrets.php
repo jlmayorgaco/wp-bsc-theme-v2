@@ -33,7 +33,7 @@ final class Secrets {
 		'meta_token'  => 'BSC_CHAT_META_TOKEN',
 		'meta_app'    => 'BSC_CHAT_META_APP_SECRET',
 		'meta_verify' => 'BSC_CHAT_META_VERIFY_TOKEN',
-		// CAN02: Instagram Login tiene token, secreto de app y reto propios. Sin ellos, el módulo usa los de WhatsApp.
+		// CAN02: Instagram Login tiene token, secreto de app y reto propios. Si falta uno, Instagram queda desconectado.
 		'meta_ig_token'  => 'BSC_CHAT_META_IG_TOKEN',
 		'meta_ig_app'    => 'BSC_CHAT_META_IG_APP_SECRET',
 		'meta_ig_verify' => 'BSC_CHAT_META_IG_VERIFY_TOKEN',

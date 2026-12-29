@@ -242,6 +242,81 @@ final class CheckIn {
 	}
 
 	/**
+	 * Identifica la plaza de un código para el personal autorizado (TAL05). Solo lee: no registra nada.
+	 *
+	 * Mismo orden de comprobaciones que `confirm`: permiso antes de leer el código, equipo del pedido, plaza confirmada y pagada.
+	 * Con `present` en cero la asistencia aún no se registró.
+	 *
+	 * @param string $code Código del QR.
+	 * @param int    $staff Persona del personal.
+	 * @param int    $team Equipo con el que actúa.
+	 * @return array{status:string,reason:string,order:int,workshop:int,slot:string,title:string,label:string,seats:int,present:int,at:int}
+	 */
+	public function resolve( #[SensitiveParameter] string $code, int $staff, int $team ): array {
+		$none = array(
+			'status'   => 'invalid',
+			'reason'   => 'ticket',
+			'order'    => 0,
+			'workshop' => 0,
+			'slot'     => '',
+			'title'    => '',
+			'label'    => '',
+			'seats'    => 0,
+			'present'  => 0,
+			'at'       => 0,
+		);
+		if ( ! ( $this->enabled )() ) {
+			return array(
+				'status' => 'off',
+				'reason' => 'disabled',
+			) + $none;
+		}
+		if ( $staff < 1 || $team < 1 || true !== ( $this->may )( $staff, $team ) ) {
+			return array(
+				'status' => 'denied',
+				'reason' => 'permission',
+			) + $none;
+		}
+		$ticket = $this->open( $code );
+		$order  = null === $ticket ? null : $this->books->order( $ticket['order'] );
+		if ( null === $ticket || null === $order || $order['team_id'] !== $team ) {
+			return $none;
+		}
+		$seat = $this->seat( $order, $ticket['workshop'], $ticket['slot'] );
+		if ( null === $seat['line'] ) {
+			return $none;
+		}
+		$found = array(
+			'order'    => $ticket['order'],
+			'workshop' => $ticket['workshop'],
+			'slot'     => $ticket['slot'],
+			'title'    => $seat['line']['title'],
+			'label'    => $seat['line']['label'],
+			'seats'    => $seat['line']['seats'],
+		);
+		if ( '' !== $seat['reason'] ) {
+			return array(
+				'status' => 'not_confirmed',
+				'reason' => $seat['reason'],
+			) + $found + $none;
+		}
+		try {
+			$known = ( $this->find )( $ticket['order'], $ticket['workshop'], $ticket['slot'] );
+		} catch ( Throwable $error ) {
+			return array(
+				'status' => 'failed',
+				'reason' => 'store',
+			) + $found + $none;
+		}
+		return array(
+			'status'  => 'ok',
+			'reason'  => '',
+			'present' => null === $known ? 0 : $known['present'],
+			'at'      => null === $known ? 0 : $known['at'],
+		) + $found + $none;
+	}
+
+	/**
 	 * Descifra un código y valida su forma.
 	 *
 	 * @param string $code Código recibido.

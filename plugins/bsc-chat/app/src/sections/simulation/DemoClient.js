@@ -68,7 +68,7 @@ const REASONS = [
   [/^threads\/[^/]+\/cart/, 'La bolsa de la demostración es de solo lectura.'],
   [/^(?:threads|products)/, 'Esta acción de la conversación no está disponible en la demostración.'],
   [/^playbook\/[a-z_]+\/preview$/, 'La vista previa de guías no está disponible en la demostración.'],
-  [/^(?:knowledge|playbook|autonomy|playground|settings|automations|followups|rules|extensions)/, 'Esta sección es de solo lectura en la demostración.'],
+  [/^(?:knowledge|playbook|scripts|autonomy|playground|settings|automations|followups|rules|extensions)/, 'Esta sección es de solo lectura en la demostración.'],
 ];
 
 function reasonFor(path) {

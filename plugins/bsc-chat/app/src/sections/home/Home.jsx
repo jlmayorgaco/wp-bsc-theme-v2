@@ -17,6 +17,7 @@ const CAUSES = {
   inbound_down: (c) => c + ' no está recibiendo mensajes.',
   queue_lagging: (c) => 'Hay una cola atrasada en ' + c + ': los mensajes tardan en salir.',
   failed_jobs: (c) => c + ' tiene envíos fallidos pendientes de reintento.',
+  delivery_uncertain: (c) => c + ' tiene entregas sin confirmar. Revisa el acuse y el estado del proveedor con soporte antes de considerar otro envío. No reenvíes mientras el resultado sea incierto.',
   review_pending: (c) => c + ' necesita revisión antes de reanudar.',
   attention_unavailable: () => 'No se pudo leer la cola de espera.',
   spend_unavailable: () => 'No se pudo leer el gasto de IA.',
@@ -54,6 +55,19 @@ function Channels({ channels, config, index, control }) {
             <strong>{CHANNELS[key]}</strong>
             <span className="bsc-app__channel-state">{c ? STATES[c.state] || 'Sin datos' : 'Sin activar'}</span>
             {c && c.queue_lag_seconds > 0 ? <small>{'Cola: ' + duration(c.queue_lag_seconds) + ' de demora'}</small> : null}
+            {c ? (
+              <details>
+                <summary>Salud de {CHANNELS[key]}</summary>
+                <dl className="bsc-app__facts">
+                  <dt>Demora de cola</dt><dd>{Number.isFinite(c.queue_lag_seconds) ? duration(c.queue_lag_seconds) : 'Sin datos'}</dd>
+                  <dt>Reintentos</dt><dd>{Number.isFinite(c.retries) ? c.retries : 'Sin datos'}</dd>
+                  <dt>Casos inciertos</dt><dd>{Number.isFinite(c.uncertain_jobs) ? c.uncertain_jobs : 'Sin datos'}</dd>
+                  <dt>Mayor tiempo hasta completar</dt><dd>{Number.isFinite(c.max_elapsed_s) ? duration(c.max_elapsed_s) : 'Sin datos'}</dd>
+                  <dt>Última ejecución</dt><dd>{c.last_execution ? String(c.last_execution) + ' UTC' : 'Sin datos'}</dd>
+                  <dt>Coste por canal</dt><dd>Sin desglose</dd>
+                </dl>
+              </details>
+            ) : null}
             {c && config.canConfigure && c.paused ? (
               <button
                 type="button"
@@ -153,7 +167,10 @@ function Pending({ config, index, control, client, summary, stale }) {
     body = (
       <div>
         <p><strong data-queue="zero">No hay chats en espera</strong></p>
-        {mode === 'simulation' && inbox ? (
+        {config.capabilities?.includes('bsc_chat_simulate') ? (
+          <p data-practice>{config.practiceCatalog ? 'Pulsa «Practicar» para probar el catálogo BSC sin hacer cobros ni envíos.'
+            : client.runId ? 'Pulsa «Practicar» para simular una venta.' : 'Pulsa «Datos demo» para practicar una venta sin hacer envíos.'} En móvil, entra por «Secciones».</p>
+        ) : mode === 'simulation' && inbox ? (
           <p data-practice>Puedes practicar con datos ficticios: abre <a className="bsc-app__link" href={inbox}>Conversaciones</a> y pulsa «Abrir demostración».</p>
         ) : null}
       </div>

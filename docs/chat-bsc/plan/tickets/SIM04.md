@@ -22,6 +22,12 @@ Consultar el [contrato de esta entrega](../SIMULACION.md) y conservar los flujos
 - `plugins/bsc-chat/app/src/sections/simulation/Timeline.jsx`
 - `plugins/bsc-chat/app/src/sections/simulation/Practice.jsx`
 - `tests/e2e/smoke/bsc-chat-sim04.spec.js`
+- `plugins/bsc-chat/src/Application/Simulation/Practice.php`
+- `plugins/bsc-chat/src/Application/Simulation/PracticeSession.php`
+- `plugins/bsc-chat/src/Application/Simulation/Run.php`
+- `plugins/bsc-chat/tests/integration/SIM04.php`
+- `tests/e2e/smoke/bsc-chat-sim-fixture.cjs`
+- `plugins/bsc-chat/app/src/shell/Shell.jsx`
 - `docs/chat-bsc/evidencia/aceptacion/SIM04.md`
 
 Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su equivalente y acordar cualquier cambio de reserva en el tablero. Consultar [interfaz](../INTERFAZ.md). Integración recompila los artefactos compartidos desde las fuentes.
@@ -31,6 +37,10 @@ Estas rutas delimitan el cambio. Si una pieza aún no existe, buscar primero su 
 Antes de cambiar contratos, inspeccionar en lectura `plugins/bsc-chat/app/src/sections/conversations/Inbox.jsx` y `plugins/bsc-chat/app/src/sections/conversations/List.jsx`. Repetir esta cobertura existente antes y después del cambio. Es complementaria a los criterios propios.
 
 - `bash tools/chat-test.sh APP02`
+- `bash tools/chat-test.sh SIM01`
+- `bash tools/chat-test.sh SIM02`
+- `bash tools/chat-test.sh SIM04`
+- `bash tools/chat-test.sh SIM09`
 - `npx --no-install playwright test tests/e2e/smoke/bsc-chat-app02.spec.js --project=desktop --workers=1 --retries=0`
 
 ## Secuencia de trabajo

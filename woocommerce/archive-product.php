@@ -10,11 +10,37 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// WooCommerce's product-only search can use the archive template instead of search.php.
+if ( is_search() ) {
+	require get_template_directory() . '/search.php';
+	return;
+}
+
+$bsc_category_page = null;
+if ( is_product_category() ) {
+	require_once get_template_directory() . '/components/product-category.php';
+	$bsc_category_page = new BSCShopPage();
+}
+
+// The main WP query can contain products the storefront excludes (stock, filters).
+// Keep page one usable while avoiding indexable empty /page/N/ pages.
+if ( (int) get_query_var( 'paged' ) > 1 && ( is_shop() || ( $bsc_category_page && ! $bsc_category_page->hasRequestedPage() ) ) ) {
+	$bsc_category_url = is_product_category() ? get_term_link( get_queried_object() ) : '';
+	$GLOBALS['wp_query']->set_404();
+	status_header( 404 );
+	nocache_headers();
+	require get_template_directory() . '/404.php';
+	return;
+}
+
 get_header( 'shop' ); ?>
 
 <main class="bsc__shop">
 
-	<?php if (!is_product_category()) : ?>
+	<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only stock listing. ?>
+	<?php if ( is_shop() && isset( $_GET['filter_disponibles'] ) && class_exists( 'BSC_Catalog_Product_Query' ) ) : ?>
+		<?php require get_template_directory() . '/components/products/available.php'; ?>
+	<?php elseif (!is_product_category()) : ?>
 		<h1 class="screen-reader-text"><?php echo esc_html( woocommerce_page_title( false ) ); ?></h1>
 
 		<?php
@@ -82,7 +108,7 @@ get_header( 'shop' ); ?>
 
 	<?php else : ?>
 
-		<?php require_once get_template_directory() . '/components/product-category.php'; ?>
+		<?php $bsc_category_page->render(); ?>
 
 	<?php endif; ?>
 
