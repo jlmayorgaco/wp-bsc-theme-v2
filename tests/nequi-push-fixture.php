@@ -24,6 +24,7 @@ $qa_nequi_api = static function ( $pre, $args, $url ) use ( &$qa_posts, &$qa_tim
 };
 add_filter( 'pre_http_request', $qa_nequi_api, PHP_INT_MAX, 3 );
 try {
+	bsc_qa_check( bsc_nequi_enabled(), 'The intercepted gateway fixture is configured for sandbox Nequi' );
 	$intent = array( 'tokens' => array( 'acceptance_token' => 'terms', 'accept_personal_auth' => 'privacy' ), 'cents' => 1000000 );
 	$phone = '3991111111';
 	$demo = bsc_qa_order();

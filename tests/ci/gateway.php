@@ -10,7 +10,13 @@ add_filter( 'pre_http_request', static fn() => new WP_Error( 'offline' ) );
 if ( 'cli' === PHP_SAPI && '1' === getenv( 'BSC_LOCAL_INTEGRATION' ) && 'bsc_checkout_ci' === DB_NAME ) {
 	final class Wompi_Portal_Pagos_Main {
 		public const FIELD_PAYMENT_METHOD_TYPE = '_qa_method';
-		public static array $settings = array( 'testmode' => 'yes', 'test_private_key' => 'prv_test_fixture' );
+		// Dummy values for the Nequi sandbox guard. HTTP stays intercepted in this CLI-only fixture.
+		public static array $settings = array(
+			'testmode'           => 'yes',
+			'test_private_key'   => 'prv_test_fixture',
+			'test_public_key'    => 'pub_test_fixture',
+			'test_integrity_key' => 'local-only-fixture',
+		);
 		public static function get_setting( $key, $default = '' ) {
 			return self::$settings[ $key ] ?? $default;
 		}
