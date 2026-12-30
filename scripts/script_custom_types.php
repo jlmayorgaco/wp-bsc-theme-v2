@@ -433,6 +433,10 @@ function bsc_home_favorites_categories(): array {
 }
 
 function bsc_home_favorites_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'No tienes permisos.', 'bsc-2-0' ) );
+	}
+
 	$categories    = bsc_home_favorites_categories();
 	$featured_keys = array( 'productos_destacados', 'ultimos_lanzamientos' );
 	$tab_keys      = array( 'piel_seca', 'piel_normal', 'piel_mixta', 'piel_grasa', 'hair_care', 'maquillaje' );
