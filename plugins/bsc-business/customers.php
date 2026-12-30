@@ -48,9 +48,9 @@ $labels = array( 'repeat' => 'Recurrentes', 'single' => 'Una fecha de compra', '
 		</tbody></table>
 	</div>
 	<?php
-	$sp = $customers['spacing'];
+	$sp = $customers['spacing'] ?? array( 'enough' => false, 'accounts' => 0, 'gaps' => 0, 'buckets' => array( 'd30' => 0, 'd60' => 0, 'd90' => 0, 'over' => 0 ) );
 	?>
-	<p class="description">Cobertura: el histórico consultado es de <?php echo esc_html( $customers['history_days'] ); ?> días. Una cuenta cuenta como nueva por su primera compra pagada dentro de ese histórico; puede haber compras previas que no se ven. Quedan fuera de las cuentas <?php echo esc_html( $customers['guest_orders'] ); ?> pedidos pagados sin cuenta (no se enlazan por correo ni teléfono, así que no se asumen nuevos ni recurrentes) y <?php echo esc_html( $customers['refunded_orders'] ); ?> pedidos devueltos por completo. Las cohortes aún sin ventana completa aparecen como en observación y no se comparan.</p>
+	<p class="description">Cobertura: el histórico consultado es de <?php echo esc_html( $customers['history_days'] ?? 365 ); ?> días. Una cuenta cuenta como nueva por su primera compra pagada dentro de ese histórico; puede haber compras previas que no se ven. Quedan fuera de las cuentas <?php echo esc_html( $customers['guest_orders'] ); ?> pedidos pagados sin cuenta (no se enlazan por correo ni teléfono, así que no se asumen nuevos ni recurrentes) y <?php echo esc_html( $customers['refunded_orders'] ?? 0 ); ?> pedidos devueltos por completo. Las cohortes aún sin ventana completa aparecen como en observación y no se comparan.</p>
 	<h3>Días entre compras</h3>
 	<?php if ( $sp['enough'] ) : ?>
 		<p>Mediana de <strong><?php echo esc_html( number_format_i18n( $sp['median'], 0 ) ); ?> días</strong> (típico entre <?php echo esc_html( number_format_i18n( $sp['p25'], 0 ) . ' y ' . number_format_i18n( $sp['p75'], 0 ) ); ?> días). Base: <?php echo esc_html( $sp['gaps'] ); ?> intervalos de <?php echo esc_html( $sp['accounts'] ); ?> cuentas con más de un día de compra.</p>
