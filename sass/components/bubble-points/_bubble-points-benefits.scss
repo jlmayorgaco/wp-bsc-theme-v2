@@ -1,0 +1,32 @@
+// RET-04: explicación de Bubble Points en carrito, checkout y recibo.
+.bsc-bp-benefit {
+  &__box {
+    padding: 12px 14px;
+    border: 1px solid #d9e3f5;
+    border-radius: 10px;
+    background: #f5f8ff;
+    text-align: left;
+  }
+
+  &__title {
+    margin: 0 0 6px;
+    font-weight: 700;
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+
+    li + li {
+      margin-top: 4px;
+    }
+  }
+}
+
+.bsc__points-note {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}

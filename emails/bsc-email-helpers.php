@@ -286,13 +286,8 @@ add_action(
 );
 
 function bsc_get_email_whatsapp_url(): string {
-	if ( function_exists( 'bsc_get_whatsapp_url' ) ) {
-		return (string) bsc_get_whatsapp_url( 'general' );
-	}
-
-	$number = preg_replace( '/[^0-9]/', '', (string) get_option( 'bsc_whatsapp_number', '573156922859' ) );
-
-	return 'https://wa.me/' . ( $number !== '' ? $number : '573156922859' );
+	require_once dirname( __DIR__ ) . '/inc/bsc-contact-options.php';
+	return bsc_get_whatsapp_url( 'general' );
 }
 
 function bsc_render_email_template( string $template, array $vars = array() ): string {

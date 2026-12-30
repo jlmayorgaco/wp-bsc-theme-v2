@@ -16,6 +16,7 @@ function bsc_business_load(): void {
 	require_once __DIR__ . '/store.php';
 	require_once __DIR__ . '/ledger.php';
 	require_once __DIR__ . '/purchasing.php';
+	require_once __DIR__ . '/replenishment.php';
 	require_once __DIR__ . '/economics.php';
 	require_once __DIR__ . '/inputs.php';
 }
