@@ -126,6 +126,9 @@ require_once get_template_directory() . '/inc/security/security-hooks.php';
 require_once get_template_directory() . '/inc/security/rest-batch-compat.php';
 require_once get_template_directory() . '/inc/security/admin-action-permissions.php';
 require_once get_template_directory() . '/inc/product/product-extra-images.php';
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once get_template_directory() . '/inc/product/complement-preview.php';
+}
 require_once get_template_directory() . '/inc/routing/frontend-routing.php';
 
 // AJAX actions.
