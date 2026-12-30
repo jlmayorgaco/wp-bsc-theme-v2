@@ -2,7 +2,7 @@ name: Progreso comercial de BSC
 
 on:
   issues:
-    types: [closed, reopened]
+    types: [closed, reopened, labeled, unlabeled]
   push:
     branches: [main, MVP2]
     paths:
@@ -22,7 +22,12 @@ concurrency:
 
 jobs:
   progress:
-    if: github.repository == 'jlmayorgaco/wp-bsc-theme-v2' && (github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'plan comercial'))
+    if: >-
+      github.repository == 'jlmayorgaco/wp-bsc-theme-v2' &&
+      (github.event_name != 'issues' ||
+       github.event.label.name == 'probado en MVP2' ||
+       ((github.event.action == 'closed' || github.event.action == 'reopened') &&
+        (contains(github.event.issue.labels.*.name, 'plan comercial') || contains(github.event.issue.labels.*.name, 'P0'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
