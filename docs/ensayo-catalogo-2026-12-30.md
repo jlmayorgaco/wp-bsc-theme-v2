@@ -4,7 +4,7 @@
 
 La versión que sirve la tienda es `6af323d08f602460c195b89c2a77fffc8036991b`. El árbol de archivos de esa versión coincide con el de la base de MVP2, `e322f6e2a7491bca71ef38424f8ee9b9139a3290`. Se preparó el candidato `f03467a8e05bd71c4281b1e6175ab8c1f57f1660` en un directorio de trabajo con HEAD separado.
 
-Solo cambian dos archivos de ejecución. El resto del lote contiene las tres pruebas de PHP que figuran abajo, este informe y el plan. Cualquier cambio adicional requiere volver a comparar el alcance antes de publicar.
+En el primer ensayo solo cambiaban dos archivos de ejecución. El resto del lote contiene las tres pruebas de PHP que figuran abajo, este informe y el plan. Cualquier cambio adicional requiere volver a comparar el alcance antes de publicar.
 
 | Archivo | Cambio |
 | --- | --- |
@@ -47,8 +47,30 @@ Para repetir el cotejo, conservar la consulta completa del enlace. Comparar el p
 
 Este cotejo complementa el ensayo previo de bolsa y checkout con 16 presentaciones sintéticas. En la tienda pública solo se hicieron lecturas del catálogo. CAP-07 mantiene la revisión de la fuente que descarga Google, los identificadores y el diagnóstico de aprobación de Merchant Center.
 
-## CAP-01 y CAP-02 · Trabajo pendiente
+## CAP-01 y CAP-02 · Estado antes de la intervención
 
 El índice y los tres mapas hijos pasaron dos lecturas XML estrictas con 9 páginas, 373 productos y 231 categorías. El servidor responde a `/robots.txt` antes de WordPress y omite el índice. Verificar por separado esa ruta y `/?robots=1`. La corrección del tema solo afecta la segunda cuando el alojamiento intercepta la primera. Antes de cambiar la respuesta del alojamiento, conservar sus reglas y comprobar que haya una sola directiva `Sitemap: https://bubblesskincare.com/wp-sitemap.xml`. Queda confirmar las lecturas de Search Console.
 
 Se guardó una copia privada de las descripciones cortas afectadas y se ensayaron la limpieza y la reversión de las 23, con 13 productos disponibles en este corte. La copia y el contenido de los productos quedan fuera del repositorio. No se modificaron fichas, precios ni existencias de producción. Falta validar inventario físico y aplicar la corrección de origen con autorización.
+
+## Segundo ensayo y verificación de producción · 30 de diciembre
+
+La respuesta de `/robots.txt` del alojamiento conservó las tres directivas anteriores y añadió una referencia al índice. Se guardaron la respuesta previa y la ausencia de archivo físico. La URL normal y otra con parámetro devolvieron 200, texto plano y exactamente el contenido previsto. La respuesta de WordPress también anuncia una sola vez el índice. Dos lecturas completas dieron 9 páginas, 373 productos y 231 categorías sin rutas internas. El registro de lecturas en Search Console queda en CAP-06.
+
+El respaldo de las 23 descripciones coincidió con la revisión previa. Se verificaron tipo de registro, visibilidad, fecha, huella del texto anterior y huella esperada. Solo se actualizó el extracto de esos productos en una transacción. Se cotejaron los 23 resultados antes de confirmar y de nuevo en una lectura separada. No quedaron marcas editoriales en los extractos públicos. Las 23 fichas respondieron 200 con título y datos estructurados de producto. En esta nueva lectura, el RSS tenía 653 ofertas y cero marcas. Los dos cortes del catálogo corresponden a horas distintas. Quedan fuera del repositorio el respaldo, el listado de conteo físico y cualquier dato de ventas.
+
+### WEB-08 · Solicitudes de la bolsa
+
+Se verificó la configuración del servidor y el origen de la dirección de red. Las decisiones del tema se registran por acción y audiencia, sin recopilar direcciones en el informe. La tienda emplea almacenamiento en base de datos. Los tres archivos de control y registro del ensayo coinciden con los instalados.
+
+Los dos días con registros hasta el corte de las 10:01 de Bogotá mostraron 57 decisiones, 13 de agregar y 44 de consulta de cantidades. Se observaron cero rechazos por límite y cero bloqueos por ocupación. No hubo muestra de cambios de cantidad ni de retiros. Los cuatro 429 en la ruta compartida de AJAX no aparecen en los contadores de la bolsa. La medición describe las solicitudes observadas y no permite estimar cuántos compradores únicos tuvieron problemas.
+
+Se ejecutaron 74 comprobaciones de reloj y caché en `tests/cart-limit-window.php`, 29 de base de datos en `tests/cart-limit-integration.php` y cinco perfiles de `tests/e2e/regression/inline-cart.spec.js`. Los reintentos tras fallo de red, 429 o 503 y el doble clic no duplicaron artículos ni eventos. Se emplearon datos sintéticos sin pruebas de carga en producción.
+
+### VEN-05 y OPS-05 · Alcance ampliado del PR #218
+
+El segundo candidato de ejecución, `d7c71fa`, conserva los dos archivos originales y suma `page-faq.php` y `components/checkout/class-bsc-checkout-main-view.php`. La FAQ tenía palabras y entidades HTML duplicadas. La banda de garantías todavía mencionaba cinco años. La nueva prueba `php -n tests/storefront-trust-copy.php` renderiza ambos textos y verifica la referencia a más de ocho años.
+
+Se repitió el ensayo de OPS-06 sobre los cuatro archivos de ejecución. Tanto el candidato como la reversión a `6af323d` pasaron portada, categoría, filtro, ficha, bolsa y checkout en Chromium y WebKit. Se conservaron la configuración, 12 registros previos y un pedido de ensayo posterior con su intento simulado. Se reaplicó el candidato y se retiró únicamente el pedido de ensayo. Sin cobros ni despliegue del tema.
+
+En producción la descripción general de WordPress, `blogdescription`, contiene la referencia a 15 años. No se observó esa antigüedad en `bsc_seo_default_description`. Falta revisar y actualizar la opción general, confirmar con Dirección el tratamiento del testimonio personal de la fundadora y verificar el resultado publicado. El PR no modifica esas opciones ni el testimonio.
