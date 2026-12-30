@@ -72,6 +72,9 @@ function bsc_metrics_empty_counters(): array {
 		'abandoned_cart_email'     => 0,
 		'abandoned_cart_recovered' => 0,
 		'abandoned_cart_converted' => 0,
+		'abandoned_cart_order'     => 0,
+		'abandoned_cart_paid'      => 0,
+		'abandoned_cart_recovered_paid' => 0,
 	);
 }
 
@@ -319,6 +322,9 @@ function bsc_metrics_get_abandoned_cart_snapshot(): array {
 		'reminded'  => 0,
 		'recovered' => 0,
 		'converted' => 0,
+		'ordered' => 0,
+		'legacy' => 0,
+		'recovered_paid' => 0,
 	);
 
 	foreach ( $rows as $row ) {
@@ -338,8 +344,16 @@ function bsc_metrics_get_abandoned_cart_snapshot(): array {
 			++$snapshot['recovered'];
 		}
 
-		if ( ! empty( $row['converted_at'] ) ) {
+		if ( ! empty( $row['checkout_at'] ) ) {
+			++$snapshot['ordered'];
+		}
+		if ( ! empty( $row['converted_at'] ) && ! empty( $row['checkout_at'] ) ) {
 			++$snapshot['converted'];
+			if ( ! empty( $row['recovered_at'] ) ) {
+				++$snapshot['recovered_paid'];
+			}
+		} elseif ( ! empty( $row['converted_at'] ) ) {
+			++$snapshot['legacy'];
 		}
 	}
 

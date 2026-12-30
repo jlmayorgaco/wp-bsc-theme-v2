@@ -104,6 +104,23 @@ function bsc_seo_category_section( WP_Term $term ): string {
 }
 
 /**
+ * Defaults for category pages without an editorial override.
+ */
+function bsc_seo_shopping_guide( WP_Term $term ): array {
+	$guides = array(
+		'sk-rutina-s10-protectores-solares-crema' => array(
+			'title'       => 'Protectores solares coreanos en Colombia',
+			'description' => 'Compara protectores solares coreanos en crema, sérum y barra. Revisa el acabado, la cantidad, el precio en pesos colombianos y las unidades disponibles.',
+		),
+		'sk-tipo-piel-grasa' => array(
+			'title'       => 'Skincare coreano para piel grasa en Colombia',
+			'description' => 'Encuentra skincare coreano para piel grasa. Compara texturas, acabados y tamaños de limpiadores, hidratantes y protectores solares. Consulta precios en COP.',
+		),
+	);
+	return $guides[ $term->slug ] ?? array();
+}
+
+/**
  * Build the title for the current request.
  */
 function bsc_seo_get_current_title(): string {
@@ -161,6 +178,10 @@ function bsc_seo_get_current_title(): string {
 			$seo_title = bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_title' );
 			if ( '' !== $seo_title ) {
 				return $seo_title;
+			}
+			$guide = bsc_seo_shopping_guide( $term );
+			if ( $guide ) {
+				return $guide['title'] . ' | ' . get_bloginfo( 'name' );
 			}
 			$section = bsc_seo_category_section( $term );
 			$name    = bsc_get_product_category_display_name( $term );
@@ -248,6 +269,10 @@ function bsc_seo_get_current_description(): string {
 				return $term_description;
 			}
 
+			$guide = bsc_seo_shopping_guide( $term );
+			if ( $guide ) {
+				return bsc_seo_trim_text( $guide['description'] );
+			}
 			$section = bsc_seo_category_section( $term );
 			$name    = bsc_get_product_category_display_name( $term );
 			if ( $section ) {

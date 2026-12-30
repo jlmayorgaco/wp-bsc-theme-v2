@@ -66,6 +66,9 @@ final class Reconciliation {
 		$totals = array_fill_keys( array( 'matched_paid', 'approved_not_recorded', 'multiple_approved', 'mismatch', 'declined', 'pending', 'voided', 'error', 'no_id', 'unknown' ), 0 );
 		$attempts = array_fill_keys( array( 'APPROVED', 'DECLINED', 'PENDING', 'VOIDED', 'ERROR', 'unavailable', 'mismatch', 'payment_link' ), 0 );
 		$reasons = array_fill_keys( array( 'authentication', 'user_rejected', 'unspecified' ), 0 );
+		$no_id_stages = array_fill_keys( array( 'checkout', 'prepared', 'unknown' ), 0 );
+		$age_groups = array_fill_keys( array( 'h24', 'd7' ), array( 'eligible' => 0, 'no_id' => 0, 'matched_paid' => 0, 'pending' => 0, 'declined' => 0 ) );
+		$now = time();
 		$skip = ( $page - 1 ) * self::SIZE;
 		$next_page = null;
 		$orders = $retries = $incomplete = 0;
@@ -130,8 +133,21 @@ final class Reconciliation {
 				default => 'unknown',
 			};
 			++$totals[ $group ];
+			$created = $order->get_date_created();
+			foreach ( array( 'h24' => 86400, 'd7' => 604800 ) as $key => $age ) {
+				if ( $created && $now - $created->getTimestamp() >= $age ) {
+					++$age_groups[ $key ]['eligible'];
+					if ( isset( $age_groups[ $key ][ $group ] ) ) {
+						++$age_groups[ $key ][ $group ];
+					}
+				}
+			}
+			if ( 'no_id' === $group ) {
+				$stage = $order->get_meta( '_bsc_wompi_receipt_stage', true );
+				++$no_id_stages[ in_array( $stage, array( 'checkout', 'prepared' ), true ) ? $stage : 'unknown' ];
+			}
 		}
-		return compact( 'orders', 'totals', 'attempts', 'reasons', 'incomplete', 'retries', 'next_page' )
+		return compact( 'orders', 'totals', 'attempts', 'reasons', 'incomplete', 'retries', 'next_page', 'no_id_stages', 'age_groups' )
 			+ array( 'scope' => 'known_web_order_transactions_only' );
 	}
 }

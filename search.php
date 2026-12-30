@@ -31,7 +31,8 @@ if ( function_exists( 'bsc_metrics_record_search' ) ) {
 }
 ?>
 
-<main id="primary" class="site-main bsc bsc__shop bsc__search-page">
+<main id="primary" class="site-main bsc bsc__shop bsc__search-page"
+	data-bsc-search-empty="<?php echo '' !== trim( $search_query ) && 0 === (int) $results['total'] ? '1' : '0'; ?>">
 	<div class="bsc__container">
 		<header class="shop__header bsc__search-header">
 			<h1 class="bsc__title">

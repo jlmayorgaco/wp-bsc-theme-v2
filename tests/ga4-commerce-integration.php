@@ -13,7 +13,13 @@ add_filter( 'pre_option_bsc_ga4_measurement_id', static fn(): string => 'G-QAFIX
 add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 add_filter( 'woocommerce_defer_transactional_emails', '__return_false', PHP_INT_MAX );
 add_filter( 'action_scheduler_allow_async_request_runner', '__return_false', PHP_INT_MAX );
-add_filter( 'pre_as_schedule_single_action', static fn(): int => 1, PHP_INT_MAX );
+$ga4_jobs = array();
+add_filter( 'pre_as_schedule_single_action', static function ( $pre, $when, $hook, $args ) use ( &$ga4_jobs ): int {
+	if ( 'bsc_ga4_deliver_order_event' === $hook ) {
+		$ga4_jobs[] = $args;
+	}
+	return 1;
+}, PHP_INT_MAX, 4 );
 $calls = array();
 $timeout = false;
 add_filter(
@@ -276,7 +282,89 @@ try {
 	$cleanup[] = $second->get_id();
 	bsc_ga4_deliver_order_event( 'refund', $second->get_id(), 0 );
 	ga4_test( 8 === count( $calls ), 'Revocation prevents further GA4 delivery' );
+	ga4_test( 'revoked' === bsc_metrics_delivery_state( $second, $order ), 'Report separates revocation from a technical failure' );
+
+	// The gateway settings exist only in memory and all outbound calls are intercepted above.
+	if ( isset( $original_settings ) ) {
+		Wompi_Portal_Pagos_Main::$settings['testmode'] = 'no';
+	}
+	$checkout = $checkout_order( current_time( 'mysql' ), 'wompi' );
+	$checkout->update_meta_data( BSC_GA4_ORDER_CONTEXT, $context );
+	$_COOKIE['bsc_analytics_consent'] = 'denied';
+	bsc_ga4_capture_order_context( $checkout );
+	ga4_test( ! $checkout->get_meta( BSC_GA4_ORDER_CONTEXT ) && 'no_consent' === bsc_metrics_delivery_state( $checkout, $checkout ), 'Checkout retry cannot inherit old permission or IDs' );
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	ga4_test( ! bsc_ga4_allow_browser_purchase( $checkout ), 'Changing the preference after checkout cannot reconstruct an unconsented purchase' );
+	bsc_ga4_capture_order_context( $checkout );
+	ga4_test( 'no_receipt' === bsc_metrics_delivery_state( $checkout, $checkout ), 'No receipt is distinct from no permission' );
+	$receipt = bin2hex( random_bytes( 16 ) );
+	$_COOKIE['bsc_ga4_order_consent'] = $receipt;
+	$receipt_key = bsc_ga4_receipt_key();
+	unset( $_POST['bsc_ga4_client_id'], $_COOKIE['_ga'] );
+	bsc_ga4_capture_order_context( $checkout );
+	$checkout->save();
+	$web_id = $checkout->get_id();
+	$token = $checkout->get_meta( BSC_GA4_PENDING );
+	ga4_test( is_array( get_transient( $token ) ) && 'no_client' === bsc_metrics_delivery_state( $checkout, $checkout ), 'Pending Wompi checkout is identifiable without a Google ID' );
+	ga4_test( bsc_ga4_allow_browser_purchase( $checkout ), 'Valid receipt allows the browser fallback when Google becomes available only at confirmation' );
+	$_COOKIE['_ga'] = 'GA1.1.321.1710000001';
+	$_GET['key'] = 'invalid';
+	bsc_ga4_on_wompi_receipt( $web_id );
+	$_GET['key'] = $checkout->get_order_key();
+	$_COOKIE['bsc_ga4_order_consent'] = bin2hex( random_bytes( 16 ) );
+	bsc_ga4_on_wompi_receipt( $web_id );
+	$_COOKIE['bsc_ga4_order_consent'] = $receipt;
+	set_transient( $receipt_key, 'denied', DAY_IN_SECONDS );
+	bsc_ga4_on_wompi_receipt( $web_id );
+	ga4_test( ! bsc_ga4_allow_browser_purchase( $checkout ), 'The browser fallback respects revoked consent' );
+	ga4_test( ! wc_get_order( $web_id )->get_meta( BSC_GA4_ORDER_CONTEXT ), 'A wrong order key, different receipt or revoked permission cannot restore IDs' );
+	set_transient( $receipt_key, 'granted', DAY_IN_SECONDS );
+	delete_transient( $token );
+	bsc_ga4_on_wompi_receipt( $web_id );
+	ga4_test( ! wc_get_order( $web_id )->get_meta( BSC_GA4_ORDER_CONTEXT ), 'Recovery stops when the short-lived checkout record expires' );
+	unset( $_COOKIE['_ga'] );
+	bsc_ga4_capture_order_context( $checkout );
+	$checkout->save();
+	$token = $checkout->get_meta( BSC_GA4_PENDING );
+	$_COOKIE['_ga'] = 'GA1.1.321.1710000001';
+	$ga4_jobs = array();
+	bsc_ga4_on_wompi_receipt( $web_id );
+	$ready = wc_get_order( $web_id );
+	wp_register_script( 'bsc-wompi-widget', false, array(), null, true );
+	wp_enqueue_script( 'bsc-wompi-widget' );
+	$_GET['key'] = 'invalid';
+	bsc_ga4_wompi_rendered( $web_id );
+	ga4_test( 'checkout' === wc_get_order( $web_id )->get_meta( '_bsc_wompi_receipt_stage' ), 'Wrong order key cannot mark a Wompi receipt as prepared' );
+	$_GET['key'] = $ready->get_order_key();
+	bsc_ga4_wompi_rendered( $web_id );
+	ga4_test( 'prepared' === wc_get_order( $web_id )->get_meta( '_bsc_wompi_receipt_stage' ), 'Correct receipt with enqueued widget records preparation without implying payment' );
+	wp_dequeue_script( 'bsc-wompi-widget' );
+	ga4_test( '321.1710000001' === ( bsc_ga4_server_context( $ready )['client_id'] ?? '' ) && ! get_transient( $token ) && ! $ga4_jobs, 'Late Google cookie attaches once to the correct order without counting a payment' );
+	$tx = (object) array( 'id' => 'local-qa-' . $web_id, 'reference' => (string) $web_id, 'status' => 'PENDING', 'currency' => 'COP', 'amount_in_cents' => 2400000, 'payment_method_type' => 'NEQUI' );
+	$_GET = $_COOKIE = $_POST = array();
+	ga4_test( true === bsc_wompi_reconcile_transaction( $tx ) && ! $ga4_jobs, 'Pending Wompi transaction sends no purchase' );
+	$tx->status = 'APPROVED';
+	ga4_test( true === bsc_wompi_reconcile_transaction( $tx ) && in_array( array( 'purchase', $web_id, 0 ), $ga4_jobs, true ), 'Verified Wompi approval queues a purchase without a browser return' );
+	$showroom = wc_get_order( $web_id );
+	$showroom->update_meta_data( '_bsc_is_showroom_sale', 'yes' );
+	ga4_test( ! bsc_ga4_order_trackable( $showroom ), 'An in-person sale cannot be counted as an online transaction' );
+	bsc_wompi_reconcile_transaction( $tx );
+	foreach ( $ga4_jobs as $args ) {
+		do_action( 'bsc_ga4_deliver_order_event', ...$args );
+	}
+	bsc_ga4_deliver_order_event( 'purchase', $web_id, 1 );
+	$payload = $calls[8]['events'][0]['params'] ?? array();
+	ga4_test( 9 === count( $calls ) && $payload['transaction_id'] === (string) $ready->get_order_number() && 'COP' === $payload['currency'] && 24000 === $payload['value'] && '321.1710000001' === $calls[8]['client_id'] && ! empty( $payload['session_id'] ), 'Repeated Wompi approval and retry produce one consented COP purchase with the original session' );
 } finally {
+	if ( isset( $original_settings ) ) {
+		Wompi_Portal_Pagos_Main::$settings = $original_settings;
+	}
+	if ( ! empty( $receipt_key ) ) {
+		delete_transient( $receipt_key );
+	}
+	if ( ! empty( $token ) ) {
+		delete_transient( $token );
+	}
 	if ( ! empty( $context['consent_key'] ) ) {
 		delete_transient( $context['consent_key'] );
 	}

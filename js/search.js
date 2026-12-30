@@ -6,12 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function goToSearch(query) {
+    window.bscJourney?.searchAll();
     const url = new URL(window.bsc_search?.search_url || '/', window.location.href);
     url.searchParams.set('s', query);
     window.location.assign(url.href);
   }
 
   async function runSearch(query, resultsList, signal) {
+    const finish = window.bscJourney?.search();
+    const report = window.bscBeginObservation?.();
     setSingleResultMessage(resultsList, 'search-loading', 'Buscando...');
 
     const ajaxUrl =
@@ -32,6 +35,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (signal.aborted || resultsList.dataset.query !== query) return;
       if (!res.ok) {
+        finish?.('error');
+        report?.('search_suggestions_error', 'http');
         const wait = Number(res.headers.get('Retry-After'));
         const delay = wait > 0 && wait <= 60 ? ' Vuelve a intentar en ' + wait + (wait === 1 ? ' segundo.' : ' segundos.') : '';
         renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.' + delay);
@@ -41,12 +46,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (signal.aborted || resultsList.dataset.query !== query) return;
       if (!data?.success || !Array.isArray(data.data?.products)) {
+        finish?.('error');
+        report?.('search_suggestions_error', 'invalid');
         renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.');
         return;
       }
       renderResults(data.data.products, Array.isArray(data.data.suggestions) ? data.data.suggestions : [], resultsList);
+      finish?.(data.data.products.length ? 'results' : data.data.suggestions?.length ? 'suggestions' : 'empty');
     } catch (err) {
       if (signal.aborted || err.name === 'AbortError' || resultsList.dataset.query !== query) return;
+      finish?.('error');
+      report?.('search_suggestions_error', err.name === 'SyntaxError' ? 'invalid' : 'network');
       renderResults([], [], resultsList, 'No pudimos cargar las sugerencias.');
     }
   }
@@ -93,6 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const goToSuggestion = () => {
         if (suggestion.url) {
+          window.bscBeginObservation?.()?.('search_result_select', 'suggestion');
           window.location.href = suggestion.url;
         }
       };
@@ -154,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const goToProduct = () => {
         if (product.permalink) {
+          window.bscBeginObservation?.()?.('search_result_select', 'product');
           window.location.href = product.permalink;
         }
       };
@@ -179,11 +191,14 @@ document.addEventListener('DOMContentLoaded', () => {
       viewAll.setAttribute('aria-selected', 'false');
       viewAll.textContent = error ? 'Abrir búsqueda completa' : (products.length ? 'Ver todos los resultados' : 'Ver opciones en la tienda');
 
-      viewAll.addEventListener('click', () => goToSearch(query));
+      viewAll.addEventListener('click', () => {
+        window.bscBeginObservation?.()?.('search_result_select', 'all');
+        goToSearch(query);
+      });
       viewAll.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          goToSearch(query);
+          viewAll.click();
         }
       });
 

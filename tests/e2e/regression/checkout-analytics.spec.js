@@ -84,6 +84,42 @@ async function completeCheckout(page) {
   });
 }
 
+test('@webkit late Google identifiers are retried without delaying payment or surviving a permission change', async ({ page, context }) => {
+  await storefront(context);
+  await context.addCookies([{ url: origin, name: 'bsc_ga4_order_consent', value: 'invalid' }]);
+  await page.goto(origin + '/checkout/');
+  await page.waitForFunction(() => window.readyForCheckout);
+  const result = await page.evaluate(() => {
+    const form = document.forms.checkout;
+    const client = () => form.elements.bsc_ga4_client_id?.value;
+    const initial = client();
+    form.elements.bsc_ga4_client_id.remove();
+    let callbacks = [];
+    window.gtag = (op, id, name, cb) => { if (op === 'get') callbacks.push([name, cb]); };
+    const update = () => window.jQuery(document.body).trigger('updated_checkout', [{ result: 'success' }]);
+    update();
+    const fields = callbacks.map(([name]) => name);
+    callbacks[0][1]('bad-format');
+    const invalid = client();
+    update();
+    callbacks[1][1]('123.999');
+    const recovered = new FormData(form).get('bsc_ga4_client_id');
+    form.elements.bsc_ga4_client_id.remove();
+    const proceeds = form.dispatchEvent(new Event('submit', { cancelable: true }));
+    document.cookie = 'bsc_ga4_order_consent=' + 'a'.repeat(32) + '; Path=/';
+    callbacks[2][1]('999.999');
+    const rotated = client();
+    callbacks = [];
+    update();
+    document.cookie = 'bsc_analytics_consent=denied; Path=/';
+    for (const [field, cb] of callbacks) cb(field === 'client_id' ? '222.333' : 1700000001);
+    return { initial, fields, invalid, recovered, proceeds, rotated, denied: client(),
+      session: form.elements.bsc_ga4_session_id?.value };
+  });
+  expect(result).toEqual({ initial: '100.101', fields: ['client_id'], invalid: undefined, recovered: '123.999',
+    proceeds: true, rotated: undefined, denied: undefined, session: undefined });
+});
+
 test('@webkit reviewed alternatives expose a list and selection only with consent', async ({ page, context }) => {
   await storefront(context);
   for (const allowed of [true, false]) {
