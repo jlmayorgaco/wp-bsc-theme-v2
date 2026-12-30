@@ -39,6 +39,16 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 				isset( $r['backtest']['error'] ) ? $r['backtest']['error'] * 100 : '', isset( $r['backtest']['bias'] ) ? $r['backtest']['bias'] * 100 : '', $r['backtest']['stockout_days'] ?? '',
 			) );
 		}
+	} elseif ( 'service' === $kind ) {
+		$write( array( 'referencia', 'producto', 'dias_ventana', 'dias_observados', 'dias_con_stock', 'dias_agotado', 'unidades_con_stock', 'stock_medio', 'rotacion_periodo', 'rotacion_30_dias', 'demanda_diaria', 'dias_perdidos', 'apto_ranking' ) );
+		foreach ( $f['service']['rows'] ?? array() as $ref => $r ) {
+			$write( array(
+				$ref, $r['name'], $r['window'], $r['observed'], $r['available_days'], $r['out_days'], $r['units'],
+				null === $r['avg_stock'] ? '' : round( $r['avg_stock'], 2 ), null === $r['rotation'] ? '' : round( $r['rotation'], 3 ),
+				null === $r['rotation_30'] ? '' : round( $r['rotation_30'], 3 ), null === $r['rate'] ? '' : round( $r['rate'], 3 ),
+				null === $r['lost_days'] ? '' : $r['lost_days'], $r['ranked'] ? 'si' : 'no',
+			) );
+		}
 	} elseif ( 'profit' === $kind ) {
 		$write( array( 'pedido', 'fecha_pago', 'canal', 'medio', 'estado', 'cobro', 'reembolso', 'impuesto', 'impuesto_devuelto', 'ingreso_neto', 'costo_mercancia', 'costo_recuperado', 'guia', 'empaque', 'comision', 'otros', 'contribucion', 'diferencia_conciliacion', 'pendientes' ) );
 		foreach ( $f['orders'] as $id => $r ) {
@@ -83,7 +93,7 @@ function bsc_business_finance_action(): void {
 			throw new InvalidArgumentException( 'El corte cambió o está desactualizado. Actualiza y vuelve a intentarlo.' );
 		}
 		$book = BSC_Business_Ledger::load( $report['previous']['from'] );
-		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan' ), true ) ) ) {
+		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan', 'service' ), true ) ) ) {
 			$scenario = absint( $_POST['scenario'] ?? 100 );
 			if ( ! in_array( $scenario, array( 50, 100, 150 ), true ) ) {
 				throw new InvalidArgumentException( 'Escenario desconocido.' );

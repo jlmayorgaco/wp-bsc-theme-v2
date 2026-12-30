@@ -12,6 +12,7 @@ const BSC_BUSINESS_HOOK  = 'bsc_business_daily_v1';
 
 function bsc_business_load(): void {
 	require_once __DIR__ . '/analysis.php';
+	require_once __DIR__ . '/retention.php';
 	require_once __DIR__ . '/insights.php';
 	require_once __DIR__ . '/store.php';
 	require_once __DIR__ . '/ledger.php';
