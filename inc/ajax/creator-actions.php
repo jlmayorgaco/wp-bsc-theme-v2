@@ -66,8 +66,16 @@ function bsc_creator_apply() {
 	if ( ! bsc_form_data_lock() ) { wp_send_json_error( array( 'message' => 'Intenta nuevamente en unos segundos.' ), 503 ); }
 	$applications   = get_option( 'bsc_creator_applications', array() );
 	$applications   = is_array( $applications ) ? $applications : array();
+	foreach ( $applications as $previous ) {
+		if ( is_array( $previous ) && 'new' === ( $previous['status'] ?? 'new' ) && strtolower( (string) ( $previous['email'] ?? '' ) ) === strtolower( $email ) ) {
+			BSC_DB_Lock::release( 'form-data' );
+			wp_send_json_success( array( 'message' => 'Ya recibimos tu solicitud. El equipo de BSC revisará tu perfil y te contactará pronto.' ) );
+		}
+	}
+	$application_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'creator_', true );
 	$applications[] = array_merge(
 		array(
+			'id'        => $application_id,
 			'nombre'    => $nombre,
 			'email'     => $email,
 			'instagram' => $instagram,
@@ -76,6 +84,7 @@ function bsc_creator_apply() {
 			'status'    => 'new',
 			'source'    => 'bubble-creators-form',
 			'date'      => current_time( 'mysql' ),
+			'mail_sent' => false,
 		),
 		function_exists( 'bsc_privacy_form_metadata' ) ? bsc_privacy_form_metadata() : array()
 	);
@@ -100,7 +109,20 @@ function bsc_creator_apply() {
 		'Reply-To: ' . $nombre . ' <' . $email . '>',
 	);
 
-	wp_mail( $creator_email, '[Bubble Creators] Nueva solicitud - ' . $nombre, $body, $headers );
+	$sent = wp_mail( $creator_email, '[Bubble Creators] Nueva solicitud - ' . $nombre, $body, $headers );
+	if ( $sent && bsc_form_data_lock() ) {
+		$current = get_option( 'bsc_creator_applications', array() );
+		foreach ( is_array( $current ) ? $current : array() as $index => $row ) {
+			if ( is_array( $row ) && $application_id === ( $row['id'] ?? '' ) ) {
+				$current[ $index ]['mail_sent'] = true;
+				update_option( 'bsc_creator_applications', $current, false );
+				break;
+			}
+		}
+		BSC_DB_Lock::release( 'form-data' );
+	} elseif ( ! $sent ) {
+		error_log( 'BSC creators: el aviso por correo fallo; la solicitud quedo guardada.' );
+	}
 
 	wp_send_json_success( array( 'message' => 'Gracias por tu solicitud. El equipo de BSC revisara tu perfil y se pondra en contacto contigo pronto.' ) );
 }
