@@ -927,6 +927,7 @@ function bsc_render_settings_page(): void {
 			delete_option( 'bsc_growth_routes_rewrite' );
 		}
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
+		update_option( 'bsc_first_purchase_offer_enabled', isset( $_POST['bsc_first_purchase_offer_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_repurchase_simulation_enabled', isset( $_POST['bsc_repurchase_simulation_enabled'] ) ? 1 : 0 );
 		$gemini_api_key = isset( $_POST['bsc_gemini_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_gemini_api_key'] ) ) : '';
 		if ( '' !== $gemini_api_key ) {
@@ -1352,6 +1353,17 @@ function bsc_render_settings_page(): void {
 							Mostrar en Informes la pestaña «Recompra (simulación)».
 						</label>
 						<p class="description">Solo lectura y con cifras agregadas: no envía mensajes ni programa contactos. Contactar clientes exige permiso verificable y textos aprobados.</p>
+					</td>
+				</tr>
+
+				<tr>
+					<th>Descuento de primera compra (pendiente de aprobación de la dueña)</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_first_purchase_offer_enabled" value="1" <?php checked( (int) get_option( 'bsc_first_purchase_offer_enabled', 0 ), 1 ); ?>>
+							Mostrar la invitación y entregar el cupón al inscribirse en la Newsletter.
+						</label>
+						<p class="description">Apagado por defecto: no se muestra nada ni se crea ningún cupón. Porcentaje, tope y vigencia se editan en inc/first-purchase-offer-config.php.</p>
 					</td>
 				</tr>
 

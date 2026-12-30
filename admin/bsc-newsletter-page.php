@@ -199,6 +199,12 @@ function bsc_render_newsletter_page(): void {
 			</div>
 		<?php endif; ?>
 
+		<?php
+		if ( function_exists( 'bsc_fpo_render_admin_report' ) ) {
+			bsc_fpo_render_admin_report();
+		}
+		?>
+
 		<form method="get" class="bsc-admin-newsletter__filters bsc-admin-filter-panel">
 			<input type="hidden" name="page" value="bsc-newsletter">
 			<div class="bsc-admin-field">
