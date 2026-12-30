@@ -5,19 +5,7 @@
  * @package BSC_2_0
  */
 
-$slides_query = new WP_Query(
-	array(
-		'post_type'      => 'home_slide',
-		'post_status'    => 'publish',
-		'posts_per_page' => 10,
-		'orderby'        => array(
-			'menu_order' => 'ASC',
-			'date'       => 'DESC',
-			'ID'         => 'ASC',
-		),
-		'no_found_rows'  => true,
-	)
-);
+$slides_query = bsc_home_slides_query();
 
 $slides = array();
 
@@ -33,21 +21,8 @@ if ($slides_query->have_posts()) {
 	while ($slides_query->have_posts()) {
 		$slides_query->the_post();
 
-		$slide_post_id    = get_the_ID();
-		$desktop_image_id = (int) get_post_thumbnail_id( $slide_post_id );
-		$mobile_image_id  = (int) get_post_meta( $slide_post_id, '_slide_mobile_image_id', true );
-
-		if ( $desktop_image_id > 0 && ! wp_attachment_is_image( $desktop_image_id ) ) {
-			$desktop_image_id = 0;
-		}
-		if ( $mobile_image_id > 0 && ! wp_attachment_is_image( $mobile_image_id ) ) {
-			$mobile_image_id = 0;
-		}
-
-		// Existing slides keep their featured image as desktop. Either format can
-		// safely back up the other until both responsive assets are configured.
-		$render_desktop_image_id = $desktop_image_id ? $desktop_image_id : $mobile_image_id;
-		$render_mobile_image_id  = $mobile_image_id ? $mobile_image_id : $desktop_image_id;
+		$slide_post_id = get_the_ID();
+		list( $render_desktop_image_id, $render_mobile_image_id ) = bsc_home_slide_images( $slide_post_id );
 
 		$button_text = (string) get_post_meta( $slide_post_id, '_slide_button_text', true );
 		$button_link = (string) get_post_meta( $slide_post_id, '_slide_button_link', true );

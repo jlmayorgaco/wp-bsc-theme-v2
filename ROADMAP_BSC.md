@@ -1028,10 +1028,10 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-08 · Aligerar la portada en móvil
 
-- [ ] P1 · Frontend y rendimiento · 2–3 d · Depende de -
+- [x] P1 · Frontend y rendimiento · 2–3 d · Depende de -
 - En producción, con red móvil y CPU lenta, la portada tarda unos 12 s en LCP, 124 solicitudes y 2,6 MB. Servir miniaturas con `srcset` y `sizes` reales en lugar de 1536×1536, precargar solo la imagen principal, reducir Font Awesome a los íconos usados y no cargar en portada los scripts de filtros del plugin. Reutilizar `tests/storefront-performance.cjs` de WEB-07. Corregir el carrusel «Favoritos», que repite el mismo protector solar.
 - **Aceptación.** Mismo perfil de red y CPU antes y después, tres repeticiones: LCP de portada menor de 4 s en laboratorio local y peso menor de 1,2 MB, sin perder íconos ni diseño en 360, 768 y 1440 px. Ningún producto repetido en un mismo carrusel.
-- Avance · 2026-12-29 · En los ocho carruseles de portada pública se contaron cinco enlaces distintos por carrusel. Se reprodujo la pérdida de plazas al repetir el mismo producto configurado. Ahora se descartan los duplicados antes de calcular el relleno y pasa tests/slider-integration.php. En producción siguen los scripts de filtros. Faltan tres repeticiones de velocidad y peso con fotografías y portada representativas.
+- Evidencia · 2026-12-29 · Prueba reproducible con tests/storefront-performance.cjs y --home. Chromium a 390 px, CPU cuatro veces más lenta, 75 ms y 5 Mbps. Tres cargas en frío en la copia local con fotografías dieron LCP de 988, 900 y 1008 ms, 609.784 bytes y 49 solicitudes. En el mismo perfil la referencia pública con peticiones dinámicas bloqueadas dio 1.820.432 bytes y 124 solicitudes. Los catálogos y servidores difieren. Se comprobó una única descarga de la imagen prioritaria en 360, 768, 800, 801 y 1440 px, sin desbordamiento, filtros heredados, iconos ausentes ni duplicados en los ocho carruseles. Pasó la prueba con una selección repetida. Las métricas reales de clientes siguen en WEB-07.
 
 ###### VEN-09 · Publicar una política de cookies completa
 
