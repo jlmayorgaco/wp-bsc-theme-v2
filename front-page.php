@@ -225,6 +225,10 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 			$name      = (string) ( $brand['name'] ?? '' );
 			$slug      = (string) ( $brand['slug'] ?? '' );
 			$brand_url = bsc_home_brand_get_link( $brand );
+			$brand_term = bsc_home_brand_get_term( $brand );
+			if ( $brand_term instanceof WP_Term && function_exists( 'bsc_catalog_term_has_sellable_products' ) && ! bsc_catalog_term_has_sellable_products( (int) $brand_term->term_id ) ) {
+				continue; // A brand with nothing available is not announced; its page still loads.
+			}
 
 			?>
 			<li class="brands__item" data-brand-name="<?php echo esc_attr( $name ); ?>" data-brand-slug="<?php echo esc_attr( $slug ); ?>">

@@ -305,7 +305,8 @@ function bsc_merchant_center_exclusion_reason( WC_Product $product, ?WC_Product 
 		return 'no_selectable_option';
 	}
 	// Preserve the specific matrix diagnosis. A purchasable backorder stays eligible.
-	if ( ! $product->is_in_stock() || ( $parent && ! $parent->is_in_stock() ) ) {
+	if ( ! $product->is_in_stock() || ( $parent && ! $parent->is_in_stock() )
+		|| ( function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_hides_out_of_stock() && bsc_catalog_product_is_sold_out( $catalog_product ) ) ) {
 		return 'out_of_stock';
 	}
 

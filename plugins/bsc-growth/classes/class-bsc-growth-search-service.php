@@ -91,6 +91,10 @@ class BSC_Growth_Search_Service {
 		if ( is_wp_error( $terms ) ) {
 			return array();
 		}
+		// WordPress counts every assigned product. Offer only categories and brands with something to buy.
+		if ( function_exists( 'bsc_catalog_filter_sellable_terms' ) ) {
+			$terms = bsc_catalog_filter_sellable_terms( $terms );
+		}
 
 		foreach ( $terms as $term ) {
 			$link = get_term_link( $term );

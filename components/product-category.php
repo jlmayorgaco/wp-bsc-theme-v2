@@ -223,6 +223,9 @@ class BSCShopPage {
 			return false;
 		}
 
+		if ( function_exists( 'bsc_catalog_id_is_sellable' ) ) {
+			return bsc_catalog_id_is_sellable( $product_id );
+		}
 		if ( class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $product_id ) ) {
 			return BSC_Stock::get_total_stock( $product_id ) > 0;
 		}
