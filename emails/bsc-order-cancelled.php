@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/bsc-email-design-system.php';
+require_once dirname( __DIR__ ) . '/inc/bsc-contact-options.php';
 
 $customer_name    = bsc_email_name_from_order( $order ?? null, 'Bubble Lover' );
 $order_number     = $order instanceof WC_Order ? $order->get_order_number() : '';
@@ -15,7 +16,7 @@ $email_title      = '¡ Tu pedido fue cancelado !';
 $email_hero       = 'bsc-email-hero-sad-blue.png';
 $email_hero_width = 153;
 $email_preheader  = sprintf( 'Tu pedido #%s fue cancelado.', $order_number );
-$support_url      = function_exists( 'bsc_get_email_whatsapp_url' ) ? bsc_get_email_whatsapp_url() : 'https://wa.me/573156922859';
+$support_url      = bsc_get_whatsapp_url( 'order' );
 
 require __DIR__ . '/bsc-email-header.php';
 

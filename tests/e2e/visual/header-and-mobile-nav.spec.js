@@ -61,8 +61,12 @@ test.describe('BSC visual baseline - header and mobile nav', () => {
     await expect(skinCareMenu).toHaveAttribute('open', '');
     await expect(skinCareMenu.locator('.mobile-nav__image').first()).toBeVisible();
 
+    // Campaign artwork rotates independently of the menu. Keep its slot stable.
     await expect(sidebar).toHaveScreenshot('mobile-sidebar-open.png', {
       animations: 'disabled',
+      style: '#mobileSidebar .mobile-nav__image { aspect-ratio: 1 / 1; object-fit: contain; }',
+      mask: [sidebar.locator('.mobile-nav__image')],
+      maskColor: '#eeeeee',
       maxDiffPixels: 20,
     });
   });
