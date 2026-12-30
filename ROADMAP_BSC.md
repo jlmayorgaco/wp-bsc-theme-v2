@@ -1624,16 +1624,7 @@ Tickets historicos que quedan como referencia/seguimiento:
 - PHP refactorization audit plan: seguir refactors por fases, empezando por bajo riesgo.
 - Deep theme audit: base de los P0/P1/P2 listados abajo.
 
-Pendientes historicos consolidados:
-
-- BSC-001: WhatsApp helper centralizado.
-- BSC-002: eliminar URLs localhost/bsc.local hardcodeadas - cerrado por `BSC-RM-024`.
-- BSC-003: quantity controls completos.
-- BSC-005: add-to-cart iPad/touch.
-- BSC-009: mobile menu redesign.
-- BSC-010: unificar arbol mobile/desktop.
-- BSC-014: product gallery stretching.
-- BSC-045 a BSC-053: backups, monitoreo, accesibilidad, i18n.
+La [conciliación de requisitos históricos #317](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/317#issuecomment-8225973481) enlaza cada antecedente con su evidencia y los pendientes que conserva. El [índice de tienda #301](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) permite consultar los controles por código.
 
 ## Changelog consolidado
 
@@ -4202,20 +4193,11 @@ Acceptance:
 
 ---
 
-# Tickets existentes a consolidar
+# Seguimiento de requisitos históricos
 
-Estos items ya aparecen o se infieren de documentos/backlog existentes y deben mapearse a tickets nuevos o cerrarse con evidencia:
+El [plan original #303](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/303) conserva la numeración de tres cifras. En [#317](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/317#issuecomment-8225973481) se documentaron las pruebas de bolsa y galería y se separaron los hallazgos de [WhatsApp #323](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/323) y [menú móvil #324](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/324).
 
-- BSC-001: helper WhatsApp/admin setting.
-- BSC-002: hardcoded localhost - cerrado por `BSC-RM-024` con `lint:local-urls`.
-- BSC-003: cantidad/quantity controls.
-- BSC-005: iPad add-to-cart.
-- BSC-009: mobile menu redesign.
-- BSC-010: unificar mobile/desktop menu.
-- BSC-014: product gallery stretching.
-- BSC-045 a BSC-053: backups, monitoring, accesibilidad, i18n y checks pre-launch.
-
-Regla: no mantener dos tickets para el mismo problema. Si un ticket anterior queda cubierto por `BSC-RM-*`, enlazarlo y cerrar el duplicado.
+Las 35 fichas BSC-RM sin cierre individual al consolidar el plan se revisan por código en [accesibilidad #316](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/316), [administración #325](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/325), [formularios #326](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/326), [inventario y compra #327](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/327), [navegación #328](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/328) y [caché y recursos #329](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/329). Antes de abrir otra ficha, buscar el código en [#301](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) y enlazar la evidencia al trabajo existente.
 
 ---
 

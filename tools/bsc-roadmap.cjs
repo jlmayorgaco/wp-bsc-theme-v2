@@ -87,8 +87,22 @@ function audit(issues) {
     }
   }
   const store = byNumber.get(301)?.body || '';
+  const reviewsById = new Map();
+  for (const child of issues.filter(i => i.parent?.number === 301)) {
+    for (const [, id] of child.body.matchAll(/^- \[[ xX]\] \[(BSC-RM-\d+)\]\(/gm)) {
+      if (reviewsById.has(id)) errors.push('Revisión duplicada de ' + id);
+      reviewsById.set(id, child.number);
+    }
+  }
   for (const [, id] of roadmap.matchAll(/^## (BSC-RM-\d+) - /gm)) {
-    if (!store.includes('[' + id + '](')) errors.push('Falta ' + id + ' en #301');
+    const rows = store.split('\n').filter(line => line.startsWith('| [' + id + ']('));
+    if (rows.length !== 1) {
+      errors.push('Se esperaba una fila para ' + id + ' en #301');
+    } else if (rows[0].includes('Revisar evidencia por criterio')) {
+      const review = reviewsById.get(id);
+      const references = [...rows[0].matchAll(/#(\d+)\b/g)].map(match => Number(match[1]));
+      if (!review || !references.includes(review)) errors.push('Revisar seguimiento de ' + id + ' en #301');
+    }
   }
   return errors;
 }
