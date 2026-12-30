@@ -82,6 +82,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/checkout-fields.php';
 	require_once get_template_directory() . '/inc/checkout-translations.php';
 	require_once get_template_directory() . '/inc/catalog-stock-visibility.php';
+	require_once get_template_directory() . '/inc/stock-alerts.php';
 	require_once get_template_directory() . '/inc/product/product-reviews.php';
 	require_once get_template_directory() . '/inc/product/product-availability.php';
 	require_once get_template_directory() . '/inc/product/alternatives.php';
