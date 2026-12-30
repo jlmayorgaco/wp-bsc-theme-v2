@@ -78,6 +78,7 @@ $ready = ! empty( $report['insights'] );
 		<?php return; ?>
 	<?php endif; ?>
 	<p><strong><?php echo esc_html( $dates( $now ) ); ?></strong> frente al <?php echo esc_html( $dates( $prev ) . ' (' . $report['currency'] . ')' ); ?></p>
+	<?php require __DIR__ . '/goal-view.php'; ?>
 	<div class="bsc-kpi-grid">
 		<?php foreach ( array( 'net' => 'Cobros netos', 'orders' => 'Pedidos pagados', 'ticket' => 'Ticket cobrado', 'returned' => 'Reembolsado' ) as $key => $label ) :
 			$value = $now['total'][ $key ];

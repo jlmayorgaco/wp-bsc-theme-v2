@@ -5,6 +5,8 @@
  * is intercepted. Nothing is ever sent or charged.
  */
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) { exit( 1 ); }
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'qa_offline' ), 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
 require_once dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) { exit( 1 ); }
 
@@ -174,6 +176,62 @@ try {
 	rq_check( false === $gate['send'] && 'payment_approved' === $gate['reason'], 'order paid during the Wompi query is blocked, no reminder' );
 	$after = wc_get_order( $race->get_id() );
 	rq_check( 'rq-race-tx' === $after->get_transaction_id() && $after->get_date_paid() && '' === bsc_order_recovery_issue_claim( $after, true, $q, time() ), 'no new claim or second payment path exists for the paid order' );
+	// 7. Isolated in-memory options only. Both HTTP and mail are intercepted above.
+	$buyer = wp_insert_user( array( 'user_login' => 'qa-rm-' . $suffix, 'user_email' => 'qa-rm-' . $suffix . '@example.invalid', 'user_pass' => wp_generate_password( 32 ), 'role' => 'customer' ) );
+	if ( is_wp_error( $buyer ) ) { throw new RuntimeException( 'buyer' ); }
+	$cleanup['users'][] = $buyer;
+	$decline = rq_order( $buyer, $product, 1, 10000 );
+	$decline->set_created_via( 'checkout' );
+	$decline->set_date_created( time() - 5 * HOUR_IN_SECONDS );
+	$decline->set_status( 'failed' );
+	$decline->save();
+	$decline = wc_get_order( $decline->get_id() );
+	$old_settings = Wompi_Portal_Pagos_Main::$settings;
+	$old_post = $_POST;
+	$enable = static fn() => 'yes';
+	$messages = array();
+	$capture = static function ( $pre, $mail ) use ( &$messages ) {
+		$messages[] = $mail['message'];
+		return true;
+	};
+	try {
+		Wompi_Portal_Pagos_Main::$settings = array( 'private_key' => 'prv_prod_offline_fixture' );
+		add_filter( 'pre_option_bsc_wompi_reminders_enabled', $enable );
+		add_filter( 'pre_wp_mail', $capture, PHP_INT_MAX, 2 );
+		wp_set_current_user( $buyer );
+		$_POST = array();
+		bsc_wompi_capture_permission( $decline );
+		rq_check( ! $decline->get_meta( '_bsc_wompi_reminder_optin' ), 'No opt-in inferred from account or billing email' );
+		$_POST['bsc_wompi_remind'] = '1';
+		bsc_wompi_capture_permission( $decline );
+		$optin = $decline->get_meta( '_bsc_wompi_reminder_optin' );
+		rq_check( $buyer === ( $optin['account'] ?? 0 ), 'Explicit opt-in is bound to this account' );
+		$optin['at'] = time() - 5 * HOUR_IN_SECONDS;
+		$decline->update_meta_data( '_bsc_wompi_reminder_optin', $optin );
+		$decline->save_meta_data();
+		wp_set_current_user( 0 );
+		$attempts = array( (object) array( 'id' => 'rq-decline', 'reference' => (string) $decline->get_id(), 'amount_in_cents' => 16000000, 'currency' => 'COP', 'status' => 'DECLINED' ) );
+		$GLOBALS['wompi_reply'] = array( 'data' => $attempts );
+		add_filter( 'bsc_abandoned_cart_email_consent', '__return_false', PHP_INT_MAX );
+		bsc_wompi_remind( $decline, $attempts );
+		remove_filter( 'bsc_abandoned_cart_email_consent', '__return_false', PHP_INT_MAX );
+		rq_check( ! $messages, 'Consent withdrawn before dispatch suppresses a reminder' );
+		$GLOBALS['wompi_reply'] = 'error';
+		bsc_wompi_remind( $decline, $attempts );
+		rq_check( ! $messages, 'A failed final lookup suppresses the reminder' );
+		$GLOBALS['wompi_reply'] = array( 'data' => $attempts );
+		bsc_wompi_remind( $decline, $attempts );
+		bsc_wompi_remind( $decline, $attempts );
+		rq_check( 1 === count( $messages ) && ! str_contains( $messages[0], $decline->get_order_key() ) && str_contains( $messages[0], wc_get_account_endpoint_url( 'orders' ) ), 'Duplicate cron delivery produces one intercepted account reminder without order key' );
+		$later = rq_order( $buyer, $product, 1, 10000 );
+		rq_check( ! bsc_wompi_reminder_current( $decline, $attempts ), 'A subsequent order suppresses another reminder even with a stale original object' );
+	} finally {
+		wp_set_current_user( 0 );
+		$_POST = $old_post;
+		Wompi_Portal_Pagos_Main::$settings = $old_settings;
+		remove_filter( 'pre_option_bsc_wompi_reminders_enabled', $enable );
+		remove_filter( 'pre_wp_mail', $capture, PHP_INT_MAX );
+	}
 	echo "Recovery quote integration checks passed\n";
 } catch ( Throwable $error ) {
 	fwrite( STDERR, $error->getMessage() . PHP_EOL );

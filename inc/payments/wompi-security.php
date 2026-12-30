@@ -11,6 +11,7 @@ add_filter( 'http_request_args', 'bsc_wompi_secure_http', PHP_INT_MAX, 2 );
 add_action( 'woocommerce_api_wc_wompi', 'bsc_wompi_secure_webhook', -100 );
 
 require_once __DIR__ . '/wompi-recovery.php';
+require_once __DIR__ . '/wompi-inbox.php';
 
 /**
  * Validate a transaction identifier before using it in API paths, jobs or logs.
@@ -168,6 +169,14 @@ function bsc_wompi_payment_action( string $status, bool $paid, string $accepted_
 /** Keep only a bounded category from the authenticated lookup, never the bank's text. */
 function bsc_wompi_failure_category( object $transaction ): string {
 	$message = is_string( $transaction->status_message ?? null ) ? $transaction->status_message : '';
+	if ( in_array( $transaction->status ?? '', array( 'DECLINED', 'ERROR' ), true ) ) {
+		if ( preg_match( '/tarjeta restringida/iu', $message ) ) {
+			return 'restricted';
+		}
+		if ( preg_match( '/(?:opci[oó]n|medio) de pago no est[aá] disponible/iu', $message ) ) {
+			return 'unavailable';
+		}
+	}
 	return match ( $transaction->status ?? '' ) {
 		'ERROR'    => 'method_error',
 		'VOIDED'   => 'voided',
@@ -190,14 +199,14 @@ function bsc_wompi_failure_category( object $transaction ): string {
 function bsc_wompi_reconcile_transaction( object $transaction, string $order_key = '' ) {
 	$reference = is_scalar( $transaction->reference ?? null ) ? (string) $transaction->reference : '';
 	$id        = $transaction->id ?? null;
-	if ( ! ctype_digit( $reference ) || (int) $reference <= 0 || (string) (int) $reference !== $reference || ! bsc_wompi_valid_transaction_id( $id ) ) {
+	if ( bsc_wompi_linked( $transaction ) || ! ctype_digit( $reference ) || (int) $reference <= 0 || (string) (int) $reference !== $reference || ! bsc_wompi_valid_transaction_id( $id ) ) {
 		return new WP_Error( 'invalid_transaction', 'Transacción inválida.' );
 	}
 	$status = $transaction->status ?? null;
 	if ( ! in_array( $status, array( 'APPROVED', 'PENDING', 'DECLINED', 'ERROR', 'VOIDED' ), true ) ) {
 		return new WP_Error( 'invalid_transaction_status', 'Estado de transacción inválido.' );
 	}
-	return BSC_DB_Lock::run(
+	$result = BSC_DB_Lock::run(
 		'payment-order:' . $reference,
 		static function () use ( $reference, $id, $transaction, $order_key ) {
 			$order = wc_get_order( (int) $reference );
@@ -238,6 +247,9 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 			if ( $pending_id === $id && 'PENDING' !== $status && in_array( $event_key, $seen, true ) && ( 'APPROVED' !== $status || $verified ) ) {
 				$order->delete_meta_data( '_bsc_wompi_pending_id' );
 				$order->delete_meta_data( '_bsc_wompi_pending_at' );
+				if ( 'pending' === $order->get_meta( '_bsc_wompi_observed_hold', true ) ) {
+					$order->delete_meta_data( '_bsc_wompi_observed_hold' );
+				}
 				if ( ! $order->save() ) {
 					return new WP_Error( 'bsc_payment_save_failed', 'No se pudo actualizar la verificación.' );
 				}
@@ -281,6 +293,7 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 				$note = 'Wompi reportó una anulación de pago. Revisar conciliación antes de modificar entrega o reembolso.';
 			}
 			if ( in_array( $action, array( 'approve', 'record' ), true ) ) {
+				$order->delete_meta_data( '_bsc_wompi_observed_hold' );
 				$order->delete_meta_data( '_bsc_wompi_failure_category' );
 				$order->update_meta_data( '_bsc_wompi_approved_id', $id );
 				if ( $accepted !== $id || ! $order->get_meta( '_bsc_wompi_approved_environment', true ) ) {
@@ -295,6 +308,9 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 				}
 			}
 			// Chat y checkout consultan esta marca mientras el banco resuelve el cobro asíncrono.
+			if ( 'pending' === $order->get_meta( '_bsc_wompi_observed_hold', true ) && $pending_id === $id && 'PENDING' !== $status ) {
+				$order->delete_meta_data( '_bsc_wompi_observed_hold' );
+			}
 			if ( 'PENDING' === $status ) {
 				if ( ! $paid && ! $fulfilled && '' === $accepted && $pending_id !== $id ) {
 					$order->delete_meta_data( '_bsc_wompi_failure_category' );
@@ -334,6 +350,8 @@ function bsc_wompi_reconcile_transaction( object $transaction, string $order_key
 			return true;
 		}
 	);
+	bsc_wompi_observe_order( $transaction, $result );
+	return $result;
 }
 
 /**
@@ -394,6 +412,13 @@ function bsc_wompi_process_webhook( string $method, string $body ): int {
 			// Only the signed ID is trusted here: an event's reference need not be signed.
 			bsc_wompi_schedule_reconciliation( $id );
 			return bsc_wompi_webhook_response( 503, 'api_unavailable', $context );
+		}
+		$external = bsc_wompi_route_external( $transaction );
+		if ( null !== $external ) {
+			if ( ! $external || ( 'PENDING' === $transaction->status && ! bsc_wompi_schedule_reconciliation( $id ) ) ) {
+				return bsc_wompi_webhook_response( 503, 'external_not_persisted', $context );
+			}
+			return bsc_wompi_webhook_response( 200, 'external_recorded', $context );
 		}
 		$result = bsc_wompi_reconcile_transaction( $transaction );
 		if ( is_wp_error( $result ) ) {
