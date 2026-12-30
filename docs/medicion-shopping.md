@@ -46,6 +46,10 @@ El propietario de la aplicación debe habilitar Google Analytics Data API y crea
 4. Ejecutar `node tools/bsc-ga4-daily.cjs 2026-12-28 7 --segments` para añadir dispositivo, navegador, canal, campaña y producto. No publicar resultados reales en el repositorio. Una dimensión ausente o sujeta a umbral limita la cobertura. Google puede omitir cifras. Comparar la compra por fecha con el cierre de WooCommerce y la cobertura separada de Wompi.
 5. Para retirar el acceso, revocar la autorización en la cuenta de Google y quitar el archivo cifrado local. En modo de prueba Google puede requerir volver a autorizar después de siete días. [Guía de OAuth de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) y [política del modo de prueba](https://support.google.com/cloud/answer/15549945).
 
+Para renovar un permiso vencido en el mismo equipo, ejecutar `node tools/bsc-ga4-connect.cjs ID_NUMERICO --renew`. El cliente se lee del perfil protegido de la misma propiedad. El permiso anterior solo se reemplaza cuando Google acepta la nueva autorización y la lectura de prueba funciona.
+
+El desglose por canal cuenta eventos agrupados por el canal de la sesión. El desglose por producto usa las métricas de unidades `itemsViewed`, `itemsAddedToCart`, `itemsCheckedOut` e `itemsPurchased`. Una acción puede incluir varias unidades. Una respuesta sin filas no permite determinar si faltó actividad o medición.
+
 La dimensión de evento `checkout_stage` clasifica los códigos de formulario y pasarela. Los totales anteriores a su registro no permiten reconstruir cada etapa. Después de registrarla revisar una vez que Google procese eventos nuevos y contrastar `checkout_error` con la suma desglosada. No transmitir texto de errores, identificadores de pago o valores de los campos.
 
 ### Comparación de fichas desde Instagram

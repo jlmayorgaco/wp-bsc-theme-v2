@@ -131,13 +131,21 @@ async function authorize(client, onReady, timeout = 600000) {
   });
 }
 
+function readClient(file, property) {
+  try {
+    if (file === '--renew') {
+      const current = JSON.parse(protect(fs.readFileSync(vault()), false).toString('utf8'));
+      if (current.property !== property) throw Error();
+      return clientOf(current);
+    }
+    return clientOf(JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')));
+  } catch { throw Error('Revisa la propiedad y el perfil local o el JSON de escritorio de Google.'); }
+}
+
 async function connect(property, file) {
   vault();
-  if (!validProperty(property) || !file) throw Error('Uso: node tools/bsc-ga4-connect.cjs ID_PROPIEDAD ARCHIVO_DE_ESCRITORIO');
-  let data;
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
-  catch { throw Error('No se pudo leer el archivo de escritorio de Google.'); }
-  const client = clientOf(data);
+  if (!validProperty(property) || !file) throw Error('Uso: node tools/bsc-ga4-connect.cjs ID_PROPIEDAD ARCHIVO_DE_ESCRITORIO|--renew');
+  const client = readClient(file, property);
   const grant = await authorize(client, url => console.log('Abre en tu navegador esta dirección local de un solo uso\n' + url));
   const tokens = await exchange(grant);
   if (!tokens.refresh_token) throw Error('Google no devolvió una autorización renovable.');
@@ -151,4 +159,4 @@ if (require.main === module) connect(...process.argv.slice(2)).catch(error => {
   console.error(error.message);
   process.exitCode = 1;
 });
-module.exports = { clientOf, exchange, loginUrl, session, authorize, protect, scope };
+module.exports = { clientOf, exchange, loginUrl, session, authorize, protect, scope, readClient };

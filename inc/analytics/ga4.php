@@ -133,7 +133,7 @@ function bsc_ga4_order_items( WC_Abstract_Order $order, ?WC_Order $parent = null
 		} elseif ( $variant ) {
 			$params['item_variant'] = sanitize_key( (string) $variant );
 		}
-		$params['item_name'] = wp_strip_all_tags( $item->get_name() );
+		// Use only the catalog name. An edited order line may include customer notes.
 		$params['price']     = abs( (float) $item->get_total() ) / $quantity;
 		$items[] = $params;
 	}
@@ -148,7 +148,6 @@ function bsc_ga4_get_order_payload( WC_Order $order ): array {
 		'tax'            => (float) $order->get_total_tax(),
 		'shipping'       => (float) $order->get_shipping_total(),
 		'currency'       => $order->get_currency(),
-		'coupon'         => implode( ',', $order->get_coupon_codes() ),
 		'items'          => $items,
 	);
 }
