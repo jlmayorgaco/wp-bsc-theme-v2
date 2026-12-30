@@ -99,6 +99,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/product-price.php';
 	require_once get_template_directory() . '/inc/payments/wompi-compat.php';
 	require_once get_template_directory() . '/inc/payments/wompi-security.php';
+	require_once get_template_directory() . '/inc/payments/wompi-merchant-cache.php';
 	require_once get_template_directory() . '/inc/payments/wompi-checks.php';
 	require_once get_template_directory() . '/inc/payments/wompi-reminders.php';
 	if ( is_admin() ) {
@@ -113,6 +114,7 @@ if ( is_admin() ) {
 
 require_once get_template_directory() . '/includes/class-bsc-roles.php';
 require_once get_template_directory() . '/includes/class-bsc-stock.php';
+require_once get_template_directory() . '/inc/ops/store-health.php';
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/includes/class-bsc-order-stock.php';
 	require_once get_template_directory() . '/includes/class-bsc-showroom-deposits.php';
@@ -138,6 +140,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 if ( is_admin() ) {
 	require_once get_template_directory() . '/includes/class-bsc-permissions.php';
 	require_once get_template_directory() . '/admin/bsc-admin-menu.php';
+	require_once get_template_directory() . '/admin/bsc-store-health-page.php';
 }
 
 require_once get_template_directory() . '/scripts/script_init.php';
