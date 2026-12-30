@@ -148,6 +148,13 @@ test('falling pages require both rows and use stable record references without r
   assert.equal(rows[0].cambioClics, -7);
 });
 
+test('Spanish text-based Web exports accept Filtrar but never silently mix search types', () => {
+  const textWeb = 'Filtrar,Valor\nTipo de búsqueda,Web (basada en texto)\nFecha,Personalizado';
+  assert.doesNotThrow(() => report([textWeb], [textWeb]));
+  assert.throws(() => report([filters], [textWeb]), /filtros difieren/);
+  assert.throws(() => report([textWeb], [textWeb.replace('Web (basada en texto)', 'Imágenes')]), /búsqueda Web/);
+});
+
 test('country and appearance tables are ignored, changing filters are rejected', () => {
   const data = report([filters], ['Country,Clicks\nColombia,2', 'Search appearance,Clicks\nProducts,9',
     'Filtro,Valor\nFecha,Personalizado\nTipo de búsqueda,Web']);

@@ -831,9 +831,13 @@ function bsc_render_settings_page(): void {
 			wp_die( esc_html__( 'Solicitud no válida.', 'bsc-2-0' ) );
 		}
 
-		$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ?? '573156922859' ) );
-
-		update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		if ( isset( $_POST['bsc_whatsapp_number'] ) && is_string( $_POST['bsc_whatsapp_number'] ) ) {
+			$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ) );
+			update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		}
+		if ( isset( $_POST['bsc_whatsapp_messages'] ) && is_array( $_POST['bsc_whatsapp_messages'] ) ) {
+			update_option( 'bsc_whatsapp_messages', bsc_clean_whatsapp_messages( wp_unslash( $_POST['bsc_whatsapp_messages'] ) ) );
+		}
 		update_option( 'bsc_contact_email', sanitize_email( wp_unslash( $_POST['bsc_contact_email'] ?? '' ) ) );
 		update_option( 'bsc_creator_email', sanitize_email( wp_unslash( $_POST['bsc_creator_email'] ?? '' ) ) );
 		update_option( 'bsc_free_shipping_threshold', max( 0, intval( wp_unslash( $_POST['bsc_free_shipping_threshold'] ?? 300000 ) ) ) );
@@ -883,6 +887,11 @@ function bsc_render_settings_page(): void {
 		update_option( 'woocommerce_coming_soon_visibility', $parking_page_enabled ? 'coming-soon' : 'live' );
 		$ga4_measurement_id = strtoupper( sanitize_text_field( wp_unslash( $_POST['bsc_ga4_measurement_id'] ?? '' ) ) );
 		update_option( 'bsc_ga4_measurement_id', preg_match( '/^G-[A-Z0-9]+$/', $ga4_measurement_id ) ? $ga4_measurement_id : '' );
+		update_option( 'bsc_measurement_gap_enabled', isset( $_POST['bsc_measurement_gap_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_measurement_gap_tolerance', max( 0, min( 100, intval( wp_unslash( $_POST['bsc_measurement_gap_tolerance'] ?? 10 ) ) ) ) );
+		update_option( 'bsc_measurement_gap_window_hours', max( 1, min( 72, intval( wp_unslash( $_POST['bsc_measurement_gap_window_hours'] ?? 24 ) ) ) ) );
+		update_option( 'bsc_measurement_gap_min_sample', max( 1, intval( wp_unslash( $_POST['bsc_measurement_gap_min_sample'] ?? 5 ) ) ) );
+		update_option( 'bsc_measurement_gap_owner', sanitize_text_field( wp_unslash( $_POST['bsc_measurement_gap_owner'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_title', sanitize_text_field( wp_unslash( $_POST['bsc_seo_default_title'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_description', sanitize_textarea_field( wp_unslash( $_POST['bsc_seo_default_description'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_image_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_default_image_url'] ?? '' ) ) );
@@ -919,11 +928,28 @@ function bsc_render_settings_page(): void {
 					<th><label for="bsc_whatsapp_number">Número de WhatsApp</label></th>
 					<td>
 						<input type="text" id="bsc_whatsapp_number" name="bsc_whatsapp_number"
-							value="<?php echo esc_attr( get_option( 'bsc_whatsapp_number', '573156922859' ) ); ?>"
-							class="regular-text" placeholder="573156922859">
-						<p class="description">Solo números, con código de país. Ej: 573156922859</p>
+							value="<?php echo esc_attr( bsc_get_whatsapp_number() ); ?>"
+							class="regular-text" inputmode="numeric">
+						<p class="description">Escribe solo números, con el código de país.</p>
 					</td>
 				</tr>
+				<?php
+				$whatsapp_labels = array(
+					'general' => 'WhatsApp de portada y páginas generales',
+					'product' => 'WhatsApp de la ficha de producto',
+					'support' => 'WhatsApp de soporte y contacto',
+				);
+				$whatsapp_messages = bsc_get_whatsapp_messages();
+				foreach ( $whatsapp_labels as $context => $label ) :
+					?>
+					<tr>
+						<th><label for="bsc_whatsapp_<?php echo esc_attr( $context ); ?>"><?php echo esc_html( $label ); ?></label></th>
+						<td>
+							<textarea id="bsc_whatsapp_<?php echo esc_attr( $context ); ?>" name="bsc_whatsapp_messages[<?php echo esc_attr( $context ); ?>]" rows="2" class="large-text"><?php echo esc_textarea( $whatsapp_messages[ $context ] ); ?></textarea>
+							<p class="description">Deja el campo vacío y guarda para recuperar el mensaje original.</p>
+						</td>
+					</tr>
+				<?php endforeach; ?>
 				<tr>
 					<th><label for="bsc_contact_email">Email de contacto</label></th>
 					<td>
@@ -1124,6 +1150,19 @@ function bsc_render_settings_page(): void {
 							class="regular-text" placeholder="G-XXXXXXXXXX">
 						<p class="description">Si se deja vacío, los eventos quedan disponibles en dataLayer para GTM.</p>
 						<p class="description"><?php echo bsc_ga4_api_secret() !== '' ? 'Envío de pagos y reembolsos al servidor de GA4 configurado.' : 'Define BSC_GA4_API_SECRET en el servidor para enviar pagos y reembolsos mediante Measurement Protocol.'; ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th>Alerta de medición</th>
+					<td>
+						<label><input type="checkbox" name="bsc_measurement_gap_enabled" value="1" <?php checked( (int) get_option( 'bsc_measurement_gap_enabled', 0 ), 1 ); ?>> Mostrar la conciliación diaria de compras con GA4 y Meta en Conversión.</label>
+						<p>
+							<label for="bsc_measurement_gap_tolerance">Tolerancia (%)</label> <input type="number" id="bsc_measurement_gap_tolerance" name="bsc_measurement_gap_tolerance" min="0" max="100" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_tolerance', 10 ) ); ?>" class="small-text">
+							<label for="bsc_measurement_gap_window_hours">Ventana de espera (h)</label> <input type="number" id="bsc_measurement_gap_window_hours" name="bsc_measurement_gap_window_hours" min="1" max="72" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_window_hours', 24 ) ); ?>" class="small-text">
+							<label for="bsc_measurement_gap_min_sample">Muestra mínima (pedidos)</label> <input type="number" id="bsc_measurement_gap_min_sample" name="bsc_measurement_gap_min_sample" min="1" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_min_sample', 5 ) ); ?>" class="small-text">
+						</p>
+						<p><label for="bsc_measurement_gap_owner">Responsable</label> <input type="text" id="bsc_measurement_gap_owner" name="bsc_measurement_gap_owner" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_owner', '' ) ); ?>" class="regular-text"></p>
+						<p class="description">Apagada por defecto. Compara por día y por proveedor, sin sumar GA4 con Meta y sin reenviar eventos.</p>
 					</td>
 				</tr>
 				<tr>

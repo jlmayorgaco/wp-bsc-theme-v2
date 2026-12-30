@@ -64,6 +64,14 @@ test('optional GA4 snapshot uses only known counters and does not treat missing 
   const r = closeDay({ query: fixture(), analytics });
   assert.ok(r.alerts.new.includes('checkout_errors') && r.alerts.new.includes('no_widget_signals'));
   assert.equal(JSON.stringify(r).includes('private'), false);
+  assert.deepEqual(r.ga4_comparison.web_payments, { events: 1, server: 2, difference: -1 });
+  assert.equal(r.ga4_comparison.errors_classified, null);
+  analytics.daily[0].checkout_error_coverage = { classified: 3, ignored: 'private' };
+  const compared = closeDay({ query: fixture({ missing: true }), analytics }).ga4_comparison;
+  assert.deepEqual(compared.checkout_starts, { events: 12, server: null, difference: null });
+  assert.equal(compared.errors_unclassified, 2);
+  assert.equal(JSON.stringify(compared).includes('private'), false);
+  assert.equal(closeDay({ query: fixture() }).ga4_comparison, null);
   assert.throws(() => closeDay({ query: fixture(), analytics: { daily: [] } }));
   const partial = closeDay({ query: fixture({ paid: true }), day: '2026-03-02' });
   assert.ok(partial.partial_day);
