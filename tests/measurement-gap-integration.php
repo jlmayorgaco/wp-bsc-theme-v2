@@ -47,12 +47,15 @@ $orders = array(
 	$make( 600, array( '_bsc_ga4_order_context' => array( 'consent_key' => 'bsc_med07_a' ) ) ),
 	$make( 3 * 86400 + 300, array() ),
 	$make( 3 * 86400 + 400, array( '_bsc_ga4_order_context' => array( 'consent_key' => 'bsc_med07_a' ), '_bsc_ga4_delivered' => 'accepted' ), true ),
+	$make( 3 * 86400 + 500, array( '_bsc_ga4_order_context' => array( 'consent_key' => 'bsc_med07_expired' ) ) ),
+	$make( 3 * 86400 + 600, array( '_bsc_ga4_order_context' => array( 'consent_key' => $grant( 'bsc_med07_denied' ) ) ) ),
 );
+set_transient( 'bsc_med07_denied', 'denied', HOUR_IN_SECONDS );
 $r = bsc_measurement_gap_aggregate( $orders, $now, $win );
 $sum = fn( string $p, string $f ) => array_sum( array_column( $r[ $p ], $f ) );
-$c( 5 === $sum( 'ga4', 'paid' ) && 5 === $sum( 'meta', 'paid' ), 'cada proveedor ve los mismos 5 pagados' );
-$c( 2 === $sum( 'ga4', 'sent' ) && 1 === $sum( 'ga4', 'missing' ) && 1 === $sum( 'ga4', 'delayed' ) && 1 === $sum( 'ga4', 'no_consent' ), 'GA4: 2 enviados, 1 ausente, 1 retrasado, 1 sin permiso' );
-$c( 1 === $sum( 'meta', 'sent' ) && 1 === $sum( 'meta', 'missing' ) && 3 === $sum( 'meta', 'no_consent' ), 'Meta se cuenta aparte' );
+$c( 7 === $sum( 'ga4', 'paid' ) && 7 === $sum( 'meta', 'paid' ), 'cada proveedor ve los mismos 7 pagados' );
+$c( 2 === $sum( 'ga4', 'sent' ) && 2 === $sum( 'ga4', 'missing' ) && 1 === $sum( 'ga4', 'delayed' ) && 2 === $sum( 'ga4', 'no_consent' ), 'GA4: permiso caducado cuenta como ausente; revocado, sin permiso' );
+$c( 1 === $sum( 'meta', 'sent' ) && 1 === $sum( 'meta', 'missing' ) && 5 === $sum( 'meta', 'no_consent' ), 'Meta se cuenta aparte' );
 $c( 1 === $sum( 'ga4', 'refunded' ), 'devolución anotada, no es pérdida' );
 $c( 2 === count( array_keys( BSC_MEASUREMENT_PROVIDERS ) ) && ! isset( $r['total'] ), 'no hay total GA4 + Meta' );
 

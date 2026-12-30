@@ -87,16 +87,21 @@ function bsc_measurement_gap_status_label( string $status ): string {
 	)[ $status ] ?? $status;
 }
 
+/** El permiso se guardó al cobrar; el transitorio caduca (Meta: 7 días), así que solo una revocación explícita lo invalida. */
+function bsc_measurement_gap_consent_still_valid( string $key ): bool {
+	return 'denied' !== get_transient( $key );
+}
+
 /** Hechos de un pedido para un proveedor. Lee metadatos que ya guardan los envíos; no consulta a la plataforma. */
 function bsc_measurement_gap_order_facts( WC_Order $order, string $provider ): array {
 	if ( 'ga4' === $provider ) {
 		$context = $order->get_meta( '_bsc_ga4_order_context', true );
 		$sent    = 'accepted' === $order->get_meta( '_bsc_ga4_delivered', true );
-		$granted = is_array( $context ) && ! empty( $context['consent_key'] ) && 'granted' === get_transient( $context['consent_key'] );
+		$granted = is_array( $context ) && ! empty( $context['consent_key'] ) && bsc_measurement_gap_consent_still_valid( $context['consent_key'] );
 	} else {
 		$consent = $order->get_meta( '_bsc_meta_purchase_consent', true );
 		$sent    = (bool) $order->get_meta( '_meta_purchase_tracked_server', true );
-		$granted = is_array( $consent ) && ! empty( $consent['key'] ) && 'granted' === get_transient( $consent['key'] );
+		$granted = is_array( $consent ) && ! empty( $consent['key'] ) && bsc_measurement_gap_consent_still_valid( $consent['key'] );
 	}
 	return array(
 		'paid_ts'    => $order->get_date_paid() ? $order->get_date_paid()->getTimestamp() : 0,
