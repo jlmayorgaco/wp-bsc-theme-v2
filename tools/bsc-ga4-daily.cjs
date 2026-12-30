@@ -125,16 +125,29 @@ async function readDaily({ property, token, end, count, request = fetch }) {
   return report(data, days, stageData);
 }
 
-if (require.main === module) {
+async function runDaily(args = process.argv.slice(2), env = process.env) {
   // Allow two full days after the report closes before comparing it with cash receipts.
   const defaultEnd = new Date(Date.now() - (3 * 24 + 5) * 3600000).toISOString().slice(0, 10);
-  readDaily({
-    property: process.env.BSC_GA4_PROPERTY_ID, token: process.env.BSC_GA4_ACCESS_TOKEN,
-    end: process.argv[2] || defaultEnd, count: Number(process.argv[3] || 7),
-  }).then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {
+  const end = args[0] || defaultEnd;
+  const count = Number(args[1] || 7);
+  daysEnding(end, count);
+  if (args.length > 3 || (args[2] && args[2] !== '--segments')) throw Error('Uso: fecha final, días y --segments opcional.');
+  const auth = env.BSC_GA4_PROPERTY_ID || env.BSC_GA4_ACCESS_TOKEN
+    ? { property: env.BSC_GA4_PROPERTY_ID, token: env.BSC_GA4_ACCESS_TOKEN }
+    : await require('./bsc-ga4-connect.cjs').session();
+  const daily = await readDaily({ ...auth, end, count });
+  if (args[2] === '--segments') {
+    const { readSegments } = require('./bsc-ga4-segments.cjs');
+    daily.breakdown = await readSegments({ ...auth, end, count });
+  }
+  return daily;
+}
+
+module.exports = { daysEnding, report, readDaily, runDaily };
+
+if (require.main === module) {
+  runDaily().then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
-
-module.exports = { daysEnding, report, readDaily };

@@ -54,7 +54,7 @@ function validRows(data, dimensionNames) {
 
 function aggregateRows(data, dimension, _days, { eventsAllowed = events, allowedValues = dimensionAllow[dimension] } = {}) {
   if (!validRows(data, [dimension, 'eventName'])) throw Error('La respuesta agregada de GA4 tiene columnas inesperadas.');
-  if (!data.rows.length) return { coverage: metadataState(data) === 'partial' ? 'partial' : 'no_data', segments: [], excluded_rows: 0 };
+  if (!data.rows?.length) return { coverage: metadataState(data) === 'partial' ? 'partial' : 'no_data', segments: [], excluded_rows: 0 };
   const grouped = new Map();
   let excluded = 0;
   for (const row of data.rows) {
@@ -70,10 +70,7 @@ function aggregateRows(data, dimension, _days, { eventsAllowed = events, allowed
     grouped.get(key)[event] += value;
   }
   const partial = metadataState(data) === 'partial';
-  const segments = Array.from(grouped, ([segment, counts]) => ({
-    segment,
-    counts: partial ? counts : counts,
-  }));
+  const segments = Array.from(grouped, ([segment, counts]) => ({ segment, counts }));
   // GA4 omits zero rows. A clean nonempty report implies zero only within that report; thresholded/partial reports do not.
   if (partial) {
     for (const entry of segments) {
@@ -90,7 +87,7 @@ function aggregateInstagram(data) {
   const allowedEvents = ['page_view', 'view_item', 'add_to_cart', 'begin_checkout', 'form_validated', 'checkout_accepted', 'wompi_step', 'checkout_error', 'purchase'];
   const dimensions = ['sessionManualAdContent', 'eventName'];
   if (!validRows(data, dimensions)) throw Error('La respuesta agregada de campaña de GA4 tiene columnas inesperadas.');
-  if (!data.rows.length) {
+  if (!data.rows?.length) {
     const partial = metadataState(data) === 'partial';
     return {
       coverage: partial ? 'partial' : 'no_data', campaign: campaignValues,
@@ -123,15 +120,14 @@ function aggregateInstagram(data) {
 }
 
 function safeItemId(value) {
-  if (typeof value !== 'string' || value.length > 50 || !/^[A-Za-z][A-Za-z0-9._-]{0,49}$/.test(value)) return false;
-  return !/^(?:ORD(?:ER)?|TXN?|PAY|USER|CUS(?:TOMER)?|CLIENT|INVOICE)/i.test(value)
-    && !/^(?:[A-F0-9]{24,}|\d{8,})$/i.test(value);
+  // Storefront sends a catalog SKU or a WooCommerce product ID. Drop arbitrary labels.
+  return typeof value === 'string' && /^(?:BSC:[A-Z0-9_-]{1,12}:\d{1,6}|BSC-[A-Z0-9_-]{1,30}|[1-9]\d{0,5})$/i.test(value);
 }
 
 function aggregateItems(data) {
   const itemEvents = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
   if (!validRows(data, ['itemId', 'eventName'])) throw Error('La respuesta agregada de producto de GA4 tiene columnas inesperadas.');
-  if (!data.rows.length) return { coverage: metadataState(data) === 'partial' ? 'partial' : 'no_data', items: [], excluded_rows: 0 };
+  if (!data.rows?.length) return { coverage: metadataState(data) === 'partial' ? 'partial' : 'no_data', items: [], excluded_rows: 0 };
   const grouped = new Map();
   let excluded = 0;
   for (const row of data.rows) {
@@ -197,6 +193,7 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
       ] } },
     }),
     query('item id', {
+      limit: '10000',
       dimensions: [{ name: 'itemId' }, { name: 'eventName' }],
       dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'], caseSensitive: true } } },
     }),

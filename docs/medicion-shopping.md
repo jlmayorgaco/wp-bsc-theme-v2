@@ -36,6 +36,24 @@ node tools/bsc-ga4-daily.cjs 2026-12-28 28
 
 El primer comando devuelve siete días completos con dos días adicionales de espera, en horario de Colombia. El segundo acepta fecha final y número de días de 1 a 90. Examinar `notes` y `daily[].checks`. Son señales para investigar. Los conteos de eventos no equivalen a usuarios únicos ni a una tasa de abandono. Para programarlo se requiere un ejecutor autorizado que renueve OAuth. No se instala una tarea recurrente al activar el tema.
 
+### Conectar el perfil local de Windows a GA4
+
+El propietario de la aplicación debe habilitar Google Analytics Data API y crear un cliente OAuth de escritorio. El usuario necesita acceso de lectura a la propiedad y, si la aplicación está en pruebas, figurar en su lista de prueba. La autorización de Google se aplica a las propiedades accesibles a la cuenta. El programa guarda un solo ID de propiedad para los informes de BSC.
+
+1. Mantener el JSON descargado de Google fuera de WordPress, Git y carpetas sincronizadas. Ejecutar `node tools/bsc-ga4-connect.cjs ID_NUMERICO RUTA_JSON` sustituyendo ambos argumentos. Solo se pasa la ruta.
+2. Abrir la dirección local de un solo uso en el navegador, elegir la cuenta autorizada y comprobar el alcance `analytics.readonly`. La aplicación usa OAuth de escritorio con PKCE y espera diez minutos. Antes de guardar la autorización comprueba una consulta real.
+3. Windows protege el cliente y la renovación con DPAPI para el usuario actual en `%LOCALAPPDATA%\BSC\ga4\reports.dpapi`. Mantener la copia del JSON original bajo custodia segura. El comando de informes usa el perfil automáticamente si no hay credenciales por variables de entorno.
+4. Ejecutar `node tools/bsc-ga4-daily.cjs 2026-12-28 7 --segments` para añadir dispositivo, navegador, canal, campaña y producto. No publicar resultados reales en el repositorio. Una dimensión ausente o sujeta a umbral limita la cobertura. Google puede omitir cifras. Comparar la compra por fecha con el cierre de WooCommerce y la cobertura separada de Wompi.
+5. Para retirar el acceso, revocar la autorización en la cuenta de Google y quitar el archivo cifrado local. En modo de prueba Google puede requerir volver a autorizar después de siete días. [Guía de OAuth de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) y [política del modo de prueba](https://support.google.com/cloud/answer/15549945).
+
+La dimensión de evento `checkout_stage` clasifica los códigos de formulario y pasarela. Los totales anteriores a su registro no permiten reconstruir cada etapa. Después de registrarla revisar una vez que Google procese eventos nuevos y contrastar `checkout_error` con la suma desglosada. No transmitir texto de errores, identificadores de pago o valores de los campos.
+
+### Comparación de fichas desde Instagram
+
+Para sesiones de Instagram orgánico dirigidas al mismo producto disponible, conservar el precio publicado y la misma selección de catálogo. Usar la URL canónica del producto y los parámetros `utm_source=instagram&utm_medium=social&utm_campaign=bsc_ficha&utm_content=compacta` para el diseño móvil compacto. Sustituir el último valor por `habitual` para la ficha estándar. Las etiquetas identifican dos enlaces. No reparten tráfico ni inician una campaña. La presentación funciona sin aceptar analítica. La atribución depende del consentimiento.
+
+Comparar periodos, productos y audiencias equivalentes. Revisar el acceso a variantes, el estado de agotado, las adiciones y las compras confirmadas. No interpretar los conteos de eventos como usuarios únicos. Para suspender la prueba basta con volver a enlazar la ficha canónica.
+
 ## Operación del catálogo
 
 - En **Productos → Google Shopping**, buscar por nombre o ID. Revisar las referencias con stock y demanda primero. Abrir cada enlace y contrastar la presentación con su envase y la foto disponible. Comprobar que cada tono se vea correctamente en la imagen usada. La vista permite detectar omisiones internas. La aprobación se consulta en Merchant Center.

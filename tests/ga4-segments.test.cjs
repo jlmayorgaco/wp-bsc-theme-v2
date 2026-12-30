@@ -69,6 +69,9 @@ test('Instagram A/B query output contains only the exact campaign and two varian
 
 test('item query retains only public-shaped item IDs and never exports URL, contact, or transaction-like strings', () => {
   assert.equal(safeItemId('BSC-ABC123'), true);
+  assert.equal(safeItemId('BSC:SK:123'), true);
+  assert.equal(safeItemId('12345'), true);
+  assert.equal(safeItemId('Free.Text'), false);
   for (const value of ['ana@example.invalid', 'https://private.invalid/?key=x', 'ORD-123456', 'TX-123456', 'user1234', '12345678']) {
     assert.equal(safeItemId(value), false);
   }
@@ -79,6 +82,13 @@ test('item query retains only public-shaped item IDs and never exports URL, cont
   assert.deepEqual(result.items, [{ item_id: 'BSC-ABC123', counts: { view_item: 9, add_to_cart: 0, begin_checkout: 0, purchase: 1 } }]);
   assert.equal(result.excluded_rows, 4);
   assert.doesNotMatch(JSON.stringify(result), /ana@|https:|ORD-123456|user1234|key=x/);
+});
+
+test('Google may omit rows completely when a dimension has no traffic', () => {
+  const empty = dimensions => ({ ...fixture(dimensions), rows: undefined, rowCount: undefined });
+  assert.equal(aggregateInstagram(empty(['sessionManualAdContent', 'eventName'])).coverage, 'no_data');
+  assert.equal(aggregateItems(empty(['itemId', 'eventName'])).coverage, 'no_data');
+  assert.equal(aggregateRows(empty(['browser', 'eventName']), 'browser').coverage, 'no_data');
 });
 
 test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, and exact Instagram filters', async () => {
