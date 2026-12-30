@@ -61,9 +61,11 @@ async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essenc
     const qty = await page.locator('.bsc__product-cart .bsc__quantity-controls').boundingBox();
     expect(qty.x + qty.width).toBeLessThanOrEqual((await pay.locator('..').boundingBox()).x);
   }
-  const firstReview = page.waitForResponse(r => new URL(r.url()).searchParams.get('wc-ajax') === reviewAction);
-  await page.locator('.footer__shopping-cart.has-items').click();
-  await firstReview;
+  // Includes a full navigation, then WooCommerce starts the first asynchronous review.
+  await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).searchParams.get('wc-ajax') === reviewAction, { timeout: 45000 }),
+    page.locator('.footer__shopping-cart.has-items').click(),
+  ]);
   await waitForReview(page);
 }
 
@@ -128,12 +130,14 @@ async function instagramCheckout(page, baseURL, analytics) {
   expect(requests).toHaveLength(0);
   await page.locator('#billing_email').fill('prueba@example.invalid');
   await expect(page.locator('#bsc-checkout-email-error')).toHaveCount(0);
-  await expect(page.locator('#billing_postcode')).toHaveValue('');
+  await expect(page.locator('[name="billing_postcode"], [name="shipping_postcode"]')).toHaveCount(0);
   await expect(page.locator('#billing_city')).toHaveValue(city);
   await page.locator('#place_order').click();
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0].get('billing_phone')).toBe('3001234567');
   expect(requests[0].get('billing_city')).toBe(city);
+  expect(requests[0].has('billing_postcode')).toBe(false);
+  expect(requests[0].has('shipping_postcode')).toBe(false);
   expect(requests[0].get('payment_method')).toBe('wompi');
   expect(requests[0].get('bsc_ga4_client_id')).toBe(analytics ? '321.1710000001' : null);
   expect(requests[0].get('bsc_ga4_session_id')).toBe(analytics ? '1710000002' : null);

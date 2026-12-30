@@ -1,13 +1,13 @@
 <?php
 /**
- * Template Name: Envios y Devoluciones
+ * Template Name: Envíos y Devoluciones
  * BSC: Politica de envios, cambios y devoluciones.
  */
 
 bsc_render_static_page_template(
 	array(
 		'page_class'        => 'page-shipping-returns',
-		'title'             => 'Politica de envios',
+		'title'             => 'Política de envíos',
 		'title_html'        => 'Pol&iacute;tica de <strong>env&iacute;os</strong>',
 		'body_class'        => 'bsc__static-body--pdf',
 		'fallback_callback' => static function (): void {

@@ -242,7 +242,7 @@ add_action( 'admin_post_bsc_workshops_continuity_csv', static function (): void 
 		wp_die( 'Sin acceso al informe.', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'bsc_workshops_continuity' );
-	$report = bsc_workshops_continuity_report( bsc_workshops_continuity_months( $_POST['months'] ?? '' ) );
+	$report = bsc_workshops_continuity_report( bsc_workshops_continuity_months( wp_unslash( $_POST['months'] ?? '' ) ) );
 	nocache_headers();
 	header( 'X-Content-Type-Options: nosniff' );
 	header( 'Content-Type: text/csv; charset=UTF-8' );

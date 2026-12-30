@@ -68,6 +68,7 @@
     "test:domain": "node tools/test-domain-guards.js",
     "test:e2e:seed": "node tools/bootstrap-playwright-fixtures.js",
     "test:e2e": "playwright test",
+    "test:checkout": "playwright test --config=playwright.checkout.config.js",
     "test:e2e:smoke": "playwright test tests/e2e/smoke --workers=1",
     "test:e2e:smoke:checkout": "playwright test tests/e2e/smoke/site-smoke.spec.js tests/e2e/smoke/checkout-edge-cases.spec.js --workers=1",
     "test:e2e:webkit": "node tools/run-webkit-gate.js",

@@ -84,6 +84,16 @@ function bsc_get_report_tabs(): array {
 	return $tabs;
 }
 
+/** Días máximos por exportación directa de ventas. */
+function bsc_reports_export_max_days(): int {
+	return max( 1, (int) apply_filters( 'bsc_reports_export_max_days', 366 ) );
+}
+
+/** Filas (pedidos) máximas por exportación directa de ventas. */
+function bsc_reports_export_max_rows(): int {
+	return max( 1, (int) apply_filters( 'bsc_reports_export_max_rows', 5000 ) );
+}
+
 // CSV export only used by ventas tab
 add_action(
 	'admin_init',
@@ -99,7 +109,7 @@ add_action(
 			wp_die( 'Sin permisos.' );
 		}
     // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Nonce is verified only and is not persisted.
-		if ( ! wp_verify_nonce( sanitize_text_field( $_GET['bsc_export_nonce'] ?? '' ), 'bsc_reports_export' ) ) {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['bsc_export_nonce'] ?? '' ) ), 'bsc_reports_export' ) ) {
 			wp_die( 'Nonce inválido.' );
 		}
 
@@ -107,6 +117,11 @@ add_action(
 		$date_start = bsc_reports_get_date( $_GET['date_start'] ?? '', $now->format( 'Y-m-01' ) );
 		$date_end   = bsc_reports_get_date( $_GET['date_end'] ?? '', $now->format( 'Y-m-d' ) );
 		$statuses   = bsc_reports_get_statuses();
+
+		$span_days = (int) ( new DateTimeImmutable( $date_start ) )->diff( new DateTimeImmutable( $date_end ) )->format( '%r%a' );
+		if ( $span_days < 0 || $span_days + 1 > bsc_reports_export_max_days() ) {
+			wp_die( esc_html( sprintf( 'El rango de la exportación debe ser de 1 a %d días. Divide el informe en periodos más cortos.', bsc_reports_export_max_days() ) ), '', array( 'response' => 400 ) );
+		}
 
 		$orders_args = array(
 			'status'       => $statuses,
@@ -122,9 +137,15 @@ add_action(
 		fputs( $out, "\xEF\xBB\xBF" );
 		fputcsv( $out, array( 'Fecha', 'Pedido #', 'Cliente', 'Email', 'Productos', 'Total', 'Estado', 'Canal', 'Origen', 'Método de pago', 'Inventario' ) );
 
+		$exported = 0;
+		$max_rows = bsc_reports_export_max_rows();
 		bsc_reports_for_each_order(
 			$orders_args,
-			function ( $order ) use ( $out ) {
+			function ( $order ) use ( $out, &$exported, $max_rows ) {
+				if ( $exported >= $max_rows ) {
+					return;
+				}
+				++$exported;
 				$items_str = implode( ' | ', array_map( fn( $i ) => $i->get_name() . ' x' . $i->get_quantity(), $order->get_items() ) );
 				$is_showroom = (bool) $order->get_meta( '_bsc_is_showroom_sale' );
 				fputcsv(
@@ -149,6 +170,9 @@ add_action(
 				);
 			}
 		);
+		if ( $exported >= $max_rows ) {
+			fputcsv( $out, array( 'Exportación limitada a ' . $max_rows . ' pedidos; acorta el rango para ver el resto.' ) );
+		}
 		fclose( $out );
 		exit;
 	}
@@ -520,6 +544,7 @@ function bsc_reports_tab_ventas(): void {
 			<a href="<?php echo esc_url( $clear_cache_url ); ?>">Limpiar cache</a>
 		</span>
 		<a href="<?php echo esc_url( $export_url ); ?>" class="button">Exportar CSV</a>
+		<span class="description"><?php echo esc_html( sprintf( 'Máximo %d días y %d pedidos por archivo.', bsc_reports_export_max_days(), bsc_reports_export_max_rows() ) ); ?></span>
 	</div>
 
 	<div class="bsc-kpi-grid">

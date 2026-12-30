@@ -8,7 +8,8 @@ class BSC_Checkout_Main_View {
 	protected $trust_items = array(
 		array(
 			'icon' => '1ICONOS_CHECKOUT.png',
-			'copy' => '<strong>Pago seguro</strong> y env&iacute;os a toda Colombia',
+			'key'  => 'payment',
+			'copy' => '',
 		),
 		array(
 			'icon' => '2ICONOS_CHECKOUT.png',
@@ -16,7 +17,8 @@ class BSC_Checkout_Main_View {
 		),
 		array(
 			'icon' => '3ICONOS_CHECKOUT.png',
-			'copy' => '<strong>100% productos originales</strong> con c&oacute;digo',
+			'key'  => 'originals',
+			'copy' => '',
 		),
 		array(
 			'icon' => '4ICONOS_CHECKOUT.png',
@@ -24,11 +26,13 @@ class BSC_Checkout_Main_View {
 		),
 		'shipping' => array(
 			'icon' => '5ICONOS_CHECKOUT.png',
-			'copy' => '<strong>Env&iacute;o gratis</strong> ',
+			'key'  => 'shipping',
+			'copy' => '',
 		),
 		array(
 			'icon' => '6ICONOS_CHECKOUT.png',
-			'copy' => '<strong>+8 años de experiencia</strong> en K-beauty',
+			'key'  => 'experience',
+			'copy' => '',
 		),
 		array(
 			'icon' => '7ICONOS_CHECKOUT.png',
@@ -38,7 +42,6 @@ class BSC_Checkout_Main_View {
 
 	public function __construct() {
 		$this->checkout = WC()->checkout();
-		$this->trust_items['shipping']['copy'] .= lcfirst( bsc_free_shipping_copy() );
 
 		require_once get_template_directory() . '/components/checkout/checkout-cart.php';
 		require_once get_template_directory() . '/components/checkout/checkout-coupons.php';
@@ -102,10 +105,23 @@ class BSC_Checkout_Main_View {
 		<?php
 	}
 
+	/** Shared claims come from bsc_trust_copy() so they match home, product, FAQ and cart. */
+	protected function get_trust_items(): array {
+		$items = $this->trust_items;
+		foreach ( $items as &$item ) {
+			if ( ! empty( $item['key'] ) ) {
+				$item['copy'] = '<strong>' . esc_html( bsc_trust_copy( $item['key'] ) ) . '</strong>';
+			}
+		}
+		unset( $item );
+
+		return $items;
+	}
+
 	protected function render_trust_signals(): void {
 		?>
 		<div class="bsc__trust-signals" role="list" aria-label="<?php echo esc_attr( html_entity_decode( 'Garant&iacute;as de compra', ENT_QUOTES, 'UTF-8' ) ); ?>">
-			<?php foreach ($this->trust_items as $trust_item) : ?>
+			<?php foreach ( $this->get_trust_items() as $trust_item ) : ?>
 				<div class="bsc__trust-item" role="listitem">
 					<div class="trust-item__img" aria-hidden="true">
 						<img

@@ -35,6 +35,47 @@ if ( ! function_exists( 'bsc_2_0_posted_on' ) ) :
 	}
 endif;
 
+if ( ! function_exists( 'bsc_available_category_links' ) ) :
+	/**
+	 * Top-level product categories that have at least one product that can be bought.
+	 *
+	 * Used by empty states so a dead end always offers somewhere to go. A category whose
+	 * products are all sold out is never suggested.
+	 *
+	 * @return array<int, array{name: string, url: string}>
+	 */
+	function bsc_available_category_links( int $limit = 4 ): array {
+		if ( ! taxonomy_exists( 'product_cat' ) ) {
+			return array();
+		}
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'parent'     => 0,
+				'hide_empty' => true,
+				'exclude'    => array( (int) get_option( 'default_product_cat', 0 ) ),
+				'orderby'    => 'count',
+				'order'      => 'DESC',
+			)
+		);
+		$links = array();
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			if ( count( $links ) >= $limit ) {
+				break;
+			}
+			$url = get_term_link( $term );
+			if ( is_string( $url ) && ( ! function_exists( 'bsc_catalog_term_has_sellable_products' ) || bsc_catalog_term_has_sellable_products( (int) $term->term_id ) ) ) {
+				$links[] = array(
+					'name' => html_entity_decode( (string) $term->name, ENT_QUOTES, 'UTF-8' ),
+					'url'  => $url,
+				);
+			}
+		}
+
+		return $links;
+	}
+endif;
+
 if ( ! function_exists( 'bsc_get_products_empty_state_html' ) ) :
 	/**
 	 * Returns the shared empty state used by product grids and AJAX filters.
