@@ -250,6 +250,69 @@ function bsc_picking_get_orders( int $limit = 50 ): array {
 	return $found;
 }
 
+/**
+ * Marca o desmarca un pedido como encargo. Solo el equipo (bandeja o edit_shop_orders).
+ * Deja una nota interna con quién y cuándo; no incluye datos del cliente.
+ * Devuelve false si no hay permiso; true si quedó en el estado pedido (haya cambiado o no).
+ */
+function bsc_picking_set_special_order( WC_Order $order, bool $flag ): bool {
+	if ( ! bsc_picking_user_can() && ! current_user_can( 'edit_shop_orders' ) ) {
+		return false;
+	}
+	if ( ( '1' === (string) $order->get_meta( '_bsc_special_order', true ) ) === $flag ) {
+		return true;
+	}
+	if ( $flag ) {
+		$order->update_meta_data( '_bsc_special_order', '1' );
+	} else {
+		$order->delete_meta_data( '_bsc_special_order' );
+	}
+	$user = wp_get_current_user();
+	$order->add_order_note(
+		sprintf(
+			'Encargo: %s por %s el %s.',
+			$flag ? 'marcado' : 'desmarcado',
+			'' !== (string) $user->display_name ? $user->display_name : 'usuario #' . $user->ID,
+			wp_date( 'Y-m-d H:i' )
+		)
+	);
+	$order->save();
+	return true;
+}
+
+/** Casilla "Encargo" en la pantalla de edición del pedido (HPOS y legado). */
+add_action( 'woocommerce_admin_order_data_after_order_details', 'bsc_picking_render_special_order_field' );
+function bsc_picking_render_special_order_field( $order ): void {
+	if ( ! $order instanceof WC_Order || ! current_user_can( 'edit_shop_orders' ) ) {
+		return;
+	}
+	wp_nonce_field( 'bsc_special_order', 'bsc_special_order_nonce' );
+	?>
+	<p class="form-field form-field-wide">
+		<input type="hidden" name="bsc_special_order_present" value="1">
+		<label for="bsc_special_order">
+			<input type="checkbox" id="bsc_special_order" name="bsc_special_order" value="1" <?php checked( '1', (string) $order->get_meta( '_bsc_special_order', true ) ); ?>>
+			Encargo (pedido especial)
+		</label>
+	</p>
+	<?php
+}
+
+add_action( 'woocommerce_process_shop_order_meta', 'bsc_picking_save_special_order_field', 20, 1 );
+function bsc_picking_save_special_order_field( $order_id ): void {
+	if ( ! current_user_can( 'edit_shop_orders' ) || empty( $_POST['bsc_special_order_present'] ) ) {
+		return;
+	}
+	$nonce = isset( $_POST['bsc_special_order_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_special_order_nonce'] ) ) : '';
+	if ( ! wp_verify_nonce( $nonce, 'bsc_special_order' ) ) {
+		return;
+	}
+	$order = wc_get_order( absint( $order_id ) );
+	if ( $order instanceof WC_Order && 'shop_order' === $order->get_type() ) {
+		bsc_picking_set_special_order( $order, ! empty( $_POST['bsc_special_order'] ) );
+	}
+}
+
 add_action( 'admin_post_bsc_picking', 'bsc_picking_handle_post' );
 function bsc_picking_handle_post(): void {
 	if ( ! bsc_picking_user_can() ) {
@@ -267,6 +330,9 @@ function bsc_picking_handle_post(): void {
 		} elseif ( 'release' === $step ) {
 			$release = bsc_picking_release( $order );
 			$result  = $release['ok'] ? 'released' : 'blocked';
+		} elseif ( 'encargo' === $step ) {
+			$on     = '1' === (string) $order->get_meta( '_bsc_special_order', true );
+			$result = bsc_picking_set_special_order( $order, ! $on ) ? ( $on ? 'encargo_off' : 'encargo_on' ) : 'denied';
 		} elseif ( 'note' === $step ) {
 			$order->update_meta_data( BSC_PICKING_NOTE_META, sanitize_textarea_field( wp_unslash( $_POST['packaging_note'] ?? '' ) ) );
 			$order->save();
@@ -309,6 +375,9 @@ function bsc_render_picking_page(): void {
 		'released'   => array( 'success', 'Salida autorizada. El pedido ya puede pasar a guía.' ),
 		'blocked'    => array( 'error', 'No se pudo autorizar: revisa los bloqueos del pedido.' ),
 		'note_saved' => array( 'success', 'Nota de empaque guardada.' ),
+		'encargo_on'  => array( 'success', 'Pedido marcado como encargo.' ),
+		'encargo_off' => array( 'success', 'Pedido desmarcado como encargo.' ),
+		'denied'      => array( 'error', 'No tienes permiso para cambiar el encargo.' ),
 		'payment'    => array( 'error', 'El pago de este pedido no está acreditado.' ),
 		'not_found'  => array( 'error', 'No se encontró el pedido o la línea.' ),
 	);
@@ -338,6 +407,13 @@ function bsc_render_picking_page(): void {
 				<div class="inside">
 					<h2>#<?php echo esc_html( $order->get_order_number() ); ?> · <?php echo esc_html( bsc_picking_kind_label( $kind ) ); ?>
 						<?php echo $has_workshop ? ' · incluye taller (no se alista)' : ''; ?></h2>
+					<?php $is_special = '1' === (string) $order->get_meta( '_bsc_special_order', true ); ?>
+					<p>
+						<?php if ( $is_special ) : ?>
+							<span class="bsc-picking__badge bsc-picking__badge--encargo" style="background:#7c3aed;color:#fff;padding:2px 8px;border-radius:3px;font-weight:600;">Encargo</span>
+						<?php endif; ?>
+						<?php echo bsc_picking_post_form( $order, 'encargo', $is_special ? 'Quitar marca de encargo' : 'Marcar como encargo' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
+					</p>
 					<p><strong>Dirección:</strong> <?php echo esc_html( '' !== $address ? $address : 'Sin dirección' ); ?></p>
 					<?php if ( '' !== (string) $order->get_customer_note() ) : ?>
 						<p><strong>Nota del cliente:</strong> <?php echo esc_html( $order->get_customer_note() ); ?></p>

@@ -112,6 +112,45 @@ try {
 	$c( bsc_picking_user_can(), 'admin opera la bandeja' );
 	ob_start(); bsc_render_picking_page(); $html = ob_get_clean();
 	$c( str_contains( $html, 'bsc_picking_nonce' ) && str_contains( $html, 'COD-M1-E1' ) && str_contains( $html, '#' . $o3->get_order_number() ), 'la página muestra nonce, ubicación y pedido' );
+
+	// Marcar / desmarcar encargo.
+	$enc_notes = fn( $o, $p ) => count( array_filter( wc_get_order_notes( array( 'order_id' => $o->get_id() ) ), fn( $n ) => str_starts_with( $n->content, $p ) ) );
+	$o12 = $make_order( array( $a => 1 ) );
+	$c( bsc_picking_set_special_order( $o12, true ), 'equipo marca encargo' );
+	$o12 = wc_get_order( $o12->get_id() );
+	$c( 'encargo' === bsc_picking_order_kind( $o12 ) && '1' === (string) $o12->get_meta( '_bsc_special_order', true ), 'el pedido queda como encargo' );
+	$notes = wc_get_order_notes( array( 'order_id' => $o12->get_id() ) );
+	$c( 1 === count( array_filter( $notes, fn( $n ) => str_starts_with( $n->content, 'Encargo: marcado' ) ) ), 'nota de marcado' );
+	ob_start(); bsc_render_picking_page(); $html = ob_get_clean();
+	$c( str_contains( $html, 'bsc-picking__badge--encargo' ) && str_contains( $html, 'Quitar marca de encargo' ), 'la fila muestra insignia Encargo y botón' );
+	$c( bsc_picking_set_special_order( $o12, true ) && 1 === $enc_notes( $o12, 'Encargo: marcado' ), 'marcar dos veces no duplica nota' );
+	$c( bsc_picking_set_special_order( $o12, false ), 'equipo desmarca encargo' );
+	$o12 = wc_get_order( $o12->get_id() );
+	$c( 'envio' === bsc_picking_order_kind( $o12 ) && '' === (string) $o12->get_meta( '_bsc_special_order', true ), 'desmarcado vuelve a envío' );
+	$c( 1 === $enc_notes( $o12, 'Encargo: desmarcado' ), 'nota de desmarcado' );
+	// Casilla de la pantalla del pedido.
+	ob_start(); bsc_picking_render_special_order_field( $o12 ); $field = ob_get_clean();
+	$c( str_contains( $field, 'bsc_special_order_nonce' ) && str_contains( $field, 'name="bsc_special_order"' ), 'la pantalla del pedido muestra la casilla' );
+	$_POST = array( 'bsc_special_order_present' => '1', 'bsc_special_order' => '1', 'bsc_special_order_nonce' => 'malo' );
+	bsc_picking_save_special_order_field( $o12->get_id() );
+	$c( '' === (string) wc_get_order( $o12->get_id() )->get_meta( '_bsc_special_order', true ), 'nonce inválido no guarda' );
+	$_POST['bsc_special_order_nonce'] = wp_create_nonce( 'bsc_special_order' );
+	bsc_picking_save_special_order_field( $o12->get_id() );
+	$c( '1' === (string) wc_get_order( $o12->get_id() )->get_meta( '_bsc_special_order', true ), 'guardado de la casilla marca encargo' );
+	unset( $_POST['bsc_special_order'] );
+	bsc_picking_save_special_order_field( $o12->get_id() );
+	$c( '' === (string) wc_get_order( $o12->get_id() )->get_meta( '_bsc_special_order', true ), 'casilla sin marcar desmarca' );
+	// Sin permiso.
+	$sub = wp_insert_user( array( 'user_login' => 'syn_log01_' . wp_generate_password( 6, false ), 'user_pass' => wp_generate_password(), 'role' => 'customer' ) );
+	wp_set_current_user( (int) $sub );
+	$c( ! bsc_picking_set_special_order( $o12, true ), 'sin permiso no marca encargo' );
+	$_POST['bsc_special_order'] = '1'; $_POST['bsc_special_order_nonce'] = wp_create_nonce( 'bsc_special_order' );
+	bsc_picking_save_special_order_field( $o12->get_id() );
+	$c( '' === (string) wc_get_order( $o12->get_id() )->get_meta( '_bsc_special_order', true ), 'sin permiso la casilla no guarda' );
+	wp_set_current_user( (int) $admin[0] );
+	require_once ABSPATH . 'wp-admin/includes/user.php';
+	wp_delete_user( (int) $sub );
+	$_POST = array();
 } finally {
 	// Orders live in HPOS tables: wp_delete_post() would leave them behind.
 	foreach ( $cleanup as $id ) {
