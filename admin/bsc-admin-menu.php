@@ -313,6 +313,16 @@ function bsc_add_admin_menu(): void {
 		'bsc_render_creators_page'
 	);
 
+	// Campaign links with measured origin - admin / shop manager
+	add_submenu_page(
+		'bsc-dashboard',
+		__( 'Enlaces de campaña BSC', 'bsc-2-0' ),
+		__( 'Enlaces de campaña', 'bsc-2-0' ),
+		'manage_woocommerce',
+		'bsc-campaign-links',
+		'bsc_render_campaign_links_page'
+	);
+
 	// 10. Contact messages - admin / shop manager
 	add_submenu_page(
 		'bsc-dashboard',
@@ -456,6 +466,7 @@ require_once get_template_directory() . '/admin/bsc-product-edit-page.php';  // 
 require_once get_template_directory() . '/admin/bsc-coupons-page.php';       // BSC-066
 require_once get_template_directory() . '/admin/bsc-header-menus-page.php';
 require_once get_template_directory() . '/admin/bsc-creators-page.php';
+require_once get_template_directory() . '/admin/bsc-campaign-links-page.php';
 require_once get_template_directory() . '/admin/bsc-contact-page.php';
 require_once get_template_directory() . '/admin/bsc-customers-page.php';
 require_once get_template_directory() . '/admin/bsc-newsletter-page.php';
