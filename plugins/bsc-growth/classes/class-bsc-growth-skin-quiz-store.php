@@ -429,8 +429,16 @@ class BSC_Growth_Skin_Quiz_Store {
 
 		$run = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::runs_table() . ' WHERE id = %d', $run_id ), ARRAY_A );
 		if ( ! $run ) { return true; }
+		$pending = (array) get_option( 'bsc_skin_quiz_migration_pending_unlink', array() );
+		if ( (int) ( $pending['id'] ?? 0 ) === $run_id && ! empty( $pending['new'] ) ) {
+			// A migration stopped after copying this selfie: remove the private copy too.
+			if ( file_exists( $pending['new'] ) && self::is_safe_private_path( (string) $pending['new'] ) ) { wp_delete_file( $pending['new'] ); clearstatcache( true, $pending['new'] ); }
+			if ( file_exists( $pending['new'] ) ) { return false; }
+			delete_option( 'bsc_skin_quiz_migration_pending_unlink' );
+		}
 		if ( ! empty( $run['image_path'] ) && file_exists( $run['image_path'] ) ) {
-			if ( ! self::is_safe_private_path( (string) $run['image_path'] ) ) { return false; }
+			// Not yet migrated selfies live in the legacy folder and must expire like any other.
+			if ( ! self::is_safe_private_path( (string) $run['image_path'] ) && ! self::is_legacy_path( (string) $run['image_path'] ) ) { return false; }
 			wp_delete_file( $run['image_path'] );
 			clearstatcache( true, $run['image_path'] );
 			if ( file_exists( $run['image_path'] ) ) { return false; }
@@ -595,6 +603,14 @@ class BSC_Growth_Skin_Quiz_Store {
 		return str_starts_with( $real_path, $real_base );
 	}
 
+	private static function is_legacy_path( string $path ): bool {
+		$upload = wp_upload_dir();
+		$legacy = realpath( trailingslashit( (string) $upload['basedir'] ) . self::PRIVATE_SUBDIR );
+		$real   = realpath( $path );
+		if ( false === $legacy || false === $real ) { return false; }
+		return str_starts_with( wp_normalize_path( $real ), trailingslashit( wp_normalize_path( $legacy ) ) );
+	}
+
 	/**
 	 * Move files written by versions that used uploads/bsc-private into the
 	 * outside-webroot directory during the one-time storage migration.
@@ -623,6 +639,12 @@ class BSC_Growth_Skin_Quiz_Store {
 				if ( $old_path && str_starts_with( wp_normalize_path( $old_path ), $prefix ) && is_file( $pending['new'] ) && hash_file( 'sha256', $old_path ) === hash_file( 'sha256', $pending['new'] ) ) {
 					$committed = $wpdb->get_var( $wpdb->prepare( 'SELECT image_path FROM ' . self::runs_table() . ' WHERE id = %d', (int) $pending['id'] ) );
 					if ( $committed === $pending['new'] ) { wp_delete_file( $old_path ); }
+				}
+				if ( ! $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::runs_table() . ' WHERE id = %d', (int) $pending['id'] ) ) ) {
+					// The run was erased while the migration was stopped: drop both copies and unblock the queue.
+					if ( $old_path && str_starts_with( wp_normalize_path( $old_path ), $prefix ) ) { wp_delete_file( $old_path ); }
+					if ( is_file( $pending['new'] ) && self::is_safe_private_path( (string) $pending['new'] ) ) { wp_delete_file( $pending['new'] ); }
+					$old_path = false;
 				}
 				if ( ! $old_path || ! file_exists( $old_path ) ) { delete_option( 'bsc_skin_quiz_migration_pending_unlink' ); }
 			}
