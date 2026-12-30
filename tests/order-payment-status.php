@@ -134,6 +134,12 @@ foreach ( array( 'processing', 'preparing', 'shipped', 'completed', 'cancelled',
 	check( str_contains( $table->column_status( $order ), 'value="' . $display['key'] . '" selected="selected"' ), "$status selection must survive reloads." );
 }
 $archived = new WC_Order( 'pending', true );
+foreach ( array( 'failed' => 'Pago no completado', 'cancelled' => 'Cancelado' ) as $status => $label ) {
+	$bar = new BSC_Order_Progress_Bar( bsc_map_order_to_bar( new WC_Order( $status ) ) );
+	ob_start();
+	$bar->render();
+	check( str_contains( ob_get_clean(), 'Estado del pedido: ' . $label ), 'Customer sees the difference between a retryable failure and a cancellation.' );
+}
 check( bsc_simplified_order_status_label( $archived ) === 'Archivado', 'Archive flag must remain authoritative.' );
 check( bsc_map_order_to_bar( $archived ) === BSC_Order_Progress_Bar::ARCHIVED, 'Archived orders keep their customer label.' );
 check( str_contains( $table->column_status( new WC_Order( 'custom-status' ) ), 'selected disabled>Estado desconocido' ), 'Unknown statuses must not silently select a paid status.' );

@@ -38,6 +38,7 @@ class BSC_Checkout_Form_View {
 	}
 
 	protected function prepare_fields(): void {
+		$this->fields['billing']['billing_cedula']['custom_attributes']['inputmode'] = 'numeric';
 		if ( ! WC()->cart->needs_shipping() ) {
 			$this->placeholder_map['billing_address_1'] = 'Dirección de facturación';
 			$this->fields['billing']['billing_address_1']['label'] = $this->placeholder_map['billing_address_1'];

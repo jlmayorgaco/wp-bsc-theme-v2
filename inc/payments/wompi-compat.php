@@ -41,7 +41,7 @@ function bsc_should_hide_wompi_gateway_branding(): bool {
  */
 function bsc_filter_wompi_gateway_title( $title, $gateway_id ): string {
 	if ( bsc_should_hide_wompi_gateway_branding() && bsc_is_wompi_gateway_id( $gateway_id ) ) {
-		return __( 'Pago en linea', 'bsc-2-0' );
+		return __( 'Pago en línea', 'bsc-2-0' );
 	}
 
 	return (string) $title;
@@ -165,6 +165,10 @@ function bsc_render_wompi_receipt( int $order_id ): void {
 		<button type="button" class="button alt bsc-wompi-receipt__button" data-bsc-wompi-open aria-describedby="bsc-wompi-status">
 			<?php esc_html_e( 'Pagar ahora', 'bsc-2-0' ); ?>
 		</button>
+		<div id="bsc-wompi-web" hidden>
+			<p>También puedes continuar con este pedido en la página de Wompi.</p>
+			<button type="button" class="button alt">Abrir Wompi en esta pestaña</button>
+		</div>
 		<p>Si el pago no abre desde Instagram, usa el menú para abrir esta página en Safari o Chrome. Si ya autorizaste un pago, verifica el cargo antes de volver a intentarlo.</p>
 		<noscript>Activa JavaScript y vuelve a cargar esta página para pagar el mismo pedido.</noscript>
 	</div>
@@ -271,10 +275,16 @@ function bsc_get_wompi_widget_inline_script(): string {
 	var status;
 	var attempt = 0;
 	var offerStatus = false;
+	var webCheckout;
+	var started = false;
 
 	function report(state, message, locked) {
 		busy = locked;
 		offerStatus = state === 'check_status';
+		if (webCheckout) {
+			// Only offer a handoff if the initial script failed before any widget opened.
+			webCheckout.hidden = started || ['timeout', 'load_error', 'unavailable'].indexOf(state) === -1;
+		}
 		buttons.forEach(function (button) {
 			button.disabled = locked && !offerStatus;
 			button.textContent = offerStatus ? 'Consultar estado del pedido' : (locked ? 'Procesando…' : 'Reintentar pago');
@@ -285,6 +295,21 @@ function bsc_get_wompi_widget_inline_script(): string {
 		}
 		// Local diagnostics only. Never include the URL, order, amount or transaction.
 		document.dispatchEvent(new CustomEvent('bsc:wompi', { detail: { state: state } }));
+	}
+
+	function continueOnWompi() {
+		if (busy || started || webCheckout.hidden) return;
+		var target = new URL('https://checkout.wompi.co/p/');
+		target.searchParams.set('public-key', data.publicKey);
+		target.searchParams.set('currency', data.currency);
+		target.searchParams.set('amount-in-cents', data.amountInCents);
+		target.searchParams.set('reference', data.reference);
+		target.searchParams.set('signature:integrity', data.signature);
+		target.searchParams.set('redirect-url', data.redirectUrl);
+		started = true;
+		++attempt;
+		report('web_checkout', 'Abriendo tu pedido en Wompi…', true);
+		window.location.href = target.toString();
 	}
 
 	function requestCheckout() {
@@ -342,6 +367,7 @@ function bsc_get_wompi_widget_inline_script(): string {
 		var waitingTimer;
 		try {
 			var checkout = createCheckout();
+			started = true;
 			checkout.open(function (result) {
 				if (settled || current !== attempt) return;
 				settled = true;
@@ -397,6 +423,15 @@ function bsc_get_wompi_widget_inline_script(): string {
 	function boot() {
 		buttons = document.querySelectorAll('[data-bsc-wompi-open]');
 		status = document.getElementById('bsc-wompi-status');
+		webCheckout = document.getElementById('bsc-wompi-web');
+		if (webCheckout) {
+			webCheckout.querySelector('button').addEventListener('click', continueOnWompi);
+			window.addEventListener('pageshow', function (event) {
+				if (event.persisted && started && data.statusUrl) {
+					report('check_status', 'Consulta el estado de tu pedido antes de volver a pagar.', true);
+				}
+			});
+		}
 		buttons.forEach(function (button) {
 			button.addEventListener('click', function (event) {
 				event.preventDefault();

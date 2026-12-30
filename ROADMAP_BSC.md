@@ -637,6 +637,57 @@ Notas:
 
 ## Backlog operativo consolidado desde tickets historicos
 
+### Recuperación de la compra móvil · 29 de diciembre de 2026
+
+[Hoja de ruta #78](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/78) · [Avance por hitos](https://github.com/jlmayorgaco/wp-bsc-theme-v2/milestones) · [Protocolo de despliegue](DEPLOYMENT.md)
+
+El primer lote combina los siete tickets del hito 1 con BSC-08 y BSC-09. La tienda debe permitir crear un pedido y volver del pago, y el equipo debe poder distinguir una interrupción de un rechazo. El estado, la evidencia y los criterios de aceptación de cada entrega se mantienen en su ticket. Las cifras comerciales y los datos de clientes quedan fuera de los tickets públicos.
+
+| Hito | Ticket | Prioridad | Entrega |
+| --- | --- | --- | --- |
+| 1 | [BSC-01](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/79) | P0 | Restablecer el despliegue de main y verificar la tienda |
+| 1 | [BSC-02](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/80) | P0 | Corregir validaciones del checkout móvil |
+| 1 | [BSC-03](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/81) | P0 | Mantener visibles el total, los campos y el botón de pago en móvil |
+| 1 | [BSC-04](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/82) | P0 | Abrir Wompi desde Instagram cuando falla la carga del módulo |
+| 1 | [BSC-05](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/83) | P0 | Recuperar un pago fallido sobre el mismo pedido |
+| 1 | [BSC-06](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/84) | P1 | Simplificar la selección de Bogotá y actualizar el envío |
+| 1 | [BSC-07](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/85) | P0 | Certificar la compra desde Instagram en iOS y Android |
+| 2 | [BSC-08](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/86) | P0 | Medir todo el embudo desde la visita hasta el pago |
+| 2 | [BSC-09](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/87) | P0 | Registrar errores del checkout sin datos personales |
+| 2 | [BSC-10](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/88) | P1 | Conciliar Wompi y WooCommerce desde BSC MCP |
+| 2 | [BSC-11](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/89) | P1 | Detectar anomalías de compra y pago |
+| 2 | [BSC-12](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/90) | P1 | Preparar un reporte diario de ventas y conversión |
+| 3 | [BSC-13](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/91) | P1 | Recuperar carritos abandonados con consentimiento |
+| 3 | [BSC-14](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/92) | P1 | Recuperar pedidos pendientes sin duplicar cobros |
+| 4 | [BSC-15](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/93) | P1 | Optimizar las fichas de producto para conversión |
+| 4 | [BSC-16](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/94) | P1 | Reducir campos y pasos del checkout |
+| 4 | [BSC-17](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/95) | P2 | Diseñar combos y rutinas de cuidado de la piel |
+| 4 | [BSC-18](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/96) | P2 | Recomendar productos complementarios |
+| 4 | [BSC-19](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/97) | P2 | Evaluar el incentivo de envío gratuito |
+| 4 | [BSC-20](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/98) | P1 | Crear páginas de entrada para campañas de Instagram |
+| 4 | [BSC-21](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/99) | P2 | Facilitar la recompra de clientes anteriores |
+
+#### Qué mide cada etapa
+
+| Señal | Fuente y alcance |
+| --- | --- |
+| `page_view`, `view_item`, `add_to_cart`, `begin_checkout` | Recorrido del navegador con consentimiento. Las métricas internas y las sesiones de GA4 tienen distinta cobertura. |
+| `form_validated` | La validación local terminó satisfactoriamente. WooCommerce aún puede bloquear el envío. |
+| `checkout_accepted` | El navegador recibió una respuesta de éxito de WooCommerce. Contar pedidos creados a partir de WooCommerce, incluidos los casos donde el navegador perdió la respuesta. |
+| `wompi_step` | Intento de abrir el módulo, espera del resultado, salida al checkout alojado, cierre, regreso o consulta de estado. Ninguna de estas señales acredita un débito. |
+| `checkout_error` | El parámetro `checkout_stage` distingue validación, ciudades, recálculo, disponibilidad de medios, envío del pedido y errores de carga o apertura de Wompi. |
+| Transacción iniciada y resultado | Se verifican con el proveedor en BSC-10. La ausencia de una referencia no basta para atribuir un abandono o un error técnico. |
+| Venta confirmada | Estados de pago y conciliación del servidor. Contrastar `purchase` con pedidos pagados de origen web y separar devoluciones, reintentos y cobros por enlace. |
+
+La medición del formulario evita duplicar pasos por recarga de la misma bolsa durante un intento. Los errores y estados del módulo se agrupan por etapa en ráfagas de 1,5 segundos. Son señales de diagnóstico y pueden repetirse por pedido. No se envían textos del proveedor ni campos personales en estos eventos.
+
+#### Salida y seguimiento
+
+1. Revisar diferencias en MVP2, ejecutar las pruebas móviles y verificar el despliegue de cada lote por PR a main. El restablecimiento del flujo quedó comprobado en el [PR #100](https://github.com/jlmayorgaco/wp-bsc-theme-v2/pull/100).
+2. Validar Instagram en iOS y Android físicos. Documentar por separado lo simulado y lo comprobado en equipos reales.
+3. Comparar semanas equivalentes en hora de Colombia. Registrar cobertura, conversión por etapa, ventas web pagadas, ticket medio y margen. Mantener separadas las sesiones con consentimiento y los pedidos del servidor.
+4. Activar recuperación solo para contactos elegibles. Probar exclusiones y cancelaciones antes de cualquier envío. Evaluar las mejoras de conversión de forma independiente para poder atribuir los resultados.
+
 ### Automatización y crecimiento de BSC
 
 **Plan del 22 de diciembre de 2026 · MVP2.** Objetivo de dirección para un mes calendario completo en Colombia **COP 20.000.000 de ventas netas de todo el negocio**, incluidas entradas a talleres. El éxito sostenido requiere tres meses seguidos, contribución positiva tras adquisición y atención, caja para reponer y entregas dentro del plazo. Informar también utilidad operativa después de gastos fijos. El importe es una meta de trabajo, sin fecha garantizada.

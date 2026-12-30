@@ -73,16 +73,16 @@ function bsc_render_checkout_city_field( string $key, array $field, string $coun
 		$saved         = '';
 	}
 	$matches = array();
-	foreach ( $cities as $code => $label ) {
+	foreach ( $cities as $code => $city_label ) {
 		if ( '' === $saved ) {
 			break;
 		}
-		if ( $value === (string) $code || $value === bsc_format_checkout_city_option_value( (string) $code, $label )
-			|| $saved === bsc_normalize_shipping_text( $label ) ) {
+		if ( $value === (string) $code || $value === bsc_format_checkout_city_option_value( (string) $code, $city_label )
+			|| $saved === bsc_normalize_shipping_text( $city_label ) ) {
 			$selected_code = (string) $code;
 			break;
 		}
-		if ( $saved === bsc_normalize_shipping_text( preg_replace( '/\s*\([^()]+\)$/', '', $label ) ) ) {
+		if ( $saved === bsc_normalize_shipping_text( preg_replace( '/\s*\([^()]+\)$/', '', $city_label ) ) ) {
 			$matches[] = (string) $code;
 		}
 	}

@@ -18,6 +18,7 @@ function esc_html_e( $text, ...$args ) { echo htmlspecialchars( $text ); }
 function esc_attr_e( $text, ...$args ) { echo htmlspecialchars( $text ); }
 function esc_html__( $text, ...$args ) { return htmlspecialchars( $text ); }
 function esc_attr( $text ) { return htmlspecialchars( $text ); }
+function esc_url( $text ) { return htmlspecialchars( $text ); }
 function esc_html( $text ) { return htmlspecialchars( $text ); }
 function wp_kses_post( $html ) { return $html; }
 function wc_print_notice( $message, $type ) { echo htmlspecialchars( $message ); }
@@ -52,4 +53,22 @@ foreach ( array(
 		throw new RuntimeException( 'Checkout availability regression: ' . $label );
 	}
 	echo 'PASS ' . $label . PHP_EOL;
+}
+
+// The guest retry page is rendered separately from the normal checkout.
+$order = new class {
+	public function get_order_item_totals() { return array(); }
+	public function get_items() { return array(); }
+	public function needs_payment() { return true; }
+	public function get_checkout_payment_url() { return '/checkout/order-pay/123/?key=local'; }
+};
+foreach ( array( array(), array( 'wompi' ) ) as $available_gateways ) {
+	ob_start();
+	require dirname( __DIR__ ) . '/woocommerce/checkout/form-pay.php';
+	$html = ob_get_clean();
+	if ( (int) ! empty( $available_gateways ) !== substr_count( $html, 'id="place_order"' )
+		|| (int) empty( $available_gateways ) !== substr_count( $html, 'href="/checkout/order-pay/123/?key=local"' ) ) {
+		throw new RuntimeException( 'Retry should keep the same order and only offer payment when a gateway is available.' );
+	}
+	echo 'PASS retry ' . ( empty( $available_gateways ) ? 'outage' : 'recovered' ) . PHP_EOL;
 }

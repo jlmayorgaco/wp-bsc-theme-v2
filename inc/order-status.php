@@ -224,7 +224,7 @@ function bsc_map_order_status_to_bar( string $wc_status ): string {
 		'completed'    => BSC_Order_Progress_Bar::SHIPPED,
 		'refunded'     => BSC_Order_Progress_Bar::CANCELLED,
 		'cancelled'    => BSC_Order_Progress_Bar::CANCELLED,
-		'failed'       => BSC_Order_Progress_Bar::CANCELLED,
+		'failed'       => BSC_Order_Progress_Bar::FAILED,
 		'bsc-archived' => BSC_Order_Progress_Bar::ARCHIVED,
 	);
 	return $map[ $wc_status ] ?? BSC_Order_Progress_Bar::CANCELLED;

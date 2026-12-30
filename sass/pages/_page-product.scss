@@ -523,6 +523,10 @@
   gap: 30px;
 }
 
+.footer__checkout-label {
+  display: none;
+}
+
 @media (max-width: 768px) {
 
   // Reserve the chat slot from its server-rendered mount, before the lazy script runs.
@@ -531,6 +535,7 @@
     --product-bar-icon: 46px;
     --product-bar-slot: calc(var(--product-bar-icon) + var(--product-bar-gap));
     --product-bar-chat: 0px;
+    --product-bar-pay-extra: 0px;
     --product-bar-bottom: calc(12px + env(safe-area-inset-bottom));
 
     @media (max-width: 374px) {
@@ -540,6 +545,30 @@
 
     &:has([data-bsc-web]) {
       --product-bar-chat: var(--product-bar-slot);
+    }
+
+    &:has(.bsc__product-cart .bsc__quantity-controls):has(.footer__shopping-cart.has-items) {
+      --product-bar-pay-extra: clamp(24px, 10vw, 42px);
+
+      .bsc.footer .footer__shopping-cart.has-items {
+        width: calc(var(--product-bar-icon) + var(--product-bar-pay-extra));
+        border-radius: 24px;
+        background: #333;
+        color: #fff;
+        text-decoration: none;
+        animation: none;
+
+        .bsc-icon--bag {
+          display: none;
+        }
+
+        .footer__checkout-label {
+          display: inline;
+          font-size: 0.9375rem;
+          font-weight: 700;
+          letter-spacing: normal;
+        }
+      }
     }
 
     &:has(.bsc__product-cart--add-to-cart-button) .bsc-web__launcher,
@@ -653,7 +682,7 @@
       box-sizing: border-box;
       width: 100%;
       margin: 0;
-      padding: 12px calc(var(--product-bar-gap) + 2 * var(--product-bar-slot) + var(--product-bar-chat)) var(--product-bar-bottom) var(--product-bar-gap);
+      padding: 12px calc(var(--product-bar-gap) + 2 * var(--product-bar-slot) + var(--product-bar-chat) + var(--product-bar-pay-extra)) var(--product-bar-bottom) var(--product-bar-gap);
       border-top: 1px solid #eee;
       background: #fff;
 

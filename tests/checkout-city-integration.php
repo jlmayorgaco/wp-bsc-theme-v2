@@ -43,6 +43,10 @@ try {
 		bsc_city_check( 'MEDELLIN (ANT)' === $order->get_billing_city() && $expected === $order->get_shipping_city(), 'Distinct billing and delivery destinations survive ' . $name );
 	}
 	$field = array( 'required' => true, 'id' => 'billing_city' );
+	foreach ( array( '', '11001000', 'Bogotá', '05001000' ) as $saved ) {
+		$html = bsc_render_checkout_city_field( 'billing_city', $field, 'CO', 'Cundinamarca', $saved );
+		bsc_city_check( str_contains( $html, 'aria-label="Selecciona una ciudad"' ) && preg_match( '/<label[^>]+>\s*Selecciona una ciudad/', $html ), 'City field label never inherits a city option' );
+	}
 	foreach ( array( '05001000', 'MEDELLIN (ANT)', 'MEDELLIN (ANT) (05001000)', 'Medellín' ) as $saved ) {
 		$html = bsc_render_checkout_city_field( 'billing_city', $field, 'CO', 'Antioquia', $saved );
 		bsc_city_check( 1 === substr_count( $html, 'selected=' ) && str_contains( $html, 'value="MEDELLIN (ANT) (05001000)" selected=' ), 'One valid city restored from ' . $saved );
