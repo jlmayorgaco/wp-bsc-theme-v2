@@ -51,6 +51,7 @@ add_filter( 'language_attributes', static function ( $attributes ) {
 } );
 require_once get_template_directory() . '/inc/contact-store.php';
 require_once get_template_directory() . '/inc/newsletter-store.php';
+require_once get_template_directory() . '/inc/register-customer.php';
 require_once get_template_directory() . '/inc/bsc-static-pages.php';
 require_once get_template_directory() . '/inc/bsc-url-helpers.php';
 require_once get_template_directory() . '/inc/local-url-scheme.php';

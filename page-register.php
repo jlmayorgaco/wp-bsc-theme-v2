@@ -38,14 +38,12 @@ if ( 'POST' === $request_method && isset( $_POST['email'] ) ) {
 		$first_name = $name_parts[0];
 		$last_name  = $name_parts[1] ?? '';
 
-		$user_id = wp_insert_user(
+		$user_id = bsc_register_customer(
 			array(
-				'user_login' => $email,
-				'user_pass'  => $password,
-				'user_email' => $email,
+				'email'      => $email,
+				'password'   => $password,
 				'first_name' => $first_name,
 				'last_name'  => $last_name,
-				'role'       => 'customer',
 			)
 		);
 
@@ -66,7 +64,9 @@ if ( 'POST' === $request_method && isset( $_POST['email'] ) ) {
 			exit;
 		}
 
-		$registration_error = 'Hubo un error al crear la cuenta. Intenta con otro correo.';
+		$registration_error = is_wp_error( $user_id ) && 'email_exists' === $user_id->get_error_code()
+			? 'Este correo ya est&aacute; registrado. Intenta iniciar sesi&oacute;n.'
+			: 'Hubo un error al crear la cuenta. Intenta con otro correo.';
 	}
 }
 
