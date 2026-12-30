@@ -74,6 +74,12 @@ function bsc_get_report_tabs(): array {
 			'label'    => 'Análisis comercial',
 			'callback' => 'bsc_reports_tab_negocio',
 		);
+		if ( function_exists( 'bsc_reports_tab_continuidad_talleres' ) ) {
+			$tabs['continuidad-talleres'] = array(
+				'label'    => 'Continuidad talleres',
+				'callback' => 'bsc_reports_tab_continuidad_talleres',
+			);
+		}
 	}
 	return $tabs;
 }
