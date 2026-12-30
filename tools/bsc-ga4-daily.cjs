@@ -2,7 +2,8 @@
 // Read-only Google Analytics Data API. Reports aggregate event counts, never user or transaction identifiers.
 const events = [
   'page_view', 'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'remove_from_cart', 'view_cart',
-  'begin_checkout', 'add_shipping_info', 'add_payment_info', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
+  'begin_checkout', 'add_shipping_info', 'add_payment_info', 'form_validated', 'checkout_accepted',
+  'wompi_step', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
 ];
 
 function daysEnding(end, count = 7) {
@@ -32,6 +33,7 @@ function report(data, days) {
     byDay.get(key)[event] += Number(value);
   }
   const notes = [];
+  notes.push('checkout_error se cuenta de forma agregada por nombre de evento; este reporte no desglosa el parámetro checkout_stage.');
   if (data.metadata?.subjectToThresholding || data.metadata?.dataLossFromOtherRow || data.metadata?.samplingMetadatas?.length) {
     notes.push('Google indica umbrales, agrupación o muestreo. La cobertura puede ser parcial.');
   }
@@ -45,6 +47,10 @@ function report(data, days) {
       checks.push('Vistas sin actividad comercial registrada. Comprobar con una visita consentida.');
     }
     if (counts.begin_checkout && !counts.purchase) checks.push('Inicio de pago sin compra observada ese día. Contrastar con WooCommerce.');
+    if (counts.begin_checkout > counts.form_validated) checks.push('Conteo diario: hay más inicios de checkout que validaciones locales. Revisar consentimiento y errores del formulario.');
+    if (counts.form_validated > counts.checkout_accepted) checks.push('Conteo diario: hay más validaciones que aceptaciones de WooCommerce. Contrastar errores y pedidos creados.');
+    if (counts.checkout_accepted > counts.wompi_step) checks.push('Conteo diario: hay más pedidos aceptados que pasos de Wompi. Revisar medios de pago y consentimiento.');
+    if (counts.wompi_step > counts.purchase) checks.push('Conteo diario: hay más pasos de Wompi que compras observadas. Contrastar estado del proveedor y pago en WooCommerce.');
     if (counts.checkout_error) checks.push('Revisar errores al enviar pedidos y estados de Wompi.');
     return { date, counts, checks };
   });
