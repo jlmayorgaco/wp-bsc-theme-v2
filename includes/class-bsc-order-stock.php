@@ -598,8 +598,21 @@ final class BSC_Order_Stock {
 			if ( ! $order || ( ! $cancelled && ( $order->get_date_paid() || $order->is_paid() ) ) ) {
 				return true;
 			}
-			if ( 'expired' === $reason && (int) $order->get_meta( '_bsc_stock_reservation_expires', true ) > time() ) {
-				return true;
+			if ( 'expired' === $reason ) {
+				$expires = (int) $order->get_meta( '_bsc_stock_reservation_expires', true );
+				if ( ! $expires || $expires > time() ) {
+					return true;
+				}
+				// Recheck under the stock lock. WooCommerce's cancellation filter does
+				// not run when our independent reservation timer fires.
+				$deadline = function_exists( 'bsc_wompi_pending_deadline' ) ? bsc_wompi_pending_deadline( $order ) : 0;
+				if ( $deadline ) {
+					$args = array( $order_id );
+					if ( ! wp_next_scheduled( 'bsc_expire_stock_reservation', $args ) ) {
+						return wp_schedule_single_event( $deadline, 'bsc_expire_stock_reservation', $args, true );
+					}
+					return true;
+				}
 			}
 			$cycle = (string) $order->get_meta( '_bsc_stock_reservation_expires', true );
 			foreach ( $order->get_items() as $item ) {

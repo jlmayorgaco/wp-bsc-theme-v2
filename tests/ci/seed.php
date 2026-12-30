@@ -3,6 +3,7 @@ if ( ! defined( 'BSC_CHECKOUT_CI' ) || ! BSC_CHECKOUT_CI || ! defined( 'WP_CLI' 
 	exit( 1 );
 }
 foreach ( array(
+	'woocommerce_custom_orders_table_enabled' => 'yes',
 	'woocommerce_default_country' => 'CO:Cundinamarca',
 	'woocommerce_currency' => 'COP',
 	'woocommerce_price_num_decimals' => '0',

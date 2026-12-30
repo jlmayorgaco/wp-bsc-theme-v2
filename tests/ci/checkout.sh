@@ -37,10 +37,15 @@ test -s "$site/wp-includes/js/jquery/jquery.min.js"
 
 # Run the real order, inventory, consent and email hooks with synthetic inputs.
 wp eval 'bsc_bp_maybe_install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
+failed=0
 for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration; do
   echo "WooCommerce / $suite"
-  BSC_LOCAL_INTEGRATION=1 php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php"
+  if ! BSC_LOCAL_INTEGRATION=1 HTTP_HOST=bsc.local HTTPS=on php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php" | tee "$root/$suite.log"; then
+    failed=1
+  fi
+  grep -q '^PASS ' "$root/$suite.log" || failed=1
 done
+if ((failed)); then exit 1; fi
 
 # Terminate TLS on loopback so browser cookies behave like the local test site.
 sudo apt-get install -y nginx

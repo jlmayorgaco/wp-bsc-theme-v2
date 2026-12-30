@@ -355,6 +355,37 @@ try {
 	bsc_ga4_deliver_order_event( 'purchase', $web_id, 1 );
 	$payload = $calls[8]['events'][0]['params'] ?? array();
 	ga4_test( 9 === count( $calls ) && $payload['transaction_id'] === (string) $ready->get_order_number() && 'COP' === $payload['currency'] && 24000 === $payload['value'] && '321.1710000001' === $calls[8]['client_id'] && ! empty( $payload['session_id'] ), 'Repeated Wompi approval and retry produce one consented COP purchase with the original session' );
+
+	// Compare the very same verified fixture with DW-03. Never write to a warehouse
+	// or request a refund from the provider in this local test.
+	bsc_business_load();
+	require_once dirname( __DIR__ ) . '/plugins/bsc-business/warehouse/bootstrap.php';
+	$partial = wc_create_refund( array(
+		'order_id'       => $web_id,
+		'amount'         => 12000,
+		'refund_payment' => false,
+		'restock_items'  => false,
+		'line_items'     => array( array_key_first( $ready->get_items() ) => array( 'qty' => 1, 'refund_total' => 12000 ) ),
+	) );
+	ga4_test( $partial instanceof WC_Order_Refund, 'Partial local refund is recorded without contacting Wompi' );
+	$cleanup[] = $partial->get_id();
+	for ( $pass = 1; $pass <= 3; ++$pass ) {
+		bsc_wompi_reconcile_transaction( $tx );
+		bsc_ga4_deliver_order_event( 'purchase', $web_id, 1 );
+		bsc_ga4_deliver_order_event( 'refund', $partial->get_id(), 0 );
+		$projection = BSC\Warehouse\Projector::project( wc_get_order( $web_id ) );
+		$events = $projection['events'];
+		$sale = $events[ $web_id . ':sale' ]['row'];
+		$return = $events[ $web_id . ':refund-' . $partial->get_id() ]['row'];
+		ga4_test( null === $projection['excluded'] && 2 === count( $events )
+			&& 'wompi' === $sale['method'] && 'web' === $sale['channel'] && 1 === $sale['orders']
+			&& $tx->amount_in_cents === $sale['cash'] && -1200000 === $return['cash']
+			&& 0 === $return['orders'] && 0 === $sale['issues'] + $return['issues'],
+			'One matching DW sale and one partial refund after replay ' . $pass );
+		ga4_test( 10 === count( $calls ) && 'refund' === $calls[9]['events'][0]['name']
+			&& $payload['transaction_id'] === $calls[9]['events'][0]['params']['transaction_id'],
+			'One intercepted purchase and one linked refund after replay ' . $pass );
+	}
 } finally {
 	if ( isset( $original_settings ) ) {
 		Wompi_Portal_Pagos_Main::$settings = $original_settings;

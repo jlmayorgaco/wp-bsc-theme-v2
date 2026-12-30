@@ -254,6 +254,14 @@ try {
 	$old->set_payment_method( 'bacs' );
 	bsc_qa_check( apply_filters( 'woocommerce_cancel_unpaid_order', true, $old ), 'Other payment gateways are unchanged' );
 	bsc_qa_check( bsc_wompi_waiting_for_bank( $waiting ) && $stock === bsc_qa_stock() && ! $waiting->get_date_paid(), 'A verified pending return prevents repeat checkout without marking as paid or adjusting stock' );
+	$waiting->update_meta_data( '_bsc_stock_reservation_expires', time() - 1 );
+	$waiting->save_meta_data();
+	$args = array( $waiting->get_id() );
+	wp_clear_scheduled_hook( 'bsc_expire_stock_reservation', $args );
+	$deadline = (int) $waiting->get_meta( '_bsc_wompi_pending_at' ) + array_sum( BSC_WOMPI_RETRY_DELAYS );
+	BSC_Order_Stock::expire( $waiting->get_id() );
+	BSC_Order_Stock::expire( $waiting->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock() && $deadline === wp_next_scheduled( 'bsc_expire_stock_reservation', $args ), 'Stock expiry preserves the reservation only until the original bank deadline' );
 	$other = bsc_qa_transaction( $order, 'DECLINED', '-earlier' );
 	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $other ) ) && 'pending' === wc_get_order( $order->get_id() )->get_status() && $stock === bsc_qa_stock(), 'A different failed attempt cannot release the current bank reservation' );
 	ob_start();
@@ -267,6 +275,23 @@ try {
 	$resolved = wc_get_order( $order->get_id() );
 	bsc_qa_check( $resolved->is_paid() && $resolved->get_transaction_id() === $tx->id && '' === $resolved->get_meta( '_bsc_wompi_pending_id' ), 'Status checks reconcile the stored approval' );
 	bsc_qa_check( $stock === $before_reservation - 1 && bsc_qa_stock() === $stock && 1 === bsc_qa_verify_note_count( $order->get_id() ), 'Repeated status checks preserve the original stock reservation and single verification note' );
+	BSC_Order_Stock::expire( $resolved->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock(), 'Stale expiry cannot release a paid order' );
+
+	$order = bsc_qa_order();
+	$tx = bsc_qa_transaction( $order, 'PENDING' );
+	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock - 1, 'Pending webhook holds a single unit' );
+	$expired = wc_get_order( $order->get_id() );
+	$expired->update_meta_data( '_bsc_stock_reservation_expires', time() - 1 );
+	$expired->update_meta_data( '_bsc_wompi_pending_at', time() - array_sum( BSC_WOMPI_RETRY_DELAYS ) );
+	$expired->save_meta_data();
+	BSC_Order_Stock::expire( $expired->get_id() );
+	BSC_Order_Stock::expire( $expired->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock() && ! wc_get_order( $expired->get_id() )->get_date_paid(), 'Unresolved transfer releases once at the deadline without recognizing payment' );
+	$tx->status = 'APPROVED';
+	foreach ( array( 1, 2 ) as $pass ) {
+		bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock - 1 && 1 === bsc_qa_verify_note_count( $expired->get_id() ), 'Late approval after expiry allocates exactly once, pass ' . $pass );
+	}
 } finally {
 	wp_set_current_user( 0 );
 	if ( null === $qa_prior_inbox ) {

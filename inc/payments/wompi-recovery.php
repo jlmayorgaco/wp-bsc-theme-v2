@@ -25,13 +25,22 @@ function bsc_wompi_guard_pending_expiry( $cancel, $order ): bool {
 	if ( $order->get_date_paid() || $order->get_meta( '_bsc_wompi_approved_id', true ) ) {
 		return false;
 	}
+	return 0 === bsc_wompi_pending_deadline( $order );
+}
+
+/** Shared cutoff for WooCommerce cancellation and the theme's own stock expiry. */
+function bsc_wompi_pending_deadline( WC_Order $order ): int {
+	if ( 'wompi' !== $order->get_payment_method() || 'pending' !== $order->get_status() ) {
+		return 0;
+	}
 	$id = $order->get_meta( '_bsc_wompi_pending_id', true );
 	$at = $order->get_meta( '_bsc_wompi_pending_at', true );
 	if ( ! bsc_wompi_valid_transaction_id( $id ) || ! is_scalar( $at ) || ! ctype_digit( (string) $at ) ) {
-		return true;
+		return 0;
 	}
-	$age = time() - (int) $at;
-	return $age < 0 || $age >= array_sum( BSC_WOMPI_RETRY_DELAYS );
+	$now = time();
+	$ttl = array_sum( BSC_WOMPI_RETRY_DELAYS );
+	return (int) $at <= $now && (int) $at > $now - $ttl ? (int) $at + $ttl : 0;
 }
 
 /**
