@@ -54,6 +54,7 @@ class BSC_Order_View {
 		<main class="bsc bsc__page <?php echo esc_attr( implode( ' ', $this->page_classes ) ); ?>">
 			<div class="bsc__container bsc__thankyou-container">
 			<?php $this->render_header(); ?>
+			<?php $this->render_actions( true ); ?>
 			<?php $this->render_overview(); ?>
 
 			<div class="bsc__order-review product-details-and-shipping">
@@ -292,13 +293,14 @@ class BSC_Order_View {
 		<?php
 	}
 
-	private function render_actions(): void {
-		if ( empty( $this->actions ) ) {
+	private function render_actions( bool $payment = false ): void {
+		$actions = array_filter( $this->actions, static fn( $action ) => ! empty( $action['payment'] ) === $payment );
+		if ( empty( $actions ) ) {
 			return;
 		}
 		?>
 		<div class="bsc__thankyou-actions">
-			<?php foreach ( $this->actions as $action ) : ?>
+			<?php foreach ( $actions as $action ) : ?>
 				<?php
 				$label = isset( $action['label'] ) ? (string) $action['label'] : '';
 				$url   = isset( $action['url'] ) ? (string) $action['url'] : '';

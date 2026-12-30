@@ -7,6 +7,7 @@ class BSC_Order_Progress_Bar {
 	public const SHIPPED          = 'shipped';
 	public const DONE             = 'done';
 	public const CANCELLED        = 'cancelled';
+	public const FAILED           = 'failed';
 	public const REFUNDED         = 'refunded';
 	public const ARCHIVED         = 'archived';
 	public const DISPLAY_STANDARD = 'standard';
@@ -27,7 +28,7 @@ class BSC_Order_Progress_Bar {
 			default        => $status,
 		};
 
-		$valid        = array( self::PENDING, self::ON_HOLD, self::RECEIVED, self::SHIPPED, self::CANCELLED, self::ARCHIVED );
+		$valid        = array( self::PENDING, self::ON_HOLD, self::RECEIVED, self::SHIPPED, self::CANCELLED, self::FAILED, self::ARCHIVED );
 		$this->status = in_array( $status, $valid, true ) ? $status : self::CANCELLED;
 	}
 
@@ -37,11 +38,12 @@ class BSC_Order_Progress_Bar {
 	}
 
 	public function render(): void {
-		if ( in_array( $this->status, array( self::PENDING, self::ON_HOLD, self::CANCELLED, self::ARCHIVED ), true ) ) {
+		if ( in_array( $this->status, array( self::PENDING, self::ON_HOLD, self::CANCELLED, self::FAILED, self::ARCHIVED ), true ) ) {
 			$single_labels = array(
 				self::PENDING   => 'Pendiente de pago',
 				self::ON_HOLD   => 'Pago por confirmar',
 				self::CANCELLED => 'Cancelado',
+				self::FAILED    => 'Pago no completado',
 				self::ARCHIVED  => 'Archivado',
 			);
 			$single_label = $single_labels[ $this->status ];

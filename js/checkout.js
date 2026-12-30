@@ -64,6 +64,7 @@ jQuery(function ($) {
     return !String($input.val() || '').trim();
   }
 
+  let noticeTimer;
   function showCheckoutNotice(message, type) {
     let $notice = $('#bsc-checkout-notice');
 
@@ -78,7 +79,24 @@ jQuery(function ($) {
       .stop(true)
       .fadeIn(200);
 
-    setTimeout(() => $notice.fadeOut(400), 5000);
+    window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => $notice.fadeOut(400), 5000);
+  }
+
+  function showFieldError($input, message) {
+    markError($input);
+    const errorId = 'bsc-checkout-' + $input.attr('name').replace(/^billing_/, '') + '-error';
+    if (document.getElementById(errorId)) return;
+    const previous = $input.attr('aria-describedby');
+    const $error = $('<span>', { id: errorId, role: 'alert', class: 'bsc-field-error' })
+      .text(message)
+      .insertAfter($input);
+    $input.attr('aria-describedby', [previous, errorId].filter(Boolean).join(' '));
+    $input.one('input.bscField change.bscField', () => {
+      $error.remove();
+      if (previous) $input.attr('aria-describedby', previous);
+      else $input.removeAttr('aria-describedby');
+    });
   }
 
   function validateCheckoutPhone($form) {
@@ -91,20 +109,7 @@ jQuery(function ($) {
       $phone.val(local);
       return false;
     }
-    markError($phone);
-    const errorId = 'bsc-checkout-phone-error';
-    if (!document.getElementById(errorId)) {
-      const previous = $phone.attr('aria-describedby');
-      const $error = $('<span>', { id: errorId, role: 'alert', class: 'woocommerce-error' })
-        .text(raw ? 'Escribe tu celular de 10 dígitos, por ejemplo 300 123 4567.' : 'Escribe tu celular para coordinar la entrega.')
-        .insertAfter($phone);
-      $phone.attr('aria-describedby', [previous, errorId].filter(Boolean).join(' '));
-      $phone.one('input.bscPhone change.bscPhone', () => {
-        $error.remove();
-        if (previous) $phone.attr('aria-describedby', previous);
-        else $phone.removeAttr('aria-describedby');
-      });
-    }
+    showFieldError($phone, raw ? 'Escribe tu celular de 10 dígitos, por ejemplo 300 123 4567.' : 'Escribe tu celular para coordinar la entrega.');
     return true;
   }
 
@@ -116,9 +121,18 @@ jQuery(function ($) {
       const $input = $(this).find('input:not([type=hidden]):enabled,select:enabled,textarea:enabled').first();
       if (!$input.length || !$input.is(':visible')) return;
       if ($input.attr('name') === 'billing_phone') return;
+      if ($input.is('[name="billing_email"]') && !isFieldEmpty($input)) {
+        // WooCommerce disables the browser's form validation. Catch typos before the AJAX request.
+        const email = $input.val().trim();
+        if ($input[0].validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showFieldError($input, 'Revisa tu correo. Debe tener un formato como nombre@ejemplo.com.');
+          hasError = true;
+        }
+        return;
+      }
       if (!$input.is('[required],[aria-required=true]') && !$(this).hasClass('validate-required')) return;
       if (isFieldEmpty($input)) {
-        markError($input);
+        showFieldError($input, $input.is('select') ? 'Selecciona una opción para continuar.' : 'Completa este campo para continuar.');
         hasError = true;
       }
     });
@@ -249,8 +263,23 @@ jQuery(function ($) {
   }
 
   function updateCityPlaceholder() {
+    // Bogotá is grouped with Cundinamarca by the shipping plugin. Keep its stored codes intact.
+    const bogota = document.querySelector('#billing_city option[value$="(11001000)"], #billing_city option[value="11001000"]');
+    if (bogota) {
+      bogota.textContent = 'Bogotá D.C.';
+      const placeholder = document.querySelector('#billing_city option[value=""]');
+      if (placeholder && placeholder.nextElementSibling !== bogota) {
+        const selected = bogota.selected;
+        placeholder.after(bogota);
+        if (selected) bogota.selected = true;
+      }
+    }
     $('#billing_city').attr('aria-label', 'Selecciona una ciudad');
     $('#billing_city option:first-child').text('Selecciona una ciudad');
+  }
+
+  function clarifyDepartment() {
+    $('#billing_state option[value="Cundinamarca"]').text('Bogotá D.C. y Cundinamarca');
   }
 
   function setupShippingToggle() {
@@ -267,6 +296,8 @@ jQuery(function ($) {
   function init() {
     setupCityLoader();
     setupShippingToggle();
+    clarifyDepartment();
+    $(document.body).on('country_to_state_changed', clarifyDepartment);
     updateCityPlaceholder();
     toggleShippingVisibility();
   }
@@ -360,12 +391,10 @@ jQuery(function ($) {
       return;
     }
     const $form = $(form);
+    $('#bsc-checkout-notice').stop(true).hide();
     if (validateRequiredFields($form)) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      const first = $form.find('.has-error :input').first();
-      const label = first.attr('aria-label') || first.attr('placeholder') || 'campo obligatorio';
-      showCheckoutNotice('Revisa el campo «' + label + '».', 'error');
       scrollToFirstError($form);
     }
   }, true);

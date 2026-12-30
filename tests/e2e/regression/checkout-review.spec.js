@@ -25,7 +25,7 @@ async function chooseCity(page, state, code) {
   return city;
 }
 
-async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence') {
+async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence', instagram = false) {
   test.skip(new URL(baseURL).hostname !== 'bsc.local', 'Requires the isolated local BSC catalog and checkout');
   await page.context().addCookies(['analytics', 'meta'].map(key => ({
     name: 'bsc_' + key + '_consent', url: origin, value: 'denied',
@@ -38,8 +38,16 @@ async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essenc
     if (req.method() !== 'GET' && !allowed.has(action)) return route.abort();
     return route.continue();
   });
-  await page.goto(origin + '/product/' + slug + '/');
+  await page.goto(origin + '/product/' + slug + '/' + (instagram ? '?utm_source=ig&utm_medium=social' : ''),
+    instagram ? { referer: 'https://l.instagram.com/' } : {});
   await page.locator('.bsc__product-cart .bsc__button-add-to-cart:visible:not([disabled])').first().click();
+  if (instagram && page.viewportSize().width <= 768) {
+    const pay = page.locator('.footer__shopping-cart.has-items .footer__checkout-label');
+    await expect(pay).toBeInViewport();
+    await expect(pay).toHaveText('Pagar');
+    const qty = await page.locator('.bsc__product-cart .bsc__quantity-controls').boundingBox();
+    expect(qty.x + qty.width).toBeLessThanOrEqual((await pay.locator('..').boundingBox()).x);
+  }
   const firstReview = page.waitForResponse(r => new URL(r.url()).searchParams.get('wc-ajax') === reviewAction);
   await page.locator('.footer__shopping-cart.has-items').click();
   await firstReview;
@@ -50,6 +58,43 @@ async function expectPrice(page, price) {
   await expect(page.locator('#review-summary__total')).toContainText(price);
   await expect(page.locator('.bsc-checkout-total strong')).toContainText(price);
 }
+
+test('@webkit Instagram guest can fix the email and continue without a postal code', async ({ page, baseURL }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await startCheckout(page, baseURL, undefined, true);
+  const requests = [];
+  await page.route('**/*wc-ajax=checkout*', route => {
+    if (new URL(route.request().url()).origin !== origin) return route.abort();
+    requests.push(new URLSearchParams(route.request().postData()));
+    return route.fulfill({ json: { result: 'failure', messages: '<div class="woocommerce-error">QA</div>' } });
+  });
+  await expect(page.locator('#billing_state option[value="Cundinamarca"]')).toContainText('Bogotá');
+  const city = await chooseCity(page, 'Cundinamarca', '11001000');
+  await waitForReview(page);
+  await expect(page.locator('#billing_city_field label')).toContainText('Selecciona una ciudad');
+  await expect(page.locator('#billing_city option').nth(1)).toHaveText('Bogotá D.C.');
+  for (const [field, value] of Object.entries({
+    first_name: 'Prueba', last_name: 'Local', cedula: '1000000000', phone: '+57 300 123 4567',
+    address_1: 'Calle de prueba 1', email: 'correo-incompleto',
+  })) await page.locator('#billing_' + field).fill(value);
+  await page.locator('#billing_email').blur();
+  await waitForReview(page);
+  await page.locator('#place_order').click();
+  await expect(page.locator('#billing_email')).toBeFocused();
+  await expect(page.locator('#bsc-checkout-email-error')).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await page.locator('#billing_email').fill('prueba@example.invalid');
+  await expect(page.locator('#bsc-checkout-email-error')).toHaveCount(0);
+  await expect(page.locator('#billing_postcode')).toHaveValue('');
+  await expect(page.locator('#billing_city')).toHaveValue(city);
+  await page.locator('#place_order').click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].get('billing_phone')).toBe('3001234567');
+  expect(requests[0].get('billing_city')).toBe(city);
+  expect(requests[0].get('payment_method')).toBe('wompi');
+  expect(errors).toEqual([]);
+});
 
 test('@webkit a guest sees the same quote in the bag and payment section in all three zones', async ({ page, baseURL }) => {
   await startCheckout(page, baseURL);

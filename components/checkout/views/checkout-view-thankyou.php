@@ -32,6 +32,8 @@ $waiting_for_bank  = bsc_wompi_waiting_for_bank( $order );
 if ( $waiting_for_bank ) {
 	$confirmation_copy['title']   = 'Pago en verificación';
 	$confirmation_copy['message'] = 'Wompi está esperando la respuesta de tu banco. No repitas el pago mientras esté en verificación. Puedes consultar el estado aquí.';
+} elseif ( ! $void_review && 'wompi' === $order->get_payment_method() && $order->has_status( 'failed' ) && $order->needs_payment() ) {
+	$confirmation_copy['message'] = 'Wompi no confirmó el pago del pedido <strong>#' . esc_html( $order->get_order_number() ) . '</strong>. Revisa los movimientos de tu banco. Si no hubo cobro, puedes volver a intentarlo con este pedido o elegir otro medio de pago en Wompi. Si ves un cargo, contáctanos antes de volver a pagar.';
 }
 $order_view->set_heading(
 	$confirmation_copy['title'],
@@ -55,8 +57,9 @@ if ( ! $void_review && $order->needs_payment() ) {
 	array_unshift(
 		$order_actions,
 		array(
-			'label' => $waiting_for_bank ? 'Consultar estado del pago' : 'Completar pago',
-			'url'   => $waiting_for_bank ? bsc_wompi_order_status_url( $order ) : $order->get_checkout_payment_url(),
+			'payment' => true,
+			'label'   => $waiting_for_bank ? 'Consultar estado del pago' : 'Completar pago',
+			'url'     => $waiting_for_bank ? bsc_wompi_order_status_url( $order ) : $order->get_checkout_payment_url(),
 		)
 	);
 }

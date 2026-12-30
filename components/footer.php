@@ -123,6 +123,9 @@ $checkout_aria_label  = sprintf(
 		</div>
 
 		<a href="<?php echo esc_url( wc_get_checkout_url() ); ?>" class="footer__shopping-cart<?php echo $cart_items_count > 0 ? ' has-items' : ''; ?>" aria-label="<?php echo esc_attr( $checkout_aria_label ); ?>">
+		<?php if ( function_exists( 'is_product' ) && is_product() ) : ?>
+			<span class="footer__checkout-label" aria-hidden="true">Pagar</span>
+		<?php endif; ?>
 		<svg class="bsc-icon bsc-icon--bag" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 			<path d="M4.5 8h15l1 12h-17l1-12Z" />
 			<path d="M9 8V6a3 3 0 0 1 6 0v2" />

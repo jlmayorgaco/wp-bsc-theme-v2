@@ -14,6 +14,9 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const callbacks = [];
   let openAttempts = 0;
   const buttonEvents = {};
+  const pageEvents = {};
+  const webEvents = {};
+  const web = { hidden: true, querySelector: () => ({ addEventListener: (name, fn) => { webEvents[name] = fn; } }) };
   const button = { addEventListener: (name, callback) => { buttonEvents[name] = callback; } };
   const status = { dataset: {} };
   const states = [];
@@ -21,11 +24,16 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   let timeout;
   const paymentUrl = 'https://shop.example.test/checkout/order-pay/69087/?key=test';
   const window = {
+    addEventListener: (name, fn) => { pageEvents[name] = fn; },
     setTimeout: fn => { timeout = fn; },
     clearTimeout: () => { timeout = null; },
     location: { href: paymentUrl },
     bscWompiData: {
       reference: '69087',
+      currency: 'COP',
+      publicKey: 'pub_test_fixture',
+      amountInCents: 8890000,
+      signature: 'fixture-signature',
       redirectUrl: 'https://shop.example.test/checkout/order-received/69087/?key=test',
       statusUrl: 'https://shop.example.test/checkout/order-received/69087/?key=test&bsc_wompi_check=1',
     },
@@ -42,7 +50,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const document = {
     readyState: 'complete',
     querySelectorAll: () => [button],
-    getElementById: () => status,
+    getElementById: id => id === 'bsc-wompi-web' ? web : status,
     createElement: () => ({ remove() { this.removed = true; } }),
     head: { appendChild: tag => {
       if (blocked) throw new Error('Script injection blocked');
@@ -53,8 +61,45 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const widget = window.WidgetCheckout;
   if (missing) delete window.WidgetCheckout;
   vm.runInNewContext(script, { window, document, URL, CustomEvent });
-  return { window, callbacks, buttonEvents, paymentUrl, status, button, scripts, states, widget, expire: () => timeout() };
+  return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, button, scripts, states, widget, expire: () => timeout() };
 }
+
+test('blocked CDN offers a same-tab checkout for this signed order only, then locks until status is checked', () => {
+  const ui = openWidget({ missing: true });
+  assert.equal(ui.web.hidden, true);
+  const late = ui.scripts[0].onload;
+  ui.scripts[0].onerror();
+  assert.equal(ui.web.hidden, false);
+  ui.webEvents.click();
+  const target = new URL(ui.window.location.href);
+  assert.equal(target.origin + target.pathname, 'https://checkout.wompi.co/p/');
+  assert.deepEqual(Object.fromEntries(target.searchParams), {
+    'public-key': 'pub_test_fixture', currency: 'COP', 'amount-in-cents': '8890000',
+    reference: '69087', 'signature:integrity': 'fixture-signature',
+    'redirect-url': ui.window.bscWompiData.redirectUrl,
+  });
+  ui.window.WidgetCheckout = ui.widget;
+  late();
+  ui.buttonEvents.click({ preventDefault() {} });
+  assert.equal(ui.callbacks.length, 0);
+  assert.equal(ui.web.hidden, true);
+  ui.pageEvents.pageshow({ persisted: true });
+  ui.buttonEvents.click({ preventDefault() {} });
+  assert.equal(ui.window.location.href, ui.window.bscWompiData.statusUrl);
+});
+
+test('a widget already in progress or closed does not offer a parallel web checkout', () => {
+  const ui = openWidget();
+  assert.equal(ui.web.hidden, true);
+  ui.webEvents.click();
+  ui.callbacks[0](null);
+  delete ui.window.WidgetCheckout;
+  ui.buttonEvents.click({ preventDefault() {} });
+  ui.expire();
+  assert.equal(ui.web.hidden, true);
+  ui.webEvents.click();
+  assert.equal(ui.window.location.href, ui.paymentUrl);
+});
 
 test('loading failures provide a working retry, ignoring late loads from earlier attempts', () => {
   for (const reason of ['timeout', 'load_error', 'unavailable']) {
@@ -67,8 +112,10 @@ test('loading failures provide a working retry, ignoring late loads from earlier
     if (reason === 'unavailable') stale();
     assert.equal(ui.button.disabled, false);
     assert.equal(ui.status.dataset.state, reason);
+    assert.equal(ui.web.hidden, false);
     assert.match(ui.status.textContent, /reintenta/);
     ui.buttonEvents.click({ preventDefault() {} });
+    assert.equal(ui.web.hidden, true);
     assert.equal(ui.scripts.length, 2);
     ui.window.WidgetCheckout = ui.widget;
     stale();

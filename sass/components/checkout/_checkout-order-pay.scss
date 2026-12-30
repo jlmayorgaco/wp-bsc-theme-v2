@@ -261,6 +261,17 @@
       padding: 24px 20px;
     }
 
+    // Leave the shipping method enough room even when the product column is narrow.
+    .shop_table thead .product-total {
+      width: 45%;
+    }
+
+    .shop_table tfoot .shipped_via {
+      display: block;
+      word-break: normal;
+      line-height: 1.4;
+    }
+
     ul.order_details {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px 16px;

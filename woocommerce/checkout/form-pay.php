@@ -18,15 +18,21 @@
 defined( 'ABSPATH' ) || exit;
 
 $totals = $order->get_order_item_totals(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+$bsc_pay_labels = array(
+	'Shipping:'       => 'Envío',
+	'Payment method:' => 'Medio de pago',
+	'Discount:'       => 'Descuento',
+);
+$bsc_pay_button = 'Pay for order' === $order_button_text ? 'Pagar pedido' : $order_button_text;
 ?>
 <form id="order_review" method="post">
 
 	<table class="shop_table">
 		<thead>
 			<tr>
-				<th class="product-name"><?php esc_html_e( 'Product', 'woocommerce' ); ?></th>
-				<th class="product-quantity"><?php esc_html_e( 'Qty', 'woocommerce' ); ?></th>
-				<th class="product-total"><?php esc_html_e( 'Totals', 'woocommerce' ); ?></th>
+				<th class="product-name">Producto</th>
+				<th class="product-quantity"><abbr title="Cantidad">Cant.</abbr></th>
+				<th class="product-total">Total</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -59,7 +65,7 @@ $totals = $order->get_order_item_totals(); // phpcs:ignore WordPress.WP.GlobalVa
 			<?php if ( $totals ) : ?>
 				<?php foreach ( $totals as $total_key => $total ) : ?>
 					<tr class="<?php echo esc_attr( sanitize_html_class( $total_key ) ); ?>">
-						<th scope="row" colspan="2"><?php echo $total['label']; ?></th><?php // @codingStandardsIgnoreLine ?>
+						<th scope="row" colspan="2"><?php echo wp_kses_post( $bsc_pay_labels[ $total['label'] ] ?? $total['label'] ); ?></th>
 						<td class="product-total"><?php echo $total['value']; ?></td><?php // @codingStandardsIgnoreLine ?>
 					</tr>
 				<?php endforeach; ?>
@@ -78,7 +84,7 @@ $totals = $order->get_order_item_totals(); // phpcs:ignore WordPress.WP.GlobalVa
 
 	<div id="payment">
 		<?php if ( $order->needs_payment() ) : ?>
-			<ul class="wc_payment_methods payment_methods methods" aria-label="<?php esc_attr_e( 'Payment methods', 'woocommerce' ); ?>">
+			<ul class="wc_payment_methods payment_methods methods" aria-label="Medios de pago">
 				<?php
 				if ( ! empty( $available_gateways ) ) {
 					foreach ( $available_gateways as $gateway ) {
@@ -86,7 +92,7 @@ $totals = $order->get_order_item_totals(); // phpcs:ignore WordPress.WP.GlobalVa
 					}
 				} else {
 					echo '<li>';
-					wc_print_notice( apply_filters( 'woocommerce_no_available_payment_methods_message', esc_html__( 'Sorry, it seems that there are no available payment methods for your location. Please contact us if you require assistance or wish to make alternate arrangements.', 'woocommerce' ) ), 'notice' ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment
+					wc_print_notice( apply_filters( 'woocommerce_no_available_payment_methods_message', 'No pudimos consultar los medios de pago. Vuelve a intentarlo con este mismo pedido.' ), 'notice' ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment
 					echo '</li>';
 				}
 				?>
@@ -99,7 +105,11 @@ $totals = $order->get_order_item_totals(); // phpcs:ignore WordPress.WP.GlobalVa
 
 			<?php do_action( 'woocommerce_pay_order_before_submit' ); ?>
 
-			<?php echo apply_filters( 'woocommerce_pay_order_button_html', '<button type="submit" class="button alt' . esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ) . '" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ); // @codingStandardsIgnoreLine ?>
+			<?php if ( $order->needs_payment() && empty( $available_gateways ) ) : ?>
+				<a class="button alt" href="<?php echo esc_url( $order->get_checkout_payment_url() ); ?>">Volver a consultar medios de pago</a>
+			<?php else : ?>
+				<?php echo apply_filters( 'woocommerce_pay_order_button_html', '<button type="submit" class="button alt' . esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ) . '" id="place_order" value="' . esc_attr( $bsc_pay_button ) . '" data-value="' . esc_attr( $bsc_pay_button ) . '">' . esc_html( $bsc_pay_button ) . '</button>' ); // @codingStandardsIgnoreLine ?>
+			<?php endif; ?>
 
 			<?php do_action( 'woocommerce_pay_order_after_submit' ); ?>
 
