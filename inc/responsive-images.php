@@ -163,3 +163,43 @@ function bsc_get_responsive_theme_image_html( string $relative_path, string $alt
 function bsc_responsive_theme_image( string $relative_path, string $alt = '', array $attrs = array(), string $sizes = '100vw' ): void {
 	echo bsc_get_responsive_theme_image_html( $relative_path, $alt, $attrs, $sizes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }
+
+/**
+ * Build width/height attributes from the intrinsic size of a theme image.
+ *
+ * Reserves the layout box before the image loads. CSS keeps controlling the
+ * rendered size; the attributes only provide the aspect ratio.
+ *
+ * @param string $relative_path Theme-relative image path.
+ * @return string Attribute string with a leading space, or an empty string.
+ */
+function bsc_get_theme_image_size_attrs( string $relative_path ): string {
+	static $cache = array();
+
+	$relative_path = bsc_normalize_theme_image_path( $relative_path );
+
+	if ( ! isset( $cache[ $relative_path ] ) ) {
+		$file = bsc_get_theme_image_file( $relative_path );
+		$size = is_readable( $file ) ? wp_getimagesize( $file ) : false;
+
+		$cache[ $relative_path ] = ( is_array( $size ) && $size[0] > 0 && $size[1] > 0 )
+			? sprintf( ' width="%d" height="%d"', (int) $size[0], (int) $size[1] )
+			: '';
+	}
+
+	return $cache[ $relative_path ];
+}
+
+/**
+ * Build width/height attributes from a "-WIDTHxHEIGHT" upload URL suffix.
+ *
+ * @param string $url Image URL.
+ * @return string Attribute string with a leading space, or an empty string.
+ */
+function bsc_get_url_size_attrs( string $url ): string {
+	if ( 1 === preg_match( '/-(\d{2,4})x(\d{2,4})\.[a-z0-9]+(?:\?.*)?$/i', $url, $match ) ) {
+		return sprintf( ' width="%d" height="%d"', (int) $match[1], (int) $match[2] );
+	}
+
+	return '';
+}

@@ -17,7 +17,7 @@ bsc_render_static_page_template(
 				<p>Nuestro horario de atenci&oacute;n es:</p>
 				<ul>
 					<li><strong>Online</strong> de lunes a viernes: 12:00 p.m. &ndash; 6:00 p.m. - S&aacute;bados de 9:00 am a 6:00 pm - domingos y festivos: No tenemos atenci&oacute;n</li>
-					<li><strong>Showroom</strong> de lunes a s&aacute;bado: 9:00 a.m. &ndash; 6:00 p.m. - Domingos y festivos: No tenemos atenci&oacute;n</li>
+					<li><strong>Showroom en Bogotá</strong> de lunes a sábado de 10 a. m. a 6 p. m. Cerramos domingos y festivos. <a href="/contact-us/">Consulta la disponibilidad antes de venir</a>.</li>
 				</ul>
 				<p>En temporadas de alta demanda (Black Friday, lanzamientos, promociones), los tiempos de respuesta pueden aumentar.</p>
 			</section>

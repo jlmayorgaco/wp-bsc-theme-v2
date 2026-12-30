@@ -635,6 +635,19 @@
     });
   }
 
+  // Count navigation intents separately from bookings, payments and WhatsApp clicks.
+  function trackStorefrontIntent(link) {
+    if (!link || analyticsConfig.sensitive_page || consentState(analyticsCookie) !== 'granted'
+      || !/^G-[A-Z0-9]+$/.test(measurementId) || privateLink(new URL(location.href))
+      || !safeAttributionUrl(location.href) || isPaymentPage()) return;
+    var intent = link.dataset.bscIntent;
+    if (!['directions', 'showroom_stock', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
+    pushEcommerceEvent('bsc_' + intent + '_click', {
+      page_location: location.origin + location.pathname,
+      page_referrer: '',
+    });
+  }
+
   function trackWhatsAppLink(link) {
     if (!link || !hasAnalyticsConsent() || analyticsConfig.sensitive_page || privateLink(new URL(location.href))) return;
     try {
@@ -662,11 +675,20 @@
   document.addEventListener('click', function (event) {
     if (!hasAnalyticsConsent()) return;
     trackWhatsAppLink(event.target.closest?.('a[href]'));
+    trackStorefrontIntent(event.target.closest?.('main a[data-bsc-intent][href]'));
     var alternative = event.target.closest?.('a[data-bsc-alternative]');
     if (alternative) {
       var choices = readEventData('bsc-ga4-alternatives');
       var choice = choices?.items?.find(function (entry) { return String(entry.item_id) === alternative.dataset.bscAlternative; });
       if (choice) pushEcommerceEvent('select_item', Object.assign({}, choices, { items: [choice] }));
+      return;
+    }
+    var guided = event.target.closest?.('a[data-bsc-guide-item]');
+    if (guided) {
+      // Only the chosen product is sent. The answers given to the guide are never part of the event.
+      var guide = readEventData('bsc-ga4-guide');
+      var picked = guide?.items?.find(function (entry) { return String(entry.item_id) === guided.dataset.bscGuideItem; });
+      if (picked) pushEcommerceEvent('select_item', Object.assign({}, guide, { items: [picked] }));
       return;
     }
     var link = event.target.closest?.('[data-bsc-list-item] a[href]');

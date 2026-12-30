@@ -89,6 +89,7 @@ function bsc_shopping_schema( WC_Product $product, array $base ): array {
 		$child['offers']['@id']  = $choice['url'] . '#offer';
 		$child['offers']['url']  = $choice['url'];
 		$child['offers']['price'] = wc_format_decimal( $choice['price'], wc_get_price_decimals() );
+		$child['offers'] = bsc_seo_add_offer_policies( $child['offers'] );
 		foreach ( array( 'color', 'size', 'gtin', 'mpn' ) as $attr ) {
 			if ( '' !== $choice[ $attr ] ) {
 				$child[ $attr ] = $choice[ $attr ];

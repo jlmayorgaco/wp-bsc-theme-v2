@@ -65,6 +65,12 @@ try {
 	$schema = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
 	shopping_check( 'ProductGroup' === $schema['@type'] && 2 === count( $schema['hasVariant'] ) && array( 'https://schema.org/size' ) === $schema['variesBy'], 'Grouped offers vary by size' );
 	shopping_check( ! isset( $schema['gtin'] ) && '4006381333931' === $schema['hasVariant'][0]['gtin'] && ! isset( $schema['hasVariant'][1]['gtin'] ), 'No parent or sibling code leakage' );
+	foreach ( $schema["hasVariant"] as $v ) {
+		$o = $v["offers"];
+		shopping_check( "OfferShippingDetails" === $o["shippingDetails"]["@type"] && "CO" === $o["shippingDetails"]["shippingDestination"]["addressCountry"] && "COP" === $o["shippingDetails"]["shippingRate"]["currency"] && $o["shippingDetails"]["shippingRate"]["value"] === ( (float) $o["price"] >= 300000 ? 0 : 18000 ), "Each variant offer carries shippingDetails priced for that variant" );
+		shopping_check( 1 === $o["shippingDetails"]["deliveryTime"]["transitTime"]["minValue"] && 8 === $o["shippingDetails"]["deliveryTime"]["transitTime"]["maxValue"] && "DAY" === $o["shippingDetails"]["deliveryTime"]["handlingTime"]["unitCode"], "Variant delivery time in days" );
+		shopping_check( "MerchantReturnPolicy" === $o["hasMerchantReturnPolicy"]["@type"] && 5 === $o["hasMerchantReturnPolicy"]["merchantReturnDays"] && "https://schema.org/MerchantReturnFiniteReturnWindow" === $o["hasMerchantReturnPolicy"]["returnPolicyCategory"] && "https://schema.org/ReturnShippingFees" === $o["hasMerchantReturnPolicy"]["returnFees"], "Variant offer carries the published return policy" );
+	}
 	ob_start();
 	$written = bsc_merchant_center_write_item( $fixture );
 	$fragment = ob_get_clean();

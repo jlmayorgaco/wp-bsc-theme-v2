@@ -136,6 +136,13 @@ if (!function_exists( 'bsc_create_default_pages' )) {
 				'slug'  => 'cookies',
 				'title' => 'Política de cookies',
 			),
+			// page-privacy.php applies by slug and is registered as WordPress's privacy policy page.
+			array(
+				'slug'     => 'privacy',
+				'title'    => 'Política de privacidad',
+				'template' => 'page-privacy.php',
+				'privacy'  => true,
+			),
 			array(
 				'slug'    => 'registro-familia-bubbles',
 				'template' => 'page-registro-familia-bubbles.php',
@@ -145,6 +152,7 @@ if (!function_exists( 'bsc_create_default_pages' )) {
 		);
 
 		foreach ($pages as $page) {
+			$privacy_id = 0;
 			// Child pages must be looked up by their full path. Looking up only
 			// "bubble-points" misses /mi-cuenta/bubble-points/ and creates a
 			// numbered duplicate every time this bootstrap runs.
@@ -176,13 +184,23 @@ if (!function_exists( 'bsc_create_default_pages' )) {
 				if (!is_wp_error( $post_id ) && !empty( $page['template'] )) {
 					update_post_meta( $post_id, '_wp_page_template', $page['template'] );
 				}
+				$privacy_id = is_wp_error( $post_id ) ? 0 : (int) $post_id;
 			} else {
+				$privacy_id = (int) $existing->ID;
 				// If the page already exists and we specified a template, ensure it's set
 				if (!empty( $page['template'] )) {
 					$current_template = get_page_template_slug( $existing->ID );
 					if ($current_template !== $page['template']) {
 						update_post_meta( $existing->ID, '_wp_page_template', $page['template'] );
 					}
+				}
+			}
+
+			if (!empty( $page['privacy'] ) && $privacy_id > 0) {
+				// Only fill the WordPress privacy setting when nobody has chosen a published page.
+				$current = (int) get_option( 'wp_page_for_privacy_policy' );
+				if (!$current || 'publish' !== get_post_status( $current )) {
+					update_option( 'wp_page_for_privacy_policy', $privacy_id );
 				}
 			}
 		}
