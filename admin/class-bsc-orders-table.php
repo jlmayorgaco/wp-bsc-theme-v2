@@ -47,6 +47,7 @@ class BSC_Admin_Orders_Table extends WP_List_Table {
 			'total'    => 'Total',
 			'status'   => 'Estado',
 			'tracking' => 'Guía de envío',
+			'shipment' => 'Seguimiento',
 		);
 	}
 
@@ -291,6 +292,11 @@ class BSC_Admin_Orders_Table extends WP_List_Table {
 			$code,
 			$link
 		);
+	}
+
+	public function column_shipment( $item ): string {
+		/** @var WC_Order $item */
+		return function_exists( 'bsc_shipment_render_admin_cell' ) ? bsc_shipment_render_admin_cell( $item ) : '—';
 	}
 
 	public function column_default( $item, $column_name ): string {

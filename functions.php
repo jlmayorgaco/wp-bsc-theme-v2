@@ -43,6 +43,7 @@ require_once get_template_directory() . '/inc/legal-entity.php';
 require_once get_template_directory() . '/inc/privacy-policy.php';
 require_once get_template_directory() . '/inc/privacy-data.php';
 require_once get_template_directory() . '/inc/privacy-skin-quiz.php';
+require_once get_template_directory() . '/inc/skin-guide.php';
 
 // The storefront's authored content is Spanish; retain an explicitly configured locale.
 add_filter( 'language_attributes', static function ( $attributes ) {
@@ -60,13 +61,16 @@ require_once get_template_directory() . '/inc/product/product-location-code.php'
 require_once get_template_directory() . '/inc/product-category-labels.php';
 require_once get_template_directory() . '/inc/seo/trust-copy.php';
 require_once get_template_directory() . '/inc/seo/meta.php';
+require_once get_template_directory() . '/inc/seo/shipping-returns-schema.php';
 require_once get_template_directory() . '/inc/seo/shopping.php';
 require_once get_template_directory() . '/inc/seo/structured-data.php';
+require_once get_template_directory() . '/inc/seo/guides.php';
 require_once get_template_directory() . '/inc/analytics/orders.php';
 require_once get_template_directory() . '/inc/analytics/ga4.php';
 require_once get_template_directory() . '/inc/analytics/consent.php';
 require_once get_template_directory() . '/inc/analytics/ga4-delivery.php';
 require_once get_template_directory() . '/inc/analytics/metrics.php';
+require_once get_template_directory() . '/inc/analytics/measurement-gap.php';
 require_once get_template_directory() . '/inc/merchant-center-feed.php';
 require_once get_template_directory() . '/inc/seo/shopping-report.php';
 
@@ -76,10 +80,14 @@ if ( defined( 'JETPACK__VERSION' ) ) {
 
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/order-status.php';
+	require_once get_template_directory() . '/inc/shipment-tracking.php';
 	require get_template_directory() . '/inc/woocommerce.php';
+	require_once get_template_directory() . '/inc/woocommerce-spanish-copy.php';
 	require_once get_template_directory() . '/inc/checkout-account.php';
 	require_once get_template_directory() . '/inc/checkout-fields.php';
+	require_once get_template_directory() . '/inc/checkout-translations.php';
 	require_once get_template_directory() . '/inc/catalog-stock-visibility.php';
+	require_once get_template_directory() . '/inc/stock-alerts.php';
 	require_once get_template_directory() . '/inc/product/product-reviews.php';
 	require_once get_template_directory() . '/inc/product/product-availability.php';
 	require_once get_template_directory() . '/inc/product/alternatives.php';
@@ -98,6 +106,7 @@ require_once get_template_directory() . '/includes/class-bsc-stock.php';
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/includes/class-bsc-order-stock.php';
 	require_once get_template_directory() . '/includes/class-bsc-showroom-deposits.php';
+	require_once get_template_directory() . '/includes/class-bsc-returns-reconciliation.php';
 }
 
 foreach ( glob( get_template_directory() . '/plugins/*/index.php' ) as $bsc_module_bootstrap ) {
@@ -108,6 +117,7 @@ require_once get_template_directory() . '/emails/bsc-email-helpers.php';
 require_once get_template_directory() . '/emails/bsc-email-previews.php';
 require_once get_template_directory() . '/emails/bsc-followup-emails.php';
 require_once get_template_directory() . '/inc/abandoned-cart.php';
+require_once get_template_directory() . '/inc/repurchase-simulation.php';
 
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/emails/bsc-emails.php';
