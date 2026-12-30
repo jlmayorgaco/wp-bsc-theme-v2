@@ -46,7 +46,7 @@ function bsc_theme_importer_upload_products( $json ) {
 
 			$sku                   = 'BSC:' . strtoupper( $key ) . ':' . $source_id;
 			$name                  = sanitize_text_field( (string) $node['NAME'] );
-			$description           = isset( $node['DESCRIPTION'] ) ? wp_kses_post( (string) $node['DESCRIPTION'] ) : '';
+			$description           = isset( $node['DESCRIPTION'] ) ? bsc_clean_product_description( wp_kses_post( (string) $node['DESCRIPTION'] ) ) : '';
 			$regular_price_numeric = (int) preg_replace( '/[^0-9]/', '', (string) $node['PRICE'] );
 
 			$categories = array();
@@ -92,7 +92,7 @@ function bsc_theme_importer_upload_products( $json ) {
 
 				$product->update_meta_data( '_BSC_BRAND', isset( $node['BRAND'] ) ? sanitize_text_field( (string) $node['BRAND'] ) : '' );
 				$product->update_meta_data( '_BSC_CATEGORIES', isset( $node['CATEGORIES'] ) ? sanitize_text_field( (string) $node['CATEGORIES'] ) : '' );
-				$product->update_meta_data( '_BSC_INGREDIENTS', isset( $node['INGREDIENTS'] ) ? wp_kses_post( (string) $node['INGREDIENTS'] ) : '' );
+				$product->update_meta_data( '_BSC_INGREDIENTS', isset( $node['INGREDIENTS'] ) ? bsc_clean_product_description( wp_kses_post( (string) $node['INGREDIENTS'] ) ) : '' );
 
 				$product->save();
 				++$processed;

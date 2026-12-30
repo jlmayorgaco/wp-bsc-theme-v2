@@ -1166,11 +1166,46 @@ function bsc_seo_filter_robots_txt( string $output, bool $is_public ): string {
 		'Disallow: /*max_price=',
 	);
 	$sitemap = home_url( '/wp-sitemap.xml' );
-	// Core normally supplies the index already. Leave any other providers intact.
-	if ( ! preg_match( '~^Sitemap:\h*' . preg_quote( $sitemap, '~' ) . '\h*\r?$~mi', $output ) ) {
-		$lines[] = 'Sitemap: ' . $sitemap;
+	// Core and other providers can both announce this index. Paths are case-sensitive.
+	$index_pattern = '~^\h*(?i:sitemap)\h*:\h*' . preg_quote( $sitemap, '~' ) . '\h*(?:#.*)?$~';
+	$result        = array();
+	$agents        = array();
+	$in_rules      = false;
+	$insert_at     = null;
+	foreach ( preg_split( '/\r\n|\n|\r/', rtrim( $output ) ) as $line ) {
+		if ( preg_match( $index_pattern, $line ) ) {
+			continue;
+		}
+		if ( preg_match( '/^\h*user-agent\h*:\h*([^\s#]+)/i', $line, $agent ) ) {
+			if ( $in_rules ) {
+				$agents   = array();
+				$in_rules = false;
+			}
+			$agents[] = $agent[1];
+		} elseif ( preg_match( '/^\h*(allow|disallow)\h*:\h*([^\s#]*)/i', $line, $rule ) ) {
+			$in_rules = true;
+			if ( array( '*' ) === $agents ) {
+				$insert_at = count( $result ) + 1;
+				if ( 'disallow' === strtolower( $rule[1] ) ) {
+					$lines = array_diff( $lines, array( 'Disallow: ' . $rule[2] ) );
+				}
+			}
+		}
+		$result[] = $line;
 	}
 
-	return rtrim( $output ) . "\n" . implode( "\n", $lines ) . "\n";
+	// Never append storefront restrictions to a specific crawler's group.
+	if ( null === $insert_at ) {
+		if ( array( '*' ) !== $agents ) {
+			if ( $agents && ! $in_rules ) {
+				$result[] = 'Disallow:';
+			}
+			$result[] = 'User-agent: *';
+		}
+		$insert_at = count( $result );
+	}
+	array_splice( $result, $insert_at, 0, $lines );
+	$result[] = 'Sitemap: ' . $sitemap;
+	return implode( "\n", $result ) . "\n";
 }
 add_filter( 'robots_txt', 'bsc_seo_filter_robots_txt', 20, 2 );

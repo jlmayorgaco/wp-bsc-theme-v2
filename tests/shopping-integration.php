@@ -113,11 +113,27 @@ try {
 	shopping_check( str_contains( $help, 'data-bsc-alternative=' ) && str_contains( $help, 'sold_out_alternatives' ) && ! str_contains( $help, 'add-to-cart=' ), 'Alternatives link to a product page without changing the cart' );
 	$_GET['bsc_option'] = array( $small );
 	shopping_check( null === bsc_shopping_selected( $fixture ), 'Malformed links ignored' );
+	// Keep the same link through a price change, then withdraw only the sold-out option.
+	$_GET['bsc_option'] = $large;
+	$key = bsc_merchant_center_feed_cache_key();
+	$rows[1]['regular_price'] = '104900';
+	update_post_meta( $id, '_bsc_variant_matrix', $rows );
+	$updated = bsc_shopping_selected( $fixture );
+	$changed = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
+	ob_start();
+	bsc_merchant_center_write_item( $fixture );
+	$repriced = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+	$offer = $repriced->item[1]->children( 'http://base.google.com/ns/1.0' );
+	shopping_check( $key !== bsc_merchant_center_feed_cache_key() && $choices[ $large ]['url'] === $updated['url'] && 104900.0 === $updated['price'], 'A new price invalidates the feed without breaking the advertised option link' );
+	shopping_check( $updated['url'] === (string) $offer->link && 104900.0 === (float) (string) $offer->price && 104900 === (int) $changed['hasVariant'][1]['offers']['price'], 'Updated landing, feed and structured data agree on the same presentation' );
 	$key = bsc_merchant_center_feed_cache_key();
 	$rows[1]['stock_tienda'] = 0;
 	update_post_meta( $id, '_bsc_variant_matrix', $rows );
-	$_GET['bsc_option'] = $large;
 	shopping_check( $key !== bsc_merchant_center_feed_cache_key() && null === bsc_shopping_selected( $fixture ), 'Stock correction invalidates the feed and old links' );
+	ob_start();
+	bsc_merchant_center_write_item( $fixture );
+	$remaining = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+	shopping_check( 1 === count( $remaining->item ) && $choices[ $small ]['url'] === (string) $remaining->item[0]->link, 'Only the other stocked presentation remains in the regenerated XML' );
 	$single = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
 	shopping_check( 'Product' === $single['@type'] && 59000 === (int) $single['offers']['price'], 'A single choice gets a single offer' );
 	$rows[0]['stock_bodega'] = 0;
