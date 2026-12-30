@@ -42,6 +42,18 @@ $control = wp_remote_get( 'https://proveedor-lento.invalid/estado' );
 $c( is_wp_error( $control ) && 1 === count( $GLOBALS['bsc_http_calls'] ), 'el proveedor simulado agota el tiempo y se cuenta la llamada' );
 $GLOBALS['bsc_http_calls'] = array();
 
+// Lecturas del comercio ya programadas antes del render: las que el render agregue se quitan al final.
+$merchant_events = static function (): array {
+	$found = array();
+	foreach ( _get_cron_array() as $ts => $hooks ) {
+		foreach ( $hooks[ 'bsc_wompi_refresh_merchant' ] ?? array() as $sig => $event ) {
+			$found[ $ts . ':' . $sig ] = array( $ts, $event['args'] ?? array() );
+		}
+	}
+	return $found;
+};
+$events_before = $merchant_events();
+
 wc_load_cart();
 $product = new WC_Product_Simple();
 $product->set_name( 'OPS01 producto de prueba' );
@@ -102,9 +114,19 @@ $body     = is_wp_error( $response ) ? array() : json_decode( (string) wp_remote
 $c( array() === $GLOBALS['bsc_http_calls'] && array( 'COP' ) === ( $body['data']['accepted_currencies'] ?? null ), 'sin caché responde COP sin tocar la red' );
 $c( false !== wp_next_scheduled( BSC_WOMPI_MERCHANT_HOOK, array( $lookup ) ), 'la lectura real queda en segundo plano' );
 
-$before = count( _get_cron_array()[ wp_next_scheduled( BSC_WOMPI_MERCHANT_HOOK, array( $lookup ) ) ][ BSC_WOMPI_MERCHANT_HOOK ] ?? array() );
+// Cuenta solo las lecturas de esta URL: el render de arriba puede programar la del comercio real en el mismo segundo.
+$count_lookup = static function () use ( $lookup ): int {
+	$n = 0;
+	foreach ( _get_cron_array() as $hooks ) {
+		foreach ( $hooks[ BSC_WOMPI_MERCHANT_HOOK ] ?? array() as $event ) {
+			$n += array( $lookup ) === ( $event['args'] ?? null ) ? 1 : 0;
+		}
+	}
+	return $n;
+};
+$before = $count_lookup();
 wp_safe_remote_post( $lookup, array( 'method' => 'GET' ) );
-$c( 1 === $before && 1 === count( _get_cron_array()[ wp_next_scheduled( BSC_WOMPI_MERCHANT_HOOK, array( $lookup ) ) ][ BSC_WOMPI_MERCHANT_HOOK ] ), 'no apila lecturas en segundo plano' );
+$c( 1 === $before && 1 === $count_lookup(), 'no apila lecturas en segundo plano' );
 
 // La lectura en segundo plano que falla no envenena el caché.
 bsc_wompi_merchant_cache_refresh( $lookup );
@@ -128,5 +150,8 @@ foreach ( array( 'bsc_wompi_merchant_cache_enabled' => $saved[0] ) as $option =>
 }
 false === $saved[1] ? delete_transient( $key ) : set_transient( $key, $saved[1], HOUR_IN_SECONDS );
 wp_clear_scheduled_hook( BSC_WOMPI_MERCHANT_HOOK, array( $lookup ) );
+foreach ( array_diff_key( $merchant_events(), $events_before ) as $event ) {
+	wp_unschedule_event( $event[0], BSC_WOMPI_MERCHANT_HOOK, $event[1] );
+}
 echo "$ok pass, $bad fail" . PHP_EOL;
 exit( $bad ? 1 : 0 );
