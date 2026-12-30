@@ -92,6 +92,8 @@ $checkout_aria_label  = sprintf(
 			<img
 			src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_logo_footer.png"
 			alt="Logo de Bubbles Skin Care"
+			width="501"
+			height="209"
 			class="footer__logo-image"
 			/>
 		</a>
