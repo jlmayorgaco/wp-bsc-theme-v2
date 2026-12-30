@@ -304,35 +304,35 @@ function bsc_repurchase_run_simulation( ?int $now = null ): array {
 function bsc_reports_tab_recompra(): void {
 	$result = bsc_repurchase_run_simulation();
 	$labels = array(
-		'hasta_45_dias'    => 'Periodo hasta 45 dias',
-		'de_46_a_90_dias'  => 'Periodo de 46 a 90 dias',
-		'de_91_a_180_dias' => 'Periodo de 91 a 180 dias',
-		'mas_de_180_dias'  => 'Periodo de mas de 180 dias',
+		'hasta_45_dias'    => 'Periodo hasta 45 días',
+		'de_46_a_90_dias'  => 'Periodo de 46 a 90 días',
+		'de_91_a_180_dias' => 'Periodo de 91 a 180 días',
+		'mas_de_180_dias'  => 'Periodo de más de 180 días',
 	);
 	$why    = array(
 		'sin_periodo_observado' => 'Producto sin periodo observado (pocas recompras)',
-		'aun_no_toca'           => 'Aun no les toca reponer',
-		'cliente_perdido'       => 'Pasaron mas de 3 periodos sin comprar',
+		'aun_no_toca'           => 'Aún no les toca reponer',
+		'cliente_perdido'       => 'Pasaron más de 3 periodos sin comprar',
 		'compra_reciente'       => 'Compraron hace poco',
 		'baja'                  => 'Se dieron de baja',
 		'sin_existencias'       => 'Producto sin existencias',
 		'limite_de_frecuencia'  => 'Ya recibieron un contacto reciente',
 		'sin_permiso'           => 'Sin permiso verificable para escribirles',
 	);
-	echo '<h2>Simulacion de recompra</h2>';
-	echo '<p><strong>Solo lectura.</strong> No se envia ningun mensaje ni se programa nada. Se muestran cifras agregadas, sin datos personales.</p>';
+	echo '<h2>Simulación de recompra</h2>';
+	echo '<p><strong>Solo lectura.</strong> No se envía ningún mensaje ni se programa nada. Se muestran cifras agregadas, sin datos personales.</p>';
 	printf( '<p>Personas analizadas: <strong>%d</strong>. Productos con periodo observado: <strong>%d</strong>. Candidatas a recordatorio: <strong>%d</strong>. Contactables hoy con permiso verificable: <strong>%d</strong>. Contactos enviados: <strong>0</strong>.</p>', (int) $result['people_analyzed'], (int) $result['products_with_period'], (int) $result['candidates'], (int) $result['contactable_now'] );
 	echo '<p>Para contactar clientes faltan el permiso verificable (RET-01/AUT-01) y los textos aprobados por el negocio.</p>';
 	echo '<h3>Segmentos</h3><table class="widefat striped"><thead><tr><th>Segmento</th><th>Personas</th></tr></thead><tbody>';
 	foreach ( $labels as $key => $label ) {
 		printf( '<tr><td>%s</td><td>%d</td></tr>', esc_html( $label ), (int) ( $result['segments'][ $key ] ?? 0 ) );
 	}
-	echo '</tbody></table><h3>Por producto</h3><table class="widefat striped"><thead><tr><th>Producto</th><th>Periodo (dias)</th><th>Personas</th><th>Con permiso</th></tr></thead><tbody>';
+	echo '</tbody></table><h3>Por producto</h3><table class="widefat striped"><thead><tr><th>Producto</th><th>Periodo (días)</th><th>Personas</th><th>Con permiso</th></tr></thead><tbody>';
 	foreach ( array_slice( $result['by_product'], 0, 50, true ) as $pid => $row ) {
 		printf( '<tr><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>', esc_html( get_the_title( (int) $pid ) ), (int) $row['periodo_dias'], (int) $row['personas'], (int) ( $row['con_permiso'] ?? 0 ) );
 	}
 	if ( ! $result['by_product'] ) {
-		echo '<tr><td colspan="4">Aun no hay candidatas.</td></tr>';
+		echo '<tr><td colspan="4">Aún no hay candidatas.</td></tr>';
 	}
 	echo '</tbody></table><h3>Excluidas</h3><table class="widefat striped"><tbody>';
 	foreach ( $why as $key => $label ) {

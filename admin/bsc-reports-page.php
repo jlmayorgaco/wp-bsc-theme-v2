@@ -55,7 +55,7 @@ function bsc_get_report_tabs(): array {
 	);
 	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
 		$tabs['recompra'] = array(
-			'label'    => 'Recompra (simulacion)',
+			'label'    => 'Recompra (simulación)',
 			'callback' => 'bsc_reports_tab_recompra',
 		);
 	}
