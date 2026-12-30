@@ -138,6 +138,7 @@ require_once get_template_directory() . '/scripts/script_custom_types.php';
 
 // Runtime behavior modules.
 require_once get_template_directory() . '/inc/performance/frontend-cleanup.php';
+require_once get_template_directory() . '/inc/offer-schedule.php';
 require_once get_template_directory() . '/inc/security/security-hooks.php';
 require_once get_template_directory() . '/inc/security/rest-batch-compat.php';
 require_once get_template_directory() . '/inc/security/admin-action-permissions.php';

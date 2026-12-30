@@ -893,6 +893,7 @@ function bsc_render_settings_page(): void {
 		}
 		$bsc_dispatch_cutoff = sanitize_text_field( wp_unslash( $_POST['bsc_dispatch_cutoff'] ?? '' ) );
 		update_option( 'bsc_dispatch_cutoff', preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $bsc_dispatch_cutoff ) ? $bsc_dispatch_cutoff : '' );
+		update_option( 'bsc_offer_schedule_enabled', isset( $_POST['bsc_offer_schedule_enabled'] ) ? 1 : 0 );
 		$parking_page_enabled = isset( $_POST['bsc_parking_page_enabled'] ) ? 1 : 0;
 		update_option( 'bsc_parking_page_enabled', $parking_page_enabled );
 		update_option( 'woocommerce_coming_soon', $parking_page_enabled ? 'yes' : 'no' );
@@ -1002,6 +1003,16 @@ function bsc_render_settings_page(): void {
 							Mostrar pagina de parqueo a visitantes.
 						</label>
 						<p class="description">Cuando esta desactivada, produccion queda navegable para clientes. Administradores y Shop Managers pueden entrar aunque este activa.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Ofertas programadas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_offer_schedule_enabled" value="1" <?php checked( (bool) get_option( 'bsc_offer_schedule_enabled', 0 ) ); ?>>
+							Ofertas con fecha programada (pendiente de aprobación de la dueña)
+						</label>
+						<p class="description">Permite fijar inicio y fin (hora de Bogotá) en las diapositivas del home y una fecha de inicio en los cupones. Apagado, todo se comporta como antes y los campos no aparecen.</p>
 					</td>
 				</tr>
 				<tr>

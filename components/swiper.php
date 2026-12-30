@@ -36,6 +36,7 @@ if ($slides_query->have_posts()) {
 			'mobile_image_id'  => $render_mobile_image_id,
 			'button_text'      => $button_text,
 			'button_link'      => $button_link,
+			'ends_at'         => bsc_offer_schedule_enabled() ? (int) get_post_meta( $slide_post_id, BSC_OFFER_ENDS_META, true ) : 0,
 		);
 	}
 	wp_reset_postdata();
@@ -49,7 +50,7 @@ if (count( $repeated_slides ) > 0) : ?>
 
 		<div class="swiper-wrapper">
 			<?php foreach ($repeated_slides as $i => $slide) : ?>
-			<div class="swiper-slide bsc-swiper__slide" data-bsc-promotion="<?php echo esc_attr( $slide['promotion_id'] ); ?>">
+			<div class="swiper-slide bsc-swiper__slide" data-bsc-promotion="<?php echo esc_attr( $slide['promotion_id'] ); ?>"<?php if ( $slide['ends_at'] > 0 ) : ?> data-bsc-ends-at="<?php echo esc_attr( (string) $slide['ends_at'] ); ?>"<?php endif; ?>>
 				<div class="slide__image">
 				<?php
 				// Keep the first image and both swipe neighbors discoverable without loading the entire loop.

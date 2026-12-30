@@ -34,13 +34,13 @@ add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
 function bsc_home_slides_query(): WP_Query {
 	static $query = null;
 	if ( null === $query ) {
-		$query = new WP_Query( array(
+		$query = new WP_Query( bsc_offer_filter_slides_args( array(
 			'post_type'      => 'home_slide',
 			'post_status'    => 'publish',
 			'posts_per_page' => 10,
 			'orderby'        => array( 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'ASC' ),
 			'no_found_rows'  => true,
-		) );
+		) ) );
 	}
 	return clone $query;
 }
