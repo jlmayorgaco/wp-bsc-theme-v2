@@ -305,7 +305,8 @@ function bsc_merchant_center_exclusion_reason( WC_Product $product, ?WC_Product 
 		return 'no_selectable_option';
 	}
 	// Preserve the specific matrix diagnosis. A purchasable backorder stays eligible.
-	if ( ! $product->is_in_stock() || ( $parent && ! $parent->is_in_stock() ) ) {
+	if ( ! $product->is_in_stock() || ( $parent && ! $parent->is_in_stock() )
+		|| ( function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_hides_out_of_stock() && bsc_catalog_product_is_sold_out( $catalog_product ) ) ) {
 		return 'out_of_stock';
 	}
 
@@ -340,92 +341,121 @@ function bsc_merchant_center_write_url_tag( string $tag, string $url ): void {
 	echo "\t\t\t<" . $tag . '>' . bsc_merchant_center_xml( $url ) . '</' . $tag . ">\n";
 }
 
-function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $parent = null ): bool {
+/** Offers (product, parent, presentation) that one catalog item expands to. Shared by every feed. */
+function bsc_merchant_center_item_offers( WC_Product $product, ?WC_Product $parent = null ): array {
 	if ( ! bsc_merchant_center_product_is_feedable( $product, $parent ) ) {
-		return false;
+		return array();
 	}
 
 	$choices = $parent ? array() : bsc_shopping_choices( $product );
 	if ( $choices ) {
+		$offers = array();
 		foreach ( $choices as $choice ) {
-			bsc_merchant_center_write_offer( $product, null, $choice );
+			$offers[] = array( $product, null, $choice );
 		}
-		return true;
+		return $offers;
 	}
-	bsc_merchant_center_write_offer( $product, $parent );
-	return true;
+	return array( array( $product, $parent, null ) );
 }
 
-function bsc_merchant_center_write_offer( WC_Product $product, ?WC_Product $parent, ?array $presentation = null ): void {
-	$images       = bsc_merchant_center_get_image_urls( $product, $parent );
-	$identifiers  = $presentation ?? bsc_merchant_center_get_identifier( $product );
-	$regular      = (float) $product->get_regular_price();
-	$sale         = (float) $product->get_sale_price();
-	$is_on_sale   = $product->is_on_sale() && $regular > 0 && $sale > 0 && $sale < $regular;
-	$option       = $presentation;
+function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $parent = null ): bool {
+	$offers = bsc_merchant_center_item_offers( $product, $parent );
+	foreach ( $offers as $offer ) {
+		bsc_merchant_center_write_offer( $offer[0], $offer[1], $offer[2] );
+	}
+	return (bool) $offers;
+}
+
+/** Channel-neutral offer fields. Google and Meta feeds only differ in how they render them. */
+function bsc_merchant_center_offer_data( WC_Product $product, ?WC_Product $parent, ?array $presentation = null ): array {
+	$identifiers = $presentation ?? bsc_merchant_center_get_identifier( $product );
+	$regular     = (float) $product->get_regular_price();
+	$sale        = (float) $product->get_sale_price();
+	$is_on_sale  = $product->is_on_sale() && $regular > 0 && $sale > 0 && $sale < $regular;
+	$option      = $presentation;
 	if ( $option ) {
 		$is_on_sale = $option['price'] > 0 && $option['price'] < $option['regular_price'];
 	}
-	$link         = $presentation['url'] ?? $product->get_permalink();
-	$title        = bsc_merchant_center_get_title( $product, $parent, $presentation );
-	$description  = mb_substr( bsc_merchant_center_get_description( $product, $parent ), 0, 5000 );
-	$brand        = bsc_merchant_center_get_brand( $product, $parent );
-	$product_type = bsc_merchant_center_get_product_type( $product, $parent );
-
-	echo "\t\t<item>\n";
-	bsc_merchant_center_write_tag( 'title', $title );
-	bsc_merchant_center_write_url_tag( 'link', $link );
-	bsc_merchant_center_write_tag( 'description', $description );
-	bsc_merchant_center_write_tag( 'g:id', $presentation['id'] ?? bsc_merchant_center_get_item_id( $product ) );
-	bsc_merchant_center_write_tag( 'g:title', $title );
-	bsc_merchant_center_write_tag( 'g:description', $description );
-	bsc_merchant_center_write_url_tag( 'g:link', $link );
-	bsc_merchant_center_write_url_tag( 'g:image_link', $images[0] ?? '' );
-
-	foreach ( array_slice( $images, 1, 9 ) as $image_url ) {
-		bsc_merchant_center_write_url_tag( 'g:additional_image_link', $image_url );
-	}
-
-	bsc_merchant_center_write_tag( 'g:availability', bsc_merchant_center_get_availability( $product ) );
-	bsc_merchant_center_write_tag( 'g:condition', 'new' );
 	$price = $option
 		? bsc_merchant_display_price( $is_on_sale ? $option['regular_price'] : $option['price'] )
 		: bsc_merchant_center_price( $product, $is_on_sale ? $regular : null );
-	bsc_merchant_center_write_tag( 'g:price', $price );
 
+	$sale_price = '';
 	if ( $is_on_sale ) {
-		bsc_merchant_center_write_tag( 'g:sale_price', $option ? bsc_merchant_display_price( $option['price'] ) : bsc_merchant_center_price( $product, $sale ) );
+		$sale_price = $option ? bsc_merchant_display_price( $option['price'] ) : bsc_merchant_center_price( $product, $sale );
 	}
 
+	$group_id = '';
+	$attrs    = array();
 	if ( $parent instanceof WC_Product ) {
-		bsc_merchant_center_write_tag( 'g:item_group_id', bsc_merchant_center_get_item_id( $parent ) );
+		$group_id = bsc_merchant_center_get_item_id( $parent );
 		foreach ( $product->get_attributes() as $attribute => $value ) {
 			$field = array( 'color' => 'color', 'tono' => 'color', 'tamano' => 'size', 'size' => 'size', 'talla' => 'size' )[ preg_replace( '/^pa_/', '', $attribute ) ] ?? '';
 			if ( $field && '' !== $value ) {
-				bsc_merchant_center_write_tag( 'g:' . $field, $product->get_attribute( $attribute ) );
+				$attrs[] = array( $field, $product->get_attribute( $attribute ) );
 			}
 		}
 	} elseif ( $presentation ) {
-		bsc_merchant_center_write_tag( 'g:item_group_id', bsc_merchant_center_get_item_id( $product ) );
+		$group_id = bsc_merchant_center_get_item_id( $product );
 		foreach ( array( 'color', 'size' ) as $field ) {
 			if ( '' !== $presentation[ $field ] ) {
-				bsc_merchant_center_write_tag( 'g:' . $field, $presentation[ $field ] );
+				$attrs[] = array( $field, $presentation[ $field ] );
 			}
 		}
 	}
 
-	bsc_merchant_center_write_tag( 'g:brand', $brand );
-	bsc_merchant_center_write_tag( 'g:product_type', $product_type );
+	return array(
+		'id'                => $presentation['id'] ?? bsc_merchant_center_get_item_id( $product ),
+		'title'             => bsc_merchant_center_get_title( $product, $parent, $presentation ),
+		'description'       => mb_substr( bsc_merchant_center_get_description( $product, $parent ), 0, 5000 ),
+		'link'              => $presentation['url'] ?? $product->get_permalink(),
+		'images'            => bsc_merchant_center_get_image_urls( $product, $parent ),
+		'availability'      => bsc_merchant_center_get_availability( $product ),
+		'price'             => $price,
+		'sale_price'        => $sale_price,
+		'group_id'          => $group_id,
+		'attrs'             => $attrs,
+		'brand'             => bsc_merchant_center_get_brand( $product, $parent ),
+		'product_type'      => bsc_merchant_center_get_product_type( $product, $parent ),
+		'gtin'              => $identifiers['gtin'],
+		'mpn'               => $identifiers['mpn'],
+		'identifier_exists' => 'not_assigned' === bsc_merchant_identifier_status( $product, $identifiers ),
+	);
+}
 
-	if ( '' !== $identifiers['gtin'] ) {
-		bsc_merchant_center_write_tag( 'g:gtin', $identifiers['gtin'] );
+function bsc_merchant_center_write_offer( WC_Product $product, ?WC_Product $parent, ?array $presentation = null ): void {
+	$data = bsc_merchant_center_offer_data( $product, $parent, $presentation );
+
+	echo "\t\t<item>\n";
+	bsc_merchant_center_write_tag( 'title', $data['title'] );
+	bsc_merchant_center_write_url_tag( 'link', $data['link'] );
+	bsc_merchant_center_write_tag( 'description', $data['description'] );
+	bsc_merchant_center_write_tag( 'g:id', $data['id'] );
+	bsc_merchant_center_write_tag( 'g:title', $data['title'] );
+	bsc_merchant_center_write_tag( 'g:description', $data['description'] );
+	bsc_merchant_center_write_url_tag( 'g:link', $data['link'] );
+	bsc_merchant_center_write_url_tag( 'g:image_link', $data['images'][0] ?? '' );
+
+	foreach ( array_slice( $data['images'], 1, 9 ) as $image_url ) {
+		bsc_merchant_center_write_url_tag( 'g:additional_image_link', $image_url );
 	}
 
-	if ( '' !== $identifiers['mpn'] ) {
-		bsc_merchant_center_write_tag( 'g:mpn', $identifiers['mpn'] );
+	bsc_merchant_center_write_tag( 'g:availability', $data['availability'] );
+	bsc_merchant_center_write_tag( 'g:condition', 'new' );
+	bsc_merchant_center_write_tag( 'g:price', $data['price'] );
+	if ( '' !== $data['sale_price'] ) {
+		bsc_merchant_center_write_tag( 'g:sale_price', $data['sale_price'] );
+	}
+	bsc_merchant_center_write_tag( 'g:item_group_id', $data['group_id'] );
+	foreach ( $data['attrs'] as $attr ) {
+		bsc_merchant_center_write_tag( 'g:' . $attr[0], $attr[1] );
 	}
 
-	if ( 'not_assigned' === bsc_merchant_identifier_status( $product, $identifiers ) ) {
+	bsc_merchant_center_write_tag( 'g:brand', $data['brand'] );
+	bsc_merchant_center_write_tag( 'g:product_type', $data['product_type'] );
+	bsc_merchant_center_write_tag( 'g:gtin', $data['gtin'] );
+	bsc_merchant_center_write_tag( 'g:mpn', $data['mpn'] );
+	if ( $data['identifier_exists'] ) {
 		bsc_merchant_center_write_tag( 'g:identifier_exists', 'no' );
 	}
 
@@ -466,15 +496,8 @@ add_action( 'edited_product_cat', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'created_product_cat', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'delete_product_cat', 'bsc_merchant_center_flush_feed_cache' );
 
-function bsc_merchant_center_build_feed_xml(): string {
-	ob_start();
-	echo '<?xml version="1.0" encoding="' . esc_attr( get_option( 'blog_charset' ) ) . "\"?>\n";
-	echo '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">' . "\n";
-	echo "\t<channel>\n";
-	bsc_merchant_center_write_tag( 'title', get_bloginfo( 'name' ) . ' - Google Merchant Center' );
-	bsc_merchant_center_write_url_tag( 'link', home_url( '/' ) );
-	bsc_merchant_center_write_tag( 'description', 'Catalogo de productos BSC para Google Merchant Center.' );
-
+/** Walks every published product and calls $write( product, parent ) for each catalog item candidate. */
+function bsc_merchant_center_walk_products( callable $write ): void {
 	$page     = 1;
 	$per_page = 100;
 	$has_more = true;
@@ -503,19 +526,29 @@ function bsc_merchant_center_build_feed_xml(): string {
 				foreach ( $product->get_children() as $child_id ) {
 					$variation = wc_get_product( $child_id );
 					if ( $variation instanceof WC_Product ) {
-						bsc_merchant_center_write_item( $variation, $product );
+						$write( $variation, $product );
 					}
 				}
 				continue;
 			}
 
-			bsc_merchant_center_write_item( $product );
+			$write( $product, null );
 		}
 
 		$has_more = $page < $max_page;
 		++$page;
 	}
+}
 
+function bsc_merchant_center_build_feed_xml(): string {
+	ob_start();
+	echo '<?xml version="1.0" encoding="' . esc_attr( get_option( 'blog_charset' ) ) . "\"?>\n";
+	echo '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">' . "\n";
+	echo "\t<channel>\n";
+	bsc_merchant_center_write_tag( 'title', get_bloginfo( 'name' ) . ' - Google Merchant Center' );
+	bsc_merchant_center_write_url_tag( 'link', home_url( '/' ) );
+	bsc_merchant_center_write_tag( 'description', 'Catalogo de productos BSC para Google Merchant Center.' );
+	bsc_merchant_center_walk_products( 'bsc_merchant_center_write_item' );
 	echo "\t</channel>\n";
 	echo "</rss>\n";
 

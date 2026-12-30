@@ -37,8 +37,8 @@ foreach ( array( '345', 'crema', 'skincare', 'spf', 'Dr. Melaxin', '147' ) as $q
 	bsc_check_search( $menu['ids'] === array_slice( $full['ids'], 0, 8 ) && ! isset( $menu['unavailable'] ), 'Suggestions agree with full page for ' . $query );
 }
 $stock = bsc_search_get_product_ids( '345', 24, 1 );
-bsc_check_search( ! $stock['ids'] && ! array_diff( array( 12303, 12315 ), $stock['unavailable'] ) && 2 === count( $stock['unavailable'] ), 'Local 345 matches public sold-out model titles, not barcodes' );
-bsc_check_search( 4 === count( $stock['alternatives'] ) && $stock['alternatives'] === bsc_search_filter_eligible_product_ids( $stock['alternatives'] ), 'Alternative products have stock' );
+// VEN-13: a sold-out model is never named in public search, not even as a request for notice.
+bsc_check_search( ! $stock['ids'] && empty( $stock['unavailable'] ) && empty( $stock['alternatives'] ), 'Local 345 matches only sold-out titles and reveals none' );
 $unknown = bsc_search_get_product_ids( 'sincoincidenciazzqa', 24, 1 );
 bsc_check_search( 0 === $unknown['total'] && empty( $unknown['unavailable'] ), 'No alert for unknown text' );
 $creams = array_map( 'get_the_title', bsc_search_get_product_ids( 'crema', 24, 1 )['ids'] );

@@ -150,6 +150,9 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 	} elseif ( $end && $end->getTimestamp() > time() && $product->is_on_sale() && null === bsc_get_product_lowest_available_price( $product ) ) {
 		$schema['offers']['priceValidUntil'] = $end->date( 'Y-m-d' );
 	}
+	if ( isset( $schema['offers'] ) ) {
+		$schema['offers'] = bsc_seo_add_offer_policies( $schema['offers'] );
+	}
 
 	if ( ! empty( $identifiers['gtin'] ) ) {
 		$schema['gtin'] = $identifiers['gtin'];
@@ -284,8 +287,8 @@ function bsc_seo_get_organization_schema(): array {
 	$logo    = $logo_id ? wp_get_attachment_image_url( $logo_id, 'full' ) : '';
 	$same_as = array_filter(
 		array(
-			esc_url_raw( (string) get_option( 'bsc_seo_instagram_url', '' ) ),
-			esc_url_raw( (string) get_option( 'bsc_seo_tiktok_url', '' ) ),
+			esc_url_raw( (string) get_option( 'bsc_seo_instagram_url', '' ) ?: 'https://www.instagram.com/bubbles.skincare/' ),
+			esc_url_raw( (string) get_option( 'bsc_seo_tiktok_url', '' ) ?: 'https://www.tiktok.com/@bubblesskincare' ),
 		)
 	);
 
@@ -296,6 +299,7 @@ function bsc_seo_get_organization_schema(): array {
 		'name'     => (string) get_option( 'bsc_seo_organization_name', get_bloginfo( 'name' ) ),
 		'url'      => home_url( '/' ),
 	);
+	$schema['hasMerchantReturnPolicy'] = bsc_seo_merchant_return_policy();
 
 	if ( $logo ) {
 		$schema['logo'] = esc_url_raw( $logo );

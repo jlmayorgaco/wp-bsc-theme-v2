@@ -93,6 +93,10 @@ foreach ($group_slugs as $group_slug) {
 		)
 	);
 
+	if ( is_array( $subcategories ) && function_exists( 'bsc_catalog_filter_sellable_terms' ) ) {
+		$subcategories = bsc_catalog_filter_sellable_terms( $subcategories );
+	}
+
 	if (!empty( $subcategories ) && !is_wp_error( $subcategories )) {
 		foreach ($subcategories as $subcategory) {
 			echo '<h3 class="custom-shop-subcategory-title">' . esc_html( $subcategory->name ) . '</h3>';
@@ -104,6 +108,10 @@ foreach ($group_slugs as $group_slug) {
 					'parent'     => $subcategory->term_id,
 				)
 			);
+
+			if ( is_array( $subsubcategories ) && function_exists( 'bsc_catalog_filter_sellable_terms' ) ) {
+				$subsubcategories = bsc_catalog_filter_sellable_terms( $subsubcategories );
+			}
 
 			if (!empty( $subsubcategories ) && !is_wp_error( $subsubcategories )) {
 				echo '<div class="bsc-subcat-grid">';

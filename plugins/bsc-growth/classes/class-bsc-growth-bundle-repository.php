@@ -75,7 +75,7 @@ class BSC_Growth_Bundle_Repository {
 		foreach ( $bundle['product_ids'] as $product_id ) {
 			$product = wc_get_product( $product_id );
 
-			if ( ! $product || 'publish' !== $product->get_status() ) {
+			if ( ! $product || 'publish' !== $product->get_status() || $this->is_sold_out( $product ) ) {
 				continue;
 			}
 
@@ -174,6 +174,11 @@ class BSC_Growth_Bundle_Repository {
 				}
 			}
 
+			if ( $this->is_sold_out( $product ) ) {
+				// No replacement exists: leave the sold-out product out of the routine.
+				continue;
+			}
+
 			$card       = $this->product_to_card( $product );
 			$products[] = $card;
 
@@ -220,6 +225,11 @@ class BSC_Growth_Bundle_Repository {
 		$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
 
 		return is_string( $image_url ) ? $image_url : '';
+	}
+
+	/** Sold-out products are not shown to shoppers, not even inside a routine. */
+	private function is_sold_out( WC_Product $product ): bool {
+		return function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_hides_out_of_stock() && bsc_catalog_product_is_sold_out( $product );
 	}
 
 	private function find_replacement_product( WC_Product $product ): ?WC_Product {
@@ -625,7 +635,7 @@ class BSC_Growth_Bundle_Repository {
 			foreach ( $query->posts as $found_id ) {
 				$product = wc_get_product( (int) $found_id );
 
-				if ( $product && $product->is_purchasable() && $product->is_in_stock() ) {
+				if ( $product && $product->is_purchasable() && $product->is_in_stock() && ! $this->is_sold_out( $product ) ) {
 					$product_ids[] = (int) $found_id;
 				}
 			}

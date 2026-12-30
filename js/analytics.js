@@ -801,6 +801,14 @@
       if (choice) pushEcommerceEvent('select_item', Object.assign({}, choices, { items: [choice] }));
       return;
     }
+    var guided = event.target.closest?.('a[data-bsc-guide-item]');
+    if (guided) {
+      // Only the chosen product is sent. The answers given to the guide are never part of the event.
+      var guide = readEventData('bsc-ga4-guide');
+      var picked = guide?.items?.find(function (entry) { return String(entry.item_id) === guided.dataset.bscGuideItem; });
+      if (picked) pushEcommerceEvent('select_item', Object.assign({}, guide, { items: [picked] }));
+      return;
+    }
     var link = event.target.closest?.('[data-bsc-list-item] a[href]');
     if (!link) return;
     var list = currentPageData();

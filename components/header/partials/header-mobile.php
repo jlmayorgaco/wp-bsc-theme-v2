@@ -28,6 +28,8 @@
 					class="header-mobile__logo"
 					src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_logo_header_mobile.png"
 					alt="Bubbles Skin Care"
+					width="283"
+					height="116"
 				>
 			</a>
 		</div>
@@ -44,12 +46,16 @@
 					<img
 						class="image__icon icon--normal"
 						alt=""
+						width="182"
+						height="179"
 						src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png"
 						aria-hidden="true"
 					>
 					<img
 						class="image__icon icon--hover"
 						alt=""
+						width="182"
+						height="179"
 						src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png"
 						aria-hidden="true"
 					>
@@ -65,12 +71,16 @@
 					<img
 						class="image__icon icon--normal"
 						alt=""
+						width="182"
+						height="179"
 						src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png"
 						aria-hidden="true"
 					>
 					<img
 						class="image__icon icon--hover"
 						alt=""
+						width="182"
+						height="179"
 						src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png"
 						aria-hidden="true"
 					>

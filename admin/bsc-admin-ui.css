@@ -474,5 +474,13 @@
     grid-template-columns: 1fr;
   }
 }
+.bsc-picking__badge--encargo {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #7c3aed;
+  color: #fff;
+  font-weight: 600;
+}
 
 /*# sourceMappingURL=bsc-admin-ui.css.map */

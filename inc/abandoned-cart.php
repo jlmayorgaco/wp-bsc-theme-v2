@@ -363,7 +363,7 @@ function bsc_process_abandoned_carts(): int {
 		}
 
 		if ( 'sent' === $result ) {
-			bsc_abandoned_cart_patch_row( $cart_hash, array( 'reminded_at' => current_time( 'mysql' ), 'suppressed_at' => '' ) );
+			bsc_abandoned_cart_patch_row( $cart_hash, array( 'reminded_at' => current_time( 'mysql' ), 'suppressed_at' => '', 'channel' => 'email' ) );
 			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
 				bsc_metrics_record_counter( 'abandoned_cart_email' );
 			}
@@ -387,6 +387,16 @@ function bsc_abandoned_cart_scheduled(): void {
 }
 add_action( 'bsc_process_abandoned_carts', 'bsc_abandoned_cart_scheduled' );
 
+/** Avisos de WooCommerce solo si hay sesión; en pruebas sin tienda no hacen nada. */
+function bsc_abandoned_cart_notify( array $messages ): void {
+	if ( ! function_exists( 'wc_add_notice' ) ) {
+		return;
+	}
+	foreach ( $messages as $message ) {
+		wc_add_notice( $message, 'notice' );
+	}
+}
+
 /** Keep an existing session intact, and never reveal which check rejected a link. */
 function bsc_abandoned_cart_restore( string $token ): bool {
 	if ( ! preg_match( '/^[a-zA-Z0-9]{32}$/D', $token ) || ! function_exists( 'WC' ) || ! WC()->cart
@@ -403,13 +413,21 @@ function bsc_abandoned_cart_restore( string $token ): bool {
 				|| ! bsc_abandoned_cart_has_permission( $row ) ) {
 				continue;
 			}
-			$items = bsc_abandoned_cart_available_items( $row );
-			if ( ! $items ) {
+			// El enlace vence: pasado el plazo se anula y deja de servir aunque la fila siga guardada.
+			if ( bsc_abandoned_cart_link_expired( $row ) ) {
+				$rows[ $index ]['token'] = '';
+				bsc_abandoned_cart_save_rows( $rows );
+				return false;
+			}
+			// Se vuelve a cotizar precio, existencias y envío: lo agotado se descarta y el resto se restaura.
+			$report = bsc_abandoned_cart_requote_items( $row );
+			if ( ! $report['lines'] ) {
+				bsc_abandoned_cart_notify( bsc_abandoned_cart_restore_messages( $report ) );
 				return false;
 			}
 
 			$added = array();
-			foreach ( $items as $item ) {
+			foreach ( $report['lines'] as $item ) {
 				$key = WC()->cart->add_to_cart(
 					$item['product_id'], $item['quantity'], $item['variation_id'], $item['variation'], $item['options']
 				);
@@ -421,6 +439,11 @@ function bsc_abandoned_cart_restore( string $token ): bool {
 				}
 				$added[] = $key;
 			}
+			if ( method_exists( WC()->cart, 'calculate_totals' ) ) {
+				WC()->cart->calculate_totals();
+			}
+			$shipping = function_exists( 'bsc_get_free_shipping_progress_payload' ) ? bsc_get_free_shipping_progress_payload() : null;
+			bsc_abandoned_cart_notify( bsc_abandoned_cart_restore_messages( $report, $shipping ) );
 			$rows[ $index ]['recovered_at'] = current_time( 'mysql' );
 			$rows[ $index ]['token']        = '';
 			bsc_abandoned_cart_save_rows( $rows );
@@ -446,7 +469,10 @@ function bsc_abandoned_cart_restore_from_token(): void {
 		header( 'X-Robots-Tag: noindex, nofollow', true );
 	}
 
-	bsc_abandoned_cart_restore( $token );
+	// Mensaje único y genérico: no revela qué comprobación falló. Si ya hay un aviso (p. ej. todo agotado), no se repite.
+	if ( ! bsc_abandoned_cart_restore( $token ) && ( ! function_exists( 'wc_notice_count' ) || 0 === wc_notice_count( 'notice' ) ) ) {
+		bsc_abandoned_cart_notify( array( 'No pudimos abrir ese enlace. Puedes seguir comprando con normalidad.' ) );
+	}
 	wp_safe_redirect( remove_query_arg( 'bsc_recover_cart', wc_get_checkout_url() ), 303 );
 	exit;
 }

@@ -45,7 +45,7 @@ $ready = ! empty( $report['insights'] );
 	$customers = $bi['customers'];
 	$axes = array( 'product' => 'Productos', 'category' => 'Categorías', 'brand' => 'Marcas' );
 	$sections = array( 'summary' => 'Resumen' ) + $axes + array( 'hours' => 'Días y horas', 'pairs' => 'Combinaciones', 'customers' => 'Clientes', 'orders' => 'Pedidos de mayor valor', 'months' => 'Tendencia mensual' );
-	$financial = array( 'profit' => 'Rentabilidad', 'imports' => 'Importaciones', 'costs' => 'Cargar costos' );
+	$financial = array( 'profit' => 'Rentabilidad', 'imports' => 'Importaciones', 'service' => 'Rotación y servicio', 'costs' => 'Cargar costos' );
 	if ( bsc_business_can_manage_finance() ) {
 		$sections = array( 'summary' => 'Resumen' ) + $financial + $sections;
 	}

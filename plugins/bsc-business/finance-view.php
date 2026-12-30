@@ -63,6 +63,10 @@ if ( 'costs' === $section ) {
 	require __DIR__ . '/finance-input.php';
 	return;
 }
+if ( 'service' === $section ) {
+	require __DIR__ . '/service-view.php';
+	return;
+}
 if ( 'imports' === $section ) {
 	require __DIR__ . '/finance-plan.php';
 	return;

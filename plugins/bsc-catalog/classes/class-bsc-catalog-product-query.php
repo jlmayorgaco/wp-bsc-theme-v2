@@ -117,9 +117,11 @@ class BSC_Catalog_Product_Query {
 			}
 			foreach ( $ids as $id ) {
 				// WooCommerce's stored status can lag the warehouse, shop or variant matrix.
-				$available = class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $id )
-					? BSC_Stock::get_total_stock( $id ) > 0
-					: 'instock' === get_post_meta( $id, '_stock_status', true );
+				$available = function_exists( 'bsc_catalog_id_is_sellable' )
+					? bsc_catalog_id_is_sellable( (int) $id )
+					: ( class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $id )
+						? BSC_Stock::get_total_stock( $id ) > 0
+						: 'instock' === get_post_meta( $id, '_stock_status', true ) );
 				if ( ! $available ) {
 					continue;
 				}
@@ -128,7 +130,7 @@ class BSC_Catalog_Product_Query {
 					continue;
 				}
 				$product = wc_get_product( $id );
-				if ( ! $product instanceof WC_Product || ! $product->is_in_stock() ) {
+				if ( ! $product instanceof WC_Product || ! $product->is_in_stock() || ( function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_product_is_sold_out( $product ) ) ) {
 					continue;
 				}
 				$price = (float) bsc_storefront_price_amount( $product );
