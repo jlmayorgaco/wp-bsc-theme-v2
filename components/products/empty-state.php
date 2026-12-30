@@ -41,4 +41,15 @@ $shop_url    = function_exists( 'wc_get_page_permalink' )
 	<?php else : ?>
 		<a href="<?php echo esc_url( $shop_url ); ?>">Explorar otras categorías</a>
 	<?php endif; ?>
+	<?php $category_links = function_exists( 'bsc_available_category_links' ) ? bsc_available_category_links() : array(); ?>
+	<?php if ( $category_links ) : ?>
+		<nav class="bsc-products-empty-links" aria-label="Categorías con productos disponibles">
+			<h3 class="bsc-products-empty-links__title">Mira lo que sí tenemos disponible</h3>
+			<ul class="bsc-products-empty-links__list">
+				<?php foreach ( $category_links as $category_link ) : ?>
+					<li><a class="bsc-products-empty-links__link" href="<?php echo esc_url( $category_link['url'] ); ?>"><?php echo esc_html( $category_link['name'] ); ?></a></li>
+				<?php endforeach; ?>
+			</ul>
+		</nav>
+	<?php endif; ?>
 </div>

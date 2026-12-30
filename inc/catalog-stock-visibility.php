@@ -174,8 +174,19 @@ function bsc_catalog_id_is_sellable( int $product_id ): bool {
 	return 'outofstock' !== (string) get_post_meta( $product_id, '_stock_status', true );
 }
 
+/** Keep the shopping task ahead of ingredient, concern and brand facets. */
+function bsc_catalog_landing_priority( string $slug ): int {
+	if ( preg_match( '/-(?:marca|ingredient|ingrediente|necesidad|tipo-de-piel)/', $slug ) ) {
+		return 3;
+	}
+	if ( preg_match( '/-(?:rutina|productos)-.+/', $slug ) ) {
+		return 0;
+	}
+	return str_starts_with( $slug, 'group-' ) ? 2 : 1;
+}
+
 /**
- * Where a visitor lands from a sold-out product link: its deepest category that still has
+ * Where a visitor lands from a sold-out product link: the most relevant category that still has
  * sellable products, otherwise the shop. Null when the page should load normally.
  */
 function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage ): ?string {
@@ -192,15 +203,17 @@ function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage
 		}
 		$chain = array_merge( array( $term->term_id ), get_ancestors( $term->term_id, 'product_cat', 'taxonomy' ) );
 		foreach ( $chain as $term_id ) {
-			// Brand categories are a poorer landing page than the product-type category.
-			$is_brand = false !== strpos( (string) get_term_field( 'slug', $term_id, 'product_cat' ), '-marca' );
+			$slug = get_term_field( 'slug', $term_id, 'product_cat' );
+			if ( ! is_string( $slug ) || '' === $slug ) {
+				continue;
+			}
 			$depth    = count( get_ancestors( $term_id, 'product_cat', 'taxonomy' ) );
-			$candidates[ $term_id ] = array( 'depth' => $depth, 'brand' => $is_brand );
+			$candidates[ $term_id ] = array( bsc_catalog_landing_priority( $slug ), -$depth, (int) $term_id );
 		}
 	}
 	uasort(
 		$candidates,
-		static fn( array $a, array $b ): int => array( $a['brand'], -$a['depth'] ) <=> array( $b['brand'], -$b['depth'] )
+		static fn( array $a, array $b ): int => $a <=> $b
 	);
 	foreach ( $candidates as $term_id => $unused ) {
 		if ( empty( $sellable[ $term_id ] ) ) {
