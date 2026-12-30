@@ -12727,6 +12727,7 @@ body.admin-bar .bsc__header--mobile {
 
 .bsc-analytics-consent[hidden],
 .bsc-analytics-consent [hidden],
+body.mobile-menu-open .bsc-analytics-consent,
 body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analytics-consent {
   display: none;
 }
