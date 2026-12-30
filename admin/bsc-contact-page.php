@@ -133,6 +133,7 @@ function bsc_contact_export_csv(): void {
 
 		fputcsv(
 			$out,
+			bsc_csv_safe_row(
 			array(
 				$message['date'] ?? '',
 				$statuses[ $status ],
@@ -145,6 +146,7 @@ function bsc_contact_export_csv(): void {
 				! empty( $message['consent'] ) ? 'si' : 'no',
 				$message['ip_hash'] ?? '',
 				$message['retention_days'] ?? '',
+			)
 			)
 		);
 	}
