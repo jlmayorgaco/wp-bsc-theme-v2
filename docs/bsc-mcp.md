@@ -55,6 +55,40 @@ Desde la versión 1.3.0, `sales.ga4_delivery` agrupa por separado el estado de l
 
 La versión 1.4.0 añade `reconciliation.no_id_stages` y `age_groups`. La etapa indica la última evidencia del servidor, con permiso. Preparar el módulo no demuestra que haya llegado al teléfono. Los grupos de pedidos con al menos 24 horas o siete días muestran su estado actual y se solapan. Suma las páginas de conciliación una sola vez.
 
+### Repetir el corte del checkout
+
+En el perfil de Windows autorizado, elige una fecha de Colombia. Deja pasar dos días completos después de esa fecha para comparar entregas. Estos comandos conservan el informe de GA4 y los dos cierres en una carpeta temporal privada. No subas los JSON al repositorio.
+
+```powershell
+$dia = '2026-12-27'
+$dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString('N')))
+$anterior = $env:BSC_GA4_DAILY_FILE
+try {
+    $env:BSC_GA4_DAILY_FILE = Join-Path $dir.FullName 'ga4.json'
+    node tools/bsc-ga4-daily.cjs $dia 1 --segments | Set-Content -Encoding utf8 $env:BSC_GA4_DAILY_FILE
+    if ($LASTEXITCODE) { throw 'Falló la lectura de GA4' }
+    node tools/bsc-daily-close.cjs $dia | Set-Content -Encoding utf8 "$dir/primero.json"
+    if ($LASTEXITCODE) { throw 'Falló el primer cierre' }
+    node tools/bsc-daily-close.cjs $dia - "$dir/primero.json" | Set-Content -Encoding utf8 "$dir/segundo.json"
+    if ($LASTEXITCODE) { throw 'Falló el segundo cierre' }
+    node tools/bsc-checkout-coverage.cjs $dia
+} finally {
+    $env:BSC_GA4_DAILY_FILE = $anterior
+}
+```
+
+Compara los pagos web, los estados de Wompi y `alerts.new`. Si las fuentes siguen iguales, el segundo corte conserva los totales y no abre avisos repetidos. Una respuesta tardía del banco puede cambiar el resultado. La última consulta vuelve a leer GA4 y la tienda.
+
+| Señal | Interpretación y revisión |
+|---|---|
+| `checkout_volume` | `low` indica menos de diez inicios en tienda. `unavailable` indica actividad ausente y `partial` corresponde al día en curso. |
+| `analytics_incomplete` | GA4 sin filas, con recortes o con zona incompatible. Se omite la diferencia con WooCommerce. Los avisos anteriores sin evidencia suficiente se conservan en `alerts.unobserved`. |
+| `no_form_validations` y `no_order_acceptances` | Investigar diez inicios sin validación local o cinco validaciones sin aceptación. Contrastar los códigos de error con la creación de pedidos. |
+| `delivery_unverified` | Revisar envíos inciertos, configuración y falta de contexto. La ausencia o retirada de permiso por sí sola no activa el aviso. |
+| `purchase_delivery_gap` | Después de dos días completos hay envíos HTTP aceptados y el total de compras observado difiere. Revisar también la emisión desde el navegador. La igualdad de totales no acredita una sesión individual. |
+| `widget_stages` y `wompi.known_transactions` | La primera cifra desglosa acciones de navegador con permiso. La segunda cuenta intentos de referencia, importe y moneda coincidentes. Los reintentos no suman pedidos. Los enlaces independientes siguen fuera del cruce. |
+| `attribution` | Revisar por separado dispositivo, navegador, fuente, canal de sesión, variantes de la campaña de Instagram y unidades por producto. Los grupos se solapan. Consultar `excluded_rows` y los estados de cobertura antes de interpretar un cero. |
+
 En `funnel`, `cart_days` cuenta días con los nuevos contadores y `cart_windows` describe las capturas conservadas que ya cumplen cada plazo. El dato es global del período y se lee una sola vez, aunque haya varias páginas de productos. Consulta [el método y los límites del tablero](panel-google.md). El complemento se distribuye por separado del tema.
 
 ## Instalación y revocación

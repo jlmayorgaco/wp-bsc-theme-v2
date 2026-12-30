@@ -114,6 +114,9 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
     if (dimensions[0] === 'deviceCategory') return fixture(dimensions, [row('Mobile', 'page_view', 10)]);
     if (dimensions[0] === 'browser') return fixture(dimensions, [row('Chrome', 'page_view', 10)]);
     if (dimensions[0] === 'sessionDefaultChannelGroup') return fixture(dimensions, [row('Organic Social', 'page_view', 10)]);
+    if (dimensions[0] === 'sessionSource') return fixture(dimensions, [
+      row('l.instagram.com', 'purchase', 1), row('ig', 'purchase', 1), row('private@example.invalid', 'purchase', 2),
+    ]);
     if (dimensions[0] === 'sessionManualAdContent') return fixture(dimensions, [row('compacta', 'page_view', 8), row('habitual', 'page_view', 7)]);
     return itemReport([['BSC-ABC123', 4, 1, 1, 0]]);
   };
@@ -121,7 +124,7 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
     requests.push({ url, options, body: JSON.parse(options.body) });
     return { ok: true, json: async () => reportFor(JSON.parse(options.body)) };
   } });
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 6);
   assert.equal(result.date_range.start, '2026-01-01');
   for (const { url, options, body } of requests) {
     assert.equal(url, 'https://analyticsdata.googleapis.com/v1beta/properties/12345:runReport');
@@ -143,6 +146,10 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
   assert.ok(expressions.some(({ filter }) => filter.fieldName === 'sessionManualAdContent'
     && filter.inListFilter.values.join() === 'compacta,habitual'));
   assert.equal(result.channel.segments[0].segment, 'Organic Social');
+  assert.equal(result.source.segments[0].segment, 'instagram');
+  assert.equal(result.source.segments[0].counts.purchase, 2);
+  assert.equal(result.source.excluded_rows, 1);
+  assert.doesNotMatch(JSON.stringify(result), /private@example/);
   assert.equal(result.instagram_campaign.variants[0].variant, 'compacta');
   assert.equal(result.items.items[0].item_id, 'BSC-ABC123');
   assert.doesNotMatch(JSON.stringify(result), /synthetic-token|transactionId|clientId|pageLocation/);
@@ -169,7 +176,7 @@ test('invalid property or token fails before any request and transport errors st
   await assert.rejects(readSegments({ ...base, token: '', request }), /OAuth/);
   assert.equal(calls, 0);
   const result = await readSegments({ ...base, request });
-  assert.equal(calls, 5);
+  assert.equal(calls, 6);
   assert.equal(result.device.coverage, 'unavailable');
   assert.doesNotMatch(JSON.stringify(result), /synthetic-token|private body/);
 });

@@ -13,6 +13,12 @@ const campaignValues = {
   sessionManualCampaignName: 'bsc_ficha',
 };
 const dimensionAllow = {
+  sessionSource: new Map([
+    ['(direct)', 'direct'], ['(not set)', 'not_set'], ['google', 'google'], ['bing', 'bing'],
+    ['instagram', 'instagram'], ['ig', 'instagram'], ['instagram.com', 'instagram'], ['l.instagram.com', 'instagram'],
+    ['facebook', 'facebook'], ['facebook.com', 'facebook'], ['l.facebook.com', 'facebook'], ['fb', 'facebook'],
+    ['whatsapp', 'whatsapp'], ['wa.me', 'whatsapp'], ['tiktok', 'tiktok'], ['tiktok.com', 'tiktok'],
+  ]),
   deviceCategory: new Map([
     ['desktop', 'desktop'], ['mobile', 'mobile'], ['tablet', 'tablet'], ['smart tv', 'smart_tv'],
     ['(not set)', 'not_set'],
@@ -44,7 +50,8 @@ function safeCount(value) {
 }
 
 function metadataState(data) {
-  return data?.metadata?.subjectToThresholding || data?.metadata?.dataLossFromOtherRow
+  return (data?.metadata?.timeZone && data.metadata.timeZone !== 'America/Bogota')
+    || data?.metadata?.dataTruncationReasons?.length || data?.metadata?.subjectToThresholding || data?.metadata?.dataLossFromOtherRow
     || data?.metadata?.samplingMetadatas?.length ? 'partial' : 'available';
 }
 
@@ -177,8 +184,8 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
     try { return aggregateRows(result.data, dimension, [startDate, endDate]); }
     catch { return { coverage: 'unavailable', segments: [] }; }
   }
-  const [device, browser, channel, campaignResult, itemResult] = await Promise.all([
-    oneDimension('deviceCategory'), oneDimension('browser'), oneDimension('sessionDefaultChannelGroup'),
+  const [device, browser, channel, source, campaignResult, itemResult] = await Promise.all([
+    oneDimension('deviceCategory'), oneDimension('browser'), oneDimension('sessionDefaultChannelGroup'), oneDimension('sessionSource'),
     query('instagram campaign', {
       dimensions: [{ name: 'sessionManualAdContent' }, { name: 'eventName' }],
       dimensionFilter: { andGroup: { expressions: [
@@ -201,17 +208,17 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
     try { items = aggregateItems(itemResult.data); } catch { /* Optional segment */ }
   }
   const metadata = [
-    ...[device, browser, channel].map(report => report.coverage), campaign.coverage, items.coverage,
+    ...[device, browser, channel, source].map(report => report.coverage), campaign.coverage, items.coverage,
   ];
   const notes = ['El canal corresponde a la sesión. El desglose por producto cuenta unidades y no eventos.'];
   notes.push('Solo incluye eventos recibidos por GA4. La falta de una fila puede deberse al consentimiento o a la etiqueta.');
-  if ([device, browser, channel, campaign, items].some(report => report.coverage === 'partial')) {
+  if (metadata.includes('partial')) {
     notes.push('GA4 indica umbral, agrupación u otro recorte; los conteos ausentes se conservan como null.');
   }
   if (campaign.coverage === 'no_data') notes.push('No hay cobertura observada para las dos variantes exactas de la campaña Instagram solicitada.');
   if (items.coverage === 'no_data') notes.push('No hay unidades observadas para identificadores de catálogo admitidos en el período.');
   if (metadata.includes('unavailable')) notes.push('Una o más dimensiones no estuvieron disponibles; consulta sus estados de cobertura.');
-  return { date_range: { start: startDate, end: endDate }, device, browser, channel, instagram_campaign: campaign, items, notes };
+  return { date_range: { start: startDate, end: endDate }, device, browser, channel, source, instagram_campaign: campaign, items, notes };
 }
 
 module.exports = { daysEnding, readSegments, aggregateRows, aggregateInstagram, aggregateItems, safeItemId };

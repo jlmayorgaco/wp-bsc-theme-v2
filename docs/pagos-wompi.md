@@ -26,6 +26,20 @@ Los reenvíos del mismo ID se cuentan una vez. Varios intentos de un pedido pued
 4. Revisar en Acciones programadas el grupo `bsc-wompi` y la tarea `bsc_wompi_retry_transaction`. Una aprobación localizada por referencia requiere una nueva consulta privada por ID para conciliarse. Varias aprobaciones quedan para revisión. Verificar en el registro de WooCommerce los avisos `approved_not_recorded`, `inbox_failed`, `audit_schedule_failed` y `retry_exhausted`.
 5. Probar el enlace independiente, un rechazo, un pendiente, una anulación y la indisponibilidad de la API. Comprobar en iPhone y en el navegador interno de Instagram el regreso al mismo pedido. Seguir [el flujo de despliegue](../DEPLOYMENT.md) para publicar o revertir. Al revertir, conservar las tareas y alertas para cotejo manual.
 
+### Vencimiento y cotejo de ensayo
+
+Cuando Wompi confirma que un intento está pendiente, WooCommerce y la tarea de inventario usan el mismo límite. Se calcula desde el primer pendiente verificado y la suma de los intervalos de conciliación. Repetir el aviso no extiende ese plazo. Al agotarse, una reserva que ya venció puede liberarse. Una aprobación posterior debe recuperar la unidad una sola vez.
+
+En la copia local `bsc.local`, con el plugin Wompi en Sandbox, ejecuta desde WordPress la siguiente comprobación mientras se conserven los pedidos de ensayo.
+
+```sh
+wp --skip-themes eval-file wp-content/themes/wp-bsc-theme-v2/tests/wompi-sandbox-audit.php
+```
+
+La comprobación lee hasta veinte pedidos de prueba identificados, consulta la referencia y verifica cada ID mediante GET. Compara moneda, importe, estado, pago registrado y marcas de asignación o reposición. Solo imprime contadores. Las referencias sin coincidencia, las devoluciones locales y los resultados inciertos requieren revisión. Una matriz incompleta devuelve error. La prueba no crea pedidos ni movimientos y no certifica la entrega del webhook ni el extracto de caja.
+
+En GitHub Actions, **Compra móvil en ensayo** usa una tienda temporal con HPOS y transporte interceptado. Comprueba reserva, caducidad, aprobación tardía, avisos repetidos y correo único. Repite tres veces la proyección contable de una venta con devolución parcial y su entrega simulada a GA4. El ensayo en equipos físicos sigue la [matriz de Instagram, Safari y Chrome](../tests/e2e/regression/checkout-mobile-physical-qa.md).
+
 ## Recordatorio opcional
 
 Queda apagado de fábrica. Requiere una cuenta identificada, el módulo de carrito abandonado habilitado, permiso vigente del proveedor mediante `bsc_abandoned_cart_email_consent`, `bsc_cart_reminder_allowed` y `bsc_cart_reminder_outcome`, además de la casilla voluntaria del propio pedido. Antes de habilitarlo, validar la baja, el límite de contacto y la entrega con una cuenta controlada y transporte de correo interceptado.

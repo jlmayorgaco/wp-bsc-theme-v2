@@ -56,3 +56,42 @@ test('rechaza datos libres, cortes ambiguos y totales del proveedor sin concilia
   assert.throws(()=>coverage(m, {...close,day:'2026-12-26'}));
   assert.throws(()=>coverage(m, {...close,wompi:{...close.wompi,orders:3}}));
 });
+
+test('el intento del navegador, la transacción y el abono conservan sus fuentes', () => {
+  const m = metrics(null);
+  m.daily[0].widget_by_stage = { wompi_opening: 2, wompi_return: 1 };
+  const attempts = { APPROVED: 1, DECLINED: 2, ERROR: 0, PENDING: 1, VOIDED: 0, payment_link: 1 };
+  const report = coverage(m, { ...close, wompi: { ...close.wompi, attempts } });
+  assert.equal(report.widget_coverage, 'partial');
+  assert.equal(report.widget_stages.wompi_opening, 2);
+  assert.equal(report.wompi.known_transactions, 4);
+  assert.equal(report.wompi.linked_attempts, 1);
+  assert.equal(report.web_payments.server, 2);
+  m.daily[0].widget_by_stage = { wompi_check_status: 8 };
+  assert.equal(coverage(m, close).widget_coverage, 'inconsistent');
+  m.daily[0].widget_by_stage = { APPROVED: 1 };
+  assert.throws(() => coverage(m, close));
+});
+
+test('solo compara dimensiones de un día, sin exponer etiquetas ni sumar unidades como compras', () => {
+  const m = metrics(null);
+  m.breakdown = {
+    date_range: { start: day, end: day },
+    device: { coverage: 'available', segments: [{ segment: 'mobile', counts: { purchase: 1 } },
+      { segment: 'not_set', counts: { purchase: 5 } }] },
+    items: { coverage: 'available', items: [{ item_id: 'private-fixture', units: { itemsPurchased: 4 } }] },
+    browser: { coverage: 'partial', segments: [{ segment: 'Safari', counts: { purchase: null } }] },
+    instagram_campaign: { coverage: 'no_data', variants: [] },
+  };
+  const r = coverage(m, close);
+  assert.equal(r.attribution.device.observed, 1);
+  assert.equal(r.attribution.items.observed, 4);
+  assert.equal(r.attribution.browser.observed, null);
+  assert.equal(r.attribution.instagram_campaign.observed, null);
+  assert.equal(r.attribution.source.status, 'unavailable');
+  assert.doesNotMatch(JSON.stringify(r), /private-fixture/);
+  m.daily[0].coverage = 'no_data';
+  assert.deepEqual(coverage(m, close).web_payments, { events: null, server: 2, difference: null });
+  m.breakdown.date_range.start = '2026-12-26';
+  assert.throws(() => coverage(m, close));
+});
