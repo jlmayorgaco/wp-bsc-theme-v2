@@ -10,6 +10,17 @@
     var wrapper = document.querySelector('.bsc__home-swiper .swiper-wrapper');
     if (!wrapper) return;
 
+    // A cached page must never show a promotion past its end: drop expired slides before Swiper measures.
+    var now = Math.floor(Date.now() / 1000);
+    wrapper.querySelectorAll('[data-bsc-ends-at]').forEach(function (slide) {
+      if (Number(slide.getAttribute('data-bsc-ends-at')) <= now) slide.remove();
+    });
+    if (!wrapper.querySelector('.swiper-slide')) {
+      var hero = wrapper.closest('.bsc__home-swiper');
+      if (hero) hero.style.display = 'none';
+      return;
+    }
+
     /* global Swiper */
     var swiper = new Swiper('.bsc__home-swiper', {
       loop: true,
@@ -54,6 +65,10 @@
       swiper.slides.forEach(function (slide) {
         var distance = Math.abs(Number(slide.dataset.swiperSlideIndex) - swiper.realIndex);
         if (distance > 1 && distance !== count - 1) return;
+        // Upgrade lazy images of the neighbors so a swipe never reveals an unrequested picture.
+        slide.querySelectorAll('img[loading="lazy"]').forEach(function (lazy) {
+          lazy.loading = 'eager';
+        });
         var template = slide.querySelector('template[data-slide-picture]');
         if (template) {
           var image = template.content.querySelector('img');

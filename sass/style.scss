@@ -53,6 +53,7 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
 
 @use "components/header/header";
 @use "components/footer/footer";
+@use "components/footer/first-purchase-offer";
 @use "components/forms/forms";
 @use "components/swiper/swiper_home";
 @use "components/analytics-consent";
@@ -60,6 +61,7 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
 
 @use "components/products/card";
 @use "components/products/slider";
+@use "components/products/trust-strip";
 @use "components/products/filters";
 @use "components/products/woocommerce_gallery";
 
@@ -96,3 +98,4 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
 @use "components/motion/microinteractions";
 @use "generic/storefront-icons";
 @use "components/profile/my_account_overrides";
+@use "generic/touch-targets";

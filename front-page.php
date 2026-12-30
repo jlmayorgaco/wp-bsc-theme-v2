@@ -26,6 +26,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		<?php require_once get_template_directory() . '/components/swiper.php'; ?>
 	</section>
 
+	<?php get_template_part( 'components/trust-strip', null, array( 'modifier' => 'home' ) ); ?>
+
 	<section class="section home__products--section">
 			<div class="section__container">
 				<h2 class="bsc__title">
@@ -381,7 +383,7 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 			</p>
 
 			<form class="home__contact__form" id="bsc-newsletter-form" action="#">
-				<input type="email" name="email" id="bsc-newsletter-email" placeholder="Tu e-mail" class="home__contact__input" required>
+				<input type="email" name="email" id="bsc-newsletter-email" placeholder="Tu e-mail" aria-label="Tu correo electrónico" autocomplete="email" class="home__contact__input" required>
 				<input type="submit" value="¡Quiero Ser Parte !" class="home__contact__submit" id="bsc-newsletter-submit">
 				<p class="home__contact__feedback home__contact__feedback--error" id="bsc-newsletter-error"></p>
 			</form>

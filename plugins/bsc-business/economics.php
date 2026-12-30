@@ -2,6 +2,8 @@
 /** Order-cohort contribution before marketing. All internal amounts are in hundredths of COP. */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/assistance.php';
+
 final class BSC_Business_Economics {
 	private array $orders = array();
 	private array $units = array();
@@ -87,6 +89,7 @@ final class BSC_Business_Economics {
 		$method = $channel . '-' . ( sanitize_key( $order->get_payment_method() ) ?: 'otros' );
 		$this->record( array(
 			'id' => $order->get_id(), 'date' => $date, 'channel' => $channel, 'method' => $method,
+			'assistance' => BSC_Business_Assistance::normalize( $order->get_meta( BSC_Business_Assistance::META, true ) ),
 			'paid' => self::money( $order->get_total() ), 'tax' => self::money( $order->get_total_tax() ),
 			'returned' => self::money( $refund ), 'shipping' => self::money( $order->get_shipping_total() ),
 			'discount' => self::money( $order->get_discount_total() ),
@@ -246,6 +249,7 @@ final class BSC_Business_Economics {
 		}
 		return array(
 			'current' => self::totals( $current ), 'previous' => self::totals( $previous ),
+			'assistance' => BSC_Business_Assistance::summary( $current ),
 			'channels' => $channels, 'excluded' => $this->excluded, 'orders' => $this->orders,
 			'items' => $this->merchandise, 'inventory' => $this->inventory, 'methods' => array_keys( $this->methods ),
 			'service' => BSC_Business_Retention::summary( $history, $this->units, array_map( static fn( $i ) => $i['name'], $this->inventory ), BSC_Business_Purchasing::HISTORY ),

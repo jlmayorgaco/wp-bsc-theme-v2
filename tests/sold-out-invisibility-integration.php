@@ -21,6 +21,10 @@ function so_check( $ok, string $label ): void {
 	echo "PASS $label\n";
 }
 
+foreach ( array( 'sk-rutina-s10-protectores-solares', 'sk-rutina-s7-serums' ) as $slug ) {
+	so_check( bsc_catalog_landing_priority( $slug ) < bsc_catalog_landing_priority( 'sk-ingredient-acido-hialuronico' ), "Prioritize $slug over ingredient" );
+}
+
 /** Create a published, priced product in a category. */
 function so_product( string $name, string $status, array $term_ids ): WC_Product_Simple {
 	$product = new WC_Product_Simple();
@@ -283,6 +287,26 @@ try {
 	so_check( bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'Restocking brings the category back without a manual flush' );
 	$term_list = get_terms( apply_filters( 'wp_sitemaps_taxonomies_query_args', array( 'hide_empty' => true ), 'product_cat' ) + array( 'taxonomy' => 'product_cat', 'fields' => 'ids' ) );
 	so_check( in_array( $term_ids['empty'], array_map( 'intval', $term_list ), true ), 'Restocked category returns to the sitemap' );
+
+	// 11b. A restock that lands while another request builds the map never leaves a stale map cached.
+	so_set_stock( $alone, 'outofstock' );
+	so_check( ! bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'Selling out the only product empties the category again' );
+	bsc_catalog_flush_sellable_terms();
+	$restocked_mid_build = false;
+	$mid_build          = static function ( $ancestors ) use ( &$restocked_mid_build, $alone ) {
+		if ( ! $restocked_mid_build ) {
+			$restocked_mid_build = true;
+			so_set_stock( $alone, 'instock' ); // Concurrent restock between the SELECT and the cache write.
+		}
+		return $ancestors;
+	};
+	add_filter( 'get_ancestors', $mid_build );
+	bsc_catalog_sellable_term_ids( 'product_cat' );
+	remove_filter( 'get_ancestors', $mid_build );
+	so_check( $restocked_mid_build, 'The restock landed while the map was being built' );
+	so_check( bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'A restock during a map build is not hidden by a stale cached map' );
+	$stored = get_transient( 'bsc_sellable_terms_product_cat' );
+	so_check( is_array( $stored ) && bsc_catalog_sellable_terms_generation() === ( $stored['generation'] ?? null ) && ! empty( $stored['terms'][ $term_ids['empty'] ] ), 'The cached map belongs to the current stock generation' );
 
 	// 12. Selling out again hides it at once.
 	so_set_stock( $gone, 'outofstock' );

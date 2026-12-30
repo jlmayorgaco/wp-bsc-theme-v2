@@ -313,6 +313,16 @@ function bsc_add_admin_menu(): void {
 		'bsc_render_creators_page'
 	);
 
+	// Campaign links with measured origin - admin / shop manager
+	add_submenu_page(
+		'bsc-dashboard',
+		__( 'Enlaces de campaña BSC', 'bsc-2-0' ),
+		__( 'Enlaces de campaña', 'bsc-2-0' ),
+		'manage_woocommerce',
+		'bsc-campaign-links',
+		'bsc_render_campaign_links_page'
+	);
+
 	// 10. Contact messages - admin / shop manager
 	add_submenu_page(
 		'bsc-dashboard',
@@ -456,6 +466,7 @@ require_once get_template_directory() . '/admin/bsc-product-edit-page.php';  // 
 require_once get_template_directory() . '/admin/bsc-coupons-page.php';       // BSC-066
 require_once get_template_directory() . '/admin/bsc-header-menus-page.php';
 require_once get_template_directory() . '/admin/bsc-creators-page.php';
+require_once get_template_directory() . '/admin/bsc-campaign-links-page.php';
 require_once get_template_directory() . '/admin/bsc-contact-page.php';
 require_once get_template_directory() . '/admin/bsc-customers-page.php';
 require_once get_template_directory() . '/admin/bsc-newsletter-page.php';
@@ -870,6 +881,7 @@ function bsc_render_settings_page(): void {
 			'owner'       => sanitize_text_field( wp_unslash( $_POST['bsc_stock_alerts_owner'] ?? 'Compras' ) ),
 		) );
 		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_complementary_enabled', isset( $_POST['bsc_complementary_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
 		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
 			// Accept a number or a range such as 1-3; store the range with an en dash.
@@ -881,6 +893,7 @@ function bsc_render_settings_page(): void {
 		}
 		$bsc_dispatch_cutoff = sanitize_text_field( wp_unslash( $_POST['bsc_dispatch_cutoff'] ?? '' ) );
 		update_option( 'bsc_dispatch_cutoff', preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $bsc_dispatch_cutoff ) ? $bsc_dispatch_cutoff : '' );
+		update_option( 'bsc_offer_schedule_enabled', isset( $_POST['bsc_offer_schedule_enabled'] ) ? 1 : 0 );
 		$parking_page_enabled = isset( $_POST['bsc_parking_page_enabled'] ) ? 1 : 0;
 		update_option( 'bsc_parking_page_enabled', $parking_page_enabled );
 		update_option( 'woocommerce_coming_soon', $parking_page_enabled ? 'yes' : 'no' );
@@ -914,6 +927,7 @@ function bsc_render_settings_page(): void {
 			delete_option( 'bsc_growth_routes_rewrite' );
 		}
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
+		update_option( 'bsc_first_purchase_offer_enabled', isset( $_POST['bsc_first_purchase_offer_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_repurchase_simulation_enabled', isset( $_POST['bsc_repurchase_simulation_enabled'] ) ? 1 : 0 );
 		$gemini_api_key = isset( $_POST['bsc_gemini_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_gemini_api_key'] ) ) : '';
 		if ( '' !== $gemini_api_key ) {
@@ -990,6 +1004,16 @@ function bsc_render_settings_page(): void {
 							Mostrar pagina de parqueo a visitantes.
 						</label>
 						<p class="description">Cuando esta desactivada, produccion queda navegable para clientes. Administradores y Shop Managers pueden entrar aunque este activa.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Ofertas programadas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_offer_schedule_enabled" value="1" <?php checked( (bool) get_option( 'bsc_offer_schedule_enabled', 0 ) ); ?>>
+							Ofertas con fecha programada (pendiente de aprobación de la dueña)
+						</label>
+						<p class="description">Permite fijar el inicio (hora de Bogotá) de las diapositivas del home y de los cupones, con sugerencias del calendario comercial. La fecha de fin de una diapositiva se respeta siempre: apagado, una promoción vencida igual sale sola de la portada.</p>
 					</td>
 				</tr>
 				<tr>
@@ -1072,6 +1096,16 @@ function bsc_render_settings_page(): void {
 						Activar el shortcode [bsc_guia_piel].
 						</label>
 						<p class="description">Recorrido opcional por tipo de piel, necesidad y presupuesto. No guarda respuestas. Apagado, el shortcode no muestra nada. Pega [bsc_guia_piel] en una página para publicarlo.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Complétalo con</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_complementary_enabled" value="1" <?php checked( (bool) get_option( 'bsc_complementary_enabled', 0 ) ); ?>>
+							Sugerir 2 a 4 productos complementarios en la ficha y en la bolsa.
+						</label>
+						<p class="description">Solo muestra productos disponibles que elegiste en el archivo inc/product/complement-rules.php. Cada uno se añade con un toque y se puede quitar. Apagado, la tienda no muestra el bloque.</p>
 					</td>
 				</tr>
 				<tr>
@@ -1319,6 +1353,17 @@ function bsc_render_settings_page(): void {
 							Mostrar en Informes la pestaña «Recompra (simulación)».
 						</label>
 						<p class="description">Solo lectura y con cifras agregadas: no envía mensajes ni programa contactos. Contactar clientes exige permiso verificable y textos aprobados.</p>
+					</td>
+				</tr>
+
+				<tr>
+					<th>Descuento de primera compra (pendiente de aprobación de la dueña)</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_first_purchase_offer_enabled" value="1" <?php checked( (int) get_option( 'bsc_first_purchase_offer_enabled', 0 ), 1 ); ?>>
+							Mostrar la invitación y entregar el cupón al inscribirse en la Newsletter.
+						</label>
+						<p class="description">Apagado por defecto: no se muestra nada ni se crea ningún cupón. Porcentaje, tope y vigencia se editan en inc/first-purchase-offer-config.php.</p>
 					</td>
 				</tr>
 
