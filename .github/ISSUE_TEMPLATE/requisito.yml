@@ -1,0 +1,34 @@
+name: Requisito de BSC
+description: Registrar una entrega, incidencia o propuesta en el roadmap de BSC.
+labels: ["BSC", "requisito"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Revisa el [roadmap general](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219) y busca duplicados entre los issues abiertos y cerrados. El repositorio es público. Usa ejemplos ficticios y omite datos personales y credenciales.
+  - type: input
+    id: parent
+    attributes:
+      label: Frente, épica y código si ya existe
+      placeholder: "Por ejemplo, Chat BSC · R2 · #222"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Resultado esperado
+      description: Indica quién lo necesita, qué ocurre hoy y qué debería cambiar.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación y pruebas
+      description: Describe cómo verificar el caso habitual, un fallo y la recuperación.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencias y decisiones pendientes
+      description: Enlaza issues, especificaciones y autorizaciones necesarias. Al crear el issue, añade las relaciones de bloqueo y el hito en GitHub.

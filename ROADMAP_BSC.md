@@ -1,23 +1,24 @@
-# BSC Unified Roadmap and Operating Manual
+# BSC · Roadmap y manual de operación
 
-Última consolidación del plan comercial · 29 de diciembre de 2026
-Repositorio: wp-bsc-theme-v2
-Rama esperada de release: main
-Objetivo: mantener una sola fuente de verdad para roadmap, release, QA, deploy, arquitectura, operaciones, tickets historicos y reglas de trabajo.
+El [roadmap general de GitHub #219](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219) reúne las entregas y el trabajo pendiente. **GitHub Issues es la referencia para decidir qué está abierto, qué lo bloquea y qué se aceptó.** Este manual conserva especificaciones, pruebas y antecedentes de cada versión.
 
-## Politica de documentacion
+| Frente | Seguimiento |
+| --- | --- |
+| Comercio y operaciones | [#78 · 84 fichas y 16 épicas](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/78) |
+| Chat BSC | [#220 · Ejecución por hito](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/220) · [#286 · Aceptaciones anteriores](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/286) |
+| Tienda, QA y producción | [#301 · BSC-RM y controles de producción](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) |
+| Propuestas | [#318 · Decisiones de producto y arquitectura](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/318) |
+| Histórico | [#302 · Fichas originales, solicitudes y entregas](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/302) |
 
-Archivos markdown activos:
+## Cómo registrar y cerrar trabajo
 
-- `ROADMAP_BSC.md`: documento unico para roadmap, estado de release, checklist, arquitectura, operaciones, QA y backlog.
-- `project documentation`: guia corta para agentes y colaboradores; debe apuntar siempre a este roadmap.
-
-Reglas:
+1. Buscar por código y alcance en [Issues](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues?q=is%3Aissue), incluidos los cerrados. Conservar los identificadores originales. Por ejemplo, `BI05` de Chat y `BI-05` del plan comercial son distintos.
+2. Crear cada requisito nuevo en GitHub, enlazar su issue padre y registrar hito, criterios de aceptación y bloqueos. Para Chat, conservar el código en el título con el formato `[Chat BSC · ID] Título` y seguir el [registro de revisión](docs/chat-bsc/plan/AGENTES.md). Para comercio, mantener [el mapa de fichas](tools/bsc-plan-issues.json).
+3. Adjuntar evidencia saneada con el entorno, la revisión y el resultado. Diferenciar implementación, ensayo y publicación. Cerrar solo el alcance aceptado. Si queda trabajo distinto, enlazar su issue.
+4. Ejecutar `node tools/bsc-roadmap.cjs` con GitHub CLI autenticada para comparar la copia actual con GitHub. El comando es de solo lectura. Verifica la jerarquía, fichas, dependencias y cierres. La barra de #78 conserva su denominador comercial.
 
 - No crear nuevos `.md` sueltos para tickets, changelog, release notes, checklists o runbooks.
-- No usar `.Codex/tickets/` como cola activa. Las tareas nuevas se agregan en la seccion "Backlog operativo" de este archivo.
-- La evidencia historica vive en git commits y en las secciones consolidadas de este archivo.
-- Si una tarea se completa, moverla o marcarla dentro de este archivo; no crear archivos paralelos.
+- La antigua cola `.Codex/tickets/` está [archivada en #304](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/304). Conservar los contratos y la evidencia técnica en sus rutas versionadas.
 - Los artefactos generados, videos, reportes, `node_modules`, capturas y resultados de Playwright no deben subirse salvo instruccion explicita.
 
 ## Identidad del proyecto
@@ -78,7 +79,7 @@ Regla CSS/Sass:
 
 ## Estado actual de release
 
-Branch activo: `main`
+El trabajo habitual se integra en `MVP2`. La publicación en `main` sigue el [flujo de revisión](DEPLOYMENT.md). Los cortes siguientes describen su fecha de ejecución.
 
 Gate prod-readiness cliente documentado el 2026-06-13:
 
@@ -1175,7 +1176,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P0 · Datos y talleres · 2–3 d · Depende de DW-03
 - Resolver línea original al devolver, incluyendo variante, tipo de entrada, cantidad y descuentos. Separar asistencia de venta. Guardar flete, impuesto, recargo y devolución sin desglose fuera de la suma de artículos.
 - **Aceptación.** Conciliar pedido mixto con dos plazas, una crema y devolución de una plaza. Una orden, una cesta y una plaza neta. Reembolso sin líneas abre pendiente y evita declarar cierre definitivo.
-- Avance · 2026-12-22 · `tests/warehouse/orders.php` comprueba cesta mixta y devolución de una plaza. `load.php` impide cerrar una devolución sin desglose. Pendiente contraste con una venta mixta de ensayo. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre cesta mixta con plazas y productos.
+- Avance · 2026-12-30 · [Ensayo de venta mixta en #147](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/147#issuecomment-8225622656). [WooCommerce](tests/warehouse/woo.php) conservó un pedido, una cesta, una plaza neta y 160.000 COP tras devolver una de dos plazas. Dos cargas consecutivas con HPOS y pedidos clásicos dieron el mismo resultado. [La conciliación](tests/warehouse/load.php) impide cerrar una devolución sin desglose. Sigue pendiente DW-03.
 
 ###### DW-05 · Unificar venta asistida, showroom y encargos
 
@@ -1716,7 +1717,7 @@ Estado observado:
 
 Uso recomendado:
 
-- Registrar nuevas tareas directamente en este archivo, bajo la prioridad o backlog correspondiente.
+- Registrar nuevas tareas en el frente correspondiente del [roadmap de GitHub](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219).
 - Resolver primero P0, despues P1, despues P2/P3.
 - No mezclar refactors grandes con fixes visuales pequenos.
 - Cada ticket debe pasar `npm run lint`, `npm run test:e2e:smoke` y, si toca UI, `npm run test:e2e:visual`.
@@ -4268,7 +4269,7 @@ Cross-browser:
 
 Toda tarea de esta lista debe cerrar con:
 
-1. Entrada actualizada en este `ROADMAP_BSC.md`; no crear ticket `.md` separado.
+1. Issue de GitHub vinculado a su entrega, con resultado y evidencia. Actualizar la ficha técnica correspondiente.
 2. Archivos tocados limitados al objetivo.
 3. Riesgos y rollback documentados en la seccion correspondiente.
 4. `npm run lint` ejecutado o razon clara si no aplica.
