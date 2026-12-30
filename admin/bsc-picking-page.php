@@ -343,6 +343,13 @@ function bsc_picking_handle_post(): void {
 	exit;
 }
 
+add_action( 'admin_enqueue_scripts', 'bsc_picking_enqueue_assets' );
+function bsc_picking_enqueue_assets( string $hook_suffix ): void {
+	if ( false !== strpos( $hook_suffix, 'bsc-picking' ) && function_exists( 'bsc_enqueue_admin_ui_assets' ) ) {
+		bsc_enqueue_admin_ui_assets();
+	}
+}
+
 function bsc_picking_register_menu(): void {
 	if ( bsc_current_user_has_bsc_page_access( 'bsc-orders' ) ) {
 		add_submenu_page( 'bsc-dashboard', __( 'Picking BSC', 'bsc-2-0' ), __( 'Picking', 'bsc-2-0' ), 'read', 'bsc-picking', 'bsc_render_picking_page' );
@@ -410,7 +417,7 @@ function bsc_render_picking_page(): void {
 					<?php $is_special = '1' === (string) $order->get_meta( '_bsc_special_order', true ); ?>
 					<p>
 						<?php if ( $is_special ) : ?>
-							<span class="bsc-picking__badge bsc-picking__badge--encargo" style="background:#7c3aed;color:#fff;padding:2px 8px;border-radius:3px;font-weight:600;">Encargo</span>
+							<span class="bsc-picking__badge bsc-picking__badge--encargo">Encargo</span>
 						<?php endif; ?>
 						<?php echo bsc_picking_post_form( $order, 'encargo', $is_special ? 'Quitar marca de encargo' : 'Marcar como encargo' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
 					</p>
