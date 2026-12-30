@@ -3,6 +3,7 @@
 // y sobrevive a cambiar de chat. Nada se envía dos veces: la clave de idempotencia la decide quien ejecuta.
 import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { windowState } from './store.js';
+import { ServiceReply } from './ServiceReply.jsx';
 import { Disclosure, Icon } from '../../shell/InboxControls.jsx';
 
 const MODES = {
@@ -193,7 +194,7 @@ function Panel({ action, assignees, busy, onCancel, onConfirm }) {
   );
 }
 
-function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, online, onSubmit, failure, onNoteInstead, suggestion }) {
+function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, online, onSubmit, failure, onNoteInstead, suggestion, routineUpload }) {
   const spec = MODES[mode];
   const key = thread.id + ':' + mode;
   const [text, setText] = useState(() => drafts.get(key) || '');
@@ -239,6 +240,10 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
             <button key={item} type="button" className="bsc-conv__button bsc-conv__button--secondary" aria-pressed={mode === item} onClick={() => setMode(item)}>{item === 'note' ? <Icon name="lock" /> : null}{MODES[item].label}</button>
           ))}
         </div>
+      ) : null}
+      {mode === 'reply' && !closed && ['bsc_consult', 'bsc_special'].includes(thread.reason) ? (
+        <ServiceReply key={thread.id + thread.reason} thread={thread} routineUpload={routineUpload} disabled={busy || Boolean(text.trim())}
+          prepare={value => { change(value); area.current?.focus(); }} />
       ) : null}
       {mode === 'reply' && !closed && suggestion ? (
         <section aria-label="Propuesta del asistente">
@@ -290,7 +295,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
  *   notice:string, run:Function}} props
  *   `run(action, body, { text })` devuelve `{ ok, failure }`.
  */
-export function Composer({ thread, userId, can, drafts, draftRev, busy, online, assignees, ownerName, notice, run, suggestion }) {
+export function Composer({ thread, userId, can, drafts, draftRev, busy, online, assignees, ownerName, notice, run, suggestion, routineUpload }) {
   const [mode, setModeState] = useState('reply');
   const [panel, setPanel] = useState(null);
   const [failureState, setFailureState] = useState({ text: '', mode: '' });
@@ -319,6 +324,7 @@ export function Composer({ thread, userId, can, drafts, draftRev, busy, online, 
   } else if (own && can('reply')) {
     main = (
       <Editor
+        routineUpload={routineUpload}
         key={thread.id + current}
         thread={thread}
         mode={current}

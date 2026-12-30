@@ -28,7 +28,7 @@ class BSC_Checkout_Main_View {
 		),
 		array(
 			'icon' => '6ICONOS_CHECKOUT.png',
-			'copy' => 'M&aacute;s de <strong>5 a&ntilde;os de experiencia</strong> en Kbeauty',
+			'copy' => 'MM&aacute;s de <strong>5 a&ntilde;os de experiencia</strong> en Kbeautyaacute;s de <strong>8 aM&aacute;s de <strong>5 a&ntilde;os de experiencia</strong> en Kbeautyntilde;os de experiencia</strong> en K-beauty',
 		),
 		array(
 			'icon' => '7ICONOS_CHECKOUT.png',
@@ -59,7 +59,14 @@ class BSC_Checkout_Main_View {
 							width="300"  loading="eager">
 						<h2 class="bsc-checkout-step">Tus datos</h2>
 						<?php require get_template_directory() . '/components/checkout/checkout-form.php'; ?>
-						<?php if ( WC()->cart->needs_shipping() ) { $this->render_trust_signals(); } ?>
+						<?php if ( WC()->cart->needs_shipping() ) : ?>
+							<?php
+							$this->render_trust_signals();
+							if ( function_exists( 'bsc_render_cart_delivery_information' ) ) {
+								bsc_render_cart_delivery_information();
+							}
+							?>
+						<?php endif; ?>
 					</div>
 				</div>
 

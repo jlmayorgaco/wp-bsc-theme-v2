@@ -7,6 +7,7 @@ const root = process.cwd();
 // These private pages use no external resources. Their only style block
 // must carry the random nonce declared by the response's CSP.
 const privatePages = new Set([
+  'plugins/bsc-chat/src/Admin/ConsultationPdf.php',
   'plugins/bsc-chat/src/Http/GuestProfileRoute.php',
   'plugins/bsc-chat/src/Http/WhatsAppVerificationRoute.php',
 ]);

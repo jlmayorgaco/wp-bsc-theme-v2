@@ -796,3 +796,235 @@
     }
   }
 }
+
+// Sold-out product page: ask on WhatsApp or browse what is available.
+.bsc-sold-out {
+  max-width: 34rem;
+  margin: -1rem 0 2rem;
+  padding: 1.25rem;
+  border: 1px solid #ebe4e7;
+  border-radius: 16px;
+  background: #fdf8fa;
+
+  &__title {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  &__text {
+    margin: 0 0 1rem;
+    color: #544b50;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  &__whatsapp,
+  &__browse {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1.25rem;
+    border-radius: 30px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  &__whatsapp {
+    background: var(--bsc-color-accent);
+    color: var(--color--text);
+  }
+
+  &__browse {
+    border: 1px solid currentcolor;
+    color: var(--color--text);
+  }
+
+  @media (max-width: 540px) {
+    &__whatsapp,
+    &__browse {
+      flex: 1 1 100%;
+    }
+  }
+}
+
+// Stock and delivery time below the buy button.
+.bsc-availability {
+  max-width: 34rem;
+  margin: -1rem 0 2rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+
+  p {
+    margin: 0;
+  }
+
+  &__stock {
+    color: #2f6b45;
+    font-weight: 600;
+
+    &.is-low {
+      color: #a02943;
+    }
+  }
+
+  &__delivery {
+    margin-top: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: 12px;
+    background: #fdf8fa;
+  }
+
+  &__heading {
+    font-weight: 700;
+  }
+
+  ul {
+    margin: 0.375rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__cutoff {
+    margin-top: 0.375rem;
+    color: #544b50;
+    font-size: 0.875rem;
+  }
+}
+
+// Reviews, shown only when BSC → Configuración turns them on.
+.bsc-reviews {
+  padding: 2rem 0;
+  letter-spacing: normal;
+
+  &__summary,
+  &__empty,
+  &__hint,
+  &__notice {
+    max-width: 40rem;
+    margin: 0 auto 1rem;
+    text-align: center;
+  }
+
+  &__hearts {
+    color: #e76f8a;
+    margin-right: 0.375rem;
+  }
+
+  &__list {
+    max-width: 40rem;
+    margin: 0 auto 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    padding: 1rem 0;
+    border-bottom: 1px solid #ebe4e7;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+
+    time {
+      color: #6b6266;
+    }
+  }
+
+  &__verified {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: #eaf5ee;
+    color: #2f6b45;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  &__notice {
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: #eaf5ee;
+  }
+
+  &__form {
+    display: grid;
+    gap: 0.625rem;
+    max-width: 40rem;
+    margin: 0 auto;
+
+    textarea {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #d9cfd3;
+      border-radius: 12px;
+      font: inherit;
+    }
+
+    .bsc__button {
+      justify-self: start;
+    }
+  }
+
+  // Five hearts, picked right to left so CSS can fill the ones before the choice.
+  &__rating {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      width: 100%;
+      margin-bottom: 0.25rem;
+      font-weight: 600;
+    }
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    label {
+      cursor: pointer;
+      display: inline-grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+      color: #d9cfd3;
+      font-size: 1.5rem;
+    }
+
+    input:checked ~ label,
+    label:hover,
+    label:hover ~ label {
+      color: #e76f8a;
+    }
+
+    input:focus-visible + label {
+      outline: 2px solid currentcolor;
+      outline-offset: 2px;
+    }
+  }
+}

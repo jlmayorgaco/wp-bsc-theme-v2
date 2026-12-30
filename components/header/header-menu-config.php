@@ -1507,16 +1507,28 @@ if (!function_exists( 'bsc_create_header_menu' )) {
 
 		foreach (( $config['menus'] ?? array() ) as $section) {
 			if (!empty( $section['items'] ) && is_array( $section['items'] )) {
-				$section['items'] = array_map(
-					static function ( array $item ): array {
-						if (!empty( $item['link'] )) {
-							$item['link'] = bsc_normalize_header_link( (string) $item['link'] );
+				$items = array();
+				foreach ( $section['items'] as $item ) {
+					$link = trim( (string) ( $item['link'] ?? '' ) );
+					$path = (string) wp_parse_url( $link, PHP_URL_PATH );
+					$host = wp_parse_url( $link, PHP_URL_HOST );
+					if ( str_starts_with( $path, '/product-category/' ) && '/product-category/' !== $path && ( ! $host || $host === wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+						// A renamed parent can change the path. Missing categories must never link to a 404.
+						$category_url = bsc_get_header_taxonomy_link_from_path( $path, 'product_cat' );
+						if ( '' === $category_url ) {
+							continue;
 						}
-
-						return $item;
-					},
-					$section['items']
-				);
+						$link = $category_url . substr( $link, strpos( $link, $path ) + strlen( $path ) );
+					}
+					if ( '' !== $link ) {
+						$item['link'] = bsc_normalize_header_link( $link );
+						$items[] = $item;
+					}
+				}
+				if ( ! $items ) {
+					continue;
+				}
+				$section['items'] = $items;
 			}
 
 			$menu->appendMenu( $section );
@@ -1543,10 +1555,15 @@ if (!function_exists( 'bsc_normalize_header_link' )) {
 		}
 
 		if (str_starts_with( $link, '/product-category/' )) {
-			$resolved_term_link = bsc_get_header_taxonomy_link_from_path( $link, 'product_cat' );
+			$path = (string) wp_parse_url( $link, PHP_URL_PATH );
+			$resolved_term_link = bsc_get_header_taxonomy_link_from_path( $path, 'product_cat' );
 
 			if ($resolved_term_link !== '') {
-				return $resolved_term_link;
+				return $resolved_term_link . substr( $link, strlen( $path ) );
+			}
+			// Top-level covers still need a valid destination if their taxonomy was retired.
+			if ( 'product-category' !== trim( $path, '/' ) && function_exists( 'wc_get_page_permalink' ) ) {
+				return wc_get_page_permalink( 'shop' );
 			}
 		}
 

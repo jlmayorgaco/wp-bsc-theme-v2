@@ -72,10 +72,17 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 			$included = bsc_merchant_center_write_item( $product );
 			$xml = ob_get_clean();
 			if ( $included ) {
-				if ( ! preg_match( '/<g:sale_price>([0-9.]+)/', $xml, $m ) && ! preg_match( '/<g:price>([0-9.]+)/', $xml, $m ) ) {
-					throw new RuntimeException( "Missing feed price for $id" );
+				$prices = array();
+				foreach ( explode( '<item>', $xml ) as $entry ) {
+					if ( ! str_contains( $entry, '</item>' ) ) {
+						continue;
+					}
+					if ( ! preg_match( '/<g:sale_price>([0-9.]+)/', $entry, $m ) && ! preg_match( '/<g:price>([0-9.]+)/', $entry, $m ) ) {
+						throw new RuntimeException( "Missing feed price for $id" );
+					}
+					$prices[] = (float) $m[1];
 				}
-				if ( abs( (float) $m[1] - $expected ) >= 0.5 ) {
+				if ( ! $prices || abs( min( $prices ) - $expected ) >= 0.5 ) {
 					throw new RuntimeException( "Feed mismatch for $id" );
 				}
 				++$feed;

@@ -30,6 +30,66 @@ function bsc_skip_unused_cart_block_prefetch( string $template ): string {
 }
 add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
 
+/** The head and the slider must choose the same first slide, including ties. */
+function bsc_home_slides_query(): WP_Query {
+	static $query = null;
+	if ( null === $query ) {
+		$query = new WP_Query( array(
+			'post_type'      => 'home_slide',
+			'post_status'    => 'publish',
+			'posts_per_page' => 10,
+			'orderby'        => array( 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'ASC' ),
+			'no_found_rows'  => true,
+		) );
+	}
+	return clone $query;
+}
+
+/** Resolve missing or obsolete uploads identically in the preload and the picture. */
+function bsc_home_slide_images( int $post_id ): array {
+	$desktop = (int) get_post_thumbnail_id( $post_id );
+	$mobile  = (int) get_post_meta( $post_id, '_slide_mobile_image_id', true );
+	$desktop = $desktop && wp_attachment_is_image( $desktop ) ? $desktop : 0;
+	$mobile  = $mobile && wp_attachment_is_image( $mobile ) ? $mobile : 0;
+	return array( $desktop ?: $mobile, $mobile ?: $desktop );
+}
+
+function bsc_preload_first_home_slide( array $resources ): array {
+	if ( ! is_front_page() || is_paged() || is_feed() ) {
+		return $resources;
+	}
+	$first = bsc_home_slides_query()->posts[0] ?? null;
+	if ( ! $first instanceof WP_Post ) {
+		return $resources;
+	}
+	list( $desktop, $mobile ) = bsc_home_slide_images( $first->ID );
+	if ( ! $desktop ) {
+		return $resources;
+	}
+	// Only one media condition can match. Never preload the neighbors of the hero.
+	$images = $desktop === $mobile
+		? array( $desktop => '' )
+		: array( $mobile => '(max-width: 800px)', $desktop => 'not all and (max-width: 800px)' );
+	foreach ( $images as $id => $media ) {
+		$url = wp_get_attachment_image_url( $id, 'full' );
+		if ( ! $url ) {
+			continue;
+		}
+		$item = array( 'as' => 'image', 'href' => $url, 'fetchpriority' => 'high' );
+		if ( $media ) {
+			$item['media'] = $media;
+		}
+		$srcset = wp_get_attachment_image_srcset( $id, 'full' );
+		if ( $srcset ) {
+			$item['imagesrcset'] = $srcset;
+			$item['imagesizes']  = '100vw';
+		}
+		$resources[] = $item;
+	}
+	return $resources;
+}
+add_filter( 'wp_preload_resources', 'bsc_preload_first_home_slide' );
+
 /** Only the two custom templates that render their own catalog and booking controls. */
 function bsc_uses_landing_assets(): bool {
 	return ! is_admin() && ! is_rtl() && ! is_customize_preview()
@@ -136,6 +196,9 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 	}
 
 	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=300, stale-while-revalidate=30';
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$headers['Cache-Control'] = 'public, max-age=0, s-maxage=300, must-revalidate';
+	}
 	$headers['X-Accel-Expires'] = '300';
 	unset( $headers['Pragma'], $headers['Expires'] );
 
@@ -155,10 +218,26 @@ function bsc_disable_frontend_page_cache(): void {
 		define( 'DONOTCACHEPAGE', true );
 	}
 
-	nocache_headers();
-	header( 'X-Accel-Expires: 0' );
+	if ( ! headers_sent() ) {
+		nocache_headers();
+		header( 'X-Accel-Expires: 0' );
+	}
 }
 add_action( 'template_redirect', 'bsc_disable_frontend_page_cache', -100 );
+
+// The legacy Kitify callback prints CSS during wp, before template_redirect can set cache headers.
+// Product categories use this theme's own templates. Preserve the legacy sidebar decision.
+add_action( 'wp', static function (): void {
+	if ( ! function_exists( 'is_product_category' ) || ! is_product_category() ) {
+		return;
+	}
+	if ( remove_action( 'wp', array( 'WC_BSC_Template', 'remove_sidebar_based_on_url' ), 10 ) ) {
+		$term = get_queried_object();
+		if ( $term instanceof WP_Term && count( get_ancestors( $term->term_id, 'product_cat' ) ) < 2 ) {
+			remove_action( 'woocommerce_sidebar', 'woocommerce_get_sidebar', 9000 );
+		}
+	}
+}, 1 );
 
 remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
 remove_action( 'wp_print_styles', 'print_emoji_styles' );

@@ -54,3 +54,5 @@ tools/php-vendor/
 /.codex-remote-attachments/
 .Codex/tickets/
 .Codex/tmp/
+/.codex/config.toml
+/.Codex/config.toml

@@ -66,7 +66,7 @@ bsc_render_static_page_template(
 			<section class="bsc__pdf-section">
 				<h2>&iquest;MANEJAN PAGOS CONTRA ENTREGA?</h2>
 				<p>No. Actualmente no manejamos pagos contra entrega.</p>
-				<p><strong>Llevamos m&aacute;s de 5 a&ntilde;os importando y vendiendo K-beauty en Colombia</strong>, por lo que puedes comprar con total tranquilidad. Todos los pedidos son despachados con transportadora y recibir&aacute;s tu n&uacute;mero de gu&iacute;a para hacer seguimiento de tu pedido.</p>
+				<p><strong>Llevamos mLlevamos m&aacute;s de 5 a&ntilde;os importandoaacute;s de 8 aLlevamos m&aacute;s de 5 a&ntilde;os importandontilde;os importando y vendiendo K-beauty en Colombia</strong>, por lo que puedes comprar con total tranquilidad. Todos los pedidos son despachados con transportadora y recibir&aacute;s tu n&uacute;mero de gu&iacute;a para hacer seguimiento de tu pedido.</p>
 			</section>
 
 			<section class="bsc__pdf-section">

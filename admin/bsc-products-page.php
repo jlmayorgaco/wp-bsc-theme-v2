@@ -678,6 +678,9 @@ function bsc_render_products_page(): void {
 			</div>
 			<div class="bsc-admin-page-header__actions">
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=bsc-dashboard' ) ); ?>">Dashboard</a>
+				<?php if ( current_user_can( 'manage_woocommerce' ) ) : ?>
+					<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=product&page=bsc-shopping' ) ); ?>">Google Shopping</a>
+				<?php endif; ?>
 				<a class="button button-primary" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=product' ) ); ?>">Nuevo producto</a>
 			</div>
 		</div>

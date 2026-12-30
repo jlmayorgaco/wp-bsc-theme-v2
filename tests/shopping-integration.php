@@ -1,0 +1,171 @@
+<?php
+/** Disposable local fixture. Never request a remote image, payment or Google endpoint. */
+if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
+	exit( 1 );
+}
+require dirname( __DIR__, 4 ) . '/wp-load.php';
+if ( 'local' !== wp_get_environment_type() || 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST )
+	|| ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) {
+	exit( 2 );
+}
+add_filter( 'pre_wp_mail', '__return_true' );
+add_filter( 'pre_http_request', static fn() => new WP_Error( 'disabled' ), PHP_INT_MAX );
+function shopping_check( $ok, $label ): void {
+	if ( ! $ok ) {
+		throw new RuntimeException( $label );
+	}
+	echo "PASS $label\n";
+}
+
+$fixture = new WC_Product_Simple();
+$sold_out = new WC_Product_Simple();
+$image = 0;
+try {
+	$fixture->set_name( 'QA catálogo con opciones' );
+	$fixture->set_regular_price( '75000' );
+	$fixture->set_status( 'publish' );
+	$fixture->set_stock_status( 'instock' );
+	$fixture->set_short_description( 'Presentación de prueba para comparar precios.' );
+	$id = $fixture->save();
+	$image = wp_insert_attachment( array( 'post_title' => 'QA', 'post_mime_type' => 'image/png', 'post_status' => 'inherit' ), false, $id );
+	add_filter( 'image_downsize', static function ( $value, $attachment ) use ( $image ) {
+		return $image === $attachment ? array( 'https://example.invalid/item.png', 1200, 1200, true ) : $value;
+	}, 10, 2 );
+	$fixture->set_image_id( $image );
+	$small = bsc_product_variant_matrix_key( 'Rosa', '10 ml' );
+	$large = bsc_product_variant_matrix_key( 'Rosa', '30 ml' );
+	$rows = array(
+		array( 'size_name' => '10 ml', 'color_name' => 'Rosa', 'regular_price' => '80000', 'sale_price' => '59000', 'stock_bodega' => 2 ),
+		array( 'size_name' => '30 ml', 'color_name' => 'Rosa', 'regular_price' => '99000', 'stock_tienda' => 1 ),
+		array( 'size_name' => '50 ml', 'color_name' => 'Rosa', 'regular_price' => '7000' ),
+		array( 'size_name' => '90 ml', 'color_name' => 'Rosa', 'regular_price' => '9000', 'stock_bodega' => 1, 'enabled' => false ),
+	);
+	$fixture->update_meta_data( '_bsc_variant_matrix', $rows );
+	$fixture->update_meta_data( '_bsc_gtin', '5012345678900' );
+	$fixture->update_meta_data( '_bsc_shopping_codes', array( $small => array( 'gtin' => '4006381333931', 'mpn' => 'DEMO10' ) ) );
+	$fixture->save();
+	$choices = bsc_shopping_choices( $fixture );
+	shopping_check( array( $small, $large ) === array_keys( $choices ), 'Only enabled and available combinations' );
+	$report = iterator_to_array( bsc_shopping_report_rows( $fixture ), false );
+	shopping_check( array( 'supplied', 'pending' ) === array_column( $report, 'status' ) && array_values( array_column( $choices, 'url' ) ) === array_column( $report, 'url' ), 'Private review shows both code states and links' );
+	wp_set_current_user( 0 );
+	ob_start();
+	bsc_shopping_report();
+	shopping_check( '' === ob_get_clean(), 'Shopping report restricted to shop managers' );
+	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+	wp_set_current_user( (int) $admins[0] );
+	$_GET['bsc_q'] = (string) $id;
+	ob_start();
+	bsc_shopping_report();
+	$html = ob_get_clean();
+	shopping_check( str_contains( $html, 'DEMO10' ) && str_contains( $html, 'Revisar envase' ) && str_contains( $html, 'Editar producto' ), 'Management preview with editable product and pending option' );
+	wp_set_current_user( 0 );
+	$schema = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
+	shopping_check( 'ProductGroup' === $schema['@type'] && 2 === count( $schema['hasVariant'] ) && array( 'https://schema.org/size' ) === $schema['variesBy'], 'Grouped offers vary by size' );
+	shopping_check( ! isset( $schema['gtin'] ) && '4006381333931' === $schema['hasVariant'][0]['gtin'] && ! isset( $schema['hasVariant'][1]['gtin'] ), 'No parent or sibling code leakage' );
+	ob_start();
+	$written = bsc_merchant_center_write_item( $fixture );
+	$fragment = ob_get_clean();
+	$xml = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . $fragment . '</rss>' );
+	shopping_check( $written && 2 === count( $xml->item ), 'Valid XML with one listing per buyable option' );
+	$index = 0;
+	foreach ( $xml->item as $item ) {
+		$g = $item->children( 'http://base.google.com/ns/1.0' );
+		$child = $schema['hasVariant'][ $index++ ];
+		parse_str( wp_parse_url( (string) $g->link, PHP_URL_QUERY ), $_GET );
+		$choice = bsc_shopping_selected( $fixture );
+		shopping_check( $choice && $choice['id'] === (string) $g->id && $choice['url'] === $child['offers']['url'] && $schema['productGroupID'] === (string) $g->item_group_id, 'Same option on landing page, in XML and schema' );
+		shopping_check( $choice['size'] === (string) $g->size && 'Rosa' === (string) $g->color, 'Color and size exported' );
+		shopping_check( (float) $child['offers']['price'] === $choice['price'] && $choice['price'] === (float) (string) ( $g->sale_price ?? $g->price ), 'Effective price matches' );
+		if ( $small === $choice['key'] ) {
+			shopping_check( '80000.00 COP' === (string) $g->price && '59000.00 COP' === (string) $g->sale_price && 'DEMO10' === (string) $g->mpn, 'Sale and manufacturer data' );
+		} else {
+			shopping_check( ! isset( $g->identifier_exists ) && ! isset( $g->gtin ) && ! isset( $g->sale_price ), 'Unknown codes stay pending without a false sale' );
+		}
+	}
+	$_GET['bsc_option'] = $large;
+	$GLOBALS['wp_query'] = new WP_Query( array( 'post_type' => 'product', 'p' => $id ) );
+	$GLOBALS['wp_query']->the_post();
+	ob_start();
+	bsc_ga4_output_page_events();
+	$event = json_decode( strip_tags( ob_get_clean() ), true );
+	shopping_check( 'view_item' === ( $event['event'] ?? '' ) && $large === $event['ecommerce']['items'][0]['item_variant'] && 99000 === $event['ecommerce']['value'], 'GA4 uses the selected variant and not the cheapest price' );
+	ob_start();
+	( static function () {
+		require dirname( __DIR__ ) . '/woocommerce/single-product.php';
+	} )();
+	$rendered = ob_get_clean();
+	shopping_check( str_contains( $rendered, 'data-bsc-selected-variant-key value="' . $large . '"' ) && str_contains( $rendered, 'data-bsc-selected-size-name value="30 ml"' ), 'Rendered product selects the advertised size and key' );
+	shopping_check( preg_match( '/data-bsc-size-option\s+data-name="30 ml"[^>]+aria-pressed="true"/', $rendered ), 'Advertised button selected before JavaScript runs' );
+	$sold_out->set_name( 'QA sin inventario' );
+	$sold_out->set_status( 'publish' );
+	$sold_out->set_regular_price( '75000' );
+	$sold_out->set_stock_status( 'outofstock' );
+	$sold_out->save();
+	shopping_check( ! bsc_product_alternatives( $sold_out ), 'No recommendations invented without review' );
+	$sold_out->update_meta_data( '_bsc_alternatives', array( $id, $id, $sold_out->get_id() ) );
+	$sold_out->save();
+	$related = bsc_product_alternatives( $sold_out );
+	shopping_check( 1 === count( $related ) && $related[0]->get_id() === $id, 'Only a reviewed, distinct product is recommended' );
+	ob_start();
+	get_template_part( 'components/products/sold-out-help', null, array( 'product' => $sold_out ) );
+	$help = ob_get_clean();
+	shopping_check( str_contains( $help, 'data-bsc-alternative=' ) && str_contains( $help, 'sold_out_alternatives' ) && ! str_contains( $help, 'add-to-cart=' ), 'Alternatives link to a product page without changing the cart' );
+	$_GET['bsc_option'] = array( $small );
+	shopping_check( null === bsc_shopping_selected( $fixture ), 'Malformed links ignored' );
+	$key = bsc_merchant_center_feed_cache_key();
+	$rows[1]['stock_tienda'] = 0;
+	update_post_meta( $id, '_bsc_variant_matrix', $rows );
+	$_GET['bsc_option'] = $large;
+	shopping_check( $key !== bsc_merchant_center_feed_cache_key() && null === bsc_shopping_selected( $fixture ), 'Stock correction invalidates the feed and old links' );
+	$single = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
+	shopping_check( 'Product' === $single['@type'] && 59000 === (int) $single['offers']['price'], 'A single choice gets a single offer' );
+	$rows[0]['stock_bodega'] = 0;
+	update_post_meta( $id, '_bsc_variant_matrix', $rows );
+	shopping_check( 'no_selectable_option' === bsc_merchant_center_exclusion_reason( $fixture ), 'No selectable stock is reported and excluded' );
+	$empty = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
+	shopping_check( 'https://schema.org/OutOfStock' === $empty['offers']['availability'], 'Parent stock cannot mask unavailable presentations' );
+	shopping_check( ! bsc_product_alternatives( $sold_out ), 'Reviewed recommendation disappears when its last option sells out' );
+	// Repeat two public discrepancies with synthetic stock. No customer or production records.
+	foreach ( array(
+		array( 119900, array( '110ml' => 129900 ) ),
+		array( 139900, array( '55 ml' => 89900, '100 ml' => 139900 ) ),
+	) as list( $parent_price, $sizes ) ) {
+		$fixture->set_regular_price( (string) $parent_price );
+		$fixture->set_price( (string) $parent_price );
+		$fixture->save();
+		$matrix = array();
+		foreach ( $sizes as $label => $amount ) {
+			$matrix[] = array( 'size_name' => $label, 'regular_price' => (string) $amount, 'stock_bodega' => 1 );
+		}
+		update_post_meta( $id, '_bsc_variant_matrix', $matrix );
+		$fixture = wc_get_product( $id );
+		$schema = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
+		$offers = $schema['hasVariant'] ?? array( $schema );
+		ob_start();
+		bsc_merchant_center_write_item( $fixture );
+		$xml = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+		shopping_check( count( $sizes ) === count( $xml->item ) && min( $sizes ) === (int) bsc_storefront_price_amount( $fixture ), 'Available offer determines initial price for parent ' . $parent_price );
+		$seen = array();
+		foreach ( $xml->item as $idx => $entry ) {
+			$g = $entry->children( 'http://base.google.com/ns/1.0' );
+			parse_str( wp_parse_url( (string) $g->link, PHP_URL_QUERY ), $_GET );
+			$selection = bsc_shopping_selected( $fixture );
+			$offer = $offers[ count( $seen ) ]['offers'];
+			$seen[ (string) $g->size ] = (int) (string) $g->price;
+			shopping_check( $selection && (int) $selection['price'] === (int) $offer['price'] && $offer['url'] === (string) $g->link && (int) $selection['price'] === $sizes[ $selection['size'] ], 'Schema and landing agree for ' . (string) $g->size );
+		}
+		shopping_check( $sizes === $seen, 'All expected sizes and only actual prices in the feed' );
+	}
+} finally {
+	unset( $_GET['bsc_option'] );
+	if ( $image ) {
+		wp_delete_attachment( $image, true );
+	}
+	if ( $fixture->get_id() ) {
+		$fixture->delete( true );
+	}
+	if ( $sold_out->get_id() ) {
+		$sold_out->delete( true );
+	}
+}

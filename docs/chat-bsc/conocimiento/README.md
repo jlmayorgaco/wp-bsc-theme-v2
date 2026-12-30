@@ -1,5 +1,7 @@
 # Respuestas rápidas de BSC
 
+**[Probar una venta en WordPress](probar-ventas.md)** reúne los recorridos de clienta, asesora y supervisión. Las reglas integradas están en [StoreReplies](../../../plugins/bsc-chat/src/Domain/Assistant/StoreReplies.php) y las operaciones simuladas en [PracticeDesk](../../../plugins/bsc-chat/src/Application/Simulation/PracticeDesk.php). El texto exacto sobre INVIMA sigue pendiente de confirmación.
+
 Primera entrega del equipo de ventas, 29 de diciembre de 2026. Se conservan los [mensajes originales de WhatsApp](fuente-whatsapp.md) para cotejar el tono y las reglas. Las respuestas de esta guía son propuestas editables. El equipo debe revisarlas antes de publicarlas. Guardar estos archivos no modifica WordPress.
 
 **Para elegir la respuesta**, mira primero qué está comprando la persona y qué ya se confirmó. Una clienta puede comprar productos, pagar una asesoría o hacer ambas cosas. Si el pedido ya identifica el servicio, evita volver a preguntarlo. Ante un comprobante sin pedido identificado, pregunta «¿El pago es de tu pedido de productos o de la asesoría?» y pide ayuda al equipo para verificarlo.
@@ -97,7 +99,7 @@ Si la asesora confirmó disponibilidad esa semana, puede añadir «Te llegará e
 
 ### Cómo buscar las respuestas generales
 
-La [herramienta de conocimiento](../../../plugins/bsc-chat/src/Application/Assistant/Tools/KnowledgeTool.php) exige dos palabras de contenido. Si recibe literalmente «¿Tienen catálogo?», se abstiene. Para la petición general de catálogo, la consulta interna propuesta es «catálogo de productos». Para «¿Qué venden?» usar la presentación de las categorías del negocio. Ninguna de las dos requiere que la clienta reformule.
+La [herramienta de conocimiento](../../../plugins/bsc-chat/src/Application/Assistant/Tools/KnowledgeTool.php) exige dos palabras de contenido. Las preguntas generales «¿Tienen catálogo?» y «¿Qué venden?» tienen respuesta directa en StoreReplies para que la clienta pueda seguir eligiendo por el chat. Para comprobar los borradores por separado usa «catálogo de productos».
 
 | Consulta interna para probar | Resultado esperado con las tres entradas en memoria |
 |---|---|

@@ -4,7 +4,7 @@ import { clearStepDrafts } from '../assistant/stepDrafts.js';
 
 export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Web' };
 export const STATE_NAMES = { waiting: 'Por revisar', human: 'En atención', bot: 'Con el bot', resolved: 'Resuelta' };
-export const GROUPS = [['waiting', 'Por revisar'], ['mine', 'Mis chats'], ['team', 'Equipo'], ['bot', 'Con el bot'], ['resolved', 'Resueltas']];
+export const GROUPS = [['waiting', 'Por revisar'], ['consult', 'Asesorías pendientes'], ['special', 'Encargos por cotizar'], ['mine', 'Mis chats'], ['team', 'Equipo'], ['bot', 'Con el bot'], ['resolved', 'Resueltas']];
 export const DELIVERY = {
   pending: 'Pendiente', received: 'Recibido', in_flight: 'En proceso',
   accepted: 'Aceptado', delivered: 'Entregado', read: 'Leído',
@@ -136,6 +136,10 @@ export function shouldPollCart(cart, threadId) {
 }
 
 export function groupOf(thread, userId, canTeam) {
+  if (thread.state === 'waiting' || (thread.state === 'human' && (canTeam || (userId && String(thread.owner_id) === String(userId))))) {
+    if (['bsc_consult', 'bsc_consult_review'].includes(thread.reason)) return 'consult';
+    if (thread.reason === 'bsc_special') return 'special';
+  }
   if (thread.state === 'human') {
     if (userId && String(thread.owner_id) === String(userId)) return 'mine';
     return canTeam ? 'team' : null;
@@ -160,7 +164,7 @@ export function buildGroups(threads, { term = '', channel = '', state = '', user
   return GROUPS.map(([key, label]) => {
     const items = buckets.get(key);
     items.sort((a, b) => {
-      const order = key === 'waiting'
+      const order = ['waiting', 'consult', 'special'].includes(key)
         ? String(a.waiting_since || a.last_at || '').localeCompare(String(b.waiting_since || b.last_at || ''))
         : String(b.last_at || '').localeCompare(String(a.last_at || ''));
       return order || String(a.id).localeCompare(String(b.id));

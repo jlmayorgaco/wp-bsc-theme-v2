@@ -427,7 +427,9 @@ jQuery(function ($) {
       return;
     }
 
-    $status.text(remainingStock <= 3 ? 'Pocas unidades disponibles.' : '');
+    const threshold = Number($status.attr('data-stock-threshold') ?? 3);
+    const low = remainingStock === 1 ? 'Queda 1 unidad' : 'Quedan ' + remainingStock + ' unidades';
+    $status.text(remainingStock <= threshold ? low : 'Disponible para envío');
   }
 
   function updateAddToCartAvailability($options, variant, message = '') {

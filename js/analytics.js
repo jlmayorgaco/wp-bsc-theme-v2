@@ -11,6 +11,8 @@
   var preferenceMaxAge = 180 * 24 * 60 * 60;
   var measurementId = String(analyticsConfig.measurement_id || '');
   var sentEvents = new Set();
+  var checkoutActivity = new Map();
+  var checkoutErrorAt = 0;
   var checkoutEdited = false;
   var consentRefresh = false;
   var refreshKey = 'bsc_ga4_meta_refresh';
@@ -216,11 +218,29 @@
     try { return JSON.parse(node.textContent); } catch (_error) { return null; }
   }
 
+  // A return to the same cart after inactivity starts a new attempt. Keep purchase keys independent.
+  function touchCheckout(cart) {
+    var key = 'bsc_ga4_checkout_activity_' + cart;
+    var now = Date.now();
+    var last = checkoutActivity.get(cart) || 0;
+    try { last = Number(window.sessionStorage.getItem(key)) || last; } catch (_error) { /* In memory only. */ }
+    if (!last || last > now || now - last >= 30 * 60 * 1000) {
+      ['begin', 'shipping', 'payment'].forEach(function (step) {
+        var eventKey = 'bsc_ga4_' + step + '_' + cart;
+        sentEvents.delete(eventKey);
+        try { window.sessionStorage.removeItem(eventKey); } catch (_error) { /* Storage may be blocked. */ }
+      });
+    }
+    checkoutActivity.set(cart, now);
+    try { window.sessionStorage.setItem(key, String(now)); } catch (_error) { /* Storage may be blocked. */ }
+  }
+
   function trackCheckout(paymentType) {
     if (!hasAnalyticsConsent()) return;
     var data = readEventData('bsc-ga4-checkout');
     if (!Array.isArray(data?.ecommerce?.items) || !data.ecommerce.items.length || !data.cart) return;
 
+    touchCheckout(data.cart);
     pushEcommerceEvent('begin_checkout', data.ecommerce, 'bsc_ga4_begin_' + data.cart);
     if (data.shipping_tier) {
       pushEcommerceEvent('add_shipping_info', Object.assign({ shipping_tier: data.shipping_tier }, data.ecommerce), 'bsc_ga4_shipping_' + data.cart);
@@ -228,6 +248,16 @@
     if (paymentType) {
       pushEcommerceEvent('add_payment_info', Object.assign({ payment_type: paymentType }, data.ecommerce), 'bsc_ga4_payment_' + data.cart);
     }
+  }
+
+  // Never forward WooCommerce error HTML, customer fields, URLs or gateway response text.
+  function trackCheckoutError() {
+    if (!hasAnalyticsConsent() || !document.querySelector('form[name="checkout"]')) return;
+    var data = readEventData('bsc-ga4-checkout');
+    if (!data?.cart || !Array.isArray(data.ecommerce?.items) || !data.ecommerce.items.length) return;
+    var now = Date.now();
+    if (now - checkoutErrorAt < 1500) return;
+    if (pushEcommerceEvent('checkout_error', { checkout_stage: 'order_submission' })) checkoutErrorAt = now;
   }
 
   function captureGaCheckoutContext() {
@@ -369,6 +399,10 @@
       // Distinct searches and filters share a pathname. Suppress refreshes, not navigation.
       var newView = !page.key && !consentRefresh && window.performance?.getEntriesByType?.('navigation')[0]?.type !== 'reload';
       pushEcommerceEvent(page.event, page.ecommerce, page.key || 'bsc_ga4_page_' + page.event + '_' + window.location.pathname, newView);
+      var alternatives = readEventData('bsc-ga4-alternatives');
+      if (page.event === 'view_item' && alternatives?.items?.length) {
+        pushEcommerceEvent('view_item_list', alternatives, 'bsc_ga4_alternatives_' + window.location.pathname, newView);
+      }
     }
   }
 
@@ -581,7 +615,8 @@
       var target = new URL(link.href);
       if (target.protocol !== 'https:' || target.username || target.password
         || !['api.whatsapp.com', 'wa.me', 'wa.link', 'web.whatsapp.com'].includes(target.host)) return;
-      var placement = link.closest('header, nav') ? 'menu'
+      var placement = link.closest('.bsc-sold-out') ? 'sold_out'
+        : link.closest('header, nav') ? 'menu'
         : link.closest('.whatsapp-float') ? 'floating'
         : link.closest('footer') ? 'footer'
         : link.closest('.bsc__contact-card') ? 'contact' : 'content';
@@ -601,6 +636,13 @@
   document.addEventListener('click', function (event) {
     if (!hasAnalyticsConsent()) return;
     trackWhatsAppLink(event.target.closest?.('a[href]'));
+    var alternative = event.target.closest?.('a[data-bsc-alternative]');
+    if (alternative) {
+      var choices = readEventData('bsc-ga4-alternatives');
+      var choice = choices?.items?.find(function (entry) { return String(entry.item_id) === alternative.dataset.bscAlternative; });
+      if (choice) pushEcommerceEvent('select_item', Object.assign({}, choices, { items: [choice] }));
+      return;
+    }
     var link = event.target.closest?.('[data-bsc-list-item] a[href]');
     if (!link) return;
     var list = currentPageData();
@@ -631,6 +673,7 @@
       $(document.body).on('updated_checkout', function (_event, response) {
         if (response?.result === 'success') trackCheckout();
       });
+      $(document.body).on('checkout_error', trackCheckoutError);
       $('form[name="checkout"]').on('checkout_place_order_success', function () {
         var method = $(this).find('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]').first().val();
         trackCheckout(method);

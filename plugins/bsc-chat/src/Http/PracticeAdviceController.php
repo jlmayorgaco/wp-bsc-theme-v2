@@ -48,6 +48,12 @@ final readonly class PracticeAdviceController implements RouteHandler {
 		if ( isset( $body['text'] ) ) {
 			$command['text'] = $body['text'];
 		}
+		if ( isset( $body['quote_cop'] ) ) {
+			if ( ! $catalog || 'special_reply' !== $action || 'agent' !== $role ) {
+				throw new Errors( 'invalid_request' );
+			}
+			$command['quote_cop'] = $body['quote_cop'];
+		}
 		if ( $catalog ) {
 			return PracticeSession::command( $run, $command, MetaSandbox::exchange( ... ), $paid ? $this->advisor : null, null, $this->store );
 		}

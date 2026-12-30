@@ -520,7 +520,9 @@ function bsc_seo_output_meta_tags(): void {
 	$type        = $product ? 'product' : 'website';
 
 	if ( $product && '' !== $product->get_price() ) {
-		printf( '<meta property="product:price:amount" content="%s">' . "\n", esc_attr( bsc_storefront_price_amount( $product ) ) );
+		$choice = bsc_shopping_selected( $product );
+		$price = $choice ? wc_format_decimal( $choice['price'], wc_get_price_decimals() ) : bsc_storefront_price_amount( $product );
+		printf( '<meta property="product:price:amount" content="%s">' . "\n", esc_attr( $price ) );
 		printf( '<meta property="product:price:currency" content="%s">' . "\n", esc_attr( get_woocommerce_currency() ) );
 		printf( '<meta property="product:availability" content="%s">' . "\n", $product->is_in_stock() ? 'in stock' : 'out of stock' );
 	}

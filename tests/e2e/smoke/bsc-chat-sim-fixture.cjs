@@ -164,6 +164,16 @@ while (($line = fgets(STDIN)) !== false) {
   $in = json_decode($line, true);
   try {
     if ('expire' === $in['op']) { $offset += 2400; $out = array('status' => 200, 'data' => array('offset' => $offset)); }
+    elseif ('practiceCatalog' === $in['op']) {
+      $catalog = new class implements BSC\\Chat\\Ports\\Catalog {
+        public function find(int $product_id, ?int $variation_id = null, ?string $variant_key = null): ?BSC\\Chat\\Domain\\Sales\\ProductOffer {
+          return new BSC\\Chat\\Domain\\Sales\\ProductOffer(1,null,null,'bodega',true,new BSC\\Chat\\Domain\\Sales\\Money(5890000,'COP'),'Limpiador suave BSC','https://example.invalid/producto/limpiador/');
+        }
+      };
+      $shop = new BSC\\Chat\\Application\\Assistant\\PracticeStore($catalog,static fn()=>[$catalog->find(1)],static fn()=>[],static fn($q)=>'limpiador');
+      $practice = new BSC\\Chat\\Http\\PracticeAdviceController($controller,static fn()=>false,static fn()=>throw new RuntimeException(),static fn()=>true,$shop->turn(...));
+      $out = array('status'=>201,'data'=>$practice->turn((int)$in['actor'],$in['params'],$in['body'],[]));
+    }
     elseif ('effects' === $in['op']) {
       $run = Run::resume($store, $factory, $real, $in['id'], 'site-1', (int) $in['actor']);
       $out = array('status' => 200, 'data' => array('effects' => $run->effects(), 'version' => $run->describe()['version']));

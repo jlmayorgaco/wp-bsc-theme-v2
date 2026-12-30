@@ -182,6 +182,10 @@ final class ThreadMemory {
 		$private = false;
 		$prompt = false;
 		foreach ( $messages as $message ) {
+			if ( str_contains( $message->body, 'action=bsc_routine' ) ) {
+				$result = array();
+				continue;
+			}
 			if ( 'customer' === $message->author && filter_var( trim( $message->body ), FILTER_VALIDATE_EMAIL ) ) {
 				continue;
 			}

@@ -591,7 +591,7 @@ export function Inbox({ config, client, live, route, session, onPractice }) {
   }, [locked, epoch, Boolean(id)]);
 
   // «Siguiente pendiente»: el siguiente chat por revisar de la cola viva. Solo lo abre; tomarlo sigue siendo una acción aparte.
-  const queue = ((searchGroups || groups).find((group) => group.key === 'waiting') || { items: [] }).items;
+  const queue = (searchGroups || groups).flatMap(group => group.items.filter(item => item.state === 'waiting'));
   const queueAt = queue.findIndex((item) => item.id === id);
   const nextPending = id && !verifying ? (queueAt >= 0 ? queue[queueAt + 1] : queue[0]) || null : null;
 
@@ -829,6 +829,7 @@ export function Inbox({ config, client, live, route, session, onPractice }) {
           </div>
         ) : <Composer
           key={selected.id}
+          routineUpload={!session.demo && config.routineUpload}
           thread={selected}
           userId={userId}
           can={can}
@@ -844,7 +845,7 @@ export function Inbox({ config, client, live, route, session, onPractice }) {
       </Thread>
     );
   } else if (!id) {
-    const waiting = status === 'ready' && !verifying ? groups.find((group) => group.key === 'waiting')?.items[0] : null;
+    const waiting = status === 'ready' && !verifying ? queue[0] : null;
     thread = (
       <section className="bsc-conv__thread bsc-conv__welcome" aria-label="Conversación">
         <svg width="62" height="48" viewBox="0 0 62 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">

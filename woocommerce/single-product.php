@@ -37,6 +37,7 @@ $card->setProduct( $product );
 $meta_renderer = new BSC_Product_Category_Meta( $product );
 
 $product_id = get_the_ID();
+$shopping_choice = bsc_shopping_selected( $product );
 $variant_matrix = function_exists( 'bsc_get_product_variant_matrix_public_data' )
 	? bsc_get_product_variant_matrix_public_data( (int) $product_id )
 	: array();
@@ -111,8 +112,15 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<strong><?php the_title(); ?></strong>
 		</h1>
 
+		<?php if ( ! $shopping_choice && is_string( $_GET['bsc_option'] ?? null ) && preg_match( '/^[a-f0-9]{16}$/D', $_GET['bsc_option'] ) ) : ?>
+			<p role="status">La presentación de este enlace ya no está disponible. Revisa las otras opciones antes de agregar el producto a tu bolsa.</p>
+		<?php endif; ?>
 		<div class="bsc__product-price bsc__price">
-			<?php $card->render_price(); ?>
+			<?php if ( $shopping_choice ) : ?>
+				<?php echo wp_kses_post( bsc_format_product_available_price_html( $shopping_choice ) ); ?>
+			<?php else : ?>
+				<?php $card->render_price(); ?>
+			<?php endif; ?>
 		</div>
 
 		<div class="bsc__product-shortdesc">
@@ -123,31 +131,32 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		<?php if ( ! empty( $color_variants ) || ! empty( $size_variants ) ) : ?>
 		<div class="bsc-product-options" data-bsc-product-options data-base-price-html="<?php echo esc_attr( $base_price_html ); ?>">
 			<h2 class="screen-reader-text">Opciones del producto</h2>
-			<input type="hidden" data-bsc-selected-color-name value="" />
-			<input type="hidden" data-bsc-selected-color-hex value="" />
-			<input type="hidden" data-bsc-selected-size-name value="" />
-			<input type="hidden" data-bsc-selected-variant-key value="" />
-			<script type="application/json" data-bsc-product-variant-matrix><?php echo wp_json_encode( $variant_matrix ); ?></script>
+			<input type="hidden" data-bsc-selected-color-name value="<?php echo esc_attr( $shopping_choice['color'] ?? '' ); ?>" />
+			<input type="hidden" data-bsc-selected-color-hex value="<?php echo esc_attr( $shopping_choice['hex'] ?? '' ); ?>" />
+			<input type="hidden" data-bsc-selected-size-name value="<?php echo esc_attr( $shopping_choice['size'] ?? '' ); ?>" />
+			<input type="hidden" data-bsc-selected-variant-key value="<?php echo esc_attr( $shopping_choice['key'] ?? '' ); ?>" />
+			<script type="application/json" data-bsc-product-variant-matrix><?php echo wp_json_encode( $variant_matrix, JSON_HEX_TAG | JSON_HEX_AMP ); ?></script>
 
 			<?php if ( ! empty( $color_variants ) ) : ?>
 			<section class="bsc-product-options__group bsc-product-options__group--color" aria-label="Tono">
 				<div class="bsc-product-options__header">
 					<span class="bsc-product-options__label">Tono</span>
-					<span class="bsc-product-options__selected" data-bsc-color-current-label></span>
+					<span class="bsc-product-options__selected" data-bsc-color-current-label><?php echo esc_html( $shopping_choice['color'] ?? '' ); ?></span>
 				</div>
 				<div class="bsc-product-options__color-list" data-bsc-color-list role="group" aria-label="Tono">
 					<?php foreach ( $color_variants as $variant ) : ?>
 					<?php
 					$color_label = sprintf( 'Tono %s', (string) $variant['name'] );
+					$selected = $shopping_choice && $shopping_choice['color'] === $variant['name'] && 0 === strcasecmp( $shopping_choice['hex'], $variant['hex'] );
 					?>
 					<button
 						type="button"
-						class="bsc-product-options__color-option"
+						class="bsc-product-options__color-option<?php echo $selected ? ' is-selected' : ''; ?>"
 						data-bsc-color-option
 						data-name="<?php echo esc_attr( $variant['name'] ); ?>"
 						data-hex="<?php echo esc_attr( $variant['hex'] ); ?>"
 						data-price="<?php echo esc_attr( $variant['price'] ); ?>"
-						aria-pressed="false"
+						aria-pressed="<?php echo $selected ? 'true' : 'false'; ?>"
 						aria-label="<?php echo esc_attr( $color_label ); ?>"
 						title="<?php echo esc_attr( (string) $variant['name'] ); ?>"
 					>
@@ -163,17 +172,18 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<section class="bsc-product-options__group bsc-product-options__group--size" aria-label="Tamaño">
 				<div class="bsc-product-options__header">
 					<span class="bsc-product-options__label">Tama&ntilde;o</span>
-					<span class="bsc-product-options__selected" data-bsc-size-current-label></span>
+					<span class="bsc-product-options__selected" data-bsc-size-current-label><?php echo esc_html( $shopping_choice['size'] ?? '' ); ?></span>
 				</div>
 				<div class="bsc-product-options__size-list" role="group" aria-label="Tamaño">
 					<?php foreach ( $size_variants as $variant ) : ?>
+					<?php $selected = $shopping_choice && $shopping_choice['size'] === $variant['name']; ?>
 					<button
 						type="button"
-						class="bsc-product-options__size-option"
+						class="bsc-product-options__size-option<?php echo $selected ? ' is-selected' : ''; ?>"
 						data-bsc-size-option
 						data-name="<?php echo esc_attr( $variant['name'] ); ?>"
 						data-price="<?php echo esc_attr( $variant['price'] ); ?>"
-						aria-pressed="false"
+						aria-pressed="<?php echo $selected ? 'true' : 'false'; ?>"
 					>
 						<span class="bsc-product-options__option-name"><?php echo esc_html( $variant['name'] ); ?></span>
 						<?php if ( $variant['price'] !== '' ) : ?>
@@ -184,13 +194,19 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 				</div>
 			</section>
 			<?php endif; ?>
-			<p class="bsc-product-options__stock" data-bsc-variant-stock-status aria-live="polite"></p>
+			<p class="bsc-product-options__stock" data-bsc-variant-stock-status data-stock-threshold="<?php echo (int) bsc_product_stock_hint_threshold(); ?>" aria-live="polite"></p>
 		</div>
 		<?php endif; ?>
 
 		<div class="bsc__product-cart bsc__product-cart--add-to-cart-button">
 			<?php $card->render_button( '', true ); ?>
 		</div>
+
+		<?php if ( ! $product->is_in_stock() ) : ?>
+			<?php get_template_part( 'components/products/sold-out-help', null, array( 'product' => $product ) ); ?>
+		<?php elseif ( function_exists( 'bsc_render_product_availability' ) ) : ?>
+			<?php bsc_render_product_availability( $product, ! empty( $color_variants ) || ! empty( $size_variants ) ); ?>
+		<?php endif; ?>
 
 		<div class="bsc__product-meta">
 			<?php $meta_renderer->render(); ?>
@@ -273,6 +289,8 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		<?php endforeach; ?>
 		</div>
 	<?php endif; ?>
+
+	<?php get_template_part( 'components/products/reviews', null, array( 'product' => $product ) ); ?>
 
 	<div class="bsc__product-recommendations">
 		<div class="section__container">

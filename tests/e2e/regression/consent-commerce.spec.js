@@ -52,6 +52,25 @@ async function preferences(page) {
   }));
 }
 
+test('El aviso centrado deja libre la barra de compra al configurar en móvil', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + path);
+    const panel = page.locator('[data-bsc-cookie-panel]');
+    await expect(panel).toBeVisible();
+    for (const label of ['Aceptar', 'Rechazar', 'Configurar']) {
+      await expect(panel.getByRole('button', { name: label, exact: true })).toBeVisible();
+    }
+    for (const expanded of [false, true]) {
+      if (expanded) await panel.locator('[data-bsc-cookie-customize]').click();
+      const bounds = await panel.boundingBox();
+      expect(Math.abs(bounds.y + bounds.height / 2 - height / 2)).toBeLessThan(2);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(height - 79);
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  }
+});
+
 for (const [analytics, ads] of [[false, false], [true, false], [false, true], [true, true]]) {
   test(`@webkit first visit, warm cache and revocation GA=${analytics} Meta=${ads}`, async ({ page }) => {
     await page.goto(origin + path);

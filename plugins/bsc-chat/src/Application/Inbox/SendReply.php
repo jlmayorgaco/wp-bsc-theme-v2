@@ -48,7 +48,8 @@ final class SendReply {
 		private readonly ConversationStore $store,
 		private readonly UnitOfWork $work,
 		callable $allows,
-		callable $enqueue
+		callable $enqueue,
+		private readonly ?Closure $validate_private = null
 	) {
 		$this->allows  = Closure::fromCallable( $allows );
 		$this->enqueue = Closure::fromCallable( $enqueue );
@@ -77,6 +78,9 @@ final class SendReply {
 				}
 				$thread->assert_version( $version );
 				self::validate_text( $text );
+				if ( null !== $this->validate_private && ! ( $this->validate_private )( $text, $thread->id, $channel, $thread->service_reason() ) ) {
+					throw new InvalidArgumentException( 'invalid_text' );
+				}
 				$message = new Message( $thread->sequence_no + 1, 'agent', 'text', $text, Delivery::Pending, $actor->id );
 				$next    = $this->store->append( $id, $actor->team_id, $message, $version );
 				( $this->enqueue )( $next );

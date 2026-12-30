@@ -16,6 +16,9 @@ function add_action( ...$args ) {}
 function add_filter( ...$args ) {}
 function bsc_is_wompi_gateway_id( $method ) { return 'wompi' === $method; }
 function get_woocommerce_currency() { return 'COP'; }
+function current_user_can( $capability ) { return 'manage_woocommerce' === $capability && ! empty( $GLOBALS['manager'] ); }
+function bsc_ga4_get_measurement_id() { return 'G-TEST'; }
+function bsc_ga4_api_secret() { return ''; }
 function esc_html( $text ) { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function number_format_i18n( $number ) { return number_format( $number, 0, ',', '.' ); }
 function wp_kses_post( $markup ) { return $markup; }
@@ -23,6 +26,8 @@ final class BSC_Growth_Plugin {
 	public static function price_html( $value ) { return '$' . number_format_i18n( $value ); }
 }
 final class WC_Order {
+	public string $status = 'pending';
+	public array $meta = array();
 	public function __construct(
 		public string $source, public string $medium, public string $type, public string $device,
 		public int $total, public bool $paid, public string $via = 'checkout', public string $currency = 'COP'
@@ -31,13 +36,16 @@ final class WC_Order {
 	public function get_currency() { return $this->currency; }
 	public function get_total() { return $this->total; }
 	public function get_created_via() { return $this->via; }
+	public function get_date_created() { return new class {
+		public function date( $format ) { return '2026-12-01'; }
+	}; }
 	public function get_date_paid() { return $this->paid ? 1 : null; }
 	public function get_payment_method() { return 'wompi'; }
 	public function get_transaction_id() { return 'demo'; }
 	public function get_items() { return array(); }
-	public function has_status( $statuses ) { return false; }
+	public function has_status( $statuses ) { return in_array( $this->status, (array) $statuses, true ); }
 	public function get_meta( $key, $single ) {
-		return match ( $key ) {
+		return $this->meta[ $key ] ?? match ( $key ) {
 			'_wc_order_attribution_utm_source' => $this->source,
 			'_wc_order_attribution_utm_medium' => $this->medium,
 			'_wc_order_attribution_device_type' => $this->device,
@@ -51,6 +59,7 @@ final class WC_Order_Refund {
 	public function __construct( public int $parent, public int $value ) {}
 	public function get_parent_id() { return $this->parent; }
 	public function get_amount() { return $this->value; }
+	public function get_meta( $key, $single ) { return 1 === $this->parent ? 'accepted' : ''; }
 }
 function wc_get_orders( $args ) {
 	if ( 'shop_order_refund' === $args['type'] ) {
@@ -98,8 +107,35 @@ $orders = array(
 	8 => new WC_Order( 'instagram', 'social', 'utm', 'Mobile', 47000, true ),
 	9 => new WC_Order( 'google', 'organic', 'organic', 'Tablet', 45, true, 'checkout', 'USD' ),
 );
+$orders[1]->meta['_bsc_ga4_delivered'] = 'accepted';
+$orders[3]->meta['_bsc_ga4_delivered'] = 'unconfirmed';
 $sales = bsc_metrics_period_sales( '2026-12-01', '2026-12-28' );
+$day = $sales['wompi_daily']['2026-12-01'];
+check_channel( 7 === $day['total'] && 6 === $day['paid'] && 1 === $day['pending'], 'Wompi groups by creation, independently of payment date' );
+$coverage = $sales['ga4_delivery'];
+check_channel( 1 === $coverage['purchase']['accepted'] && 1 === $coverage['purchase']['unconfirmed'] && 4 === $coverage['purchase']['no_context'], 'Only verified web payments enter coverage' );
+check_channel( 1 === $coverage['refund']['accepted'] && 1 === $coverage['refund']['no_context'], 'Refunds use their own delivery receipts' );
+$sample = clone $orders[2];
+foreach ( array( 'failed', 'cancelled', 'pending', 'on-hold' ) as $status ) {
+	$sample->status = $status;
+	check_channel( ( 'on-hold' === $status ? 'pending' : $status ) === bsc_metrics_wompi_state( $sample ), 'Status ' . $status );
+}
+$sample->status = 'cancelled';
+$sample->meta['_bsc_wompi_timed_out'] = 'yes';
+check_channel( 'expired' === bsc_metrics_wompi_state( $sample ), 'Only documented timeouts count as expired' );
+$sample->meta['_bsc_wompi_approved_environment'] = 'test';
+bsc_metrics_wompi_created( $sales, $sample );
+check_channel( $day === $sales['wompi_daily']['2026-12-01'], 'Sandbox approval excluded' );
 $rows = $sales['channels'];
+ob_start();
+bsc_metrics_render_coverage( $sales );
+check_channel( '' === ob_get_clean(), 'Visitors cannot view payment coverage' );
+$manager = true;
+ob_start();
+bsc_metrics_render_coverage( $sales );
+$coverage_html = ob_get_clean();
+check_channel( str_contains( $coverage_html, '2026-12-01' ) && str_contains( $coverage_html, 'Revisar configuración' ) && str_contains( $coverage_html, 'HTTP 2xx' ), 'Management sees daily totals and missing server configuration' );
+check_channel( ! str_contains( $coverage_html, 'private@' ) && ! str_contains( $coverage_html, 'G-TEST' ), 'No raw campaign data or credentials in diagnostic' );
 check_channel( 7 === $sales['web_created'] && 7 === array_sum( array_column( $rows, 'created' ) ), 'Creation cohort excludes offline and older orders' );
 check_channel( 6 === array_sum( array_column( $rows, 'confirmed' ) ) && 1 === $rows['creators/mobile']['confirmed'] && 0 === $rows['creators/mobile']['payments'], 'A later verified payment remains in its creation cohort' );
 check_channel( 6 === $sales['checkout_orders'] && 6 === array_sum( array_column( $rows, 'payments' ) ), 'Dated payment counts reconcile' );

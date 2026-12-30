@@ -217,3 +217,65 @@
     }
   }
 }
+
+// Cookie policy table. Rows become cards on small screens.
+.page-cookies {
+  .bsc__cookie-table-wrap {
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+
+  .bsc__cookie-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .bsc__cookie-table th,
+  .bsc__cookie-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid #ebe4e7;
+    vertical-align: top;
+  }
+
+  .bsc__cookie-table th {
+    background: #fdf1f4;
+    font-weight: 700;
+  }
+
+  .bsc__cookie-table code {
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 640px) {
+    .bsc__cookie-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    .bsc__cookie-table tr {
+      display: block;
+      margin-bottom: 0.75rem;
+      border: 1px solid #ebe4e7;
+      border-radius: 12px;
+    }
+
+    .bsc__cookie-table td {
+      display: grid;
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      gap: 0.5rem;
+      border-bottom: 0;
+    }
+
+    .bsc__cookie-table td::before {
+      content: attr(data-label);
+      font-weight: 700;
+    }
+  }
+}

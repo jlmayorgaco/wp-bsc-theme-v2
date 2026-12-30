@@ -497,6 +497,9 @@ final class InboxQueries {
 		);
 		if ( null !== $thread->owner_id ) {
 			$item['owner_id'] = $thread->owner_id;
+			if ( null !== $thread->service_reason() ) {
+				$item['reason'] = $thread->service_reason();
+			}
 		}
 		if ( ConversationState::Waiting === $thread->state ) {
 			$item['waiting_since'] = $thread->waiting_since?->format( DATE_ATOM );
@@ -505,6 +508,9 @@ final class InboxQueries {
 		$preview = $row['preview'] ?? null;
 		if ( $preview instanceof Message && ! $preview->is_internal() ) {
 			preg_match( '/^.{1,200}/us', self::visible_body( $preview ), $match );
+			if ( str_contains( $preview->body, 'action=bsc_routine' ) ) {
+				$match = array( 'Rutina personalizada · PDF privado' );
+			}
 			if ( isset( $match[0] ) ) {
 				$item['preview'] = $match[0];
 			}

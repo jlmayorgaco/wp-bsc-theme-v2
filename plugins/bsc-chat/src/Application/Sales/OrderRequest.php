@@ -38,6 +38,10 @@ final class OrderRequest {
 			&& preg_match( '/\b(?:reenv\w*|envi\w*|mand\w*|pas\w*|dame|necesito|quiero|otra vez|de nuevo|nuevamente)\b/', $text ) ) {
 			return 'paylink';
 		}
+		if ( preg_match( '/\b(?:guia (?:de (?:envio|rastreo|seguimiento|mi pedido)|del pedido)|numero de (?:la )?(?:guia|rastreo)|seguimiento de mi pedido|como va mi pedido|donde (?:esta|va) mi pedido)\b/u', $text )
+			|| preg_match( '/(?:^|\b(?:la|mi) )guia(?: por favor)?[?!. ]*$/uD', $text ) ) {
+			return 'tracking';
+		}
 		if ( preg_match( '/^(?:¿)?(?:(?:ya )?(?:estoy registrad[ao]|tengo (?:una )?cuenta|soy client[ea](?: registrad[ao])?)|reconoces mi cuenta)[?!. ]*$/D', $text ) ) {
 			return 'account';
 		}
