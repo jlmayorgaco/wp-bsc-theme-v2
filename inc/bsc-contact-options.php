@@ -58,6 +58,8 @@ function bsc_get_whatsapp_url( $context = 'general' ) {
 		'order'   => '¡Hola Bubble Skin Care! Tuve un problema con mi pedido y necesito ayuda.',
 		'encargo' => '¡Hola Bubble Skin Care! 🌈✨💗 Quiero hacer un encargo.',
 		'talleres' => '¡Hola Bubble Skin Care! Quiero más información sobre sus talleres coreanos.',
+		'showroom' => '¡Hola Bubbles! Quiero visitar el showroom de Bogotá. ¿Me confirman el horario y la disponibilidad de un producto?',
+		'asesoria' => '¡Hola Bubbles! Me gustaría agendar una asesoría de skincare online. ¿Qué horarios tienen disponibles?',
 	);
 
 	$msg = $messages[ $context ] ?? $messages['general'];

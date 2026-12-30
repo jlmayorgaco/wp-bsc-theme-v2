@@ -15,10 +15,19 @@ get_header();
 <main class="bsc bsc__page page-contact-us">
 	<section class="bsc__contact-hero" aria-labelledby="bsc-contact-title">
 		<img class="bsc__contact-hero__mark" src="<?php echo esc_url( $theme_uri ); ?>/images/bsc_profile_logo.png" alt="" aria-hidden="true">
-		<h1 id="bsc-contact-title" class="bsc__title"><strong>Contacto</strong></h1>
+		<h1 id="bsc-contact-title" class="bsc__title"><strong>Tienda de skincare coreano</strong> en Bogotá</h1>
 		<p class="bsc__description">
-			Estamos aqu&iacute; para ayudarte con productos, pedidos, rutinas, colaboraciones y cualquier duda sobre tu experiencia K-Beauty.
+			Visita nuestro showroom en la <strong><?php echo esc_html( BSC_SHOWROOM_STREET ); ?></strong>.<br>
+			<?php echo esc_html( BSC_SHOWROOM_HOURS ); ?>
+			Antes de venir, confirma por WhatsApp o Instagram si tenemos el producto, tamaño o tono que buscas.
 		</p>
+		<div class="bsc-guide-actions">
+			<a class="bsc-guide-button" data-bsc-intent="directions" href="<?php echo esc_url( bsc_showroom_map_url() ); ?>" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+			<a class="bsc-guide-button" data-bsc-intent="showroom_stock" href="<?php echo esc_url( bsc_get_whatsapp_url( 'showroom' ) ); ?>">Consultar disponibilidad</a>
+		</div>
+		<?php if ( bsc_guide_url( 'asesoria-skincare' ) ) : ?>
+			<p><a href="<?php echo esc_url( bsc_guide_url( 'asesoria-skincare' ) ); ?>">También puedes agendar una asesoría online</a></p>
+		<?php endif; ?>
 	</section>
 
 	<section class="bsc__contact-channels" aria-label="Canales de contacto">

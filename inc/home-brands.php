@@ -241,3 +241,44 @@ function bsc_home_brands_get_term_label( WP_Term $term ): string {
 
 	return implode( ' / ', array_filter( $names ) );
 }
+
+/**
+ * Render the logo image of one home brand item with explicit dimensions.
+ *
+ * Uploaded logos use the attachment sizes (srcset for the 100px slot);
+ * default theme logos fall back to their intrinsic file size.
+ *
+ * @param array  $brand Brand row.
+ * @param string $alt   Image alt text.
+ * @return string
+ */
+function bsc_get_home_brand_image_html( array $brand, string $alt ): string {
+	$image_id = absint( $brand['image_id'] ?? 0 );
+
+	if ( 0 < $image_id ) {
+		$html = wp_get_attachment_image(
+			$image_id,
+			'medium',
+			false,
+			array(
+				'alt'      => $alt,
+				'loading'  => 'lazy',
+				'decoding' => 'async',
+				'sizes'    => '100px',
+			)
+		);
+
+		if ( '' !== $html ) {
+			return $html;
+		}
+	}
+
+	$default = (string) ( $brand['default_image'] ?? '' );
+
+	return sprintf(
+		'<img loading="lazy" decoding="async" src="%s" alt="%s"%s>',
+		esc_url( bsc_home_brand_get_default_image_url( $brand ) ),
+		esc_attr( $alt ),
+		'' !== $default ? bsc_get_theme_image_size_attrs( $default ) : ''
+	);
+}

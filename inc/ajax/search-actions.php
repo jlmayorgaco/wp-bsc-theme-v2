@@ -13,6 +13,11 @@ add_action( 'save_post_product', 'bsc_bump_search_cache_version' );
 add_action( 'save_post_product_variation', 'bsc_bump_search_cache_version' );
 add_action( 'woocommerce_product_set_stock', 'bsc_bump_search_cache_version' );
 add_action( 'woocommerce_variation_set_stock', 'bsc_bump_search_cache_version' );
+add_action( 'woocommerce_product_set_stock_status', 'bsc_bump_search_cache_version' );
+add_action( 'woocommerce_variation_set_stock_status', 'bsc_bump_search_cache_version' );
+add_action( 'trashed_post', 'bsc_maybe_bump_search_cache_version_for_post' );
+add_action( 'untrashed_post', 'bsc_maybe_bump_search_cache_version_for_post' );
+add_action( 'deleted_post', 'bsc_maybe_bump_search_cache_version_for_post' );
 add_action( 'set_object_terms', static function ( $object_id, $terms, $term_ids, $taxonomy ) {
 	if ( in_array( $taxonomy, array( 'product_cat', 'product_visibility' ), true ) && 'product' === get_post_type( $object_id ) ) {
 		bsc_bump_search_cache_version();
@@ -384,6 +389,12 @@ function bsc_get_search_cache_version(): int {
 
 function bsc_bump_search_cache_version(): void {
 	update_option( 'bsc_search_cache_version', bsc_get_search_cache_version() + 1, false );
+}
+
+function bsc_maybe_bump_search_cache_version_for_post( $post_id ): void {
+	if ( in_array( get_post_type( (int) $post_id ), array( 'product', 'product_variation' ), true ) ) {
+		bsc_bump_search_cache_version();
+	}
 }
 
 function bsc_maybe_bump_search_cache_version_for_product_meta( $meta_id, $object_id, $meta_key, $_meta_value ): void {

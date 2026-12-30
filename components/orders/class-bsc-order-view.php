@@ -291,6 +291,12 @@ class BSC_Order_View {
 			</div>
 		<?php endif; ?>
 		<?php
+		$points_note = function_exists( 'bsc_bp_order_receipt_note' ) ? bsc_bp_order_receipt_note( $this->order ) : '';
+		if ( '' !== $points_note ) :
+			?>
+		<p class="bsc__points-note"><?php echo esc_html( $points_note ); ?></p>
+			<?php
+		endif;
 	}
 
 	private function render_actions( bool $payment = false ): void {

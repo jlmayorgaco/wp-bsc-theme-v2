@@ -8,6 +8,8 @@ $skin_quiz_url        = esc_url( home_url( '/skin-quiz/' ) );
 $shipping_returns_url = esc_url( home_url( '/shipping-returns/' ) );
 $faq_url              = esc_url( home_url( '/faq/' ) );
 $contact_url          = esc_url( home_url( '/contact-us/' ) );
+$privacy_url          = esc_url( get_privacy_policy_url() ? get_privacy_policy_url() : home_url( '/privacy/' ) );
+$cookies_url          = esc_url( home_url( '/cookies/' ) );
 $available_url        = add_query_arg( 'filter_disponibles', 'todos', wc_get_page_permalink( 'shop' ) );
 $cart_items_count     = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
 $checkout_aria_label  = sprintf(
@@ -30,7 +32,7 @@ $checkout_aria_label  = sprintf(
 			<a href="<?php echo esc_url( $faq_url ); ?>" class="footer__link">Preguntas frecuentes</a>
 			</li>
 			<li class="footer__list-item">
-			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto</a>
+			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto y showroom en Bogotá</a>
 			</li>
 		</ul>
 		</div>
@@ -72,6 +74,11 @@ $checkout_aria_label  = sprintf(
 		<div class="footer__divider footer__divider--short"></div>
 		<ul class="footer__list">
 			<li class="footer__list-item"><a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>" class="footer__link">Talleres coreanos</a></li>
+			<?php foreach ( array( 'blog' => 'Blog de skincare', 'asesoria-skincare' => 'Asesoría online' ) as $slug => $label ) : ?>
+				<?php if ( bsc_guide_url( $slug ) ) : ?>
+					<li class="footer__list-item"><a href="<?php echo esc_url( bsc_guide_url( $slug ) ); ?>" class="footer__link"><?php echo esc_html( $label ); ?></a></li>
+				<?php endif; ?>
+			<?php endforeach; ?>
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $bubble_creators_url ); ?>" class="footer__link">Bubble Creators</a>
 			</li>
@@ -92,6 +99,8 @@ $checkout_aria_label  = sprintf(
 			<img
 			src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_logo_footer.png"
 			alt="Logo de Bubbles Skin Care"
+			width="501"
+			height="209"
 			class="footer__logo-image"
 			/>
 		</a>
@@ -118,6 +127,7 @@ $checkout_aria_label  = sprintf(
 		<p class="footer__copyright-text">
 			<strong>© 2020 - <?php echo esc_html( wp_date( 'Y' ) ); ?> BSC | Bubbles Skin Care</strong><br />Todos los derechos reservados
 		</p>
+		<p class="footer__legal-links"><a href="<?php echo esc_url( $privacy_url ); ?>" class="footer__link">Política de privacidad</a> · <a href="<?php echo esc_url( $cookies_url ); ?>" class="footer__link">Política de cookies</a></p>
 		<button type="button" class="footer__link bsc-cookie-preferences-link" data-bsc-cookie-open aria-controls="bsc-cookie-preferences" aria-expanded="false" hidden>Preferencias de cookies</button>
 		</div>
 		</div>

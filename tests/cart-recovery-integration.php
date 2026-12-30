@@ -69,3 +69,29 @@ foreach ( array( 67954, 67955, 12668 ) as $id ) {
 	}
 }
 check_recovery_local( $checked >= 2 && 0 === $contacts, 'Multiple products validated without contact' );
+
+// Nueva cotización con el catálogo real: una opción válida se rehace al precio de hoy y un producto inexistente se descarta.
+foreach ( array( 67954, 67955, 12668 ) as $id ) {
+	foreach ( bsc_get_product_variant_matrix_public_data( $id ) as $option ) {
+		if ( $option['stock_total'] < 1 || ! is_numeric( $option['price'] ) ) {
+			continue;
+		}
+		$stale = array(
+			'product_id'              => $id,
+			'quantity'                => 1,
+			'bsc_product_variant_key' => $option['key'],
+			'unit_price'              => (float) $option['price'] + 5000,
+			'name'                    => 'Producto de prueba',
+		);
+		$gone  = array( 'product_id' => 999999999, 'quantity' => 1, 'bsc_product_variant_key' => '', 'unit_price' => 1000.0, 'name' => 'Producto retirado' );
+		$over  = array_merge( $stale, array( 'quantity' => $option['stock_total'] + 5, 'unit_price' => (float) $option['price'] ) );
+		$mixed = bsc_abandoned_cart_requote_items( array( 'items' => array( $stale, $gone ) ) );
+		check_recovery_local( 1 === count( $mixed['lines'] ) && array( 'Producto retirado' ) === $mixed['dropped'] && array( 'Producto de prueba' ) === $mixed['repriced'], "Product $id: item missing is dropped, stale price is re-quoted" );
+		$trim = bsc_abandoned_cart_requote_items( array( 'items' => array( $over ) ) );
+		check_recovery_local( 1 === count( $trim['lines'] ) && $trim['lines'][0]['quantity'] <= $option['stock_total'] + 0 && 1 === count( $trim['reduced'] ), "Product $id: excess quantity is trimmed to available stock" );
+		$text = implode( ' ', bsc_abandoned_cart_restore_messages( $mixed, array( 'message' => 'Te faltan $ 100 para el envío gratis.' ) ) );
+		check_recovery_local( str_contains( $text, 'Producto retirado' ) && str_contains( $text, 'envío gratis' ), 'Spanish notices built' );
+		break 2;
+	}
+}
+check_recovery_local( ! bsc_abandoned_cart_channel_consent( 0, 'email' ) && ! bsc_abandoned_cart_channel_consent( 1, 'whatsapp' ) && 0 === $contacts, 'No channel consent without a provider, and nothing contacted' );
