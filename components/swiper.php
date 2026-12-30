@@ -36,7 +36,7 @@ if ($slides_query->have_posts()) {
 			'mobile_image_id'  => $render_mobile_image_id,
 			'button_text'      => $button_text,
 			'button_link'      => $button_link,
-			'ends_at'         => (int) get_post_meta( $slide_post_id, BSC_OFFER_ENDS_META, true ),
+			'ends_at'         => bsc_offer_schedule_enabled() ? (int) get_post_meta( $slide_post_id, BSC_OFFER_ENDS_META, true ) : 0,
 		);
 	}
 	wp_reset_postdata();

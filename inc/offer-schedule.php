@@ -17,6 +17,11 @@ const BSC_OFFER_ENDS_META       = '_bsc_offer_ends_at';
 const BSC_OFFER_BOUNDARY_EVENT  = 'bsc_offer_boundary';
 const BSC_OFFER_COUPON_NOT_YET  = 79001;
 
+/** Interruptor general: apagado por defecto hasta la aprobación de la dueña (BSC → Configuración). */
+function bsc_offer_schedule_enabled(): bool {
+	return (bool) get_option( 'bsc_offer_schedule_enabled', 0 );
+}
+
 function bsc_offer_timezone(): DateTimeZone {
 	return new DateTimeZone( 'America/Bogota' );
 }
@@ -79,6 +84,9 @@ function bsc_offer_meta_query( ?int $now = null ): array {
 
 /** Agrega la ventana a los argumentos de WP_Query de las diapositivas. */
 function bsc_offer_filter_slides_args( array $args ): array {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return $args;
+	}
 	$existing = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : array();
 	$args['meta_query']   = $existing ? array( 'relation' => 'AND', $existing, bsc_offer_meta_query() ) : bsc_offer_meta_query();
 	$args['cache_results'] = false; // La consulta cambia con el reloj.
@@ -103,7 +111,7 @@ function bsc_offer_next_boundary( ?int $now = null ): int {
 
 /** El home no puede vivir en la caché pública más allá del próximo límite. */
 function bsc_offer_clamp_cache_headers( array $headers ): array {
-	if ( ! function_exists( 'is_front_page' ) || ! is_front_page() || ( function_exists( 'bsc_should_bypass_page_cache' ) && bsc_should_bypass_page_cache() ) ) {
+	if ( ! bsc_offer_schedule_enabled() || ! function_exists( 'is_front_page' ) || ! is_front_page() || ( function_exists( 'bsc_should_bypass_page_cache' ) && bsc_should_bypass_page_cache() ) ) {
 		return $headers;
 	}
 	$next = bsc_offer_next_boundary();
@@ -120,6 +128,9 @@ add_filter( 'wp_headers', 'bsc_offer_clamp_cache_headers', PHP_INT_MAX );
 /** Programa un evento en cada límite futuro de la diapositiva y retira los anteriores. */
 function bsc_offer_schedule_events( int $post_id ): void {
 	wp_clear_scheduled_hook( BSC_OFFER_BOUNDARY_EVENT, array( $post_id ) );
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	[ $starts, $ends ] = bsc_offer_post_window( $post_id );
 	foreach ( array_unique( array_filter( array( $starts, $ends ) ) ) as $timestamp ) {
 		if ( $timestamp > time() ) {
@@ -130,6 +141,9 @@ function bsc_offer_schedule_events( int $post_id ): void {
 
 /** En cada límite, avisa a la caché de página para que se purgue. */
 function bsc_offer_run_boundary( int $post_id = 0 ): void {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	update_option( 'bsc_offer_schedule_version', time(), false );
 	do_action( 'bsc_purge_page_cache', 'offer_schedule', $post_id );
 	if ( function_exists( 'wp_cache_flush_group' ) && function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_group' ) ) {
@@ -225,6 +239,9 @@ function bsc_offer_render_suggestions(): void {
 /* ---------- Admin: diapositivas ---------- */
 
 function bsc_offer_add_slide_box(): void {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	add_meta_box( 'bsc_offer_schedule', __( 'Programación (hora de Bogotá)', 'bsc-2-0' ), 'bsc_offer_render_slide_box', 'home_slide', 'side', 'default' );
 }
 add_action( 'add_meta_boxes_home_slide', 'bsc_offer_add_slide_box' );
@@ -266,7 +283,7 @@ function bsc_offer_read_posted_window( bool $with_end = true ): ?array {
 }
 
 function bsc_offer_save_slide( int $post_id ): void {
-	if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
+	if ( ! bsc_offer_schedule_enabled() || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}
 	$window = bsc_offer_read_posted_window();
@@ -290,6 +307,9 @@ add_action( 'before_delete_post', static function ( $post_id ): void {
 /* ---------- Cupones de campaña ---------- */
 
 function bsc_offer_render_coupon_field(): void {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	global $post;
 	$coupon = $post ? new WC_Coupon( $post->ID ) : null;
 	$starts = $coupon ? (int) $coupon->get_meta( BSC_OFFER_STARTS_META ) : 0;
@@ -300,6 +320,9 @@ function bsc_offer_render_coupon_field(): void {
 add_action( 'woocommerce_coupon_options', 'bsc_offer_render_coupon_field' );
 
 function bsc_offer_save_coupon( int $post_id, $coupon ): void {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	$window = bsc_offer_read_posted_window( false );
 	if ( null === $window || ! current_user_can( 'edit_post', $post_id ) || ! $coupon instanceof WC_Coupon ) {
 		return;
@@ -326,7 +349,7 @@ function bsc_offer_coupon_start_message( WC_Coupon $coupon ): string {
 }
 
 function bsc_offer_validate_coupon( $valid, $coupon ) {
-	if ( ! $coupon instanceof WC_Coupon ) {
+	if ( ! bsc_offer_schedule_enabled() || ! $coupon instanceof WC_Coupon ) {
 		return $valid;
 	}
 	$starts = (int) $coupon->get_meta( BSC_OFFER_STARTS_META );
@@ -337,9 +360,24 @@ function bsc_offer_validate_coupon( $valid, $coupon ) {
 }
 add_filter( 'woocommerce_coupon_is_valid', 'bsc_offer_validate_coupon', 10, 2 );
 
+/** Al encender el interruptor se programan las diapositivas existentes; al apagarlo se retiran los eventos. */
+function bsc_offer_switch_changed( $old_value, $value ): void {
+	$ids = get_posts( array( 'post_type' => 'home_slide', 'post_status' => 'publish', 'posts_per_page' => 50, 'fields' => 'ids', 'no_found_rows' => true ) );
+	foreach ( $ids as $post_id ) {
+		bsc_offer_schedule_events( (int) $post_id ); // Limpia siempre; reprograma solo si está encendido.
+	}
+}
+add_action( 'update_option_bsc_offer_schedule_enabled', 'bsc_offer_switch_changed', 10, 2 );
+add_action( 'add_option_bsc_offer_schedule_enabled', static function ( $option, $value ): void {
+	bsc_offer_switch_changed( 0, $value );
+}, 10, 2 );
+
 /* ---------- Admin: script de sugerencias ---------- */
 
 function bsc_offer_admin_assets( string $hook_suffix ): void {
+	if ( ! bsc_offer_schedule_enabled() ) {
+		return;
+	}
 	if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
 		return;
 	}

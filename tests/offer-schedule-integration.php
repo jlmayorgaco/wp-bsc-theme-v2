@@ -20,6 +20,8 @@ function offer_check( bool $ok, string $label ): void {
 }
 
 $slides = array();
+$switch_before = get_option( 'bsc_offer_schedule_enabled', null );
+update_option( 'bsc_offer_schedule_enabled', 1 );
 $coupon_ids = array();
 try {
 	$now = time();
@@ -127,8 +129,37 @@ try {
 		$verdict = ( new WC_Discounts( WC()->cart ) )->is_coupon_valid( $coupon );
 		offer_check( is_wp_error( $verdict ) && str_contains( $verdict->get_error_message(), 'aún no está disponible' ), 'WooCommerce validation rejects the future coupon' );
 	}
+	// OFF state: behaves like MVP2.
+	update_option( 'bsc_offer_schedule_enabled', 0 );
+	offer_check( ! bsc_offer_schedule_enabled(), 'switch reads as off' );
+	$off_args = array( 'post_type' => 'home_slide' );
+	offer_check( $off_args === bsc_offer_filter_slides_args( $off_args ), 'off: slide query args untouched' );
+	offer_check( array( 'Cache-Control' => 'x' ) === bsc_offer_clamp_cache_headers( array( 'Cache-Control' => 'x' ) ), 'off: cache headers untouched' );
+	bsc_offer_schedule_events( $future );
+	offer_check( false === wp_next_scheduled( BSC_OFFER_BOUNDARY_EVENT, array( $future ) ), 'off: no events scheduled' );
+	$purged = 0;
+	bsc_offer_run_boundary( $future );
+	offer_check( 0 === $purged, 'off: boundary does not purge' );
+	global $wp_meta_boxes;
+	unset( $wp_meta_boxes['home_slide'] );
+	bsc_offer_add_slide_box();
+	offer_check( empty( $wp_meta_boxes['home_slide']['side']['default']['bsc_offer_schedule'] ), 'off: schedule metabox hidden' );
+	ob_start();
+	bsc_offer_render_coupon_field();
+	offer_check( '' === ob_get_clean(), 'off: coupon field hidden' );
+	if ( class_exists( 'WC_Coupon' ) ) {
+		$off_coupon = new WC_Coupon();
+		$off_coupon->update_meta_data( BSC_OFFER_STARTS_META, time() + 3600 );
+		offer_check( true === bsc_offer_validate_coupon( true, $off_coupon ), 'off: future coupon is not blocked' );
+	}
+	wp_set_current_user( 1 );
+	$_POST = array( 'bsc_offer_nonce' => wp_create_nonce( 'bsc_offer_schedule_save' ), 'bsc_offer_starts_at' => '2031-01-01T00:00' );
+	bsc_offer_save_slide( $zero );
+	offer_check( '' === (string) get_post_meta( $zero, BSC_OFFER_STARTS_META, true ), 'off: save ignores posted dates' );
+	$_POST = array();
 	echo "OK\n";
 } finally {
+	if ( null === $switch_before ) { delete_option( 'bsc_offer_schedule_enabled' ); } else { update_option( 'bsc_offer_schedule_enabled', $switch_before ); }
 	foreach ( $slides as $id ) {
 		wp_clear_scheduled_hook( BSC_OFFER_BOUNDARY_EVENT, array( $id ) );
 		wp_delete_post( $id, true );
