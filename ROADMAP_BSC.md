@@ -643,6 +643,13 @@ Notas:
 
 El primer lote combina los siete tickets del hito 1 con BSC-08 y BSC-09. La tienda debe permitir crear un pedido y volver del pago, y el equipo debe poder distinguir una interrupción de un rechazo. El estado, la evidencia y los criterios de aceptación de cada entrega se mantienen en su ticket. Las cifras comerciales y los datos de clientes quedan fuera de los tickets públicos.
 
+| Épica | Tickets | Resultado que se verifica |
+| --- | --- | --- |
+| [Compra móvil y despliegue #102](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/102) | BSC-01 a 07 | Desde el enlace de Instagram se puede terminar la compra o reanudar el mismo pedido. |
+| [Embudo y pagos #103](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/103) | BSC-08 a 12 | El [cierre diario](docs/bsc-mcp.md) distingue cobros, actividad observada y transacciones sin evidencia suficiente. |
+| [Recuperación #104](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/104) | BSC-13 y 14 | Antes de contactar se descartan bajas, duplicados y pedidos pagados o con estado incierto. |
+| [Conversión y recompra #105](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/105) | BSC-15 a 21 | Cada prueba comercial tiene línea base, margen mínimo y criterios de revisión. |
+
 | Hito | Ticket | Prioridad | Entrega |
 | --- | --- | --- | --- |
 | 1 | [BSC-01](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/79) | P0 | Restablecer el despliegue de main y verificar la tienda |
