@@ -75,6 +75,9 @@ async function completeCheckout(page) {
     $(document.body).trigger('updated_checkout', [{ result: 'success' }]);
     $(document.body).trigger('updated_checkout', [{ result: 'success' }]);
     const beforeOrder = events();
+    const validate = () => document.dispatchEvent(new CustomEvent('bsc:checkout', { detail: { stage: 'form_validated' } }));
+    validate();
+    validate();
     const success = () => form.triggerHandler('checkout_place_order_success', [{ result: 'success' }, {}]);
     const proceeds = success() !== false && success() !== false;
     return { beforeShipping, beforeOrder, proceeds, calls: window.measurements, events: events() };
@@ -124,9 +127,13 @@ test('@webkit VEN-10 consented browser journey in COP with a single purchase aft
   await collect();
   expect(seen.map(args => args[1])).toEqual([
     'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'view_cart',
-    'begin_checkout', 'add_shipping_info', 'add_payment_info', 'purchase',
+    'begin_checkout', 'add_shipping_info', 'form_validated', 'add_payment_info', 'checkout_accepted', 'purchase',
   ]);
-  for (const [, , data] of seen) {
+  for (const [, name, data] of seen) {
+    if (name === 'form_validated' || name === 'checkout_accepted') {
+      expect(data).toEqual({ send_to: 'G-TEST', checkout_stage: name });
+      continue;
+    }
     expect(data).toMatchObject({ send_to: 'G-TEST', currency: 'COP', value: 34000,
       items: [{ item_id: 'P01', price: 17000, quantity: 2 }] });
   }
@@ -146,7 +153,7 @@ for (const method of ['hidden', 'radio']) {
     expect(result.proceeds).toBe(true);
     expect(result.beforeShipping).toEqual(['begin_checkout']);
     expect(result.beforeOrder).toEqual(['begin_checkout', 'add_shipping_info']);
-    expect(result.events).toEqual(['begin_checkout', 'add_shipping_info', 'add_payment_info']);
+    expect(result.events).toEqual(['begin_checkout', 'add_shipping_info', 'form_validated', 'add_payment_info', 'checkout_accepted']);
     const config = result.calls.find(args => args[0] === 'config')[2];
     expect(config.page_location).toBe(origin + '/' + method + '/?utm_source=qa');
     expect(config.page_referrer).toBe(origin + '/checkout/');
@@ -155,7 +162,7 @@ for (const method of ['hidden', 'radio']) {
     expect(JSON.stringify(result.calls)).not.toMatch(/sample|fixture|789|token|billing_email|4567/);
     const events = result.calls.filter(args => args[0] === 'event');
     expect(events[1][2].shipping_tier).toBe('Nacional');
-    expect(events[2][2]).toMatchObject({ payment_type: 'wompi', currency: 'COP', value: 34000,
+    expect(events[3][2]).toMatchObject({ payment_type: 'wompi', currency: 'COP', value: 34000,
       items: [{ item_id: 'P01', price: 17000, quantity: 2 }] });
     await expect(page.locator('input[name=bsc_ga4_client_id]')).toHaveValue('100.101');
     await expect(page.locator('input[name=bsc_ga4_session_id]')).toHaveValue('1700000000');
@@ -181,6 +188,42 @@ test('@webkit checkout errors are counted without text or customer data, only wi
   }
 });
 
+test('@webkit stages are allowlisted and deduplicated independently with consent', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/radio/');
+    const signals = await page.evaluate(() => {
+      for (const stage of ['city_load', 'city_load', 'order_review', 'gateway_unavailable', 'form_validation', 'sample@example.test']) {
+        document.dispatchEvent(new CustomEvent('bsc:checkout', { detail: { stage, message: 'private' } }));
+      }
+      return window.measurements.filter(args => args[1] === 'checkout_error');
+    });
+    expect(signals).toEqual(allowed ? ['city_load', 'order_review', 'gateway_unavailable', 'form_validation']
+      .map(stage => ['event', 'checkout_error', { send_to: 'G-TEST', checkout_stage: stage }]) : []);
+  }
+});
+
+test('@webkit Wompi signals never carry a payment URL or imply a confirmed transaction', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/checkout/order-pay/789/?key=sample-secret');
+    const calls = await page.evaluate(() => {
+      const send = state => document.dispatchEvent(new CustomEvent('bsc:wompi', { detail: { state, id: 'secret', url: location.href } }));
+      send('closed');
+      document.body.insertAdjacentHTML('beforeend', '<button data-bsc-wompi-open></button>');
+      ['load_error', 'load_error', 'web_checkout', 'opening', 'waiting', 'return', 'APPROVED', 'secret'].forEach(send);
+      return window.measurements;
+    });
+    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED/);
+    const signals = calls.filter(args => args[0] === 'event' && args[1] !== 'begin_checkout');
+    expect(signals).toEqual(allowed ? ['load_error', 'web_checkout', 'opening', 'waiting', 'return']
+      .map(state => ['event', state === 'load_error' ? 'checkout_error' : 'wompi_step',
+        { send_to: 'G-TEST', checkout_stage: 'wompi_' + state }]) : []);
+  }
+});
+
 test('@webkit returning after checkout inactivity starts another attempt without clearing purchases', async ({ page, context }) => {
   await storefront(context);
   await page.goto(origin + '/hidden/');
@@ -190,7 +233,7 @@ test('@webkit returning after checkout inactivity starts another attempt without
     sessionStorage.setItem('bsc_ga4_checkout_activity_basket-1', String(Date.now() - 31 * 60 * 1000));
   });
   await page.reload();
-  expect((await completeCheckout(page)).events).toEqual(['begin_checkout', 'add_shipping_info', 'add_payment_info']);
+  expect((await completeCheckout(page)).events).toEqual(['begin_checkout', 'add_shipping_info', 'form_validated', 'add_payment_info', 'checkout_accepted']);
   expect(await page.evaluate(() => sessionStorage.getItem('bsc_ga4_paid_purchase_10'))).toBe('1');
 });
 

@@ -12,7 +12,7 @@
   var measurementId = String(analyticsConfig.measurement_id || '');
   var sentEvents = new Set();
   var checkoutActivity = new Map();
-  var checkoutErrorAt = 0;
+  var checkoutSignalAt = new Map();
   var checkoutEdited = false;
   var consentRefresh = false;
   var refreshKey = 'bsc_ga4_meta_refresh';
@@ -225,7 +225,7 @@
     var last = checkoutActivity.get(cart) || 0;
     try { last = Number(window.sessionStorage.getItem(key)) || last; } catch (_error) { /* In memory only. */ }
     if (!last || last > now || now - last >= 30 * 60 * 1000) {
-      ['begin', 'shipping', 'payment'].forEach(function (step) {
+      ['begin', 'shipping', 'payment', 'form_validated', 'checkout_accepted'].forEach(function (step) {
         var eventKey = 'bsc_ga4_' + step + '_' + cart;
         sentEvents.delete(eventKey);
         try { window.sessionStorage.removeItem(eventKey); } catch (_error) { /* Storage may be blocked. */ }
@@ -250,15 +250,41 @@
     }
   }
 
-  // Never forward WooCommerce error HTML, customer fields, URLs or gateway response text.
-  function trackCheckoutError() {
+  // Deduplicate bursts per stage. A different failure in the same interval still matters.
+  function trackSignal(name, stage) {
+    if (!hasAnalyticsConsent()) return;
+    var now = Date.now();
+    var last = checkoutSignalAt.get(stage);
+    if (last && now >= last && now - last < 1500) return;
+    if (pushEcommerceEvent(name, { checkout_stage: stage })) checkoutSignalAt.set(stage, now);
+  }
+
+  function trackFormStage(stage) {
     if (!hasAnalyticsConsent() || !document.querySelector('form[name="checkout"]')) return;
     var data = readEventData('bsc-ga4-checkout');
     if (!data?.cart || !Array.isArray(data.ecommerce?.items) || !data.ecommerce.items.length) return;
-    var now = Date.now();
-    if (now - checkoutErrorAt < 1500) return;
-    if (pushEcommerceEvent('checkout_error', { checkout_stage: 'order_submission' })) checkoutErrorAt = now;
+    if (stage === 'form_validated' || stage === 'checkout_accepted') {
+      touchCheckout(data.cart);
+      pushEcommerceEvent(stage, { checkout_stage: stage }, 'bsc_ga4_' + stage + '_' + data.cart);
+    } else if (['form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission'].includes(stage)) {
+      trackSignal('checkout_error', stage);
+    }
   }
+
+  document.addEventListener('bsc:checkout', function (event) {
+    trackFormStage(event.detail?.stage);
+  });
+
+  // Widget activity is not a bank transaction. Only the server can confirm a sale.
+  document.addEventListener('bsc:wompi', function (event) {
+    if (!document.querySelector('[data-bsc-wompi-open]')) return;
+    var state = event.detail?.state;
+    if (['timeout', 'load_error', 'unavailable', 'open_error'].includes(state)) {
+      trackSignal('checkout_error', 'wompi_' + state);
+    } else if (['opening', 'waiting', 'web_checkout', 'closed', 'return', 'check_status'].includes(state)) {
+      trackSignal('wompi_step', 'wompi_' + state);
+    }
+  });
 
   function captureGaCheckoutContext() {
     var form = document.querySelector('form[name="checkout"]');
@@ -673,10 +699,11 @@
       $(document.body).on('updated_checkout', function (_event, response) {
         if (response?.result === 'success') trackCheckout();
       });
-      $(document.body).on('checkout_error', trackCheckoutError);
-      $('form[name="checkout"]').on('checkout_place_order_success', function () {
+      $(document.body).on('checkout_error', function () { trackFormStage('order_submission'); });
+      $('form[name="checkout"]').on('checkout_place_order_success', function (_event, result) {
         var method = $(this).find('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]').first().val();
         trackCheckout(method);
+        if (result?.result === 'success') trackFormStage('checkout_accepted');
       });
     });
   }

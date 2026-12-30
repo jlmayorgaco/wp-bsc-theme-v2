@@ -63,6 +63,10 @@ test('@webkit Instagram guest can fix the email and continue without a postal co
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await startCheckout(page, baseURL, undefined, true);
+  await page.evaluate(() => {
+    window.checkoutStages = [];
+    document.addEventListener('bsc:checkout', event => window.checkoutStages.push(event.detail));
+  });
   const requests = [];
   await page.route('**/*wc-ajax=checkout*', route => {
     if (new URL(route.request().url()).origin !== origin) return route.abort();
@@ -93,6 +97,9 @@ test('@webkit Instagram guest can fix the email and continue without a postal co
   expect(requests[0].get('billing_phone')).toBe('3001234567');
   expect(requests[0].get('billing_city')).toBe(city);
   expect(requests[0].get('payment_method')).toBe('wompi');
+  expect(await page.evaluate(() => window.checkoutStages)).toEqual([
+    { stage: 'form_validation' }, { stage: 'form_validated' },
+  ]);
   expect(errors).toEqual([]);
 });
 

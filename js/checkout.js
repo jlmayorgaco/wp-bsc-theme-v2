@@ -1,4 +1,9 @@
 jQuery(function ($) {
+  // Only fixed stage names leave the form. Never pass field values or server messages.
+  function reportStage(stage) {
+    document.dispatchEvent(new CustomEvent('bsc:checkout', { detail: { stage } }));
+  }
+
   // A gateway lookup can fail while the cart and totals are still valid.
   // Refresh WooCommerce's payment fragment only. Never replay a checkout.
   const retryPayment = '[data-bsc-retry-payment]';
@@ -9,6 +14,7 @@ jQuery(function ($) {
       if (!button) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      reportStage('gateway_unavailable');
       button.focus();
     }, true);
     $(checkoutForm).on('click', retryPayment, function () {
@@ -170,6 +176,7 @@ jQuery(function ($) {
   let cityReloadSequence = 0;
 
   function cityError(xhr) {
+    reportStage('city_load');
     cityLoadFailed = true;
     isReloadingBillingCity = false;
     const $row = $('#billing_city_field');
@@ -339,8 +346,11 @@ jQuery(function ($) {
 
     activeReview = xhr;
     if (failedReview) showReviewStatus(false);
+    let reported = false;
     function failReview() {
       if (xhr !== activeReview) return;
+      if (!reported) reportStage('order_review');
+      reported = true;
       failedReview = true;
       $(form).addClass('bsc-review-failed');
       showReviewStatus(true);
@@ -396,6 +406,9 @@ jQuery(function ($) {
       event.preventDefault();
       event.stopImmediatePropagation();
       scrollToFirstError($form);
+      reportStage('form_validation');
+      return;
     }
+    reportStage('form_validated');
   }, true);
 });
