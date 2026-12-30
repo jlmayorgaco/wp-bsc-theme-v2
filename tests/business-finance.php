@@ -4,7 +4,7 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 define( 'ABSPATH', __DIR__ . '/' );
-foreach ( array( 'ledger', 'inputs', 'economics', 'purchasing' ) as $module ) {
+foreach ( array( 'ledger', 'inputs', 'retention', 'economics', 'purchasing' ) as $module ) {
 	require __DIR__ . '/../plugins/bsc-business/' . $module . '.php';
 }
 

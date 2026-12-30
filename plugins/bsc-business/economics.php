@@ -243,6 +243,7 @@ final class BSC_Business_Economics {
 			'current' => self::totals( $current ), 'previous' => self::totals( $previous ),
 			'channels' => $channels, 'excluded' => $this->excluded, 'orders' => $this->orders,
 			'items' => $this->merchandise, 'inventory' => $this->inventory, 'methods' => array_keys( $this->methods ),
+			'service' => BSC_Business_Retention::summary( $history, $this->units, array_map( static fn( $i ) => $i['name'], $this->inventory ), BSC_Business_Purchasing::HISTORY ),
 			'rows' => $rows, 'plans' => $plans, 'budget' => $budget, 'capital' => $capital,
 		);
 	}
