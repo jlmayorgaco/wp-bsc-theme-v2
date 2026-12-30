@@ -3,7 +3,7 @@
  * Private, read-only WP-CLI inspection. Never creates a claim, URL or message.
  *
  * Run via `wp eval-file tools/recovery-order-check.php <order-id>` only in a
- * local/staging WordPress environment with a read-only total resolver filter.
+ * local/staging WordPress environment (queries Wompi read-only; never sends).
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! function_exists( 'wp_get_environment_type' )
@@ -13,6 +13,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! function_exists( 'wp_get_environment
 }
 
 require_once dirname( __DIR__ ) . '/inc/recovery-order-claim.php';
+require_once dirname( __DIR__ ) . '/inc/recovery-quote.php';
 
 $order_id = isset( $args[0] ) && is_string( $args[0] ) && ctype_digit( $args[0] ) ? (int) $args[0] : 0;
 if ( $order_id < 1 || ! function_exists( 'wc_get_order' ) ) {
@@ -25,17 +26,6 @@ if ( ! $order instanceof WC_Order ) {
 	echo "{\"eligible\":false,\"reason\":\"invalid_order\"}\n";
 	exit( 0 );
 }
-$resolver = static function ( WC_Order $current, array $lines ): array {
-	$default = array( 'shipping_valid' => false, 'currency' => '', 'total_minor' => -1 );
-	if ( ! has_filter( 'bsc_order_recovery_readonly_totals' ) ) {
-		return $default;
-	}
-	try {
-		$result = apply_filters( 'bsc_order_recovery_readonly_totals', $default, $current, $lines );
-		return is_array( $result ) ? $result : $default;
-	} catch ( Throwable ) {
-		return $default;
-	}
-};
-$result = bsc_order_recovery_inspect( $order, $resolver );
+$result = bsc_order_recovery_prepare_reminder( $order_id, 'bsc_order_recovery_readonly_totals' );
+$result = array( 'eligible' => $result['send'], 'reason' => $result['send'] ? 'eligible' : $result['reason'] );
 echo json_encode( $result, JSON_UNESCAPED_SLASHES ) . PHP_EOL;

@@ -100,6 +100,11 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 		if ( abs( (float) $schema['offers']['price'] - $expected ) >= 0.5 || false !== strpos( $schema['description'], 'contentReference' ) ) {
 			throw new RuntimeException( "Product schema mismatch for $id" );
 		}
+		$o = $schema["offers"];
+		$expected_rate = (float) $o["price"] >= 300000 ? 0 : bsc_get_other_shipping_price();
+		if ( "OfferShippingDetails" !== $o["shippingDetails"]["@type"] || "CO" !== $o["shippingDetails"]["shippingDestination"]["addressCountry"] || (float) $o["shippingDetails"]["shippingRate"]["value"] !== (float) $expected_rate || "MerchantReturnPolicy" !== $o["hasMerchantReturnPolicy"]["@type"] || "CO" !== $o["hasMerchantReturnPolicy"]["applicableCountry"] || isset( $o["priceValidUntil"] ) && ! $product->is_on_sale() ) {
+			throw new RuntimeException( "Shipping or returns missing in offer for $id" );
+		}
 		if ( $lowest ) {
 			++$options;
 			$different += (int) ( abs( $expected - wc_get_price_to_display( $product ) ) >= 0.5 );
@@ -129,3 +134,10 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 	}
 }
 bsc_storefront_assert( $checked > 0, "Verified $checked product offers, $options with available options, $different with a different parent price, $feed configurable feed items" );
+
+$org = bsc_seo_get_organization_schema();
+bsc_storefront_assert( 'MerchantReturnPolicy' === ( $org['hasMerchantReturnPolicy']['@type'] ?? '' ) && 5 === $org['hasMerchantReturnPolicy']['merchantReturnDays'], 'Organization carries the return policy' );
+bsc_storefront_assert( in_array( 'https://www.instagram.com/bubbles.skincare/', $org['sameAs'] ?? array(), true ) && in_array( 'https://www.tiktok.com/@bubblesskincare', $org['sameAs'] ?? array(), true ), 'Organization sameAs lists Instagram and TikTok' );
+$free = bsc_seo_offer_shipping_details( 300000.0 );
+$paid = bsc_seo_offer_shipping_details( 299999.0 );
+bsc_storefront_assert( 0 === $free['shippingRate']['value'] && bsc_get_other_shipping_price() === $paid['shippingRate']['value'], 'Free shipping applies exactly from the threshold' );

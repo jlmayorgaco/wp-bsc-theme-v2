@@ -16,6 +16,7 @@ final class BSC_Business_Insights {
 	private int $oversize = 0;
 	private int $missing_time = 0;
 	private int $guests = 0;
+	private int $refunded = 0;
 	private float $guest_net = 0.0;
 	private array $ages = array();
 
@@ -44,6 +45,9 @@ final class BSC_Business_Insights {
 		$net = round( $paid - $returned, 6 );
 		++$this->months[ $month ]['orders'];
 		$this->months[ $month ]['paid'] += $paid;
+		if ( $net <= 0 ) {
+			++$this->refunded;
+		}
 		if ( $net > 0 ) {
 			$customer = $order->get_customer_id();
 			if ( $customer > 0 ) {
@@ -182,6 +186,8 @@ final class BSC_Business_Insights {
 	private function customers( array &$private ): array {
 		$intervals = array();
 		$cohorts = array();
+		$sizes = array();
+		$spacing = array();
 		$segments = array();
 		foreach ( $this->accounts as $id => &$buyer ) {
 			ksort( $buyer['visits'] );
@@ -194,6 +200,7 @@ final class BSC_Business_Insights {
 			}
 			if ( $gaps ) {
 				$intervals[] = self::median( $gaps );
+				$spacing[] = $gaps;
 			}
 			$buyer['first'] = $dates[0];
 			$buyer['last'] = end( $dates );
@@ -201,6 +208,7 @@ final class BSC_Business_Insights {
 			$buyer['days'] = count( $dates );
 			$buyer['cycle'] = count( $gaps ) >= 2 ? self::median( $gaps ) : null;
 			$cohort = substr( $dates[0], 0, 7 );
+			$sizes[ $cohort ] = ( $sizes[ $cohort ] ?? 0 ) + 1;
 			foreach ( array( 30, 60, 90 ) as $length ) {
 				$cohorts[ $cohort ][ $length ] ??= array( 'eligible' => 0, 'repeat' => 0 );
 				if ( $ages[0] >= $length ) {
@@ -213,6 +221,7 @@ final class BSC_Business_Insights {
 		}
 		unset( $buyer );
 		ksort( $cohorts );
+		ksort( $sizes );
 		$cycle = count( $intervals ) >= 20 ? self::median( $intervals ) : null;
 		$fallback = function_exists( 'bsc_get_repurchase_inactivity_days' ) ? bsc_get_repurchase_inactivity_days() : 90;
 		foreach ( $this->accounts as &$buyer ) {
@@ -233,7 +242,9 @@ final class BSC_Business_Insights {
 		return array(
 			'accounts' => count( $this->accounts ), 'repeat' => count( $intervals ), 'cycle' => $cycle,
 			'fallback_days' => max( 30, $fallback ), 'guest_orders' => $this->guests, 'guest_net' => $this->guest_net,
-			'segments' => $segments, 'cohorts' => $cohorts,
+			'segments' => $segments, 'cohorts' => $cohorts, 'cohort_sizes' => $sizes,
+			'spacing' => BSC_Business_Retention::spacing( $spacing ), 'refunded_orders' => $this->refunded,
+			'history_days' => self::HISTORY,
 		);
 	}
 
