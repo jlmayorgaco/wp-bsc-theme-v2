@@ -26,6 +26,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		<?php require_once get_template_directory() . '/components/swiper.php'; ?>
 	</section>
 
+	<?php get_template_part( 'components/trust-strip', null, array( 'modifier' => 'home' ) ); ?>
+
 	<section class="section home__products--section">
 			<div class="section__container">
 				<h2 class="bsc__title">

@@ -403,7 +403,7 @@ class BSC_Order_View {
 				'value' => $shipping_address,
 			),
 			array(
-				'label' => 'Teléfono',
+				'label' => 'Celular',
 				'value' => (string) $this->order->get_billing_phone(),
 			),
 		);

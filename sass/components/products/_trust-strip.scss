@@ -1,0 +1,54 @@
+.bsc-trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+
+  &__item {
+    margin: 0;
+    padding: 0;
+
+    &::before {
+      content: "\2713\00a0";
+      color: var(--color--main);
+    }
+  }
+
+  &--product {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+.bsc-products-empty-links {
+  width: 100%;
+  margin-top: 16px;
+  text-align: center;
+
+  &__title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+  }
+
+  &__list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__link {
+    display: inline-block;
+    min-height: 44px;
+    padding: 10px 4px;
+  }
+}

@@ -66,17 +66,17 @@ bsc_render_static_page_template(
 			<section class="bsc__pdf-section">
 				<h2>&iquest;MANEJAN PAGOS CONTRA ENTREGA?</h2>
 				<p>No. Actualmente no manejamos pagos contra entrega.</p>
-				<p><strong>Tenemos +8 años de experiencia importando y vendiendo K-beauty en Colombia.</strong> Cuando despachemos tu pedido, recibirás el número de guía para seguir el envío.</p>
+				<p><strong><?php echo esc_html( bsc_trust_copy( 'experience' ) ); ?></strong> importando y vendiendo K-beauty en Colombia. Cuando despachemos tu pedido, recibirás el número de guía para seguir el envío.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;QU&Eacute; M&Eacute;TODOS DE PAGO MANEJAN?</h2>
-				<p>Puedes pagar a trav&eacute;s de: tarjeta cr&eacute;dito, tarjeta d&eacute;bito, PSE, Nequi, llave o efectivo (aplica solo en el showroom la modalidad de efectivo).</p>
+				<p><strong><?php echo esc_html( bsc_trust_copy( 'payment' ) ); ?>.</strong> Pagas en l&iacute;nea con tarjeta de cr&eacute;dito o d&eacute;bito, PSE o Nequi, seg&uacute;n los medios que veas al pagar.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;LOS PRODUCTOS SON ORIGINALES?</h2>
-				<p>S&iacute;, todos nuestros productos son 100% originales. Importamos directamente desde Corea y trabajamos con proveedores directos.</p>
+				<p>S&iacute;, todos nuestros productos son <?php echo esc_html( bsc_trust_copy( 'originals' ) ); ?>. Importamos directamente desde Corea y trabajamos con proveedores directos.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
