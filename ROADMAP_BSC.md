@@ -713,6 +713,16 @@ Los tickets BSC-13 a BSC-21 siguen abiertos. Las herramientas se ejecutan localm
 
 El riesgo principal es actuar con cortes incompletos o costes supuestos. Para revertir el ensayo basta con dejar de ejecutar las herramientas y descartar sus resultados locales. No hay cambios de base de datos.
 
+#### Segunda entrega de compra móvil · MVP2 · 30 de diciembre de 2026
+
+- **BSC-07 y BSC-16.** Las [indicaciones de autocompletado](docs/checkout-campos.md) agrupan facturación y entrega sin reemplazar los valores existentes. Se probaron errores de recálculo, variantes, consentimiento y retorno simulado. Falta completar la [matriz de equipos físicos](tests/e2e/regression/checkout-mobile-physical-qa.md) y comprobar el pago en un entorno de ensayo.
+- **BSC-08 y BSC-09.** La [conexión local a GA4](docs/medicion-shopping.md#conectar-el-perfil-local-de-windows-a-ga4) permite consultar segmentos y errores con autorización de lectura. Validar cobertura de la dimensión con eventos nuevos y conciliar las compras observadas.
+- **BSC-13, BSC-14 y BSC-21.** La política de carrito vuelve a comprobar consentimiento, pedidos en espera y stock antes de la entrega al remitente. El historial de recompra descuenta unidades devueltas. La [inspección del pedido](docs/recovery-order-claim.md) queda aislada en ensayo y bloquea cualquier cotización incompleta. No se activan contactos ni se generan enlaces públicos.
+- **BSC-15 y BSC-20.** Se ofrecen dos entradas de [Instagram](docs/medicion-shopping.md#comparación-de-fichas-desde-instagram), precios de variantes con stock y opciones antes de la descripción. La vista inicial de cookies en estas fichas deja libre el centro para la selección. Comparar tráfico equivalente antes de extender el diseño compacto.
+- **BSC-17, BSC-18 y BSC-19.** La [vista previa por WP-CLI](docs/complementos-ensayo.md) requiere reglas aprobadas, existencias y una combinación exacta. Los ensayos de envío incluyen cambios de cantidad, zona y cupón en el límite. No se modificaron tarifas, descuentos ni recomendaciones públicas. Las pruebas comerciales requieren evidencia de compatibilidad, costes reales y aprobación.
+
+El riesgo principal es presentar información de precio o stock desactualizada. Si se observa una discrepancia, retirar los enlaces compactos y revertir el lote del tema por PR. Mantener intactos los pedidos y el consentimiento. El cliente local de informes se revoca por separado en Google.
+
 ### Automatización y crecimiento de BSC
 
 **Plan del 22 de diciembre de 2026 · MVP2.** Objetivo de dirección para un mes calendario completo en Colombia **COP 20.000.000 de ventas netas de todo el negocio**, incluidas entradas a talleres. El éxito sostenido requiere tres meses seguidos, contribución positiva tras adquisición y atención, caja para reponer y entregas dentro del plazo. Informar también utilidad operativa después de gastos fijos. El importe es una meta de trabajo, sin fecha garantizada.

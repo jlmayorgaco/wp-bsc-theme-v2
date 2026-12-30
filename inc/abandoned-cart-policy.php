@@ -47,9 +47,39 @@ function bsc_abandoned_cart_has_permission( array $row ): bool {
 }
 
 function bsc_abandoned_cart_can_contact( bool $eligible, array $row ): bool {
-	return $eligible && bsc_abandoned_cart_has_permission( $row ) && bsc_abandoned_cart_available_items( $row ) !== array();
+	return $eligible && bsc_abandoned_cart_has_permission( $row ) && ! bsc_abandoned_cart_has_open_payment_order( $row ) && bsc_abandoned_cart_available_items( $row ) !== array();
 }
 add_filter( 'bsc_abandoned_cart_contact_eligible', 'bsc_abandoned_cart_can_contact', PHP_INT_MAX, 2 );
+
+/**
+ * Suppress cart contact while this account has any current pending or on-hold WooCommerce order.
+ *
+ * A failed or unavailable order query is treated as an exclusion: the caller
+ * must never infer that an account has no order from an incomplete read.
+ */
+function bsc_abandoned_cart_has_open_payment_order( array $row ): bool {
+	$customer_id = (int) ( $row['customer_id'] ?? 0 );
+	if ( $customer_id < 1 || ! function_exists( 'wc_get_orders' ) ) {
+		return true;
+	}
+	try {
+		$orders = wc_get_orders(
+			array(
+				'customer_id' => $customer_id,
+				'status'      => array( 'pending', 'on-hold' ),
+				'limit'       => 1,
+				'return'      => 'ids',
+			)
+		);
+		if ( ! is_array( $orders ) ) {
+			return true;
+		}
+		return ! empty( $orders );
+	} catch ( Throwable ) {
+		return true;
+	}
+	return false;
+}
 
 /**
  * Rebuild the whole selection at today's prices. Do not substitute a parent

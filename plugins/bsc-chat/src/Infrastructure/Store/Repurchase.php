@@ -146,6 +146,9 @@ final class Repurchase {
 		}
 		$out = array();
 		foreach ( $orders as $order ) {
+			if ( ! is_object( $order ) || ! method_exists( $order, 'get_qty_refunded_for_item' ) ) {
+				throw new RuntimeException( 'order_refunds_unavailable' );
+			}
 			$created = is_object( $order ) ? $order->get_date_created() : null;
 			if ( ! is_object( $created ) ) {
 				continue;
@@ -154,7 +157,7 @@ final class Repurchase {
 			foreach ( $order->get_items( 'line_item' ) as $item ) {
 				$product   = (int) $item->get_product_id();
 				$variation = (int) $item->get_variation_id();
-				$quantity  = (int) $item->get_quantity();
+				$quantity  = max( 0, (int) $item->get_quantity() + min( 0, (int) $order->get_qty_refunded_for_item( $item->get_id() ) ) );
 				$key       = (string) $item->get_meta( '_bsc_product_variant_key', true );
 				if ( $product < 1 || $quantity < 1 ) {
 					continue;

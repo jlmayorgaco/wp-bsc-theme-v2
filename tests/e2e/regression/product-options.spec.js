@@ -5,7 +5,7 @@ const sizes = '[data-bsc-size-option]';
 const tones = '[data-bsc-color-option]';
 const cart = '.bsc__product-info .bsc__product-cart';
 
-async function productPage(page, baseURL, mutate, edit = null, items = []) {
+async function productPage(page, baseURL, mutate, edit = null, items = [], query = '') {
   test.skip(new URL(baseURL).hostname !== 'bsc.local', 'Requires the local two-size product.');
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -25,11 +25,47 @@ async function productPage(page, baseURL, mutate, edit = null, items = []) {
     if (req.method() === 'POST') return route.fulfill({ json: { success: true } });
     return route.continue();
   });
-  const response = await page.goto(origin + '/product/6-5/');
+  const response = await page.goto(origin + '/product/6-5/' + query);
   expect(response.status()).toBe(200);
   await expect(page.locator(cart + ' .is-selection-required')).toBeVisible();
   return errors;
 }
+
+test('@webkit mobile option prices are visible before selection and follow the chosen size', async ({ page, baseURL }) => {
+  const errors = await productPage(page, baseURL, route => route.abort());
+  const buy = page.locator(cart + ' .bsc__button-add-to-cart');
+  await expect(buy).toHaveAttribute('data-option-range', /89.900/);
+  await expect(buy).toHaveAccessibleName(/tamaño.*89.900/i);
+  await expect(page.locator('html')).not.toHaveClass(/bsc-instagram-product/);
+  if (page.viewportSize().width <= 768) {
+    await expect(buy).toBeInViewport({ ratio: 0.99 });
+    expect(await buy.evaluate(b => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1)).toBe(true);
+  }
+  await page.locator(sizes).first().click();
+  await expect(buy).not.toHaveAttribute('data-option-range');
+  await expect(buy).toHaveAttribute('data-cart-price', /89.900/);
+  expect(errors).toEqual([]);
+});
+
+test('@webkit Instagram compact page keeps the gallery and lets buyers choose before the description', async ({ page, baseURL }) => {
+  const query = '?utm_source=instagram&utm_medium=social&utm_campaign=bsc_ficha&utm_content=compacta';
+  const errors = await productPage(page, baseURL, route => route.abort(), null, [], query);
+  await expect(page.locator('html')).toHaveClass(/bsc-instagram-product/);
+  await expect(page.locator('.bsc__product-gallery')).toBeVisible();
+  await expect(page.locator('.bsc__product-price')).toBeVisible();
+  await expect(page.locator('[data-bsc-product-options] + .bsc__product-shortdesc')).toHaveCount(1);
+  await expect(page.locator(sizes).first()).toHaveAttribute('aria-pressed', 'false');
+  if (page.viewportSize().width <= 768) {
+    await expect(page.locator('.bsc__product-price')).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.locator(cart + ' .bsc__button-add-to-cart').click();
+  const first = page.locator(sizes).first();
+  await expect(first).toBeInViewport();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
 
 function added(route, data, id = 'first') {
   return route.fulfill({ json: {

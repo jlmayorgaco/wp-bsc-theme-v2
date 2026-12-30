@@ -133,6 +133,22 @@ foreach ( $zones as [ $state, $city ] ) {
 }
 
 $cart->set_applied_coupons( array() );
+$cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 150000 ) ) );
+bsc_test_shipping_address( 'Antioquia', '05001000' );
+$cart->calculate_totals();
+bsc_check_shipping( 150000.0 === bsc_cart_free_shipping_subtotal() && 18000 === (int) $cart->get_shipping_total(), 'Below-threshold quantity keeps the destination tariff' );
+$cart->set_quantity( 'unit', 2, false );
+$cart->calculate_totals();
+bsc_check_shipping( 300000.0 === bsc_cart_free_shipping_subtotal() && 0 === (int) $cart->get_shipping_total(), 'Quantity change recalculates the free-shipping threshold' );
+$cart->set_applied_coupons( array( 'qa-10000' ) );
+$cart->calculate_totals();
+bsc_check_shipping( 290000.0 === bsc_cart_free_shipping_subtotal() && 18000 === (int) $cart->get_shipping_total(), 'Coupon discount below threshold restores the same zone tariff' );
+$cart->set_applied_coupons( array() );
+$cart->calculate_totals();
+bsc_check_shipping( 300000.0 === bsc_cart_free_shipping_subtotal() && 0 === (int) $cart->get_shipping_total(), 'Removing coupon restores threshold qualification' );
+
+// Restore the below-threshold basket before testing destination-specific tariffs.
+$cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 100000 ) ) );
 $fields = array(
 	'country'                   => 'CO',
 	'billing_state'             => 'Antioquia',

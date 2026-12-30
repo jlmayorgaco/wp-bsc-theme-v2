@@ -527,7 +527,56 @@
   display: none;
 }
 
+// Centering the first-visit notice over the centered size picker eats taps.
+// Only dock its summary. The full preference dialog retains its usual position.
+.single-product:has([data-bsc-product-options]) .bsc-analytics-consent:has([data-bsc-cookie-summary]:not([hidden])) {
+  top: auto;
+  left: 1rem;
+  bottom: 1rem;
+  transform: none;
+
+  @media (max-width: 768px) {
+    left: 50%;
+    top: calc(3.5rem + env(safe-area-inset-top));
+    bottom: auto;
+    transform: translateX(-50%);
+    max-height: 32dvh;
+  }
+}
+
 @media (max-width: 768px) {
+
+  // Share stock, gallery, reviews and checkout with the canonical product page.
+  .bsc-instagram-product .bsc__product--page {
+    .bsc__product-layout {
+      gap: 0.875rem;
+    }
+
+    .bsc__product-gallery {
+      --thumb-w: 44px;
+      --thumbs-gap: 6px;
+      max-width: min(100%, 32svh);
+      margin-inline: auto;
+    }
+
+    .bsc__breadcrumbs {
+      margin-bottom: 0.625rem;
+      letter-spacing: 0.5px;
+    }
+
+    .bsc__title--product {
+      margin-block: 0;
+      line-height: 1.25;
+
+      &::after {
+        display: none;
+      }
+    }
+
+    .bsc__product-price {
+      margin-block: 0.5rem 0.75rem;
+    }
+  }
 
   // Reserve the chat slot from its server-rendered mount, before the lazy script runs.
   .single-product {
@@ -657,6 +706,12 @@
       margin-bottom: 1.25rem;
     }
 
+    .bsc-product-options__group,
+    .bsc-product-options__size-option,
+    .bsc-product-options__color-option {
+      scroll-margin-block: 6rem;
+    }
+
     .bsc-product-options__header,
     .bsc-product-options__color-list,
     .bsc-product-options__size-list {
@@ -721,6 +776,24 @@
 
         &.is-selection-required {
           cursor: pointer;
+
+          &[data-option-range] {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 2px;
+            line-height: 1.1;
+            font-size: clamp(0.8125rem, 3.7vw, 0.9375rem);
+
+            &::after {
+              content: attr(data-option-range);
+              white-space: nowrap;
+              font-size: clamp(0.6875rem, 3.1vw, 0.8125rem);
+              letter-spacing: 0;
+              font-weight: 400;
+            }
+          }
         }
 
         &:focus-visible {

@@ -126,7 +126,10 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 	/** Línea de pedido sintética: solo lecturas. */
 	class O7Item {
 		/** @param array<string,mixed> $row Línea. */
-		public function __construct( private array $row ) {}
+		public function __construct( private array $row, private int $id = 1 ) {}
+		public function get_id(): int {
+			return $this->id;
+		}
 		public function get_product_id(): int {
 			return (int) $this->row['product'];
 		}
@@ -162,7 +165,10 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 		}
 		/** @return list<O7Item> */
 		public function get_items( string $type = 'line_item' ): array {
-			return array_map( static fn( array $line ): O7Item => new O7Item( $line ), $this->row['lines'] );
+			return array_map( static fn( array $line, int $id ): O7Item => new O7Item( $line, $id + 1 ), $this->row['lines'], array_keys( $this->row['lines'] ) );
+		}
+		public function get_qty_refunded_for_item( int $item_id ): int {
+			return (int) ( $this->row['refund_qty'][ $item_id ] ?? 0 );
 		}
 		public function get_meta( string $key, bool $single = true ): string {
 			return (string) ( $this->row['meta'][ $key ] ?? '' );
@@ -1168,13 +1174,14 @@ $tests['adapter'] = static function (): void {
 	o7_same( array( $a->defer( 7, 102, 5000 ), $a->mark_notified( 7, 102, 5 ), $a->mark_reactivated( 7, 999 ), $a->save_job_ref( 7, 'inactive', PlanReorder::job_id( 't', 'inactive', 's' ) ) ), array( false, false, false, false ), 'guardados no confirmados' );
 	// Historial: solo pedidos pagados de esa cuenta; variaciones y claves de presentación.
 	$GLOBALS['O7']['fail_update'] = false;
-	$GLOBALS['O7']['orders'][1]   = array( 'user' => 7, 'status' => 'completed', 'at' => 100, 'lines' => array( array( 'product' => 5, 'qty' => 2, 'name' => '<b>Algo</b>', 'variation' => 55 ), array( 'product' => 6, 'qty' => 1, 'name' => 'Otro', 'meta' => array( '_bsc_product_variant_key' => 'rojo-50' ) ) ), 'meta' => array() );
+	$GLOBALS['O7']['orders'][1]   = array( 'user' => 7, 'status' => 'completed', 'at' => 100, 'lines' => array( array( 'product' => 5, 'qty' => 2, 'name' => '<b>Algo</b>', 'variation' => 55 ), array( 'product' => 6, 'qty' => 1, 'name' => 'Otro', 'meta' => array( '_bsc_product_variant_key' => 'rojo-50' ) ), array( 'product' => 9, 'qty' => 1, 'name' => 'Devuelto' ) ), 'refund_qty' => array( 1 => -1, 3 => -1 ), 'meta' => array() );
 	$GLOBALS['O7']['orders'][2]   = array( 'user' => 7, 'status' => 'pending', 'at' => 200, 'lines' => array( array( 'product' => 7, 'qty' => 1, 'name' => 'No pagado' ) ), 'meta' => array() );
 	$GLOBALS['O7']['orders'][3]   = array( 'user' => 7, 'status' => 'refunded', 'at' => 300, 'lines' => array( array( 'product' => 8, 'qty' => 1, 'name' => 'Reembolsado' ) ), 'meta' => array() );
 	$history                      = $a->history( 7 );
 	o7_same( array_column( $history, 'order_id' ), array( 1 ), 'solo pagados' );
-	o7_same( $history[0]['lines'][0], array( 'product_id' => 5, 'variation_id' => 55, 'variant_key' => null, 'quantity' => 2, 'name' => 'Algo' ), 'variación y nombre sin marcado' );
+	o7_same( $history[0]['lines'][0], array( 'product_id' => 5, 'variation_id' => 55, 'variant_key' => null, 'quantity' => 1, 'name' => 'Algo' ), 'variación y nombre sin marcado; cantidades devueltas restadas' );
 	o7_same( $history[0]['lines'][1]['variant_key'], 'rojo-50', 'clave de presentación' );
+	o7_same( count( $history[0]['lines'] ), 2, 'línea devuelta por completo no entra en la cohorte' );
 	o7_same( $a->history( 0 ), array(), 'sin cuenta' );
 	// Correo ya enviado, por pedido y motivo; ilegible lanza.
 	$GLOBALS['O7']['orders'][1]['meta']['_bsc_inactivity_5_month_email_sent_at'] = 'x';
