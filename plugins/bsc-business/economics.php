@@ -208,12 +208,16 @@ final class BSC_Business_Economics {
 			$channels[ $ch ] = self::totals( array_filter( $current, static fn( $r ) => $r['channel'] === $ch ) );
 		}
 		uasort( $this->merchandise, static fn( $a, $b ) => $b['sales'] <=> $a['sales'] );
+		$threshold = function_exists( 'get_option' ) ? (int) get_option( 'bsc_low_stock_threshold', 3 ) : 3;
 		$rows = array();
 		$capital = array( 'stock' => 0, 'priced' => 0, 'value' => 0, 'unknown' => 0, 'idle' => 0, 'idle_refs' => array() );
 		foreach ( $this->inventory as $ref => $item ) {
 			$demand = BSC_Business_Purchasing::demand( $history[ $ref ] ?? array(), $this->units[ $ref ] ?? array() );
 			$quote = BSC_Business_Ledger::at( $this->book['quote'][ $ref ] ?? array(), $this->today );
-			$rows[ $ref ] = BSC_Business_Purchasing::evaluate( $item, $quote, $demand, $this->until );
+			$rows[ $ref ] = BSC_Business_Replenishment::annotate(
+				BSC_Business_Purchasing::evaluate( $item, $quote, $demand, $this->until ),
+				$demand, $history[ $ref ] ?? array(), $this->units[ $ref ] ?? array(), $threshold
+			);
 			$cost = BSC_Business_Ledger::at( $this->book['cost'][ $ref ] ?? array(), $this->today );
 			$rows[ $ref ]['stock_value'] = null;
 			if ( null === $item['stock'] ) {
@@ -243,6 +247,7 @@ final class BSC_Business_Economics {
 			'current' => self::totals( $current ), 'previous' => self::totals( $previous ),
 			'channels' => $channels, 'excluded' => $this->excluded, 'orders' => $this->orders,
 			'items' => $this->merchandise, 'inventory' => $this->inventory, 'methods' => array_keys( $this->methods ),
+			'service' => BSC_Business_Retention::summary( $history, $this->units, array_map( static fn( $i ) => $i['name'], $this->inventory ), BSC_Business_Purchasing::HISTORY ),
 			'rows' => $rows, 'plans' => $plans, 'budget' => $budget, 'capital' => $capital,
 		);
 	}

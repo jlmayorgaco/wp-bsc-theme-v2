@@ -6,6 +6,7 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 define( 'ABSPATH', __DIR__ . '/' );
 require __DIR__ . '/../inc/analytics/orders.php';
 require __DIR__ . '/../plugins/bsc-business/analysis.php';
+require __DIR__ . '/../plugins/bsc-business/retention.php';
 require __DIR__ . '/../plugins/bsc-business/insights.php';
 require __DIR__ . '/../plugins/bsc-business/store.php';
 

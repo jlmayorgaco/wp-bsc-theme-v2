@@ -1,5 +1,7 @@
 # Plan de ejecución de Chat BSC
 
+El [seguimiento en GitHub #220](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/220) enlaza los issues por hito y sus dependencias. El [histórico #286](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/286) conserva los cierres revisados antes de la consolidación. Para completar una ficha, registrar la revisión en el tablero y enlazarla al cerrar el issue.
+
 [Venta integral P0–P4](VENTA-INTEGRAL.md) · [Pruebas y pendientes de WhatsApp](../evidencia/aceptacion/VENTA-INTEGRAL.md)
 
 [Retomar en Claude](../CLAUDE.md) · [Qué cambió tras la auditoría](ENTREGA.md) · [Producto y criterios de salida](ROADMAP-PRODUCCION.md) · [Índice de fichas](INDICE.md)

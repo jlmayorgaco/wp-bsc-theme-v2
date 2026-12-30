@@ -447,6 +447,7 @@ function bsc_restrict_admin_menus(): void {
 
 // Include page-specific implementations
 require_once get_template_directory() . '/admin/bsc-orders-page.php';
+require_once get_template_directory() . '/admin/bsc-picking-page.php';
 require_once get_template_directory() . '/admin/bsc-showroom-deposits-page.php';
 require_once get_template_directory() . '/admin/bsc-reports-page.php';
 require_once get_template_directory() . '/admin/bsc-showroom-page.php';
@@ -831,9 +832,13 @@ function bsc_render_settings_page(): void {
 			wp_die( esc_html__( 'Solicitud no válida.', 'bsc-2-0' ) );
 		}
 
-		$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ?? '573156922859' ) );
-
-		update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		if ( isset( $_POST['bsc_whatsapp_number'] ) && is_string( $_POST['bsc_whatsapp_number'] ) ) {
+			$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ) );
+			update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		}
+		if ( isset( $_POST['bsc_whatsapp_messages'] ) && is_array( $_POST['bsc_whatsapp_messages'] ) ) {
+			update_option( 'bsc_whatsapp_messages', bsc_clean_whatsapp_messages( wp_unslash( $_POST['bsc_whatsapp_messages'] ) ) );
+		}
 		update_option( 'bsc_contact_email', sanitize_email( wp_unslash( $_POST['bsc_contact_email'] ?? '' ) ) );
 		update_option( 'bsc_creator_email', sanitize_email( wp_unslash( $_POST['bsc_creator_email'] ?? '' ) ) );
 		update_option( 'bsc_free_shipping_threshold', max( 0, intval( wp_unslash( $_POST['bsc_free_shipping_threshold'] ?? 300000 ) ) ) );
@@ -855,6 +860,15 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_email_from_name', sanitize_text_field( wp_unslash( $_POST['bsc_email_from_name'] ?? 'Bubble Skin Care' ) ) );
 		update_option( 'bsc_email_from_address', sanitize_email( wp_unslash( $_POST['bsc_email_from_address'] ?? '' ) ) );
 		update_option( 'bsc_low_stock_threshold', max( 0, intval( wp_unslash( $_POST['bsc_low_stock_threshold'] ?? 3 ) ) ) );
+		update_option( 'bsc_stock_alerts_config', array(
+			'enabled'     => isset( $_POST['bsc_stock_alerts_enabled'] ),
+			'minimum'     => max( 0, intval( wp_unslash( $_POST['bsc_stock_alerts_minimum'] ?? 3 ) ) ),
+			'window_days' => max( 1, min( 30, intval( wp_unslash( $_POST['bsc_stock_alerts_window'] ?? 7 ) ) ) ),
+			'views'       => max( 1, intval( wp_unslash( $_POST['bsc_stock_alerts_views'] ?? 10 ) ) ),
+			'failed'      => max( 1, intval( wp_unslash( $_POST['bsc_stock_alerts_failed'] ?? 1 ) ) ),
+			'searches'    => max( 1, intval( wp_unslash( $_POST['bsc_stock_alerts_searches'] ?? 5 ) ) ),
+			'owner'       => sanitize_text_field( wp_unslash( $_POST['bsc_stock_alerts_owner'] ?? 'Compras' ) ),
+		) );
 		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
 		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
@@ -874,6 +888,11 @@ function bsc_render_settings_page(): void {
 		update_option( 'woocommerce_coming_soon_visibility', $parking_page_enabled ? 'coming-soon' : 'live' );
 		$ga4_measurement_id = strtoupper( sanitize_text_field( wp_unslash( $_POST['bsc_ga4_measurement_id'] ?? '' ) ) );
 		update_option( 'bsc_ga4_measurement_id', preg_match( '/^G-[A-Z0-9]+$/', $ga4_measurement_id ) ? $ga4_measurement_id : '' );
+		update_option( 'bsc_measurement_gap_enabled', isset( $_POST['bsc_measurement_gap_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_measurement_gap_tolerance', max( 0, min( 100, intval( wp_unslash( $_POST['bsc_measurement_gap_tolerance'] ?? 10 ) ) ) ) );
+		update_option( 'bsc_measurement_gap_window_hours', max( 1, min( 72, intval( wp_unslash( $_POST['bsc_measurement_gap_window_hours'] ?? 24 ) ) ) ) );
+		update_option( 'bsc_measurement_gap_min_sample', max( 1, intval( wp_unslash( $_POST['bsc_measurement_gap_min_sample'] ?? 5 ) ) ) );
+		update_option( 'bsc_measurement_gap_owner', sanitize_text_field( wp_unslash( $_POST['bsc_measurement_gap_owner'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_title', sanitize_text_field( wp_unslash( $_POST['bsc_seo_default_title'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_description', sanitize_textarea_field( wp_unslash( $_POST['bsc_seo_default_description'] ?? '' ) ) );
 		update_option( 'bsc_seo_default_image_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_default_image_url'] ?? '' ) ) );
@@ -884,6 +903,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_metrics_retention_days', max( 30, min( 365, intval( wp_unslash( $_POST['bsc_metrics_retention_days'] ?? 120 ) ) ) ) );
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
+		update_option( 'bsc_repurchase_simulation_enabled', isset( $_POST['bsc_repurchase_simulation_enabled'] ) ? 1 : 0 );
 		$gemini_api_key = isset( $_POST['bsc_gemini_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_gemini_api_key'] ) ) : '';
 		if ( '' !== $gemini_api_key ) {
 			update_option( 'bsc_gemini_api_key', $gemini_api_key, false );
@@ -910,11 +930,28 @@ function bsc_render_settings_page(): void {
 					<th><label for="bsc_whatsapp_number">Número de WhatsApp</label></th>
 					<td>
 						<input type="text" id="bsc_whatsapp_number" name="bsc_whatsapp_number"
-							value="<?php echo esc_attr( get_option( 'bsc_whatsapp_number', '573156922859' ) ); ?>"
-							class="regular-text" placeholder="573156922859">
-						<p class="description">Solo números, con código de país. Ej: 573156922859</p>
+							value="<?php echo esc_attr( bsc_get_whatsapp_number() ); ?>"
+							class="regular-text" inputmode="numeric">
+						<p class="description">Escribe solo números, con el código de país.</p>
 					</td>
 				</tr>
+				<?php
+				$whatsapp_labels = array(
+					'general' => 'WhatsApp de portada y páginas generales',
+					'product' => 'WhatsApp de la ficha de producto',
+					'support' => 'WhatsApp de soporte y contacto',
+				);
+				$whatsapp_messages = bsc_get_whatsapp_messages();
+				foreach ( $whatsapp_labels as $context => $label ) :
+					?>
+					<tr>
+						<th><label for="bsc_whatsapp_<?php echo esc_attr( $context ); ?>"><?php echo esc_html( $label ); ?></label></th>
+						<td>
+							<textarea id="bsc_whatsapp_<?php echo esc_attr( $context ); ?>" name="bsc_whatsapp_messages[<?php echo esc_attr( $context ); ?>]" rows="2" class="large-text"><?php echo esc_textarea( $whatsapp_messages[ $context ] ); ?></textarea>
+							<p class="description">Deja el campo vacío y guarda para recuperar el mensaje original.</p>
+						</td>
+					</tr>
+				<?php endforeach; ?>
 				<tr>
 					<th><label for="bsc_contact_email">Email de contacto</label></th>
 					<td>
@@ -1118,6 +1155,19 @@ function bsc_render_settings_page(): void {
 					</td>
 				</tr>
 				<tr>
+					<th>Alerta de medición</th>
+					<td>
+						<label><input type="checkbox" name="bsc_measurement_gap_enabled" value="1" <?php checked( (int) get_option( 'bsc_measurement_gap_enabled', 0 ), 1 ); ?>> Mostrar la conciliación diaria de compras con GA4 y Meta en Conversión.</label>
+						<p>
+							<label for="bsc_measurement_gap_tolerance">Tolerancia (%)</label> <input type="number" id="bsc_measurement_gap_tolerance" name="bsc_measurement_gap_tolerance" min="0" max="100" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_tolerance', 10 ) ); ?>" class="small-text">
+							<label for="bsc_measurement_gap_window_hours">Ventana de espera (h)</label> <input type="number" id="bsc_measurement_gap_window_hours" name="bsc_measurement_gap_window_hours" min="1" max="72" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_window_hours', 24 ) ); ?>" class="small-text">
+							<label for="bsc_measurement_gap_min_sample">Muestra mínima (pedidos)</label> <input type="number" id="bsc_measurement_gap_min_sample" name="bsc_measurement_gap_min_sample" min="1" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_min_sample', 5 ) ); ?>" class="small-text">
+						</p>
+						<p><label for="bsc_measurement_gap_owner">Responsable</label> <input type="text" id="bsc_measurement_gap_owner" name="bsc_measurement_gap_owner" value="<?php echo esc_attr( get_option( 'bsc_measurement_gap_owner', '' ) ); ?>" class="regular-text"></p>
+						<p class="description">Apagada por defecto. Compara por día y por proveedor, sin sumar GA4 con Meta y sin reenviar eventos.</p>
+					</td>
+				</tr>
+				<tr>
 					<th>Google Merchant Center</th>
 					<td>
 						<label>
@@ -1143,6 +1193,23 @@ function bsc_render_settings_page(): void {
 					</td>
 				</tr>
 				<tr>
+					<th>Alertas de stock</th>
+					<td>
+						<?php $bsc_sa = function_exists( 'bsc_stock_alerts_config' ) ? bsc_stock_alerts_config() : array( 'enabled' => false, 'minimum' => 3, 'window_days' => 7, 'views' => 10, 'failed' => 1, 'searches' => 5, 'owner' => 'Compras' ); ?>
+						<label>
+							<input type="checkbox" name="bsc_stock_alerts_enabled" value="1" <?php checked( $bsc_sa['enabled'] ); ?>>
+							Revisar el stock dos veces al día y avisar solo al equipo (Informes → Alertas de stock).
+						</label>
+						<p class="description">No envía mensajes a clientes ni crea órdenes de compra.</p>
+						<p>Mínimo de unidades: <input type="number" min="0" name="bsc_stock_alerts_minimum" value="<?php echo esc_attr( (string) $bsc_sa['minimum'] ); ?>" class="small-text">
+						Ventana en días: <input type="number" min="1" max="30" name="bsc_stock_alerts_window" value="<?php echo esc_attr( (string) $bsc_sa['window_days'] ); ?>" class="small-text">
+						Vistas para marcar demanda: <input type="number" min="1" name="bsc_stock_alerts_views" value="<?php echo esc_attr( (string) $bsc_sa['views'] ); ?>" class="small-text">
+						Intentos rechazados: <input type="number" min="1" name="bsc_stock_alerts_failed" value="<?php echo esc_attr( (string) $bsc_sa['failed'] ); ?>" class="small-text">
+						Búsquedas sin resultado: <input type="number" min="1" name="bsc_stock_alerts_searches" value="<?php echo esc_attr( (string) $bsc_sa['searches'] ); ?>" class="small-text">
+						Responsable: <input type="text" name="bsc_stock_alerts_owner" value="<?php echo esc_attr( $bsc_sa['owner'] ); ?>" class="regular-text"></p>
+					</td>
+				</tr>
+				<tr>
 					<th>Carrito abandonado</th>
 					<td>
 						<label>
@@ -1162,6 +1229,17 @@ function bsc_render_settings_page(): void {
 								class="small-text">
 							horas después de la última actividad
 						</p>
+					</td>
+				</tr>
+
+				<tr>
+					<th>Simulación de recompra</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_repurchase_simulation_enabled" value="1" <?php checked( (int) get_option( 'bsc_repurchase_simulation_enabled', 0 ), 1 ); ?>>
+							Mostrar en Informes la pestaña «Recompra (simulación)».
+						</label>
+						<p class="description">Solo lectura y con cifras agregadas: no envía mensajes ni programa contactos. Contactar clientes exige permiso verificable y textos aprobados.</p>
 					</td>
 				</tr>
 

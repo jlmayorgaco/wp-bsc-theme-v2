@@ -73,11 +73,11 @@ get_header();
 		<?php else : ?>
 			<img src="<?php echo esc_url( $assets . 'mesa.webp' ); ?>" alt="<?php echo esc_attr( $hero_alt ); ?>" width="1104" height="974" fetchpriority="high">
 		<?php endif; ?>
-		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" href="#talleres-agenda"><?php echo esc_html( $agenda_cta ); ?></a>
+		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" data-bsc-intent="<?php echo $can_book ? 'workshop_dates' : 'workshop_notice'; ?>" href="#talleres-agenda"><?php echo esc_html( $agenda_cta ); ?></a>
 	</section>
 
 	<section class="bsc-workshops__wrap bsc-workshops__agenda" id="talleres-agenda" aria-labelledby="talleres-title">
-		<h1 class="bsc__title" id="talleres-title"><strong>¡Talleres</strong> coreanos!</h1>
+		<h1 class="bsc__title" id="talleres-title"><strong>Talleres de skincare coreano</strong> en Bogotá</h1>
 		<?php if ( $message ) : ?>
 			<p class="bsc-workshops__notice" role="status"><?php echo esc_html( $message ); ?></p>
 		<?php endif; ?>

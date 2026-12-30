@@ -61,9 +61,13 @@ $doc = simplexml_load_string( $xml, 'SimpleXMLElement', LIBXML_NONET );
 bsc_check_catalog( $doc instanceof SimpleXMLElement && str_starts_with( $xml, '<?xml' ), 'Strict Merchant XML without leading output' );
 bsc_check_catalog( ! preg_match( '/oaicite|contentReference|&amp;amp;/i', $xml ), 'No leaked citations or double-encoded ampersands in the XML' );
 $feed = array();
+$groups = array();
 foreach ( $doc->channel->item as $entry ) {
 	$g = $entry->children( 'http://base.google.com/ns/1.0' );
 	$id = (string) $g->id;
+	if ( ! in_array( (string) $g->availability, array( 'in_stock', 'backorder' ), true ) ) {
+		throw new RuntimeException( 'Only available or orderable products belong in Shopping' );
+	}
 	if ( '' === $id || isset( $feed[ $id ] ) || ! trim( (string) $g->description ) || ! trim( (string) $g->image_link ) ) {
 		throw new RuntimeException( 'Missing or duplicated required Merchant attributes' );
 	}
@@ -71,12 +75,16 @@ foreach ( $doc->channel->item as $entry ) {
 		'price' => (float) (string) ( isset( $g->sale_price ) ? $g->sale_price : $g->price ),
 		'stock' => (string) $g->availability,
 		'brand' => (string) $g->brand,
+		'link'  => (string) $g->link,
 	);
+	if ( '' !== (string) $g->item_group_id ) {
+		$groups[ (string) $g->item_group_id ][] = $id;
+	}
 }
 bsc_check_catalog( count( $feed ) > 0, count( $feed ) . ' unique items with descriptions and images' );
 $ids = wc_get_products( array( 'limit' => -1, 'return' => 'ids', 'status' => 'publish', 'type' => 'simple' ) );
 $options = array();
-$different = $checked = 0;
+$different = $checked = $presentations = 0;
 $excluded = array();
 foreach ( array_chunk( $ids, 50 ) as $batch ) {
 	_prime_post_caches( $batch );
@@ -86,13 +94,30 @@ foreach ( array_chunk( $ids, 50 ) as $batch ) {
 		$key = bsc_merchant_center_get_item_id( $product );
 		if ( $reason ) {
 			$excluded[ $reason ] = ( $excluded[ $reason ] ?? 0 ) + 1;
-			if ( isset( $feed[ $key ] ) ) {
+			if ( isset( $feed[ $key ] ) || isset( $groups[ $key ] ) ) {
 				throw new RuntimeException( 'Excluded product found in the feed' );
 			}
 			continue;
 		}
 		$expected = (float) bsc_storefront_price_amount( $product );
-		if ( ! isset( $feed[ $key ] ) || abs( $feed[ $key ]['price'] - $expected ) > 0.005
+		$choices  = bsc_shopping_choices( $product );
+		if ( $choices ) {
+			// A configurable product has one public offer per choice, never a bare parent.
+			$members = $groups[ $key ] ?? array();
+			if ( isset( $feed[ $key ] ) || count( $members ) !== count( $choices )
+				|| abs( min( array_column( $choices, 'price' ) ) - $expected ) > 0.005 ) {
+				throw new RuntimeException( 'Unexpected presentation group for ' . $id );
+			}
+			foreach ( $choices as $choice ) {
+				$offer = $feed[ $choice['id'] ] ?? null;
+				if ( ! $offer || ! in_array( $choice['id'], $members, true )
+					|| abs( $offer['price'] - $choice['price'] ) > 0.005 || $offer['link'] !== $choice['url']
+					|| bsc_merchant_center_get_availability( $product ) !== $offer['stock'] || $offer['brand'] !== bsc_seo_get_product_brand( $product ) ) {
+					throw new RuntimeException( 'Presentation mismatch for ' . $id );
+				}
+				++$presentations;
+			}
+		} elseif ( ! isset( $feed[ $key ] ) || isset( $groups[ $key ] ) || abs( $feed[ $key ]['price'] - $expected ) > 0.005
 			|| ( 'out_of_stock' !== $feed[ $key ]['stock'] ) !== $product->is_in_stock()
 			|| $feed[ $key ]['brand'] !== bsc_seo_get_product_brand( $product ) ) {
 			throw new RuntimeException( 'Public offer mismatch for ' . $id );
@@ -105,6 +130,7 @@ foreach ( array_chunk( $ids, 50 ) as $batch ) {
 	}
 }
 bsc_check_catalog( $checked > 0, $checked . ' simple products match the feed on price, availability and brand' );
+bsc_check_catalog( $presentations > 0, $presentations . ' presentation links and prices match their groups' );
 bsc_check_catalog( $checked + array_sum( $excluded ) === count( $ids ), 'Exclusions by reason ' . wp_json_encode( $excluded ) );
 bsc_check_catalog( ! empty( $options ), 'Local fixtures include products with tone or size choices' );
 $count = 0;

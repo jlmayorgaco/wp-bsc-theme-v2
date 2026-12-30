@@ -514,6 +514,7 @@ final class BSC_Order_Stock {
 						? BSC_Stock::allocate_variant_and_deduct( $product_id, $variant, $quantity, $reason )
 						: BSC_Stock::allocate_and_deduct( $product_id, $quantity, $reason );
 					if ( is_wp_error( $allocation ) ) {
+						do_action( 'bsc_stock_allocation_failed', $product_id, $variant );
 						return $allocation;
 					}
 					$item->update_meta_data( '_bsc_stock_product_id', $product_id );

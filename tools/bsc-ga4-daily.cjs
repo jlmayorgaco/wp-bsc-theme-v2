@@ -6,7 +6,7 @@ const events = [
   'wompi_step', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
 ];
 const checkoutErrorStages = [
-  'form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission',
+  'form_validation', 'gateway_unavailable', 'city_load', 'shipping', 'order_review', 'order_submission',
   'wompi_timeout', 'wompi_load_error', 'wompi_unavailable', 'wompi_open_error',
 ];
 
@@ -74,7 +74,14 @@ function report(data, days, stageData = null) {
     if (counts.begin_checkout > counts.form_validated) checks.push('Conteo diario: hay más inicios de checkout que validaciones locales. Revisar consentimiento y errores del formulario.');
     if (counts.form_validated > counts.checkout_accepted) checks.push('Conteo diario: hay más validaciones que aceptaciones de WooCommerce. Contrastar errores y pedidos creados.');
     if (counts.checkout_error) checks.push('Revisar errores al enviar pedidos y estados de Wompi.');
-    return { date, counts, checkout_errors_by_stage: hasStageBreakdown ? (errorsByDay.get(date) || {}) : null, checks };
+    const stages = errorsByDay.get(date);
+    const detail = Object.keys(stages).length ? stages : null;
+    const classified = detail ? Object.values(detail).reduce((sum, value) => sum + value, 0) : null;
+    const remaining = classified === null || classified > counts.checkout_error ? null : counts.checkout_error - classified;
+    if (classified > counts.checkout_error) checks.push('El desglose supera al total de errores. Repetir ambas lecturas del día.');
+    if (remaining > 0) checks.push('Hay errores sin etapa identificada. La cobertura es parcial.');
+    return { date, counts, checkout_errors_by_stage: detail,
+      checkout_error_coverage: { classified, unclassified: remaining }, checks };
   });
   return { notes, daily };
 }

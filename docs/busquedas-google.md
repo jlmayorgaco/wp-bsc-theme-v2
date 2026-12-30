@@ -16,6 +16,8 @@ El visor local y la herramienta de consola procesan CSV de la propiedad de Bubbl
 4. Elegir **Comparar periodos**. Si falta un día, el visor identifica las fechas ausentes y omite los cambios. Sin un desglose se conserva el total del gráfico. Registrar las lagunas y el siguiente corte propuesto. Si falta historial, conservar la fecha desde la que se dispone de datos y repetir cuando haya 56 días completos.
 5. Contrastar el cambio en clics con el de impresiones y CTR por dispositivo. Revisar en el CSV original los registros de páginas que perdieron más clics. La primera fila es el encabezado. Si bajaron las impresiones, inspeccionar indexación, intención y demanda. Si se mantuvieron, comparar título, presentación, precio, competencia y posición. Validar el paso de clic a visita consentida, bolsa, inicio de pago y cobro real por separado. No atribuir causalidad a un solo cambio.
 
+El comparador acepta la cabecera «Filtrar» y la modalidad «Web (basada en texto)» de las exportaciones en español. Comprueba que los dos cortes usen la misma modalidad. Si uno indica solo «Web», descarga ambos con el mismo tipo de búsqueda antes de comparar.
+
 ## Interpretación y límites
 
 - Los totales salen de las fechas del gráfico. El CTR se calcula con la suma de clics dividida por la suma de impresiones. La diferencia de CTR se expresa en puntos porcentuales. La posición se pondera por impresiones y puede variar por el redondeo de origen. Una posición numérica menor es mejor. Los ceros de tráfico no producen una posición inventada.
