@@ -17,6 +17,17 @@ $strip = static fn( array $l ): string => html_entity_decode( wp_strip_all_tags(
 
 // Pure rules.
 $c( 0 === bsc_bp_points_for_total( 999 ) && 50 === bsc_bp_points_for_total( 50999.0 ), 'earn rule: 1 point per 1.000 COP, floored' );
+// Owner rule: points come from the final paid total (products + shipping - free shipping - discounts).
+$bp_order = new WC_Order();
+$bp_fee = new WC_Order_Item_Fee(); $bp_fee->set_name( 'Productos' ); $bp_fee->set_total( 100000 ); $bp_order->add_item( $bp_fee );
+$bp_ship = new WC_Order_Item_Shipping(); $bp_ship->set_method_title( 'Envío' ); $bp_ship->set_total( 15000 ); $bp_order->add_item( $bp_ship );
+$bp_disc = new WC_Order_Item_Fee(); $bp_disc->set_name( 'Descuento' ); $bp_disc->set_total( -20000 ); $bp_order->add_item( $bp_disc );
+$bp_order->calculate_totals( false );
+$c( 95 === bsc_calculate_order_bubble_points( $bp_order ), 'points use final total: 100.000 + 15.000 shipping - 20.000 discount = 95 points' );
+$bp_ship->set_total( 0 ); $bp_order->calculate_totals( false );
+$c( 80 === bsc_calculate_order_bubble_points( $bp_order ), 'free shipping adds nothing: 100.000 - 20.000 = 80 points' );
+// calculate_totals() saves the order; remove it (HPOS-safe).
+if ( $bp_order->get_id() ) { $bp_order->delete( true ); }
 $s = bsc_bp_tier_status( 0 );
 $c( null === $s['affordable'] && 1000 === $s['next']['points'], 'no balance: next tier is 1.000 points' );
 $s = bsc_bp_tier_status( 1500 );

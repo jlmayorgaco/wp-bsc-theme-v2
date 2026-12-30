@@ -87,11 +87,11 @@ if ( ! function_exists( 'bsc_bp_benefit_lines' ) ) {
 		$lines = array();
 		if ( $earn > 0 ) {
 			$lines[] = sprintf(
-				'Esta compra suma aproximadamente <strong>%s Bubble Points</strong>: 1 por cada $1.000 COP del total pagado (después de descuentos y con envío incluido). Se acreditan cuando se confirma el pago.',
+				'Esta compra suma aproximadamente <strong>%s Bubble Points</strong>: 1 por cada $1.000 COP del total que pagas al final: productos más envío, menos descuentos (si el envío es gratis, no suma). Se acreditan cuando se confirma el pago.',
 				esc_html( bsc_bp_fmt_points( $earn ) )
 			);
 		} else {
-			$lines[] = 'Cada $1.000 COP del total pagado suma 1 Bubble Point. Se acreditan cuando se confirma el pago.';
+			$lines[] = 'Cada $1.000 COP del total que pagas al final suma 1 Bubble Point. Se acreditan cuando se confirma el pago.';
 		}
 
 		if ( $applied_points > 0 ) {
