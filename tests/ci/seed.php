@@ -11,7 +11,6 @@ foreach ( array(
 	'woocommerce_enable_guest_checkout' => 'yes',
 	'woocommerce_coming_soon' => 'no',
 	'timezone_string' => 'America/Bogota',
-	'WPLANG' => 'es_CO',
 ) as $key => $value ) {
 	update_option( $key, $value );
 }
@@ -24,6 +23,7 @@ foreach ( array( 'checkout', 'cart', 'my-account' ) as $slug ) {
 	$shortcode = str_replace( '-', '_', $slug );
 	wp_update_post( array( 'ID' => $page->ID, 'post_content' => "[woocommerce_$shortcode]" ) );
 }
+update_option( 'WPLANG', 'es_CO' );
 $zone = new WC_Shipping_Zone( 0 );
 $zone->add_shipping_method( 'flat_rate' );
 $skus = array();

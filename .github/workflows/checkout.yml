@@ -23,9 +23,9 @@ jobs:
           node node_modules/playwright/cli.js install --with-deps chromium webkit
       - name: Verificar pagos sin conexión
         run: |
-          php -n tests/wompi-reconciliation.php
-          php -n tests/order-payment-status.php
-          php -n tests/checkout-payment-availability.php
+          php tests/wompi-reconciliation.php
+          php tests/order-payment-status.php
+          php tests/checkout-payment-availability.php
           node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs
       - name: Preparar WooCommerce desechable
         run: bash tests/ci/checkout.sh

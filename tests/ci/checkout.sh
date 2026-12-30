@@ -18,7 +18,9 @@ PHP
 wp core install --url=https://bsc.local --title=BSC --admin_user=fixture --admin_password="$(openssl rand -hex 20)" --admin_email=qa@example.invalid --skip-email
 wp plugin install woocommerce --version=11.1.2 --activate
 wp plugin install wc-departamentos-y-ciudades-colombia --version=1.1.20 --activate
-mkdir "$site/wp-content/mu-plugins"
+wp language core install es_CO
+wp language plugin install woocommerce es_CO
+mkdir -p "$site/wp-content/mu-plugins"
 cp tests/ci/gateway.php "$site/wp-content/mu-plugins/"
 mkdir -p "$site/wp-content/themes/wp-bsc-theme-v2"
 git archive HEAD | tar -x -C "$site/wp-content/themes/wp-bsc-theme-v2"
