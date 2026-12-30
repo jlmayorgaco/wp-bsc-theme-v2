@@ -84,41 +84,11 @@ bsc_render_static_page_template(
 				<p>S&iacute;, podemos traerte por encargo los productos coreanos que desees. El tiempo estimado es de 25 d&iacute;as h&aacute;biles aproximadamente (Puede variar por aduanas y log&iacute;stica internacional).</p>
 			</section>
 
-			<section class="bsc__pdf-section">
-				<h2>&iquest;PUEDO CAMBIAR O DEVOLVER UN PRODUCTO?</h2>
-				<p>De acuerdo con la legislaci&oacute;n colombiana, puedes ejercer el derecho de retracto dentro de los cinco (5) d&iacute;as h&aacute;biles posteriores a la entrega del producto.</p>
-				<p>Para aplicar:</p>
-				<ul>
-					<li>El producto debe estar sin uso</li>
-					<li>Debe conservar empaque y sellos originales</li>
-					<li>Debe estar en condiciones aptas para la venta</li>
-				</ul>
-				<p>Proceso:</p>
-				<p>Puedes realizar el cambio en nuestro punto f&iacute;sico en Bogot&aacute;: Carrera 15 #93A -62 Oficina 101</p>
-				<p>Si te encuentras en otra ciudad, deber&aacute;s enviar el producto</p>
-				<p>El cliente debe asumir:</p>
-				<ul>
-					<li>El costo del env&iacute;o de devoluci&oacute;n</li>
-					<li>El costo del nuevo env&iacute;o (en caso de cambio)</li>
-				</ul>
-			</section>
+			<?php get_template_part( 'components/returns-policy' ); ?>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;QU&Eacute; PASA SI NO ESTOY EN CASA CUANDO LLEGA EL PEDIDO?</h2>
-				<p>Si el pedido no se puede entregar, la transportadora lo devuelve a nuestra bodega en Bogot&aacute; y para reenviarlo, debes pagar un nuevo env&iacute;o.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>&iquest;QU&Eacute; PASA SI ME LLEGA UN PRODUCTO INCORRECTO O DA&Ntilde;ADO?</h2>
-				<p>Debes reportarlo dentro de las 24 horas posteriores a la entrega con evidencia (fotos o video).</p>
-				<p>Te ayudaremos a solucionarlo lo antes posible.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>&iquest;QU&Eacute; PASA SI UN PRODUCTO ME GENERA REACCI&Oacute;N?</h2>
-				<p>En caso de presentar una reacci&oacute;n adversa, ofrecemos acompa&ntilde;amiento de asesor&iacute;a para evaluar tu caso y ayudarte a ajustar tu rutina de skin care.</p>
-				<p>Es importante tener en cuenta que cada piel es diferente, por lo que los resultados pueden variar seg&uacute;n el tipo de piel, uso y combinaci&oacute;n de productos. Para evaluar el caso, podremos solicitar: Evidencia fotogr&aacute;fica e informaci&oacute;n sobre el uso del producto.</p>
-				<p><strong>Bubbles Skin Care</strong> se reserva el derecho de analizar cada caso de manera individual.</p>
+				<p>El paquete puede volver a la bodega. Te informaremos si hay un costo de reenvío a tu cargo antes de programarlo.</p>
 			</section>
 
 			<section class="bsc__pdf-section">

@@ -224,7 +224,7 @@ function bsc_render_contact_page(): void {
 					id="message_query"
 					name="message_query"
 					value="<?php echo esc_attr( $query_filter ); ?>"
-					placeholder="nombre, email o mensaje"
+					placeholder="radicado, nombre, email o mensaje"
 				>
 			</div>
 			<div class="bsc-admin-filter-panel__actions">
@@ -256,7 +256,7 @@ function bsc_render_contact_page(): void {
 				$email    = (string) ( $message['email'] ?? '' );
 				$name     = (string) ( $message['name'] ?? '' );
 				$content  = (string) ( $message['message'] ?? '' );
-				$haystack = $name . ' ' . $email . ' ' . $content;
+				$haystack = $message['id'] . ' ' . $name . ' ' . $email . ' ' . $content;
 
 				if ( $status_filter && $status !== $status_filter ) {
 					continue;
@@ -269,7 +269,7 @@ function bsc_render_contact_page(): void {
 				++$visible_rows;
 				?>
 				<tr>
-					<td><?php echo esc_html( $message['date'] ?? '' ); ?></td>
+					<td><?php echo esc_html( $message['date'] ?? '' ); ?><br>Radicado <code><?php echo esc_html( $message['id'] ); ?></code></td>
 					<td><?php echo esc_html( $statuses[ $status ] ); ?></td>
 					<td><?php echo esc_html( $name ); ?></td>
 					<td><a href="mailto:<?php echo esc_attr( $email ); ?>"><?php echo esc_html( $email ); ?></a></td>

@@ -33,6 +33,8 @@ $checkout_aria_label  = sprintf(
 			</li>
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto y showroom en Bogotá</a>
+			<a href="<?php echo esc_url( $contact_url . '#bsc-contact-form' ); ?>" class="footer__link">Peticiones, quejas, reclamos y seguimiento</a>
+			<a href="https://www.sic.gov.co/" class="footer__link">Superintendencia de Industria y Comercio (SIC)</a>
 			</li>
 		</ul>
 		</div>
