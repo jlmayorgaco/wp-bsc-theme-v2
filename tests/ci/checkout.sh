@@ -14,6 +14,9 @@ wp config create --dbname=bsc_checkout_ci --dbuser=root --dbpass=root --extra-ph
 define( 'WP_ENVIRONMENT_TYPE', 'local' );
 define( 'DISABLE_WP_CRON', true );
 define( 'BSC_CHECKOUT_CI', true );
+define( 'WP_HOME', 'https://bsc.local' );
+define( 'WP_SITEURL', 'https://bsc.local' );
+define( 'WP_CONTENT_URL', 'https://bsc.local/wp-content' );
 PHP
 wp core install --url=https://bsc.local --title=BSC --admin_user=fixture --admin_password="$(openssl rand -hex 20)" --admin_email=qa@example.invalid --skip-email
 wp plugin install woocommerce --version=11.1.2 --activate
@@ -28,6 +31,7 @@ wp theme activate wp-bsc-theme-v2
 wp eval-file "$GITHUB_WORKSPACE/tests/ci/seed.php"
 wp rewrite structure '/%postname%/'
 wp rewrite flush
+wp eval 'if ( ! str_starts_with( get_stylesheet_directory_uri(), "https://bsc.local/wp-content/" ) ) WP_CLI::error("Invalid theme URL");'
 
 # Terminate TLS on loopback so browser cookies behave like the local test site.
 sudo apt-get install -y nginx
@@ -64,3 +68,5 @@ PHP
 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:18717 -t "$site" "$root/router.php" > "$root/php.log" 2>&1 &
 sudo nginx -c "$root/nginx.conf"
 curl --fail --silent --show-error --insecure --retry 3 https://bsc.local/checkout/ -o /dev/null
+curl --fail --silent --show-error --insecure https://bsc.local/product/prep-cicaronic-toning-essence/ > "$root/pdp.html"
+grep -Fq 'https://bsc.local/wp-content/themes/wp-bsc-theme-v2/js/cart.js' "$root/pdp.html"

@@ -30,4 +30,4 @@ jobs:
       - name: Preparar WooCommerce desechable
         run: bash tests/ci/checkout.sh
       - name: Probar invitado, tarifas, reintentos y bolsa
-        run: npm run test:checkout
+        run: npm run test:checkout -- --max-failures=2
