@@ -4,6 +4,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/bsc-influencer-codes.php'; // DEM-04
+
 add_action( 'admin_enqueue_scripts', 'bsc_enqueue_coupons_admin_assets' );
 function bsc_enqueue_coupons_admin_assets(): void {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin routing parameter.
@@ -244,6 +246,8 @@ function bsc_render_coupons_page(): void {
 				<?php submit_button( 'Crear cupón', 'primary', 'submit', false ); ?>
 			</form>
 		</div>
+
+		<?php bsc_influencer_render_panel(); ?>
 
 		<!-- Coupons list -->
 		<h2 class="bsc-admin-coupons__section-title">Cupones activos</h2>
