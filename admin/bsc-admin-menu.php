@@ -860,6 +860,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_email_from_name', sanitize_text_field( wp_unslash( $_POST['bsc_email_from_name'] ?? 'Bubble Skin Care' ) ) );
 		update_option( 'bsc_email_from_address', sanitize_email( wp_unslash( $_POST['bsc_email_from_address'] ?? '' ) ) );
 		update_option( 'bsc_low_stock_threshold', max( 0, intval( wp_unslash( $_POST['bsc_low_stock_threshold'] ?? 3 ) ) ) );
+		update_option( 'bsc_skin_guide_enabled', isset( $_POST['bsc_skin_guide_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_alerts_config', array(
 			'enabled'     => isset( $_POST['bsc_stock_alerts_enabled'] ),
 			'minimum'     => max( 0, intval( wp_unslash( $_POST['bsc_stock_alerts_minimum'] ?? 3 ) ) ),
@@ -1053,6 +1054,16 @@ function bsc_render_settings_page(): void {
 				</tr>
 
 				<tr><th colspan="2"><h2 class="bsc-admin-settings__section-title bsc-admin-settings__section-title--spaced">Ficha de producto</h2></th></tr>
+				<tr>
+					<th>Guía de piel</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_skin_guide_enabled" value="1" <?php checked( (bool) get_option( 'bsc_skin_guide_enabled', 0 ) ); ?>>
+						Activar el shortcode [bsc_guia_piel].
+						</label>
+						<p class="description">Recorrido opcional por tipo de piel, necesidad y presupuesto. No guarda respuestas. Apagado, el shortcode no muestra nada. Pega [bsc_guia_piel] en una página para publicarlo.</p>
+					</td>
+				</tr>
 				<tr>
 					<th>Reseñas y estrellas</th>
 					<td>

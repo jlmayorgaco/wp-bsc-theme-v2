@@ -41,6 +41,7 @@ require get_template_directory() . '/inc/functions_bsc.php';
 require_once get_template_directory() . '/inc/bsc-contact-options.php';
 require_once get_template_directory() . '/inc/privacy-data.php';
 require_once get_template_directory() . '/inc/privacy-skin-quiz.php';
+require_once get_template_directory() . '/inc/skin-guide.php';
 
 // The storefront's authored content is Spanish; retain an explicitly configured locale.
 add_filter( 'language_attributes', static function ( $attributes ) {
