@@ -1,4 +1,4 @@
-<aside class="bsc bsc__sidebar bsc__sidebar--mobile" id="mobileSidebar" aria-label="Menu movil" aria-hidden="true" inert>
+<aside class="bsc bsc__sidebar bsc__sidebar--mobile" id="mobileSidebar" aria-label="Menú móvil" aria-hidden="true" inert>
 	<div class="sidebar-mobile__container">
 
 
