@@ -4,6 +4,7 @@ const path = require('path');
 const archivePath = path.resolve(process.cwd(), process.argv[2] || '../wp-bsc-theme-v2.zip');
 const requiredEntries = [
   'vendor/fontawesome/all.min.css',
+  'vendor/fontawesome/bsc-icons.min.css',
   'vendor/swiper/swiper-bundle.min.css',
   'vendor/swiper/swiper-bundle.min.js',
   'vendor/webfonts/fa-solid-900.woff2',

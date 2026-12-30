@@ -66,3 +66,28 @@ foreach ( array( 'option_blogdescription', 'option_bsc_seo_default_description' 
 	}
 	echo "PASS $hook separates store experience from the founder's story and preserves the stored setting\n";
 }
+
+// One source of truth: the four claims render identically wherever they appear.
+$claims = array(
+	'experience' => '+8 años de experiencia',
+	'shipping'   => 'Envío gratis desde 300000',
+	'payment'    => 'Pago seguro con Wompi',
+	'originals'  => '100 % originales',
+);
+if ( $claims !== bsc_trust_items() ) {
+	throw new RuntimeException( 'Trust claims drifted from the agreed copy: ' . json_encode( bsc_trust_items(), JSON_UNESCAPED_UNICODE ) );
+}
+echo "PASS Shared trust claims match the agreed copy\n";
+$faq_text   = html_entity_decode( strip_tags( $faq ), ENT_QUOTES, 'UTF-8' );
+$checkout_t = html_entity_decode( strip_tags( $checkout ), ENT_QUOTES, 'UTF-8' );
+foreach ( array( 'payment', 'originals' ) as $key ) {
+	foreach ( array( 'FAQ' => $faq_text, 'Checkout' => $checkout_t ) as $label => $text ) {
+		if ( 1 !== substr_count( $text, $claims[ $key ] ) ) {
+			throw new RuntimeException( "$label must show '{$claims[$key]}' exactly once" );
+		}
+	}
+}
+if ( str_contains( $faq_text, 'efectivo' ) || str_contains( $checkout_t, 'efectivo' ) ) {
+	throw new RuntimeException( 'Cash is not an online payment method; Wompi is the only gateway' );
+}
+echo "PASS FAQ and checkout repeat the payment and authenticity claims without cash\n";

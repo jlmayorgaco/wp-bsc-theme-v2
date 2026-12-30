@@ -8,7 +8,8 @@ if ( ! defined( 'BSC_ACCESS_CONTROL_OPTION' ) ) {
 
 add_action( 'admin_enqueue_scripts', 'bsc_enqueue_access_admin_assets' );
 add_action( 'admin_init', 'bsc_handle_access_control_save' );
-add_action( 'admin_init', 'bsc_guard_restricted_admin_pages', 20 );
+// Antes que cualquier manejador POST/GET de las páginas BSC (prioridad 10 por defecto).
+add_action( 'admin_init', 'bsc_guard_restricted_admin_pages', 1 );
 
 function bsc_enqueue_access_admin_assets(): void {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin routing parameter.
@@ -134,7 +135,14 @@ function bsc_access_role_has_page( string $role, string $page_slug ): bool {
 	return in_array( $page_slug, $config[ $role ] ?? array(), true );
 }
 
+/** Páginas que heredan el permiso de otra (Picking es parte de Pedidos). */
+function bsc_access_page_alias( string $page_slug ): string {
+	return 'bsc-picking' === $page_slug ? 'bsc-orders' : $page_slug;
+}
+
 function bsc_current_user_has_bsc_page_access( string $page_slug ): bool {
+	$page_slug = bsc_access_page_alias( $page_slug );
+
 	if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) ) {
 		return true;
 	}

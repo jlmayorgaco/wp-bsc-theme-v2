@@ -5,7 +5,7 @@
 			<button
 				id="mobileMenuToggle"
 				type="button"
-				aria-label="Abrir menu"
+				aria-label="Abrir menú"
 				aria-controls="mobileSidebar"
 				aria-expanded="false"
 				class="header-mobile__icon-btn header-mobile__menu-btn"

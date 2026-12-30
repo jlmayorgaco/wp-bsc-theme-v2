@@ -9,6 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 add_action( 'wp_ajax_bsc_search_products', 'bsc_search_products' );
 add_action( 'wp_ajax_nopriv_bsc_search_products', 'bsc_search_products' );
+// Woo counts raw matches before our stock, category and exclusion filters run.
+add_filter( 'woocommerce_redirect_single_search_result', '__return_false' );
 add_action( 'save_post_product', 'bsc_bump_search_cache_version' );
 add_action( 'save_post_product_variation', 'bsc_bump_search_cache_version' );
 add_action( 'woocommerce_product_set_stock', 'bsc_bump_search_cache_version' );
@@ -19,11 +21,13 @@ add_action( 'trashed_post', 'bsc_maybe_bump_search_cache_version_for_post' );
 add_action( 'untrashed_post', 'bsc_maybe_bump_search_cache_version_for_post' );
 add_action( 'deleted_post', 'bsc_maybe_bump_search_cache_version_for_post' );
 add_action( 'set_object_terms', static function ( $object_id, $terms, $term_ids, $taxonomy ) {
-	if ( in_array( $taxonomy, array( 'product_cat', 'product_visibility' ), true ) && 'product' === get_post_type( $object_id ) ) {
+	if ( in_array( $taxonomy, array( 'product_cat', 'product_tag', 'product_visibility' ), true ) && 'product' === get_post_type( $object_id ) ) {
 		bsc_bump_search_cache_version();
 	}
 }, 10, 4 );
 add_action( 'edited_product_cat', 'bsc_bump_search_cache_version' );
+add_action( 'edited_product_tag', 'bsc_bump_search_cache_version' );
+add_action( 'delete_product_tag', 'bsc_bump_search_cache_version' );
 add_action( 'created_product_cat', 'bsc_bump_search_cache_version' );
 add_action( 'delete_product_cat', 'bsc_bump_search_cache_version' );
 add_action( 'added_post_meta', 'bsc_maybe_bump_search_cache_version_for_product_meta', 10, 4 );
@@ -165,11 +169,52 @@ function bsc_search_lookup( string $input ): array {
 	if ( 'skincare' === $text ) {
 		$text = 'skin care';
 	}
+	// Never turn "sin perfume" into a positive search for perfume.
+	$constraint = '';
+	if ( preg_match( '/\s+(sin\s+.+|libre de\s+.+|con color)$/uD', $text, $match ) ) {
+		$constraint = $match[1];
+		$text       = trim( substr( $text, 0, -strlen( $match[0] ) ) );
+	} elseif ( preg_match( '/^(?:sin |libre de )/', $text ) ) {
+		$constraint = $text;
+		$text       = '';
+	}
 	return array(
 		'text'     => $text,
+		'constraint' => $constraint,
 		'solar'    => (bool) preg_match( $solar, $text ),
 		'modifier' => trim( preg_replace( $solar, '', $text ) ),
 	);
+}
+
+/** Only explicit product labels count. Missing ingredient information proves nothing. */
+function bsc_search_matches_constraint( int $id, string $constraint ): bool {
+	$patterns = array(
+		'sin perfume'    => '/\b(?:sin (?:perfume|fragancia)|libre de (?:perfume|fragancia)|fragrance[ -]free|perfume[ -]free)\b/',
+		'sin alcohol'    => '/\b(?:sin alcohol|libre de alcohol|alcohol[ -]free)\b/',
+		'sin aceite'     => '/\b(?:sin aceites?|libre de aceites?|oil[ -]free)\b/',
+		'sin color'      => '/\b(?:sin color|untinted|non[ -]tinted)\b/',
+		'con color'      => '/\b(?:con color|tinted|skin tint)\b/',
+	);
+	$key = preg_replace( '/^libre de /', 'sin ', $constraint );
+	$key = strtr( $key, array( 'sin fragancia' => 'sin perfume', 'sin aceites' => 'sin aceite' ) );
+	$labels = array( get_the_title( $id ) );
+	$tags = get_the_terms( $id, 'product_tag' );
+	foreach ( is_array( $tags ) ? $tags : array() as $tag ) {
+		$labels[] = $tag->name;
+	}
+	foreach ( $labels as $label ) {
+		$label = strtolower( remove_accents( $label ) );
+		if ( 'con color' === $key && preg_match( $patterns['sin color'], $label ) ) {
+			return false;
+		}
+	}
+	foreach ( $labels as $label ) {
+		$label = strtolower( remove_accents( $label ) );
+		if ( isset( $patterns[ $key ] ) ? preg_match( $patterns[ $key ], $label ) : $label === $constraint ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Shared ranking for the suggestions menu and the full, paginated search. */
@@ -242,6 +287,7 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 			'crema' => 'cream', 'cremas' => 'cream', 'tonico' => 'toner', 'tonicos' => 'toner',
 			'limpiador' => 'cleanser', 'limpiadores' => 'cleanser', 'ampolla' => 'ampoule', 'ampollas' => 'ampoule',
 			'suero' => 'serum', 'sueros' => 'serum', 'esencia' => 'essence', 'esencias' => 'essence',
+			'hidratante' => 'moisturizer', 'hidratantes' => 'moisturizer',
 			'mascarilla' => 'mask', 'mascarillas' => 'mask', 'limpiador en aceite' => 'cleansing oil',
 			'aceite limpiador' => 'cleansing oil', 'balsamo limpiador' => 'cleansing balm',
 			'contorno de ojos' => 'eye cream', 'crema de ojos' => 'eye cream', 'agua micelar' => 'micellar',
@@ -255,13 +301,18 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 		$candidates = array_merge( $in_title, $by_sku, $by_category, $translated, $by_text );
 	}
 
+	if ( '' !== $lookup['constraint'] ) {
+		$candidates = array_unique( $candidates );
+		_prime_post_caches( $candidates, true, false );
+		$candidates = array_filter( $candidates, static fn( $id ) => bsc_search_matches_constraint( (int) $id, $lookup['constraint'] ) );
+	}
 	$limit  = max( 1, $limit );
 	$ids    = bsc_search_filter_eligible_product_ids( $candidates, $preview ? $limit : 0 );
 	$offset = max( 0, $paged - 1 ) * $limit;
 	$result = array( 'ids' => array_slice( $ids, $offset, $limit ), 'total' => count( $ids ) );
 	// A sold-out product is not named in public results; the shopper sees only what is available.
 	$offer_unavailable = ! ( function_exists( 'bsc_catalog_hides_out_of_stock' ) && bsc_catalog_hides_out_of_stock() );
-	if ( $offer_unavailable && ! $preview && ! $ids && ! $offset && $candidates && function_exists( 'bsc_product_is_publicly_listable' ) ) {
+	if ( '' === $lookup['constraint'] && $offer_unavailable && ! $preview && ! $ids && ! $offset && $candidates && function_exists( 'bsc_product_is_publicly_listable' ) ) {
 		// Only offer a request for a known public item, never for text in a description.
 		$matches = $lookup['solar'] && $solar_category ? $by_category : array_merge( $in_title, $by_sku, $by_category, $translated );
 		$result += bsc_search_unavailable_options( array_unique( $matches ), $fetch );
@@ -324,7 +375,7 @@ function bsc_search_products() {
 		wp_send_json_success( array( 'products' => array() ) );
 	}
 
-	$cache_key   = 'bsc_search_schema6_v' . bsc_get_search_cache_version() . '_' . md5( $query );
+	$cache_key   = 'bsc_search_schema7_v' . bsc_get_search_cache_version() . '_' . md5( $query );
 	$cached_ids  = get_transient( $cache_key );
 	$product_ids = is_array( $cached_ids ) ? bsc_search_filter_eligible_product_ids( $cached_ids ) : array();
 	if ( $product_ids !== $cached_ids ) {

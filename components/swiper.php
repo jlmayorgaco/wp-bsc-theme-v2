@@ -113,9 +113,11 @@ if (count( $repeated_slides ) > 0) : ?>
 					<h2 class="hero__title"><?php echo esc_html( $slide['title'] ); ?></h2>
 					<?php endif; ?>
 					<p class="hero__text"><?php echo esc_html( $slide['subtitle'] ); ?></p>
+					<?php if ( '' !== trim( (string) $slide['button_text'] ) ) : ?>
 					<a class="hero__button" href="<?php echo esc_url( $slide['button_link'] ); ?>">
 						<?php echo esc_html( $slide['button_text'] ); ?>
 					</a>
+					<?php endif; ?>
 					</div>
 				</div>
 				</div>

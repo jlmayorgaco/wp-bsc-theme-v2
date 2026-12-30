@@ -22,6 +22,7 @@
 @use "components/bubble-points/bubble-points-modal";
 @use "components/motion/microinteractions";
 @use "generic/storefront-icons";
+@use "generic/touch-targets";
 
 .home__about--section img.about__icon {
   height: auto;
