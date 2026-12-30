@@ -35,7 +35,7 @@ $pretty_fields = array(
 	'state'      => 'Departamento',
 	'postcode'   => html_entity_decode( 'C&oacute;digo postal', ENT_QUOTES, 'UTF-8' ),
 	'country'    => html_entity_decode( 'Pa&iacute;s', ENT_QUOTES, 'UTF-8' ),
-	'phone'      => html_entity_decode( 'Tel&eacute;fono', ENT_QUOTES, 'UTF-8' ),
+	'phone'      => 'Celular',
 	'email'      => 'Email',
 );
 ?>

@@ -233,13 +233,15 @@ test('@webkit Wompi signals never carry a payment URL or imply a confirmed trans
       const send = state => document.dispatchEvent(new CustomEvent('bsc:wompi', { detail: { state, id: 'secret', url: location.href } }));
       send('closed');
       document.body.insertAdjacentHTML('beforeend', '<button data-bsc-wompi-open></button>');
-      ['load_error', 'load_error', 'web_checkout', 'opening', 'waiting', 'return', 'APPROVED', 'secret'].forEach(send);
+      ['load_error', 'load_error', 'unavailable', 'open_error', 'timeout', 'timeout', 'web_checkout',
+        'opening', 'waiting', 'return', 'APPROVED', 'DECLINED', 'secret'].forEach(send);
       return window.measurements;
     });
-    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED/);
+    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED|DECLINED/);
     const signals = calls.filter(args => args[0] === 'event' && args[1] !== 'begin_checkout');
-    expect(signals).toEqual(allowed ? ['load_error', 'web_checkout', 'opening', 'waiting', 'return']
-      .map(state => ['event', state === 'load_error' ? 'checkout_error' : 'wompi_step',
+    const failures = ['load_error', 'unavailable', 'open_error', 'timeout'];
+    expect(signals).toEqual(allowed ? [...failures, 'web_checkout', 'opening', 'waiting', 'return']
+      .map(state => ['event', failures.includes(state) ? 'checkout_error' : 'wompi_step',
         { send_to: 'G-TEST', checkout_stage: 'wompi_' + state }]) : []);
   }
 });
