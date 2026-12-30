@@ -1137,6 +1137,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - **Aceptación.** Un recorrido local con GA4 interceptado registra cada evento una sola vez y en orden. El panel distingue pedidos creados, pagados, fallidos y vencidos. Guía corta en esta ficha de dónde mirar cada paso.
 - Avance · 2026-12-29 · [Guía de lectura](docs/medicion-shopping.md). En GA4 → Explorar, seguir de view_item_list a purchase. En BSC → Conversión, comparar pagos por fecha, estados de Wompi y recepción HTTP. Pasan 78 escenarios de navegador entre Chromium y WebKit, incluidos rechazo, recarga, errores y recorrido interceptado. El control diario se ejecuta en modo lectura con OAuth. Pendientes dependencias y recepción real.
 
+- Evidencia · 2026-12-30 · Para #86 y #87, ejecutar `node tools/bsc-checkout-coverage.cjs AAAA-MM-DD` con las conexiones de lectura de GA4 y de la tienda. Comparar inicios, pedidos creados y pagos web, cada uno con su fecha. `checkout_errors` separa los fallos del navegador por etapa e informa si falta detalle o si excede el total. `wompi` resume resultados del servidor por fecha de creación del pedido. Una espera agotada en pantalla no acredita rechazo. Mantener los informes en privado.
+- Bloqueo · Medición · Completar MED-03 y contrastar la atribución con una compra consentida después de que GA4 procese los eventos. Los cortes del 27, 29 y 30 de diciembre no devolvieron desglose de errores por etapa. El último corte era parcial.
+
 ###### VEN-11 · Pulir páginas de error y mapa del sitio
 
 - [x] P2 · SEO y contenidos · 0–1 d · Depende de -
@@ -1376,6 +1379,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Ejecutar matriz contra `inc/payments/wompi-security.php`, recibos y stock en sandbox. Validar entorno, importe, moneda, referencia, transacción y aprobación. Contrastar el extracto y dejar incierto en revisión.
 - **Aceptación.** Aprobado, rechazado, caducado, doble aviso, evento tardío, pago sin retorno, reembolso parcial y evidencia falsa. Una reserva, un cobro reconocido, una notificación, un asiento. Nunca aceptar captura como pago. Iniciar ya la matriz del proveedor con WEB-04. La dependencia de DW-03 corresponde al cierre contable. Antes de publicar cambios de cobro, adjuntar el cotejo del pedido de ensayo contra el proveedor, incluida la liberación de stock y la devolución cuando proceda.
 - Avance · 2026-12-29 · Wompi Sandbox confirmó nueve intentos en ocho pedidos con comercio, referencia, importe, moneda y método verificados. Se repitió cada notificación en el manejador local contra la API del proveedor. Los rechazos repusieron la unidad y no se duplicaron reservas ni aprobaciones. Una anulación posterior a la aprobación de tarjeta quedó marcada para revisión. Reembolso parcial simulado solo en WooCommerce. Pasaron 26 verificaciones de WooCommerce con API interceptada. Falta conciliar extracto, asiento, avisos externos y procedimiento de devolución del proveedor. El recibo comunica la anulación y BSC detiene el correo en cola antes de buscar el destinatario.
+
+- Evidencia · 2026-12-30 · En la copia local pasaron 150 controles de conciliación, 32 de Wompi con WooCommerce y HPOS, 9 de reutilización de reserva y 40 de medición comercial, incluidas devoluciones parciales. El proveedor estaba interceptado. Los ensayos no agregan movimientos a la matriz de Sandbox.
+- Bloqueo · Proveedor y contabilidad · Cotejar extracto, avisos externos, devolución y asiento con el proveedor y DW-03. Comprobar el webhook y los retornos de WEB-04 en la matriz física de WEB-01.
 
 ###### WEB-03 · Recuperar pago y carrito sin presión
 
