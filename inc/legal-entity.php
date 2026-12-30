@@ -36,7 +36,7 @@ function bsc_legal_entity_defaults(): array {
 		// Domicilio principal o dirección de notificación judicial. Ej.: "Calle 1 # 2-3, Bogotá, Colombia"
 		'direccion'         => '',
 		// Correo para consultas y reclamos sobre datos personales. Ej.: "datos@dominio.com"
-		'correo_datos'      => '',
+		'correo_datos'      => 'info@bubblesskincare.com',
 		// Celular o teléfono de atención. Vacío = se usa el número de WhatsApp configurado en el tema.
 		'celular'           => '',
 		// Fecha de entrada en vigencia de la política (texto visible).
