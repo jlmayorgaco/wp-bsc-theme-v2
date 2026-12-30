@@ -220,17 +220,34 @@ function bsc_picking_order_is_released( WC_Order $order ): bool {
 
 /** Pedidos acreditados por preparar. */
 function bsc_picking_get_orders( int $limit = 50 ): array {
-	$orders = wc_get_orders(
-		array(
-			'type'    => 'shop_order',
-			'status'  => array( 'processing', 'preparing' ),
-			'limit'   => max( 1, min( 200, $limit ) ),
-			'orderby' => 'date',
-			'order'   => 'ASC',
-			'return'  => 'objects',
-		)
-	);
-	return array_values( array_filter( $orders, static fn( $o ) => $o instanceof WC_Order && bsc_picking_order_is_candidate( $o ) ) );
+	$limit = max( 1, min( 200, $limit ) );
+	$found = array();
+	// Page through the queue so unpaid orders at the front never hide paid ones behind them.
+	for ( $page = 1; $page <= 10 && count( $found ) < $limit; $page++ ) {
+		$orders = wc_get_orders(
+			array(
+				'type'    => 'shop_order',
+				'status'  => array( 'processing', 'preparing' ),
+				'limit'   => 100,
+				'paged'   => $page,
+				'orderby' => 'date',
+				'order'   => 'ASC',
+				'return'  => 'objects',
+			)
+		);
+		foreach ( $orders as $o ) {
+			if ( $o instanceof WC_Order && bsc_picking_order_is_candidate( $o ) ) {
+				$found[] = $o;
+				if ( count( $found ) >= $limit ) {
+					break;
+				}
+			}
+		}
+		if ( count( $orders ) < 100 ) {
+			break;
+		}
+	}
+	return $found;
 }
 
 add_action( 'admin_post_bsc_picking', 'bsc_picking_handle_post' );
