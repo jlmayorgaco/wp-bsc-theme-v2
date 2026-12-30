@@ -69,6 +69,290 @@ function bsc_get_email_account_url(): string {
 	return function_exists( 'bsc_email_publicize_url' ) ? bsc_email_publicize_url( $url ) : $url;
 }
 
+/**
+ * OUT03: reserva única de contacto comercial entre correo y chat.
+ *
+ * Solo los recordatorios comerciales (carrito, recompra e inactividad) consultan el filtro `bsc_cart_reminder_allowed`, justo
+ * antes de enviar. Los correos transaccionales (bienvenida, contraseña, pedido, envío, talleres) nunca pasan por aquí y no se
+ * suprimen. Sin el módulo de chat nadie engancha el filtro: el valor por defecto es `true` y el correo sale como siempre.
+ *
+ * Contrato del filtro: recibe `( true, $ref, $channel, $kind, $subject )`. El módulo
+ * devuelve `true` para permitir o, para denegar, un motivo (cadena) o `false`. Los motivos `withdrawn`, `no_authorization` y
+ * `purchased` son permanentes (el tema aparta el trabajo de la cola un buen tiempo); cualquier otro es temporal. Solo un `true`
+ * estricto permite. La acción `bsc_cart_reminder_outcome( $ref, $channel, $outcome, $kind )` cierra la reserva con el resultado
+ * (`sent`, `failed`, `ambiguous` o `aborted`).
+ *
+ * Persona: la cuenta de la tienda si existe (por la cuenta del pedido o por el correo), si no el correo de facturación,
+ * siempre como HMAC con la sal del sitio. Una invitada que luego se registra cambia de clave, pero sus alias incluyen la
+ * clave de correo anterior: el límite de 7 días móviles del chat la reconoce y la reserva por motivo y semana no.
+ *
+ * @return string[] Motivos comerciales.
+ */
+function bsc_marketing_reminder_kinds(): array {
+	return array( 'cart', 'repurchase', 'inactive' );
+}
+
+/**
+ * Instante actual de la compuerta. Un filtro permite fijarlo en pruebas.
+ *
+ * @return int
+ */
+function bsc_marketing_reminder_now(): int {
+	return (int) apply_filters( 'bsc_marketing_reminder_now', time() );
+}
+
+/**
+ * Clave seudónima de una persona para la reserva de contacto (HMAC con la sal del sitio): la cuenta si hay, si no el correo.
+ *
+ * @param string $email Correo.
+ * @param int    $user_id Cuenta de la tienda, o cero.
+ * @return string 64 caracteres hexadecimales.
+ */
+function bsc_marketing_reminder_person_key( string $email, int $user_id = 0 ): string {
+	$identity = $user_id > 0 ? 'u:' . $user_id : 'e:' . strtolower( trim( $email ) );
+
+	return hash_hmac( 'sha256', $identity, wp_salt( 'auth' ) );
+}
+
+/**
+ * Período de la reserva: la semana ISO en Bogotá, igual que el límite semanal de promociones del chat.
+ *
+ * @param int|null $now Instante, o nulo para el actual.
+ * @return string Por ejemplo `2026-W51`.
+ */
+function bsc_marketing_reminder_period( ?int $now = null ): string {
+	return ( new DateTimeImmutable( '@' . ( $now ?? bsc_marketing_reminder_now() ) ) )->setTimezone( new DateTimeZone( 'America/Bogota' ) )->format( 'o-\WW' );
+}
+
+/**
+ * Sujeto de un contacto comercial: lo que el módulo necesita para decidir sin releer el pedido.
+ *
+ * @param string $email Correo (de facturación o de la cuenta).
+ * @param int    $origin_at Instante UTC del origen del motivo: última actualización del carrito o compra del pedido de origen.
+ * @param int    $user_id Cuenta, o cero para buscarla por el correo.
+ * @param int    $origin_order_id Pedido de origen, o cero.
+ * @return array{email:string,user_id:int,origin_at:int,origin_order_id:int,person:string,aliases:string[]}
+ */
+function bsc_marketing_reminder_context( string $email, int $origin_at, int $user_id = 0, int $origin_order_id = 0 ): array {
+	$email = strtolower( trim( $email ) );
+	if ( $user_id < 1 && '' !== $email && function_exists( 'get_user_by' ) ) {
+		$user = get_user_by( 'email', $email );
+		if ( $user instanceof WP_User ) {
+			$user_id = (int) $user->ID;
+		}
+	}
+
+	$email_key = bsc_marketing_reminder_person_key( $email );
+	$person    = $user_id > 0 ? bsc_marketing_reminder_person_key( $email, $user_id ) : $email_key;
+
+	return array(
+		'email'           => $email,
+		'user_id'         => max( 0, $user_id ),
+		'origin_at'       => $origin_at,
+		'origin_order_id' => max( 0, $origin_order_id ),
+		'person'          => $person,
+		'aliases'         => array_values( array_unique( array( $person, $email_key ) ) ),
+	);
+}
+
+/**
+ * Referencia compartida de un contacto comercial: `motivo:persona:período`.
+ *
+ * @param string   $kind Motivo (`cart`, `repurchase`, `inactive`).
+ * @param array    $subject Sujeto de `bsc_marketing_reminder_context()`.
+ * @param int|null $now Instante, o nulo para el actual.
+ * @return string
+ */
+function bsc_marketing_reminder_ref( string $kind, array $subject, ?int $now = null ): string {
+	return $kind . ':' . (string) ( $subject['person'] ?? '' ) . ':' . bsc_marketing_reminder_period( $now );
+}
+
+/**
+ * Decide si un recordatorio puede salir y fija su referencia una sola vez: el reporte posterior la reutiliza, aunque el reloj
+ * cruce el cambio de semana. Los motivos no comerciales siempre pueden. Un filtro que falla o que no devuelve exactamente
+ * `true` impide el recordatorio comercial, nunca un correo transaccional.
+ *
+ * @param string $kind Motivo.
+ * @param array  $subject Sujeto.
+ * @param string $channel Canal que quiere contactar.
+ * @return array{allowed:bool,permanent:bool,reason:string,ref:string}
+ */
+function bsc_marketing_reminder_decision( string $kind, array $subject, string $channel = 'email' ): array {
+	$open = array(
+		'allowed'   => true,
+		'permanent' => false,
+		'reason'    => '',
+		'ref'       => '',
+	);
+	if ( ! in_array( $kind, bsc_marketing_reminder_kinds(), true ) || ! has_filter( 'bsc_cart_reminder_allowed' ) ) {
+		return $open;
+	}
+
+	$ref = bsc_marketing_reminder_ref( $kind, $subject );
+	try {
+		$answer = apply_filters( 'bsc_cart_reminder_allowed', true, $ref, $channel, $kind, $subject );
+	} catch ( Throwable $error ) {
+		error_log( sprintf( 'BSC reminder gate failed (%s).', get_class( $error ) ) );
+		$answer = 'error';
+	}
+
+	if ( true === $answer ) {
+		return array_merge( $open, array( 'ref' => $ref ) );
+	}
+
+	$reason = is_string( $answer ) && '' !== $answer ? $answer : 'denied';
+
+	return array(
+		'allowed'   => false,
+		'permanent' => in_array( $reason, array( 'withdrawn', 'no_authorization', 'purchased' ), true ),
+		'reason'    => $reason,
+		'ref'       => $ref,
+	);
+}
+
+/**
+ * Consulta si un recordatorio puede salir.
+ *
+ * @param string $kind Motivo.
+ * @param array  $subject Sujeto.
+ * @param string $channel Canal que quiere contactar.
+ * @return bool
+ */
+function bsc_marketing_reminder_allowed( string $kind, array $subject, string $channel = 'email' ): bool {
+	return true === bsc_marketing_reminder_decision( $kind, $subject, $channel )['allowed'];
+}
+
+/**
+ * Avisa al módulo del resultado de un envío comercial para cerrar su reserva. Un fallo del módulo nunca rompe el correo.
+ *
+ * @param string $kind Motivo.
+ * @param array  $subject Sujeto.
+ * @param string $outcome `sent`, `failed` (no salió), `ambiguous` (pudo haber salido) o `aborted` (se abandonó antes de enviar).
+ * @param string $channel Canal.
+ * @param string $ref Referencia fijada por la decisión. Sin ella no hay reserva que cerrar.
+ */
+function bsc_marketing_reminder_report( string $kind, array $subject, string $outcome, string $channel = 'email', string $ref = '' ): void {
+	if ( '' === $ref || ! in_array( $kind, bsc_marketing_reminder_kinds(), true ) || ! has_filter( 'bsc_cart_reminder_outcome' ) ) {
+		return;
+	}
+
+	try {
+		do_action( 'bsc_cart_reminder_outcome', $ref, $channel, $outcome, $kind );
+	} catch ( Throwable $error ) {
+		error_log( sprintf( 'BSC reminder outcome failed (%s).', get_class( $error ) ) );
+	}
+}
+
+/**
+ * Envía un recordatorio comercial tras consultar la compuerta y reporta el resultado.
+ *
+ * Resultado: `sent`; `failed` (el envío falló de forma clara o nunca llegó a wp_mail); `ambiguous` (wp_mail devolvió falso sin
+ * avisar, o hubo una excepción después de llamarlo: pudo haber salido); `suppressed` (la compuerta lo impide de forma
+ * temporal) o `blocked` (de forma permanente); en ambos casos no se envía. Una excepción se vuelve a lanzar después de informar.
+ *
+ * @param string     $kind Motivo comercial.
+ * @param array      $subject Sujeto.
+ * @param callable   $send Envío real. Devuelve verdadero si wp_mail lo aceptó.
+ * @param array|null $decision Decisión ya tomada por el llamador con este mismo motivo y sujeto, para no reservar dos veces.
+ * @return string
+ * @throws Throwable La excepción del envío, tras reportar.
+ */
+function bsc_marketing_reminder_send( string $kind, array $subject, callable $send, ?array $decision = null ): string {
+	$decision ??= bsc_marketing_reminder_decision( $kind, $subject );
+	if ( true !== $decision['allowed'] ) {
+		return $decision['permanent'] ? 'blocked' : 'suppressed';
+	}
+
+	$called = false;
+	$failed = false;
+	$on_run = static function ( $args ) use ( &$called ) {
+		$called = true;
+		return $args;
+	};
+	$on_err = static function () use ( &$failed ): void {
+		$failed = true;
+	};
+	add_filter( 'wp_mail', $on_run, PHP_INT_MAX );
+	add_action( 'wp_mail_failed', $on_err, PHP_INT_MAX );
+
+	$sent   = false;
+	$thrown = null;
+	try {
+		$sent = (bool) $send();
+	} catch ( Throwable $error ) {
+		$thrown = $error;
+	} finally {
+		remove_filter( 'wp_mail', $on_run, PHP_INT_MAX );
+		remove_action( 'wp_mail_failed', $on_err, PHP_INT_MAX );
+	}
+
+	if ( null !== $thrown ) {
+		$outcome = $called ? 'ambiguous' : 'failed';
+	} elseif ( $sent ) {
+		$outcome = 'sent';
+	} else {
+		$outcome = ( ! $called || $failed ) ? 'failed' : 'ambiguous';
+	}
+
+	bsc_marketing_reminder_report( $kind, $subject, $outcome, 'email', (string) $decision['ref'] );
+
+	if ( null !== $thrown ) {
+		throw $thrown;
+	}
+
+	return $outcome;
+}
+
+/**
+ * Aparta un estado de la cola de seguimientos durante un tiempo para que no vuelva a ocupar un lugar del lote.
+ *
+ * @param string $contact_key Clave de contacto del estado.
+ * @param string $stage `repurchase` o `inactive`.
+ * @param int    $seconds Segundos de espera.
+ */
+function bsc_followup_postpone_state_retry( string $contact_key, string $stage, int $seconds ): void {
+	global $wpdb;
+
+	$column = 'repurchase' === $stage ? 'repurchase_retry_at' : 'inactivity_retry_at';
+	$table  = bsc_get_followup_state_table();
+
+	// Misma tabla propia y mismo patrón que bsc_delay_followup_state_retry(): identificadores internos, valores con prepare().
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$wpdb->query(
+		$wpdb->prepare(
+			"UPDATE {$table} SET {$column} = %s, updated_at = %s WHERE contact_key = %s",
+			gmdate( 'Y-m-d H:i:s', time() + max( 60, $seconds ) ),
+			gmdate( 'Y-m-d H:i:s' ),
+			$contact_key
+		)
+	);
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+}
+
+/**
+ * Posterga un estado cuyo recordatorio la compuerta impidió: un día si es temporal, un mes si es permanente (baja o falta de
+ * autorización). Sin esto, las filas suprimidas seguirían siendo las más antiguas y ocuparían el lote para siempre.
+ *
+ * @param string $contact_key Clave de contacto del estado.
+ * @param string $stage `repurchase` o `inactive`.
+ * @param bool   $permanent Si la supresión es permanente.
+ */
+function bsc_followup_postpone_suppressed( string $contact_key, string $stage, bool $permanent ): void {
+	bsc_followup_postpone_state_retry( $contact_key, $stage, $permanent ? 30 * DAY_IN_SECONDS : DAY_IN_SECONDS );
+}
+
+/**
+ * Instante UTC de la última compra de un estado de la cola, origen de los recordatorios de recompra e inactividad.
+ *
+ * @param array $state Fila de la cola.
+ * @return int
+ */
+function bsc_followup_state_origin( array $state ): int {
+	$time = strtotime( (string) ( $state['last_purchase_at'] ?? '' ) . ' UTC' );
+
+	return false === $time ? 0 : $time;
+}
+
 function bsc_schedule_followup_email_jobs(): void {
 	$schedule_version = '3';
 	if ( get_option( 'bsc_followup_email_schedule_version' ) !== $schedule_version ) {
@@ -695,54 +979,78 @@ function bsc_process_inactivity_followup_emails(): int {
 			continue;
 		}
 
-		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'America/Bogota' ) );
-		$order_id = (int) $order->get_id();
-		$coupon   = bsc_create_followup_coupon(
-			array(
-				'prefix'               => 'VUELVE',
-				'email'                => $recipient['email'],
-				'discount_type'        => 'fixed_cart',
-				'amount'               => '0',
-				'free_shipping'        => true,
-				'expires_at'           => $now->modify( '+1 month' ),
-				'usage_limit'          => 1,
-				'usage_limit_per_user' => 1,
-				'description'          => sprintf( 'Beneficio de reactivación - pedido #%d', $order_id ),
-				'source'               => 'inactive',
-				'order_id'             => $order_id,
-			)
-		);
-		if ( is_wp_error( $coupon ) ) {
-			error_log( sprintf( 'BSC inactivity coupon creation failed for order #%d: %s - %s', $order_id, $coupon->get_error_code(), $coupon->get_error_message() ) );
-			bsc_delay_followup_state_retry( $contact_key, 'inactive' );
+		// La compuerta se consulta antes de crear el cupón, para no dejar uno huérfano si el contacto ya está cubierto.
+		$subject  = bsc_marketing_reminder_context( $recipient['email'], bsc_followup_state_origin( $state ), (int) $recipient['user_id'], (int) $order->get_id() );
+		$decision = bsc_marketing_reminder_decision( 'inactive', $subject );
+		if ( true !== $decision['allowed'] ) {
+			// Sin aplazarla, las suprimidas seguirían siendo las más antiguas del lote y taparían a las demás.
+			bsc_followup_postpone_suppressed( $contact_key, 'inactive', $decision['permanent'] );
 			continue;
 		}
 
-		$coupon_code = (string) $coupon->get_code();
-		if ( '' === $coupon_code ) {
-			$coupon->delete( true );
-			error_log( sprintf( 'BSC inactivity coupon creation failed for order #%d: coupon code was empty.', $order_id ) );
-			bsc_delay_followup_state_retry( $contact_key, 'inactive' );
-			continue;
+		try {
+			$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'America/Bogota' ) );
+			$order_id = (int) $order->get_id();
+			$coupon   = bsc_create_followup_coupon(
+				array(
+					'prefix'               => 'VUELVE',
+					'email'                => $recipient['email'],
+					'discount_type'        => 'fixed_cart',
+					'amount'               => '0',
+					'free_shipping'        => true,
+					'expires_at'           => $now->modify( '+1 month' ),
+					'usage_limit'          => 1,
+					'usage_limit_per_user' => 1,
+					'description'          => sprintf( 'Beneficio de reactivación - pedido #%d', $order_id ),
+					'source'               => 'inactive',
+					'order_id'             => $order_id,
+				)
+			);
+			if ( is_wp_error( $coupon ) ) {
+				error_log( sprintf( 'BSC inactivity coupon creation failed for order #%d: %s - %s', $order_id, $coupon->get_error_code(), $coupon->get_error_message() ) );
+				bsc_marketing_reminder_report( 'inactive', $subject, 'failed', 'email', $decision['ref'] );
+				bsc_delay_followup_state_retry( $contact_key, 'inactive' );
+				continue;
+			}
+
+			$coupon_code = (string) $coupon->get_code();
+			if ( '' === $coupon_code ) {
+				$coupon->delete( true );
+				error_log( sprintf( 'BSC inactivity coupon creation failed for order #%d: coupon code was empty.', $order_id ) );
+				bsc_marketing_reminder_report( 'inactive', $subject, 'failed', 'email', $decision['ref'] );
+				bsc_delay_followup_state_retry( $contact_key, 'inactive' );
+				continue;
+			}
+
+			$date_created = $order->get_date_created();
+		} catch ( Throwable $error ) {
+			// Una excepción después de la compuerta no deja la reserva abierta.
+			bsc_marketing_reminder_report( 'inactive', $subject, 'aborted', 'email', $decision['ref'] );
+			throw $error;
 		}
 
-		$date_created = $order->get_date_created();
-
-		$sent = bsc_send_email_from_template(
-			$recipient['email'],
-			'Te extrañamos en Bubbles',
-			'bsc-followup-inactive.php',
-			array(
-				'customer_name'   => $recipient['name'],
-				'order'           => $order,
-				'last_order_date' => $date_created ? bsc_get_followup_date_label( $date_created->getTimestamp() ) : '',
-				'shop_url'        => bsc_get_email_shop_url(),
-				'account_url'     => bsc_get_email_account_url(),
-				'coupon_code'     => $coupon_code,
-			)
+		$result = bsc_marketing_reminder_send(
+			'inactive',
+			$subject,
+			static function () use ( $recipient, $order, $date_created, $coupon_code ): bool {
+				return bsc_send_email_from_template(
+					$recipient['email'],
+					'Te extrañamos en Bubbles',
+					'bsc-followup-inactive.php',
+					array(
+						'customer_name'   => $recipient['name'],
+						'order'           => $order,
+						'last_order_date' => $date_created ? bsc_get_followup_date_label( $date_created->getTimestamp() ) : '',
+						'shop_url'        => bsc_get_email_shop_url(),
+						'account_url'     => bsc_get_email_account_url(),
+						'coupon_code'     => $coupon_code,
+					)
+				);
+			},
+			$decision
 		);
 
-		if ( $sent ) {
+		if ( 'sent' === $result ) {
 			try {
 				$order->update_meta_data( '_bsc_inactivity_coupon_id', (int) $coupon->get_id() );
 				$order->update_meta_data( '_bsc_inactivity_coupon_code', $coupon_code );
@@ -957,21 +1265,34 @@ function bsc_process_repurchase_followup_emails(): int {
 			continue;
 		}
 
-		$sent = bsc_send_email_from_template(
-			$recipient['email'],
-			'Complementa tu rutina coreana',
-			'bsc-followup-repurchase.php',
-			array(
-				'customer_name'   => $recipient['name'],
-				'products'        => $recommendations,
-				'inactivity_days' => $days,
-				'shop_url'        => bsc_get_email_shop_url(),
-				'account_url'     => bsc_get_email_account_url(),
-				'order'           => $order,
-			)
+		$subject = bsc_marketing_reminder_context( $recipient['email'], bsc_followup_state_origin( $state ), (int) $recipient['user_id'], (int) $order->get_id() );
+		$result  = bsc_marketing_reminder_send(
+			'repurchase',
+			$subject,
+			static function () use ( $recipient, $recommendations, $days, $order ): bool {
+				return bsc_send_email_from_template(
+					$recipient['email'],
+					'Complementa tu rutina coreana',
+					'bsc-followup-repurchase.php',
+					array(
+						'customer_name'   => $recipient['name'],
+						'products'        => $recommendations,
+						'inactivity_days' => $days,
+						'shop_url'        => bsc_get_email_shop_url(),
+						'account_url'     => bsc_get_email_account_url(),
+						'order'           => $order,
+					)
+				);
+			}
 		);
 
-		if ( ! $sent ) {
+		if ( 'suppressed' === $result || 'blocked' === $result ) {
+			// El chat u otra regla ya cubre este contacto: no se marca como enviado, y se aparta de la cola para no tapar a las demás.
+			bsc_followup_postpone_suppressed( $contact_key, 'repurchase', 'blocked' === $result );
+			continue;
+		}
+
+		if ( 'sent' !== $result ) {
 			bsc_delay_followup_state_retry( $contact_key, 'repurchase' );
 			continue;
 		}

@@ -50,11 +50,19 @@ function bsc_get_order_status_display( string $status, bool $is_archived = false
  *
  * @param string $status       WooCommerce status slug.
  * @param string $order_number Public order number.
+ * @param bool   $void_review Whether Wompi reported a void after approval.
  * @return array{title:string,message:string}
  */
-function bsc_get_order_confirmation_copy( string $status, string $order_number ): array {
+function bsc_get_order_confirmation_copy( string $status, string $order_number, bool $void_review = false ): array {
 	$status       = preg_replace( '/^wc-/', '', $status );
 	$order_number = esc_html( $order_number );
+
+	if ( $void_review && ! in_array( $status, array( 'refunded', 'cancelled' ), true ) ) {
+		return array(
+			'title'   => 'Pago anulado por Wompi',
+			'message' => 'Estamos revisando el pedido <strong>#' . $order_number . '</strong>. No repitas el pago mientras confirmamos su estado.',
+		);
+	}
 
 	if ( 'abono-pendiente' === $status ) {
 		return array(
@@ -104,6 +112,105 @@ function bsc_get_order_confirmation_copy( string $status, string $order_number )
 	);
 }
 
+/** Order meta written by BSC Chat when the customer or an advisor confirms receipt. The only proof of delivery. */
+const BSC_ORDER_DELIVERY_META = '_bsc_chat_delivery_confirmed_at';
+
+/** Order meta set while an after-sales case is open (BSC Chat). */
+const BSC_ORDER_CASE_META = '_bsc_chat_case_open';
+
+/**
+ * Whether the order travels by carrier (same rule BSC Chat uses to decide it must ask about delivery).
+ *
+ * @param WC_Order $order Order.
+ * @return bool
+ */
+function bsc_order_ships_by_carrier( WC_Order $order ): bool {
+	if ( 'abono-pendiente' === $order->get_status() || '1' === (string) $order->get_meta( '_bsc_is_showroom_sale', true ) ) {
+		return false;
+	}
+	$methods = array();
+	foreach ( (array) $order->get_shipping_methods() as $line ) {
+		$methods[] = strtolower( (string) $line->get_method_id() );
+	}
+	return array() !== array_filter( $methods, static fn( string $id ): bool => ! str_contains( $id, 'pickup' ) );
+}
+
+/**
+ * Shape of the delivery state.
+ *
+ * @param string $state    delivered | review | in_transit | none.
+ * @param bool   $delivered Whether delivery is proven.
+ * @param string $evidence  confirmed | handover | legacy | empty.
+ * @param bool   $review    Whether the order needs human review.
+ * @return array{state:string,delivered:bool,evidence:string,review:bool}
+ */
+function bsc_delivery_state( string $state, bool $delivered, string $evidence, bool $review ): array {
+	return array(
+		'state'     => $state,
+		'delivered' => $delivered,
+		'evidence'  => $evidence,
+		'review'    => $review,
+	);
+}
+
+/**
+ * Single source of truth for the delivery state a customer may be told about.
+ *
+ * Payment, preparation, dispatch and delivery are separate facts: a `completed` status is never proof of delivery by
+ * itself once BSC Chat delivery confirmation is active (`bsc_chat_tracking_activated_at`). Orders completed before
+ * that moment are historic and keep the previous wording, so nothing already sent or shown is contradicted.
+ *
+ * Reads through the WooCommerce order API only (HPOS safe).
+ *
+ * @param WC_Order $order Order.
+ * @return array{state:string,delivered:bool,evidence:string,review:bool}
+ *         state: delivered | review | in_transit | none. evidence: confirmed | handover | legacy | '' .
+ */
+function bsc_get_order_delivery_state( WC_Order $order ): array {
+	$status    = $order->get_status();
+	$confirmed = '' !== (string) $order->get_meta( BSC_ORDER_DELIVERY_META, true );
+	$case_open = '' !== (string) $order->get_meta( BSC_ORDER_CASE_META, true );
+	$fulfilled = in_array( $status, array( 'processing', 'preparing', 'shipped', 'completed' ), true );
+
+	if ( ! $fulfilled ) {
+		return bsc_delivery_state( 'none', false, '', 'cancelled' === $status || 'refunded' === $status );
+	}
+
+	if ( $case_open ) {
+		return bsc_delivery_state( 'review', false, '', true );
+	}
+
+	if ( $confirmed ) {
+		return bsc_delivery_state( 'delivered', true, 'confirmed', false );
+	}
+
+	if ( 'completed' === $status && ! bsc_order_ships_by_carrier( $order ) ) {
+		// Pickup, showroom and workshop orders have no carrier and no delivery question: completing them is the hand-over.
+		return bsc_delivery_state( 'delivered', true, 'handover', false );
+	}
+
+	if ( 'completed' === $status ) {
+		$activated = function_exists( 'get_option' ) ? (int) get_option( 'bsc_chat_tracking_activated_at', 0 ) : 0;
+		$date      = $order->get_date_completed();
+		$completed = $date ? (int) $date->getTimestamp() : 0;
+		if ( $activated <= 0 || ( $completed > 0 && $completed < $activated ) ) {
+			return bsc_delivery_state( 'delivered', true, 'legacy', false );
+		}
+	}
+
+	return bsc_delivery_state( 'in_transit', false, '', false );
+}
+
+/**
+ * Whether the "delivered" email may be sent for this order.
+ *
+ * @param WC_Order $order Order.
+ * @return bool
+ */
+function bsc_order_may_send_delivered_email( WC_Order $order ): bool {
+	return bsc_get_order_delivery_state( $order )['delivered'];
+}
+
 /** Map WooCommerce status to the customer order progress bar. */
 function bsc_map_order_status_to_bar( string $wc_status ): string {
 	require_once get_template_directory() . '/components/orders/order-progress-bar.php';
@@ -130,5 +237,8 @@ function bsc_map_order_to_bar( WC_Order $order ): string {
 		return BSC_Order_Progress_Bar::ARCHIVED;
 	}
 
+	if ( 'voided' === $order->get_meta( '_bsc_payment_review_required', true ) && $order->has_status( array( 'pending', 'processing', 'preparing' ) ) ) {
+		return BSC_Order_Progress_Bar::ON_HOLD;
+	}
 	return bsc_map_order_status_to_bar( $order->get_status() );
 }

@@ -1,0 +1,14 @@
+# Incluir en http {} en la instancia de la tienda. Solo WordPress en la raíz.
+# Las claves vacías excluyen el resto de la tienda. Conserva la URL original tras el rewrite.
+map $request_uri $bsc_chat_client {
+    default "";
+    ~*^/(?:index\.php/)?wp-json/bsc-chat/v1/web/ $binary_remote_addr;
+    ~*^/(?:index\.php)?\?(?:[^&]*&)*rest_route=(?:/|%2f)bsc-chat(?:/|%2f)v1(?:/|%2f)web(?:/|%2f) $binary_remote_addr;
+}
+limit_req_zone $bsc_chat_client zone=bsc_chat_web:2m rate=4r/s;
+
+# Copiar estas tres líneas sin el prefijo # en el server {} de la tienda.
+# Comprobar herencia de limit_req y la IP real antes de activar el bloqueo.
+# limit_req zone=bsc_chat_web burst=20 nodelay;
+# limit_req_status 429;
+# limit_req_dry_run on;

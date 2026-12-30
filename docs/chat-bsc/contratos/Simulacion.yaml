@@ -1,0 +1,496 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · SIM02 Ejecuciones de simulación aisladas
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Seis operaciones para ensayar con una
+    tienda ficticia (SIM08) dentro de un mundo aislado por ejecución (SIM01): lista de escenarios, creación, lectura
+    incremental, evento, adelanto del reloj virtual y borrado.
+
+    Reglas de seguridad. Todas exigen la capacidad propia `bsc_chat_simulate`, que se revisa antes de leer el cuerpo o
+    buscar la ejecución (SEC05): sin ella la respuesta es siempre 403, exista o no el objeto. La ejecución pertenece a
+    una persona y un sitio. Ajena, inexistente, borrada o caducada responden el mismo 404. El rol del ejercicio
+    (`customer`, `agent`, `supervisor`) describe la vista y nunca amplía permisos de WordPress. Ninguna operación toca
+    pedidos, clientas ni productos reales, ni llama a un proveedor: los nueve adaptadores son falsos y un intento de red es un
+    fallo de aislamiento (503). Los datos son solo la tienda ficticia («Lab Ficticio», teléfonos 57000555xxxx). Un
+    cuerpo no admite destinos, URL, rutas ni archivos. Solo practice con acción message admite una frase ficticia
+    acotada. Se valida en servidor y se guarda en el diario de esa ejecución, nunca en los hilos de la tienda.
+
+    Repetición y orden. Los comandos exigen `Idempotency-Key` (recibo HTTP: misma clave y cuerpo devuelven la respuesta
+    original; misma clave con otro cuerpo da 409) y además `event_id` (deduplicación dentro de la ejecución) y
+    `expected_version` (la versión que la persona vio). Misma `event_id` y mismo cuerpo devuelven el evento original con
+    `replayed` verdadero aunque la versión ya avanzó. Otra `event_id` con versión atrasada, o la misma con otro cuerpo,
+    da 409. El reloj virtual solo avanza: `seconds` es 1 o más.
+
+    Vida. 30 minutos sin actividad y 4 horas como máximo. Al caducar la ejecución se borra y también cualquier otra
+    caducada del sitio la siguiente vez que alguien use estas rutas. Solo existen con `BSC_CHAT_SIMULATION_RUNS`
+    encendida; apagada, responden 404. Cada operación deja una entrada en la bitácora `bsc_chat_sim_audit` (actor,
+    operación, ejecución, versión y resultado; sin textos).
+
+    Ocho secciones sobre la ejecución (SIM09). `read` entrega, con la forma exacta de la API de producción, lo que una
+    sección pediría (`control`, `threads`, `campaigns`, `reports/*`, `settings`, `providers`, `team`...), calculado con
+    los datos de la ejecución y los comandos ya aplicados, nunca con WooCommerce, la base comercial ni un proveedor. Una
+    ruta sin proyección responde 400. `commands` es una lista cerrada (pausa, tomar, reanudar, resolver o leer un hilo,
+    programar o cancelar una campaña, preparar un pago de prueba y practicar una venta) que cambia solo el estado de la ejecución y sus
+    adaptadores falsos; hilos y campañas se citan por su identificador opaco. Cualquier otra escritura de las secciones
+    queda desactivada con su motivo en la aplicación y no tiene respaldo a la API comercial. Salir de la demostración o
+    purgar la sesión (SEC04) retira los datos del navegador. La ejecución se elimina al salir o por caducidad.
+
+    Practicar se consulta con GET read, path=practice y params codificado con channel y role.
+    El resultado contiene run y result con la proyección del rol, messages, items, total, stage, next_role y actions.
+    POST commands acepta command=practice, channel, role y una action devuelta por el servidor. Solo customer
+    puede usar action=message con text. La lectura general de eventos no devuelve el contenido de la historia.
+    La proyección customer excluye notas y trazas. Reiniciar una historia solo afecta a ese canal.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /simulation/scenarios:
+    get:
+      operationId: Simulation_scenarios
+      tags: [Simulation]
+      summary: Escenarios, eventos permitidos, límites y ejecuciones vivas
+      description: >-
+        Enumera los escenarios disponibles, los tipos de evento con los roles que pueden enviarlos, los guiones de la
+        tienda ficticia, los límites (caducidad por inactividad, tope de vida, eventos, ejecuciones por persona) y las
+        ejecuciones vivas de la persona. Borra las ejecuciones caducadas del sitio.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Http\SimulationController
+      responses:
+        '200':
+          description: Catálogo vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '503': { description: Almacén de simulación no disponible. }
+  /simulation/runs:
+    post:
+      operationId: Simulation_create
+      tags: [Simulation]
+      summary: Crea una ejecución y carga la tienda ficticia
+      description: >-
+        Crea un mundo aislado con semilla (42 por omisión), zona horaria de la tienda y reloj virtual a las 09:00 del día
+        real, y carga la tienda ficticia del escenario. Si la carga falla borra la ejecución. Con el máximo de ejecuciones
+        vivas por persona responde 429. Repetir con la misma `Idempotency-Key` devuelve la misma ejecución.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\Run
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBody'
+      responses:
+        '201':
+          description: Ejecución creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Created'
+        '400': { description: Forma inválida o escenario desconocido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '409': { description: Misma clave con otro cuerpo. }
+        '429': { description: La persona ya tiene el máximo de ejecuciones vivas. }
+        '503': { description: La simulación no está disponible o falló el aislamiento. }
+  /simulation/runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: Simulation_read
+      tags: [Simulation]
+      summary: Estado público y eventos posteriores al cursor
+      description: >-
+        Devuelve el estado saneado (versión, hora virtual, caducidad y efectos interceptados por adaptador) y los eventos
+        con versión mayor que `after`. `cursor` es la última versión devuelta, o `after` si no hay eventos nuevos. Leer
+        renueva la caducidad por inactividad, sin pasar del tope de vida.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\Run
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }
+      responses:
+        '200':
+          description: Estado y eventos nuevos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Read'
+        '400': { description: Cursor o identificador inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+    delete:
+      operationId: Simulation_delete
+      tags: [Simulation]
+      summary: Borra el mundo de una ejecución
+      description: >-
+        Borra solo el mundo de esta ejecución. Es idempotente en su efecto: si la ejecución ya no existe, está caducada o
+        es de otra persona responde 200 con `deleted` falso, sin distinguir los casos ni tocar la ajena.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\Run
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteBody'
+      responses:
+        '200':
+          description: Resultado del borrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+        '400': { description: Falta la confirmación o la forma es inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '409': { description: Misma clave con otro cuerpo. }
+  /simulation/runs/{run_id}/events:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: Simulation_event
+      tags: [Simulation]
+      summary: Registra un evento del ejercicio
+      description: >-
+        Registra un evento de los permitidos (`kind`) con el rol que lo envía. El hilo y el guion deben existir en la
+        tienda ficticia de la ejecución; los tipos sin guion no lo admiten. Devuelve el evento con su versión, su
+        resultado y la vista pública de la ejecución. Repetir `event_id` con el mismo cuerpo devuelve el original con
+        `replayed` verdadero y no repite el efecto.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\Run
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventBody'
+      responses:
+        '201':
+          description: Evento aplicado, o el original si se repitió.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400': { description: "Rol no permitido para el tipo, hilo o guion fuera de la tienda ficticia, o forma inválida." }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+        '409': { description: "Versión atrasada, `event_id` con otro cuerpo, o misma clave HTTP con otro cuerpo." }
+        '503': { description: Fallo del efecto o del aislamiento. }
+  /simulation/runs/{run_id}/advance:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: Simulation_advance
+      tags: [Simulation]
+      summary: Adelanta el reloj virtual
+      description: >-
+        Mueve la hora virtual hacia adelante entre 1 segundo y 366 días. Es un evento más: se deduplica por `event_id` y
+        no se repite al reintentar. El reloj nunca retrocede: `seconds` menor que 1 es una forma inválida.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\Run
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdvanceBody'
+      responses:
+        '201':
+          description: Adelanto aplicado, o el original si se repitió.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400': { description: Forma inválida o adelanto fuera de rango. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+        '409': { description: "Versión atrasada o `event_id` con otro cuerpo." }
+  /simulation/runs/{run_id}/read:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      operationId: Simulation_view
+      tags: [Simulation]
+      summary: Lee una vista de producción proyectada desde la ejecución
+      description: >-
+        `path` es la ruta de producción sin consulta (`threads`, `threads/{id}/messages`, `reports/campaigns`, `providers`...) y
+        `params` su consulta codificada. Las vistas previas y los ensayos locales que en producción son POST sin efecto
+        (`audit/privacy/review`, `settings/{n}/simulate`, `playground/turn`) llevan su cuerpo como `params=json=<objeto>`. Los
+        identificadores de hilo, campaña, pedido y clienta son opacos y propios de la ejecución. Admite `If-None-Match`.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\ProjectViews
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: params, in: query, required: false, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: Cuerpo de producción de esa ruta, calculado con los datos de la ejecución.
+          content:
+            application/json:
+              schema: { type: object }
+        '304': { description: Sin cambios desde la etiqueta enviada. }
+        '400': { description: Ruta sin proyección o consulta inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+  /simulation/runs/{run_id}/commands:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      operationId: Simulation_command
+      tags: [Simulation]
+      summary: Aplica un comando de una sección a la ejecución
+      description: >-
+        Lista cerrada de comandos. Hilo y campaña se citan por su identificador opaco y deben existir en la ejecución; ningún
+        destino, URL, texto libre ni secreto entra por aquí. El evento queda registrado con su versión; `result` es el cuerpo
+        que la operación de producción equivalente habría devuelto. Misma `event_id` con el mismo cuerpo devuelve el original
+        (`replayed`) sin repetir el efecto. Versión atrasada de la ejecución o de la campaña, 409.
+      x-wp-capability: bsc_chat_simulate
+      x-descriptor: plugins/bsc-chat/routes/simulation.php
+      x-application: BSC\Chat\Application\Simulation\ProjectViews
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandBody'
+      responses:
+        '201':
+          description: Comando aplicado, o el original si se repitió.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Commanded'
+        '400': { description: Comando desconocido, campo no declarado o referencia que no es de la ejecución. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin la capacidad de simular o equipo ajeno. }
+        '404': { description: "La ejecución no existe, ya se borró, caducó o es de otra persona o sitio." }
+        '409': { description: "Versión atrasada de la ejecución o de la campaña, o estado que no admite el comando." }
+        '503': { description: Fallo del efecto o del aislamiento. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      name: run_id
+      in: path
+      required: true
+      description: Identificador opaco `sim_` seguido de 32 caracteres hexadecimales.
+      schema: { type: string, pattern: '^sim_[0-9a-f]{32}$' }
+  schemas:
+    Scenario:
+      type: string
+      enum: [tienda_minima, tienda_completa]
+    Role:
+      type: string
+      enum: [customer, agent, supervisor]
+    Kind:
+      type: string
+      enum: [customer_message, agent_reply, agent_note, take_thread, release_thread, supervisor_review]
+    CreateBody:
+      type: object
+      additionalProperties: false
+      required: [scenario]
+      properties:
+        scenario: { $ref: '#/components/schemas/Scenario' }
+        seed: { type: integer, minimum: 0, maximum: 2147483647, default: 42 }
+    EventBody:
+      type: object
+      additionalProperties: false
+      required: [event_id, expected_version, role, kind, thread]
+      properties:
+        event_id: { type: string, minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9_.:-]{1,80}$' }
+        expected_version: { type: integer, minimum: 0, maximum: 100000 }
+        role: { $ref: '#/components/schemas/Role' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        thread: { type: string, minLength: 1, maxLength: 16, description: Identificador de hilo de la tienda ficticia (por ejemplo `t001`). }
+        script: { type: string, minLength: 1, maxLength: 40, description: "Clave de guion de la tienda ficticia. Obligatoria en `customer_message`, `agent_reply` y `agent_note`; prohibida en los demás." }
+    AdvanceBody:
+      type: object
+      additionalProperties: false
+      required: [event_id, expected_version, seconds]
+      properties:
+        event_id: { type: string, minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9_.:-]{1,80}$' }
+        expected_version: { type: integer, minimum: 0, maximum: 100000 }
+        seconds: { type: integer, minimum: 1, maximum: 31622400 }
+    DeleteBody:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm: { type: boolean, const: true }
+    Effects:
+      type: object
+      description: Efectos interceptados por adaptador. Un intento de red (`network` mayor que cero) es un fallo de aislamiento.
+      additionalProperties: { type: integer, minimum: 0 }
+    Run:
+      type: object
+      additionalProperties: false
+      required: [run_id, generation, version, seed, timezone, started_at, now, expires_at, effects]
+      properties:
+        run_id: { type: string, pattern: '^sim_[0-9a-f]{32}$' }
+        generation: { type: integer, minimum: 1 }
+        version: { type: integer, minimum: 0 }
+        seed: { type: integer, minimum: 0, maximum: 2147483647 }
+        timezone: { type: string }
+        started_at: { type: string, format: date-time }
+        now: { type: string, format: date-time, description: Hora virtual. }
+        expires_at: { type: string, format: date-time }
+        effects: { $ref: '#/components/schemas/Effects' }
+    Event:
+      type: object
+      additionalProperties: false
+      required: [event_id, version, now, role, kind, at, replayed, pending, result]
+      properties:
+        event_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        now: { type: string, format: date-time }
+        role: { type: string, enum: [customer, agent, supervisor, system] }
+        kind: { type: string }
+        at: { type: string, format: date-time }
+        replayed: { type: boolean }
+        pending: { type: boolean, description: Verdadero si el evento quedó aceptado sin resultado (interrupción). No se repite solo. }
+        result: { type: [object, 'null'] }
+    Catalog:
+      type: object
+      additionalProperties: false
+      required: [scenarios, events, scripts, limits, runs]
+      properties:
+        scenarios:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, size, summary, default_seed]
+            properties:
+              id: { $ref: '#/components/schemas/Scenario' }
+              title: { type: string }
+              size: { type: string, enum: [min, full] }
+              summary: { type: string }
+              default_seed: { type: integer }
+        events:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, roles, script]
+            properties:
+              kind: { $ref: '#/components/schemas/Kind' }
+              roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+              script: { type: boolean }
+        scripts: { type: array, items: { type: string } }
+        limits:
+          type: object
+          additionalProperties: false
+          required: [idle_seconds, max_seconds, max_events, max_runs, max_advance, max_seed, default_seed]
+          properties:
+            idle_seconds: { type: integer, const: 1800 }
+            max_seconds: { type: integer, const: 14400 }
+            max_events: { type: integer }
+            max_runs: { type: integer }
+            max_advance: { type: integer }
+            max_seed: { type: integer }
+            default_seed: { type: integer }
+        runs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [run_id, expires_at]
+            properties:
+              run_id: { type: string }
+              expires_at: { type: string, format: date-time }
+    Created:
+      type: object
+      additionalProperties: false
+      required: [run, scenario, content_hash, world, events, cursor]
+      properties:
+        run: { $ref: '#/components/schemas/Run' }
+        scenario: { $ref: '#/components/schemas/Scenario' }
+        content_hash: { type: string, description: Huella del contenido comercial ficticio; igual con la misma semilla. }
+        world: { type: object, description: "Totales cargados en los adaptadores falsos (pedidos, cobros, devoluciones, neto en COP)." }
+        events: { type: array, items: { $ref: '#/components/schemas/Event' } }
+        cursor: { type: integer }
+    Read:
+      type: object
+      additionalProperties: false
+      required: [run, events, cursor]
+      properties:
+        run: { $ref: '#/components/schemas/Run' }
+        events: { type: array, items: { $ref: '#/components/schemas/Event' } }
+        cursor: { type: integer }
+    Applied:
+      type: object
+      additionalProperties: false
+      required: [event, run]
+      properties:
+        event: { $ref: '#/components/schemas/Event' }
+        run: { $ref: '#/components/schemas/Run' }
+    Command:
+      type: string
+      enum: [pause, thread_take, thread_resolve, thread_resume, thread_read, campaign_schedule, campaign_cancel, payment_prepare, practice]
+    CommandBody:
+      type: object
+      additionalProperties: false
+      required: [event_id, expected_version, role, command]
+      properties:
+        event_id: { type: string, minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9_.:-]{1,80}$' }
+        expected_version: { type: integer, minimum: 0, maximum: 100000 }
+        role: { type: string, enum: [agent, supervisor, customer], description: customer solo para practice. }
+        action: { type: string, minLength: 1, maxLength: 32, description: Acción de practice ofrecida al rol o message para una frase de clienta. }
+        text: { type: string, minLength: 1, maxLength: 180, description: Solo practice con message. Frase ficticia sin direcciones ni datos de contacto. }
+        command: { $ref: '#/components/schemas/Command' }
+        thread: { type: string, minLength: 1, maxLength: 64, description: Identificador opaco del hilo. }
+        campaign: { type: string, minLength: 1, maxLength: 64, description: Identificador opaco de la campaña. }
+        channel: { type: string, enum: [web, whatsapp, instagram], description: Canal de la pausa. }
+        paused: { type: boolean }
+        version: { type: integer, minimum: 0, maximum: 1000000000, description: Versión de la campaña o del canal que la persona vio. }
+    Commanded:
+      type: object
+      additionalProperties: false
+      required: [event, result, run]
+      properties:
+        event: { $ref: '#/components/schemas/Event' }
+        result: { type: object, description: Cuerpo que devolvería la operación de producción equivalente. }
+        run: { $ref: '#/components/schemas/Run' }
+    Deleted:
+      type: object
+      additionalProperties: false
+      required: [run_id, deleted]
+      properties:
+        run_id: { type: string }
+        deleted: { type: boolean }

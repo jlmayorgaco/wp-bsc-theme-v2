@@ -97,12 +97,30 @@ test.describe('BSC admin orders smoke', () => {
       async (currentPopup) => {
         await expect(currentPopup.locator('body.bsc-order-label-print').first()).toBeVisible();
         await expect(currentPopup.locator('.bsc-labels-toolbar').first()).toBeVisible();
-        await expect(currentPopup.locator('.bsc-print-label').first()).toBeVisible();
-        await expect(
-          currentPopup.locator('[data-bsc-label-action=\"download-pdf\"]').first()
-        ).toBeVisible();
+        const label = currentPopup.locator('.bsc-print-label');
+        await expect(label).toHaveCount(1);
+        await expect(label.locator('svg image')).toBeVisible();
+        await expect(label).toContainText('Contiene: Cosméticos');
+        await expect(label).toContainText('COSMETICOS, DELICADO! NO PONER PESO ENCIMA');
+        await expect(label.locator('text').first()).toHaveText(/^\/ \d{4}$/);
       }
     );
+
+    await expect(popup.locator('#bsc-label-width-mm')).toHaveValue('100');
+    await expect(popup.locator('#bsc-label-height-mm')).toHaveValue('153');
+    await popup.locator('#bsc-label-height-mm').fill('150');
+    await popup.locator('#bsc-label-height-mm').blur();
+    await expect(popup.locator('#bsc-label-pdf-height')).toHaveValue('150');
+    await popup.locator('[data-bsc-label-action="reset-size"]').click();
+    await expect(popup.locator('#bsc-label-pdf-height')).toHaveValue('153');
+
+    const responsePromise = popup.context().waitForEvent('response', (response) =>
+      response.url().endsWith('/wp-admin/admin-post.php') && response.request().method() === 'POST'
+    );
+    await popup.locator('[data-bsc-label-action="download-pdf"]').click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/pdf');
 
     await popup.close();
     await page.locator('#bsc-orders-form').evaluate((form) => form.removeAttribute('target'));

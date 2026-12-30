@@ -13,19 +13,22 @@ $months = array( 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
 foreach ( $workshops as $workshop ) {
 	$settings = bsc_workshops_settings( $workshop->ID );
 	$counts = bsc_workshops_counts( $workshop->ID );
-	$open = bsc_workshops_open_slots( $settings, $counts );
-	$first_date = 0;
-	foreach ( $settings['slots'] as $slot ) {
-		if ( $slot['start'] > $now && ( ! $first_date || $slot['start'] < $first_date ) ) {
-			$first_date = $slot['start'];
-		}
-		if ( $slot['open'] && $slot['start'] > $now && ( ! $next || $slot['start'] < $next['start'] ) ) {
-			$next = array( 'title' => $workshop->post_title, 'start' => $slot['start'] );
-		}
+	$state = bsc_workshops_agenda_state( $settings, $counts, $now );
+	$settings['slots'] = $state['slots'];
+	$open = $state['open'];
+	$first_date = $state['next'];
+	if ( $first_date && ( ! $next || $first_date < $next['start'] ) ) {
+		$next = array( 'title' => $workshop->post_title, 'start' => $first_date );
 	}
 	$month = $first_date ? $months[ (int) wp_date( 'n', $first_date, wp_timezone() ) - 1 ] : '';
-	$agenda[] = compact( 'workshop', 'settings', 'counts', 'open', 'month' );
+	$agenda[] = compact( 'workshop', 'settings', 'counts', 'open', 'month' ) + array(
+		'status' => $state['status'],
+		'priority' => $open ? ( $first_date ?: PHP_INT_MAX - 1 ) : PHP_INT_MAX,
+	);
 }
+usort( $agenda, static fn( $a, $b ) => $a['priority'] <=> $b['priority'] );
+$can_book = ! empty( $agenda[0]['open'] );
+$agenda_cta = $can_book ? '¡ Quierooo asistir !' : ( $agenda ? 'Avísame de nuevas fechas' : 'Consultar próximas fechas' );
 $status = isset( $_GET['taller_resultado'] ) && is_string( $_GET['taller_resultado'] ) ? sanitize_key( wp_unslash( $_GET['taller_resultado'] ) ) : '';
 $message = bsc_workshops_message( $status );
 $privacy_url = get_privacy_policy_url();
@@ -70,7 +73,7 @@ get_header();
 		<?php else : ?>
 			<img src="<?php echo esc_url( $assets . 'mesa.webp' ); ?>" alt="<?php echo esc_attr( $hero_alt ); ?>" width="1104" height="974" fetchpriority="high">
 		<?php endif; ?>
-		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" href="#talleres-agenda">¡ Quierooo asistir !</a>
+		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" href="#talleres-agenda"><?php echo esc_html( $agenda_cta ); ?></a>
 	</section>
 
 	<section class="bsc-workshops__wrap bsc-workshops__agenda" id="talleres-agenda" aria-labelledby="talleres-title">
@@ -128,7 +131,7 @@ get_header();
 	<?php get_template_part( 'plugins/talleres/gallery', null, compact( 'assets' ) ); ?>
 
 	<div class="bsc-workshops__photo-band">
-		<img src="<?php echo esc_url( $assets . 'rutina.webp' ); ?>" width="1320" height="1100" alt="" loading="lazy">
+		<img src="<?php echo esc_url( $assets . 'rutina.webp' ); ?>" width="1320" height="1100" alt="" loading="lazy" decoding="async" fetchpriority="low">
 		<p class="bsc-workshops__bubble bsc-workshops__bubble--question">¿Cuál es el verdadero <em>secreto</em><br> de los <em>coreanos</em>?</p>
 		<p class="bsc-workshops__bubble bsc-workshops__bubble--answer">¡Descúbrelo en nuestros <em>talleres K-Beauty</em>!<br> <em>¡Cada uno es diferente y único!</em></p>
 	</div>
@@ -155,7 +158,7 @@ get_header();
 				<li>20% OFF en K-Beauty</li>
 				<li>Taller coreano personalizado y exclusivo</li>
 			</ul>
-			<a class="bsc-workshops__button bsc-workshops__invitation-cta" href="#talleres-agenda">¡ Quiero ir a mi taller coreano!</a>
+			<a class="bsc-workshops__button bsc-workshops__invitation-cta" href="#talleres-agenda"><?php echo esc_html( $can_book ? '¡ Quiero ir a mi taller coreano!' : $agenda_cta ); ?></a>
 			<a class="bsc-workshops__private-link" href="<?php echo esc_url( bsc_get_whatsapp_url( 'talleres' ) ); ?>">¿Quieres un taller privado? Cumpleaños, despedidas, o solo con tu grupo...</a>
 		</div>
 	</section>

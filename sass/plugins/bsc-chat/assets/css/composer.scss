@@ -1,0 +1,94 @@
+// Zona de respuesta del chat: acciones, paneles y avisos. Reutiliza los tokens del módulo.
+.bsc-chat .bsc-chat__composer {
+	.bsc-chat__cmp-status {
+		margin: 0;
+		min-height: 1.4em;
+		font-size: 14px;
+		color: var(--bsc-muted, #666463);
+		flex-basis: 100%;
+	}
+
+	.bsc-chat__cmp-error {
+		margin: 0;
+		flex-basis: 100%;
+		border-left: 8px solid var(--bsc-wait, #fdf4c6);
+		padding: 8px 12px;
+		font-size: 14px;
+		color: var(--bsc-ink, #303030);
+	}
+
+	.bsc-chat__cmp-readonly {
+		margin: 0;
+	}
+
+	.bsc-chat__cmp-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		flex-basis: 100%;
+	}
+
+	.bsc-chat__cmp-panel {
+		flex-basis: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 12px;
+		background: var(--bsc-selected, #fdf1f5);
+		border: 1px solid var(--bsc-line, #dedcdb);
+		border-radius: 8px;
+	}
+
+	.bsc-chat__cmp-ask {
+		margin: 0;
+		flex-basis: 100%;
+	}
+
+	.bsc-chat__cmp-label {
+		display: grid;
+		gap: 4px;
+		flex-basis: 100%;
+		font-size: 14px;
+
+		select,
+		input {
+			min-height: 44px;
+			font-size: 16px;
+			border: 1px solid var(--bsc-line, #dedcdb);
+			border-radius: 8px;
+			padding: 6px 10px;
+			background: var(--bsc-surface, #fff);
+		}
+	}
+
+	// 16 px evita el zoom del teclado móvil; la zona segura mantiene visibles los botones.
+	textarea {
+		font-size: 16px;
+		line-height: 1.4;
+	}
+
+	button:focus-visible,
+	textarea:focus-visible,
+	select:focus-visible,
+	input:focus-visible {
+		outline: 2px solid var(--bsc-focus, #6b2340);
+		outline-offset: 2px;
+	}
+
+	button:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+}
+
+@media (max-width: 760px) {
+	.bsc-chat .bsc-chat__composer {
+		padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+
+		.bsc-chat__cmp-actions .bsc-chat__button,
+		.bsc-chat__cmp-panel .bsc-chat__button {
+			flex: 1 1 140px;
+		}
+	}
+}

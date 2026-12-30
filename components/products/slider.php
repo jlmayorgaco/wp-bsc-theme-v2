@@ -60,9 +60,14 @@
 			static $slider_instance = 0;
 
 			// Convert saved product tokens (legacy SKUs or product IDs) to eligible IDs.
+			$resolved = array_map( array( $this, 'resolveProductTokenToId' ), $this->skus );
+			if ( count( $resolved ) > 1 ) {
+				// Eligibility reads product metadata and terms before the slider query runs.
+				_prime_post_caches( array_values( array_unique( array_filter( $resolved ) ) ) );
+			}
 			$product_ids = array_values(
 				array_filter(
-					array_map( array( $this, 'resolveProductTokenToId' ), $this->skus ),
+					$resolved,
 					fn( $product_id ) => $this->isEligibleProductId( (int) $product_id )
 						&& !in_array( (int) $product_id, $this->excluded_product_ids, true )
 				)
@@ -105,6 +110,8 @@
 				return;
 			}
 
+			update_post_thumbnail_cache( $query );
+			wp_enqueue_script( 'bsc-2-0-product-slider-progress' );
 			$slug_class = $this->slug ? "bsc__slider--{$this->slug}" : '';
 			$slider_instance++;
 			$slider_id = 'bsc-product-slider-' . $slider_instance;
@@ -118,7 +125,7 @@
 				$query->the_post();
 				global $product;
 
-				if ($product instanceof WC_Product && $this->isEligibleProductId( $product->get_id() )) {
+				if ( $product instanceof WC_Product && $this->isEligibleProduct( $product ) ) {
 					$card = new BSC_Products_Card();
 					$card->setProduct( $product );
 					$card->render();
@@ -242,13 +249,15 @@
 			}
 
 			$product = wc_get_product( $product_id );
+			return $product instanceof WC_Product && $this->isEligibleProduct( $product );
+		}
 
+		private function isEligibleProduct( WC_Product $product ): bool {
 			if (function_exists( 'bsc_recommendation_product_is_eligible' )) {
 				return bsc_recommendation_product_is_eligible( $product );
 			}
 
-			return $product instanceof WC_Product
-			&& $product->get_status() === 'publish'
+			return $product->get_status() === 'publish'
 			&& $product->is_purchasable()
 			&& $product->is_in_stock();
 		}

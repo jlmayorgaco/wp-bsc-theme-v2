@@ -12,7 +12,11 @@ add_action(
 );
 
 function bsc_2_0_scripts() {
-	wp_enqueue_style( 'bsc-2-0-style', get_stylesheet_uri(), array(), bsc_get_asset_version( 'style.css' ) );
+	if ( bsc_uses_landing_assets() ) {
+		wp_enqueue_style( 'bsc-2-0-style', get_template_directory_uri() . '/storefront-landing.css', array(), bsc_get_asset_version( 'storefront-landing.css' ) );
+	} else {
+		wp_enqueue_style( 'bsc-2-0-style', get_stylesheet_uri(), array(), bsc_get_asset_version( 'style.css' ) );
+	}
 	wp_style_add_data( 'bsc-2-0-style', 'rtl', 'replace' );
 
 	$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/checkout/' );
@@ -34,6 +38,7 @@ function bsc_2_0_scripts() {
 			'theme_uri'    => get_template_directory_uri(),
 			'cart_url'     => $checkout_url,
 			'checkout_url' => $checkout_url,
+			'empty_guest_cart' => ! is_user_logged_in() && function_exists( 'WC' ) && WC()->cart instanceof WC_Cart && WC()->cart->is_empty() ? '1' : '',
 			'nonce'        => wp_create_nonce( 'bsc_ajax_action' ),
 		)
 	);
@@ -82,11 +87,12 @@ function bsc_2_0_scripts() {
 			'consent_required'  => function_exists( 'bsc_ga4_consent_required' ) ? bsc_ga4_consent_required() : true,
 			'measurement_id'    => function_exists( 'bsc_ga4_get_measurement_id' ) ? bsc_ga4_get_measurement_id() : '',
 			'meta_tracking'     => bsc_meta_tracking_allowed() ? '1' : '',
+			'sensitive_page'    => bsc_analytics_sensitive_request() ? '1' : '',
 		)
 	);
 
 	$needs_cart_script = is_front_page()
-		|| is_shop()
+		|| is_search()
 		|| is_product()
 		|| is_product_category()
 		|| is_product_tag()
@@ -104,16 +110,8 @@ function bsc_2_0_scripts() {
 		);
 	}
 
-	// Slider mobile hint
-	wp_enqueue_script(
-		'bsc-2-0-slider-mobile-hint',
-		get_template_directory_uri() . '/js/bsc-slider-mobile-hint.js',
-		array(),
-		bsc_get_asset_version( 'js/bsc-slider-mobile-hint.js' ),
-		true
-	);
-
-	wp_enqueue_script(
+	// Only enqueue this handle when a product slider actually renders.
+	wp_register_script(
 		'bsc-2-0-product-slider-progress',
 		get_template_directory_uri() . '/js/product-slider-progress.js',
 		array(),
@@ -123,6 +121,14 @@ function bsc_2_0_scripts() {
 
 	// Scripts solo en home
 	if (is_front_page()) {
+		wp_enqueue_script(
+			'bsc-2-0-slider-mobile-hint',
+			get_template_directory_uri() . '/js/bsc-slider-mobile-hint.js',
+			array(),
+			bsc_get_asset_version( 'js/bsc-slider-mobile-hint.js' ),
+			true
+		);
+
 		// Tabs - seccion favoritos por tipo de piel
 		wp_enqueue_script(
 			'bsc-2-0-tabs',
@@ -152,7 +158,7 @@ function bsc_2_0_scripts() {
 	}
 
 	// Filtros y category filter - solo en catalogo y paginas de categoria
-	if (is_shop() || is_product_category() || is_product_tag() || is_archive()) {
+	if ( is_product_category() || is_product_tag() ) {
 		// AJAX product filters (sidebar)
 		wp_enqueue_script(
 			'bsc-2-0-products-filters',
@@ -192,13 +198,16 @@ function bsc_2_0_scripts() {
 			true
 		);
 
-		wp_enqueue_script(
-			'bsc-2-0-abandoned-cart',
-			get_template_directory_uri() . '/js/abandoned-cart.js',
-			array(),
-			bsc_get_asset_version( 'js/abandoned-cart.js' ),
-			true
-		);
+		if ( ! is_wc_endpoint_url() && function_exists( 'bsc_abandoned_cart_authorized_email' )
+			&& '' !== bsc_abandoned_cart_authorized_email( get_current_user_id() ) ) {
+			wp_enqueue_script(
+				'bsc-2-0-abandoned-cart',
+				get_template_directory_uri() . '/js/abandoned-cart.js',
+				array(),
+				bsc_get_asset_version( 'js/abandoned-cart.js' ),
+				true
+			);
+		}
 	}
 
 	// Contact form - solo en la landing de contacto

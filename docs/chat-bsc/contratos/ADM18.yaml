@@ -1,0 +1,396 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM18 Guías de venta por tipo de pregunta
+  version: 0.5.0
+  description: >-
+    Topes de las listas (`priorities`, `situations`, `avoid`, `ask`): `maxItems` es lo que valida la ruta al recibir (un elemento más que el
+    límite de negocio, a propósito, para que el servidor conteste `too_long` con el campo en lugar de un 400 genérico). El límite que
+    aplica el dominio y que bloquea publicar va en `x-publish-max-items` (5, 7 y 10; `ask`, 3).
+
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). El equipo escribe, por tipo de pregunta,
+    una guía estructurada que orienta la redacción de IA14: tono, emojis, largo, qué destacar, categorías a priorizar, cuándo derivar, restricciones, frases a evitar, preguntas y un contexto breve. Hay un
+    borrador por equipo e intención con una versión que protege contra dos personas editando a la vez, una vista previa
+    sin efectos y una publicación con número propio. Despublicar retira la versión vigente y vuelve la anterior.
+    Una guía nunca sustituye los límites fijos de IA14: precio, stock, plazos y políticas salen de herramientas y
+    plantillas; salud, diagnóstico, privacidad y baja no cambian. Al publicar se rechaza la guía que intente cambiar
+    límites, precios, descuentos o políticas, prometa resultados, traiga datos concretos (importes, porcentajes,
+    teléfonos, enlaces, marcas o nombres de producto), hable de salud, pida un tono grosero, burlón, agresivo o
+    despectivo, pida un idioma distinto del español o pida saltarse reglas. Los rechazos devuelven el campo, un código
+    estable, la línea y el fragmento que motivó el rechazo (hasta 60 caracteres). Ninguna respuesta incluye datos de clientas.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /playbook:
+    get:
+      operationId: Playbook_list
+      tags: [Playbook]
+      summary: Una fila por tipo de pregunta con su borrador y su versión vigente
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
+      responses:
+        '200':
+          description: Siete tipos de pregunta, en un orden fijo.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    minItems: 7
+                    maxItems: 7
+                    items:
+                      $ref: '#/components/schemas/GuideSummary'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /playbook/{intent}:
+    get:
+      operationId: Playbook_get
+      tags: [Playbook]
+      summary: Borrador, versión vigente e historial de un tipo de pregunta
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
+      parameters:
+        - $ref: '#/components/parameters/Intent'
+      responses:
+        '200':
+          description: Estado vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guide'
+        '400': { description: Intención que no admite guía. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+  /playbook/{intent}/draft:
+    post:
+      operationId: Playbook_draft
+      tags: [Playbook]
+      summary: Guarda el borrador si la versión leída sigue vigente
+      description: >-
+        `version` es la del borrador que la persona leyó; 0 si todavía no había borrador. Un borrador puede contener
+        texto que aún no se puede publicar. Repetir con la misma Idempotency-Key devuelve el mismo resultado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
+      parameters:
+        - $ref: '#/components/parameters/Intent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftBody'
+      responses:
+        '200':
+          description: Estado tras guardar, con la versión nueva del borrador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guide'
+        '400': { description: Intención no permitida, forma inválida, valor fuera de vocabulario, un campo pasa de su límite o una prioridad no existe (`term_invalid`). }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: Otra persona guardó antes. La pantalla relee, conserva lo escrito y ofrece guardar sobre la versión actual. }
+        '503': { description: Fuente no disponible. }
+  /playbook/{intent}/preview:
+    post:
+      operationId: Playbook_preview
+      tags: [Playbook]
+      summary: Revisa un texto y muestra lo que recibiría el redactor, sin guardar ni publicar
+      description: >-
+        No escribe nada. Con `ok` verdadero devuelve el bloque exacto, saneado, que recibiría `ComposeReply`. Con `ok`
+        falso no devuelve bloque y lista los problemas con campo, código y línea.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Application\Assistant\ApplyPlaybook
+      parameters:
+        - $ref: '#/components/parameters/Intent'
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuideBody'
+      responses:
+        '200':
+          description: Resultado de la revisión.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preview'
+        '400': { description: Intención no permitida, forma inválida o valor fuera de vocabulario. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
+  /playbook/{intent}/publish:
+    post:
+      operationId: Playbook_publish
+      tags: [Playbook]
+      summary: Publica el borrador de la versión indicada, tras revisarlo
+      description: >-
+        La revisión corre bajo el bloqueo de la fila del borrador: lo que se revisa es lo que se publica. Si el texto ya
+        es el vigente no se crea otra versión y se devuelve la existente. Los números de versión no se reutilizan.
+        Repetir con la misma Idempotency-Key devuelve el mismo resultado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
+      parameters:
+        - $ref: '#/components/parameters/Intent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 0, maximum: 4294967295, description: Versión del borrador que la persona vio y revisó. El servidor responde 409 si no es la vigente. }
+      responses:
+        '200':
+          description: Estado tras publicar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guide'
+        '400': { description: Intención no permitida o forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: El borrador cambió o no existe. No se publica nada. }
+        '422': { description: La guía no pasa la revisión. No se publica nada. El motivo se pide a `Playbook_preview` con el mismo texto. }
+        '503': { description: Fuente no disponible. }
+  /playbook/{intent}/unpublish:
+    post:
+      operationId: Playbook_unpublish
+      tags: [Playbook]
+      summary: Retira la versión vigente y vuelve la anterior
+      description: >-
+        `number` es la versión vigente que la persona vio. Si hay una versión anterior sin retirar, pasa a ser la
+        vigente; si no, el asistente sigue solo con la personalidad general. El borrador no se borra.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/playbook.php
+      x-application: BSC\Chat\Infrastructure\Db\PlaybookStore
+      parameters:
+        - $ref: '#/components/parameters/Intent'
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [number]
+              properties:
+                number: { type: integer, minimum: 0, maximum: 4294967295, description: El servidor responde 409 si no es la versión vigente. }
+      responses:
+        '200':
+          description: Estado tras despublicar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guide'
+        '400': { description: Intención no permitida o forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: La versión vigente ya no es la que la persona vio, o no hay ninguna. }
+        '503': { description: Fuente no disponible. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  parameters:
+    Intent:
+      name: intent
+      in: path
+      required: true
+      description: Tipo de pregunta (valor de `Intent` de IA15). Saludo, pausa, rechazo de oferta y asesora no admiten guía.
+      schema:
+        type: string
+        enum: [stock, explore, price_concern, compare_sizes, lower_spend, buy, other]
+  schemas:
+    GuideBody:
+      type: object
+      additionalProperties: false
+      required: [tone, emoji, length, highlight, priorities, escalate, restrict, situations, avoid, ask, context]
+      description: >-
+        Guía estructurada. Casi todo sale de vocabularios cerrados, incluidas las preguntas de seguimiento (`ask`, claves
+        de un catálogo). El texto abierto es solo `context` y `avoid` (frases que solo quitan). Un valor fuera de
+        vocabulario responde 400.
+      properties:
+        tone: { type: string, enum: [inherit, close, professional, enthusiastic, brief], description: 'Sin indicación, cercana, profesional, entusiasta o breve.' }
+        emoji: { type: string, enum: [inherit, none, one, some], description: 'Sin indicación, ninguno, uno como máximo o algunos.' }
+        length: { type: string, enum: [inherit, short, medium] }
+        highlight:
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items: { type: string, enum: [texture, size_yield, routine_step, shipping, authenticity, ingredients, usage] }
+        priorities:
+          type: array
+          maxItems: 6
+          x-publish-max-items: 5
+          uniqueItems: true
+          description: IDs de término de `product_cat` (categorías o marcas). Nunca texto; un ID inexistente se rechaza con `term_invalid`.
+          items: { type: integer, minimum: 1 }
+        escalate:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          description: Cuándo ofrecer pasar con una asesora.
+          items: { type: string, enum: [health, pregnancy, claim, order_problem, human, unsure] }
+        restrict:
+          type: array
+          maxItems: 11
+          uniqueItems: true
+          description: Restricciones. Solo prohíben.
+          items: { type: string, enum: [no_discounts, no_promises, spanish_only, no_pushing, no_caps, no_diagnose, no_personal_data, no_price_change, no_invent_promos, one_question, no_exclamations] }
+        situations:
+          type: array
+          maxItems: 8
+          x-publish-max-items: 7
+          uniqueItems: true
+          description: Situaciones frecuentes. Cada casilla se vuelve una frase fija de plantilla.
+          items: { type: string, enum: [size_doubt, first_purchase, gift, sensitive_skin, compares_prices, asks_original, full_routine] }
+        avoid:
+          type: array
+          maxItems: 11
+          x-publish-max-items: 10
+          description: >-
+            Frases a evitar: filtro de salida, no instrucción. No se envían al modelo. IA25 llama a
+            `ApplyPlaybook::contains_avoided(respuesta, intención)`, que normaliza igual la respuesta y las frases
+            (`normalize_text`: NFKC y ligaduras, sin caracteres de formato, minúsculas, sin acentos, «ı» como «i», lo que
+            no es letra ni número como espacio) y compara por palabra o frase completa («cura» no salta con
+            «procura»). Si devuelve una frase, la respuesta pasa a traspaso. Hasta 60 caracteres (puntos de código).
+            Solo se rechazan marcadores, rótulos, enlaces, contactos y datos personales (`markup`, `label`, `personal`,
+            `facts`), la que queda vacía al normalizar (`empty`, p. ej. solo emojis o «!!!») y la de una sola palabra de
+            menos de 4 letras o hecha solo de palabras vacías como «a», «de», «la», «el», «que», «y», «en», «con» (`too_short`).
+          items: { type: string, maxLength: 240 }
+        ask:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          description: >-
+            Preguntas de seguimiento: claves del catálogo cerrado `Playbook::ASKS` (19 preguntas escritas por el
+            sistema, p. ej. `skin_type` = «¿Cuál es tu tipo de piel?»). El equipo no escribe la pregunta. Hasta 3 por
+            guía (una guía es de una sola intención): más responde `too_long` y una clave fuera del catálogo se
+            rechaza con `unknown`. El bloque del modelo solo lleva `[[ask:1]] … [[ask:N]]` (ComposeReply quita los
+            corchetes: llega como «ask:N») y IA25 sustituye cada marcador con el texto de `follow_ups_for`. Las
+            preguntas libres de una guía guardada antes de 0.5.0 se descartan al leerla y la vista previa lo avisa.
+          items: { type: string, maxLength: 64 }
+        context: { type: string, maxLength: 1200, description: 'Nota para el equipo (`team_note_for`). Nunca llega al modelo ni a la clienta. Límite efectivo 300 puntos de código; solo se revisa el marcado.' }
+    DraftBody:
+      allOf:
+        - $ref: '#/components/schemas/GuideBody'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, maximum: 4294967295, minimum: 0 }
+    Draft:
+      allOf:
+        - $ref: '#/components/schemas/GuideBody'
+        - type: object
+          required: [version, updated_at]
+          properties:
+            version: { type: integer, minimum: 1 }
+            updated_at: { type: string, format: date-time }
+    Live:
+      allOf:
+        - $ref: '#/components/schemas/GuideBody'
+        - type: object
+          required: [number, published_at]
+          properties:
+            number: { type: integer, minimum: 1 }
+            published_at: { type: string, format: date-time }
+    GuideSummary:
+      type: object
+      additionalProperties: false
+      required: [intent, draft, live, versions]
+      properties:
+        intent: { type: string }
+        draft: { oneOf: [{ $ref: '#/components/schemas/Draft' }, { type: 'null' }] }
+        live: { oneOf: [{ $ref: '#/components/schemas/Live' }, { type: 'null' }] }
+        versions: { type: integer, minimum: 0, description: Versiones publicadas alguna vez, incluidas las retiradas. }
+    Guide:
+      allOf:
+        - $ref: '#/components/schemas/GuideSummary'
+        - type: object
+          required: [history]
+          properties:
+            history:
+              type: array
+              maxItems: 20
+              description: De la más nueva a la más vieja.
+              items:
+                type: object
+                additionalProperties: false
+                required: [number, active, published_at]
+                properties:
+                  number: { type: integer, minimum: 1 }
+                  active: { type: boolean, description: Solo la versión vigente. }
+                  published_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [field, code, line, fragment]
+      properties:
+        field:
+          type: string
+          enum: [priorities, avoid, ask, context, '*']
+          description: "`*` afecta a toda la guía."
+        code:
+          type: string
+          enum: [empty, too_long, block_too_long, unknown, too_short, term, personal, role, promise, health, price, override, hostile, language, markup, label, facts, unsafe]
+        line:
+          type: integer
+          minimum: 0
+          description: Elemento (pregunta, frase) o línea dentro del campo, desde 1. 0 si afecta a todo el campo.
+        fragment:
+          type: string
+          maxLength: 63
+          description: Trozo del texto que motivó el rechazo (hasta 60 caracteres y «…»), para decir qué corregir. Vacío si no aplica.
+    Preview:
+      type: object
+      additionalProperties: false
+      required: [ok, problems, block, length, limit, trimmed, withheld, follow_ups, note, avoid, warnings]
+      properties:
+        ok: { type: boolean }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/Problem' }
+        block: { type: string, description: 'Zona «Lo que recibe el asistente»: solo casillas, IDs y plantillas fijas; ningún texto libre. Vacío si `ok` es falso.' }
+        length: { type: integer, minimum: 0 }
+        limit: { type: integer, maximum: 900, description: 'Tope del bloque; menor si el estilo de ADM05 ocupa parte de los 1200 de IA14.' }
+        trimmed:
+          type: array
+          items: { type: string, enum: [ask, situations, priorities] }
+          description: 'Partes recortadas para caber, en este orden: la línea de preguntas, las situaciones y las prioridades. Las restricciones y el estilo nunca.'
+        follow_ups:
+          type: array
+          items: { type: string }
+          description: 'Zona «Preguntas que puede ofrecer»: los textos del catálogo de las claves elegidas, tal cual los leería la clienta.'
+        note:
+          type: string
+          description: 'Zona «Nota para el equipo». Vacía si `ok` es falso.'
+        avoid:
+          type: array
+          items: { type: string }
+          description: Frases del filtro de salida, normalizadas con `normalize_text` (la misma que usa `contains_avoided`).
+        warnings:
+          type: array
+          items: { type: string }
+          description: 'Avisos que no impiden publicar; hoy, cuántas preguntas escritas a mano se descartaron al leer una guía anterior a 0.5.0.'
+        withheld:
+          type: array
+          items: { type: integer }
+          description: IDs de prioridad cuyo nombre (una marca, o un nombre que no pasa la revisión de texto) no puede viajar como texto; se entregan por `priorities_for`.

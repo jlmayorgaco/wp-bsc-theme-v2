@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · CAN05 Recuperar mensajes, acuses y borradores al reconectar
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que solo recibe el parámetro `sync` y tres campos opcionales de
+    `MessagePage`). No añade rutas: fija cómo se recupera un hilo al reconectar con `GET /threads/{thread_id}/messages?sync=`
+    (`Inbox_history`). Sin `sync` la lectura es la de siempre (`before`, `limit`, newest first). Con `sync` la respuesta
+    es ascendente y lleva `cursor`, `snapshot` y, si corresponde, `gap`. Todo sale de la misma lectura autorizada que el historial:
+    quien pierde el permiso o el hilo recibe el mismo 404 o 403 que en cualquier lectura, y nunca hay notas privadas ni avisos
+    internos. Se respeta If-None-Match: un cuerpo idéntico responde 304 (PERF04).
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths: {}
+components:
+  schemas:
+    SyncCursor:
+      description: >-
+        Texto opaco `<secuencia>.<HMAC-SHA256>`. La firma cubre equipo, persona e hilo, así que un cursor de otra persona, de otro
+        hilo, de otro equipo o alterado no se rechaza: se trata como ausente y la respuesta es una instantánea (`snapshot=true`,
+        `gap=true`). Se devuelve en cada respuesta con `sync` y el cliente lo guarda solo en memoria, por hilo y por persona;
+        purgar la sesión o perder el hilo lo borra. `start` pide la instantánea inicial sin hueco.
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: '^[A-Za-z0-9._-]{1,200}$'
+    SyncOverlap:
+      description: >-
+        Con cursor válido se devuelven las secuencias visibles posteriores a `cursor - 20`: lo nuevo y los últimos 20 puestos por
+        debajo, para que acuses (aceptado, entregado, leído, fallido, por confirmar) de lo ya mostrado lleguen otra vez. El cliente
+        une por secuencia sin duplicar y el estado de entrega nunca retrocede (aceptado < entregado < leído; un fallo o una duda
+        no bajan una entrega confirmada). Un acuse a más de 20 secuencias del cursor se recupera al reabrir el hilo.
+      type: integer
+      const: 20
+    SyncSnapshot:
+      description: >-
+        `snapshot=true` cuando no hay cursor válido o la distancia supera el presupuesto (4 páginas internas, 200 mensajes): se
+        devuelven los mensajes más recientes en orden ascendente y `next_cursor` (exclusivo) para paginar lo anterior con
+        `before`. `gap=true` solo si se pidió con un cursor que no se pudo enlazar: el cliente sustituye lo mostrado e indica que
+        faltan mensajes intermedios que no están en el registro propio; nunca se promete historial que Meta no entrega de nuevo.
+      type: object
+      additionalProperties: false
+      properties:
+        snapshot: { type: boolean }
+        gap: { type: boolean }
+        next_cursor: { type: string, minLength: 1, maxLength: 512 }

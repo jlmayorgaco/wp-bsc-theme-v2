@@ -43,6 +43,25 @@ final class BSC_DB_Lock {
 		}
 	}
 
+	/** Use savepoints for stock operations inside an InnoDB transaction owned by the caller. */
+	public static function within_existing_transaction( callable $callback ) {
+		global $wpdb;
+		if ( self::$transaction_depth > 0 ) {
+			return $callback();
+		}
+		// Without a transaction MySQL accepts SAVEPOINT, but cannot release it.
+		if ( false === $wpdb->query( 'SAVEPOINT bsc_outer_probe' ) ||
+			false === $wpdb->query( 'RELEASE SAVEPOINT bsc_outer_probe' ) ) {
+			throw new RuntimeException( 'bsc_outer_transaction_required' );
+		}
+		++self::$transaction_depth;
+		try {
+			return $callback();
+		} finally {
+			--self::$transaction_depth;
+		}
+	}
+
 	/** Keep domain data and its idempotency marker in the same InnoDB transaction. */
 	public static function transaction( callable $callback ) {
 		global $wpdb;

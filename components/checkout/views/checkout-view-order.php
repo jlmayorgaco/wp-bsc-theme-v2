@@ -1,1 +1,3 @@
-//http://bsc2.local/order-received/14558/?key=wc_order_KXQWufkPwqX9y
+<?php
+/** Reserved order view. Never embed a checkout URL or order key here. */
+defined( 'ABSPATH' ) || exit;

@@ -1,0 +1,124 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM08 Automatizaciones
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Dos rutas: listar las once automatizaciones de
+    seguimiento con su interruptor, espera, plantilla y embudo, y cambiar una. Todas arrancan apagadas. En WhatsApp, encender exige
+    una plantilla aprobada por Meta; apagar cancela, en la misma transacción, lo que esa automatización tenía agendado. El embudo
+    entrega enviados, entregados, respuestas y ventas como enteros o null: un dato que no existe es null y nunca 0. Ninguna ruta
+    recibe ni devuelve datos de una persona. Las rutas quedan inertes hasta que el módulo conecte un controlador sobre
+    AutomationQueries (plan en docs/chat-bsc/evidencia/ADM08.md).
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /automations:
+    get:
+      operationId: Automations_list
+      x-wp-capability: bsc_chat_followup
+      x-descriptor: plugins/bsc-chat/routes/automations.php
+      x-application: BSC\Chat\Application\Outreach\AutomationQueries
+      summary: Las automatizaciones del canal del equipo
+      responses:
+        '200':
+          description: Versión del conjunto y una entrada por automatización, en orden fijo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Automations' }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '503': { description: Estado guardado ilegible o fuente caída. }
+  /automations/{automation_key}:
+    put:
+      operationId: Automations_update
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/automations.php
+      x-application: BSC\Chat\Application\Outreach\AutomationQueries
+      summary: Enciende, apaga o ajusta una automatización
+      parameters:
+        - { name: automation_key, in: path, required: true, schema: { $ref: '#/components/schemas/AutomationKey' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1, maximum: 4294967295, description: Versión del conjunto que vio quien edita. }
+                enabled: { type: boolean }
+                delay_minutes: { type: integer, minimum: 15, maximum: 129600 }
+                template_name: { type: string, minLength: 1, maxLength: 128, pattern: '^[a-z0-9_]{1,128}$', description: Nombre de una plantilla registrada. }
+              description: Al menos uno de enabled, delay_minutes o template_name.
+      responses:
+        '200':
+          description: Nueva versión, la automatización y cuántos trabajos agendados se cancelaron al apagarla.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, item, cancelled]
+                properties:
+                  version: { type: integer }
+                  item: { $ref: '#/components/schemas/AutomationState' }
+                  cancelled: { type: integer, minimum: 0 }
+        '400': { description: Cuerpo inválido o sin ningún cambio. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración. }
+        '404': { description: Automatización desconocida. }
+        '409': { description: Versión vieja, o se pide encender sin plantilla aprobada. Vuelve a leer la lista; `missing` dice qué falta. }
+        '503': { description: No se pudo guardar o cancelar; no queda ningún cambio a medias. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    AutomationKey:
+      type: string
+      enum: [cart, payment_failed, repurchase, not_bought, welcome, reactivation, points_expiring, birthday, review, restock, cod]
+    AutomationState:
+      type: object
+      required: [enabled, delay_minutes, template_name]
+      properties:
+        enabled: { type: boolean }
+        delay_minutes: { type: integer }
+        template_name: { type: [string, 'null'] }
+    Funnel:
+      type: object
+      required: [sent, delivered, replies, sales]
+      description: Enteros no negativos o null (sin dato). Nunca 0 por ausencia.
+      properties:
+        sent: { type: [integer, 'null'], minimum: 0 }
+        delivered: { type: [integer, 'null'], minimum: 0 }
+        replies: { type: [integer, 'null'], minimum: 0 }
+        sales: { type: [integer, 'null'], minimum: 0 }
+    Automations:
+      type: object
+      required: [version, items]
+      properties:
+        version: { type: integer, minimum: 1 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, label, trigger, channel, enabled, delay_minutes, template_name, template_status, requires, can_enable, missing, funnel]
+            properties:
+              key: { $ref: '#/components/schemas/AutomationKey' }
+              label: { type: string }
+              trigger: { type: string }
+              channel: { type: string }
+              enabled: { type: boolean }
+              delay_minutes: { type: integer }
+              template_name: { type: [string, 'null'] }
+              template_status: { type: [string, 'null'], enum: [approved, pending_meta, rejected, null] }
+              requires: { type: boolean, description: El canal exige plantilla aprobada. }
+              can_enable: { type: boolean }
+              missing:
+                type: array
+                items: { type: string, enum: [template_missing, template_not_found, template_pending, template_rejected] }
+              funnel: { $ref: '#/components/schemas/Funnel' }

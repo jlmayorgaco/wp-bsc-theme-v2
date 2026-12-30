@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM20 Claves de proveedores
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Estado, guardado, borrado de las claves de
+    los proveedores y generación única de la clave de cifrado. Las claves viven en un archivo de entorno del servidor
+    (`BSC_CHAT_ENV_FILE` o `bsc-chat.env` junto a la carpeta de WordPress), fuera de la raíz web. Orden de lectura: variable
+    de entorno, constante de PHP, archivo.
+
+    Reglas de seguridad. Ninguna respuesta, error ni auditoría incluye el valor de una clave. `last4` solo sale si la clave
+    tiene 12 caracteres o más y nunca para la clave de cifrado. Cada operación exige `bsc_chat_configure` y `manage_options`,
+    nonce de sesión REST y, en las que escriben, `Idempotency-Key`. Una clave definida por el servidor (`env`, `constant`) es
+    de solo lectura. Auditoría: entidad `provider_key`, acciones `set.<id>`, `delete.<id>` y `generate.encryption`.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /providers:
+    get:
+      operationId: Providers_status
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/providers.php
+      responses:
+        '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso. }
+  /providers/{provider}:
+    parameters:
+      - { name: provider, in: path, required: true, schema: { type: string, enum: [deepseek, openai, anthropic, gemini, transcriber, meta_token, meta_app, meta_verify, meta_ig_token, meta_ig_app, meta_ig_verify] } }
+    put:
+      operationId: Providers_save
+      summary: Guarda o reemplaza la clave en el archivo. Repetir el mismo valor no cambia nada ni audita.
+      x-wp-capability: bsc_chat_configure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: { type: string, minLength: 8, maxLength: 512, pattern: '^[\x21\x23-\x26\x28-\x5b\x5d-\x5f\x61-\x7e]+$', writeOnly: true }
+      responses:
+        '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        '400': { description: Proveedor o valor no admitidos (controles, espacios, comillas, barra invertida, longitud). }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
+        '409': { description: La clave la define el servidor, o la misma Idempotency-Key llegó con otro cuerpo. }
+        '503': { description: El archivo no se puede escribir o su ruta está dentro de la raíz web. }
+    delete:
+      operationId: Providers_delete
+      summary: Borra la clave del archivo. Si no estaba, no hace nada.
+      x-wp-capability: bsc_chat_configure
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } }
+      responses:
+        '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        '400': { description: Proveedor no admitido o sin `confirm` verdadero. }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
+        '409': { description: La clave la define el servidor. }
+        '503': { description: El archivo no se puede escribir. }
+  /providers/encryption/generate:
+    post:
+      operationId: Providers_generate
+      summary: Genera la clave de cifrado (32 bytes aleatorios en base64) una sola vez. Nunca reemplaza una existente.
+      x-wp-capability: bsc_chat_configure
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } }
+      responses:
+        '200': { description: Estado sin valores., content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        '400': { description: Sin `confirm` verdadero. }
+        '401': { description: Sesión vencida o nonce ausente. }
+        '403': { description: Sin la capacidad exigida o fuera del ámbito del objeto. }
+        '409': { description: Ya existe una clave de cifrado (servidor o archivo). }
+        '503': { description: El archivo no se puede escribir. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    Confirm:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm: { type: boolean }
+    Status:
+      type: object
+      additionalProperties: false
+      required: [providers, encryption, file]
+      properties:
+        providers:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, configured, last4, source, updated_at, writable, connected]
+            properties:
+              id: { type: string }
+              name: { type: string, description: Nombre de la variable. }
+              configured: { type: boolean }
+              last4: { type: [string, 'null'], description: Últimos 4 caracteres si la clave tiene 12 o más. }
+              source: { type: string, enum: [env, constant, file, none] }
+              updated_at: { type: [string, 'null'], format: date-time, description: Solo para `file`. }
+              writable: { type: boolean, description: El archivo se puede escribir y la clave no viene del servidor. }
+              connected: { type: boolean, description: Hay adaptador en el chat. }
+        encryption:
+          type: object
+          additionalProperties: false
+          required: [name, configured, source, updated_at, usable, lost, mismatch, can_generate]
+          properties:
+            name: { type: string }
+            configured: { type: boolean }
+            source: { type: string, enum: [env, constant, file, none] }
+            updated_at: { type: [string, 'null'] }
+            usable: { type: boolean, description: Base64 de al menos 32 bytes. }
+            lost: { type: boolean, description: Falta la clave pero hay testigo de una anterior o datos cifrados; no se ofrece generar. }
+            mismatch: { type: boolean, description: La clave presente no coincide con el testigo de esta instalación; el módulo no arranca con ella. }
+            can_generate: { type: boolean, description: Sin clave, sin testigo ni datos cifrados, y con el archivo escribible. }
+        file:
+          type: object
+          additionalProperties: false
+          required: [path, writable, reason]
+          properties:
+            path: { type: [string, 'null'] }
+            writable: { type: boolean }
+            reason: { type: [string, 'null'], enum: [no_location, invalid_path, inside_web_root, default_inside_web_root, directory_missing, unreadable, not_writable, null] }

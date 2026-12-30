@@ -2,7 +2,13 @@
 defined( 'ABSPATH' ) || exit;
 
 $slides = array();
-foreach ( bsc_workshops_gallery_ids() as $id ) {
+$video_ids = bsc_workshops_gallery_ids();
+if ( $video_ids ) {
+	_prime_post_caches( $video_ids, false, true );
+	$cover_ids = array_filter( array_map( 'get_post_thumbnail_id', $video_ids ) );
+	_prime_post_caches( array_values( array_unique( $cover_ids ) ), false, true );
+}
+foreach ( $video_ids as $id ) {
 	$slides[] = array(
 		'title'  => get_the_title( $id ),
 		'video'  => wp_get_attachment_url( $id ),
@@ -27,7 +33,9 @@ $active = $count >= 3 ? 1 : 0;
 			<?php foreach ( $slides as $index => $slide ) : ?>
 				<figure class="bsc-workshops__slide"<?php if ( $index <= $active + 1 ) : ?> data-position="<?php echo esc_attr( $index - $active ); ?>"<?php endif; ?>>
 					<?php if ( $slide['video'] ) : ?>
-						<video src="<?php echo esc_url( $slide['poster'] ? $slide['video'] : $slide['video'] . '#t=0.001' ); ?>"<?php if ( $slide['poster'] ) : ?> poster="<?php echo esc_url( $slide['poster'] ); ?>"<?php endif; ?> preload="<?php echo $index <= $active + 1 ? 'metadata' : 'none'; ?>" controls playsinline aria-labelledby="talleres-video-caption-<?php echo esc_attr( $index ); ?>"></video>
+						<video src="<?php echo esc_url( $slide['poster'] ? $slide['video'] : $slide['video'] . '#t=0.001' ); ?>"
+							<?php if ( $slide['poster'] ) : ?>data-poster="<?php echo esc_url( $slide['poster'] ); ?>"<?php endif; ?>
+							preload="none" controls playsinline aria-labelledby="talleres-video-caption-<?php echo esc_attr( $index ); ?>"></video>
 					<?php else : ?>
 						<img src="<?php echo esc_url( $slide['poster'] ); ?>" alt="" width="720" height="1278" loading="lazy">
 					<?php endif; ?>

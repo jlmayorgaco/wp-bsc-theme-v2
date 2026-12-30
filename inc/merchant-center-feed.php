@@ -16,7 +16,8 @@ function bsc_merchant_center_is_enabled(): bool {
 }
 
 function bsc_merchant_center_xml( $value ): string {
-	return htmlspecialchars( wp_strip_all_tags( (string) $value ), ENT_XML1 | ENT_COMPAT, 'UTF-8' );
+	$plain = html_entity_decode( wp_strip_all_tags( (string) $value ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	return htmlspecialchars( $plain, ENT_XML1 | ENT_COMPAT | ENT_DISALLOWED | ENT_SUBSTITUTE, 'UTF-8' );
 }
 
 function bsc_merchant_center_price( WC_Product $product, ?float $override_price = null ): string {
@@ -24,6 +25,10 @@ function bsc_merchant_center_price( WC_Product $product, ?float $override_price 
 		? (float) wc_get_price_to_display( $product )
 		: (float) wc_get_price_to_display( $product, array( 'price' => $override_price ) );
 
+	return bsc_merchant_display_price( $price );
+}
+
+function bsc_merchant_display_price( float $price ): string {
 	return number_format( max( 0, $price ), 2, '.', '' ) . ' ' . get_woocommerce_currency();
 }
 
@@ -36,7 +41,8 @@ function bsc_merchant_center_get_brand( WC_Product $product, ?WC_Product $parent
 		}
 	}
 
-	return (string) get_option( 'bsc_merchant_feed_default_brand', get_bloginfo( 'name' ) );
+	// The seller's name is not a fallback manufacturer for a multi-brand store.
+	return '';
 }
 
 function bsc_merchant_center_get_identifier( WC_Product $product ): array {
@@ -68,44 +74,124 @@ function bsc_merchant_center_get_identifier( WC_Product $product ): array {
 	}
 
 	return array(
-		'gtin' => preg_replace( '/[^0-9]/', '', $gtin ),
+		'gtin' => function_exists( 'bsc_seo_valid_gtin' ) ? bsc_seo_valid_gtin( $gtin ) : '',
 		'mpn'  => sanitize_text_field( $mpn ),
 	);
 }
 
+/** A missing value in WooCommerce does not prove the manufacturer assigned none. */
+function bsc_merchant_identifier_status( WC_Product $product, array $identifiers ): string {
+	if ( function_exists( 'bsc_product_needs_option_identifiers' ) && bsc_product_needs_option_identifiers( $product ) ) {
+		return 'pending';
+	}
+	if ( '' !== $identifiers['gtin'] || '' !== $identifiers['mpn'] ) {
+		return 'supplied';
+	}
+	if ( 'not_assigned' !== $product->get_meta( '_bsc_identifier_review', true ) ) {
+		return 'pending';
+	}
+	// A malformed GTIN needs review. Never translate failed validation into "no".
+	foreach ( array( '_global_unique_id', '_gtin', '_wc_gpf_gtin', '_bsc_gtin', 'gtin' ) as $key ) {
+		if ( '' !== trim( (string) get_post_meta( $product->get_id(), $key, true ) ) ) {
+			return 'pending';
+		}
+	}
+	return 'not_assigned';
+}
+
+add_action( 'woocommerce_product_options_inventory_product_data', static function (): void {
+	woocommerce_wp_select( array(
+		'id'          => '_bsc_identifier_review',
+		'label'       => 'Identificadores de fabricante',
+		'options'     => array(
+			''             => 'Pendiente o con códigos informados',
+			'not_assigned' => 'Confirmado sin GTIN ni MPN asignados',
+		),
+		'description' => 'Confirma la ausencia con el fabricante. Si hay varios tonos o tamaños, los códigos del producto principal no se aplican a cada opción.',
+		'desc_tip'    => true,
+	) );
+} );
+
+// Native WooCommerce variations already expose their own GTIN. Review the MPN and absence separately.
+add_action( 'woocommerce_variation_options_pricing', static function ( $index, $data, $post ): void {
+	woocommerce_wp_text_input( array(
+		'id'            => 'bsc_variation_mpn_' . (int) $index,
+		'name'          => 'bsc_variation_mpn[' . (int) $index . ']',
+		'value'         => get_post_meta( $post->ID, '_bsc_mpn', true ),
+		'label'         => 'MPN de la variante',
+		'wrapper_class' => 'form-row form-row-first',
+	) );
+	woocommerce_wp_select( array(
+		'id'            => 'bsc_variation_review_' . (int) $index,
+		'name'          => 'bsc_variation_review[' . (int) $index . ']',
+		'value'         => get_post_meta( $post->ID, '_bsc_identifier_review', true ),
+		'label'         => 'Identificadores de la variante',
+		'wrapper_class' => 'form-row form-row-last',
+		'options'       => array(
+			''             => 'Pendiente o con códigos informados',
+			'not_assigned' => 'Confirmado sin GTIN ni MPN asignados',
+		),
+	) );
+}, 10, 3 );
+
+add_action( 'woocommerce_admin_process_variation_object', static function ( WC_Product_Variation $variation, $index ): void {
+	if ( ! current_user_can( 'edit_post', $variation->get_parent_id() ) ) {
+		return;
+	}
+	// WooCommerce verifies the variation form nonce before processing its objects.
+	$mpn    = $_POST['bsc_variation_mpn'][ $index ] ?? null;
+	$review = $_POST['bsc_variation_review'][ $index ] ?? null;
+	if ( is_string( $mpn ) ) {
+		$mpn = sanitize_text_field( wp_unslash( $mpn ) );
+		if ( '' === $mpn ) {
+			$variation->delete_meta_data( '_bsc_mpn' );
+		} else {
+			$variation->update_meta_data( '_bsc_mpn', $mpn );
+		}
+	}
+	if ( 'not_assigned' === $review ) {
+		$variation->update_meta_data( '_bsc_identifier_review', 'not_assigned' );
+	} elseif ( '' === $review ) {
+		$variation->delete_meta_data( '_bsc_identifier_review' );
+	}
+}, 10, 2 );
+
+// WooCommerce checks the product editing nonce before invoking this hook.
+add_action( 'woocommerce_admin_process_product_object', static function ( WC_Product $product ): void {
+	if ( ! current_user_can( 'edit_post', $product->get_id() ) || ! isset( $_POST['_bsc_identifier_review'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		return;
+	}
+	if ( 'not_assigned' === $_POST['_bsc_identifier_review'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Exact allowlist.
+		$product->update_meta_data( '_bsc_identifier_review', 'not_assigned' );
+	} else {
+		$product->delete_meta_data( '_bsc_identifier_review' );
+	}
+} );
+
 function bsc_merchant_center_get_item_id( WC_Product $product ): string {
-	$item_id = $product->get_sku();
+	// In view context WooCommerce falls back to the parent SKU for every unnumbered variation.
+	$item_id = trim( (string) $product->get_sku( $product instanceof WC_Product_Variation ? 'edit' : 'view' ) );
 	if ( '' === $item_id ) {
 		$item_id = 'BSC-' . $product->get_id();
 	}
 	$item_id = preg_replace( '/\s+/', '-', trim( (string) $item_id ) );
 
-	return substr( $item_id, 0, 50 );
+	return mb_substr( $item_id, 0, 50, 'UTF-8' );
 }
 
 function bsc_merchant_center_get_description( WC_Product $product, ?WC_Product $parent = null ): string {
-	$description = bsc_seo_get_post_meta_value( $product->get_id(), '_bsc_seo_description' );
-
-	if ( '' === $description ) {
-		$description = $product->get_short_description();
-		if ( '' === $description ) {
-			$description = $product->get_description();
-		}
-	}
-
-	if ( '' === trim( wp_strip_all_tags( $description ) ) && $parent instanceof WC_Product ) {
-		$description = bsc_seo_get_post_meta_value( $parent->get_id(), '_bsc_seo_description' );
-		if ( '' === $description ) {
-			$description = $parent->get_short_description();
-			if ( '' === $description ) {
-				$description = $parent->get_description();
+	foreach ( array_filter( array( $product, $parent ) ) as $source ) {
+		$fields = array( bsc_seo_get_post_meta_value( $source->get_id(), '_bsc_seo_description' ), $source->get_short_description(), $source->get_description() );
+		foreach ( $fields as $field ) {
+			$text = preg_replace( '~<(?:br\s*/?|/(?:li|p|div|h[1-6]))>~i', ' ', (string) $field );
+			$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$text = trim( preg_replace( '/\s+/u', ' ', bsc_clean_product_description( $text ) ) ?? '' );
+			if ( '' !== $text ) {
+				return wp_trim_words( $text, 120, '' );
 			}
 		}
 	}
-
-	$description = preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $description ) );
-
-	return wp_trim_words( $description, 120, '' );
+	return '';
 }
 
 function bsc_merchant_center_get_title( WC_Product $product, ?WC_Product $parent = null ): string {
@@ -122,7 +208,15 @@ function bsc_merchant_center_get_title( WC_Product $product, ?WC_Product $parent
 		}
 	}
 
-	return wp_trim_words( preg_replace( '/\s+/', ' ', $title ), 22, '' );
+	$title = wp_trim_words( preg_replace( '/\s+/', ' ', $title ), 22, '' );
+	if ( $product->is_type( 'simple' ) && '' !== trim( $title ) ) {
+		$choice = bsc_get_product_lowest_available_price( $product )['option_name'] ?? '';
+		if ( '' !== $choice && false === mb_stripos( $title, $choice ) ) {
+			$suffix = ' - ' . mb_substr( $choice, 0, 75 );
+			$title = rtrim( mb_substr( $title, 0, 150 - mb_strlen( $suffix ) ) ) . $suffix;
+		}
+	}
+	return $title;
 }
 
 function bsc_merchant_center_get_image_urls( WC_Product $product, ?WC_Product $parent = null ): array {
@@ -156,15 +250,11 @@ function bsc_merchant_center_get_image_urls( WC_Product $product, ?WC_Product $p
 function bsc_merchant_center_get_availability( WC_Product $product ): string {
 	$stock_status = $product->get_stock_status();
 
-	if ( 'instock' === $stock_status ) {
-		return 'in_stock';
-	}
-
 	if ( 'onbackorder' === $stock_status ) {
 		return 'backorder';
 	}
 
-	return 'out_of_stock';
+	return $product->is_in_stock() ? 'in_stock' : 'out_of_stock';
 }
 
 function bsc_merchant_center_get_product_type( WC_Product $product, ?WC_Product $parent = null ): string {
@@ -186,21 +276,38 @@ function bsc_merchant_center_get_product_type( WC_Product $product, ?WC_Product 
 }
 
 function bsc_merchant_center_product_is_feedable( WC_Product $product, ?WC_Product $parent = null ): bool {
-	$catalog_product = $parent instanceof WC_Product ? $parent : $product;
+	return '' === bsc_merchant_center_exclusion_reason( $product, $parent );
+}
 
-	if ( 'hidden' === $catalog_product->get_catalog_visibility() ) {
-		return false;
+/** A stable reason lets a catalog audit explain every omission without exporting private copy. */
+function bsc_merchant_center_exclusion_reason( WC_Product $product, ?WC_Product $parent = null ): string {
+	$catalog_product = $parent instanceof WC_Product ? $parent : $product;
+	$id = $catalog_product->get_id();
+
+	if ( 'publish' !== $product->get_status() || 'publish' !== $catalog_product->get_status()
+		|| 'hidden' === $catalog_product->get_catalog_visibility() || '' !== (string) get_post_field( 'post_password', $id, 'raw' )
+		|| '1' === (string) get_post_meta( $id, '_bsc_product_archived', true ) ) {
+		return 'not_public';
+	}
+	if ( (int) get_post_meta( $id, '_bsc_workshop_id', true ) > 0 ) {
+		return 'workshop';
 	}
 
 	if ( '' === (string) $product->get_price() ) {
-		return false;
+		return 'missing_price';
 	}
 
 	if ( ! $product->is_purchasable() ) {
-		return false;
+		return 'not_purchasable';
 	}
 
-	return ! empty( bsc_merchant_center_get_image_urls( $product, $parent ) );
+	if ( empty( bsc_merchant_center_get_image_urls( $product, $parent ) ) ) {
+		return 'missing_image';
+	}
+	if ( '' === trim( bsc_merchant_center_get_title( $product, $parent ) ) ) {
+		return 'missing_title';
+	}
+	return '' === bsc_merchant_center_get_description( $product, $parent ) ? 'missing_description' : '';
 }
 
 function bsc_merchant_center_write_tag( string $tag, $value ): void {
@@ -235,6 +342,10 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 	$regular      = (float) $product->get_regular_price();
 	$sale         = (float) $product->get_sale_price();
 	$is_on_sale   = $product->is_on_sale() && $regular > 0 && $sale > 0 && $sale < $regular;
+	$option       = $parent ? null : bsc_get_product_lowest_available_price( $product );
+	if ( $option ) {
+		$is_on_sale = $option['price'] > 0 && $option['price'] < $option['regular_price'];
+	}
 	$link         = $product->get_permalink();
 	$brand        = bsc_merchant_center_get_brand( $product, $parent );
 	$product_type = bsc_merchant_center_get_product_type( $product, $parent );
@@ -255,10 +366,13 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 
 	bsc_merchant_center_write_tag( 'g:availability', bsc_merchant_center_get_availability( $product ) );
 	bsc_merchant_center_write_tag( 'g:condition', 'new' );
-	bsc_merchant_center_write_tag( 'g:price', bsc_merchant_center_price( $product, $is_on_sale ? $regular : null ) );
+	$price = $option
+		? bsc_merchant_display_price( $is_on_sale ? $option['regular_price'] : $option['price'] )
+		: bsc_merchant_center_price( $product, $is_on_sale ? $regular : null );
+	bsc_merchant_center_write_tag( 'g:price', $price );
 
 	if ( $is_on_sale ) {
-		bsc_merchant_center_write_tag( 'g:sale_price', bsc_merchant_center_price( $product, $sale ) );
+		bsc_merchant_center_write_tag( 'g:sale_price', $option ? bsc_merchant_display_price( $option['price'] ) : bsc_merchant_center_price( $product, $sale ) );
 	}
 
 	if ( $parent instanceof WC_Product ) {
@@ -276,7 +390,7 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 		bsc_merchant_center_write_tag( 'g:mpn', $identifiers['mpn'] );
 	}
 
-	if ( '' === $identifiers['gtin'] && '' === $identifiers['mpn'] ) {
+	if ( 'not_assigned' === bsc_merchant_identifier_status( $product, $identifiers ) ) {
 		bsc_merchant_center_write_tag( 'g:identifier_exists', 'no' );
 	}
 
@@ -286,13 +400,13 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 }
 
 function bsc_merchant_center_feed_cache_key(): string {
-	return 'bsc_merchant_feed_' . md5(
+	return 'bsc_merchant_feed_v3_' . md5(
 		implode(
 			'|',
 			array(
 				(string) get_option( 'bsc_merchant_feed_cache_version', '1' ),
 				(string) get_option( 'blog_charset' ),
-				(string) get_option( 'bsc_merchant_feed_default_brand', get_bloginfo( 'name' ) ),
+				get_woocommerce_currency(),
 			)
 		)
 	);
@@ -302,6 +416,9 @@ function bsc_merchant_center_flush_feed_cache(): void {
 	update_option( 'bsc_merchant_feed_cache_version', (string) time(), false );
 }
 add_action( 'save_post_product', 'bsc_merchant_center_flush_feed_cache' );
+add_action( 'save_post_product_variation', 'bsc_merchant_center_flush_feed_cache' );
+add_action( 'woocommerce_product_set_stock_status', 'bsc_merchant_center_flush_feed_cache' );
+add_action( 'woocommerce_variation_set_stock_status', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'deleted_post', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'edited_product_cat', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'created_product_cat', 'bsc_merchant_center_flush_feed_cache' );
@@ -324,6 +441,8 @@ function bsc_merchant_center_build_feed_xml(): string {
 		$result = wc_get_products(
 			array(
 				'status'   => 'publish',
+				'orderby'  => 'ID',
+				'order'    => 'ASC',
 				'limit'    => $per_page,
 				'paged'    => $page,
 				'paginate' => true,

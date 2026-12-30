@@ -336,7 +336,7 @@ function bsc_send_email_from_template( string $to, string $subject, string $temp
 	}
 
 	if ( ! $sent ) {
-		error_log( sprintf( 'BSC email failed for %s using template %s', $to, $template ) );
+		error_log( sprintf( 'BSC email failed using template %s', sanitize_file_name( basename( $template ) ) ) );
 	}
 
 	return $sent;

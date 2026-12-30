@@ -1,7 +1,7 @@
 <?php
 
 class BSC_Catalog_Product_Renderer {
-	public function render_query_results( WP_Query $query, bool $wrap_cards = false ): string {
+	public function render_query_results( WP_Query $query, bool $wrap_cards = false, ?BSC_Catalog_Request_Context $context = null ): string {
 		if (!class_exists( 'BSC_Products_Card' )) {
 			throw new RuntimeException( 'La clase BSC_Products_Card no está disponible.' );
 		}
@@ -29,7 +29,7 @@ class BSC_Catalog_Product_Renderer {
 					}
 				}
 			} else {
-				bsc_render_products_empty_state( false );
+				bsc_render_products_empty_state( false, $context ? $context->get_reset_url() : '' );
 			}
 		} finally {
 			wp_reset_postdata();
@@ -101,9 +101,8 @@ class BSC_Catalog_Product_Renderer {
 	}
 
 	private function get_catalog_base_url( BSC_Catalog_Request_Context $context ): string {
-		$term_link = $context->get_category() !== ''
-			? get_term_link( $context->get_category(), 'product_cat' )
-			: false;
+		$slug = '' === $context->get_subgroup() ? $context->get_group() : ( $context->get_category() ?: $context->get_subgroup() );
+		$term_link = $slug ? get_term_link( $slug, 'product_cat' ) : false;
 
 		if ( is_string( $term_link ) && '' !== $term_link ) {
 			return $term_link;

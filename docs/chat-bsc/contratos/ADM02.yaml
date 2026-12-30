@@ -1,0 +1,189 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM02 Autonomía por intención y canal
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Lee la matriz de niveles de
+    autonomía de IA15 y cambia un nivel por intención y canal. El servidor impone la lista de permitidas
+    (greeting, stock, explore, compare_sizes), la muestra y la tasa mínimas, la confirmación al subir y una
+    versión por celda. Las demás intenciones no se pueden subir. Ninguna respuesta incluye datos de clientas;
+    los ejemplos son sugerencias del asistente recortadas a 280 caracteres.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /autonomy:
+    get:
+      operationId: Autonomy_matrix
+      tags: [Autonomy]
+      summary: Niveles, aceptación, motivo de bloqueo e historial
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/autonomy.php
+      x-application: BSC\Chat\Http\AutonomyController
+      responses:
+        '200':
+          description: Estado vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutonomyMatrix'
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /autonomy/examples:
+    get:
+      operationId: Autonomy_examples
+      tags: [Autonomy]
+      summary: Hasta tres sugerencias recientes aceptadas, para revisar antes de subir
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/autonomy.php
+      x-application: BSC\Chat\Http\AutonomyController
+      parameters:
+        - name: intent
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 32 }
+        - name: via
+          in: query
+          required: true
+          description: Canal. Se llama `via` porque `channel` está reservado al contrato inicial.
+          schema: { type: string, minLength: 1, maxLength: 12 }
+      responses:
+        '200':
+          description: Ejemplos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutonomyExamples'
+        '400': { description: Intención no permitida o canal desconocido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+  /autonomy/levels:
+    post:
+      operationId: Autonomy_change
+      tags: [Autonomy]
+      summary: Cambia el nivel de una intención en un canal
+      description: >-
+        Bajar surte efecto desde el siguiente turno y queda en el historial con la persona. Subir exige
+        `confirmed` verdadero, una versión vigente y que IA15 acepte la muestra y la tasa.
+        Repetir con la misma Idempotency-Key devuelve el mismo resultado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/autonomy.php
+      x-application: BSC\Chat\Http\AutonomyController
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LevelChange'
+      responses:
+        '200':
+          description: Estado vigente tras el cambio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutonomyMatrix'
+        '400': { description: Intención fuera de la lista permitida, canal o nivel desconocidos, o subida sin confirmar. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: Versión obsoleta, muestra o tasa insuficientes, o el nivel cambió a la vez. La pantalla relee y conserva lo elegido. }
+        '503': { description: Fuente no disponible. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    Level:
+      type: string
+      enum: [suggest, template, drafted]
+    AutonomyMatrix:
+      type: object
+      additionalProperties: false
+      required: [channels, thresholds, intents, history]
+      properties:
+        channels:
+          type: array
+          items: { type: string }
+        thresholds:
+          type: object
+          additionalProperties: false
+          required: [min_sample, min_rate, window_days, sample_every, max_consecutive_auto]
+          properties:
+            min_sample: { type: integer, minimum: 1 }
+            min_rate: { type: integer, minimum: 1, maximum: 100 }
+            window_days: { type: integer, minimum: 1 }
+            sample_every: { type: integer, minimum: 0, description: 'En automático, uno de cada N turnos pasa por una asesora. 0 lo desactiva.' }
+            max_consecutive_auto: { type: [integer, 'null'], description: 'N - 1, o nulo sin muestreo.' }
+        intents:
+          type: array
+          description: Primero las permitidas, con una celda por canal. Después las que siempre atiende una asesora, sin celdas.
+          items:
+            type: object
+            additionalProperties: false
+            required: [intent, allowed, cells]
+            properties:
+              intent: { type: string }
+              allowed: { type: boolean }
+              cells:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [channel, level, version, accepted, edited, discarded, sample, rate, raise_blocked]
+                  properties:
+                    channel: { type: string }
+                    level: { $ref: '#/components/schemas/Level' }
+                    version: { type: integer, minimum: 0, description: Cambios registrados de la celda. Se devuelve al cambiar. }
+                    accepted: { type: integer, minimum: 0 }
+                    edited: { type: integer, minimum: 0 }
+                    discarded: { type: integer, minimum: 0 }
+                    sample: { type: integer, minimum: 0 }
+                    rate: { type: [integer, 'null'], minimum: 0, maximum: 100, description: Aceptadas tal cual, redondeado hacia abajo. Nulo sin muestra. }
+                    raise_blocked:
+                      type: [string, 'null']
+                      enum: [insufficient_sample, rate_below_threshold, null]
+        history:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [intent, channel, from, to, reason, actor_name, at]
+            properties:
+              intent: { type: string }
+              channel: { type: string }
+              from: { type: string }
+              to: { type: string }
+              reason: { type: string, enum: [manual, discard_streak, low_acceptance] }
+              actor_name: { type: [string, 'null'], description: Nulo para el sistema. }
+              at: { type: string, format: date-time }
+    AutonomyExamples:
+      type: object
+      additionalProperties: false
+      required: [intent, channel, examples]
+      properties:
+        intent: { type: string }
+        channel: { type: string }
+        examples:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [text, outcome, at]
+            properties:
+              text: { type: string, maxLength: 280 }
+              outcome: { type: string }
+              at: { type: string }
+    LevelChange:
+      type: object
+      additionalProperties: false
+      required: [intent, channel, level, version, confirmed]
+      properties:
+        intent: { type: string, minLength: 1, maxLength: 32 }
+        channel: { type: string, minLength: 1, maxLength: 12 }
+        level: { $ref: '#/components/schemas/Level' }
+        version: { type: integer, minimum: 0, maximum: 4294967295 }
+        confirmed: { type: boolean, description: Debe ser verdadero al subir. }

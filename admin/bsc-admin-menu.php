@@ -472,7 +472,8 @@ function bsc_render_dashboard(): void {
 	$range               = bsc_dashboard_get_range();
 	$can_view_financials = bsc_dashboard_user_can_view_financials();
 	$can_view_metrics    = current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' );
-	$cache_key           = 'bsc_dashboard_kpis_' . md5( $range['cache_key'] . '|' . ( $can_view_financials ? 'finance' : 'ops' ) . '|metrics_v2_simple_orders' );
+	$orders_version     = WC_Cache_Helper::get_transient_version( 'orders' );
+	$cache_key          = 'bsc_dashboard_kpis_' . md5( $range['cache_key'] . '|' . ( $can_view_financials ? 'finance' : 'ops' ) . '|paid_sales_v3|' . $orders_version );
 
 	$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 
@@ -494,28 +495,8 @@ function bsc_render_dashboard(): void {
 	if ( false === $kpis ) {
 		$range_order_count = bsc_dashboard_count_orders(
 			array(),
-			array(
-				'date_after'  => $range['date_after'],
-				'date_before' => $range['date_before'],
-			)
+			array( 'date_created' => $range['start_date'] . '...' . $range['end_date'] )
 		);
-
-		$range_revenue = null;
-
-		if ( $can_view_financials ) {
-			$range_revenue = 0;
-			bsc_reports_for_each_order(
-				array(
-					'date_after'  => $range['date_after'],
-					'date_before' => $range['date_before'],
-				),
-				function ( $o ) use ( &$range_revenue ) {
-					if (in_array( $o->get_status(), array( 'processing', 'completed', 'preparing', 'shipped' ), true )) {
-						$range_revenue += (float) $o->get_total();
-					}
-				}
-			);
-		}
 
 		$active_orders_meta_query = bsc_unarchived_orders_meta_query();
 		$received_count           = bsc_dashboard_count_orders(
@@ -541,7 +522,6 @@ function bsc_render_dashboard(): void {
 		$low_stock_ids = class_exists( 'BSC_Stock' ) ? BSC_Stock::get_low_stock_products( $low_threshold ) : array();
 
 		$kpis = array(
-			'ventas_periodo'  => $range_revenue,
 			'pedidos_periodo' => $range_order_count,
 			'recibidos'       => $received_count,
 			'enviados'        => $shipped_count,
@@ -569,6 +549,7 @@ function bsc_render_dashboard(): void {
 
 	$metrics             = is_array( $kpis['metrics'] ?? null ) ? $kpis['metrics'] : bsc_dashboard_empty_metrics();
 	$metric_counters     = array_merge( bsc_dashboard_empty_metrics()['counters'], is_array( $metrics['counters'] ?? null ) ? $metrics['counters'] : array() );
+	$sales               = $metrics['sales'] ?? array( 'paid_orders' => 0, 'paid_amount' => 0.0, 'refund_count' => 0, 'refund_amount' => 0.0 );
 	$abandoned_snapshot  = is_array( $metrics['abandoned_snapshot'] ?? null ) ? $metrics['abandoned_snapshot'] : bsc_dashboard_empty_metrics()['abandoned_snapshot'];
 	$add_to_cart_rate    = function_exists( 'bsc_metrics_rate' ) ? bsc_metrics_rate( (float) $metric_counters['add_to_cart'], (float) $metric_counters['view_item'] ) : 0.0;
 	$checkout_conversion = function_exists( 'bsc_metrics_rate' ) ? bsc_metrics_rate( (float) $metric_counters['purchase'], (float) $metric_counters['begin_checkout'] ) : 0.0;
@@ -649,13 +630,21 @@ function bsc_render_dashboard(): void {
 		<div class="bsc-admin-dashboard__grid">
 			<?php if ( $can_view_financials ) : ?>
 			<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
-				<div class="bsc-admin-dashboard__value"><?php echo wp_kses_post( wc_price( (float) $kpis['ventas_periodo'] ) ); ?></div>
-				<div class="bsc-admin-dashboard__label">Ventas <?php echo esc_html( $range['label'] ); ?></div>
+				<div class="bsc-admin-dashboard__value"><?php echo wp_kses_post( wc_price( $sales['paid_amount'] - $sales['refund_amount'] ) ); ?></div>
+				<div class="bsc-admin-dashboard__label">Cobros menos reembolsos</div>
+			</div>
+			<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+				<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( $sales['paid_orders'] ) ); ?></div>
+				<div class="bsc-admin-dashboard__label">Compras pagadas</div>
+			</div>
+			<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+				<div class="bsc-admin-dashboard__value"><?php echo wp_kses_post( wc_price( $sales['refund_amount'] ) ); ?></div>
+				<div class="bsc-admin-dashboard__label"><?php echo esc_html( sprintf( _n( '%s reembolso', '%s reembolsos', $sales['refund_count'], 'bsc-2-0' ), number_format_i18n( $sales['refund_count'] ) ) ); ?></div>
 			</div>
 			<?php endif; ?>
 			<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 				<div class="bsc-admin-dashboard__value"><?php echo esc_html( $kpis['pedidos_periodo'] ); ?></div>
-				<div class="bsc-admin-dashboard__label">Pedidos <?php echo esc_html( $range['label'] ); ?></div>
+				<div class="bsc-admin-dashboard__label">Pedidos creados</div>
 			</div>
 			<div class="bsc-admin-dashboard__card bsc-admin-stat-card<?php echo esc_attr( $kpis['recibidos'] > 0 ? ' bsc-admin-dashboard__card--warning' : '' ); ?>">
 				<div class="bsc-admin-dashboard__value"><?php echo esc_html( $kpis['recibidos'] ); ?></div>
@@ -685,7 +674,7 @@ function bsc_render_dashboard(): void {
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( bsc_dashboard_format_percent( $checkout_conversion ) ); ?></div>
-					<div class="bsc-admin-dashboard__label">Conversion checkout</div>
+					<div class="bsc-admin-dashboard__label">Compras pagadas / inicios de checkout</div>
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card<?php echo (int) $metric_counters['search_no_results'] > 0 ? ' bsc-admin-dashboard__card--warning' : ''; ?>">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $metric_counters['search_no_results'] ) ); ?></div>
@@ -693,7 +682,7 @@ function bsc_render_dashboard(): void {
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( bsc_dashboard_format_percent( $cart_recovery_rate ) ); ?></div>
-					<div class="bsc-admin-dashboard__label">Recuperacion carrito</div>
+					<div class="bsc-admin-dashboard__label">Carritos con pedido / capturas</div>
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $abandoned_snapshot['active'] ) ); ?></div>
@@ -705,7 +694,7 @@ function bsc_render_dashboard(): void {
 				<div class="bsc-admin-panel bsc-admin-dashboard__panel">
 					<h3 class="bsc-admin-dashboard__panel-title">Productos mas vistos</h3>
 					<table class="wp-list-table widefat striped">
-						<thead><tr><th>Producto</th><th>Vistas</th><th>Adds</th><th>Compras</th></tr></thead>
+						<thead><tr><th>Producto</th><th>Vistas</th><th>Al carrito</th><th>Unidades pagadas</th></tr></thead>
 						<tbody>
 						<?php foreach ( (array) ( $metrics['top_products'] ?? array() ) as $product_row ) : ?>
 							<tr>
@@ -880,7 +869,6 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_seo_instagram_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_instagram_url'] ?? '' ) ) );
 		update_option( 'bsc_seo_tiktok_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_tiktok_url'] ?? '' ) ) );
 		update_option( 'bsc_merchant_feed_enabled', isset( $_POST['bsc_merchant_feed_enabled'] ) ? 1 : 0 );
-		update_option( 'bsc_merchant_feed_default_brand', sanitize_text_field( wp_unslash( $_POST['bsc_merchant_feed_default_brand'] ?? get_bloginfo( 'name' ) ) ) );
 		update_option( 'bsc_metrics_retention_days', max( 30, min( 365, intval( wp_unslash( $_POST['bsc_metrics_retention_days'] ?? 120 ) ) ) ) );
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
@@ -1072,7 +1060,8 @@ function bsc_render_settings_page(): void {
 						<input type="text" id="bsc_ga4_measurement_id" name="bsc_ga4_measurement_id"
 							value="<?php echo esc_attr( get_option( 'bsc_ga4_measurement_id', '' ) ); ?>"
 							class="regular-text" placeholder="G-XXXXXXXXXX">
-						<p class="description">Si se deja vacio, el sitio sigue empujando eventos a dataLayer para GTM.</p>
+						<p class="description">Si se deja vacío, los eventos quedan disponibles en dataLayer para GTM.</p>
+						<p class="description"><?php echo bsc_ga4_api_secret() !== '' ? 'Envío de pagos y reembolsos al servidor de GA4 configurado.' : 'Define BSC_GA4_API_SECRET en el servidor para enviar pagos y reembolsos mediante Measurement Protocol.'; ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -1086,11 +1075,8 @@ function bsc_render_settings_page(): void {
 							URL del feed:
 							<code><?php echo esc_html( function_exists( 'bsc_merchant_center_feed_url' ) ? bsc_merchant_center_feed_url() : home_url( '/?feed=bsc-google-merchant' ) ); ?></code>
 						</p>
-						<p class="bsc-admin-settings__inline-fields">
-							<label for="bsc_merchant_feed_default_brand">Marca fallback</label>
-							<input type="text" id="bsc_merchant_feed_default_brand" name="bsc_merchant_feed_default_brand"
-								value="<?php echo esc_attr( get_option( 'bsc_merchant_feed_default_brand', get_bloginfo( 'name' ) ) ); ?>"
-								class="regular-text">
+						<p class="description">
+							La marca se toma de la categoría de marca, de Marcas de WooCommerce o del atributo de marca de cada producto. Si falta, revisa la ficha antes de anunciarlo.
 						</p>
 					</td>
 				</tr>
@@ -1108,13 +1094,20 @@ function bsc_render_settings_page(): void {
 					<td>
 						<label>
 							<input type="checkbox" name="bsc_abandoned_cart_enabled" value="1" <?php checked( (int) get_option( 'bsc_abandoned_cart_enabled', 1 ), 1 ); ?>>
-							Capturar carritos con email y enviar recordatorio.
+							Permitir un recordatorio por correo para cuentas con autorización comprobada.
 						</label>
+						<p class="description">
+							<?php if ( ! function_exists( 'bsc_abandoned_cart_has_provider' ) || ! bsc_abandoned_cart_has_provider() ) : ?>
+								Solo se conserva la bolsa en la sesión. Para activar los recordatorios falta conectar la verificación de permisos y el control de contactos con el chat.
+							<?php else : ?>
+								Se comprueba el permiso al guardar y antes de enviar. Escribir un correo al pagar no activa recordatorios.
+							<?php endif; ?>
+						</p>
 						<p class="bsc-admin-followup__inline-setting">
 							<input type="number" min="1" step="1" name="bsc_abandoned_cart_delay_hours"
 								value="<?php echo esc_attr( (string) get_option( 'bsc_abandoned_cart_delay_hours', 4 ) ); ?>"
 								class="small-text">
-							horas despues de la ultima actividad
+							horas después de la última actividad
 						</p>
 					</td>
 				</tr>

@@ -1,0 +1,394 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · WEB01 Canal web y sesión firmada
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Tres rutas públicas para la
+    visitante anónima de la tienda: abrir una sesión, enviar un mensaje y leer las respuestas del equipo.
+    No hay sesión de WordPress ni capacidad: la autorización es una sesión firmada que viaja en el cuerpo
+    (nunca en la URL ni en cabeceras), con límite de frecuencia por sesión y por IP. La IP solo se guarda como
+    huella con clave. El texto es texto plano: el marcado se rechaza, nunca se reescribe, y el cliente debe mostrarlo con
+    textContent, nunca como HTML. Con el módulo o el canal web apagados las tres rutas responden 403 y no
+    escriben nada. Las horas son segundos Unix UTC. Ninguna respuesta incluye datos del equipo.
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths:
+  /web/sessions:
+    post:
+      operationId: Web_open
+      tags:
+        - Web
+      summary: Abre una sesión anónima
+      description: >-
+        Devuelve la sesión firmada que la visitante presentará en las demás rutas. Es una cadena opaca de
+        hasta 200 caracteres: no se interpreta, se guarda y se reenvía. Límite por IP (10 por 10 minutos).
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebOpen'
+      responses:
+        '201':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSession'
+        '400':
+          description: Cuerpo fuera del contrato.
+        '403':
+          description: Canal apagado, IP no identificable u origen no permitido.
+        '429':
+          description: Límite de aperturas superado.
+  /web/messages:
+    post:
+      operationId: Web_send
+      tags:
+        - Web
+      summary: Envía un mensaje de la visitante
+      description: >-
+        Idempotente por `key`: repetir el mismo texto con la misma clave no crea otro mensaje. La misma clave
+        con otro texto es un conflicto. La clave vale solo dentro de la sesión. Límite de 12 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebSend'
+      responses:
+        '202':
+          description: Mensaje recibido. Si la sesión rotó, `session` trae la nueva y la anterior deja de valer en 2 minutos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebAccepted'
+        '400':
+          description: Texto vacío, de más de 1000 caracteres o 4000 bytes, con marcado o caracteres no permitidos, clave que no es UUID o cuerpo fuera del contrato.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Es siempre la misma respuesta, sin detalle.
+        '409':
+          description: La clave ya se usó con otro texto.
+        '429':
+          description: Límite de frecuencia superado. No se encola ningún trabajo.
+        '503':
+          description: Almacén no disponible. No se concede nada por omisión.
+  /web/poll:
+    post:
+      operationId: Web_poll
+      tags:
+        - Web
+      summary: Lee las respuestas posteriores a un cursor
+      description: >-
+        Consulta incremental: devuelve hasta 50 respuestas con `seq` mayor que `after`, solo de la sesión
+        que pregunta. Se usa POST para que la sesión no viaje en la URL. Límite de 60 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebPoll'
+      responses:
+        '200':
+          description: Respuestas nuevas. Si la sesión rotó, `session` trae la nueva.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebReplies'
+        '400':
+          description: Cuerpo fuera del contrato.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Sin detalle.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible.
+  /web/contact:
+    post:
+      operationId: Web_contact
+      tags: [Web]
+      summary: Consultar el horario, dejar un contacto o retirar la autorización
+      description: >-
+        La acción offer devuelve el texto y la huella vigentes al estar cerrada la tienda. save
+        requiere teléfono móvil colombiano, medio elegido, consentimiento explícito y su versión y huella.
+        withdraw retira el contacto de la sesión incluso en horario de apertura. Nunca comprueba la titularidad
+        del número ni equivale a consentimiento publicitario. No devuelve el teléfono.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebContact'
+      responses:
+        '200':
+          description: Oferta o resultado de la operación. La sesión puede rotar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebContactResult'
+        '400':
+          description: Cuerpo no válido.
+        '403':
+          description: Sesión, canal u origen no permitido.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible.
+  /web/continue:
+    post:
+      operationId: Web_continue
+      tags:
+        - Web
+      summary: Ofrece y arma la continuidad a WhatsApp (CAN04)
+      description: >-
+        Sin `confirm` solo dice si hay oferta (`available` o `none`) y no emite nada. Con `confirm: true` y una clave UUID nueva por intento
+        devuelve un enlace `https://wa.me/57…?text=…` cuyo texto lleva solo el mensaje aprobado y un código de un solo uso (ocho caracteres,
+        vence en una hora). El enlace no lleva nombre, teléfono, bolsa, asunto ni sesión: la bolsa y el asunto se guardan en el servidor, cifrados
+        y con la misma vida que el código, y solo se entregan si el código se canjea desde un WhatsApp cuyo número coincide con el que la visitante
+        dejó y guardó el servidor. El servidor no envía nada a WhatsApp: la clienta abre el enlace y escribe ella. Límite de 20 por minuto y
+        sesión en la guardia y de 5 enlaces por hora y sesión en el servicio.
+      x-descriptor: plugins/bsc-chat/routes/web.php
+      x-guard: BSC\Chat\Http\WebChatController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebContinue'
+      responses:
+        '200':
+          description: Estado de la continuidad. Si la sesión rotó, `session` trae la nueva.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebContinueResult'
+        '400':
+          description: Cuerpo fuera del contrato, o `confirm` sin clave.
+        '403':
+          description: Sesión manipulada, vencida, revocada o de otro sitio, canal apagado u origen no permitido. Sin detalle.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible o continuidad no conectada.
+components:
+  schemas:
+    WebContact:
+      type: object
+      additionalProperties: false
+      required: [session, action]
+      properties:
+        session: {type: string, minLength: 20, maxLength: 200}
+        action: {type: string, minLength: 4, maxLength: 8, enum: [offer, save, withdraw]}
+        phone: {type: string, minLength: 10, maxLength: 24}
+        preference: {type: string, minLength: 4, maxLength: 8, enum: [call, whatsapp]}
+        consent: {type: boolean}
+        consent_version: {type: string, minLength: 1, maxLength: 64}
+        consent_hash: {type: string, minLength: 64, maxLength: 64}
+    WebContactResult:
+      type: object
+      additionalProperties: false
+      properties:
+        session: {type: string}
+        offline: {type: boolean}
+        text: {type: string}
+        consent: {type: string}
+        consent_version: {type: string}
+        consent_hash: {type: string}
+        status: {type: string}
+        reason: {type: string}
+        message: {type: string}
+    WebContinue:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        confirm:
+          type: boolean
+          description: Verdadero para pedir el enlace; falso u omitido solo pregunta si hay oferta.
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: Clave del intento, obligatoria con `confirm`.
+    WebContinueResult:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [available, none, go, rejected]
+        reason:
+          type: string
+          description: Con `rejected`, el motivo (`disabled`, `no_number`, `no_session`, `unavailable`).
+        url:
+          type: string
+          maxLength: 900
+          description: Con `go`, el enlace de WhatsApp. Sin datos personales.
+        expires_in:
+          type: integer
+          description: Con `go`, segundos de vida del código.
+        session:
+          type: string
+          maxLength: 200
+          description: Sesión nueva, solo si rotó.
+    WebOpen:
+      type: object
+      additionalProperties: false
+      required:
+        - page
+      properties:
+        page:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '^/[A-Za-z0-9._~%/-]{0,198}$'
+          description: Ruta de la página donde empezó la conversación, sin dominio ni consulta.
+    WebSession:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - expires_in
+      properties:
+        session:
+          type: string
+          maxLength: 200
+          description: Sesión firmada y opaca. Caduca a las 24 horas sin uso y a los 7 días como máximo.
+        expires_in:
+          type: integer
+          description: Segundos de validez de esta emisión.
+    WebSend:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - key
+        - text
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: Clave de idempotencia generada por el cliente, una por mensaje.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Texto plano, sin cambios. Se rechaza el marcado (`<` seguido de letra, `/`, `!` o `?`), los caracteres de control salvo salto de línea y tabulador, los de formato Unicode y los separadores de línea y párrafo.
+    WebAccepted:
+      type: object
+      required:
+        - accepted
+      properties:
+        accepted:
+          type: boolean
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    WebPoll:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          type: string
+          minLength: 20
+          maxLength: 200
+        after:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+          description: Última secuencia que la visitante ya tiene. Por defecto 0.
+    WebReplies:
+      type: object
+      required:
+        - messages
+        - next
+      properties:
+        messages:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/WebReply'
+        next:
+          type: integer
+          description: Cursor para la siguiente consulta.
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    WebReply:
+      type: object
+      additionalProperties: false
+      required:
+        - seq
+        - text
+        - at
+      properties:
+        seq:
+          type: integer
+        text:
+          type: string
+          description: Texto plano. Mostrar con textContent.
+        at:
+          type: integer
+          description: Segundos Unix UTC.
+        rich:
+          type: object
+          description: >-
+            CX09. Solo si la respuesta citó un producto (marcador `[[producto:ID]]`, que nunca sale) y el catálogo publicado y
+            visible lo tiene disponible. La tarjeta la arma el servidor (nombre, precio, disponibilidad, dirección e imagen del
+            sitio); quien redactó la respuesta solo aportó el identificador. Un identificador falso no genera tarjeta. `text` de
+            la respuesta es entonces el texto equivalente completo. Mostrar todo con textContent.
+          required: [type, text, question, card, replies]
+          properties:
+            type:
+              type: string
+              enum: [rich]
+            text:
+              type: string
+            question:
+              type: string
+            replies:
+              type: array
+              maxItems: 0
+            card:
+              type: object
+              required: [name, price, available, url, image, product_id]
+              properties:
+                name: { type: string, maxLength: 80 }
+                price: { type: string, nullable: true }
+                available: { type: boolean }
+                url: { type: string }
+                image: { type: string, nullable: true }
+                alt: { type: string, maxLength: 125 }
+                product_id: { type: integer }
+                variation_id: { type: integer }
+                variant_key: { type: string }
+                variant: { type: string }

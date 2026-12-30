@@ -1,6 +1,6 @@
 # BSC Unified Roadmap and Operating Manual
 
-Ultima consolidacion: 2026-06-13
+Última consolidación del plan comercial · 29 de diciembre de 2026
 Repositorio: wp-bsc-theme-v2
 Rama esperada de release: main
 Objetivo: mantener una sola fuente de verdad para roadmap, release, QA, deploy, arquitectura, operaciones, tickets historicos y reglas de trabajo.
@@ -636,6 +636,791 @@ Notas:
 - Actualizar snapshots solo cuando el ambiente y el cambio visual fueron aprobados.
 
 ## Backlog operativo consolidado desde tickets historicos
+
+### Automatización y crecimiento de BSC
+
+**Plan del 22 de diciembre de 2026 · MVP2.** Objetivo de dirección para un mes calendario completo en Colombia **COP 20.000.000 de ventas netas de todo el negocio**, incluidas entradas a talleres. El éxito sostenido requiere tres meses seguidos, contribución positiva tras adquisición y atención, caja para reponer y entregas dentro del plazo. Informar también utilidad operativa después de gastos fijos. El importe es una meta de trabajo, sin fecha garantizada.
+
+[Auditoría y cuentas](#recuperación-de-ventas-web) · [Inventario](#inventario-de-capacidades) · [Mercado](#mercado-y-propuesta-de-valor) · [Embudo](#camino-a-la-meta) · [Infraestructura](#infraestructura-y-datos) · [WhatsApp](#historial-de-whatsapp) · [Tickets](#tickets-de-implementación) · [Operación](#control-de-salida)
+
+**Arranque actualizado el 29 de diciembre de 2026.** Empezar por el pago móvil (WEB-04), la titularidad de GA4 (MED-01) y el recuento de compras (MED-06). En paralelo, abrir consentimiento, Meta, XML y catálogo. Mantener el trabajo de conciliación DW-01 y DW-02. El [plan de Chat BSC](docs/chat-bsc/plan/README.md) conserva sus contratos, sus tickets y la autoridad sobre sus estados.
+
+| Fase | Ventana de planificación | Entrega que permite avanzar | Decide |
+|---|---|---|---|
+| 0. Recuperación web | Desde hoy, en paralelo con la fase 1 | Pago reproducible, eventos conciliados, activos bajo control de BSC y entregas reversibles | Comercio electrónico y caja |
+| 1. Datos y control | Semanas 1–4 | Primer mes conciliado por línea, costos y huecos visibles, repetición sin duplicados, restauración probada | Datos y finanzas |
+| 2. Analítica y causas | Semanas 2–6 | Comparaciones homogéneas, hipótesis clasificadas, embudo y margen con cobertura | Comercial |
+| 3. Captación y compra | Auditoría desde día 1, pilotos semanas 3–8 | Sitio rastreable, oferta disponible, compra móvil y cobros de ensayo completos | Comercio electrónico |
+| 4. Venta asistida | Desde semana 6, sujeta a los hitos del chat | Una conversación de prueba produce un único pedido, cobro y reserva. Traspaso y apagado verificados | Operaciones |
+| 5. Preparación, despacho y atención | Desde semana 8 | Una guía por bulto, seguimiento hasta entrega y resolución manual de incidencias | Bodega |
+| 6. Recompra y escala | Desde semana 10 y revisión mensual | Beneficio adicional comprobable, control de frecuencia y capacidad suficiente | Dirección |
+
+Ventanas orientativas y solapables para un equipo con funciones de desarrollo, operación y comercial. Con una sola persona seguir dependencias y estimar por lote. Los plazos de proveedores, medición, revisión y disponibilidad de caja se suman al esfuerzo técnico. Hacer diagnóstico, catálogo y pilotos pequeños sin esperar a terminar todo el software.
+
+**Esfuerzo de referencia al 29 de diciembre.** Las 56 fichas anteriores sumaban 93–163 días-persona. Las 16 altas de esta revisión suman 25–44. El alcance bruto de 72 fichas suma 118–207 días-persona, incluidos avances ya realizados. La fase 0 agrupa 12 fichas y 13–24 días-persona. Estas cifras no estiman el tiempo restante ni fijan una fecha de salida. Son estimaciones de trabajo, con tareas simultáneas y ensayos compartidos. Separar las esperas de proveedores. El presupuesto mensual de herramientas no paga este desarrollo. Para decidir sobre cada lote, valorar días por tarifa interna, licencias y operación. Dividir inversión inicial entre contribución mensual adicional más gastos evitados menos costo recurrente. Si el denominador es cero o negativo, rediseñar el lote. [Referencia sobre equilibrio](https://www.sba.gov/counseling/plan-your-business/break-even-point-calculator/).
+
+**Agenda de la primera semana**
+
+| Cuándo | Trabajo comercial y operativo | Evidencia para la reunión |
+|---|---|---|
+| Primeras 24 h | Reproducir WEB-04 en ensayo, identificar responsable de MED-01 y MED-05, contrastar MED-06, iniciar MED-02 | Resultado por navegador, matriz de accesos y diferencia entre pedidos creados, enviados y pagos confirmados |
+| Siguientes 48 h | Probar GA4, bolsa y buscador. Preparar con OPS-05 la primera corrección aislada que pase QA | Eventos observados, casos de compra, versión candidata y procedimiento de reversión |
+| Día 1 | Finanzas valida DW-01 con un pago por web, una transferencia y una entrada. Comercial inicia WA-01 con datos de prueba | Definiciones, huecos de registro, canales y permisos |
+| Días 1–2 | Web reproduce CAP-01 en staging. Compras abre CAP-02, verifica las diez referencias más consultadas y detiene promoción de agotados bajo su control | XML de prueba, observaciones de Search Console, disponibilidad física y plazo de reposición |
+| Días 2–4 | Después de DW-01 iniciar DW-02 y BI-02. Medir de forma prospectiva contactos, cotizaciones y pagos por día con conteos agregados | Primer lote sintético, muestra del embudo y definición de oportunidad |
+| Días 5–7 | Revisar la primera evidencia sin esperar a cerrar todos los tickets. Elegir una fuga que corregir y una oferta que probar | Decisión, responsable, presupuesto límite, control, fecha y regla de cancelación |
+
+#### Orden operativo para recuperar ventas
+
+**Corte del 29 de diciembre de 2026.** 72 fichas comerciales abiertas (34 P0, 37 P1 y 1 P2). Hay 42 con avance documentado, incluidas observaciones de diagnóstico, y 30 sin avance anotado. 30 no tienen predecesores pendientes, entre ellas 15 P0. Las otras 42 tienen dependencias. El plan de Chat BSC se cuenta aparte. Volver a calcular con la herramienta de tickets cuando cambien estados.
+
+**Primera decisión.** Ensayar WEB-01 y WEB-04 en paralelo con OPS-06. No publicar todo MVP2 como un solo cambio. Probar cada lote incluido, revertirlo en ensayo, pasar por la revisión de OPS-05 y verificar la versión servida. Revisar WEB-09 y CAP-11 antes de promocionar el catálogo. Iniciar hoy MED-01, MED-02, MED-05, MED-06, DW-01, CAP-01 y CAP-06. La facturación se contrasta con WooCommerce, la pasarela y los soportes de caja. La falta de acceso a Google no impide probar el checkout.
+
+**Lectura del orden.** Cada ficha aparece una sola vez en la siguiente cola comercial. Se puede empezar en paralelo según los requisitos de cada ficha. Un ticket disponible en el grafo puede necesitar permisos, dispositivos, stock físico o un responsable de negocio. DW-01 condiciona 33 fichas directa o indirectamente. No hace falta esperar todas ellas para vender por web.
+
+| Orden | Objetivo y decisión | Fichas en orden sugerido |
+|---|---|---|
+| 01 | **Asegurar la compra y la publicación.** Aislar los cambios y ensayar un pedido invitado desde Instagram, iPhone y Android. Probar tarifa, pago aprobado, rechazo, espera y reintento. Antes de liberar cada lote verificar que el total, la reserva y el cobro son únicos y que se puede volver atrás. | OPS-06 · WEB-01 · WEB-04 · WEB-08 · WEB-05 · OPS-07 · OPS-05 |
+| 02 | **Recuperar la navegación y las ofertas.** Atacar en paralelo los listados incompletos, los filtros, el precio por variante y las invitaciones vencidas. Comprobar los enlaces desde la portada y permitir que una persona invitada llegue a un producto comprable. | WEB-09 · CAP-02 · CAP-11 · WEB-06 · CAP-12 · WEB-10 · WEB-12 · WEB-11 |
+| 03 | **Contar cobros reales y medir el recorrido.** Empezar el mismo día con Finanzas, GA4 y Meta. Contrastar pagos en WooCommerce con la pasarela sin esperar el almacén. Vincular eventos consentidos y vigilar pérdidas o duplicados antes de atribuir ventas. | DW-01 · MED-06 · MED-01 · MED-02 · MED-05 · MED-03 · MED-04 · BI-02 · MED-07 |
+| 04 | **Corregir SEO y revisar adquisición.** Abrir los accesos y corregir el XML desde el inicio. Validar páginas y ofertas antes de ampliar el tráfico. Separar datos de laboratorio, visitas reales y gastos por canal. | CAP-01 · CAP-06 · CAP-08 · CAP-13 · CAP-07 · WEB-07 · CAP-09 · CAP-10 · WA-01 |
+| 05 | **Conciliar pagos, costos e inventario.** Preparar el almacén en paralelo tras aprobar DW-01. Ensayar Wompi desde el primer bloque. Exigir el extracto, manejo de devoluciones y prueba de restauración para el cierre contable. | DW-02 · DW-10 · DW-03 · WEB-02 · DW-04 · DW-05 · DW-06 · DW-07 · DW-08 · DW-09 · BI-01 · BI-04 · BI-05 · BI-03 |
+| 06 | **Probar mejoras de conversión.** Probar dos rutas por intención con stock y margen. Comparar pagos, margen y devoluciones con la navegación habitual antes de ampliar el piloto. | WEB-15 · WEB-13 · WEB-14 · CAP-03 · RET-04 · CAP-04 · CAP-05 |
+| 07 | **Automatizar con permiso y control.** Preparar correo y permisos desde el inicio. Activar primero la supervisión interna. Ensayar recuperación, reposición y recompra con contactos ficticios y una forma de pausar cada flujo. | OPS-04 · AUT-01 · AUT-02 · OPS-02 · WEB-03 · RET-01 · RET-02 |
+| 08 | **Operar servicio, logística y escala.** Asegurar atención manual, conciliación e inventario antes de delegar en el bot. Ampliar canal o inversión solo con evidencia de margen adicional y capacidad. | OPS-01 · LOG-01 · LOG-02 · LOG-03 · LOG-04 · BOT-01 · BOT-02 · BOT-03 · BOT-04 · RET-03 · OPS-03 |
+
+**Nuevas fichas.** OPS-06 · OPS-07 · WEB-09 · CAP-11 · CAP-12 · WEB-10 · WEB-12 · WEB-11 · MED-07 · CAP-13 · WEB-15 · WEB-13 · WEB-14 · RET-04 · AUT-01 · AUT-02. OPS-06 prepara la base y OPS-05 conserva la publicación. WEB-09 asume los filtros de categoría y WEB-06 conserva la búsqueda. CAP-11 verifica el precio por opción y CAP-07 comprueba la cuenta y los diagnósticos de Merchant Center. Las autorizaciones y la entrega de correo se verifican antes del contacto de WEB-03.
+
+**Revisión pública a las 09:50 de Bogotá.** La [versión servida](https://bubblesskincare.com/deploy-version.txt) coincide con main en 8f944aa1. El [mapa](https://bubblesskincare.com/wp-sitemap.xml) devuelve 200 pero empieza con un salto de línea antes de la declaración XML. [Robots](https://bubblesskincare.com/robots.txt) no lo anuncia. Portada con 14 H1, Skin Care sin H1, [página 2 de tónicos](https://bubblesskincare.com/product-category/group-skin-care/sk-rutina/sk-rutina-s4-tonicos/page/2/) con canonical a la primera y [345 Relief Cream](https://bubblesskincare.com/product/crema-345-relief-dr-althea/) con restos editoriales. La API declara 634 productos. La cifra de reseñas y las 76 comparaciones de precio corresponden al muestreo anterior. El contraste móvil posterior reprodujo los casos de WEB-10, WEB-12 y CAP-12. Son observaciones del recorrido. Falta atribuir el cambio de ventas mediante BI-01 y BI-02.
+
+**Para aumentar inversión.** Exigir compra de ensayo y conciliación, oferta con margen y existencias, campaña identificable y cobertura de medición conocida. Acordar el límite de gasto y el criterio para parar. Un pedido creado, un clic de WhatsApp y una respuesta HTTP del colector no acreditan ingresos.
+
+#### Recuperación de ventas web
+
+**Corte de producción del 29 de diciembre de 2026.** Versión publicada `8f944aa`. Se probaron Chromium y WebKit, móvil de 390 × 844 y escritorio de 1440 × 900, hasta el paso previo a crear una orden. Se consultaron Informes BSC, Conversión, estados y notas de WooCommerce, la cola de tareas, el catálogo y las solicitudes del navegador. Las pruebas pudieron añadir visitas, búsquedas y carritos. Mantener cifras privadas, datos individuales, identificadores de transacción y capturas de administración fuera del repositorio y del directorio público.
+
+**Qué explica la prioridad.** En los días 1–28 de noviembre frente al 1–28 de diciembre bajaron tanto los pedidos web creados como la proporción enviada. Subió el ticket de los enviados. Los dos últimos intentos móviles revisados vencieron sin pagar. Hubo también un rechazo y una aprobación de Wompi en diciembre. No se ha probado que el despliegue, la pasarela, la pauta o el SEO hayan causado la caída. El histórico de Conversión suma también intentos fallidos. La comparación privada del 30 de noviembre al 29 de diciembre cuadra con los pedidos creados. Repetirla por estado y por fecha de cobro antes de atribuir ingresos.
+
+| Activo o decisión | Evidencia del corte | Siguiente comprobación |
+|---|---|---|
+| Google Analytics | El sitio carga `G-KL5BEXGM8Q`. Se observaron `page_view` y `view_search_results` con HTTP 204. La propiedad de BSC no apareció en el perfil consultado | MED-01 antes de crear o sustituir una propiedad. MED-03 y MED-04 validan comercio y cobros |
+| Meta | Píxel `2354676272039459`. Con permiso se observaron `PageView`, `ViewContent`, `AddToCart` e `InitiateCheckout` con HTTP 200 | MED-05. Faltan acceso al Administrador de eventos, prueba de compra y deduplicación |
+| Search Console | Etiqueta de verificación presente. El perfil consultado no mostró la propiedad | CAP-06 para obtener acceso y revisar cobertura. CAP-01 puede reparar XML en paralelo |
+| Merchant Center | [Feed existente](https://bubblesskincare.com/?feed=bsc-google-merchant) válido como XML. Se desconoce la aprobación de ofertas | CAP-07 para revisar cuenta, identificadores, configuración y diagnósticos |
+| Wompi y WooCommerce | El checkout calcula la tarifa, permite compra invitada y tiene Wompi seleccionado. La apertura del widget se probó con un doble local | WEB-04 para ensayar en dispositivos reales, WEB-02 para conciliar y WEB-03 para recuperación |
+| Instalaciones y publicidad | El tema ya integra Google, el consentimiento, un feed y el flujo con Meta para WooCommerce | Conservar una única vía por evento. Evaluar GTM o Site Kit solo si resuelven una necesidad concreta. Google Ads y TikTok dependen del canal elegido. Clarity o Hotjar son opcionales y requieren revisar permiso y exclusión de datos privados antes de grabar |
+
+**Cómo localizar GA4.** En [Analytics](https://analytics.google.com/analytics/web/) abrir Administrar → Flujos de datos → Web y comparar dominio e [ID de medición](https://support.google.com/analytics/answer/12270356?hl=es). Ese ID identifica el flujo. La cuenta de Google da acceso y la propiedad de Analytics contiene los datos. Si el equipo no lo ve, localizar al administrador anterior y [solicitar acceso](https://support.google.com/analytics/answer/9445366?hl=es). Solo si se confirma que el destino es ajeno o irrecuperable, preparar una propiedad de BSC en una cuenta administrada por la empresa, con flujo web y fecha de corte. Conservar la referencia al histórico.
+
+**Orden de trabajo.** Abrir [la fase 0](#fase-0--recuperación-de-la-venta-web) y los tickets de [captación y compra](#fase-3--captación-y-compra-autónoma). Iniciar la revisión del checkout WEB-01 sin esperar a BI-02. Verificar los recorridos con y sin consentimiento antes de declarar resueltos los problemas de medición. La corrección del sitemap y de los textos puede avanzar aunque falte acceso a Google.
+
+**Criterio de éxito.** Revisar semanalmente pedidos web creados, pagos aprobados, anulaciones, fallidos, reintentos vinculados, devoluciones y margen. Comparar por dispositivo y por origen, separando desconocidos y tamaño de muestra. Medir sesiones consentidas aparte. Como primera referencia comercial, recuperar el ritmo de noviembre y evaluar una venta web confirmada al día sin sacrificar margen. La meta global mensual conserva su definición en [Camino a la meta](#camino-a-la-meta).
+
+#### Inventario de capacidades
+
+Corte de lectura del árbol local, incluidos cambios sin confirmar. Presencia de código, publicación y funcionamiento en cuentas reales son comprobaciones diferentes. Para cada fila verificar versión desplegada, ajustes, responsable y última operación correcta antes de activar.
+
+| Área | Evidencia y alcance observado | Trabajo pendiente |
+|---|---|---|
+| Datos comerciales | [BSC Business](plugins/bsc-business/index.php), [análisis](plugins/bsc-business/analysis.php), [cohortes](plugins/bsc-business/insights.php), [panel](admin/bsc-reports-page.php) y [CLI](plugins/bsc-business/cli.php). Corte diario, 84 días de detalle, 365 de historial, ventas, reembolsos, horas, asociaciones, previsión y exportación. Código local | Mantener cortes históricos auditables, costos por fecha, inversión publicitaria, existencias diarias y cierres por canal. DW-01 a DW-10 |
+| Embudo y atribución | [Contadores](inc/analytics/metrics.php) con retención predeterminada de 120 días, [consentimiento](inc/analytics/consent.php), [GA4](inc/analytics/ga4-delivery.php) y [Meta](inc/analytics/meta-purchase.php) | Comprobar recepción, deduplicación y cobertura efectiva. Separar sesiones, eventos, origen y pedidos. BI-01 a BI-05 |
+| Catálogo y descubrimiento | [Catálogo y filtros](plugins/bsc-catalog/classes/), [importador](plugins/bsc-importer/), [búsqueda](inc/ajax/search-actions.php), [SEO](inc/seo/meta.php), [datos estructurados](inc/seo/structured-data.php) y [Merchant](inc/merchant-center-feed.php) | XML, calidad editorial, agotados, concordancia precio/stock y enlaces de campaña. CAP-01 a CAP-05 |
+| Conversión | [Carrito](inc/ajax/cart-actions.php), [compra invitada](inc/checkout-account.php), [checkout](inc/ajax/checkout-actions.php), [tarifas](inc/shipping-rates.php), [cupón](inc/ajax/coupons-actions.php) | Ensayar móvil, estimar flete antes de pedir datos, medir abandono y recuperar una compra sin duplicarla. WEB-01 a WEB-03 |
+| Cobro y caja | [Conciliación Wompi](inc/payments/wompi-security.php), [regla de pago](inc/analytics/orders.php), [abonos](includes/class-bsc-showroom-deposits.php) y [recuperación](docs/sale-recovery.md) | Vincular extracto, transferencia y canal, revisar cobro incierto, reembolsos y devoluciones parciales. DW-03, DW-05, WEB-02 |
+| Operación física | [Showroom](admin/bsc-showroom-page.php), [doble inventario](includes/class-bsc-stock.php), [reservas](includes/class-bsc-order-stock.php), [guía](admin/bsc-orders-page.php) y [etiquetas](admin/class-bsc-order-labels.php) | Validar disponibilidad real por ubicación, cierre de paquete y eventos del operador. LOG-01 a LOG-04 |
+| Fidelización | [Growth](plugins/bsc-growth/classes/) incluye cuestionario, rutinas, CRM y recompra en cuenta. [Carrito abandonado](inc/abandoned-cart.php), [correos](emails/bsc-followup-emails.php), [puntos](plugins/bubble-points/), [Creators](admin/bsc-creators-page.php) | Evitar contactos repetidos entre sistemas, probar contribución adicional y bajas. RET-01 a RET-03 |
+| Talleres | [Cupos y pagos](plugins/talleres/orders.php), [métricas](plugins/talleres/analytics.php), [página](page-talleres.php), reservas y espera | Integrar entrada, asistencia, costo del kit y compras posteriores sin duplicar ingresos. DW-04, CAP-04 y RET-02 |
+| Chat y servicio | [Aplicación](plugins/bsc-chat/app/src/), [servicios](plugins/bsc-chat/src/Module.php), [revisión local](docs/chat-bsc/evidencia/aceptacion/REVISION-OPERATIVA.md), [gestor](docs/chat-bsc/operacion/gestor-compras.md). Web, WhatsApp, Instagram, IA, simulación, bandeja y cola | 262 cierres de 322 fichas en el corte. Quedan 36 locales y 24 externas. Ensayos con dobles y demo no acreditan operación real. BOT-01 a BOT-04 y LOG-03 |
+| Continuidad | [Arranque desde el tema](functions.php), [permisos](includes/class-bsc-permissions.php), [monitorización](admin/bsc-monitoring-page.php), [despliegue](DEPLOYMENT.md) | Evitar que la analítica bloquee caja, confirmar cron y restauración, separar módulos del tema gradualmente. DW-02, DW-10 y OPS-01 |
+
+Comprobación puntual del 22 de diciembre en PHP 8.2.29 con `php -n`. Pasaron `tests/business-analytics.php`, `tests/wompi-reconciliation.php`, `tests/wompi-http-security.php`, `tests/meta-wompi-purchase.php` y `tests/bubble-points-regressions.php`. También pasó `node docs/chat-bsc/plan/tablero.cjs check`. Son pruebas aisladas. La prueba de capacidad [QA04](docs/chat-bsc/evidencia/QA04.md) emplea caja y proveedor simulados. Repetir con la tienda y el alojamiento de ensayo antes de aumentar la carga.
+
+#### Mercado y propuesta de valor
+
+**Pregunta comercial.** ¿Dónde se interrumpe la compra de cosmética coreana en BSC y qué intervención suma margen a todo el negocio? Comparamos comercio colombiano, oferta pública por referencia y señales propias. Hay que distinguir pérdida de demanda, cambio de canal, pérdida de cobertura del registro y fricción de compra.
+
+- El [DANE, EMC de octubre de 2026, pág. 7](https://www.dane.gov.co/files/operaciones/EMC/bol-EMC-oct2026.pdf#page=7) muestra un aumento real interanual del **7,9 %** en enero–octubre para aseo personal, cosméticos y perfumería en su universo minorista. La [ANDI, mayo de 2026](https://www.andi.com.co/Home/Noticia/18027-industria-cosmetica-y-de-aseo-domestico) reporta **8,6 %** de crecimiento en belleza y cuidado personal en 2025. Protección solar creció por encima del 12 %. Es un motivo para explorar esa necesidad con inventario disponible.
+- La [CCCE, tercer trimestre de 2026, págs. 11 y 21](https://ccce.org.co/wp-content/uploads/2017/06/V4_Publico_Informe_Trimestral_CCCE_2026_nov.pdf#page=21) reporta **27,4 %** más compras en línea interanuales y un ticket corriente **10,86 % menor**, COP 177.816. Son categorías combinadas y metodologías distintas de la EMC. La expansión agregada puede coexistir con menos ventas de BSC. Las cifras no identifican demanda de K-beauty ni fijan una conversión razonable para esta tienda.
+- Muestra comparable de la crema Dr. Althea 345 de 50 ml, antes de transporte. [BSC](https://bubblesskincare.com/product/crema-345-relief-dr-althea/) COP 129.900, [Korumico](https://korumico.com/productos/dr-althea-345-relief-cream) COP 129.000 y [Soleen](https://soleen.com.co/productos/dr-althea-345-relief-cream-50ml/) COP 119.000. [Minia](https://minia.co/products/dr-althea-pro-lab-345-relief-cream) mostraba COP 130.000 sin disponibilidad, excluida del rango comprable. Diferencias de COP 900 y 10.900 en la muestra. Verificar versión, promoción, inventario y costo al mismo destino para diez referencias antes de cambiar precios.
+- [BSC envíos](https://bubblesskincare.com/shipping-returns/) anuncia COP 10.000 Bogotá/Cundinamarca, 18.000 resto y 38.000 San Andrés y Providencia. La crema en Bogotá costaría COP 139.900 sin cupón. La [portada](https://bubblesskincare.com/) anuncia gratuidad por encima de 300.000 y la política desde ese importe. La copia local de `inc/shipping-rates.php` ya contempla el límite inclusivo. Verificar versión y caché, y probar el precio final después de descuentos. Soleen publica envío gratis por encima de 250.000 con pago anticipado. Comparar el margen por visitante antes de subsidiar más flete.
+
+**Señales observadas en la web pública el 22-12-2026, sin comprar ni ingresar a cuentas.**
+
+1. El [índice XML](https://bubblesskincare.com/wp-sitemap.xml) y sus cuatro mapas de páginas, productos, diapositivas y categorías respondieron 200. El salto de línea inicial `0A 3C 3F 78 6D 6C` hace fallar el análisis XML estricto. Tras retirar ese carácter solo para diagnóstico se leen 634 URL de producto. Comprobar en [Search Console](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap?hl=es) el procesamiento, consultas y páginas de entrada. Falta medir el efecto sobre tráfico.
+2. En el [feed público de Merchant](https://bubblesskincare.com/?feed=bsc-google-merchant) hubo **633 artículos, 374 disponibles y 259 agotados**. Son registros de feed, que pueden incluir variantes. El 40,9 % agotado no equivale al 40,9 % de demanda perdida. El [sérum A-Control NINELESS](https://bubblesskincare.com/product/a-control-10-azelaic-acid-serum-nineless/) figuraba agotado tanto en ficha como en feed. Cruzar con preguntas, búsquedas, plazo del proveedor y margen antes de comprar. Una instantánea de hoy no reconstruye diciembre.
+3. Se observaron 23 descripciones del feed con `contentReference` u `oaicite`, 12 disponibles. Confirmado también en el texto de la crema 345. El [tónico de arroz](https://bubblesskincare.com/product/glow-replenishing-rice-milk-beauty-of-joseon/) consultado carecía de volumen visible en su descripción. Revisar la fuente y adaptar el importador para detener futuras publicaciones incompletas.
+4. Los [talleres en Bogotá](https://bubblesskincare.com/talleres/) combinan experiencia, orientación y descuento en producto. La fecha consultada indicaba cupos agotados y ofrecía lista de espera. Someter la siguiente fecha a un mínimo rentable de reservas y separar la autorización de aviso de cupos del permiso comercial general.
+
+**Propuesta a probar.** «Arma tu rutina coreana según tu presupuesto, aprende a usarla en Bogotá o desde casa y repón lo que te funciona». Ofrecer tres entradas desde móvil, cada una con disponibilidad real, precio entregado y compra sin hablar con una asesora. Ejemplos de precios de catálogo del corte, sujetos a existencias y aprobación de contenido.
+
+- **Reponer un producto.** Buscar por foto autorizada o nombre, elegir formato, ver precio, fecha estimada y botón de compra. Probar el [protector Beauty of Joseon](https://bubblesskincare.com/product/relief-sun-rice-probiotics-beauty-of-joseon/) como ficha de entrada. Alternativa comparable y aviso optativo si falta.
+- **Elegir con presupuesto.** Probar una rutina corta con dos opciones comparables, una económica y otra ampliada, artículos removibles y total por zona. Por ejemplo, [limpiador ABIB](https://bubblesskincare.com/product/acne-foam-cleanser-heartleaf-foam-abib/) de 78.900 y protector de 109.900 suman 188.800 antes de envío. Ensayar sin descuento inicial. Validar idoneidad y material educativo antes de publicar, sin diagnóstico clínico ni promesas terapéuticas.
+- **Aprender y volver.** Taller con cupo confirmado, QR a selección personal, acceso posterior a la rutina y recordatorio de reposición solicitado. Coexistencia de showroom y compra en línea con el mismo stock. Medir ventas del día y recompra a 30/60/90 días frente a costo de la actividad.
+
+**Método y límites.** Revisión asistida por IA con consultas sobre EMC octubre 2026, cierre sectorial ANDI, eCommerce CCCE 2026-III y la referencia exacta de 50 ml en Colombia. Se priorizaron informes originales y fichas directas con moneda y formato, excluyendo marketplaces sin vendedor comparable. Capturas comerciales y precios pueden cambiar. Repetir GET público de índice e hijos, validar bytes sin normalizar, contar nodos `channel/item` por `availability` y descripciones con los marcadores indicados. Sin acceso a Search Console, tráfico comparable, inversión, historial completo de chats ni extractos, no se puede afirmar una causa de la caída ni rentabilidad actual.
+
+#### Camino a la meta
+
+En paralelo con la recuperación web, reconstruir lo que se vende y lo que se pierde por WhatsApp. El equipo indica que era el canal dominante. La etiqueta [Web Admin de WooCommerce](https://woocommerce.com/document/order-attribution-tracking/) indica creación en administración. No determina cómo llegó la persona. Las cifras privadas y los registros individuales deben quedar fuera de Git y del directorio público.
+
+**Definición.** Mes calendario de America/Bogota. COP facturados comercialmente en líneas de producto y entradas con pago acreditado, netos de descuentos y menos devoluciones en el mes de devolución. Excluir IVA, fletes cobrados, cargos financieros, órdenes internas, fallidas y anticipos pendientes de cierre. La entrada se cuenta al pagarse y se informa por separado la obligación de prestar el taller. Medir ingreso contable con finanzas aparte. Mostrar corte parcial al día y hora comparables. Devoluciones sin desglose permanecen en una cuenta de conciliación y el cierre es provisional hasta resolverlas. El KPI financiero del panel actual incluye flete, impuesto y cargos. Conservarlo como control y publicar una conciliación explicada entre ambos.
+
+**Cómo probar que la caída existe.** Pedir 12–24 meses de pagos, transferencias y entradas por día, monto, canal y estado, junto con semanas disponibles de sesiones, chats, importe de pauta, horarios y stock. Comparar 28 días completos con 28 previos y mismo tramo interanual, por día hábil, festivos, eventos, cierre de tienda y cobertura de canal. Recalcular excluyendo los tres pedidos de mayor valor de cada ventana como sensibilidad. Conservar el total real. En cada explicación indicar tamaño de muestra, cobertura, cambio en pesos, contraejemplo y dato faltante. Un mes con cero de referencia o registro incompleto no prueba estabilidad ni pérdida de clientes.
+
+| Hipótesis en orden de investigación | Prueba discriminante | Acción condicional |
+|---|---|---|
+| Cambió el registro manual | Cuadrar extracto, caja, cobros fuera de Woo y pagos asociados a chat por referencia verificable. Medir la fracción registrada cada mes | Si el banco es estable y Woo cae, corregir cobertura antes de presupuestar captación |
+| Llegan menos oportunidades | Conversaciones nuevas por día de atención, impresiones/clics no de marca, visitas por campaña, inversión y consultas por sede | Si cae la entrada pero no el cierre, recuperar canal con contenido, enlaces por origen y campañas pequeñas |
+| Se enfrían las conversaciones | Misma intención, horario y stock, tiempo p50/p90 a primera respuesta útil, sin respuesta, cotizadas y pagadas en 7 días | Medir efecto de respuesta asistida y enlace recuperable. Revisar una muestra sin venta, no solo casos resueltos |
+| Faltan referencias deseadas | Días sin stock ponderados por demanda previa, consultas no atendidas, alternativas rechazadas, búsquedas vacías | Reponer según plazo, caja y demanda. Pausar pauta agotada. Comparar ventanas con disponibilidad equivalente |
+| Se pierde la compra en móvil | Sesión válida → ficha → carrito → envío → inicio de pago → aprobación, por dispositivo/zona. Separar fallo técnico, rechazo y abandono | Reproducir la etapa concreta. Probar total entregado antes de capturar datos y recuperación tras fallo |
+| Cambia la frecuencia o el ticket | Nuevos frente a conocidos, comprador repetido en cohortes maduras, mediana y cesta por categoría. Separar talleres, descuentos y compras extraordinarias | Probar reposición a tiempo o selección corta. Si hay pocos casos ampliar la ventana y registrar incertidumbre |
+| Baja la rentabilidad aunque suben ventas | Contribución por referencia, zona, canal y taller frente a compra, comisiones, flete, pauta, devoluciones y descuentos | Ajustar mezcla, precio o logística. Frenar el gasto si el margen incremental es negativo |
+
+**Escenario que cierra en COP 20 millones.** Todas las conversiones, precios y aforos siguientes son supuestos de planificación, no resultados históricos ni tarifas vigentes. Promedios ya netos de descuentos y devoluciones. Clasificar cada línea una vez. En una orden mixta solo las líneas de producto entran en los tres primeros renglones.
+
+| Cierre primario de producto o entrada | Volumen de oportunidades supuesto por mes | Resultado | Neto unitario | Neto mensual |
+|---|---|---:|---:|---:|
+| Web autónoma, sin venta asistida | 2.500 sesiones elegibles × 2 % | 50 cestas | 180.000 | 9.000.000 |
+| Venta asistida por conversación, aunque pague en web | 150 episodios calificados × 20 % | 30 cestas | 180.000 | 5.400.000 |
+| Showroom y otros cierres presenciales | 40 oportunidades presenciales × 50 % | 20 cestas | 180.000 | 3.600.000 |
+| Entradas de talleres, cualquier canal | 2 fechas × 10 plazas efectivamente pagadas | 20 plazas | 100.000 | 2.000.000 |
+| **Total** | **100 cestas de producto y 20 entradas** | | | **20.000.000** |
+
+Un pedido con dos entradas y crema es un pedido, una cesta y dos plazas. El cupón de un taller, la campaña, la recompra y la asistencia del bot son atributos, no sumandos. El canal de cierre de producto se registra al crear la cesta aprobada. Ante conflictos usar la prueba de cierre presencial, luego una cotización conversacional aceptada y finalmente checkout web directo. Sin evidencia, conservar «desconocido» y mostrarlo en el total. Los contactos de un canal se deduplican por oportunidad y no se suman como personas únicas entre canales.
+
+- **Escalones para revisar, sin promesa de fecha.** Con la misma mezcla, 25 cestas y 5 entradas dan 5 millones, 50 y 10 dan 10 millones, 75 y 15 dan 15 millones, 100 y 20 dan 20 millones. Sustituir precio, cupo y tasa de cierre por resultados medidos. Con 2 millones en entradas y ticket de 150.000 se necesitan 120 cestas. Sin entradas, a 180.000 se necesitan 112. Si la web convierte al 1 % hacen falta 5.000 sesiones para sus 50 ventas. Si el chat cierra al 10 % hacen falta 300 oportunidades para sus 30.
+- **Chequeo de caja.** Antes de ampliar, convertir la meta en unidades por referencia, inventario disponible por sede, costo de reposición, adelanto exigido, plazo de importación y capital recuperable por semana. Si la caja no alcanza, elegir las referencias con mayor contribución esperada por peso comprometido y limitar la exposición. No vender inventario futuro como disponible.
+- **Precio de adquisición.** Contribución antes de adquisición = venta neta − mercancía puesta en bodega − empaque − comisión − flete asumido neto − costo variable de devolución y de atención. Talleres descuentan kit, local, facilitación y otros costos propios una vez. Descontar pauta y automatización una sola vez en el nivel adecuado. CAC máximo de primera compra = contribución antes de adquisición por cliente nuevo − aporte mínimo que dirección decide conservar. Ejemplo hipotético, cesta de 180.000, margen previo del 25 % y reserva de 20.000 dejan 25.000 como techo. Diez clientes nuevos adicionales admitirían 250.000 como máximo. Si el costo o la incrementalidad son desconocidos, no escalar.
+- **Equilibrio del taller.** Mínimo de plazas = redondear hacia arriba costos fijos de la fecha divididos entre precio neto por plaza menos costo variable por asistente. Si el denominador es cero o negativo, cambiar la propuesta. No financiar el evento con compras posteriores hipotéticas.
+
+**Primeras pruebas comerciales.** Iniciar con publicaciones orgánicas y enlaces medibles, sin pauta adicional hasta conciliar. Registrar audiencia, fechas, costo, variantes, métrica principal, control y criterio de parada antes de exponer. Los mínimos de tiempo orientan operación, no significación estadística.
+
+| Prueba | Tratamiento frente a control | Decisión |
+|---|---|---|
+| Descubrimiento, semanas 1–2 | Dos páginas de intención con artículos disponibles, seis piezas cortas demostrativas y enlaces propios de Instagram, Creators y perfil local. Comparar con enlaces genéricos contemporáneos | Clic útil, sesión y contribución por visita. Distinguir demanda de marca y nueva. Retirar enlaces a agotados |
+| Chat, semanas 2–4 | Alternar por asignación estable el cierre habitual y una selección editable con total por ciudad y pago recuperable. Atención humana en ambos | Margen por oportunidad a 7 días, tiempos y quejas. Descontar ventas desplazadas de otros canales |
+| Cesta, semanas 3–6 | Comparar producto individual con opción de dos pasos, sin añadir automáticamente y manteniendo el mismo umbral de envío | Margen por visita y pedidos pagados. Cancelar si suben errores, devoluciones o flete por encima del aporte |
+| Taller y reposición, siguiente cohorte | QR identificable en la sesión y recordatorio solicitado frente a atención ordinaria con las mismas condiciones comerciales | Margen por asistente y segunda compra a 30/60/90 días con cohortes maduras. Separar descuento, costo del evento y canibalización |
+| Pauta, tras validar costo y stock | Un conjunto de anuncios de alta intención frente a reserva sin exposición, presupuesto limitado por CAC y caja, enlaces por campaña, sin pujas por agotados | Pausar al tope fijado o al primer problema de datos, compra o stock. Solo ampliar con aporte incremental positivo después de costos |
+
+En la primera semana revisar diez oportunidades ganadas y diez perdidas o inconclusas, si existen. Para el diagnóstico cuantitativo seleccionar consecutivamente todas las elegibles del periodo, sin equilibrar artificialmente resultados. Evitar pruebas simultáneas sobre la misma audiencia. Con poco volumen, acumular semanas, mostrar numeradores y denominadores, incertidumbre y sesgos. Si la evidencia no permite distinguir mejora de azar, mantener el control y etiquetar «inconcluso».
+
+#### Infraestructura y datos
+
+**Decisión inicial.** Mantener WordPress, WooCommerce, PHP y MySQL. Extender el panel BSC. Aislar el almacén en una base MySQL lógica separada, con un proceso PHP CLI del servidor que escribe por lotes y un lector de agregados sin permiso de escritura. Usar la misma máquina si supera la prueba de capacidad. Si el hosting no permite una segunda base y cuentas independientes, evaluar MySQL externo con TLS. Las ventas siguen funcionando aunque falle el almacén. Un almacén histórico nunca decide disponibilidad, autorización, pago o despacho en tiempo real.
+
+```text
+Woo + showroom + talleres + eventos verificados de Wompi
+       |  lector Woo por páginas y cola de cambios con relectura
+       v
+Preparación privada -> controles -> hechos y dimensiones -> cortes publicados
+       ^                                  |                      |
+Costos, pauta, logística, chat mínimo     |                      v
+       |                                  |              Panel BSC y alertas
+       +--- conciliación y correcciones --+
+Operación en vivo -> reglas y permisos -> cola -> conector -> acuse o revisión
+```
+
+- **Hoy.** Inventariar versión de PHP/MySQL, cron de sistema, PHP-FPM, RAM, disco, permisos, correo, cola y respaldo. Probar primero en staging cerrado con datos sintéticos y claves de prueba. Iniciar con un proceso para analítica, lotes de 100 y uno de mensajería con prioridad independiente. Reutilizar la cola de chat y sus reintentos. No disparar procesamiento por cada visita ni bloquear un cobro esperando IA.
+- **Costos.** Usar capacidad instalada si las pruebas pasan. Como referencia, [DigitalOcean Basic](https://www.digitalocean.com/pricing/droplets) publica USD 24/mes por 2 vCPU, 4 GiB y 80 GiB para aislar trabajos si hace falta. Con respaldo semanal porcentual del 20 % serían USD 28,80 antes de impuestos. Es una referencia de servidor, sin gestión, mensajería, mantenimiento ni garantía de suficiencia. Cotizar precio local y registrar IA, WhatsApp, correo, operador, monitoreo, desarrollo y horas de soporte por separado. Presupuesto mensual adicional propuesto de COP 100.000 para el piloto técnico, a validar antes de gastar. Si no cabe, reducir alcance. Pauta y flete se controlan aparte.
+- **Crecimiento.** Separar el trabajador si el checkout p95 empeora más del 10 % con diez conversaciones, si el corte incumple dos veces el horario o si la cola se estanca. Medir bloqueo SQL antes de sumar Redis o máquinas. Evaluar un motor analítico administrado cuando la ventana de carga, el historial o varios consumidores lo requieran. Ninguna fase exige Next, Laravel, Rust, GPU, Kafka ni un modelo entrenado.
+- **Continuidad.** Despliegues con indicadores independientes por función, copia externa cifrada, prueba mensual de restauración y registro de accesos. Objetivos iniciales a ensayar para datos analíticos, pérdida máxima 24 h y recuperación en 4 h mediante reconstrucción. Caja y pedidos exigen un plan operativo específico, conciliación con proveedor y continuidad manual. Retención por fuente y finalidad aprobada antes de importar. Sin datos de clientes en Git, sitios públicos, logs, capturas o informes abiertos.
+
+**Contrato mínimo propuesto.** Usar adaptadores Woo compatibles con HPOS y evitar consultas encadenadas en páginas públicas. Tipos monetarios exactos en unidades menores con moneda y escala explícitas. Wompi aporta centavos, convertir una vez. Fecha de evento UTC, fecha de origen, llegada y día comercial de Bogotá. Identificadores estables internos bajo control de acceso y claves opacas distintas por finalidad en proyecciones. Registrar versión de cálculo y marca de frescura. Una reejecución no debe crear otra venta.
+
+| Entidad | Granularidad y clave lógica | Origen y regla |
+|---|---|---|
+| `load_run`, `watermark`, `reject` | Una ejecución por fuente, intervalo y versión, con último par fecha de modificación e ID confirmado | Contar leídos, aceptados, excluidos, montos y motivo. Avanzar tras conciliación y publicar atómicamente |
+| `dim_sku`, `dim_channel`, `dim_date` | Producto y variante por vigencia, canal clasificado y día comercial | Diferenciar método de pago, origen, asistencia y cierre. Soportar artículos retirados. Invitada sin identificación queda sin vínculo |
+| `fact_money` | Un movimiento de caja por fuente, tipo e identificador de pago, abono o devolución | Pagar o devolver una vez. Movimiento parcial separado del cierre comercial. Enlace a la orden, sin sumar pedido en cada línea |
+| `fact_line` | Un movimiento comercial por orden, línea y evento de reconocimiento o devolución | Tipo producto/entrada, cantidad, neto, descuento incluido, costo vigente y estado de asignación. Devolución manual sin línea queda por asignar |
+| `fact_stock_day`, `cost_version` | Fecha, variante y ubicación para stock. Referencia, lote y vigencia para costo | Bodega, tienda, reservas y encargos por separado. Faltante histórico queda nulo. Versionar correcciones |
+| `fact_workshop`, `fact_fulfillment` | Fecha de taller y plaza, o paquete y evento de entrega | Asistencia, kit y costos propios. Una guía puede tener muchos eventos. No volver a sumar la venta |
+| `fact_session_event`, `fact_episode`, `fact_spend` | Evento deduplicado, oportunidad por episodio, gasto por plataforma/campaña/día/moneda | Adaptar [boceto BI](docs/chat-bsc/analitica.sql) y [contrato de chat](docs/chat-bsc/ANALITICA.md). La asignación de crédito no crea otro pago. Señales de texto se reducen a categorías autorizadas |
+| `mart_daily`, `mart_funnel`, `mart_margin`, `mart_retention` | Corte agregado versionado por día y dimensión compatible | Mostrar cobertura, desconocidos, tamaño de cohorte y último corte válido. No cruzar hechos sin preagrupar a la misma clave |
+
+**Cadencia inicial.** Eventos operativos con cola y conciliación inmediata cuando proceda. Cambios analíticos cada 15 minutos si el alojamiento lo soporta, solapamiento de 72 h, repaso de 90 días cada noche y reconstrucción mensual desde origen, incluyendo devoluciones tardías de ventas antiguas. Guardar stock al fin de día y distinguir el primer corte de cualquier reconstrucción. A las 03:15 ya está previsto el cálculo legado. Coordinar el nuevo corte o sustituir ese horario después de dos cierres equivalentes, sin ejecutar dos cargas pesadas a la vez. Límite propuesto de publicación 06:00 local. Ante error, conservar el último corte y avisar.
+
+La [exportación histórica existente](docs/analisis-comercial.md) permite un diagnóstico inicial. `wp bsc-business mine` cambia claves por ejecución y omite el identificador estable de cada devolución. Usar una sola extracción para exploración autorizada, nunca concatenar extracciones como mecanismo incremental. [El lector](plugins/bsc-business/store.php) clasifica canal grueso. Ampliar el adaptador interno para hechos durables y conservar el aislamiento del archivo de salida.
+
+#### Historial de WhatsApp
+
+WhatsApp Web es un cliente vinculado. Revisar en el teléfono principal si figura WhatsApp Messenger o WhatsApp Business y si alguien administra un proveedor o CRM. Identificar antes quién responde, dispositivos, etiquetas y horario. Mantener activo el número actual. Elegir una vía según la evidencia.
+
+1. **Aplicación.** [Android](https://faq.whatsapp.com/1180414079177245/?cms_platform=android&locale=es_LA), abrir el chat, menú, Más, Exportar chat. [iPhone](https://faq.whatsapp.com/1180414079177245/?cms_platform=iphone&locale=es_LA), nombre del contacto y Exportar chat. Seleccionar sin multimedia y guardar localmente. Exportación por chat, con cobertura a verificar por fechas. No intentar descifrar respaldos, extraer sesiones o automatizar WhatsApp Web.
+2. **CRM o proveedor existente.** Solicitar su exportación autorizada de oportunidades y metadatos por fecha con definiciones de estado y cobertura. Preferir agregados. Confirmar que el histórico está allí antes de cambiar proveedor.
+3. **Coexistencia.** [Meta documenta](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/) sincronización opcional de hasta seis meses de conversaciones individuales de WhatsApp Business App al incorporar una cuenta elegible mediante un proveedor compatible. Requiere autorización, integración del historial y atender la ventana de 24 h tras incorporación. Grupos excluidos, posibles cambios en difusión y dispositivos. Verificar requisitos, continuidad y tarifas por separado. No conectar producción para resolver el diagnóstico histórico.
+
+**Piloto privado.** Acordar autorización, finalidad y borrado con el responsable de datos. Solo conversaciones de venta individuales, un TXT UTF-8 por conversación sin duplicar intervalos, nunca grupos, comprobantes, audios, bases ni fotos. Descomprimir localmente si es necesario. Guardar fuera de `app/public`, Git y carpetas sincronizadas. Crear en esa carpeta privada `equipo.txt` con el nombre exacto de la tienda tal como aparece en las exportaciones, un alias propio por línea. Con Node instalado, desde la raíz del tema en PowerShell, sustituir la ruta por la carpeta privada. Para fechas mes/día usar `mdy`.
+
+```powershell
+node tools/bsc-wa-resumen.cjs "$HOME\BSC-privado\chats" dmy
+```
+
+El resultado en consola agrega por mes del teléfono, sin mensajes, nombres, teléfonos ni nombres de archivos. Compartir solo el resumen revisado. No publicar los TXT. Validar primero cinco archivos conocidos y confirmar que día y mes corresponden al formato seleccionado. El cálculo agrupa consultas separadas por más de 24 horas de silencio y mide el tiempo desde la primera entrada de cliente hasta la primera réplica registrada dentro de 24 horas. Cuenta también respuestas automáticas. Una exportación truncada puede ocultar una respuesta.
+
+El resumen omite meses con menos de cinco archivos válidos. Un valor nulo de tiempo o tema indica menos de cinco archivos con esa señal. Descarta duplicados exactos normalizados y archivos sin dos interlocutores distinguibles, incluidos hilos sin ninguna respuesta de la tienda. **Esa exclusión sesga las demoras a la baja.** Contar por separado, con revisión local, los contactos que jamás se respondieron. No usar el resultado para estimar abandono total, clientes únicos o ventas. Los temas se detectan por palabras y pueden solaparse. Eliminar exportaciones repetidas o solapadas manualmente. Comparar periodos con la misma selección y horas cubiertas. Si cambia la cobertura, registrar incertidumbre.
+
+Para la revisión local, clasificar oportunidad como consulta, cotización, enlace ofrecido, pago confirmado por fuente válida, perdida con motivo declarado o desconocida. Señalar por separado demora, stock, precio final, flete, confianza o fallo de pago. Conservar solo conteos por periodo en el informe. Una mención de pago no prueba una venta. Confirmarla dentro del sistema autorizado mediante una referencia comprobable. Ningún texto se usa para entrenar el bot.
+
+#### Tickets de implementación
+
+Cada ficha tiene un identificador estable, estado, prioridad, responsable funcional, esfuerzo orientativo en días-persona y dependencias mínimas. El guion indica que puede empezar. Los identificadores sin guion pertenecen al [tablero operativo del chat](docs/chat-bsc/plan/INDICE.md), que mantiene sus requisitos transitivos. Por ejemplo, `BI-01` corresponde al diagnóstico comercial y `BI01` al trabajo interno de chat. No duplicar implementaciones. Para entregables con datos reales aplicar DW-10 y permiso por finalidad. P0 protege ventas, datos o continuidad. P1 amplía valor comprobable. P2 decide escala. El esfuerzo no incluye los tickets referenciados ni esperas de terceros.
+
+Desde la raíz del tema, `node tools/bsc-plan.cjs barra` muestra un segmento por ticket y solo suma cierres con evidencia, `node tools/bsc-plan.cjs check` valida el grafo, `node tools/bsc-plan.cjs next` muestra qué está desbloqueado, `node tools/bsc-plan.cjs DW-01` muestra el encargo y `node docs/chat-bsc/plan/tablero.cjs next --objetivo=FIN01` mantiene el trabajo del chat. Marcar `[x]` solo con evidencia saneada en una línea adicional `- Evidencia · …` bajo la ficha, autor de revisión y fecha. Las dependencias se leen del árbol actual. Un paso listo para desarrollo no autoriza un envío, cambio en vivo o gasto.
+
+**Fase 1 al 22 de diciembre de 2026.** [Guía de instalación, pruebas y recuperación](docs/data-warehouse.md). Los diez tickets tienen avances locales en `MVP2`. Las pruebas en MySQL 8 con WooCommerce clásico y HPOS usan pedidos sintéticos. `node tools/bsc-plan.cjs progress` muestra las comprobaciones por ficha. Mantener las casillas abiertas hasta verificar los criterios de aceptación y las dependencias. Validar primero el soporte de transferencia de DW-01 y el servidor de DW-02. Antes de cargar pedidos reales en DW-08 aprobar los controles de DW-10. No hay cron ni esquema de producción activados por este cambio.
+
+<!-- bsc-plan:start -->
+
+##### Fase 0 · Recuperación de la venta web
+
+###### WEB-04 · Detectar y resolver fallos al abrir Wompi en móvil
+
+- [ ] P0 · Pagos y QA · 1–2 d · Depende de -
+- En `inc/payments/wompi-compat.php` instrumentar carga, apertura, espera, error, cierre, retorno y confirmación. Mostrar progreso, error comprensible y reintento sobre el pedido válido. Probar el enlace desde Instagram, Safari en iPhone y Chrome en Android, con y sin permiso de Meta. Comprobar que la recarga de `bsc_meta_view` preserve el pago y el carrito.
+- **Aceptación.** En ensayo reproducir script ausente, excepción, red lenta, cierre y retorno tardío. El botón siempre responde. Reintentar no duplica orden, reserva ni cobro. Adjuntar matriz por dispositivo y resultado del proveedor, sin claves ni datos personales. Documentar la alternativa de abrir en navegador externo. Separar pruebas simuladas de evidencia en el entorno de pruebas del proveedor. Registrar dispositivo físico, navegador integrado de Instagram, red, resultado WooCommerce y resultado Wompi. Un intento vencido por sí solo no prueba un fallo del widget.
+- Avance · 2026-12-29 · Se comprobaron nueve transacciones en Wompi Sandbox para ocho pedidos sintéticos con WooCommerce HPOS. Nequi, PSE y tarjeta aprobaron y rechazaron. Se verificaron también error, reintento del mismo pedido, pago sin retorno y anulación de tarjeta. El reintento conservó un único descuento. Se corrigió y volvió a probar con el proveedor el primer retorno PSE ya rechazado. Pasaron 121 controles de conciliación y 11 del widget. Los avisos duplicados se firmaron localmente con lecturas de Sandbox. Falta la entrega del proveedor a una URL de ensayo y la matriz en teléfonos físicos e Instagram. Ver docs/ensayo-ventas-2026-12-29.md. Se repitieron en el candidato la entrada al checkout, la selección de Wompi, 121 controles de conciliación y 26 con WooCommerce interceptado. Sin nuevas transacciones. El registro de entregas del proveedor y las pruebas físicas quedan pendientes. El lote aislado de 18 archivos de pago superó 26 comprobaciones de WooCommerce en PHP 8.3. Se usó transporte simulado, sin agregar transacciones a la matriz histórica de Sandbox.
+- Bloqueo · Acceso · Se necesita la URL HTTPS exclusiva de Sandbox y el registro de entregas del panel de Wompi. Faltan también las pruebas en teléfonos físicos.
+
+###### MED-01 · Identificar y recuperar el flujo GA4 de BSC
+
+- [ ] P0 · Dirección y analítica · 1 d · Depende de -
+- Buscar `G-KL5BEXGM8Q` en las propiedades autorizadas y cotejar dominio, cuenta, propiedad, flujo, zona de Bogotá, moneda COP e histórico. Revisar BSC → Configuración y la precedencia de `BSC_GA4_MEASUREMENT_ID` sobre la opción de WordPress. Si falta acceso, seguir [la ruta de recuperación](#recuperación-de-ventas-web).
+- **Aceptación.** Registro privado de responsables, acceso de administración de BSC comprobado, acceso de respaldo y permisos mínimos del equipo. Ver una visita consentida de prueba en Tiempo real. Si se requiere migrar, documentar motivo, destino, fecha, histórico y reversión. Confirmar que se envía a un único destino previsto.
+- Avance · 2026-12-29 · ID confirmado en la portada y solicitudes al colector. Pendiente demostrar titularidad y recepción dentro de la propiedad.
+- Bloqueo · Acceso · Falta localizar a quien administra la propiedad de GA4 que contiene el flujo de BSC y verificar el acceso de la tienda.
+
+###### MED-06 · Corregir compras e ingresos del panel de Conversión
+
+- [ ] P0 · WooCommerce y datos · 1–2 d · Depende de -
+- Corregir el uso de `woocommerce_checkout_order_processed` como venta en la versión publicada. Revisar `inc/analytics/metrics.php`, `inc/analytics/orders.php` y `plugins/bsc-growth/classes/class-bsc-growth-conversion.php`. Separar creados, pagados, enviados y reembolsados. Mostrar qué fecha usa cada vista y si incluye transporte e impuestos. Recalcular el histórico verificable sin reenviar compras a terceros.
+- **Aceptación.** Un pendiente que vence y un fallo generan cero ventas. Un aprobado con dos avisos cuenta una vez. Una devolución parcial descuenta su importe una vez. Repetir la conciliación privada de 7 y 30 días. Identificar pedidos sin evidencia. La ruta directa al checkout no divide por vistas de una página de carrito omitida. Distinguir la foto actual de carritos del periodo seleccionado.
+- Avance · 2026-12-29 · El panel publicado usa pedidos creados. En MVP2 se distingue el estado de los creados, la fecha de pago y la de cada devolución. Se retiraron los porcentajes entre acciones inconexas y se aclaró el periodo de los carritos. Pasan los casos de devolución parcial y saldo diario negativo. Se cotejaron 12 agregados con HPOS en ventanas de 7, 30 y 90 días con datos de ensayo en UTC y Bogotá, sin diferencias. La copia local usa UTC y no tenía ventas web en esas ventanas antes del ensayo. Conversión separa pagos por fecha y pedidos creados con cobro verificado a la fecha de consulta. El desglose por canal y dispositivo mantiene los casos sin origen y resta la devolución al canal original. Pasaron 29 controles del informe y 38 de integración de comercio con GA4 interceptado. Falta comprobar la zona horaria y conciliar 7 y 30 días con datos reales. En el ensayo desde main se incorporó la dependencia de inc/analytics/orders.php. Un pedido de prueba aprobado se conservó como pagado en WooCommerce y quedó fuera del cómputo de ingresos reales. Ninguna de las nueve transacciones de Sandbox contó como ingreso. El indicador de anulación confirmada ya excluye el pago en revisión del panel y de nuevos envíos a GA4 y Meta. Pasaron las pruebas locales de GA4 y Meta con el transporte interceptado. Los eventos ya transmitidos y los totales de 7 y 30 días requieren cotejo con el extracto. Pasaron 39 comprobaciones de analítica del comercio en el lote ampliado con datos locales y sin envíos. La conciliación de ventas reales no se infiere de esas pruebas.
+- Bloqueo · Acceso · Se requieren los extractos y pedidos reales de 7 y 30 días en modo de lectura para conciliar cobros y reembolsos.
+
+###### MED-02 · Ofrecer y respetar la elección de cookies en móvil
+
+- [x] P0 · Frontend y privacidad · 1–2 d · Depende de -
+- Ajustar `js/analytics.js`, `inc/analytics/consent.php` y el SCSS del aviso. Mostrar al entrar un aviso compacto con aceptar, rechazar y personalizar. Mantener Analytics y publicidad de Meta independientes y revocables desde el pie. Evitar superponer búsqueda, compra y pago.
+- **Aceptación.** En 360, 390, 768 y 1440 px comprobar primera visita, rechazo, solo GA4, solo Meta, ambos y revocación. Probar caché fría y caliente, navegación atrás y dos pestañas. Ningún evento opcional sin su permiso, tampoco por servidor. Sin bucles, doble visita, pérdida de parámetros de campaña o cambios de cantidades.
+- Avance · 2026-12-29 · El panel en MVP2 respeta las cuatro combinaciones de GA4 y Meta con caché fría y caliente. Se comprobó la navegación Atrás, dos pestañas, rechazo, autorización separada, revocación, permanencia de parámetros de campaña, interrupción de atribución y ausencia de compras de prueba en la analítica. Los casos de cantidad y retorno del checkout permanecen cubiertos por las regresiones de la bolsa. Las entregas a cuentas externas tienen tickets separados.
+- Evidencia · 2026-12-29 · 80 casos de consent-commerce.spec.js y 8 recorridos de atribución nativa sobre WooCommerce a 360, 390, 768 y 1440 px en Chromium y WebKit. También pasaron 16 casos de atribución por servidor, 39 de la integración GA4 y las pruebas de Meta con transporte interceptado.
+
+###### MED-05 · Comprobar Meta Pixel y compras de servidor
+
+- [ ] P0 · Marketing y backend · 1–2 d · Depende de -
+- Confirmar con el administrador del negocio el conjunto de datos `2354676272039459`, cuenta publicitaria, catálogo conectado y permisos de Meta para WooCommerce. Revisar eventos de prueba, diagnósticos, coincidencia de identificadores de catálogo y la tarea `bsc_meta_send_wompi_purchase`. Probar además búsqueda, pago y revocación.
+- **Aceptación.** Con publicidad autorizada, comprobar una compra Wompi aprobada con el mismo `event_id` en Pixel y CAPI, una compra deduplicada en Meta, importe y COP correctos. Probar también aprobación sin regreso del navegador, fallo, caducidad y reintento. Sin compra en caso de rechazo de permiso o pago sin confirmar.
+- Avance · 2026-12-29 · Cuatro eventos de navegador respondieron 200 en móvil. La cola consultada no devolvió elementos y Meta pidió iniciar sesión. En MVP2 la compra consentida se encola al verificarse. Para no compartir la clave del pedido con Pixel, se reserva su evento de navegador para la próxima página apta del mismo comprador durante 30 minutos. Sin otra visita queda solo el envío de servidor. tests/meta-wompi-purchase.php verifica el identificador compartido, la revocación, cambios de entorno y fallos del complemento con dobles locales. Pendientes recepción y deduplicación real en Meta. Meta excluye nuevas compras de pedidos con anulación verificada, incluso cuando la aprobación ya quedó guardada. Pasó la prueba de Purchase con transporte interceptado. Falta validar recepción y deduplicación en el Administrador de eventos.
+- Bloqueo · Acceso · Falta el Administrador de eventos de Meta para comprobar recepción de Purchase y deduplicación con CAPI.
+
+###### MED-03 · Transmitir eventos de comercio a GA4 desde el navegador
+
+- [ ] P0 · Frontend y analítica · 1–2 d · Depende de MED-01, MED-02
+- Revisar `js/analytics.js` e `inc/analytics/ga4.php`. Conservar un solo emisor para cada evento. Probar `view_item_list`, `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart` si se muestra la bolsa, `begin_checkout`, `add_shipping_info` y `add_payment_info` incluso con un único método. No incluir datos de formulario, claves de pedido ni URL privadas.
+- **Aceptación.** Verificar [DebugView](https://developers.google.com/analytics/devguides/collection/ga4/validate-ecommerce) y solicitudes de red con solo analítica y con ambos permisos. Comparar artículos realmente visibles, cantidades, precio, descuentos y moneda. Sin duplicados al recalcular envío. Repetir en página cacheada, entrada directa, búsqueda y checkout vacío. Acreditar por separado la continuidad de campaña y sesión con retorno de Wompi. Comprobar en el destino que una interacción real produce un único evento con la presentación elegida.
+- Avance · 2026-12-29 · En producción faltaban eventos de comercio. MVP2 registra altas y bajas tras la respuesta de WooCommerce y distingue nuevas búsquedas en la misma ruta. Se observaron view_item_list, select_item, add_to_cart, remove_from_cart, begin_checkout, add_shipping_info y add_payment_info con colector simulado. En 360, 390 y 1440 px se calculó una tarifa real local y se simuló el aviso de éxito del formulario sin enviar pedido. Pasan 25 pruebas de checkout-analytics.spec.js, incluidos Wompi único, recálculo, bolsa vacía, rechazo y etiquetas caídas. Se comprobaron además parámetros de campaña y el clic a WhatsApp con datos ficticios y sin abrir enlaces externos. En Local, al ordenar Skin Care cambiaban 22 de 24 productos y GA4 seguía usando la lista anterior. Se corrigió la lista, el precio y la posición del clic al filtrar, también al aceptar o retirar el permiso. La categoría genérica dejó de desplazar categorías reales. Se verificaron 35 recorridos de catálogo con Chromium y WebKit. Pendientes DebugView y solicitudes del destino real.
+- Bloqueo · Acceso · Hace falta DebugView del flujo de GA4 de la tienda para contrastar eventos y parámetros recibidos.
+
+###### MED-04 · Validar compras y devoluciones de GA4 por servidor
+
+- [ ] P0 · Backend y operaciones · 1–2 d · Depende de MED-01, MED-02
+- Seguir [DEPLOYMENT.md](DEPLOYMENT.md#pagos-y-reembolsos-de-ga4) para verificar o provisionar el secreto del flujo en el servidor, sin registrarlo en Git, cliente o logs. Revisar `inc/analytics/ga4-delivery.php`, cron, cola y alertas. Probar consentimiento conservado y revocado, atribución de sesión, retornos privados y pagos sin retorno.
+- **Aceptación.** Pasar la [validación del protocolo](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events) y comprobar por separado recepción en la propiedad de ensayo. Una aprobación produce un solo `purchase` por `transaction_id`, con artículos, valor, transporte, impuestos y COP. Verificar `refund` parcial y total en casos separados. Un timeout no duplica ingresos ni devoluciones. Fallo de analítica no bloquea caja.
+- Avance · 2026-12-29 · Pasan 38 casos en tests/ga4-commerce-integration.php con WooCommerce local y colector interceptado. Se excluyen pruebas de Wompi y ventas ajenas a la web. La devolución espera la aceptación de la venta inicial y se fecha por separado. Se probaron devolución parcial, total, tardía y anterior al envío de la compra, respuesta perdida, deduplicación y revocación. Dos tonos al mismo precio se registraban como la misma opción al iniciar el pago. La bolsa, el checkout y el cobro conservan la referencia seleccionada. Si WooCommerce omite esa referencia en el reembolso se obtiene de la línea original del pedido. Falta verificar el secreto, la propiedad y la recepción en Google. El módulo aún no está publicado.
+- Bloqueo · Acceso · Falta verificar la configuración de Measurement Protocol en el servidor y la llegada de pagos y devoluciones a la propiedad.
+
+###### CAP-06 · Recuperar Search Console y medir búsquedas orgánicas
+
+- [ ] P0 · SEO y administración del dominio · 1 d · Depende de -
+- Localizar la propiedad existente del dominio o prefijo HTTPS y sus responsables. Si falta, [verificar la propiedad](https://support.google.com/webmasters/answer/9008080?hl=es) desde una cuenta de BSC. Registrar historial de sitemaps, indexación, inspección de URL, incidencias y rendimiento por dispositivo, página y consulta.
+- **Aceptación.** Acceso de BSC probado. Exportación privada de 28 días completos frente a los 28 previos con clics, impresiones, CTR y posición. Separar marca y genéricas. Si faltan datos, registrar cobertura y fecha del siguiente corte. Inspeccionar portada, categoría, segunda página y producto disponible.
+- Avance · 2026-12-29 · La portada pública incluye una etiqueta de verificación. La sesión de Google revisada no mostró la propiedad. La etiqueta no confirma acceso ni cobertura. Se identificaron el índice y cuatro mapas con salida previa al XML para volver a comprobarlos en CAP-01. El visor local y la guía de docs/busquedas-google.md permiten comparar dos exportaciones de 28 días por marca, dispositivo y tipo de página. Se probaron con datos ficticios en 20 casos de Node y 10 de navegador. Las cuatro URL públicas de control respondieron 200, aunque la segunda página de Tónicos sigue apuntando a la primera como canónica. Falta acceso a la propiedad de BSC para inspección de URL e informe de rendimiento. Comprobar la propiedad existente antes de crear otra.
+- Bloqueo · Acceso · Falta acceso verificado a la propiedad de Search Console para inspección de URL, mapas y consultas.
+
+###### OPS-05 · Publicar correcciones web por lotes reversibles
+
+- [ ] P0 · Release y QA · 1–2 d · Depende de OPS-06
+- Preparar primero el lote de pago y el del contador. Separar consentimiento, etiquetas y SEO según sus pruebas. Comparar el SHA publicado con el candidato y revisar todo lo incluido en el PR. Trabajar en MVP2, usar HEAD separado para ensayos y seguir [el flujo de revisión](DEPLOYMENT.md). Preservar cambios ajenos y evitar incluir funcionalidades sin validar.
+- **Aceptación.** Por lote registrar alcance, pruebas de regresión, copia y reversión ensayada, revisión hacia main, PHP 8.3, verificación del despliegue y SHA servido. Comprobar con caché renovada el recorrido y los indicadores afectados. Si falta acceso a un proveedor, mantener abierta su validación. Cerrar al verificar los lotes efectivamente publicados.
+- Avance · 2026-12-29 · Cuenta de GitHub con administración y escritura, rama main protegida y comprobación obligatoria de Sintaxis PHP 8.3. Los dos workflows del SHA publicado pasaron y el webhook activo registró HTTP 202. No hay PR abierto hacia main. MVP2 está 270 commits por delante de main y uno por detrás. Un PR completo abarca 2.213 archivos. El primer lote preparado incluye 24 archivos. No se subieron cambios ni se modificaron ramas remotas.
+- Bloqueo · Publicación · GitHub, Actions y webhook accesibles. La comparación de MVP2 con main incluye 2.213 archivos. Falta acordar la entrega aislada, terminar OPS-06, verificar el respaldo del sitio y pasar revisión e integración antes de comprobar el nuevo SHA desplegado.
+
+###### OPS-06 · Preparar una versión de ensayo compatible con producción
+
+- [ ] P0 · Ingeniería y alojamiento · 2–4 d · Depende de -
+- Reconstruir en un HEAD separado el alcance de cada lote contra main. Revisar archivos ausentes, dependencias y cambios previos, versiones de WooCommerce y PHP, caché, cron y datos de prueba. Reproducir la configuración sin contactos, cobros reales ni datos personales. Entregar a OPS-05 el candidato y la lista exacta de cambios.
+- **Aceptación.** Comparar SHA de origen y destino y separar cambios ajenos. Cada lote aplica y revierte en ensayo, pasa PHP 8.3 y permite entrar, filtrar, agregar y llegar al pago. Comprobar que restaura configuración y respeta pedidos nuevos. Una diferencia sin resolver excluye el lote afectado.
+- Avance · 2026-12-29 · El SHA actual de producción y main es 8f944aa1 y MVP2 local y remoto coinciden en 2e98cb78. Se aislaron en HEAD separado cuatro parches de portada, pagos, contador y resto de tienda. Los primeros tres suman 24 rutas distintas y el lote completo 183. Pasaron 362 archivos PHP y 184 controles integrados en PHP 8.3.38 con WooCommerce 11.1.2 y HPOS. La portada se corrigió para ocho listas de favoritos ausentes o inválidas. Chromium y WebKit llegaron a Wompi sin iniciar pagos. La retirada y reaplicación de cada parche conservaron ocho pedidos anteriores, sus nueve intentos, un pedido posterior creado en el laboratorio y diez opciones. Se obtuvo el mismo contenido final. Se verificaron en producción el SHA y la política de caché de cuatro rutas. Queda el contraste de configuración del servidor.
+- Bloqueo · Alojamiento · Falta contrastar con el servidor o su réplica las versiones activas, PHP web, caché, cron y restauración. El navegador de trabajo solicitó iniciar sesión en WordPress y no se encontró un acceso SSH configurado en este entorno.
+
+###### OPS-07 · Detectar caídas del recorrido de compra después de publicar
+
+- [x] P0 · Operaciones y QA · 1–2 d · Depende de -
+- Preparar una prueba móvil repetible de portada, catálogo, ficha disponible, bolsa y acceso a checkout. En producción usar lecturas de bajo volumen y controles de sesiones aisladas sin pedidos ni envíos publicitarios. Reservar los fallos inducidos y el pago simulado para ensayo. Reutilizar el monitoreo actual sin depender del almacén de datos.
+- **Aceptación.** En ensayo, una página vacía con HTTP 200, un botón inactivo y un cálculo de envío fallido se distinguen de un agotado. Medir dos fallos consecutivos, un aviso interno por incidente y una recuperación. Documentar responsable, horario, procedimiento manual y criterio de reversión.
+- Avance · 2026-12-29 · En el ensayo aislado se distinguieron agotado, portada vacía HTTP 200, botón inactivo, ausencia de pasarela y tarifa fallida. El monitor conservó el incidente al encontrar otro agotado y registró una alerta interna al segundo fallo y una recuperación. Procedimiento y horario propuesto en docs/ensayo-ventas-2026-12-29.md. La programación en el alojamiento se verifica en OPS-05.
+- Evidencia · 2026-12-29 · Ocho recorridos con Chromium móvil y tres pruebas de transición y permisos superadas. Se comprobaron las dos entradas del registro privado sin enviar notificaciones externas.
+
+###### MED-07 · Avisar cuando la medición pierde o duplica compras
+
+- [ ] P1 · Analítica y operaciones · 1–2 d · Depende de MED-03, MED-04, MED-05, MED-06
+- Conciliar por día y proveedor los pedidos con pago acreditado y permiso aplicable, los eventos enviados y los recibidos. Distinguir latencia, rechazo de cookies, devoluciones y compras sin retorno. Comparar agregados cuando la plataforma impida verificar una referencia individual.
+- **Aceptación.** Definir tolerancia, ventana, muestra y responsable. Simular evento ausente, duplicado y retrasado. Distinguir falta de tráfico de pérdida de señal y registrar resolución. No sumar compras de GA4 y Meta ni reenviar cobros para corregir cifras.
+
+##### Fase 1 · Data warehouse y conciliación
+
+###### DW-01 · Definir ventas, caja y contrato de cierre
+
+- [ ] P0 · Finanzas y datos · 1–2 d · Depende de -
+- Versionar el diccionario en `plugins/bsc-business/` con ejemplos por producto, entrada, mixto, anticipo, flete, IVA, cupón, devolución, parcial y gratuito. Acordar qué documento acredita transferencia.
+- **Aceptación.** Prueba fija con producto de 120.000 ya descontado, entrada de 80.000 y envío de 10.000. Neto 200.000, caja 210.000, un pedido. Devolver 20.000 de producto al mes siguiente resta 20.000 solo allí. El panel conserva el desglose.
+- Avance · 2026-12-22 · Contrato v1 y reporte comprobados con 200.000 COP netos y 210.000 de caja. `tests/warehouse/contract.php` y `load.php` verifican el cambio de mes. Se exige abono bancario único por pago. Pendiente validación de Finanzas. El 29 de diciembre se repitieron en MySQL desechable 27 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre contrato y separación de venta y caja.
+- Bloqueo · Decisión · Finanzas debe validar el contrato de caja, la evidencia de transferencia y el tratamiento del abono y la devolución.
+
+###### DW-02 · Preparar almacén aislado y migraciones
+
+- [ ] P0 · Infraestructura y datos · 2–3 d · Depende de DW-01
+- Crear migrador CLI versionado, conexión de lotes, rol de lectura de agregados y libro de ejecuciones. Verificar recursos, backups, permisos, zona y programación en staging. Mantener inerte por defecto.
+- **Aceptación.** Instalación limpia y segunda ejecución sin cambios. Simular fallo en mitad de una migración, reanudar y restaurar. El lector no escribe y la tienda compra con el almacén caído.
+- Avance · 2026-12-22 · MySQL 8 local reanudó DDL interrumpido y restauró las 15 tablas. El lector no escribe ni consulta detalle. `tests/warehouse/woo.php` confirma un pago sintético con el DW caído. Faltan recursos, permisos y cron del servidor de ensayo. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre migración interrumpida, reinicio y permisos de lector.
+
+###### DW-03 · Extraer pedidos y movimientos verificables
+
+- [ ] P0 · Backend y finanzas · 3–5 d · Depende de DW-02
+- Extender `plugins/bsc-business/store.php` por adaptador realmente incremental, paginado con última modificación e ID. Compartir `inc/analytics/orders.php`, incorporar aprobaciones de Wompi, pagos manuales y devoluciones por ID propio. Conservar causa de exclusión.
+- **Aceptación.** Dos pedidos con igual fecha, dos reembolsos iguales con ID distinto, devolución tardía, intento rechazado y notificación repetida cuadran tras tres reejecuciones. Cero dobles. Se mantienen los seudónimos rotativos de `mine`.
+- Avance · 2026-12-22 · En WooCommerce se probaron pedidos clásicos y HPOS con pago y devolución posterior al cierre. `tests/warehouse/load.php` repite tres veces sin duplicados. Pendiente contrastar aprobaciones históricas tras validar DW-02. El 29 de diciembre se repitieron en MySQL desechable 9 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre pedidos, movimientos y reembolsos.
+
+###### DW-04 · Reconocer líneas de producto y taller
+
+- [ ] P0 · Datos y talleres · 2–3 d · Depende de DW-03
+- Resolver línea original al devolver, incluyendo variante, tipo de entrada, cantidad y descuentos. Separar asistencia de venta. Guardar flete, impuesto, recargo y devolución sin desglose fuera de la suma de artículos.
+- **Aceptación.** Conciliar pedido mixto con dos plazas, una crema y devolución de una plaza. Una orden, una cesta y una plaza neta. Reembolso sin líneas abre pendiente y evita declarar cierre definitivo.
+- Avance · 2026-12-22 · `tests/warehouse/orders.php` comprueba cesta mixta y devolución de una plaza. `load.php` impide cerrar una devolución sin desglose. Pendiente contraste con una venta mixta de ensayo. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre cesta mixta con plazas y productos.
+
+###### DW-05 · Unificar venta asistida, showroom y encargos
+
+- [ ] P0 · Operación y backend · 2–4 d · Depende de DW-03
+- Añadir origen declarado, cierre, asistencia y medio a `admin/bsc-showroom-page.php` y pedidos manuales. Importar libro de transferencias autorizado en staging, anular duplicados por referencia y resolver discrepancias. Vincular `includes/class-bsc-showroom-deposits.php`.
+- **Aceptación.** WhatsApp pagado por enlace, venta presencial con transferencia y dos abonos generan tres cierres al completarse. El anticipo solo aparece en caja. Sin evidencia, canal desconocido. Sin pago conciliado, pendiente.
+- Avance · 2026-12-22 · Pruebas de pagos mixtos, referencia única y conflicto en MySQL 8. Registro manual opcional. Pendiente contrastar extractos autorizados con los cierres reales. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre abonos, chat y venta presencial.
+
+###### DW-06 · Incorporar costos históricos y rentabilidad
+
+- [ ] P0 · Compras y finanzas · 3–5 d · Depende de DW-04, DW-05
+- Importar costo puesto en bodega por lote y vigencia, empaque, comisión real, subsidio de flete, gasto de atención, kit y costo por taller. Definir prorrateo de costos comunes y criterio de retorno de mercancía vendible.
+- **Aceptación.** Cambiar el costo actual no modifica un mes cerrado. Los centavos distribuidos suman el importe origen. Un costo ausente reduce la cobertura y deja margen pendiente. Contrastar diez operaciones con soportes.
+- Avance · 2026-12-22 · Costos por lote y vigencia, gastos reales del libro o CSV, reparto exacto y retorno explícito en `tests/warehouse/finance.php`. Pendiente contraste de diez soportes reales. El 29 de diciembre se repitieron en MySQL desechable 4 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre costes históricos y distribución.
+
+###### DW-07 · Fotografiar inventario, reservas y demanda insatisfecha
+
+- [ ] P1 · Compras y datos · 2–3 d · Depende de DW-02
+- Leer `BSC_Stock` y `BSC_Order_Stock` por variante y sede. Documentar si la cantidad ya descuenta reserva. Separar encargos, lotes y vencimientos cuando existan. Capturar días disponibles, vistas y peticiones agotadas sin textos.
+- **Aceptación.** Probar compra web simultánea con showroom sobre la última unidad, liberación y devolución. Una sola asignación, sin stock negativo. Antes del primer corte, disponibilidad desconocida.
+- Avance · 2026-12-22 · `tests/warehouse/race.php` enfrenta dos procesos Woo reales en paralelo. Última unidad asignada una sola vez entre web y showroom, liberación y reposición repetidas sin duplicar. Lotes y solicitudes de agotados probados con agregados sintéticos. Pendiente enlazar sus fuentes reales. El 29 de diciembre se repitieron en MySQL desechable 11 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre reservas, última unidad y reposición.
+
+###### DW-08 · Cargar histórico y explicar diferencias
+
+- [ ] P0 · Datos y finanzas · 2–4 d · Depende de DW-04, DW-05, DW-10
+- Crear comandos de simulación, carga por rango, reanudación y cierre. Comparar 12–24 meses disponibles con Woo, caja, abonos, pasarela y venta externa. Empezar por un mes cerrado y después ampliar.
+- **Aceptación.** Interrumpir en segunda página, reanudar y repetir. Mismos totales por medio, fecha y divisa. Cero diferencias sin explicar. Faltantes etiquetados y periodo sin cobertura visible.
+- Avance · 2026-12-22 · Simulación sin escritura, fallo en segunda página, reanudación, repetición y control por medio en `tests/warehouse/load.php`. DW-10 verificado con datos sintéticos. Pendientes aprobación de privacidad y conciliación con el histórico. El 29 de diciembre se repitieron en MySQL desechable 6 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre interrupción y reanudación del histórico sintético.
+
+###### DW-09 · Automatizar cortes y detección de anomalías
+
+- [ ] P0 · Datos y operación · 2–3 d · Depende de DW-06, DW-07, DW-08
+- Construir agregados con lote y marca de tiempo, bloqueo de ejecución y cambios tardíos. Registrar duración, faltantes y cola. Publicar cuando sumas y conteos cierren, manteniendo la anterior válida.
+- **Aceptación.** Dos tareas concurrentes, cierre de mes de Bogotá, corrección y caída de origen. Un solo corte, sin blancos convertidos a cero. Alerta por retraso y recuperación sin duplicar.
+- Avance · 2026-12-22 · Bloqueo entre conexiones, reversión ante un centavo de diferencia, detección de costos nuevos, retraso y recuperación al día. `tools/bsc-dw-cron.sh` preparado. Falta activar y medir el programador y su alerta en ensayo. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre corte desactualizado, bloqueo y conservación del último corte.
+
+###### DW-10 · Proteger datos y ensayar recuperación
+
+- [ ] P0 · Infraestructura y privacidad · 2–3 d · Depende de DW-02
+- Aprobar matriz rol, finalidad, minimización y plazo por fuente. Configurar eliminación de claves, exportación por derechos, respaldo y restauración aislada. Aplicar antes de cargar datos personales. Coordinar con DAT01 para el chat.
+- **Aceptación.** Restaurar copia sintética, medir tiempos, comparar conteos y comprobar que bajas y borrados sobreviven. Un rol sin permiso no obtiene líneas ni detalles por CLI delegada, REST o panel.
+- Avance · 2026-12-22 · Restauración local en MySQL 8 con 15 tablas, conteos y corte idénticos. `tests/warehouse/privacy.php` deniega permisos, bloquea la exportación hasta reaplicar las bajas y comprueba sus totales. Pendiente aprobación de plazos y recuperación en infraestructura de ensayo. El 29 de diciembre se repitieron en MySQL desechable 13 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre restauración, eliminación y recuperación de bajas.
+
+##### Fase 2 · Analítica y diagnóstico comercial
+
+###### WA-01 · Comparar la demanda histórica de WhatsApp
+
+- [ ] P0 · Comercial y privacidad · 1–2 d · Depende de -
+- Identificar aplicación, dispositivo y cobertura. Probar `tools/bsc-wa-resumen.cjs` con datos ficticios. Con autorización, comparar dos periodos equivalentes y codificar resultados en revisión local. Evitar exportación a herramientas externas.
+- **Aceptación.** Tabla mensual sin texto personal con archivos aceptados, descartados y periodo realmente cubierto. Clasificar ausencia de datos, demora, stock y objeciones sin inferir cobros. Si no hay histórico, iniciar medición prospectiva.
+- Avance · 2026-12-29 · Se probaron en memoria dos meses ficticios con 17 historiales. Se aceptaron 12 y se identificaron duplicado, fecha inválida, formato no admitido, varios remitentes y falta de uno de los roles. Se verificaron las medianas de respuesta y la ocultación de temas con menos de cinco archivos. Un historial sin respuesta de la tienda puede quedar fuera del denominador. Falta confirmar aplicación, dispositivo, cobertura y autorización para comparar datos reales. Los resultados de ejemplo no describen la demanda ni acreditan pagos.
+- Bloqueo · Datos · Falta el histórico autorizado de consultas o una fuente de medición prospectiva con cobertura verificable.
+
+###### BI-01 · Reconstruir caída y efecto de canal
+
+- [ ] P0 · Analista comercial · 2–3 d · Depende de DW-08, WA-01
+- Extender `plugins/bsc-business/analysis.php`. Explicar cambio por pedidos, ticket y devoluciones con ventanas homogéneas. Separar registro, canal, taller, concentración y descontados. Mostrar fuentes ausentes.
+- **Aceptación.** Puente en COP cierra con la diferencia observada. Con cero previo no hay porcentaje inventado. Entregar tres hipótesis con evidencia favorable, contraria, grado de certeza y siguiente prueba.
+- Avance · 2026-12-29 · Comparación privada de los primeros 28 días de octubre, noviembre y diciembre en Informes BSC. Se contrastaron noviembre y diciembre con estados de WooCommerce. Falta conciliar fecha de pago, agrupar reintentos y aislar campañas, festivos, descuentos, talleres y disponibilidad.
+
+###### BI-02 · Medir sesiones y oportunidades hasta pago
+
+- [ ] P0 · Frontend y datos · 3–4 d · Depende de DW-01
+- Definir `event_id`, sesión consentida, episodio, fuente, campaña y referencia de pedido. Instrumentar ficha, carrito, tarifa, checkout, intento, error y retorno en `inc/analytics/`. Deduplicar refresh, pestañas y tráfico interno.
+- **Aceptación.** Recorrer compra móvil, salida a Wompi, regreso tardío y rechazo de cookies. Solo la aprobación acreditada genera venta. Reportar cobertura de enlace y abandono por etapa sin usar eventos como sesiones.
+- Conciliar los resultados de MED-03, MED-04, MED-05 y MED-06 sin duplicar la instrumentación. Separar web, WhatsApp y talleres. Medir clics de ayuda, permisos y eventos fuera de sesión en agregado cuando corresponda. Identificar pruebas internas, automatizaciones y búsquedas de ejemplo antes de interpretar la demanda.
+
+###### BI-03 · Alinear atribución de campaña, chat y tienda
+
+- [ ] P1 · Datos y marketing · 2–3 d · Depende de BI-02, DW-08, BI14, BI15, VT17
+- Consumir los adaptadores del chat y la inversión por día/moneda con versión de ventana. Mantener un crédito principal por venta y asistencias no aditivas. Aislar plataformas observadas y resultados internos.
+- **Aceptación.** Anuncio → chat → compra web con dos notificaciones, Pixel, CAPI, GA4 y devolución. Queda una compra neta. Validar proveedores reales por CNX09 antes de usar importes para escalar.
+
+###### BI-04 · Publicar panel de contribución y meta
+
+- [ ] P0 · BI y administración · 3–4 d · Depende de DW-09, DW-10, BI-01
+- Ampliar la pestaña `negocio` en `admin/bsc-reports-page.php`. Meta configurable privada, neto por línea, caja, brecha, días restantes, pedidos, ticket y mediana, margen, coberturas y tres acciones con responsable.
+- **Aceptación.** Filtrar canal y taller, revisar fecha del último corte, comparar CSV agregado y total. Fallos de permisos y corte incompleto bloquean detalles y previsiones. Comprobar móvil y teclado. En la vista diaria distinguir pedidos creados, aprobados, pendientes, rechazados, devoluciones, neto, caja, fletes, costo de producto y margen por canal y referencia. Incluir inversión, antigüedad del dato y diferencias abiertas. Señalar costos faltantes y evitar interpretarlos como cero.
+
+###### BI-05 · Medir recompra, rotación y pérdida de servicio
+
+- [ ] P1 · BI y operación · 2–4 d · Depende de BI-04, BI-02
+- Ampliar `plugins/bsc-business/insights.php` con cohortes observables a 30/60/90 días, demanda disponible, tasa de cierre por hora, ingresos por sesión, entrega a tiempo y casos reabiertos. Integrar CNX05 cuando esté listo.
+- **Aceptación.** Separar invitadas desconocidas, devoluciones y cohortes sin ventana completa. Mostrar cada denominador y tamaño de muestra. Sin tiempo o exposición suficiente, evitar ranking y atribución. Definir cliente nuevo por primer pago acreditado y recurrente por un pago previo. Declarar cuánto histórico existe, identidades sin vínculo e invitados desconocidos. Comparar margen y recompra por segmento sin asumir que cada invitado es nuevo.
+
+##### Fase 3 · Captación y compra autónoma
+
+###### CAP-01 · Corregir mapas XML y comprobar descubrimiento
+
+- [ ] P0 · Web y SEO · 1–2 d · Depende de -
+- Localizar la salida prematura en arranque, plugins, tema o servidor sin recortar toda la respuesta. Identificar si el alojamiento sirve un `robots.txt` estático. Declarar el índice una sola vez. Revisar las seis URL de `home_slide`, retirar las internas del sitemap y decidir el destino de cada una. Coordinar el envío con CAP-06.
+- **Aceptación.** Índice y todos los hijos vigentes válidos sin recorte en frío y caliente, sin páginas privadas ni diapositivas internas. Registrar lectura y páginas detectadas en Search Console. Comparar clics e impresiones cuando haya datos. Nunca prometer indexación.
+- Avance · 2026-12-29 · Dos lecturas públicas del índice y los cuatro mapas hijos confirmaron un salto de línea antes de la declaración XML. La redirección /?sitemap=index también devuelve ese único byte. /robots.txt no cita el mapa y /?robots=1 lo declara dos veces. Las seis rutas de home_slide respondieron 200 sin noindex. En MVP2 las reglas antiguas las convertían en copias de portada. Tras corregirlas las seis devuelven 404 con noindex, la portada conserva los seis banners y los tres mapas hijos y el índice pasan dos lecturas estrictas. Ambos robots locales anuncian el mapa una sola vez. Se comprobó el HTML de las 745 URL del mapa local final, con 578 fichas, ocho páginas y 159 categorías. La propuesta de mapa incorpora ocho categorías padre con oferta y omite 81 rutas sin productos disponibles ni contenido propio. Mantiene las fichas agotadas y 26 categorías con contenido y sin existencias. No se redirigen ni eliminan las rutas omitidas. Falta revisar esas exclusiones con datos de Search Console, aislar la salida temprana y la respuesta estática o de caché en el alojamiento, comprobar destinos equivalentes, publicar con revisión y validar en Search Console. El índice público devolvió HTTP 200 y un salto de línea antes de la declaración XML. La lectura estricta falla y la lectura tras quitar el byte inicial reconoce el índice. En la copia aislada con mapas habilitados solo para esta prueba pasaron el índice y tres archivos secundarios, con ocho páginas, 634 productos y 229 categorías. La copia volvió al estado anterior.
+- Bloqueo · Publicación · Falta publicar y comprobar la lectura estricta de los mapas servidos en el dominio de producción.
+
+###### CAP-02 · Limpiar fichas y recuperar inventario crítico
+
+- [ ] P0 · Catálogo y compras · 1–3 d · Depende de -
+- Inventariar los 23 registros con restos editoriales y las fichas sin formato, validar títulos, imágenes y variante. Revisar físicamente NINELESS, top consultados, sustitutos y fecha del proveedor. Prevenir recurrencia en importador y feed.
+- **Aceptación.** Listado previo con copia reversible, revisión de los disponibles primero. Cero marcadores en feed y ficha, precio y stock concordantes en diez muestras. No reactivar anuncios ni cambiar existencias sin comprobación.
+- Avance · 2026-12-29 · De 634 productos públicos, 375 disponibles. Hay 23 textos con `contentReference` u `oaicite`, 12 disponibles. Priorizar 345 Relief Cream, 147 Barrier Cream y PDRN Pink Collagen Capsule Cream por sus enlaces desde portada. Verificar las cuatro referencias agotadas de Dr. Melaxin, limpiadores y esencias con compras. MVP2 limpia las importaciones. Al ensayar la limpieza en las 23 fichas públicas se conservaron las etiquetas y no quedaron referencias. En 76 fichas seleccionadas por sus opciones, 11 precios visibles diferían del feed y la API. Dos superaban el anunciado, COLORGRAM 12668 y MEDICUBE 69636. Distinguir formatos y muestras como VT 12649. En la API pública, cinco artículos disponibles superaban $200.000. Al ordenar Skin Care por precio descendente se veían cuatro y al aplicar el máximo predeterminado desaparecían los cuatro. MVP2 deja el tope abierto hasta elegirlo, ordena y filtra por el precio visible y comprueba las existencias de cada presentación antes de paginar. Se identificó en Local una ficha marcada disponible con cero unidades en ambos inventarios. Falta validar cada presentación, limpiar el origen, comprobar stock físico y contrastar después de publicar. Se volvió a comprobar que la ficha pública de Crema 345 respondió HTTP 200, con su propia canónica y residuos editoriales. La misma ruta local devuelve 404. No conviene eliminar ni redirigir esa ficha pública. Nuevo corte de la API con 634 referencias públicas y 374 con disponibilidad. La ficha 345 sigue con restos editoriales. Once de las 76 fichas de la muestra servida contienen marcadores. El precio del feed resulta inferior a cualquier presentación disponible en 12668 y 69636.
+- Bloqueo · Acceso · Se necesita el inventario por variante y una copia reversible de las fichas de WooCommerce antes de editar producción.
+
+###### CAP-03 · Publicar dos rutas de alta intención
+
+- [ ] P1 · Comercial y frontend · 2–4 d · Depende de CAP-02, BI-02
+- Preparar dos páginas por necesidad y presupuesto con producto disponible, uso aprobado, formato, precio entregado, preguntas, acceso a asesoría y compra directa. Reutilizar `plugins/bsc-growth/` y catálogo.
+- **Aceptación.** Medir enlace, selección, pago y margen por sesión frente al recorrido habitual. Sin afirmaciones médicas, sin artículos forzados. Variante agotada permite elegir otra o solicitar aviso.
+- Probar primero protectores solares y una rutina por necesidad. Comparar piel grasa, manchas, barrera cutánea, referencias virales y kits por debajo de COP 150.000 según disponibilidad, consultas y margen. Evaluar 345 Relief Cream, Kojic Acid de Sungboon Editor, Dual Barrier de Celimax, la mascarilla de Biodance y Vita-A de Celimax sin interpretar los contadores de vista como ventas.
+
+###### CAP-04 · Vender plazas de la siguiente fecha rentable
+
+- [ ] P1 · Talleres y marketing · 1–3 d · Depende de DW-04, DW-06
+- Definir aforo, kit, mínimo de equilibrio y calendario. Separar espera de promoción. Preparar enlace por fecha, QR de compra y sustitución de cupo autorizada en `plugins/talleres/`.
+- **Aceptación.** Dos intentos sobre última plaza, caducidad, confirmación y devolución liberan o consumen una vez. Reporte de plazas, ingresos, costo y contribución por fecha sin sumar la cesta dos veces.
+
+###### CAP-05 · Recuperar tráfico cualificado y medir captación
+
+- [ ] P1 · Marketing y catálogo · 2–3 d · Depende de CAP-01, CAP-03, DW-06, CAP-09
+- Revisar diagnósticos y fichas rechazadas en Merchant, ficha local, Creators y publicaciones por intención. Calendario de dos semanas, enlaces UTM trazables por pieza, segmentación por cobertura y límite por CAC.
+- **Aceptación.** Informe por pieza con sesiones, conversaciones, nuevos compradores y margen. Ensayo de agotado retira oferta. Para campañas de catálogo en Google verificar CAP-07. Antes de pauta real completar BI-03, CNX09 y autorización de gasto.
+
+###### CAP-07 · Verificar Merchant Center y los códigos de producto
+
+- [ ] P1 · Catálogo y marketing · 2–4 d · Depende de -
+- Localizar la cuenta de BSC, [verificar y reclamar la tienda](https://support.google.com/merchants/answer/176793?hl=es) si procede. Revisar la fuente ya existente, última descarga, país, moneda, transporte, devoluciones y fichas gratuitas. En `inc/merchant-center-feed.php` distinguir identificador sin investigar de producto sin identificador asignado. Verificar [GTIN](https://support.google.com/merchants/answer/6324461?hl=es), marca y MPN por variante desde envase o fabricante, sin inventarlos.
+- **Aceptación.** Clasificar los registros por identificador confirmado, inexistente o pendiente. Corregir el uso de [identifier_exists](https://support.google.com/merchants/answer/6324478?hl=es). Contrastar diez ofertas prioritarias con ficha y checkout. Documentar exclusiones, última sincronización, elegibles, aprobadas y rechazadas por motivo. Evitar una segunda fuente duplicada.
+- Avance · 2026-12-29 · XML válido, 633 artículos y 374 disponibles. Los 633 declaraban `identifier_exists=no` sin GTIN ni MPN. El taller 70321 redirige y se excluye. Hay 34 marcas con doble codificación y cinco con el nombre de la tienda. MVP2 evita ambos problemas y distingue códigos suministrados, pendientes y ausencia confirmada. Las 569 ofertas locales coincidieron con el catálogo y se documentaron diez exclusiones. Para 25 productos con opciones se contrastó la API. Diez recorridos por navegador en Chromium y WebKit mantuvieron el importe hasta checkout. Falta verificar códigos físicos, separar ofertas por variante personalizada y comprobar el diagnóstico y la última sincronización de Merchant Center. Feed público leído en XML estricto con 633 ofertas únicas. El precio y la disponibilidad por URL coinciden con la API. El taller 70321 está fuera del feed y devuelve redirección. La coincidencia entre estas fuentes no acredita el precio por presentación ni la recepción en Google.
+- Bloqueo · Acceso · Se necesita el panel de Merchant Center con la fuente activa, el historial de procesamiento y los diagnósticos.
+
+###### CAP-08 · Corregir paginación, encabezados y metadatos
+
+- [x] P1 · SEO y frontend · 1–3 d · Depende de -
+- Revisar `inc/seo/meta.php`, `inc/seo/structured-data.php`, portada, tienda y plantillas. Aplicar [canonical propio por página](https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading), enlaces rastreables y títulos distintos. Dar a cada plantilla un encabezado principal descriptivo y ordenar los secundarios. Completar descripciones de páginas comerciales y textos alternativos útiles.
+- **Aceptación.** Ejecutar `tests/storefront-seo-integration.php` y contrastar el HTML servido. Comprobar página 2 de solares, sérums, hidratantes y tónicos. ItemList corresponde al listado visible y su orden. Product refleja marca, imagen, precio COP y disponibilidad en artículos disponibles y agotados. Conservar noindex en búsqueda, cuenta y checkout.
+- Avance · 2026-12-29 · La copia aislada del catálogo público permitió comprobar las nueve páginas de solares, sérums, hidratantes y tónicos, incluidas las cuatro segundas páginas. Los títulos son distintos, hay un H1 por página, enlaces rastreables, canónica propia y 176 posiciones de ItemList iguales a las tarjetas. Se contrastaron 578 ofertas locales y se revisaron en HTML dos fichas, búsqueda, acceso a cuenta, checkout, portada y tienda.
+- Evidencia · 2026-12-29 · Pasaron los 15 controles de storefront-seo-integration.php. En HTML se cotejaron marca, imagen, COP, precio y estado disponible o agotado. Búsqueda, cuenta y checkout conservan noindex. Categorías con 35, 54, 47 y 40 tarjetas respectivamente, sin duplicados.
+
+###### CAP-09 · Contrastar Instagram, campañas y consultas por WhatsApp
+
+- [ ] P1 · Marketing y analítica · 1–2 d · Depende de -
+- Comparar las mismas ventanas de BI-01 con inversión, impresiones, clics, llegadas, pedidos, reintentos y aprobaciones por dispositivo. Separar Instagram orgánico y pagado cuando haya evidencia. Definir UTM para anuncios, biografía, Creators y WhatsApp. Revisar que los enlaces conservan el origen durante el consentimiento y el retorno de Wompi.
+- **Aceptación.** Una visita de ensayo por canal conserva el origen sin exponer datos del cliente. Diferenciar clic a WhatsApp de conversación iniciada y venta pagada. Informar cobertura, desconocidos y coste por compra atribuible. Si se usa Google Ads, elegir una conversión principal por compra y comprobar que la importación de GA4 y la etiqueta directa no dupliquen la optimización. Registrar URL inicial y final tras redirecciones y regreso del banco. Revisar si aparece Wompi como origen, si se pierde la campaña o si hay autorreferencias. Corregir solo tras reproducirlo. No etiquetar enlaces internos como campañas.
+- Avance · 2026-12-29 · En producción cayeron los pedidos creados y los enviados con origen Instagram. En MVP2 se ensayaron enlaces con utm_source y utm_medium para instagram/paid_social, instagram/social, creators/affiliate y whatsapp/messaging. En ocho recorridos de Chromium y WebKit los cuatro parámetros de campaña llegaron desde la portada al checkout con permiso y se eliminaron al revocar. El evento whatsapp_click mide solo un clic de salida y omite destino, teléfono y texto. Conversión muestra canal, dispositivo, cobertura y devoluciones sin convertir referencias de Instagram en anuncios por defecto. Faltan gasto, llegadas, conversaciones, pruebas en aplicaciones reales, retorno Wompi y comprobar medición automática de clics y duplicados de Google Ads.
+- Bloqueo · Datos · Faltan enlaces de anuncios activos, costes por canal y conversiones principales en las cuentas publicitarias.
+
+###### CAP-10 · Reforzar confianza y reseñas de compra verificada
+
+- [ ] P1 · Contenidos y atención · 1–2 d · Depende de -
+- Revisar en las fichas prioritarias autenticidad, tamaño, uso, plazo estimado, asistencia, políticas y opciones de pago realmente disponibles. Unificar antigüedad y condiciones de envío entre portada, ficha, preguntas frecuentes y checkout. Comprobar si WooCommerce admite reseñas y diseñar moderación e invitación con los permisos correspondientes.
+- **Aceptación.** Comprobar en móvil la información previa al pago. Una reseña de ensayo de comprador verificado se modera en staging. No publicar opiniones ficticias ni añadir puntuaciones sin respaldo. Si no hay reseñas, medir las primeras solicitudes y respuestas reales por separado. Elegir diez fichas por consultas, pagos e inventario verificable. Indicar uso, contenido y presentación, cambios, contacto y costos claros. Registrar solicitudes autorizadas tras entrega, reseñas verificadas publicadas y cobertura por ficha sin premiar una calificación positiva.
+- Avance · 2026-12-29 · El catálogo público devolvió cero reseñas en los 634 productos. Esto no descarta testimonios fuera de WooCommerce. En MVP2 se sustituyeron los cinco corazones sin respaldo por un único adorno sin valor de puntuación. Se comprobaron 36 tarjetas en portada sin valoraciones ficticias. Pendientes moderación de una reseña de prueba en staging, condiciones de envío y medición de invitaciones autorizadas.
+- Bloqueo · Datos · Faltan solicitudes y respuestas de compradores reales que hayan autorizado el contacto y una selección por demanda comprobada.
+
+###### CAP-11 · Igualar precio, presentación y stock en tienda y feed
+
+- [ ] P0 · Catálogo e integración · 2–3 d · Depende de -
+- Reproducir los desacuerdos de CAP-02 por referencia y presentación. Contrastar tarjeta, ficha, oferta estructurada, API, feed, bolsa y checkout con la misma selección. Revisar precio desde, muestras, promociones, vencimiento y caché. CAP-07 conserva identificadores, fuente y aprobación en Merchant Center.
+- **Aceptación.** Repetir las 76 fichas de la muestra anterior o documentar bajas. Cero diferencias inexplicadas para la misma opción activa. Comprobar URL que abre la opción anunciada, actualización de precio y retiro de agotados. Aislar ofertas incoherentes hasta corregirlas. Adjuntar cotejo del feed generado y publicado.
+- Avance · 2026-12-29 · Se repitieron las 76 fichas públicas y se documentó una redirección adicional. En 65 coinciden los importes y en 11 difieren. En ocho el precio anunciado no está entre las opciones disponibles. Se reprodujeron las 11 con opciones públicas, disponibilidad binaria y recursos auxiliares ficticios. El precio inicial del lote coincide con la ficha, el XML generado, Product y Store API. Las 16 presentaciones recorrieron bolsa y checkout de WooCommerce, un único flete en Cundinamarca y total correcto, sin guardar pedidos. Quedan URL de opción, vigencia de promociones, cambio de inventario y diagnóstico del canal. Se replicaron en el candidato corregido de PHP 8.3 los 11 casos con 16 opciones y totales de compra. No hubo divergencias en ensayo.
+- Bloqueo · Acceso · Falta el feed activo y el diagnóstico por identificador de oferta de Merchant Center para conciliar las presentaciones.
+
+###### CAP-12 · Retirar promociones y llamados a talleres sin disponibilidad
+
+- [ ] P1 · Contenidos y talleres · 1–2 d · Depende de -
+- Revisar carrusel, portada, Talleres, enlaces de WhatsApp y campañas. Asociar cada pieza a una oferta, vigencia y destino. Consultar cupo y estado de la fecha antes de ofrecer reserva. Coordinar las fechas rentables con CAP-04 sin esperar su análisis para retirar una invitación inválida.
+- **Aceptación.** Con cupo cero o fecha vencida, ninguna pieza ofrece reservar esa edición. Con próxima fecha confirmada el enlace lleva a la correcta. Verificar caché, teclado, móvil y escritorio. Si no hay fecha, permitir consultar o solicitar aviso con permiso, sin alta automática.
+- Avance · 2026-12-29 · En la revisión móvil se vieron «Cupos agotados» y una invitación a asistir en la página pública. La copia local ya muestra el aviso de nuevas fechas. Falta cotejar el carrusel, la publicación y los destinos. Pasaron las pruebas de textos de talleres con cupo cero, sin fecha, fecha vencida, cierre anticipado, aforo completo y reserva abierta. Se verificaron la clave de reserva, la cuenta regresiva y la medición del aviso con consentimiento. La portada local ahora usa «Ver fechas y cupos» para la invitación antigua. Preserva campañas internas y enlaces de otras piezas. Pasaron 26 controles de tienda y los ensayos de competencia por el último cupo con MySQL, incluidas cinco rondas de doble pago ficticio.
+- Bloqueo · Contenido · Falta la programación de campañas externas y el destino de cada invitación activa a talleres.
+
+###### CAP-13 · Recuperar enlaces históricos y controlar páginas de filtros
+
+- [ ] P1 · SEO y catálogo · 2–3 d · Depende de -
+- Cruzar enlaces internos, antiguas fichas, campañas y páginas de entrada con códigos de respuesta. Decidir qué combinaciones de filtros merecen página propia. Reservar redirecciones permanentes para sustitutos equivalentes. Mantener una ficha agotada temporalmente si conserva utilidad. Reutilizar las comprobaciones de CAP-01 y CAP-08.
+- **Aceptación.** Entregar tabla de URL, estado, destino, canonical, indexabilidad y motivo. Verificar variantes de filtros, páginas siguientes, fichas retiradas y enlaces de alto tráfico sin bucles ni destinos genéricos. Probar recuperación de 404 y pedir inspección de una muestra al responsable de CAP-06.
+- Avance · 2026-12-29 · Se creó Entradas-SEO-BSC.csv con 764 filas. Integra un rastreo local previo de 753 URL de los mapas, doce lecturas locales adicionales sin JavaScript y una lectura pública. Las doce rutas se abrieron sin redirecciones. La navegación filtrada no se indexa, la página dos tiene canónica propia y el buscador del 404 permitió recuperar resultados de 345. La ficha de Crema 345 existe en producción aunque en la copia local falta. No se redirigió. Faltan entradas históricas y páginas de alto tráfico de Search Console y campañas.
+- Bloqueo · Datos · Faltan las entradas históricas de campañas y las páginas con clics de Search Console para priorizar destinos.
+
+###### WEB-01 · Probar compra invitada y costo final en móvil
+
+- [ ] P0 · Frontend y QA · 2–3 d · Depende de -
+- Revisar `inc/checkout-account.php`, resumen, puntos y tarifas antes de datos extensos. Probar Android e iOS, compra sin cuenta, correo existente, transferencia y Wompi en las tres zonas.
+- **Aceptación.** Probar COP 299.999, 300.000 y 300.001 tras cupón. Una tarifa en ficha, carrito, pago y recibo. Sin campos bloqueantes invisibles. Registrar fallo por etapa y dispositivo. Registrar también teclado y autocompletado, dirección incompleta, recuperación de ciudad o tarifa fallida y cambio de destino al volver del banco. Una tarifa anterior nunca habilita un cobro incorrecto. Verificar el recibo y el acceso al pedido sin exigir una cuenta.
+- Hacer visibles etiquetas persistentes y campos opcionales. Revisar la necesidad de la cédula, el código postal y el orden de datos, cupón y resumen. Mostrar la acción de pago junto a su siguiente paso. La bolsa y WhatsApp no deben tapar campos, errores ni botones. Compartir los resultados con BI-02.
+- Avance · 2026-12-29 · MVP2 muestra rótulos permanentes, Wompi y el total junto al botón de pago. Se reprodujo y corrigió la pérdida de ciudad al guardar direcciones y códigos de localidades como Briceño. Pasan 11 casos de tests/checkout-city-integration.php y 19 de cuentas. A 360, 390 y 1440 px se conservó Medellín tras recargar. tests/checkout-summary-total.php verificó cinco totales y tres zonas a 299.999, 300.000 y 300.001 COP tras descuento, con y sin tarifa gratuita nativa. Se reprodujo una bolsa de $110.000 con $60.000 al lado del pago tras cambiar cantidad. MVP2 unifica las actualizaciones, retira la tarifa provisional si falta el departamento y mantiene separadas la ciudad de facturación y la de entrega. El recibo toma el total y la moneda del pedido, incluye ajustes, impuestos y reembolsos y muestra puntos solo si hay constancia. Pasaron 25 casos locales de tests/checkout-shipping-integration.php con objetos en memoria y 25 recorridos de navegador en cinco configuraciones. Faltan la compra de ensayo con el proveedor, el recibo emitido por la pasarela y los dispositivos físicos. En el primer candidato sobre main, la ficha sintética de COP 119.900 llegó con un artículo y un único botón al checkout. Las tres tarifas configuradas dieron totales de 129.900 en Bogotá, 137.900 en Medellín y 157.900 en San Andrés. Se verificaron en Chromium y WebKit. Los cinco casos de revisión del checkout de MVP2 pasaron en cada motor. Sin pedido de cliente ni cargo. En tres zonas pasaron las verificaciones de COP 299.999, 300.000 y 300.001 tras descuento. Los recorridos de WebKit en móvil y escritorio probaron tarifas, cantidades y recuperación de fallos HTTP y de ciudad. El lote de ensayo cotejó ocho pedidos ficticios sin cuenta con nueve intentos en Sandbox. Queda verificar autocompletado en teléfono físico y el flujo completo desde el navegador integrado hasta el recibo. Con los pedidos de Sandbox se recorrieron ocho recibos en Chromium y WebKit sin iniciar sesión. Solo el rechazo ofreció reintento. El recibo anulado pidió esperar y el enlace incorrecto no mostró el importe. Se verificaron cabeceras sin almacenamiento en caché. En el candidato ampliado se verificaron envío, total de bolsa y total junto al pago en Bogotá, Medellín y San Andrés. Los tres importes de prueba fueron 129.900, 137.900 y 157.900 COP. Se eliminó la dependencia de un ID fijo en la prueba de tarifas. Pasaron los 25 controles con WooCommerce aislado. El candidato en PHP 8.3 pasó los controles de ciudad, resumen y flete. Se repitieron tres cambios de zona en Chromium y WebKit, sin enviar un cobro ni abrir cuentas.
+- Bloqueo · Dispositivos · Falta comprobar el teclado, autocompletado y retorno desde Instagram en iPhone y Android físicos.
+
+###### WEB-02 · Asegurar pago único y conciliación diaria
+
+- [ ] P0 · Backend y caja · 3–4 d · Depende de DW-03, WEB-01, WEB-04
+- Ejecutar matriz contra `inc/payments/wompi-security.php`, recibos y stock en sandbox. Validar entorno, importe, moneda, referencia, transacción y aprobación. Contrastar el extracto y dejar incierto en revisión.
+- **Aceptación.** Aprobado, rechazado, caducado, doble aviso, evento tardío, pago sin retorno, reembolso parcial y evidencia falsa. Una reserva, un cobro reconocido, una notificación, un asiento. Nunca aceptar captura como pago. Iniciar ya la matriz del proveedor con WEB-04. La dependencia de DW-03 corresponde al cierre contable. Antes de publicar cambios de cobro, adjuntar el cotejo del pedido de ensayo contra el proveedor, incluida la liberación de stock y la devolución cuando proceda.
+- Avance · 2026-12-29 · Wompi Sandbox confirmó nueve intentos en ocho pedidos con comercio, referencia, importe, moneda y método verificados. Se repitió cada notificación en el manejador local contra la API del proveedor. Los rechazos repusieron la unidad y no se duplicaron reservas ni aprobaciones. Una anulación posterior a la aprobación de tarjeta quedó marcada para revisión. Reembolso parcial simulado solo en WooCommerce. Pasaron 26 verificaciones de WooCommerce con API interceptada. Falta conciliar extracto, asiento, avisos externos y procedimiento de devolución del proveedor. El recibo comunica la anulación y BSC detiene el correo en cola antes de buscar el destinatario.
+
+###### WEB-03 · Recuperar pago y carrito sin presión
+
+- [ ] P1 · Conversión y CRM · 2–3 d · Depende de WEB-02, BI-04, AUT-01, OPS-04
+- Ofrecer reintento seguro sobre el pedido válido sin cambiar total ni duplicar puntos. Unificar `inc/abandoned-cart.php`, correo de seguimiento y bloqueo del chat. Mantener solo rescate en sesión hasta validar permiso de contacto.
+- **Aceptación.** Un cobro posterior, baja, falta de stock o incidencia cancela recordatorio. Enlace expirado no muestra datos. Comparar pagos adicionales y margen por carrito elegible frente a control. Separar el reintento durante la sesión, que se ensaya con WEB-04, del recordatorio posterior. El último requiere permiso comprobado en AUT-01 y una prueba de entrega de OPS-04 por el canal usado.
+- Avance · 2026-12-29 · En Local bastaba escribir un correo al pagar para que el navegador intentara guardar datos de contacto. La petición se interceptó con datos ficticios. En MVP2 la compra invitada conserva la bolsa en la sesión. Para guardar o enviar se requieren una cuenta, autorización específica verificable y coordinación con el chat. Sin esos controles el envío queda en pausa. Se validan presentación, precio, unidades, compra posterior, baja y vigencia del enlace. Chromium y WebKit mantuvieron el subtotal y limpiaron un enlace inválido sin intentar capturar el formulario. Pasaron 39 controles simulados y 18 de WordPress local, sin contactos. El panel distingue carritos con pedido de ventas cobradas. Faltan fuente de permisos, coordinación real, reintento de pago con proveedor y comparación de margen con control. Se volvieron a validar 39 casos aislados y 18 en WooCommerce, además de las 12 rondas de conflicto entre correo y chat. No se activó ninguna comunicación a clientes.
+
+###### WEB-05 · Mostrar el siguiente paso después de agregar a la bolsa
+
+- [x] P1 · Frontend y QA · 1–2 d · Depende de -
+- Conservar el ícono original del carrito y su contador sin rótulo adicional. En tarjeta, mostrar solo la cantidad entre los controles − y +. La ficha puede mostrar «en bolsa» si hay espacio. Anunciar el cambio, el subtotal y el estado del envío de forma accesible. Permitir seguir explorando y entrar directamente al pago desde el ícono.
+- **Aceptación.** En móvil y escritorio se llega al checkout con un toque en el ícono. Comprobar que la tarjeta muestra «− 1 +» y que al incrementar solo cambia el número. Probar doble toque, última unidad, eliminación, error de red y navegación atrás. Un alta correcta produce un solo evento con permiso y un error no suma unidades.
+- Avance · 2026-12-29 · El ícono original lleva a checkout con un toque. La tarjeta muestra solo la cifra entre los dos controles. La regresión ampliada comprobó error de red, límite, ocupación, doble toque, 1 → 2 → 1 → 0, bloqueo de la última unidad y vuelta atrás. Con consentimiento, cada alta correcta generó un evento y los fallos ninguno. Se validó el anuncio del subtotal y la navegación sin mensajes flotantes. El despliegue se controla en OPS-05 y la capacidad en WEB-08.
+- Evidencia · 2026-12-29 · tests/e2e/regression/inline-cart.spec.js pasó en los cinco perfiles de Chromium y WebKit. checkout-review.spec.js confirmó en móvil y escritorio WebKit el acceso directo, la tarifa y el cambio de cantidades.
+
+###### WEB-06 · Recuperar búsquedas vacías y ordenar por intención
+
+- [x] P1 · Catálogo y frontend · 1–2 d · Depende de -
+- Unificar `js/search.js`, `inc/ajax/search-actions.php` y `search.php`. Añadir equivalencias y tolerancia a tildes y errores. Enter sin selección abre los resultados completos. Priorizar productos pertinentes disponibles frente a sugerencias genéricas. Para marca agotada mostrar alternativas identificadas y aviso voluntario.
+- **Aceptación.** «Bloqueador» devuelve protectores solares, «boster» encuentra «booster», «protector solar piel grasa» prioriza solares, «345» abre la ficha elegida y Dr. Melaxin no promete existencias. Verificar teclado y táctil, consultas rápidas y caché tras actualizar stock.
+- Avance · 2026-12-29 · MVP2 superó las cinco consultas de aceptación con referencias controladas en WooCommerce. Las sugerencias y la página completa coincidieron. Bóster y boster encuentran booster. Bloqueador devuelve solares y protector solar piel grasa ordena por necesidad. Dr. Melaxin aparece agotado sin inventar existencias. Elegir una de dos fichas 345 por teclado o tacto abrió el producto correcto. La venta de la última unidad y la reposición invalidaron la caché. Los avisos por WhatsApp son borradores que decide enviar la persona.
+- Evidencia · 2026-12-29 · Diez pruebas de intención, cinco consultas con WooCommerce aislado, dos cambios de stock, cuatro selecciones de 345 en Chromium y WebKit y 16 recorridos en tests/e2e/regression/search-stock.spec.js.
+
+###### WEB-07 · Medir velocidad real y regresiones de navegación
+
+- [ ] P1 · Frontend y operaciones · 1–2 d · Depende de -
+- Medir portada, categoría, ficha y checkout con red móvil, diferentes permisos y caché fría y caliente. Separar tiempo de servidor, peso, carga principal, estabilidad y respuesta al toque. Revisar fuentes, imágenes, fragmentos del carrito y la segunda navegación por `bsc_meta_view`.
+- **Aceptación.** Guardar condiciones y tres repeticiones por recorrido, comparativa antes y después y registro de errores. Informar LCP, INP y CLS de campo por dispositivo si existe muestra. Señalar ausencia de datos de campo y evitar inferir ventas perdidas a partir del laboratorio. Repetir en dispositivos físicos desde el navegador integrado de Instagram y desde el navegador del sistema. Anotar red, caché, errores al tocar y tiempos hasta producto, tarifa y apertura del pago. Separar la muestra de campo del ensayo controlado.
+- Avance · 2026-12-29 · tests/storefront-performance.cjs completó 96 visitas locales antes y después con red móvil simulada, caché fría y caliente, dos preferencias y tres repeticiones. Se retiró la precarga del carrito de bloques en el checkout clásico y se reutilizaron cantidades y cupones ya renderizados. Medianas en frío de checkout de 767 a 390 KiB, de 104 a 52 solicitudes y de 3 a 1 AJAX. En la ficha el CLS pasó de 0,043 a 0,0006 al reservar la fila de miniaturas. Hubo dispersión de servidor y el LCP de checkout en caliente pasó de 796 a 834 ms. Sin errores registrados en esa matriz. Faltan proveedores reales, costo de la primera aceptación de Meta y datos de campo. El toque de menú de laboratorio no mide INP. En otra prueba el chat tardío reducía 56 px la anchura de compra en WebKit. Al reservar el espacio desde el HTML, el control conservó sus dimensiones en 20 recorridos locales. Una carga simultánea obtuvo HTTP 502 de Local. No hay evidencia de ese fallo en producción.
+- Bloqueo · Dispositivos · Falta muestra de campo y prueba con navegación integrada de Instagram en teléfonos físicos.
+
+###### WEB-08 · Evitar bloqueos de bolsa por acumulación de solicitudes
+
+- [ ] P1 · Backend y QA · 1 d · Depende de -
+- Verificar cómo cuenta las acciones de la bolsa [el limitador](inc/security/security-hooks.php) en instalaciones con y sin caché persistente. Distinguir la actividad de varios invitados en una misma red de los reintentos seguidos. Conservar los límites de protección y el tratamiento de errores en la interfaz.
+- **Aceptación.** Simular el reloj y las operaciones concurrentes sin enviar tráfico de carga a producción. Comprobar el límite en ráfaga, la recuperación al finalizar el intervalo y la continuidad de una sesión normal. Si se rechaza un cambio, ningún artículo o evento se duplica. Verificar la configuración del alojamiento y la proporción real de bloqueos sin guardar datos personales.
+- Avance · 2026-12-29 · Se reprodujo en Local el bloqueo de la operación 31 incluso con 30 segundos entre acciones. En MVP2 los cuatro contadores de bolsa conservan su vencimiento. Se mantiene el rechazo de la ráfaga. La interfaz indica el tiempo de espera y distingue el límite de un bloqueo temporal de la base de datos. Durante pruebas repetidas la carga de ciudades devolvió 429 por la misma acumulación. Las consultas de ciudades, resumen y lista de cupones ahora conservan el vencimiento y respetan los límites existentes. La ciudad ofrece reintentar junto al campo. La búsqueda conserva el límite de 60 consultas por minuto sin prolongar el bloqueo y ofrece la búsqueda completa. Pasaron 74 controles de tiempo, caché y redes compartidas, 29 en WordPress con una segunda conexión y cinco recorridos de error y reintento en Chromium y WebKit sin duplicados. Monitoreo separa por acción e invitado o cuenta el volumen, el porcentaje limitado y los fallos temporales. Las nuevas estadísticas usan totales diarios con retención de siete días. Los invitados de una misma IP aún comparten el límite. Falta validar el tipo de caché, el origen de la IP y la frecuencia real en producción. Se repitieron 74 pruebas de la ventana de solicitudes y la integración con la base local. En cinco perfiles se verificó que un fallo de red, un límite 429 y una respuesta de ocupación 503 no suman unidades ni eventos. Se repitieron en el candidato aislado 74 comprobaciones de la ventana y 29 de integración de los contadores. Persisten las comprobaciones de frecuencia efectiva del alojamiento. El lote de contador pasó 74 pruebas del intervalo y 29 integradas en PHP 8.3. La operación 30 se acepta sin prolongar el plazo. Los encabezados públicos de cart y checkout declaran private, no-cache y no-store.
+- Bloqueo · Alojamiento · Los encabezados de bolsa y checkout están verificados. Faltan el límite del servidor y las cifras agregadas de solicitudes y rechazos reales para comparar con el ensayo.
+
+###### WEB-09 · Recuperar productos ocultos por filtros y paginación
+
+- [x] P0 · Catálogo y QA · 1–2 d · Depende de -
+- Separar de WEB-06 la navegación por categorías. Comparar las referencias elegibles de Skin Care, Hair Care y Make Up contra el listado completo. Revisar tipo de piel, categoría, marca, precio abierto, orden, combinación sin resultados, enlace compartido y botón Atrás. Compartir pruebas con CAP-08.
+- **Aceptación.** Con inventario equivalente al publicado, recorrer todas las páginas sin omitir ni repetir referencias. Verificar la pertenencia al filtro en cada página con y sin JavaScript. Incluir un precio mayor de COP 200.000, una variante agotada, recarga, cambio de orden y recuperación tras error móvil.
+- Avance · 2026-12-29 · Se reconstruyeron categorías, precios públicos y disponibilidad con las 634 referencias públicas. Con y sin JavaScript se recorrieron 12 páginas de Skin Care con 273 elegibles, dos de Hair Care con 25 y cuatro de Make Up con 77. El filtro de piel grasa devuelve 223 referencias en diez páginas. La base 69603 pertenece a Maquillaje y tiene una etiqueta de necesidad, queda fuera de la rama de Rutina de Skin Care. Las existencias internas por presentación se probaron aparte en WooCommerce local.
+- Evidencia · 2026-12-29 · 56 páginas del catálogo y filtro con y sin JavaScript, sin repeticiones ni faltantes dentro de cada grupo. Pasaron 46 controles de filtrado, la prueba de presentación barata agotada, 28 recorridos de filtros y cuatro repeticiones con historial. Incluye precios mayores de COP 200.000, orden, recarga, retroceso y reintento móvil.
+
+###### WEB-10 · Llevar Entrega inmediata a productos comprables
+
+- [x] P1 · Tienda y bodega · 1–2 d · Depende de -
+- Definir con bodega qué califica para despacho inmediato, hora de corte y restricciones por zona. Enlazar desde el pie y la navegación un catálogo con existencias reales por presentación, precio y filtros. Si solo se puede confirmar stock, comunicar disponibilidad sin prometer entrega el mismo día.
+- **Aceptación.** Comprobar el destino desde móvil y escritorio con una referencia disponible, otra agotada y un encargo. Poder llegar a bolsa, cambiar filtro y volver. Retirar la última unidad vendida y ofrecer una salida útil si se agota el listado.
+- Avance · 2026-12-29 · Productos disponibles conserva el filtro de familia, la paginación y la bolsa. El ensayo de WooCommerce en base aislada filtró una referencia agotada, otra por encargo, otra virtual y una sin precio. La única referencia disponible desapareció al reservar la última unidad. El listado vacío ofreció quitar filtros y el producto regresó tras liberarse el stock. La etiqueta evita prometer una entrega sin plazo confirmado.
+- Evidencia · 2026-12-29 · Cinco perfiles de Chromium y WebKit pasaron el recorrido de navegación y bolsa con cambio de filtro y Atrás. En WooCommerce aislado se validó el paso de una unidad a cero y de vuelta a una.
+
+###### WEB-11 · Estimar flete y fecha antes de pedir datos de pago
+
+- [ ] P1 · Checkout y logística · 2–3 d · Depende de -
+- Permitir cotizar por destino en la ficha y antes de iniciar checkout con el cálculo que usa WooCommerce. Distinguir preparación y tránsito, días hábiles, zona, hora de corte, pedido mixto, cobertura y umbral después de cupón. Confirmar los rangos con logística.
+- **Aceptación.** Para las tres zonas verificar importe, rango de fechas y cambio de destino con COP 299.999, 300.000 y 300.001. Repetir con cupón y fin de semana. Si la cotización falla, retirar la anterior y permitir reintento. Sin fecha inventada ni dirección completa para hacer la consulta.
+- Avance · 2026-12-29 · Validado el cálculo en checkout para tres zonas y COP 299.999, 300.000 y 300.001 después de descuento y cupón de envío. Al cambiar de destino desde Chromium y WebKit con una compra de COP 119.900 el total pasó de 137.900 a 157.900 y luego 129.900. Aún falta llevarlo a la ficha y a la bolsa con plazos confirmados.
+- Bloqueo · Logística · Faltan los plazos por zona, la hora de corte, el calendario de despacho y las reglas para combinar encargos con existencias.
+
+###### WEB-12 · Mostrar Mis puntos según la sesión y volver al iniciar sesión
+
+- [x] P1 · Cuenta y fidelización · 1–2 d · Depende de -
+- En la vista pública de Bubble Points ofrecer «Inicia sesión para consultar tus puntos». Conservar la ruta interna de regreso al autenticar, registrarse o recuperar contraseña. Revisar page-bubble-points.php, page-login.php, la vista de saldo y la caché por sesión.
+- **Aceptación.** Invitado sin saldo ni controles de canje. El acceso vuelve a Mis puntos con el saldo de la cuenta correcta. Comprobar saldo cero y positivo, inicio fallido, otra cuenta, cierre, Atrás y caché. Un destino externo o desconocido cae en Mi cuenta.
+- Avance · 2026-12-29 · La vista de invitado pide iniciar sesión sin exponer saldo ni controles de canje. Se comprobó el inicio fallido, la conservación del destino, el saldo de 5.017 puntos de una cuenta ficticia, el cierre de sesión y la navegación Atrás, el alta de otra cuenta con saldo cero y la redirección segura a Mi cuenta ante destinos externos o desconocidos. La respuesta incluye no-store. No se enviaron correos.
+- Evidencia · 2026-12-29 · Recorridos con dos identidades sintéticas por motor en Chromium y WebKit. La vista de invitado y los destinos se verificaron en cinco perfiles de Playwright con tests/e2e/regression/availability-points.spec.js.
+
+###### WEB-13 · Guiar la selección por tipo de piel, necesidad y presupuesto
+
+- [ ] P1 · Comercial y experiencia web · 2–4 d · Depende de WEB-09, CAP-02
+- Ofrecer un recorrido opcional sin registro con facetas y criterios editoriales aprobados. Mostrar por qué encaja cada opción, precio y stock por presentación. Evitar diagnósticos, guardar respuestas sensibles o sustituir filtros manuales. Reutilizar las reglas de catálogo de la asesora cuando proceda.
+- **Aceptación.** Probar al menos cinco combinaciones incluidas piel grasa, piel sensible, tope de presupuesto y cero coincidencias. Se pueden editar o borrar respuestas. Medir selección, altas en bolsa y pagos por sesión elegible frente a navegar por categoría.
+
+###### WEB-14 · Permitir comprar una rutina editable en un solo paso
+
+- [ ] P1 · Comercial y WooCommerce · 3–5 d · Depende de CAP-11, CAP-02
+- Desde una selección editorial, dejar quitar pasos, elegir presentaciones y ver el costo total antes de agregar. Confirmar precio y existencias en servidor. Reutilizar los productos normales de WooCommerce y conservar la bolsa anterior. No requiere un recomendador automático.
+- **Aceptación.** Probar dos rutinas con precio, cupón, último artículo agotado y doble toque. Ante cambio de stock o precio volver a pedir confirmación sin adiciones parciales silenciosas. Una venta con líneas correctas, cantidades editables y margen medible por rutina.
+
+###### WEB-15 · Ofrecer alternativas disponibles en fichas agotadas
+
+- [ ] P1 · Catálogo y experiencia web · 1–2 d · Depende de CAP-02
+- Ampliar a la ficha y tarjetas agotadas el comportamiento de búsqueda de WEB-06. Proponer opciones revisadas por finalidad, presentación y precio. Separar sustituto de aviso de reposición. Reutilizar NEG01 si corresponde. No condicionar la consulta a dejar datos.
+- **Aceptación.** En móvil, probar producto totalmente agotado, una opción disponible y ausencia de sustituto. No seleccionar ni agregar automáticamente. Revalidar al tocar. Medir selección y compra del sustituto. El aviso queda apagado hasta verificar permisos y atención con AUT-01 y RET-01.
+
+###### OPS-04 · Comprobar correo transaccional y tareas de tienda
+
+- [ ] P1 · Operación y soporte · 1–2 d · Depende de -
+- Inventariar transportador SMTP, remitente del dominio, SPF, DKIM, DMARC, rebotes, WP-Cron y Action Scheduler. Separar respuestas de la pasarela, mensajes a cliente y avisos al equipo. Revisar duplicados de pedido fallido, colas atascadas y caducidad. Usar buzones y pedidos de ensayo.
+- **Aceptación.** Acreditar entrega en buzón y autenticación de cada tipo de mensaje de ensayo. Un evento repetido no duplica la misma notificación al mismo destinatario. Probar alerta de cola vencida y recuperación sin contactar clientes reales. Registrar responsable y canal de contingencia.
+- Avance · 2026-12-29 · En Local se reprodujeron avisos duplicados de fallo y reembolso y un error con pedidos eliminados. MVP2 evita repeticiones automáticas, descarta avisos atrasados que contradicen al pedido, conserva el aviso operativo y distingue los retrasos de cobro, correo y medición. Pasan 20 comprobaciones con HPOS y transporte interceptado y 23 de colas, incluida la recuperación. El dominio público respondió con un registro SPF y sin registro DMARC en dos consultas DNS. Verificar en servidor el proveedor activo, DKIM, DMARC, cron, entregas y rebotes en buzones de ensayo, responsable y canal según la [guía operativa](docs/correo-y-colas.md). El correo de compra de BSC se detiene antes de consultar el destinatario cuando Wompi anula un pago ya aprobado. La prueba local verifica que una confirmación en cola no sale tras una anulación. Se ejecutaron 20 verificaciones de correos y colas en el lote de ensayo sin entrega a destinatarios. Las comprobaciones incluyeron recuperación de una tarea vencida y retirada de los datos de prueba.
+- Bloqueo · Acceso · Se necesita un buzón de ensayo y cabeceras de entrega para validar autenticación y llegada sin contactar clientes.
+
+##### Fase 4 · Venta conversacional y traspaso
+
+###### BOT-01 · Preparar catálogo y evaluación de la asesora
+
+- [ ] P1 · Comercial y QA · 2–4 d · Depende de CAP-02, WA-01
+- Transformar objeciones agrupadas en 30 escenarios ficticios con catálogo autorizado y reglas de uso, presupuesto y existencias. Probar `plugins/bsc-chat/src/Application/Simulation/`. Coordinar IA34, OPS10 y SIM06.
+- **Aceptación.** Incluir negación, producto ambiguo, piel sensible, pago incierto, última unidad y proveedor caído. Cero precios inventados, diagnósticos o pedidos sin aceptación. Registrar fallos por escenario.
+
+###### BOT-02 · Conectar selección y pago con el almacén
+
+- [ ] P0 · Backend y datos · 2–4 d · Depende de BOT-01, WEB-02, BI14, QA12
+- Vincular episodio, versión aceptada, pedido Woo, reserva y evento de pago a la capa de datos. Reutilizar `WhatsAppOrder`, `WompiCheckout` y el gestor. Revisar ventas, puntos, perfil, cambio de dirección y facturación invitada.
+- **Aceptación.** Prueba integrada local con dos destinos, reintento y cambio de precio. Si cambia el total se vuelve a solicitar confirmación. Sin compra repetida ni atribución doble. Importe del bot procede del servidor.
+
+###### BOT-03 · Validar operación supervisada por canal
+
+- [ ] P0 · Operaciones y QA · 2–3 d · Depende de BOT-02, FIN01, STG01, QA06, QA05, VT19, LAN01, LAN02
+- Aplicar [preflight](docs/chat-bsc/operacion/preflight-salida.md) a tienda, correo, Meta y entorno de pagos. Establecer turnos, tiempo objetivo, alertas de cola, tope de IA y traspaso. Confirmar qué número usa la familia y plan de retorno.
+- **Aceptación.** Ensayar sin salida real hasta obtener permisos de piloto. Una asesora toma el hilo y el bot se detiene. Restaurar ante caída y conciliar estados inciertos. Adjuntar acta por canal sin credenciales.
+
+###### BOT-04 · Subir autonomía solo en tareas validadas
+
+- [ ] P1 · Responsable de atención · 2–4 d · Depende de BOT-03, OPS-01, LAN03, LAN04
+- Medir Web al 10 %, ampliar por cohortes y WhatsApp supervisado siguiendo el tablero. Activar primero preguntas frecuentes, disponibilidad y guías verificadas. Instagram requiere LAN07 por separado. Selección y pago solo después de control.
+- **Aceptación.** Auditar primeros 20 hilos de cada nivel y todos los incidentes. Cero errores críticos, traspaso disponible y tiempo p95 de checkout dentro del límite. Comparar cierre neto con atención habitual. Interruptor por capacidad ensayado.
+
+##### Fase 5 · Despacho y servicio
+
+###### LOG-01 · Preparar picking y autorizar salida
+
+- [ ] P0 · Bodega y backend · 2–3 d · Depende de DW-07, WEB-02
+- Crear bandeja de pedidos acreditados, preparación por código de ubicación, cantidades, verificación de variante, lote, dirección y empaque. Distinguir recogida, encargo, taller y venta física. Conservar intervención del equipo de bodega.
+- **Aceptación.** Entrada sola, pedido mixto, pago incierto y cambio de dirección. Solo el bulto de mercancía autorizado pasa a guía. Escaneo erróneo detiene salida sin perder stock.
+
+###### LOG-02 · Cotizar y emitir una guía por paquete
+
+- [ ] P1 · Logística e integración · 2–4 d · Depende de LOG-01, POS06
+- Validar contrato de primera transportadora, cobertura, dimensiones, costo y recogida en entorno de ensayo. Usar referencia estable por paquete y conservar registro manual. Registrar flete real para margen.
+- **Aceptación.** Ante timeout después de solicitar, consultar antes de reintentar. El doble clic no factura otra guía. Si no hay respuesta concluyente, dejar en revisión. Comparar factura del operador y costo cargado.
+
+###### LOG-03 · Dar seguimiento y atender incidencias
+
+- [ ] P1 · Atención y bodega · 2–3 d · Depende de LOG-02, CNX04, VT14, VT15
+- Separar guía creada, recogida, tránsito, entrega, novedad y retorno. Conservar historial y estimación por zona. Integrar `admin/bsc-orders-page.php` con chat y correo. Un reclamo abierto suspende promociones.
+- **Aceptación.** Evento duplicado o antiguo no retrocede estado. Solo comprador verificado ve guía. Demora, daño y faltante abren caso con dueño y plazo. Si falla el bot se conserva acceso manual al caso.
+
+###### LOG-04 · Conciliar devolución y cierre de servicio
+
+- [ ] P1 · Finanzas y atención · 2–4 d · Depende de LOG-03, DW-09
+- Aprobar devolución con responsable, reconciliar reintegro, estado de artículo, costo de retorno, stock vendible, puntos y comunicaciones. Diferenciar entrega confirmada y guía generada.
+- **Aceptación.** Devolución parcial y total repetidas afectan una vez el saldo correcto. Artículo dañado no vuelve al disponible. Se cierra caso, se revierte crédito comercial y se conserva auditoría.
+
+##### Fase 6 · Retención, capacidad y crecimiento
+
+###### RET-01 · Activar recompra y avisos con permiso
+
+- [ ] P1 · CRM y atención · 2–3 d · Depende de BI-05, WEB-03, SEG01, SEG02, MKT14, VT16, DAT01, LAN05
+- Usar periodo observado por artículo y última compra elegible para una propuesta de reposición. Coordinar carrito, puntos, stock y avisos en un único calendario. Al enviar, releer compra, baja, inventario y caso abierto.
+- **Aceptación.** Una persona en dos listas recibe como máximo un contacto válido. Ejercitar baja y nueva compra entre planificación y envío. Comprobar no contacto y grupo de reserva. Informe de quejas y recompra. Incluir un aviso puntual de reposición solicitado desde la ficha. Aislarlo de recurrencia y carrito, comprobar la variante disponible al enviar y cerrar la solicitud después del aviso o de su baja.
+
+###### RET-02 · Medir continuidad después del taller
+
+- [ ] P1 · Talleres y datos · 1–3 d · Depende de CAP-04, BI-05
+- Enlazar asistencia de `plugins/talleres/` con QR, cesta, redención y recompra posterior por identidad comprobada. Medir grupos comparables con y sin recordatorio autorizado. Respetar permiso por finalidad.
+- **Aceptación.** Entrada y producto en una orden no duplican el ingreso por cliente. Mostrar costo por asistente, margen de fecha y ventas posteriores separadas. Excluir ventanas inmaduras y declarar personas sin vínculo.
+
+###### RET-03 · Validar margen adicional y presupuesto
+
+- [ ] P1 · Dirección y analítica · 2–3 d · Depende de BI-03, RET-01, LAN06, CNX05, BI16
+- Definir prueba con muestra y horizonte antes de lanzar, control por persona elegible y métricas de seguridad. Comparar margen neto por elegible, costos de canal y devoluciones maduras. Registrar impacto de desplazamiento entre medios.
+- **Aceptación.** Prueba con ventas atribuidas pero sin incremento devuelve resultado inconcluso o negativo. Sin subir presupuesto por aperturas o ventas brutas. Solo considerar ahorro de caja efectivamente evitado.
+
+###### AUT-01 · Unificar autorizaciones y bajas de mensajes comerciales
+
+- [ ] P1 · Privacidad y CRM · 2–3 d · Depende de -
+- Definir con atención quién administra el permiso por finalidad y canal. Conectar formularios de tienda, correo y chat con los registros ya previstos en Chat BSC. Guardar origen, versión, fecha, vigencia y retiro mínimos. Separar comunicaciones operativas, permiso de seguimiento y permiso comercial.
+- **Aceptación.** Con contactos ficticios ensayar alta, falta de prueba, baja entre planificación y envío, pedido pagado, incidencia abierta y dos automatizaciones en conflicto. Un solo contacto permitido o ninguno. Exigir registro de decisión, límite de frecuencia, pausa general y prueba sin salida antes de cualquier piloto.
+- Avance · 2026-12-29 · Pasaron 25 suites de autorizaciones, marketing, bajas y talleres, con contactos ficticios y transporte apagado. Se hizo una prueba de concurrencia de correo y chat con MySQL durante 12 rondas. Se verificaron ausencia de evidencia, retirada antes de contactar, pago posterior, incidencia, límite de siete días y módulo en pausa. La tienda todavía no registra un proveedor del permiso específico de recuperación por correo. Sin proveedor se omite el contacto.
+- Bloqueo · Decisión · Atención debe definir quién administra las autorizaciones, qué texto se acepta por finalidad y cuál es la fuente verificable de los permisos de correo. La integración de los formularios sigue pendiente.
+
+###### AUT-02 · Alertar al equipo por agotados y demanda sin atender
+
+- [ ] P1 · Compras y datos · 1–2 d · Depende de DW-07
+- Combinar inventario vendible por variante, reservas, búsquedas sin resultado, interés en agotados y pedidos fallidos por stock. Priorizar por margen disponible y plazo de reposición cuando haya datos. Alimentar OPS-02 sin enviar mensajes a clientes ni crear órdenes de compra.
+- **Aceptación.** Simular caída bajo mínimo, demanda sin existencias, error de sincronización y reposición. Una alerta interna por referencia e incidente, con responsable, motivo, fecha del dato y acción. Cerrar al recuperarse. Distinguir señal de interés, persona y venta.
+
+###### RET-04 · Hacer visibles los beneficios y conciliar Bubble Points
+
+- [ ] P1 · Fidelización y caja · 2–3 d · Depende de WEB-12, WEB-01
+- Explicar cómo se obtienen, cuándo están disponibles y cuánto descuentan los puntos según las reglas aprobadas. Mostrar el impacto antes del canje y en el recibo. Conciliar movimientos por pedido, reintento, anulación, vencimiento si aplica y devolución.
+- **Aceptación.** Probar invitado, cuenta sin saldo y con saldo, dos pestañas, cupón, compra repetida y devolución parcial y total. Un solo cargo o abono por movimiento. El total coincide con WooCommerce y caja. Medir canje, recompra y margen tras descuentos.
+
+###### OPS-01 · Operar fallos sin detener el negocio
+
+- [ ] P0 · Infraestructura y QA · 2–4 d · Depende de DW-10, WEB-02
+- Instrumentar alertas de pago sin orden, cola, stock negativo, chat sin responsable, gasto, corte atrasado y guía incierta. Probar copia, reversión y flags del chat, almacén y transportadora por separado. Preparar tareas permanentes fuera del ciclo del tema.
+- **Aceptación.** Con proveedor lento y diez chats, acuse p95 inferior a 1 s y checkout p95 hasta 10 % sobre la base. Comprobar restauración y canal manual. Repetir OPS08 y QA09 en infraestructura autorizada para chat real.
+
+###### OPS-02 · Reponer según caja, margen y demanda
+
+- [ ] P1 · Compras · 2–3 d · Depende de DW-06, DW-07, BI-05
+- Calcular sugerido por variante con ventas en días disponibles, plazo y variación del proveedor, inventario entrante, vencimientos, mínimo de compra y tope de capital. Simular contra la regla actual. Conservar aprobación de compras.
+- **Aceptación.** Agotado prolongado no equivale a demanda nula. Referencia nueva queda en revisión. Evaluar error en semanas posteriores, capital y agotados. Ninguna orden automática sin aprobación.
+
+###### OPS-03 · Decidir el siguiente escalón de ventas
+
+- [ ] P2 · Dirección y finanzas · 1–2 d · Depende de BI-04, CAP-05, RET-02, OPS-01
+- Revisar semanalmente la brecha y mensualmente el paso 5 → 10 → 15 → 20 millones, con aforo, rotación, capital de trabajo, costo de equipo, devoluciones y resultados por canal. Revisar por separado autonomía completa y FIN02.
+- **Aceptación.** Acta de continuar, repetir o frenar con cifra, propietario y fecha. Ampliar solo los flujos ya aprobados. No exigir que el chat esté terminado para vender desde web o presencial.
+
+<!-- bsc-plan:end -->
+
+#### Control de salida
+
+**Comprobación del recorrido.** Ejecutar `node tools/bsc-storefront-probe.cjs public RUTA_ABSOLUTA_DEL_ESTADO` desde un ejecutor privado con Playwright. Usar un archivo JSON exclusivo fuera de la carpeta pública y ejecuciones sucesivas, sin solapamiento. Este modo consulta solo páginas públicas y termina en la ficha antes de modificar la bolsa. El modo `local` exige una instalación aislada en el puerto 18717, un artículo de prueba crema-bsc-qa de COP 119.900, cinco unidades, tarifa de Bogotá de COP 10.000 y Wompi simulado. Usar otra ruta de estado. Ante dos fallos consecutivos se emite una señal `alert`, que se mantiene como incidente con código de salida 2. Avisar una vez por señal y otra al recibir `recovered`. El código 1 requiere revisar el ejecutor. Si falla la compra tras un despliegue, confirmar manualmente, pausar el lote y restaurar el código anterior sin sustituir los pedidos por una copia antigua. Si falta stock, comprobar primero la referencia. No enviar avisos a compradores.
+
+**Cada día.** Una persona responsable por turno revisa pagos no conciliados, pedidos listos sin preparar, guías detenidas, conversaciones que esperan a una persona, referencias críticas y fecha del corte. El sistema propone las siguientes tres acciones ordenadas por pérdida de servicio, riesgo y margen recuperable. La prioridad de una incidencia de cliente supera una promoción.
+
+**Cada semana.** Dirección revisa neto por línea frente a meta, contribución, nuevos compradores, cohortes de recompra, costo de adquisición, agotados ponderados, pedidos entregados a tiempo y minutos humanos por pedido. Calcular autonomía como pedidos elegibles entregados sin intervención comercial manual sobre elegibles entregados. Informar cobertura sobre todos los pedidos, exclusiones y tareas físicas aparte. Mostrar contactos que reabren en 72 h junto a resolución del bot. Conservar comentarios comerciales en categorías agregadas.
+
+**Cada liberación.** Datos ficticios → staging aislado → piloto interno → segmento controlado → ampliación por canal. Verificar la [secuencia de salida del chat](docs/chat-bsc/operacion/preflight-salida.md) y [despliegue](DEPLOYMENT.md) mediante MVP2 y revisión hacia main. Registrar código, versión de configuración, responsable de guardia, conteos de prueba, tiempo de reversión y decisión. Ensayar compra web directa con el bot y el almacén apagados.
+
+- El bot puede informar desde catálogo, sugerir, armar borrador y ofrecer pago después de aceptación explícita. La tienda decide stock, precios, cupones, totales y reserva. Solo la conciliación de un [evento de Wompi](https://docs.wompi.co/docs/colombia/eventos/) o el flujo autorizado de otro medio acredita dinero.
+- Verificar titularidad antes de leer datos privados. Consultas clínicas, reclamaciones delicadas, descuentos excepcionales, devoluciones, cambios de dirección tras pago, compras a proveedores y validación física requieren revisión humana. Un mensaje comercial exige permiso vigente, canal autorizado y límite de frecuencia. Diferenciar avisos del pedido y campañas.
+- Cortar automáticamente la capacidad afectada ante cruce de identidad, cobro, guía o reserva duplicada, contacto no autorizado o monto inconsistente. Congelar tarea incierta y consultar al proveedor antes de reintentar. Devolver el hilo a una persona, mantener caja y no borrar evidencias. Tras corregir, reproducir el caso y reiniciar con segmento pequeño.
+- Si el almacén está atrasado, mostrar antigüedad y suspender decisiones automáticas basadas en el corte. Si la analítica difiere de la caja, preservar ambas versiones y explicar la diferencia. Ningún algoritmo ajusta precios, ordena mercancía o aumenta inversión por una correlación.
+
+**Cierre de la iniciativa.** Exigir evidencia operativa de todas las etapas habilitadas, margen favorable, cohortes maduras, estabilización de la meta y control de costos y soporte. La meta comercial y la aceptación técnica de Chat BSC son hitos independientes.
+
+### Histórico anterior al plan de automatización
 
 Tickets recientes integrados/completados:
 

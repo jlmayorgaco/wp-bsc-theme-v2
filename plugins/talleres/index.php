@@ -6,6 +6,7 @@ require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/checkout.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/privacy.php';
+require_once __DIR__ . '/analytics.php';
 if ( is_admin() ) {
 	require_once __DIR__ . '/admin.php';
 }
@@ -75,6 +76,7 @@ function bsc_workshops_submit(): void {
 	} elseif ( $id && wp_is_uuid( $slot, 4 ) && false !== $seats ) {
 		$result = bsc_workshops_add_to_cart( $id, $slot, $seats );
 		if ( 'cart' === $result ) {
+			bsc_workshops_track_result( $result, $id, $slot, $seats );
 			wp_safe_redirect( wc_get_cart_url(), 303 );
 			exit;
 		}
@@ -84,6 +86,9 @@ function bsc_workshops_submit(): void {
 			$result = 'rate';
 		} else {
 			$result = bsc_workshops_waitlist_guest( $id, $name, $email );
+			if ( 'waiting' === $result ) {
+				bsc_workshops_track_result( $result, $id );
+			}
 			if ( 'waiting' === $result && bsc_workshops_is_demo( $id ) ) {
 				$result = 'demo_waiting';
 			}

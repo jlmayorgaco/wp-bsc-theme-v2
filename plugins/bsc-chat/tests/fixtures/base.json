@@ -1,0 +1,24 @@
+{
+  "synthetic": true,
+  "whatsapp": {
+    "event_id": "wa-test-event-001",
+    "message_id": "wa-test-message-001",
+    "sender_id": "wa-test-sender"
+  },
+  "instagram": {
+    "event_id": "ig-test-event-001",
+    "message_id": "ig-test-message-001",
+    "sender_id": "ig-test-sender"
+  },
+  "woo": {
+    "product_id": 900001,
+    "order_id": 900002,
+    "currency": "COP",
+    "amount_minor": 2500000
+  },
+  "wompi": {
+    "transaction_id": "wompi-test-001",
+    "reference": "order-test-001",
+    "status": "PENDING"
+  }
+}

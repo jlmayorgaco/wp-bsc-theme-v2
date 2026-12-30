@@ -4,12 +4,20 @@ defined( 'ABSPATH' ) || exit;
 /**
  * BSC-038: Custom Product Search — optimized with transient cache.
  * Searches by: title/description, SKU, brand (product category taxonomy).
- * Results cached 15 min per unique query; client cache handled in search.js.
+ * Cache matching IDs for 15 minutes. Rebuild prices and stock for each preview.
  */
 
 add_action( 'wp_ajax_bsc_search_products', 'bsc_search_products' );
 add_action( 'wp_ajax_nopriv_bsc_search_products', 'bsc_search_products' );
 add_action( 'save_post_product', 'bsc_bump_search_cache_version' );
+add_action( 'save_post_product_variation', 'bsc_bump_search_cache_version' );
+add_action( 'woocommerce_product_set_stock', 'bsc_bump_search_cache_version' );
+add_action( 'woocommerce_variation_set_stock', 'bsc_bump_search_cache_version' );
+add_action( 'set_object_terms', static function ( $object_id, $terms, $term_ids, $taxonomy ) {
+	if ( in_array( $taxonomy, array( 'product_cat', 'product_visibility' ), true ) && 'product' === get_post_type( $object_id ) ) {
+		bsc_bump_search_cache_version();
+	}
+}, 10, 4 );
 add_action( 'edited_product_cat', 'bsc_bump_search_cache_version' );
 add_action( 'created_product_cat', 'bsc_bump_search_cache_version' );
 add_action( 'delete_product_cat', 'bsc_bump_search_cache_version' );
@@ -43,9 +51,13 @@ function bsc_search_product_is_eligible( $product ): bool {
 		? bsc_product_is_publicly_listable( $product, 'search' )
 		: 'publish' === $product->get_status();
 
-	return $is_publicly_listable
-		&& $product->is_purchasable()
-		&& bsc_search_product_has_available_stock( $product );
+	if ( ! $is_publicly_listable || ! $product->is_purchasable() || ! bsc_search_product_has_available_stock( $product ) ) {
+		return false;
+	}
+
+	$needs_choice = $product instanceof WC_Product_Variable
+		|| ( function_exists( 'bsc_product_has_public_variant_options' ) && bsc_product_has_public_variant_options( $product->get_id() ) );
+	return ! $needs_choice || ! function_exists( 'bsc_get_product_lowest_available_price' ) || null !== bsc_get_product_lowest_available_price( $product );
 }
 
 function bsc_search_filter_eligible_product_ids( array $product_ids, int $limit = 8, int $offset = 0 ): array {
@@ -54,13 +66,18 @@ function bsc_search_filter_eligible_product_ids( array $product_ids, int $limit 
 		return array();
 	}
 
-	update_meta_cache( 'post', $product_ids );
-
 	$eligible_ids = array();
-	foreach ( $product_ids as $product_id ) {
-		$product = wc_get_product( $product_id );
-		if ( bsc_search_product_is_eligible( $product ) ) {
-			$eligible_ids[] = $product_id;
+	foreach ( array_chunk( $product_ids, 64 ) as $batch ) {
+		// Do not preload hundreds of products for an eight-item suggestion list.
+		_prime_post_caches( $batch, true, true );
+		foreach ( $batch as $product_id ) {
+			$product = wc_get_product( $product_id );
+			if ( bsc_search_product_is_eligible( $product ) ) {
+				$eligible_ids[] = $product_id;
+				if ( $limit > 0 && count( $eligible_ids ) >= max( 0, $offset ) + $limit ) {
+					break 2;
+				}
+			}
 		}
 	}
 
@@ -129,11 +146,159 @@ function bsc_search_apply_public_query_constraints( array $args ): array {
 	return $args;
 }
 
+/** Keep the original wording for the heading. Only normalise the lookup. */
+function bsc_search_lookup( string $input ): array {
+	$text = strtolower( remove_accents( sanitize_text_field( $input ) ) );
+	$text = preg_replace( '/\s+/u', ' ', trim( $text ) );
+	$text = preg_replace( '/\bboster\b/', 'booster', $text );
+	$text = preg_replace( '/\bdr\.?\s*melaxin\b/', 'melaxin', $text );
+	$solar = '/\b(?:bloqueador(?:es)?(?: solar(?:es)?)?|protector(?:es)? solar(?:es)?|sunscreens?)\b/';
+	if ( preg_match( '/^spf(?:\s*\d+\+?)?$/', $text ) ) {
+		$text = 'protector solar';
+	}
+	if ( 'skincare' === $text ) {
+		$text = 'skin care';
+	}
+	return array(
+		'text'     => $text,
+		'solar'    => (bool) preg_match( $solar, $text ),
+		'modifier' => trim( preg_replace( $solar, '', $text ) ),
+	);
+}
+
+/** Shared ranking for the suggestions menu and the full, paginated search. */
+function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool $preview = false ): array {
+	$lookup = bsc_search_lookup( $query );
+	$term   = $lookup['text'];
+	if ( '' === $term || ! class_exists( 'WooCommerce' ) ) {
+		return array( 'ids' => array(), 'total' => 0 );
+	}
+
+	$fetch = static function ( array $filters ): array {
+		$args = $filters + array(
+			'post_type'              => 'product',
+			'post_status'            => 'publish',
+			'fields'                 => 'ids',
+			// Limit the final, in-stock matches. A cap here hid older products.
+			'posts_per_page'         => -1,
+			'has_password'           => false,
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+		return ( new WP_Query( bsc_search_apply_public_query_constraints( $args ) ) )->posts;
+	};
+	$terms = get_terms(
+		array(
+			'taxonomy'   => 'product_cat',
+			'name__like' => $lookup['solar'] ? 'protectores solares' : $term,
+			'fields'     => 'ids',
+			'hide_empty' => true,
+			'exclude'    => bsc_search_get_excluded_category_term_ids(),
+		)
+	);
+	$by_category = array();
+	if ( ! is_wp_error( $terms ) && $terms ) {
+		$by_category = $fetch( array(
+			'tax_query' => array( array(
+				'taxonomy' => 'product_cat',
+				'field'    => 'term_id',
+				'terms'    => $terms,
+			) ),
+		) );
+	}
+
+	$in_title = $by_sku = $translated = array();
+	if ( $lookup['solar'] && $by_category ) {
+		// A skin type narrows the first choices but never outranks the product type.
+		$preferred = '' !== $lookup['modifier']
+			? $fetch( array( 'post__in' => $by_category, 's' => $lookup['modifier'] ) )
+			: array();
+		$candidates = array_merge( $preferred, $by_category );
+	} else {
+		$by_text = $fetch( array( 's' => $term ) );
+		// A short numeric model name (345, 147) must not match a random part of a barcode.
+		$numeric = (bool) preg_match( '/^[0-9]{2,5}$/D', $term );
+		$by_sku  = $fetch( array(
+			'meta_query' => array( array(
+				'key'     => '_sku',
+				'value'   => $term,
+				'compare' => $numeric ? '=' : 'LIKE',
+			) ),
+		) );
+		_prime_post_caches( $by_text, false, false );
+		$in_title = array_filter( $by_text, static function ( int $id ) use ( $term ): bool {
+			return str_contains( strtolower( remove_accents( get_the_title( $id ) ) ), $term );
+		} );
+		$aliases = array(
+			'crema' => 'cream', 'cremas' => 'cream', 'tonico' => 'toner', 'tonicos' => 'toner',
+			'limpiador' => 'cleanser', 'limpiadores' => 'cleanser', 'ampolla' => 'ampoule', 'ampollas' => 'ampoule',
+		);
+		$translated = isset( $aliases[ $term ] )
+			? $fetch( array( 's' => $aliases[ $term ], 'search_columns' => array( 'post_title' ) ) )
+			: array();
+		$candidates = array_merge( $in_title, $by_sku, $by_category, $translated, $by_text );
+	}
+
+	$limit  = max( 1, $limit );
+	$ids    = bsc_search_filter_eligible_product_ids( $candidates, $preview ? $limit : 0 );
+	$offset = max( 0, $paged - 1 ) * $limit;
+	$result = array( 'ids' => array_slice( $ids, $offset, $limit ), 'total' => count( $ids ) );
+	if ( ! $preview && ! $ids && ! $offset && $candidates && function_exists( 'bsc_product_is_publicly_listable' ) ) {
+		// Only offer a request for a known public item, never for text in a description.
+		$matches = $lookup['solar'] && $by_category ? $by_category : array_merge( $in_title, $by_sku, $by_category, $translated );
+		$result += bsc_search_unavailable_options( array_unique( $matches ), $fetch );
+	}
+	return $result;
+}
+
+/** Separate a shopper-requested WhatsApp draft from independently available alternatives. */
+function bsc_search_unavailable_options( array $matches, callable $fetch ): array {
+	$unavailable = array();
+	$categories  = array();
+	foreach ( $matches as $id ) {
+		$product = wc_get_product( $id );
+		if ( ! $product instanceof WC_Product || ! bsc_product_is_publicly_listable( $product, 'search' )
+			|| '' !== (string) get_post_field( 'post_password', $id ) || ! $product->is_purchasable()
+			|| bsc_search_product_has_available_stock( $product ) ) {
+			continue;
+		}
+		$unavailable[] = $id;
+		$terms = get_the_terms( $id, 'product_cat' );
+		foreach ( is_array( $terms ) ? $terms : array() as $category ) {
+			if ( preg_match( '/-rutina-s[0-9]+-/', $category->slug ) ) {
+				$categories[] = $category->term_id;
+			}
+		}
+		if ( count( $unavailable ) >= 3 ) {
+			break;
+		}
+	}
+
+	$others = $categories ? $fetch(
+		array(
+			'tax_query' => array( array(
+				'taxonomy' => 'product_cat',
+				'field'    => 'term_id',
+				'terms'    => array_unique( $categories ),
+			) ),
+		)
+	) : array();
+	return array(
+		'unavailable'  => $unavailable,
+		'alternatives' => bsc_search_filter_eligible_product_ids( array_diff( $others, $matches ), 4 ),
+	);
+}
+
 function bsc_search_products() {
 	check_ajax_referer( 'bsc_ajax_action', 'nonce' );
 
-	if ( ! bsc_search_rate_limit_passed() ) {
-		wp_send_json_error( array( 'message' => 'Demasiadas busquedas. Intenta de nuevo en un momento.' ), 429 );
+	if ( function_exists( 'bsc_rate_limit_passed' ) && ! bsc_rate_limit_passed( 'search', 60, MINUTE_IN_SECONDS, $wait ) ) {
+		$busy = 0 === $wait;
+		if ( ! headers_sent() ) {
+			header( 'Retry-After: ' . ( $busy ? 2 : $wait ) );
+		}
+		wp_send_json_error( array( 'message' => 'Intenta buscar de nuevo en un momento.' ), $busy ? 503 : 429 );
 	}
 
 	$query = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
@@ -142,149 +307,12 @@ function bsc_search_products() {
 		wp_send_json_success( array( 'products' => array() ) );
 	}
 
-	// ── Transient cache (15 min per unique search term) ────────────────────
-	$cache_key = 'bsc_search_schema4_v' . bsc_get_search_cache_version() . '_' . md5( $query );
-	$cached    = get_transient( $cache_key );
-	if ( $cached !== false ) {
-		$cached_products    = isset( $cached['products'] ) && is_array( $cached['products'] ) ? $cached['products'] : (array) $cached;
-		$cached_product_ids = wp_list_pluck( $cached_products, 'id' );
-		$cached_suggestions = isset( $cached['suggestions'] ) && is_array( $cached['suggestions'] )
-			? $cached['suggestions']
-			: ( function_exists( 'bsc_growth_search_suggestions' ) ? bsc_growth_search_suggestions( $query, $cached_product_ids ) : array() );
-		$cached_suggestions = bsc_search_filter_suggestions( $cached_suggestions );
-
-		$cached_products = array_values(
-			array_filter(
-				$cached_products,
-				static function ( $cached_product ): bool {
-					if ( ! is_array( $cached_product ) ) {
-						return false;
-					}
-
-					return bsc_search_product_is_eligible( wc_get_product( absint( $cached_product['id'] ?? 0 ) ) );
-				}
-			)
-		);
-
-		if ( function_exists( 'bsc_metrics_record_search' ) ) {
-			bsc_metrics_record_search( $query, count( $cached_products ) );
-		}
-		wp_send_json_success(
-			array(
-				'products'    => $cached_products,
-				'suggestions' => $cached_suggestions,
-			)
-		);
-	}
-
-	$collected_ids = array();
-
-	// ── 1. Title + description ─────────────────────────────────────────────
-	$q1_args = array(
-		'post_type'              => 'product',
-		'post_status'            => 'publish',
-		's'                      => $query,
-		'fields'                 => 'ids',
-		'posts_per_page'         => 24,
-		'no_found_rows'          => true,
-		'update_post_meta_cache' => false,
-		'update_post_term_cache' => false,
-	);
-	$q1_args = bsc_search_apply_public_query_constraints( $q1_args );
-
-	$q1 = new WP_Query( $q1_args );
-	if ( ! empty( $q1->posts ) ) {
-		$collected_ids = array_merge( $collected_ids, $q1->posts );
-	}
-
-	// ── 2. SKU (product meta _sku) ─────────────────────────────────────────
-	if ( count( bsc_search_filter_eligible_product_ids( $collected_ids, 8 ) ) < 8 ) {
-		$q2_args = array(
-			'post_type'              => 'product',
-			'post_status'            => 'publish',
-			'fields'                 => 'ids',
-			'posts_per_page'         => 24,
-			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-			'meta_query'             => array(
-				array(
-					'key'     => '_sku',
-					'value'   => $query,
-					'compare' => 'LIKE',
-				),
-			),
-		);
-		$q2_args = bsc_search_apply_public_query_constraints( $q2_args );
-
-		$q2 = new WP_Query( $q2_args );
-		if ( ! empty( $q2->posts ) ) {
-			$collected_ids = array_merge( $collected_ids, $q2->posts );
-		}
-	}
-
-	// ── 3. Brand / category name ───────────────────────────────────────────
-	if ( count( bsc_search_filter_eligible_product_ids( $collected_ids, 8 ) ) < 8 ) {
-		$excluded_category_term_ids = bsc_search_get_excluded_category_term_ids();
-		$matching_terms = get_terms(
-			array(
-				'taxonomy'   => 'product_cat',
-				'name__like' => $query,
-				'fields'     => 'ids',
-				'hide_empty' => true,
-				'exclude'    => $excluded_category_term_ids,
-			)
-		);
-
-		if ( ! empty( $matching_terms ) && ! is_wp_error( $matching_terms ) ) {
-			$q3_args = array(
-				'post_type'              => 'product',
-				'post_status'            => 'publish',
-				'fields'                 => 'ids',
-				'posts_per_page'         => 24,
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-				'tax_query'              => array(
-					array(
-						'taxonomy' => 'product_cat',
-						'field'    => 'term_id',
-						'terms'    => $matching_terms,
-					),
-				),
-			);
-			$q3_args = bsc_search_apply_public_query_constraints( $q3_args );
-
-			$q3 = new WP_Query( $q3_args );
-			if ( ! empty( $q3->posts ) ) {
-				$collected_ids = array_merge( $collected_ids, $q3->posts );
-			}
-		}
-	}
-
-	// ── Deduplicate and limit to 8 ─────────────────────────────────────────
-	$product_ids = bsc_search_filter_eligible_product_ids( $collected_ids, 8 );
-
-	if ( empty( $product_ids ) ) {
-		$suggestions = function_exists( 'bsc_growth_search_suggestions' ) ? bsc_growth_search_suggestions( $query, array() ) : array();
-		$suggestions = bsc_search_filter_suggestions( $suggestions );
-		set_transient(
-			$cache_key,
-			array(
-				'products'    => array(),
-				'suggestions' => $suggestions,
-			),
-			15 * MINUTE_IN_SECONDS
-		);
-		if ( function_exists( 'bsc_metrics_record_search' ) ) {
-			bsc_metrics_record_search( $query, 0 );
-		}
-		wp_send_json_success(
-			array(
-				'products'    => array(),
-				'suggestions' => $suggestions,
-			)
-		);
+	$cache_key   = 'bsc_search_schema6_v' . bsc_get_search_cache_version() . '_' . md5( $query );
+	$cached_ids  = get_transient( $cache_key );
+	$product_ids = is_array( $cached_ids ) ? bsc_search_filter_eligible_product_ids( $cached_ids ) : array();
+	if ( $product_ids !== $cached_ids ) {
+		$product_ids = bsc_search_get_product_ids( $query, 8, 1, true )['ids'];
+		set_transient( $cache_key, $product_ids, $product_ids ? 15 * MINUTE_IN_SECONDS : MINUTE_IN_SECONDS );
 	}
 
 	// ── Build response ─────────────────────────────────────────────────────
@@ -337,17 +365,8 @@ function bsc_search_products() {
 		);
 	}
 
-	// ── Cache and return ───────────────────────────────────────────────────
 	$suggestions = function_exists( 'bsc_growth_search_suggestions' ) ? bsc_growth_search_suggestions( $query, $product_ids ) : array();
 	$suggestions = bsc_search_filter_suggestions( $suggestions );
-	set_transient(
-		$cache_key,
-		array(
-			'products'    => $results,
-			'suggestions' => $suggestions,
-		),
-		15 * MINUTE_IN_SECONDS
-	);
 	if ( function_exists( 'bsc_metrics_record_search' ) ) {
 		bsc_metrics_record_search( $query, count( $results ) );
 	}
@@ -357,14 +376,6 @@ function bsc_search_products() {
 			'suggestions' => $suggestions,
 		)
 	);
-}
-
-function bsc_search_rate_limit_passed(): bool {
-	if ( function_exists( 'bsc_rate_limit_passed' ) ) {
-		return bsc_rate_limit_passed( 'search', 60, MINUTE_IN_SECONDS );
-	}
-
-	return true;
 }
 
 function bsc_get_search_cache_version(): int {
@@ -378,11 +389,13 @@ function bsc_bump_search_cache_version(): void {
 function bsc_maybe_bump_search_cache_version_for_product_meta( $meta_id, $object_id, $meta_key, $_meta_value ): void {
 	unset( $meta_id, $_meta_value );
 
-	if ( 'product' !== get_post_type( (int) $object_id ) ) {
+	if ( ! in_array( get_post_type( (int) $object_id ), array( 'product', 'product_variation' ), true ) ) {
 		return;
 	}
 
 	$cache_sensitive_meta_keys = array(
+		'_sku',
+		'_price',
 		'_stock',
 		'_stock_bodega',
 		'_stock_tienda',

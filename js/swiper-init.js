@@ -7,8 +7,6 @@
   'use strict';
 
   document.addEventListener('DOMContentLoaded', function () {
-    console.info('[BSC DEMO] La portada recibió el cambio de MVP2.');
-
     var wrapper = document.querySelector('.bsc__home-swiper .swiper-wrapper');
     if (!wrapper) return;
 
@@ -28,7 +26,7 @@
     // Lazy slide images can change height after Swiper has measured the slide.
     // Only the active slide may drive auto-height: loading an off-screen image
     // with a different aspect ratio must not resize the visible hero.
-    wrapper.querySelectorAll('img').forEach(function (image) {
+    function observeHeight(image) {
       function updateHeight() {
         var slide = image.closest('.swiper-slide');
         if (!slide || !slide.classList.contains('swiper-slide-active')) return;
@@ -46,6 +44,26 @@
       } else {
         image.addEventListener('load', updateHeight, { once: true });
       }
-    });
+    }
+
+    wrapper.querySelectorAll('img').forEach(observeHeight);
+
+    // Swiper reorders nodes in loop mode. Resolve neighbors by their original slide index.
+    function prepareSlides() {
+      var count = swiper.slides.length;
+      swiper.slides.forEach(function (slide) {
+        var distance = Math.abs(Number(slide.dataset.swiperSlideIndex) - swiper.realIndex);
+        if (distance > 1 && distance !== count - 1) return;
+        var template = slide.querySelector('template[data-slide-picture]');
+        if (template) {
+          var image = template.content.querySelector('img');
+          image.loading = 'eager';
+          template.replaceWith(template.content);
+          observeHeight(image);
+        }
+      });
+    }
+    swiper.on('realIndexChange', prepareSlides);
+    prepareSlides();
   });
 }());

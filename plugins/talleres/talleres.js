@@ -3,6 +3,27 @@
   if (carousel) {
     const slides = [...carousel.querySelectorAll('.bsc-workshops__slide')];
     const videos = [...carousel.querySelectorAll('video')];
+    // Keep the native play controls. Only videos without an uploaded cover need a first frame.
+    const prepareVisibleVideos = () => {
+      for (const video of videos) {
+        if (!video.closest('[data-position]')) continue;
+        if (video.dataset.poster) {
+          if (!video.hasAttribute('poster')) video.poster = video.dataset.poster;
+        } else {
+          video.preload = 'metadata';
+        }
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        prepareVisibleVideos();
+      }, { rootMargin: '600px 0px' });
+      observer.observe(carousel);
+    } else {
+      prepareVisibleVideos();
+    }
     videos.forEach((video) => video.addEventListener('play', () => {
       videos.forEach((other) => { if (other !== video && !other.paused) other.pause(); });
     }));
@@ -18,10 +39,7 @@
         if (slides.length > 2) slides[(current + slides.length - 1) % slides.length].dataset.position = '-1';
         slides[current].dataset.position = '0';
         slides[next].dataset.position = '1';
-        slides.filter((slide) => slide.hasAttribute('data-position')).forEach((slide) => {
-          const video = slide.querySelector('video');
-          if (video) video.preload = 'metadata';
-        });
+        prepareVisibleVideos();
         status.textContent = slides[current].querySelector('figcaption').textContent;
       };
       carousel.querySelectorAll('[data-workshop-direction]').forEach((button) => {

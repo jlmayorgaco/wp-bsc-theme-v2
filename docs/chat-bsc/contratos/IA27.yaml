@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · IA27 Guiones por etapa de venta y fuentes aprobadas
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). El equipo edita, por etapa de la venta
+    consultiva (saludo, diagnóstico, existencias, presupuesto, objeción, cierre, posventa), un guion en Markdown que orienta
+    el tono y el proceso del redactor. Hay un borrador por etapa con una versión que protege contra dos personas editando
+    a la vez (409), una vista previa sin efectos, una publicación con número propio, la recuperación de una versión
+    anterior como versión nueva, el retiro (la etapa vuelve al guion de BSC) y la comparación de dos versiones. Solo las
+    fuentes con aprobación registrada alimentan al modelo. Cada cambio deja versión y una entrada de auditoría (autora,
+    acción, versión y huella, nunca el texto ni datos de clientas); el libro conserva las últimas 200 entradas y 50 versiones
+    por etapa. Un guion nunca decide precios, existencias, plazos, pagos ni permisos: esas cifras salen de herramientas del
+    servidor. La revisión rechaza cifras, enlaces, marcas de formato, órdenes para saltarse reglas y afirmaciones que
+    prometan un descuento, confirmen un pago o cambien un plazo; mencionar el tema («te explico las formas de pago») se
+    acepta, y las líneas que el redactor descartaría al sanear se muestran como no enviadas (`dropped`).
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /scripts:
+    get:
+      operationId: Scripts_list
+      tags: [Scripts]
+      summary: Una fila por etapa y las fuentes con su aprobación
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      responses:
+        '200':
+          description: Siete etapas en orden fijo y las fuentes conocidas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, sources]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Summary' } }
+                  sources: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /scripts/{stage}:
+    get:
+      operationId: Scripts_get
+      tags: [Scripts]
+      summary: Borrador, versión vigente, versiones y auditoría reciente de una etapa
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+      responses:
+        '200': { description: "Estado vigente.", content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        '400': { description: Entrada no válida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa inexistente. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/compare:
+    get:
+      operationId: Scripts_compare
+      tags: [Scripts]
+      summary: Compara dos versiones de una etapa (0 es el guion de BSC)
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Application\Assistant\PromptCatalog
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - { name: from, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 4294967295 } }
+        - { name: to, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 4294967295 } }
+      responses:
+        '200': { description: "Líneas añadidas y quitadas y cambio de fuentes.", content: { application/json: { schema: { type: object } } } }
+        '400': { description: Falta `from` o `to`. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa o versión inexistente. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/draft:
+    post:
+      operationId: Scripts_draft
+      tags: [Scripts]
+      summary: Guarda el borrador si la versión leída sigue vigente
+      description: >-
+        `version` es la del borrador que la persona leyó; 0 si no había borrador. Un borrador puede contener texto que aún
+        no se puede publicar. La escritura es un UPDATE condicional por versión bajo el bloqueo de la fila del equipo.
+        Repetir con la misma Idempotency-Key devuelve el mismo resultado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DraftBody' } } }
+      responses:
+        '200': { description: "Estado tras guardar.", content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        '400': { description: Forma inválida, o el texto no es válido para guardar. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa inexistente. }
+        '409': { description: Otra persona guardó antes. La pantalla relee, conserva lo escrito y ofrece guardar sobre la versión actual. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/preview:
+    post:
+      operationId: Scripts_preview
+      tags: [Scripts]
+      summary: Revisa un texto y muestra lo que recibiría el modelo, sin guardar ni publicar
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Application\Assistant\PromptCatalog
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PreviewBody' } } }
+      responses:
+        '200': { description: "Resultado de la revisión (`ok`, `problems`, `block`, `dropped`).", content: { application/json: { schema: { type: object } } } }
+        '400': { description: Forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa inexistente. }
+        '409': { description: Idempotency-Key reutilizada con otro cuerpo o versión atrasada. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/publish:
+    post:
+      operationId: Scripts_publish
+      tags: [Scripts]
+      summary: Publica el borrador tras revisarlo
+      description: >-
+        `version` es el número publicado que la persona vio (0 si ninguno). Con fuentes sin aprobar o un texto que no pasa
+        la revisión responde 422 y deja la entrada rechazada en la auditoría.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VersionBody' } } }
+      responses:
+        '200': { description: "Estado tras publicar.", content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        '400': { description: Forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa inexistente. }
+        '409': { description: La versión vigente ya no es la que la persona vio, o no hay borrador. }
+        '422': { description: El borrador no pasa la revisión o usa una fuente sin aprobar. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/revert:
+    post:
+      operationId: Scripts_revert
+      tags: [Scripts]
+      summary: Publica como versión nueva el texto de una versión anterior
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RevertBody' } } }
+      responses:
+        '200': { description: "Estado tras recuperar.", content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        '400': { description: Forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa o versión inexistente. }
+        '409': { description: La versión vigente ya no es la que la persona vio. }
+        '422': { description: La versión recuperada ya no pasa la revisión o usa una fuente que dejó de estar aprobada. }
+        '503': { description: Fuente no disponible. }
+  /scripts/{stage}/retire:
+    post:
+      operationId: Scripts_retire
+      tags: [Scripts]
+      summary: Retira el guion publicado; la etapa vuelve al de BSC
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Stage'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VersionBody' } } }
+      responses:
+        '200': { description: "Estado tras retirar.", content: { application/json: { schema: { $ref: '#/components/schemas/Detail' } } } }
+        '400': { description: Forma inválida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '404': { description: Etapa inexistente. }
+        '409': { description: La versión vigente ya no es la que la persona vio, o no hay ninguna. }
+        '503': { description: Fuente no disponible. }
+  /script-sources/{source}/approve:
+    post:
+      operationId: Scripts_approve
+      tags: [Scripts]
+      summary: Aprueba una fuente externa con su referencia
+      description: >-
+        Registra quién aprueba (la persona autenticada), cuándo y la referencia de la autorización (3 a 200 caracteres). Solo
+        las fuentes externas se aprueban: la interna ya lo está. Sin aprobación, un guion que cite la fuente no se publica.
+        Deja una entrada en la auditoría. Repetir con la misma Idempotency-Key devuelve el mismo resultado.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApproveBody' } } }
+      responses:
+        '200': { description: "Etapas y fuentes tras aprobar.", content: { application/json: { schema: { type: object, required: [items, sources], properties: { items: { type: array, items: { $ref: '#/components/schemas/Summary' } }, sources: { type: array, items: { $ref: '#/components/schemas/Source' } } } } } } }
+        '400': { description: Fuente desconocida o interna, o referencia que no es legible. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: Misma Idempotency-Key con otro cuerpo. }
+        '503': { description: Fuente no disponible. }
+  /script-sources/{source}/revoke:
+    post:
+      operationId: Scripts_revoke
+      tags: [Scripts]
+      summary: Retira la aprobación de una fuente
+      description: >-
+        Los guiones publicados que citan la fuente pasan a no publicados en el libro (no solo al resolver): la etapa vuelve al
+        guion de BSC, su texto queda como borrador si no había otro y el listado lo indica con `fallback: source_revoked`.
+        Aprobar de nuevo la fuente no los publica: hay que republicar. Las versiones se conservan. Deja una entrada en la auditoría.
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/scripts.php
+      x-application: BSC\Chat\Infrastructure\Db\ScriptStore
+      parameters:
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RevokeBody' } } }
+      responses:
+        '200': { description: "Etapas y fuentes tras retirar.", content: { application/json: { schema: { type: object, required: [items, sources], properties: { items: { type: array, items: { $ref: '#/components/schemas/Summary' } }, sources: { type: array, items: { $ref: '#/components/schemas/Source' } } } } } } }
+        '400': { description: Fuente desconocida, interna o que no estaba aprobada. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración o equipo ajeno. }
+        '409': { description: Misma Idempotency-Key con otro cuerpo. }
+        '503': { description: Fuente no disponible. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  parameters:
+    Stage:
+      name: stage
+      in: path
+      required: true
+      schema: { type: string, enum: [greeting, diagnosis, stock, budget, objection, closing, postsale] }
+    Source:
+      name: source
+      in: path
+      required: true
+      schema: { type: string, enum: [sandro_melendez] }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    PreviewBody:
+      type: object
+      additionalProperties: false
+      required: [text, sources]
+      properties:
+        text: { type: string, maxLength: 4000 }
+        sources: { type: array, maxItems: 10, items: { type: string } }
+    DraftBody:
+      type: object
+      additionalProperties: false
+      required: [text, sources, version]
+      properties:
+        text: { type: string, maxLength: 4000 }
+        sources: { type: array, maxItems: 10, items: { type: string } }
+        version: { type: integer, minimum: 0, maximum: 4294967295 }
+    ApproveBody:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 3, maxLength: 200 }
+    RevokeBody:
+      type: object
+      additionalProperties: false
+      required: [revoke]
+      properties:
+        revoke: { type: boolean, description: "Debe ser verdadero; confirma el retiro." }
+    VersionBody:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 0, maximum: 4294967295 }
+    RevertBody:
+      type: object
+      additionalProperties: false
+      required: [number, version]
+      properties:
+        number: { type: integer, minimum: 0, maximum: 4294967295 }
+        version: { type: integer, minimum: 0, maximum: 4294967295 }
+    Source:
+      type: object
+      required: [id, label, kind, approved]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        kind: { type: string, enum: [internal, external] }
+        url: { type: string }
+        approved: { type: boolean }
+        approved_by: { type: integer }
+        reference: { type: string }
+    Summary:
+      type: object
+      required: [id, label, process, tools, draft, live]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        process: { type: string }
+        tools: { type: array, items: { type: string } }
+        draft: { type: [object, 'null'] }
+        live: { type: [object, 'null'] }
+        fallback:
+          type: string
+          enum: ['', source_unapproved, review_failed, missing_version, source_revoked]
+          description: >-
+            Por qué se usa el guion de BSC. `source_revoked`: la etapa quedó sin publicar al retirarse la aprobación de una
+            fuente que citaba; se mantiene hasta que alguien publique o retire de nuevo.
+    Detail:
+      type: object
+      required: [id, label, default_text, draft, live, versions, audit]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        default_text: { type: string }
+        draft: { type: [object, 'null'] }
+        live: { type: [object, 'null'] }
+        versions: { type: array, items: { type: object } }
+        audit: { type: array, maxItems: 20, items: { type: object } }
+        sources: { type: array, items: { $ref: '#/components/schemas/Source' } }

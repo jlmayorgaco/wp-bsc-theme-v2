@@ -1,60 +1,34 @@
 <?php
 /**
- * The template for displaying 404 pages (not found)
- *
- * @link https://codex.wordpress.org/Creating_an_Error_404_Page
+ * Product search and navigation for a missing storefront page.
  *
  * @package BSC2
  */
 
+defined( 'ABSPATH' ) || exit;
 get_header();
+$bsc_shop_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/' );
+$bsc_category_url = isset( $bsc_category_url ) && is_string( $bsc_category_url ) ? $bsc_category_url : '';
 ?>
-
-	<main id="primary" class="site-main">
-
-		<section class="error-404 not-found">
-			<header class="page-header">
-				<h1 class="page-title"><?php esc_html_e( 'Oops! That page can&rsquo;t be found.', 'bsc-2-0' ); ?></h1>
-			</header><!-- .page-header -->
-
-			<div class="page-content">
-				<p><?php esc_html_e( 'It looks like nothing was found at this location. Maybe try one of the links below or a search?', 'bsc-2-0' ); ?></p>
-
-					<?php
-					get_search_form();
-
-					the_widget( 'WP_Widget_Recent_Posts' );
-					?>
-
-					<div class="widget widget_categories">
-						<h2 class="widget-title"><?php esc_html_e( 'Most Used Categories', 'bsc-2-0' ); ?></h2>
-						<ul>
-							<?php
-							wp_list_categories(
-								array(
-									'orderby'    => 'count',
-									'order'      => 'DESC',
-									'show_count' => 1,
-									'title_li'   => '',
-									'number'     => 10,
-								)
-							);
-							?>
-						</ul>
-					</div><!-- .widget -->
-
-					<?php
-					/* translators: %1$s: smiley */
-					$bsc_2_0_archive_content = '<p>' . sprintf( esc_html__( 'Try looking in the monthly archives. %1$s', 'bsc-2-0' ), convert_smilies( ':)' ) ) . '</p>';
-					the_widget( 'WP_Widget_Archives', 'dropdown=1', "after_title=</h2>$bsc_2_0_archive_content" );
-
-					the_widget( 'WP_Widget_Tag_Cloud' );
-					?>
-
-			</div><!-- .page-content -->
-		</section><!-- .error-404 -->
-
-	</main><!-- #main -->
-
+<main id="primary" class="site-main bsc bsc__shop bsc__search-page">
+	<div class="bsc__container">
+		<section class="bsc__search-header bsc__missing-page" aria-labelledby="bsc-missing-title">
+			<img src="<?php echo esc_url( get_template_directory_uri() . '/images/bsc_rainbow.png' ); ?>" width="800" height="475" alt="">
+			<h1 class="bsc__title" id="bsc-missing-title">No encontramos <strong>esta página</strong></h1>
+			<p>Busca el producto por nombre o marca.</p>
+			<form role="search" method="get" class="bsc__search-results-form" action="<?php echo esc_url( home_url( '/' ) ); ?>">
+				<label for="bsc-search-results-input" class="screen-reader-text">Buscar productos</label>
+				<input type="search" id="bsc-search-results-input" name="s" placeholder="Producto, marca o SKU" required>
+				<button type="submit" class="bsc__button">Buscar</button>
+			</form>
+			<nav aria-label="Seguir comprando">
+				<?php if ( '' !== $bsc_category_url ) : ?>
+					<a href="<?php echo esc_url( $bsc_category_url ); ?>">Volver a la categoría</a>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( $bsc_shop_url ); ?>">Explorar la tienda</a>
+			</nav>
+		</section>
+	</div>
+</main>
 <?php
 get_footer();

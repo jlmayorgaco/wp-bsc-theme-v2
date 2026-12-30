@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>BSC · Búsquedas en Google</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#29252a;background:#fff;font:16px/1.5 Arial,sans-serif;--rose:#fac8d5;--line:#ddd4d7;--berry:#8d3050}
+body{margin:0}
+header{background:var(--rose);padding:16px 0}
+header div,main{width:min(1080px,calc(100% - 40px));margin:auto}
+header div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{font-size:29px;letter-spacing:.24em}
+header span{font-size:13px;font-weight:600;text-align:right}
+main{padding:42px 0 70px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4.5vw,50px);letter-spacing:-.04em;line-height:1.06;margin:8px 0 16px}
+h2{font-size:25px;letter-spacing:-.025em;line-height:1.22}
+h3{font-size:18px;line-height:1.28;margin:0 0 8px}
+p{max-width:80ch;color:#544b50;margin:10px 0 16px}
+.lead{font-size:18px}
+.columns{display:grid;grid-template-columns:1.18fr 1fr;gap:40px;align-items:start;margin:34px 0 28px}
+form,aside,.columns>*,article{min-width:0}
+form{display:grid;gap:17px}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:15px;min-width:0}
+input,select,button{font:inherit}
+input,select{min-width:0;max-width:100%;font-size:16px;border:1px solid #aa9ca0;border-radius:8px;background:white;color:#29252a;font-weight:400;padding:12px}
+input[type=date]{width:100%;display:block}
+input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.picker{position:relative;display:flex;align-items:center;gap:12px;width:100%;border:1px solid #aa9ca0;border-radius:8px;font-size:14px;padding:8px;cursor:pointer}
+.picker:focus-within{outline:3px solid #a04361;outline-offset:3px}
+.picker b{flex:none;background:#f6f1f3;font-weight:600;padding:9px 12px;border-radius:5px}
+.picker:hover b{background:#ffe6ed}
+:focus-visible{outline:3px solid #a04361;outline-offset:3px}
+small,.note,footer{font-size:14px;color:#63585e;font-weight:400;line-height:1.45;margin:0}
+aside{padding:26px;border-radius:16px;background:#fff3f6}
+ol{padding-left:23px;margin:16px 0}
+li{margin:10px 0;padding-left:4px}
+li::marker{font-weight:700;color:var(--berry)}
+button{border:0;border-radius:60px;color:#fff;background:#2d292c;font-weight:600;padding:13px 24px;cursor:pointer}
+button:hover{background:#51464c}
+button:disabled{opacity:.5;cursor:wait}
+.secondary{background:none;color:var(--berry);border:1px solid currentColor}
+.secondary:hover{background:#fff3f6}
+.reset{background:none;color:#484046;padding-inline:10px;text-decoration:underline;text-underline-offset:4px}
+.reset:hover{background:#f3eff1}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#status:not(:empty),.warning{background:#fff4dc;color:#6c4103;padding:13px 16px;margin:12px 0;border-left:4px solid #c68c3e}
+#status:empty{display:none}
+.eyebrow{font-size:12px;letter-spacing:.11em;text-transform:uppercase;font-weight:bold;color:var(--berry)}
+section,footer{border-top:1px solid var(--line);padding-top:24px;margin-top:25px}
+.demo{font-weight:700;background:#ffecb3;color:#593c00;padding:12px 16px;margin-bottom:15px}
+#output{scroll-margin-top:12px}
+#output:focus{outline:none}
+#output>section:first-of-type{border-top:4px solid var(--rose)}
+#output p{margin:8px 0 12px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+.line label{flex-direction:row;align-items:center;flex-wrap:wrap}
+.line select{padding:9px}
+.scroll{overflow:auto;max-width:100%;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:11px 13px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{background:#f6f2f4;font-size:14px;font-weight:600}
+td:nth-child(3){font-weight:700}
+td,th{white-space:nowrap}
+th:first-child{white-space:normal;min-width:80px}
+.losses td:last-child,.losses th{white-space:normal}
+.losses .scroll{min-width:0}
+.weeks{display:grid;grid-template-columns:1fr 1fr;gap:10px 25px}
+.week{font-size:14px;margin:7px 0}
+.week strong{display:block;margin-bottom:4px}
+.week>div{display:grid;grid-template-columns:64px minmax(0,1fr) 70px;align-items:center;gap:8px}
+.week span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.bar{background:#f4edef;height:11px}
+.bar span{display:block;height:100%;background:#a898a0}
+.week div:last-child .bar span{background:#903959}
+details{margin:16px 0}
+summary{font-weight:600;cursor:pointer}
+details p{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:760px){
+  main{padding-top:22px}
+  .columns{grid-template-columns:1fr;gap:24px;margin-top:24px}
+  .weeks{grid-template-columns:1fr}
+  header div,main{width:calc(100% - 32px)}
+  aside{padding:20px}
+  .lead{font-size:16px}
+  table,thead th{font-size:13px}
+  .losses th:first-child{min-width:0}
+  .losses td,.losses th{overflow-wrap:anywhere}
+  td,th{padding:9px 5px}
+  button{padding-inline:16px}
+  .actions{gap:4px}
+}
+@media print{
+  .columns,.lead,.actions,#status,.line label{display:none}
+  section,article,.weeks{break-inside:avoid}
+  main{width:100%;padding:0}
+  header{padding:0}
+  header div{width:100%}
+  .scroll{overflow:visible}
+  table,thead th{font-size:12px}
+  h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<header><div><strong>BSC</strong><span>Search Console · Informe privado</span></div></header>
+<main>
+  <h1>Búsquedas en Google</h1>
+  <p class="lead">Compara dos periodos de 28 días para ver si cambiaron la visibilidad de la tienda, los clics o ambos. Los archivos se procesan en este dispositivo.</p>
+  <noscript>Activa JavaScript en tu navegador para comparar los archivos locales.</noscript>
+  <div class="columns">
+    <form id="form" autocomplete="off">
+      <label>Último día confirmado en Google
+        <input id="end" type="date" required>
+        <small>Usa la fecha de Search Console, en hora del Pacífico. Omite datos preliminares.</small>
+      </label>
+      <label>Periodo anterior <small id="oldRange">28 días previos al periodo actual</small>
+        <span class="picker"><b>Elegir CSV</b><small id="previousCount" aria-live="polite">Sin archivos</small><input id="previous" type="file" multiple required accept=".csv,text/csv"></span>
+      </label>
+      <label>Periodo actual <small id="newRange">28 días hasta la fecha elegida</small>
+        <span class="picker"><b>Elegir CSV</b><small id="currentCount" aria-live="polite">Sin archivos</small><input id="current" type="file" multiple required accept=".csv,text/csv"></span>
+      </label>
+      <div class="actions">
+        <button id="compare" type="submit">Comparar periodos</button>
+        <button id="clear" class="reset" type="reset">Limpiar</button>
+      </div>
+    </form>
+    <aside>
+      <h2>Cómo preparar los CSV</h2>
+      <ol>
+        <li>Abre Rendimiento en la propiedad de BSC. Selecciona resultados de búsqueda web y agrupación diaria.</li>
+        <li>Exporta cada intervalo por separado. Conserva los mismos filtros y descomprime cada descarga en una carpeta distinta.</li>
+        <li>En cada selector, elige juntos los archivos de fechas, consultas, páginas, dispositivos y filtros. Puedes seleccionar todos los CSV de esa carpeta.</li>
+      </ol>
+      <p class="note">El informe omite las búsquedas literales y las direcciones de las páginas. Los números de registro te permiten ubicar los casos en el archivo original.</p>
+      <p><button class="secondary" type="button" id="demo">Ver ejemplo simulado</button></p>
+    </aside>
+  </div>
+  <div id="status" role="alert"></div>
+  <article id="output" hidden tabindex="-1" aria-label="Comparación de los dos periodos"></article>
+  <footer>Uso interno de Bubbles Skin Care · Los clics de búsqueda no demuestran ventas. Contrasta los resultados con GA4 y los pagos confirmados de WooCommerce.</footer>
+</main>
+<script src="bsc-search-console.js"></script>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const form = byId('form'), out = byId('output'), status = byId('status');
+  if (location.protocol !== 'file:') {
+    status.textContent = 'Descarga el visor y ábrelo como archivo local antes de seleccionar datos.';
+    document.querySelectorAll('input,button').forEach(el => { el.disabled = true; });
+    return;
+  }
+  const { compare, windows, InputError, limits, pacificToday } = BSCSearchConsole;
+  const today = pacificToday();
+  byId('end').max = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  const format = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+  const printNumber = (n, suffix = '', sign = false) => n == null ? '—' : (sign && n > 0 ? '+' : '') + format.format(n) + suffix;
+  const pct = n => printNumber(n, ' %');
+  const showDate = d => d.split('-').reverse().join('/');
+  const span = range => showDate(range.inicio) + ' al ' + showDate(range.fin);
+  const el = (parent, tag, text, cls) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (cls) element.className = cls;
+    parent.appendChild(element);
+    return element;
+  };
+  function table(parent, caption, headings, rows) {
+    const wrap = el(parent, 'div', undefined, 'scroll');
+    const tbl = el(wrap, 'table');
+    tbl.setAttribute('aria-label', caption);
+    const tr = el(el(tbl, 'thead'), 'tr');
+    for (const name of headings) el(tr, 'th', name).scope = 'col';
+    const body = el(tbl, 'tbody');
+    for (const row of rows) {
+      const cells = el(body, 'tr');
+      row.forEach((v, i) => {
+        const cell = el(cells, i ? 'td' : 'th', v);
+        if (!i) cell.scope = 'row';
+      });
+    }
+    if (wrap.scrollWidth > wrap.clientWidth) wrap.tabIndex = 0;
+  }
+
+  const metrics = { clics: 'Clics', impresiones: 'Impresiones', ctr: 'CTR', posicion: 'Posición media' };
+  function metricRow(name, a, b, key, comparable) {
+    const left = a?.[key], right = b?.[key], rate = key === 'ctr';
+    const change = !comparable || left == null || right == null ? null : Math.round((right - left) * 100) / 100;
+    const display = v => printNumber(v, rate ? ' %' : '');
+    return [name, display(left), display(right), printNumber(change, rate ? ' pp' : '', true)];
+  }
+  function showWeeks(parent, a, b) {
+    el(parent, 'h3', 'Clics por semana');
+    const weeks = el(parent, 'div', undefined, 'weeks');
+    const max = Math.max(1, ...a.semanas.concat(b.semanas).map(w => w.total.clics));
+    b.semanas.forEach((w, i) => {
+      const box = el(weeks, 'div', undefined, 'week');
+      el(box, 'strong', 'Semana ' + (i + 1) + ' · ' + span(w));
+      for (const [label, n] of [['Anterior', a.semanas[i].total.clics], ['Actual', w.total.clics]]) {
+        const line = el(box, 'div');
+        el(line, 'span', label);
+        const bar = el(line, 'div', undefined, 'bar');
+        bar.setAttribute('aria-hidden', 'true');
+        el(bar, 'span').style.width = (100 * n / max) + '%';
+        el(line, 'span', printNumber(n));
+      }
+    });
+  }
+
+  function render(data, demo) {
+    const { anterior: a, actual: b, cambio, paginasConCaida: pages } = data;
+    out.replaceChildren();
+    out.hidden = false;
+    if (demo) el(out, 'div', 'Demostración · Todas las cifras son simuladas.', 'demo');
+    const intro = el(out, 'section');
+    el(intro, 'p', 'Periodo actual · ' + span(b), 'eyebrow');
+    el(intro, 'h2', cambio ? 'Rendimiento de la tienda' : 'Comparación pendiente por días faltantes');
+    el(intro, 'p', 'Anterior del ' + span(a) + ' · Próximo corte previsto al ' + showDate(data.proximoCorte) + '.');
+    for (const [name, period] of [['Anterior', a], ['Actual', b]]) {
+      if (period.avisos.length) el(intro, 'p', name + ' · ' + period.avisos.join(' '), 'warning');
+      if (period.faltantes.length) el(intro, 'p', 'Días ausentes · ' + period.faltantes.map(showDate).join(', '));
+    }
+    const headers = ['Indicador', 'Anterior', 'Actual', 'Cambio'];
+    if (cambio) {
+      table(intro, 'Resumen de los dos periodos', headers,
+        Object.keys(metrics).map(k => metricRow(metrics[k], a.total, b.total, k, true)));
+      el(intro, 'p', 'El CTR mide clics por impresión. Su variación usa puntos porcentuales (pp). Una posición más baja indica que la tienda aparece más arriba.', 'note');
+      showWeeks(intro, a, b);
+    }
+    const coverage = el(out, 'section');
+    el(coverage, 'h2', 'Cobertura de las exportaciones');
+    table(coverage, 'Cobertura', ['Datos disponibles', 'Anterior', 'Actual'], [
+      ['Días del gráfico', a.dias + ' de 28', b.dias + ' de 28'],
+      ['Clics con consulta visible', pct(a.coberturaConsultas.clics), pct(b.coberturaConsultas.clics)],
+      ['Impresiones con consulta visible', pct(a.coberturaConsultas.impresiones), pct(b.coberturaConsultas.impresiones)],
+    ]);
+    el(coverage, 'p', 'Google omite algunas consultas. Los segmentos solo incluyen filas visibles. Una raya indica un dato ausente o sin base de cálculo.');
+    if (cambio) {
+      const section = el(out, 'section');
+      const line = el(section, 'div', undefined, 'line');
+      el(line, 'h2', 'Dónde cambió el tráfico');
+      const select = el(el(line, 'label', 'Indicador'), 'select');
+      for (const [key, label] of Object.entries(metrics)) el(select, 'option', label).value = key;
+      const content = el(section, 'div');
+      const draw = () => {
+        content.replaceChildren();
+        for (const [key, label] of [['dispositivos', 'Dispositivo'], ['consultas', 'Consultas visibles'], ['paginas', 'Tipo de página']]) {
+          const groups = [...new Set(Object.keys(b[key]).concat(Object.keys(a[key])))];
+          if (!groups.length) continue;
+          table(content, label, [label, 'Anterior', 'Actual', 'Cambio'],
+            groups.map(name => metricRow(name, a[key][name], b[key][name], select.value, true)));
+        }
+      };
+      select.addEventListener('change', draw);
+      draw();
+      el(section, 'p', 'Se reconoce la marca por el nombre de la tienda. «BSC» o «Bubbles» sin contexto quedan en revisión. Los tipos de página se agrupan por URL y pueden sumar más impresiones que el gráfico.', 'note');
+      if (pages.length) {
+        const losses = el(out, 'section', undefined, 'losses');
+        el(losses, 'h2', 'Páginas con menos clics');
+        el(losses, 'p', 'Busca estos registros en el CSV de páginas del periodo actual, contando el encabezado como 1. Se comparan hasta diez URL presentes en ambos periodos.');
+        table(losses, 'Mayores caídas de clics', ['Tipo', 'Fila', 'Variación de clics', 'Revisar'], pages.map(p =>
+          [p.tipo, p.registroActual, printNumber(p.cambioClics, '', true),
+            p.actual.impresiones < p.anterior.impresiones ? 'Visibilidad e indexación' : 'Título y oferta']));
+      }
+    }
+    el(out, 'button', 'Imprimir informe', 'secondary').addEventListener('click', () => window.print());
+    out.focus();
+    out.scrollIntoView({ block: 'start' });
+  }
+
+  let version = 0;
+  function resetResult() {
+    version++;
+    out.replaceChildren();
+    out.hidden = true;
+    status.textContent = '';
+    byId('compare').disabled = false;
+  }
+
+  function updateDates() {
+    for (const id of ['previous', 'current']) {
+      const count = byId(id).files.length;
+      byId(id + 'Count').textContent = count > 1 ? count + ' archivos' : count ? '1 archivo' : 'Sin archivos';
+    }
+    byId('oldRange').textContent = '28 días previos al periodo actual';
+    byId('newRange').textContent = '28 días hasta la fecha elegida';
+    if (!byId('end').value) return;
+    try {
+      const ranges = windows(byId('end').value, today);
+      byId('oldRange').textContent = span(ranges.anterior);
+      byId('newRange').textContent = span(ranges.actual);
+    } catch (e) { status.textContent = e.message; }
+  }
+
+  async function read(id) {
+    const files = Array.from(byId(id).files);
+    if (!files.length || files.length > limits.files || files.some(f => !/\.csv$/i.test(f.name)) ||
+      files.reduce((n, f) => n + f.size, 0) > limits.bytes) {
+      throw new InputError('Selecciona los CSV de una sola carpeta. Máximo 16 archivos y 16 MB por periodo.');
+    }
+    return Promise.all(files.map(f => f.text()));
+  }
+
+  form.addEventListener('input', () => { resetResult(); updateDates(); });
+  form.addEventListener('reset', () => { resetResult(); setTimeout(updateDates, 0); });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    resetResult();
+    const which = version;
+    byId('compare').disabled = true;
+    try {
+      const [oldFiles, newFiles] = await Promise.all([read('previous'), read('current')]);
+      if (version === which) render(compare(oldFiles, newFiles, byId('end').value, today), false);
+    } catch (error) {
+      if (version === which) status.textContent = error instanceof InputError ? error.message : 'No se pudo leer la exportación local.';
+    } finally {
+      if (version === which) byId('compare').disabled = false;
+    }
+  });
+  byId('demo').addEventListener('click', () => {
+    resetResult();
+    const sample = (start, newer) => {
+      const days = ['Fecha,Clics,Impresiones,Posición'];
+      let total = 0;
+      for (let i = 0; i < 28; i++) {
+        const clicks = (newer ? 24 : 20) + (i % 7) + Math.floor(i / 7) * (newer ? 2 : -1);
+        total += clicks;
+        days.push(new Date(Date.parse(start) + i * 86400000).toISOString().slice(0, 10) + ',' + clicks + ',500,' + (newer ? 8 : 10));
+      }
+      const n = newer ? 150 : 190;
+      return [days.join('\n'), 'Filtro,Valor\nTipo de búsqueda,Web',
+        'Consulta,Clics,Impresiones,Posición\nBubbles Skin Care,200,2600,2\nBSC,50,1200,4\nprotector solar,' + (total - 300) + ',8000,10',
+        'Página,Clics,Impresiones,Posición\nhttps://bubblesskincare.com/,' + n + ',3500,4\nhttps://bubblesskincare.com/product/demo/,' + (total - n) + ',11500,11',
+        'Dispositivo,Clics,Impresiones,Posición\nMóvil,' + (total - 120) + ',11000,8\nEscritorio,120,3000,10'];
+    };
+    render(compare(sample('2025-01-01', false), sample('2025-01-29', true), '2025-02-25', '2025-02-28'), true);
+  });
+  window.addEventListener('pagehide', () => form.reset());
+})();
+</script>
+</body>
+</html>

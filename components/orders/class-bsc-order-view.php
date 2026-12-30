@@ -166,7 +166,7 @@ class BSC_Order_View {
 			$product_name  = $item->get_name();
 			$product_qty   = $item->get_quantity();
 			$product_total = $item->get_total();
-			$product_price = wc_price( $product_total );
+			$product_price = $this->format_price( $product_total );
 			$product_link  = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' );
 			$brand_data    = array(
 				'name' => '',
@@ -212,32 +212,49 @@ class BSC_Order_View {
 		}
 	}
 
+	private function format_price( $amount ): string {
+		return wc_price( $amount, array( 'currency' => $this->order->get_currency() ) );
+	}
+
+	private function render_summary_row( string $class, string $label, $amount ): void {
+		?>
+		<div class="summary__row <?php echo esc_attr( $class ); ?>">
+			<div class="summary__title"><?php echo esc_html( $label ); ?></div>
+			<div class="summary__content"><?php echo wp_kses_post( $this->format_price( $amount ) ); ?></div>
+		</div>
+		<?php
+	}
+
 	private function render_summary(): void {
-		$summary_nquantity = $this->order->get_item_count();
-		$summary_total     = $this->order->get_subtotal();
-		$summary_discount  = $this->order->get_discount_total();
-		$summary_shipping  = $this->order->get_shipping_total();
-		$grand_total       = $summary_total + $summary_shipping - $summary_discount;
+		$order = $this->order;
+		$count = (int) $order->get_item_count();
+		$refunded = (float) $order->get_total_refunded();
 		?>
 		<div class="bsc__order-summary">
-			<div class="summary__row summary__quantity-items">
-			<div class="summary__title"><?php echo esc_html( $summary_nquantity ); ?> productos</div>
-			<div class="summary__content"><?php echo wp_kses_post( wc_price( $summary_total ) ); ?></div>
-			</div>
-
-			<div class="summary__row summary__total-discounts">
-			<div class="summary__title">descuento adicional</div>
-			<div class="summary__content"><?php echo wp_kses_post( wc_price( $summary_discount ) ); ?></div>
-			</div>
-
-			<div class="summary__row summary__shipping-cost">
-			<div class="summary__title">env&iacute;o</div>
-			<div class="summary__content"><?php echo wp_kses_post( wc_price( $summary_shipping ) ); ?></div>
-			</div>
-
+			<?php
+			$this->render_summary_row( 'summary__quantity-items', $count . ( 1 === $count ? ' producto' : ' productos' ), $order->get_subtotal() );
+			if ( (float) $order->get_discount_total() > 0 ) {
+				$this->render_summary_row( 'summary__total-discounts', 'Descuento', -$order->get_discount_total() );
+			}
+			if ( $order->get_shipping_methods() || (float) $order->get_shipping_total() > 0 ) {
+				$this->render_summary_row( 'summary__shipping-cost', 'Envío', $order->get_shipping_total() );
+			}
+			foreach ( $order->get_fees() as $fee ) {
+				if ( 0.0 !== (float) $fee->get_total() ) {
+					$this->render_summary_row( 'summary__fee', $fee->get_name(), $fee->get_total() );
+				}
+			}
+			if ( (float) $order->get_total_tax() > 0 ) {
+				$this->render_summary_row( 'summary__tax', 'Impuestos', $order->get_total_tax() );
+			}
+			?>
 			<div class="summary__divider"></div>
-
-			<h1 class="bsc__order-summary__total">Total <strong><?php echo wp_kses_post( wc_price( $grand_total ) ); ?></strong></h1>
+			<h2 class="bsc__order-summary__total"><?php echo $refunded > 0 ? 'Total original' : 'Total'; ?> <strong><?php echo wp_kses_post( $this->format_price( $order->get_total() ) ); ?></strong></h2>
+			<?php
+			if ( $refunded > 0 ) {
+				$this->render_summary_row( 'summary__refund', 'Reembolsado', $refunded );
+			}
+			?>
 		</div>
 		<?php
 	}
@@ -259,9 +276,9 @@ class BSC_Order_View {
 			<?php endforeach; ?>
 		</ul>
 
-		<?php if ( 'thankyou' !== $this->variant || $bubble_points > 0 ) : ?>
+		<?php if ( $bubble_points > 0 ) : ?>
 			<hr class="shipping-details__divider">
-			<p class="shipping-details__subtitle"><?php echo 'thankyou' === $this->variant ? 'Puntos generados en esta compra' : 'Bubble Points generados en esta compra'; ?></p>
+			<p class="shipping-details__subtitle"><?php echo $this->order->get_user_id() ? 'Puntos acreditados por esta compra' : 'Confirma tu correo en Mi cuenta para recuperar estos puntos'; ?></p>
 			<div class="bsc__points">
 			<img
 				class="bsc__points__icon"
@@ -269,7 +286,7 @@ class BSC_Order_View {
 				alt="Bubble Points"
 				<?php echo 'thankyou' === $this->variant ? 'width="48" height="48" loading="lazy"' : ''; ?>
 			>
-			<h3 class="bsc__points__text">¡ <strong><?php echo esc_html( $bubble_points ); ?></strong> Bubble Points !</h3>
+			<h3 class="bsc__points__text"><strong><?php echo esc_html( $bubble_points ); ?></strong> Bubble Points</h3>
 			</div>
 		<?php endif; ?>
 		<?php
@@ -385,14 +402,12 @@ class BSC_Order_View {
 	}
 
 	private function get_bubble_points_value(): int {
-		if ( 'thankyou' === $this->variant ) {
-			return function_exists( 'bsc_get_order_bubble_points_balance' )
-				? (int) bsc_get_order_bubble_points_balance( $this->order )
-				: max( 0, (int) floor( (float) $this->order->get_total() / 1000 ) );
+		// A projection from the gross total is not proof of a paid, credited order.
+		if ( ! function_exists( 'bsc_bp_order_is_awardable' ) || ! bsc_bp_order_is_awardable( $this->order ) || (float) $this->order->get_total_refunded() > 0 ) {
+			return 0;
 		}
 
-		return function_exists( 'bsc_get_order_bubble_points_earned' )
-			? (int) bsc_get_order_bubble_points_earned( $this->order )
-			: max( 0, (int) floor( (float) $this->order->get_total() / 1000 ) );
+		$key = $this->order->get_user_id() ? '_bsc_bp_points_awarded' : '_bsc_bp_guest_points';
+		return max( 0, (int) $this->order->get_meta( $key, true ) );
 	}
 }

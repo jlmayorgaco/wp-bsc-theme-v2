@@ -576,6 +576,35 @@ function bsc_get_product_edit_script_data( int $product_id ): array {
 	);
 }
 
+/**
+ * Indica si la ficha para el asistente de chat (ADM04) esta disponible y, si lo esta, carga sus clases.
+ *
+ * Usa el mismo interruptor que el modulo (BSC_CHAT_ENABLED resuelto por Module::configuration()). Apagado no carga
+ * nada: el editor queda como si la ficha no existiera. Es la unica puerta de la ficha en esta pantalla y en la lista.
+ *
+ * @return bool True solo con el modulo encendido y sus archivos presentes.
+ */
+function bsc_product_edit_chat_facts_available(): bool {
+	if (!in_array( getenv( 'BSC_CHAT_ENABLED' ), array( '1', 'true' ), true )) {
+		return false;
+	}
+	$base  = get_template_directory() . '/plugins/bsc-chat/src/';
+	$files = array( 'Infrastructure/Security/Secrets.php', 'Module.php', 'Infrastructure/Store/ProductFacts.php', 'Admin/ProductFields.php' );
+	foreach ($files as $file) {
+		if (!is_file( $base . $file )) {
+			return false;
+		}
+	}
+	try {
+		foreach ($files as $file) {
+			require_once $base . $file;
+		}
+		return class_exists( 'BSC\\Chat\\Admin\\ProductFields', false ) && \BSC\Chat\Module::configuration()['enabled'];
+	} catch (\Throwable $error) {
+		return false;
+	}
+}
+
 add_action( 'admin_enqueue_scripts', 'bsc_enqueue_product_edit_page_assets' );
 function bsc_enqueue_product_edit_page_assets( string $hook ): void {
 	if (!bsc_product_edit_page_is_active()) {
@@ -602,6 +631,10 @@ function bsc_enqueue_product_edit_page_assets( string $hook ): void {
 	);
 
 	wp_enqueue_media();
+
+	if (bsc_product_edit_chat_facts_available()) {
+		\BSC\Chat\Admin\ProductFields::enqueue();
+	}
 
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only product id for admin asset data.
 	$product_id = absint( wp_unslash( $_GET['id'] ?? 0 ) );
@@ -662,6 +695,18 @@ function bsc_render_product_edit_page(): void {
 			wp_trash_post( $product_id );
 			wp_safe_redirect( admin_url( 'admin.php?page=bsc-products&deleted=1' ) );
 			exit;
+		}
+
+		// Ficha para el asistente de chat: se valida antes de escribir y se guarda al final. Un error de la ficha
+		// o de su nonce nunca cancela la edicion del producto: solo deja la ficha sin tocar.
+		$chat_facts       = array( 'status' => 'skipped' );
+		$chat_facts_error = '';
+		if (bsc_product_edit_chat_facts_available()) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- ProductFields::prepare() valida cada campo contra su vocabulario.
+			$chat_facts = \BSC\Chat\Admin\ProductFields::prepare( $product_id, $_POST );
+			if ('invalid' === $chat_facts['status']) {
+				$chat_facts_error = (string) \BSC\Chat\Admin\ProductFields::error_code( $chat_facts );
+			}
 		}
 
 		wp_update_post(
@@ -823,7 +868,11 @@ function bsc_render_product_edit_page(): void {
 
 		update_post_meta( $product_id, '_envio_tipo', $envio_tipo );
 
-		wp_safe_redirect( admin_url( 'admin.php?page=bsc-products&saved=1' ) );
+		if ('ready' === $chat_facts['status']) {
+			\BSC\Chat\Admin\ProductFields::save( $product_id, $chat_facts );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=bsc-products&saved=1' . ( '' !== $chat_facts_error ? '&facts_error=' . rawurlencode( $chat_facts_error ) : '' ) ) );
 		exit;
 	}
 
@@ -1033,6 +1082,12 @@ function bsc_render_product_edit_page(): void {
 							<input type="text" name="product_tag" value="<?php echo esc_attr( implode( ', ', is_array( $all_tags ) ? $all_tags : array() ) ); ?>" class="large-text">
 						</label>
 					</div>
+
+					<?php
+					if (bsc_product_edit_chat_facts_available()) {
+						\BSC\Chat\Admin\ProductFields::render( $product_id );
+					}
+					?>
 
 					<div class="postbox bsc-admin-product-edit__card" data-bsc-color-variants>
 						<h2 class="bsc-admin-product-edit__section-title">Variantes de color</h2>

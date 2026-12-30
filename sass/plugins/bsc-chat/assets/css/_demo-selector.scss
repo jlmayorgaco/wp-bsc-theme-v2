@@ -1,0 +1,129 @@
+@mixin layout {
+  .bsc-sim-layer {
+    position: fixed;
+    inset: var(--wp-admin--admin-bar--height, 32px) 0 0;
+    z-index: 9900;
+    background: #20171f70;
+    overscroll-behavior: contain;
+    overflow: auto;
+
+    @media (min-width: 783px) {
+      inset-inline-start: 160px;
+      .folded & { inset-inline-start: 36px; }
+    }
+    @media (min-width: 783px) and (max-width: 960px) {
+      .auto-fold & { inset-inline-start: 36px; }
+    }
+
+    dialog[open] {
+      position: absolute;
+      inset: 0;
+      box-sizing: border-box;
+      margin: auto;
+      max-width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    @media (max-width: 782px) {
+      dialog.bsc-practice[open] { max-width: 100%; max-height: 100%; }
+    }
+  }
+  .bsc-demo-selector, .bsc-sim-layer--selector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--bsc-app-font-inbox);
+    font-size: 13px;
+    button, select {
+      min-height: 44px;
+      border: 1px solid var(--bsc-app-ink);
+      border-radius: var(--bsc-app-radius-pill);
+      margin: 0;
+      padding: 8px 14px;
+      background: #fff;
+      color: #30262d;
+      font: inherit;
+      cursor: pointer;
+    }
+    button {
+      display: inline-flex;
+      justify-content: center;
+      gap: 6px;
+      align-items: center;
+      font-weight: 600;
+      background: transparent;
+      .bsc-conv__icon { width: 15px; height: 15px; }
+    }
+    button:hover { background: #fff3f7; }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #694366; outline-offset: 2px; }
+    button.bsc-demo-selector__practice { background: var(--bsc-app-ink); color: #fff; }
+    button.bsc-demo-selector__practice:hover { background: #59364b; }
+    dialog.bsc-demo-selector__dialog {
+      margin: auto;
+      --bsc-field-border: #a89ca2;
+      --bsc-radius: 9px;
+      padding: clamp(18px, 4vw, 28px);
+      width: min(456px, 92vw);
+      border: 0;
+      border-radius: 18px;
+      box-shadow: 0 20px 72px #23182030;
+      background: #fff;
+      color: #30262d;
+      white-space: normal;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.45;
+      h2 { font: 650 21px/1.25 var(--bsc-app-font-inbox); letter-spacing: -.025em; margin: 0; padding: 0; }
+      p { margin: 10px 0 0; font: inherit; color: #655e63; }
+      .bsc-demo-selector__notice { margin-top: 16px; padding: 12px 14px; color: var(--bsc-app-focus); background: #fff2f6; border-radius: 10px; }
+      label { display: grid; gap: 8px; margin: 22px 0 0; font-weight: 600; }
+      p[role=status] { margin: 8px 0 24px; font-size: 13px; }
+      select { width: 100%; max-width: 100%; min-width: 0; font-size: 14px; font-weight: 400; }
+      > div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: end; }
+      button { width: auto; }
+      @media (max-width: 480px) {
+        select { font-size: 16px; }
+        > div { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+        button { padding-inline: 10px; font-size: 13px; }
+      }
+    }
+  }
+  .bsc-demo-selector--desktop { margin-inline-start: auto; }
+  @container bscapp (width > 985px) {
+    .bsc-demo-selector--desktop + .bsc-conv__nav { margin-inline-start: 8px; }
+  }
+  .bsc-demo-selector--mobile { display: none; }
+  .bsc-app__banners .bsc-app__banner[data-banner=demo] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 5px 18px;
+    font-size: 13px;
+    background: #fff5f8;
+    color: #652a45;
+    border-bottom: 1px solid #f5dde6;
+    [data-demo-exit] {
+      margin-inline-start: auto;
+      padding: 5px 6px;
+      color: inherit;
+      min-height: 32px;
+      border: none;
+      background: transparent;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  @container bscapp (max-width: 985px) {
+    .bsc-demo-selector--desktop { display: none; }
+    .bsc-demo-selector--mobile {
+      display: grid;
+      gap: 8px;
+      padding: 8px;
+      border-bottom: 1px solid #ead8e1;
+      button { min-height: 44px; }
+    }
+  }
+}

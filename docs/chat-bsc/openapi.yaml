@@ -1,0 +1,3050 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones
+  version: 0.1.0
+  description: >-
+    Contrato propuesto. Sin rutas activas. La vía pública de compra usa el checkout de WooCommerce. Los
+    importes están en centavos de COP. Todos los identificadores de chat son opacos.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /threads:
+    get:
+      operationId: Inbox_list
+      tags:
+        - Inbox
+      summary: Conversaciones visibles, por actividad o espera
+      x-wp-capability: bsc_chat_read
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+        - in: query
+          name: channel
+          required: false
+          schema:
+            type: string
+            enum:
+              - whatsapp
+              - instagram
+              - web
+        - in: query
+          name: state
+          required: false
+          schema:
+            type: string
+            enum:
+              - bot
+              - waiting
+              - human
+              - resolved
+        - in: query
+          name: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - in: query
+          name: mine
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /changes:
+    get:
+      operationId: Inbox_changes
+      tags:
+        - Inbox
+      summary: Cambios para refrescar recursos, sin cuerpos ni notas
+      x-wp-capability: bsc_chat_read
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /agents:
+    get:
+      operationId: Inbox_agents
+      tags:
+        - Inbox
+      summary: Asesoras habilitadas del equipo
+      x-wp-capability: bsc_chat_assign
+      parameters: []
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}:
+    get:
+      operationId: Inbox_get
+      tags:
+        - Inbox
+      summary: Leer un hilo visible
+      x-wp-capability: bsc_chat_read
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}/messages:
+    get:
+      operationId: Inbox_history
+      tags:
+        - Inbox
+      summary: Mensajes del hilo, sin notas internas
+      x-wp-capability: bsc_chat_read
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: before
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+        - in: query
+          name: sync
+          required: false
+          description: CAN05. Cursor opaco de recuperación (o `start`). Devuelve lo posterior al cursor con un solape para refrescar acuses; ver contratos/Sincronizacion.yaml.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._-]{1,200}$'
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+    post:
+      operationId: Inbox_send
+      tags:
+        - Inbox
+      summary: Enviar texto por el canal original
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Trabajo registrado. Consultar estado posterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          description: >-
+            Regla de canal incumplida. `window_closed` (código `bsc_chat_window_closed`, SEC03): en WhatsApp o Instagram
+            la ventana de respuesta está cerrada o no se pudo verificar, y el texto libre no sale. Hace falta una plantilla
+            aprobada o esperar a que la clienta escriba; una nota privada sigue permitida. El hilo web no tiene ventana.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TextInput'
+  /threads/{thread_id}/read:
+    post:
+      operationId: Inbox_seen
+      tags:
+        - Inbox
+      summary: Marcar hasta la secuencia leída para esta asesora
+      x-wp-capability: bsc_chat_read
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Seen'
+  /threads/{thread_id}/take:
+    post:
+      operationId: Inbox_take
+      tags:
+        - Inbox
+      summary: Tomar el hilo de forma exclusiva
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /threads/{thread_id}/handoff:
+    post:
+      operationId: Inbox_handoff
+      tags:
+        - Inbox
+      summary: Pausar respuestas y pasar a revisión
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+  /threads/{thread_id}/assign:
+    post:
+      operationId: Inbox_assign
+      tags:
+        - Inbox
+      summary: Reasignar a un miembro habilitado
+      x-wp-capability: bsc_chat_assign
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Claim'
+  /threads/{thread_id}/resume:
+    post:
+      operationId: Inbox_resume
+      tags:
+        - Inbox
+      summary: Devolver al bot para el próximo mensaje
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /threads/{thread_id}/resolve:
+    post:
+      operationId: Inbox_resolve
+      tags:
+        - Inbox
+      summary: Resolver el caso sin reactivar mensajes
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /threads/{thread_id}/notes:
+    get:
+      operationId: Notes_list
+      tags:
+        - Notes
+      summary: Notas restringidas al equipo
+      x-wp-capability: bsc_chat_notes
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: before
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+    post:
+      operationId: Notes_create
+      tags:
+        - Notes
+      summary: Guardar nota privada sin envío
+      x-wp-capability: bsc_chat_notes
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TextInput'
+  /products:
+    get:
+      operationId: Sales_search
+      tags:
+        - Sales
+      summary: Buscar productos vendibles y variantes públicas
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: query
+          name: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}/cart:
+    get:
+      operationId: Sales_quote
+      tags:
+        - Sales
+      summary: Consultar el carrito asociado
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+    put:
+      operationId: Sales_replace
+      tags:
+        - Sales
+      summary: Sustituir líneas y recalcular con los precios del servidor
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartInput'
+  /threads/{thread_id}/cart/cancel:
+    post:
+      operationId: Sales_cancel
+      tags:
+        - Sales
+      summary: Invalidar enlace y cancelar borrador
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkInput'
+  /threads/{thread_id}/cart/link:
+    post:
+      operationId: Sales_link
+      tags:
+        - Sales
+      summary: Preparar enlace para confirmación de la asesora
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPreview'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkInput'
+  /threads/{thread_id}/cart/share:
+    post:
+      operationId: Sales_share
+      tags:
+        - Sales
+      summary: Confirmar y encolar el enlace preparado
+      x-wp-capability: bsc_chat_sell
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Trabajo registrado. Consultar estado posterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Share'
+  /threads/{thread_id}/search-order:
+    get:
+      operationId: Search_order
+      tags:
+        - Sales
+      summary: Buscar un número exacto entre pedidos de un hilo con identidad verificada
+      x-wp-capability: bsc_chat_orders
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]{0,12}$'
+      responses:
+        '200':
+          description: Coincidencia única autorizada o lista vacía.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 1
+                    items:
+                      $ref: '#/components/schemas/OrderSummary'
+                  thread_id:
+                    type: string
+                    format: uuid
+                  limited:
+                    type: boolean
+                    description: Hay más de 20 pedidos vinculados y no se verificó la unicidad.
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}/orders:
+    get:
+      operationId: Sales_orders
+      tags:
+        - Sales
+      summary: Solo para contacto verificado con permisos sobre los pedidos
+      x-wp-capability: bsc_chat_orders
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummaryPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}/verify:
+    post:
+      operationId: Identity_request
+      tags:
+        - Identity
+      summary: Enviar acceso seguro para comprobar titularidad
+      x-wp-capability: bsc_chat_reply
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Trabajo registrado. Consultar estado posterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /threads/{thread_id}/consents:
+    get:
+      operationId: Privacy_list
+      tags:
+        - Privacy
+      summary: Permisos del contacto por canal y finalidad
+      x-wp-capability: bsc_chat_privacy
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /threads/{thread_id}/withdraw:
+    post:
+      operationId: Privacy_withdraw
+      tags:
+        - Privacy
+      summary: Registrar baja y suprimir trabajos aplicables
+      x-wp-capability: bsc_chat_privacy
+      parameters:
+        - in: path
+          name: thread_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Withdrawal'
+  /settings:
+    get:
+      operationId: Assistant_get
+      tags:
+        - Assistant
+      summary: Versión activa y borradores sin credenciales
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConfigPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /settings/drafts:
+    post:
+      operationId: Assistant_save
+      tags:
+        - Assistant
+      summary: Versionar instrucciones y temas
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConfig'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigDraft'
+  /settings/{version}/simulate:
+    post:
+      operationId: Assistant_simulate
+      tags:
+        - Assistant
+      summary: Probar con texto sintético sin efectos de venta
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestInput'
+  /settings/{version}/publish:
+    post:
+      operationId: Assistant_publish
+      tags:
+        - Assistant
+      summary: Activar una versión desde el borrador
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConfig'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /channels:
+    get:
+      operationId: Channels_status
+      tags:
+        - Channels
+      summary: Estado de canales sin secretos
+      x-wp-capability: bsc_chat_configure
+      parameters: []
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelStatusPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /followups:
+    get:
+      operationId: Followups_list
+      tags:
+        - Followups
+      summary: Agenda, intentos y motivos de supresión
+      x-wp-capability: bsc_chat_followup
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+        - in: query
+          name: channel
+          required: false
+          schema:
+            type: string
+            enum:
+              - whatsapp
+              - instagram
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowupPage'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /followups/{job_id}/cancel:
+    post:
+      operationId: Followups_cancel
+      tags:
+        - Followups
+      summary: Cancelar antes del envío
+      x-wp-capability: bsc_chat_followup
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Followup'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+  /rules:
+    get:
+      operationId: Followups_rules
+      tags:
+        - Followups
+      summary: Ver reglas de recordatorio
+      x-wp-capability: bsc_chat_configure
+      parameters: []
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rules'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+    put:
+      operationId: Followups_update
+      tags:
+        - Followups
+      summary: Modificar la regla de recordatorio
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rules'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rules'
+  /health:
+    get:
+      operationId: Ops_status
+      tags:
+        - Ops
+      summary: Colas, modo y fallos, sin datos personales
+      x-wp-capability: bsc_chat_monitor
+      parameters: []
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+  /pause:
+    post:
+      operationId: Ops_pause
+      tags:
+        - Ops
+      summary: Detener o reactivar salidas por canal
+      x-wp-capability: bsc_chat_configure
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resultado limitado por rol y equipo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+        '400':
+          $ref: '#/components/responses/Err400'
+        '401':
+          $ref: '#/components/responses/Err401'
+        '403':
+          $ref: '#/components/responses/Err403'
+        '404':
+          $ref: '#/components/responses/Err404'
+        '409':
+          $ref: '#/components/responses/Err409'
+        '422':
+          $ref: '#/components/responses/Err422'
+        '429':
+          $ref: '#/components/responses/Err429'
+        '503':
+          $ref: '#/components/responses/Err503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pause'
+  /webhooks/whatsapp:
+    get:
+      operationId: Meta_verify_whatsapp
+      tags:
+        - Meta
+      summary: Verificar la suscripción y devolver el reto en texto plano
+      security: []
+      parameters:
+        - in: query
+          name: hub.mode
+          required: true
+          schema:
+            type: string
+            const: subscribe
+        - in: query
+          name: hub.verify_token
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: hub.challenge
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+      responses:
+        '200':
+          description: Valor exacto del reto
+          content:
+            text/plain:
+              schema:
+                type: string
+        '403':
+          description: Verificación rechazada
+    post:
+      operationId: Meta_ingest_whatsapp
+      tags:
+        - Meta
+      summary: Registrar lote firmado, incluso si la bandeja está cerrada
+      security:
+        - MetaHmac: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetaEnvelope'
+      responses:
+        '200':
+          description: Lote guardado o duplicado
+        '400':
+          description: Lote inválido
+        '403':
+          description: Firma o cuenta inválida
+        '413':
+          description: Cuerpo demasiado grande
+        '503':
+          description: Fallo de persistencia, reintentar
+  /webhooks/instagram:
+    get:
+      operationId: Meta_verify_instagram
+      tags:
+        - Meta
+      summary: Verificar la suscripción y devolver el reto en texto plano
+      security: []
+      parameters:
+        - in: query
+          name: hub.mode
+          required: true
+          schema:
+            type: string
+            const: subscribe
+        - in: query
+          name: hub.verify_token
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - in: query
+          name: hub.challenge
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+      responses:
+        '200':
+          description: Valor exacto del reto
+          content:
+            text/plain:
+              schema:
+                type: string
+        '403':
+          description: Verificación rechazada
+    post:
+      operationId: Meta_ingest_instagram
+      tags:
+        - Meta
+      summary: Registrar lote firmado, incluso si la bandeja está cerrada
+      security:
+        - MetaHmac: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetaEnvelope'
+      responses:
+        '200':
+          description: Lote guardado o duplicado
+        '400':
+          description: Lote inválido
+        '403':
+          description: Firma o cuenta inválida
+        '413':
+          description: Cuerpo demasiado grande
+        '503':
+          description: Fallo de persistencia, reintentar
+components:
+  securitySchemes:
+    WordPressCookie:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in_HASH
+      description: Nombre ilustrativo. WordPress define el sufijo según el sitio.
+    RestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+      description: Nonce de wp_rest para la sesión de WordPress.
+    MetaHmac:
+      type: apiKey
+      in: header
+      name: X-Hub-Signature-256
+      description: Validar HMAC-SHA256 del cuerpo original antes de interpretar JSON.
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 128
+        message:
+          type: string
+          minLength: 1
+          maxLength: 360
+        data:
+          type: object
+          properties:
+            status:
+              type: integer
+            current_version:
+              type: integer
+              minimum: 1
+            request_id:
+              type: string
+              format: uuid
+      required:
+        - code
+        - message
+        - data
+    Thread:
+      type: object
+      additionalProperties: false
+      properties:
+        callback:
+          description: Solo en el detalle web para la responsable actual con permiso de respuesta. Nulo sin solicitud vigente.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [phone, preference, verified]
+          properties:
+            phone: {type: string, pattern: '^\+57[0-9]{10}$'}
+            preference: {type: string, enum: [call, whatsapp]}
+            verified: {const: false}
+        id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+            - web
+        state:
+          type: string
+          enum:
+            - bot
+            - waiting
+            - human
+            - resolved
+        version:
+          type: integer
+          minimum: 1
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        owner_id:
+          type: integer
+          minimum: 1
+        waiting_since:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 128
+        preview:
+          type: string
+          minLength: 1
+          maxLength: 200
+        last_at:
+          type: string
+          format: date-time
+        window_until:
+          type: string
+          format: date-time
+        unread:
+          type: integer
+          minimum: 0
+        verified:
+          type: boolean
+      required:
+        - id
+        - channel
+        - state
+        - version
+        - display_name
+        - last_at
+        - unread
+        - verified
+    Message:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+          minimum: 1
+        author:
+          type: string
+          enum:
+            - customer
+            - bot
+            - agent
+            - system
+        kind:
+          type: string
+          enum:
+            - text
+            - product
+            - photo
+            - note
+            - event
+            - link
+            - template
+            - unsupported
+        body:
+          description: >-
+            IA31. Con `author=system`, `kind=event` y `delivery=internal` es el aviso de un adjunto, solo para quien tiene
+            `bsc_chat_read`: texto breve más una marca `[media:voice|image:<estado>:<evento>]` o `[auto_transcript:<etiqueta>]`.
+            Nunca trae direcciones del medio ni la transcripción, y los demás avisos internos no salen.
+          type: string
+          minLength: 1
+          maxLength: 2000
+        delivery:
+          type: string
+          enum:
+            - pending
+            - received
+            - in_flight
+            - accepted
+            - delivered
+            - read
+            - failed
+            - uncertain
+            - cancelled
+            - internal
+        at:
+          type: string
+          format: date-time
+        cancel_reason:
+          description: >-
+            CAN03. Solo con `delivery=cancelled`: por qué no salió la respuesta. `human_took_over` (una asesora tomó la
+            conversación), `channel_paused` (canal o bot pausados), `superseded` (llegó una entrada más nueva),
+            `session_expired` (la visitante ya no tiene sesión), `authorization_denied` (permiso o ventana vencidos).
+            Ausente en cancelaciones anteriores a CAN03.
+          type: string
+          enum:
+            - human_took_over
+            - channel_paused
+            - superseded
+            - session_expired
+            - authorization_denied
+        actor_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - id
+        - thread_id
+        - sequence
+        - author
+        - kind
+        - body
+        - delivery
+        - at
+    Change:
+      type: object
+      additionalProperties: false
+      properties:
+        cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+        thread_id:
+          type: string
+          format: uuid
+        entity:
+          type: string
+          enum:
+            - thread
+            - message
+            - cart
+            - order
+            - delivery
+            - note
+            - remove
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - cursor
+        - thread_id
+        - entity
+        - version
+    Product:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          minLength: 1
+          maxLength: 128
+        variation_id:
+          type: integer
+          minimum: 1
+        variant_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        unit_cents:
+          type: integer
+          minimum: 0
+        available:
+          type: boolean
+        url:
+          type: string
+          format: uri
+        image:
+          type: string
+          format: uri
+      required:
+        - product_id
+        - label
+        - unit_cents
+        - available
+        - url
+    LineInput:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+        variation_id:
+          type: integer
+          minimum: 1
+        variant_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+      required:
+        - product_id
+        - quantity
+    CartLine:
+      type: object
+      additionalProperties: false
+      properties:
+        product:
+          $ref: '#/components/schemas/Product'
+        quantity:
+          type: integer
+          minimum: 1
+        total_cents:
+          type: integer
+          minimum: 0
+      required:
+        - product
+        - quantity
+        - total_cents
+    Cart:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: 0 cuando el hilo aún no tiene bolsa.
+        status:
+          type: string
+          enum:
+            - draft
+            - quoted
+            - linked
+            - redeemed
+            - ordered
+            - expired
+            - cancelled
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartLine'
+        subtotal_cents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          enum:
+            - COP
+        delivery_cost:
+          type: string
+          enum:
+            - checkout
+        expires_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - thread_id
+        - version
+        - status
+        - lines
+        - subtotal_cents
+        - currency
+        - delivery_cost
+    OrderSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 128
+        state:
+          type: string
+          minLength: 1
+          maxLength: 128
+        payment:
+          type: string
+          enum:
+            - pending
+            - paid
+            - failed
+            - review
+            - refunded
+        total_cents:
+          type: integer
+          minimum: 0
+        shipping:
+          type: string
+          minLength: 1
+          maxLength: 128
+        verified_at:
+          type: string
+          format: date-time
+      required:
+        - number
+        - state
+        - payment
+        - total_cents
+        - shipping
+    Version:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - version
+    Claim:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        assignee_id:
+          type: integer
+          minimum: 1
+      required:
+        - version
+        - assignee_id
+    Transfer:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+        - version
+        - reason
+    TextInput:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - version
+        - text
+    LinkInput:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        cart_version:
+          type: integer
+          minimum: 1
+      required:
+        - version
+        - cart_version
+    CartInput:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        cart_version:
+          type: integer
+          minimum: 0
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineInput'
+          minItems: 1
+          maxItems: 20
+      required:
+        - version
+        - cart_version
+        - lines
+    Command:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - queued
+            - blocked
+            - uncertain
+            - completed
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - id
+        - state
+    Agent:
+      type: object
+      additionalProperties: false
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - user_id
+        - display_name
+    BotConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        review:
+          type: object
+          additionalProperties: false
+          required: [total, failed, fields]
+          properties:
+            total: {type: integer, minimum: 0}
+            failed: {type: array, items: {type: string}}
+            fields: {type: array, items: {type: string}}
+        corpus:
+          type: object
+          description: Resultado de las comprobaciones locales de publicación sin contenido de los mensajes.
+        corpus_recorded:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+            - draft
+            - active
+            - archived
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        topics:
+          type: array
+          items:
+            type: string
+            enum:
+              - catalog
+              - bundles
+              - policies
+              - promotions
+          uniqueItems: true
+        greeting:
+          type: string
+          minLength: 1
+          maxLength: 400
+        handoff:
+          type: string
+          minLength: 1
+          maxLength: 400
+        mode:
+          type: string
+          enum:
+            - manual
+            - suggest
+            - auto
+        daily_limit_cents:
+          type: integer
+          minimum: 0
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - whatsapp
+              - instagram
+              - web
+          uniqueItems: true
+        personality:
+          $ref: '#/components/schemas/Personality'
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - version
+        - status
+        - instructions
+        - topics
+        - greeting
+        - handoff
+        - mode
+        - daily_limit_cents
+        - channels
+        - created_at
+    Simulation:
+      type: object
+      additionalProperties: false
+      properties:
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 128
+        route:
+          type: string
+          enum:
+            - reply
+            - clarify
+            - handoff
+            - decline
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 128
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        product_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+      required:
+        - topic
+        - route
+        - reason
+        - text
+        - product_ids
+    Followup:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+        purpose:
+          type: string
+          enum:
+            - cart
+            - replenish
+            - payment
+            - shipping
+            - review
+        status:
+          type: string
+          enum:
+            - scheduled
+            - blocked
+            - held
+            - cancelled
+            - sent
+            - failed
+            - uncertain
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 128
+        due_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - id
+        - thread_id
+        - channel
+        - purpose
+        - status
+        - reason
+        - version
+    Consent:
+      type: object
+      additionalProperties: false
+      properties:
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+        purpose:
+          type: string
+          enum:
+            - marketing
+            - order_updates
+        state:
+          type: string
+          enum:
+            - granted
+            - withdrawn
+            - unknown
+        recorded_at:
+          type: string
+          format: date-time
+        source:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - channel
+        - purpose
+        - state
+    Health:
+      type: object
+      additionalProperties: false
+      properties:
+        queue_lag_seconds:
+          type: integer
+          minimum: 0
+        failed_jobs:
+          type: integer
+          minimum: 0
+        outbound_paused:
+          type: boolean
+        mode:
+          type: string
+          enum:
+            - manual
+            - suggest
+            - auto
+        last_webhook_at:
+          type: string
+          format: date-time
+      required:
+        - queue_lag_seconds
+        - failed_jobs
+        - outbound_paused
+        - mode
+    Rules:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        cart_enabled:
+          type: boolean
+        delay_minutes:
+          type: integer
+          minimum: 15
+          maximum: 10080
+        max_per_cart:
+          type: integer
+          const: 1
+        template_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - version
+        - cart_enabled
+        - delay_minutes
+        - max_per_cart
+    ChannelStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+        connected:
+          type: boolean
+        inbound:
+          type: boolean
+        outbound:
+          type: boolean
+        checked_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - channel
+        - connected
+        - inbound
+        - outbound
+        - checked_at
+        - version
+    MetaEnvelope:
+      type: object
+      required:
+        - object
+        - entry
+      properties:
+        object:
+          type: string
+          enum:
+            - whatsapp_business_account
+            - instagram
+        entry:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                minLength: 1
+                maxLength: 128
+              changes:
+                type: array
+                items:
+                  type: object
+              messaging:
+                type: array
+                items:
+                  type: object
+            required:
+              - id
+      description: >-
+        Envoltorio mínimo. El adaptador comprueba el tipo de cuenta, firma, objeto y admisibilidad de
+        cada entrada.
+    ConfigDraft:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        topics:
+          type: array
+          items:
+            type: string
+            enum:
+              - catalog
+              - bundles
+              - policies
+              - promotions
+          uniqueItems: true
+        greeting:
+          type: string
+          minLength: 1
+          maxLength: 400
+        handoff:
+          type: string
+          minLength: 1
+          maxLength: 400
+        mode:
+          type: string
+          enum:
+            - manual
+            - suggest
+            - auto
+        daily_limit_cents:
+          type: integer
+          minimum: 0
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - whatsapp
+              - instagram
+              - web
+          uniqueItems: true
+        personality:
+          $ref: '#/components/schemas/Personality'
+      required:
+        - version
+        - instructions
+        - topics
+        - greeting
+        - handoff
+        - mode
+        - daily_limit_cents
+        - channels
+    Personality:
+      type: object
+      description: >-
+        Estilo y horario del asistente (ADM05). Opcional: sin él se conserva el comportamiento anterior. El tono y los
+        emojis orientan la redacción con frases fijas del servidor (nunca se copia texto libre al modelo). El horario
+        es semanal en America/Bogota y el mensaje fuera de horario es una plantilla del servidor.
+      additionalProperties: false
+      properties:
+        tone:
+          type: string
+          enum:
+            - formal
+            - close
+            - fun
+        emoji:
+          type: string
+          enum:
+            - none
+            - moderate
+            - frequent
+        after_hours:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: Mensaje fuera de horario. Sin enlaces, etiquetas, marcadores `{{` ni `[[`, retorno de carro, controles ni caracteres bidireccionales o invisibles. El saludo lleva el mismo filtro.
+        hours:
+          type: object
+          additionalProperties: false
+          properties:
+            timezone:
+              type: string
+              enum:
+                - America/Bogota
+            weekly:
+              type: object
+              description: Hasta cuatro tramos `[apertura, cierre]` por día (`mon` a `sun`), en `HH:MM`. Un cierre igual o menor que la apertura termina al día siguiente.
+              additionalProperties: false
+              properties:
+                mon: { $ref: '#/components/schemas/DayRanges' }
+                tue: { $ref: '#/components/schemas/DayRanges' }
+                wed: { $ref: '#/components/schemas/DayRanges' }
+                thu: { $ref: '#/components/schemas/DayRanges' }
+                fri: { $ref: '#/components/schemas/DayRanges' }
+                sat: { $ref: '#/components/schemas/DayRanges' }
+                sun: { $ref: '#/components/schemas/DayRanges' }
+          required:
+            - weekly
+      required:
+        - tone
+        - emoji
+        - after_hours
+        - hours
+    DayRanges:
+      type: array
+      maxItems: 4
+      items:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    ThreadPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Thread'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    MessagePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+        cursor:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: CAN05. Solo con `sync`. Posición firmada para la próxima recuperación.
+        snapshot:
+          type: boolean
+          description: CAN05. Solo con `sync`. Verdadero si la respuesta es una instantánea de lo más reciente y no una continuación.
+        gap:
+          type: boolean
+          description: CAN05. Solo con `sync`. Verdadero si quedó historia intermedia fuera y no se pudo unir con lo mostrado.
+      required:
+        - items
+    ProductPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    ChangePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Change'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    OrderSummaryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    AgentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    FollowupPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Followup'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    ConsentPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Consent'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    BotConfigPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotConfig'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    ChannelStatusPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelStatus'
+        next_cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+        - items
+    Seen:
+      type: object
+      additionalProperties: false
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+      required:
+        - sequence
+    LinkPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        link_id:
+          type: string
+          format: uuid
+        cart_version:
+          type: integer
+          minimum: 1
+        expires_at:
+          type: string
+          format: date-time
+        display_host:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - link_id
+        - cart_version
+        - expires_at
+        - display_host
+    Share:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        link_id:
+          type: string
+          format: uuid
+        cart_version:
+          type: integer
+          minimum: 1
+      required:
+        - version
+        - link_id
+        - cart_version
+    Withdrawal:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        purpose:
+          type: string
+          enum:
+            - marketing
+            - order_updates
+      required:
+        - version
+        - purpose
+    TestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+            - web
+      required:
+        - text
+        - channel
+    Pause:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - instagram
+        paused:
+          type: boolean
+      required:
+        - version
+        - channel
+        - paused
+  responses:
+    Err400:
+      description: Entrada no válida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err401:
+      description: Sesión requerida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err403:
+      description: Sin autorización o nonce no válido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err404:
+      description: Recurso fuera del ámbito o inexistente. En la bolsa de compra (cart, cancel, link y share) también responde a quien no tiene permiso ni titularidad (SEC01), sin distinguir los casos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err409:
+      description: Versión, asignación o clave de idempotencia en conflicto
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err422:
+      description: Regla comercial o de canal incumplida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err429:
+      description: Límite temporal
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Err503:
+      description: Servicio temporalmente indisponible
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

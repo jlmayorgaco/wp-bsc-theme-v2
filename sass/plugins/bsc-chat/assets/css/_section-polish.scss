@@ -1,0 +1,89 @@
+// Ajustes de lectura de tablas, acciones y filtros en el espacio de Chat BSC.
+@mixin layout {
+	.bsc-meta-setup {
+		overflow-wrap: anywhere;
+		ol { margin-inline-start: 20px; list-style: decimal; }
+		li { margin-block: 9px; }
+		&__url { display: block; margin: 6px 0; padding: 8px; white-space: normal; user-select: all; }
+	}
+	.bsc-rep .bsc-rep__table {
+		caption {
+			text-align: left;
+			white-space: normal;
+			overflow-wrap: normal;
+		}
+	}
+
+	// Las acciones conservan sus nombres y permanecen juntas en cada fila.
+	.bsc-cmp td[data-label="Acciones"] .bsc-cmp__actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+		min-width: min(170px, 100%);
+
+		[data-audience] {
+			flex: 1 1 100%;
+			justify-content: flex-start;
+			width: auto;
+			text-align: left;
+		}
+
+		[data-results],
+		[data-cancel] {
+			flex: 0 0 40px;
+			justify-content: center;
+			width: 40px;
+			min-height: 40px;
+			padding: 0;
+		}
+
+		[data-schedule] { flex: 0 1 auto; }
+	}
+
+	// El panel de lista conserva su ancho aun cuando el resto de la ventana es grande.
+	.bsc-conv__filters {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+
+		.bsc-app__title { min-width: 0; }
+	}
+
+	.bsc-conv__selects {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 8px;
+		min-width: 0;
+
+		label { flex: 1 1 115px; min-width: 0; }
+
+		select {
+			width: 100%;
+			min-width: 0;
+			padding-inline: 4px;
+			background-color: #f6f4f5;
+		}
+	}
+
+	@container bscapp (max-width: 760px) {
+		.bsc-rep .bsc-rep__table table {
+			display: block;
+			width: 100%;
+
+			caption {
+				display: block;
+				width: 100%;
+				padding: 10px 0;
+			}
+
+			tbody th[scope="row"] {
+				display: block;
+				width: 100%;
+			}
+		}
+
+		.bsc-cmp td[data-label="Acciones"] .bsc-cmp__actions {
+			min-width: 0;
+		}
+	}
+}

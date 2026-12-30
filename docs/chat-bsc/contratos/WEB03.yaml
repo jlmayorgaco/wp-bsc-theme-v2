@@ -1,0 +1,525 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · WEB03 Contexto de página, carrito y sesión
+  version: 0.3.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica) y de WEB01. Cuatro rutas públicas
+    para la visitante anónima de la tienda: decir qué página mira (producto o categoría, por identificador), pedir
+    la oferta vigente de una línea y, con su confirmación explícita, agregarla al carrito de WooCommerce de su
+    sesión de tienda. No hay sesión de WordPress ni capacidad: la autorización es la sesión firmada del chat
+    (WEB01), que viaja en el cuerpo y nunca en la URL, más un origen del propio sitio. El carrito lo decide la
+    cookie de sesión de WooCommerce de la petición; ningún campo del cuerpo puede nombrar un carrito, un cliente o
+    una sesión de tienda, y el cuerpo rechaza cualquier campo de más. Precio, nombre y existencias salen siempre
+    del servidor. No hay pago, checkout ni pedido. Con el módulo o el canal web apagados las rutas no se registran
+    y WordPress responde 404 `rest_no_route`; si una petición llegara a un manejador ya capturado, 403 sin escribir
+    ni cargar nada. Clientas con sesión de WordPress: si la petición trae una cookie de clienta (`LOGGED_IN_COOKIE`, o `wordpress_logged_in_` con `COOKIEHASH`) debe
+    llevar `X-WP-Nonce` válido para `wp_rest`, y WordPress debe haber fijado un usuario: con una cookie caducada o
+    inválida el usuario es 0 y responde 403 aunque el nonce sea de invitada. Todo ello antes de tocar su sesión de
+    tienda o su carrito. Las invitadas no necesitan nonce. El cliente debe mostrar todo texto con textContent, nunca como HTML. Los
+    importes están en la unidad menor (centavos de COP). Las peticiones de estas rutas deben enviarse con
+    `credentials: same-origin` para que viaje la cookie de la tienda.
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths:
+  /web/context:
+    post:
+      operationId: Web_context
+      tags:
+        - Web
+      summary: Dice qué página mira la visitante
+      description: >-
+        Valida el tipo y el identificador contra el catálogo publicado y guarda el contexto de la sesión de chat
+        (media hora). Devuelve la etiqueta del catálogo, nunca la que mande el navegador, y el resumen del carrito
+        actual de la sesión de tienda. Un producto despublicado, oculto o inexistente y una categoría ajena a la
+        tienda responden lo mismo (404). Límite de 30 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextInput'
+      responses:
+        '200':
+          description: Contexto guardado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextSaved'
+        '400':
+          description: Tipo fuera de la lista, identificador que no es entero positivo o campo de más.
+        '403':
+          description: Sesión inválida, vencida o revocada, origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: La página no es pública, o el canal está apagado (`rest_no_route`).
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén no disponible.
+  /web/cart/offer:
+    post:
+      operationId: Web_cartOffer
+      tags:
+        - Web
+      summary: Oferta vigente y firmada de una línea
+      description: >-
+        Lee en WooCommerce el producto, la variante, el precio y las existencias y devuelve lo que se vendería con
+        una firma (`ticket`) que vale 10 minutos y cubre la sesión, la línea, la cantidad y el precio mostrado. No
+        agrega nada. Si la línea no se puede vender (inexistente, oculta, despublicada, agotada, variable sin
+        variante, variante ajena o más unidades de las que hay junto a lo que ya está en el carrito) responde 422
+        sin decir cuál. Límite de 30 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferInput'
+      responses:
+        '200':
+          description: Oferta vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferResult'
+        '400':
+          description: Cuerpo fuera del contrato (cantidad fuera de 1 a 5, identificadores que no son enteros, campo de más).
+        '403':
+          description: Sesión inválida, origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '422':
+          description: La línea no está disponible.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén o tienda no disponibles. No se concede nada por omisión.
+  /web/cart/items:
+    post:
+      operationId: Web_cartAdd
+      tags:
+        - Web
+      summary: Agrega al carrito lo que la visitante confirmó
+      description: >-
+        Solo actúa con `confirm: true` exacto y una oferta firmada de esa sesión, de esa línea, de esa cantidad y
+        del precio que se mostró. Vuelve a leer el catálogo y las existencias al agregar. Si el precio cambió desde
+        la oferta no agrega y devuelve `price_changed` con la oferta nueva para que la visitante la acepte de
+        nuevo. Cada oferta se agrega como mucho una vez por carrito de la sesión de tienda: repetirla con la misma
+        clave o con cualquier otra devuelve `repeated` sin sumar, aunque ya haya vencido. La `key` identifica el
+        clic: reutilizarla con otra oferta es un conflicto (409). Si otra petición ya está aplicando la misma
+        oferta responde 409 y no suma. Una aceptación nueva (oferta nueva) es otra unidad. Un fallo de la tienda restaura el
+        carrito y deja esa oferta bloqueada 30 segundos (la misma oferta con otra clave da 409): hay que pedir
+        una oferta nueva. No
+        crea pedido ni toca el checkout. Límite de 12 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddInput'
+      responses:
+        '200':
+          description: Agregado, repetido o precio cambiado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddResult'
+        '400':
+          description: Sin confirmación booleana, clave que no es UUID, cantidad fuera de 1 a 5 o campo de más.
+        '403':
+          description: Oferta alterada, de otra sesión o vencida; sesión inválida, origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '409':
+          description: La clave ya se usó con otra oferta, o otra petición está aplicando esta.
+        '422':
+          description: La línea no está disponible.
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: La tienda no pudo agregar (el carrito queda como estaba) o no hay carrito de la tienda.
+  /web/cart/checkout:
+    post:
+      operationId: Web_cartCheckout
+      tags:
+        - Web
+      summary: Estado y entrega de la acción de checkout de la sesión (VENTA06)
+      description: >-
+        Sin `confirm` informa si la sesión tiene una acción vigente (`none`, `ready` o `revoked`) y nunca devuelve la
+        dirección. Con `confirm: true` y la `key` del clic entrega la dirección una sola vez (`go`; la misma clave
+        otra vez da `repeated` sin dirección). La dirección sale solo de la bandeja de la propia sesión (la última
+        entrega del enlace de compra, con la base HTTPS configurada por el servidor) y se revalida en cada petición contra el
+        registro de canje: vencida (15 min desde la entrega), canjeada por otra sesión de tienda o retirada es
+        `revoked`. El cuerpo no puede nombrar una dirección ni un host; `after` solo acota la lectura de la bandeja. La
+        dirección no lleva datos personales. El cliente no debe registrarla ni guardarla. Límite de 20 por minuto y sesión.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutInput'
+      responses:
+        '200':
+          description: Estado de la acción.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResult'
+        '400':
+          description: Clave que no es UUID, cursor fuera de rango o campo de más.
+        '403':
+          description: Sesión inválida, vencida o revocada, origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '429':
+          description: Límite de frecuencia superado.
+        '503':
+          description: Almacén, registro de canje o enlace de compra no disponibles.
+  /web/nudge:
+    post:
+      operationId: Web_nudge
+      tags:
+        - Web
+      summary: Dice si la visitante recibe una invitación de ayuda ahora (CX09)
+      description: >-
+        El cuerpo solo declara la página (`product`, `category`, `home` u `other`) y la señal observada (`settled` o
+        `dwell`). No lleva sesión de chat ni datos de la visitante: el carrito, el umbral de envío gratis y el estado del canal salen
+        del servidor (cookie de la tienda), y el texto, la acción y el cierre salen del catálogo de textos. Responde `nudge.show`
+        falso sin motivo, o la invitación completa. Nunca agrega nada al carrito. El navegador muestra a lo sumo una por sesión de
+        la pestaña. Límite de 6 por minuto y por IP.
+      x-descriptor: plugins/bsc-chat/routes/web-cart.php
+      x-guard: BSC\Chat\Http\WebCartController
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NudgeInput'
+      responses:
+        '200':
+          description: Decisión de la invitación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NudgeResult'
+        '400':
+          description: Página o señal fuera de la lista, o campo de más.
+        '403':
+          description: Origen no permitido, o clienta con sesión de WordPress sin nonce válido. Sin detalle.
+        '404':
+          description: Canal apagado (`rest_no_route`).
+        '429':
+          description: Límite de frecuencia superado.
+components:
+  schemas:
+    NudgeInput:
+      type: object
+      additionalProperties: false
+      required: [page, signal]
+      properties:
+        page:
+          type: string
+          enum: [product, category, home, other]
+        signal:
+          type: string
+          enum: [settled, dwell]
+    NudgeResult:
+      type: object
+      required: [nudge]
+      properties:
+        nudge:
+          type: object
+          required: [show]
+          properties:
+            show:
+              type: boolean
+            kind:
+              type: string
+              description: Tipo de invitación; el navegador solo lo copia en un atributo de datos.
+            text:
+              type: string
+              maxLength: 220
+            action:
+              type: string
+              maxLength: 40
+            dismiss:
+              type: string
+              maxLength: 40
+    CheckoutInput:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        confirm:
+          type: boolean
+          description: Verdadero solo por un clic de la visitante. Falso o ausente solo consulta el estado.
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: "Clave del clic. Con `confirm: true` es obligatoria."
+        after:
+          type: integer
+          minimum: 0
+          maximum: 1000000000
+          description: Cursor de la bandeja desde el que se busca el enlace.
+    CheckoutResult:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - none
+            - ready
+            - revoked
+            - go
+            - repeated
+        expires_in:
+          type: integer
+          description: Segundos de vida que le quedan a la acción (solo `ready`).
+        url:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: Solo `go`. Dirección de canje HTTPS de la tienda, sin datos personales.
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    Session:
+      type: string
+      minLength: 20
+      maxLength: 200
+      description: Sesión firmada del chat (WEB01).
+    ProductId:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    Line:
+      type: object
+      properties:
+        product_id:
+          $ref: '#/components/schemas/ProductId'
+        variation_id:
+          $ref: '#/components/schemas/ProductId'
+        variant_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Clave de variante de la matriz de BSC, tal como la devolvió el catálogo.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+    ContextInput:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - kind
+        - id
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        kind:
+          type: string
+          enum:
+            - product
+            - category
+        id:
+          $ref: '#/components/schemas/ProductId'
+    ContextSaved:
+      type: object
+      required:
+        - context
+        - cart
+      properties:
+        context:
+          type: object
+          additionalProperties: false
+          required:
+            - kind
+            - id
+            - label
+          properties:
+            kind:
+              type: string
+              enum:
+                - product
+                - category
+            id:
+              type: integer
+            label:
+              type: string
+              maxLength: 120
+              description: Nombre del catálogo, sin marcado. Mostrar con textContent.
+        cart:
+          $ref: '#/components/schemas/CartSummary'
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    CartSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - units
+        - lines
+      properties:
+        units:
+          type: integer
+          description: Unidades en el carrito de la sesión de tienda. Sirve para actualizar el contador de la tienda.
+        lines:
+          type: integer
+    OfferInput:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - product_id
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        product_id:
+          $ref: '#/components/schemas/ProductId'
+        variation_id:
+          $ref: '#/components/schemas/ProductId'
+        variant_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 5
+    Offer:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+        - variation_id
+        - variant_key
+        - quantity
+        - label
+        - price_cents
+        - currency
+        - ticket
+        - expires_in
+      properties:
+        product_id:
+          type: integer
+        variation_id:
+          type:
+            - integer
+            - 'null'
+        variant_key:
+          type:
+            - string
+            - 'null'
+        quantity:
+          type: integer
+        label:
+          type: string
+          description: Nombre del catálogo. Mostrar con textContent.
+        price_cents:
+          type: integer
+          description: Precio unitario vigente en la unidad menor.
+        currency:
+          type: string
+          enum:
+            - COP
+        ticket:
+          type: string
+          maxLength: 100
+          description: Firma opaca de la oferta, única y de un solo uso por carrito. Se devuelve tal cual al confirmar.
+        expires_in:
+          type: integer
+          description: Segundos de validez.
+    OfferResult:
+      type: object
+      required:
+        - offer
+      properties:
+        offer:
+          $ref: '#/components/schemas/Offer'
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.
+    AddInput:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - key
+        - ticket
+        - confirm
+        - product_id
+        - price_cents
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        key:
+          type: string
+          minLength: 36
+          maxLength: 36
+          format: uuid
+          description: Clave de idempotencia del clic, generada por el cliente y reutilizada al reintentar.
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: El `ticket` de la oferta que se mostró.
+        confirm:
+          type: boolean
+          description: Debe ser exactamente `true`, resultado de una acción explícita de la visitante.
+        product_id:
+          $ref: '#/components/schemas/ProductId'
+        variation_id:
+          $ref: '#/components/schemas/ProductId'
+        variant_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 5
+        price_cents:
+          type: integer
+          maximum: 100000000000
+          minimum: 1
+          description: Precio unitario que la visitante vio (el de la oferta).
+    AddResult:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - added
+            - repeated
+            - price_changed
+        cart:
+          $ref: '#/components/schemas/CartSummary'
+        offer:
+          $ref: '#/components/schemas/Offer'
+        session:
+          type: string
+          description: Solo si la sesión rotó. Sustituye a la anterior.

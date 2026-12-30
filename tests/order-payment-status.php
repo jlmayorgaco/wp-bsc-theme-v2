@@ -63,10 +63,12 @@ class WC_Order {
 	public function set_transaction_id( $id ): void { $this->transaction_id = $id; }
 	public function has_status( $statuses ): bool { return in_array( $this->status, (array) $statuses, true ); }
 	public function is_paid(): bool { return $this->has_status( array( 'processing', 'completed' ) ); }
+	public function needs_payment(): bool { return $this->has_status( array( 'pending', 'failed' ) ); }
 	public function get_billing_email(): string { ++$this->recipient_reads; return ''; }
 	public function get_billing_first_name(): string { return ''; }
 	public function get_billing_phone(): string { return ''; }
 	public function save(): int { ++$this->saved; return $this->get_id(); }
+	public function update_status( string $status, string $note = '' ): bool { $this->status = $status; return (bool) $this->save(); }
 	public function payment_complete( $id ): bool { ++$this->completed; $this->status = 'processing'; return true; }
 	public function add_order_note( $note ): void { $this->notes[] = $note; }
 }
@@ -82,6 +84,7 @@ class Wompi_Portal_Pagos_API {
 }
 
 require_once get_template_directory() . '/inc/order-status.php';
+require_once get_template_directory() . '/includes/class-bsc-showroom-deposits.php';
 require_once get_template_directory() . '/components/orders/order-progress-bar.php';
 require_once get_template_directory() . '/admin/bsc-orders-page.php';
 require_once get_template_directory() . '/inc/payments/wompi-compat.php';
@@ -153,6 +156,11 @@ foreach ( array( 'pending', 'on-hold' ) as $status ) {
 $GLOBALS['test_order'] = new WC_Order( 'processing' );
 bsc_handle_payment_complete_order_email( 69087 );
 check( 1 === $GLOBALS['queued_emails'] && 0 === $GLOBALS['test_order']->recipient_reads, 'Paid orders enqueue email without contacting SMTP in the payment request.' );
+$GLOBALS['test_order']->update_meta_data( '_bsc_payment_review_required', 'voided' );
+check( bsc_deliver_order_email( 69087, 'processing', array( 'queued' => true ) ) && 0 === $GLOBALS['test_order']->recipient_reads, 'A void blocks the queued BSC purchase email before recipient lookup.' );
+check( BSC_Order_Progress_Bar::ON_HOLD === bsc_map_order_to_bar( $GLOBALS['test_order'] ), 'A void does not display a confirmed sale.' );
+check( 'Pago anulado por Wompi' === bsc_get_order_confirmation_copy( 'processing', '69087', true )['title'], 'Voided receipt asks the guest to wait.' );
+check( 'Pedido reembolsado' === bsc_get_order_confirmation_copy( 'refunded', '69087', true )['title'], 'A completed refund takes precedence over a review.' );
 
 $approved = (object) array( 'id' => 'test-transaction', 'status' => 'APPROVED', 'reference' => '69087', 'amount_in_cents' => 100000, 'currency' => 'COP' );
 $query = array( 'bsc_wompi_return' => '1', 'bsc_wompi_transaction_id' => 'test-transaction', 'key' => 'test_order_key', 'bsc_wompi_status' => 'APPROVED' );
@@ -163,7 +171,9 @@ foreach ( array( null, 'PENDING', 'DECLINED', 'VOIDED', 'ERROR' ) as $status ) {
 	$_GET = $query;
 	Wompi_Portal_Pagos_API::$transaction = null === $status ? null : (object) array_merge( (array) $approved, array( 'status' => $status ) );
 	bsc_maybe_complete_wompi_return();
-	check( 'pending' === $GLOBALS['test_order']->status && 0 === $GLOBALS['test_order']->saved && 0 === $GLOBALS['test_order']->completed, 'Unapproved or missing transactions must leave the order unpaid.' );
+	$terminal = in_array( $status, array( 'DECLINED', 'VOIDED', 'ERROR' ), true );
+	check( ( $terminal ? 'failed' : 'pending' ) === $GLOBALS['test_order']->status && 0 === $GLOBALS['test_order']->completed, 'Unapproved or missing transactions must leave the order unpaid.' );
+	check( ( null === $status ? 0 : ( $terminal ? 2 : 1 ) ) === $GLOBALS['test_order']->saved && ( 'PENDING' === $status ) === bsc_wompi_waiting_for_bank( $GLOBALS['test_order'] ), 'Only a pending transfer confirmed by the API can suppress payment retry.' );
 }
 foreach ( array( array( 'reference' => '99999' ), array( 'amount_in_cents' => 1 ), array( 'currency' => 'USD' ) ) as $mismatch ) {
 	$GLOBALS['test_order'] = new WC_Order();

@@ -2,6 +2,21 @@ html,body{
     font-family: Helvetica, sans-serif;
 }
 
+// Make keyboard focus visible without adding permanent borders.
+.bsc :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid #654459;
+  outline-offset: 2px;
+  scroll-margin-block: 100px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsc .wiggle-animation,
+  .bsc .tab__content {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 // Keep assistive text out of the layout, including the header's skip link.
 .screen-reader-text {
   position: absolute;

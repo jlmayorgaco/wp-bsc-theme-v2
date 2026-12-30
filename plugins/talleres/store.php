@@ -123,6 +123,54 @@ function bsc_workshops_open_slots( array $settings, array $counts ): array {
 	}, ARRAY_FILTER_USE_BOTH );
 }
 
+/** Only genuinely filled sessions count as sold out. A closed date can reopen. */
+function bsc_workshops_agenda_state( array $settings, array $counts, int $now ): array {
+	$slots = array_filter( $settings['slots'], static function ( $slot ) use ( $now ) {
+		// Legacy manually managed sessions can have a label without a timestamp.
+		return ! $slot['start'] || $slot['start'] > $now;
+	} );
+	$open = bsc_workshops_open_slots( array( 'slots' => $slots, 'price' => $settings['price'] ), $counts );
+	$dates = array_filter( array_column( $open, 'start' ) );
+	$next = $dates ? min( $dates ) : 0;
+
+	if ( $open ) {
+		$status = 'open';
+	} elseif ( ! $slots ) {
+		$status = $settings['slots'] ? 'ended' : 'upcoming';
+	} else {
+		$status = 'full';
+		foreach ( $slots as $key => $slot ) {
+			if ( ! $slot['capacity'] || ( $counts[ $key ] ?? 0 ) < $slot['capacity'] ) {
+				$status = 'upcoming';
+				break;
+			}
+		}
+	}
+	return compact( 'open', 'slots', 'next', 'status' );
+}
+
+/** The home carousel can remain cached after the last seat is sold. */
+function bsc_workshops_slide_cta( string $label, string $link ): array {
+	if ( ! preg_match( '/^\s*¡?\s*quiero+\s+asistir\s*!?\s*$/iu', $label ) ) {
+		return array( $label, $link );
+	}
+
+	$agenda = bsc_workshops_public_url();
+	$host   = strtolower( (string) wp_parse_url( $link, PHP_URL_HOST ) );
+	if ( '' === trim( $link ) || in_array( $host, array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true ) ) {
+		return array( 'Ver fechas y cupos', $agenda . '#talleres-agenda' );
+	}
+
+	// Preserve campaign parameters on links that already go to our workshops.
+	$path = (string) wp_parse_url( $link, PHP_URL_PATH );
+	if ( ( '' === $host || $host === strtolower( (string) wp_parse_url( $agenda, PHP_URL_HOST ) ) )
+		&& '' !== $path && rtrim( $path, '/' ) === rtrim( (string) wp_parse_url( $agenda, PHP_URL_PATH ), '/' ) ) {
+		return array( 'Ver fechas y cupos', explode( '#', $link, 2 )[0] . '#talleres-agenda' );
+	}
+
+	return array( $label, $link );
+}
+
 function bsc_workshops_price( int $price ): string {
 	return bsc_workshops_price_label( $price ) . ' COP';
 }

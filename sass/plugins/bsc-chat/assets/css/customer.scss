@@ -1,0 +1,70 @@
+/* Revisión pública del enlace de compra. Estilos acotados a .bsc-cart-review. */
+.bsc-cart-review {
+	box-sizing: border-box;
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 1.5rem 1rem;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+.bsc-cart-review__lines {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.bsc-cart-review__lines caption {
+	text-align: left;
+	font-weight: 600;
+	padding-bottom: 0.5rem;
+}
+
+.bsc-cart-review__lines th,
+.bsc-cart-review__lines td {
+	padding: 0.5rem 0.25rem;
+	border-bottom: 1px solid #ddd;
+	text-align: left;
+}
+
+.bsc-cart-review__notice {
+	padding: 0.75rem;
+	border: 2px solid #8a5a00;
+	background: #fff6e0;
+}
+
+.bsc-cart-review__form fieldset {
+	margin: 1rem 0;
+	border: 1px solid #999;
+}
+
+.bsc-cart-review__form label {
+	display: block;
+	padding: 0.5rem 0;
+}
+
+.bsc-cart-review__form input[type=text] {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 21rem;
+	margin-bottom: 1rem;
+	padding: .75rem;
+	font-size: 1rem;
+	border: 1px solid #76656a;
+	border-radius: .5rem;
+}
+
+.bsc-cart-review__form button {
+	min-height: 2.75rem;
+	padding: 0.5rem 1.25rem;
+	border: 0;
+	background: #111;
+	color: #fff;
+	font-size: 1rem;
+	cursor: pointer;
+}
+
+.bsc-cart-review__form button:focus-visible {
+	outline: 3px solid #0b5fff;
+	outline-offset: 2px;
+}

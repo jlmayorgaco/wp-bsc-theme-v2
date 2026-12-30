@@ -1,0 +1,82 @@
+{
+  "defects": [],
+  "fixed": [
+    {
+      "id": "UX11-D01",
+      "name": "«Ver el siguiente chat» (Inicio) tiene texto granate sobre fondo oscuro: contraste 1,26:1",
+      "severity": "alta",
+      "check": "contraste",
+      "vp": "*",
+      "state": "con-datos,demo",
+      "route": "/inicio,simulacion/demo",
+      "detail": "Ver el siguiente chat",
+      "file": "sass/plugins/bsc-chat/assets/css/_base.scss (.bsc-app__card a fija color: $focus y gana a .bsc-app__button--solid)"
+    },
+    {
+      "id": "UX11-D02",
+      "name": "Autonomía: una respuesta inesperada del servidor hace caer toda la app (sin cabecera, sin título, sin aviso)",
+      "severity": "alta",
+      "check": "estado",
+      "vp": "*",
+      "state": "vacio",
+      "route": "/asistente/autonomia",
+      "detail": "",
+      "file": "plugins/bsc-chat/app/src/sections/assistant/Autonomy.jsx (lee levels sin validar) y plugins/bsc-chat/app/src/shell/Shell.jsx / index.jsx (no hay límite de errores)"
+    },
+    {
+      "id": "UX11-D02b",
+      "name": "Autonomía caída: la cabecera rosa y «Secciones» desaparecen con la app",
+      "severity": "alta",
+      "check": "cabecera",
+      "vp": "*",
+      "state": "vacio",
+      "route": "/asistente/autonomia",
+      "detail": "",
+      "file": "plugins/bsc-chat/app/src/shell/Shell.jsx / index.jsx (sin ErrorBoundary)"
+    },
+    {
+      "id": "UX11-D03",
+      "name": "Siete vistas muestran el error como texto suelto, sin fondo de aviso como el de Campañas (Seguimiento, Acciones internas, Conocimiento, Equipo, Canales, Proveedores, Privacidad)",
+      "severity": "baja",
+      "check": "estado",
+      "vp": "*",
+      "state": "error",
+      "route": "/automatizaciones/seguimiento,/automatizaciones/acciones,/asistente/conocimiento,/equipo/horarios,/ajustes/canales,/ajustes/proveedores,/ajustes/privacidad",
+      "detail": "texto suelto",
+      "file": "sass/plugins/bsc-chat/assets/css/_sections.scss (reglas :has para .bsc-set__load, .bsc-aut__load, .bsc-asst__load y .bsc-app__status con «Reintentar»)"
+    },
+    {
+      "id": "UX11-D04",
+      "name": "Foco sin indicador en el panel de pestañas de Conocimiento, en el bloque de campos de Personalidad y en el textarea (390 px)",
+      "severity": "media",
+      "check": "foco",
+      "vp": "390",
+      "state": "*",
+      "route": "/asistente/conocimiento,/asistente/personalidad",
+      "detail": "",
+      "file": "sass/plugins/bsc-chat/assets/css/_base.scss (la regla :focus-visible solo cubre a, button, select e input; faltan textarea, summary y [tabindex]); común: plugins/bsc-chat/app/src/sections/assistant/common.jsx (TabPanel con tabIndex=0)"
+    },
+    {
+      "id": "UX11-D05",
+      "name": "Casillas de los días de Personalidad: objetivo de 100×22 px (< 24)",
+      "severity": "baja",
+      "check": "objetivos",
+      "vp": "*",
+      "state": "vacio,con-datos",
+      "route": "/asistente/personalidad",
+      "detail": "bsc-asst__day-name",
+      "file": "sass/plugins/bsc-chat/assets/css/_sections.scss (.bsc-asst__day-name) y plugins/bsc-chat/app/src/sections/assistant/Assistant.jsx"
+    },
+    {
+      "id": "UX11-D06",
+      "name": "«Detalles para soporte» de Proveedores: objetivo de 146×21 px (< 24)",
+      "severity": "baja",
+      "check": "objetivos",
+      "vp": "*",
+      "state": "con-datos",
+      "route": "/ajustes/proveedores",
+      "detail": "Detalles para soporte",
+      "file": "sass/plugins/bsc-chat/assets/css/_sections.scss (.bsc-set__support summary) y plugins/bsc-chat/app/src/sections/settings/Providers.jsx"
+    }
+  ]
+}

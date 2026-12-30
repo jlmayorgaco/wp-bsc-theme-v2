@@ -7,6 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/** The threshold is inclusive, on the subtotal after discounts. */
+function bsc_free_shipping_copy(): string {
+	$threshold = max( 0, (int) get_option( 'bsc_free_shipping_threshold', 300000 ) );
+	return $threshold > 0
+		? 'En compras desde ' . bsc_format_cop_shipping_price( $threshold )
+		: 'En todas las compras';
+}
+
 /**
  * Return the Bogotá and Cundinamarca shipping price in COP.
  *

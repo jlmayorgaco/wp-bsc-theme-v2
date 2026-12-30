@@ -1,0 +1,145 @@
+const { test, expect } = require('@playwright/test');
+
+const origin = 'https://bsc.local';
+const reviewAction = 'update_order_review';
+const allowed = new Set([
+  'bsc_add_to_cart', 'get_refreshed_fragments', reviewAction, 'bsc_reload_city_fields',
+  'bsc_get_review_summary', 'bsc_get_cart_quantities', 'update_cart_quantity', 'get_applied_coupons',
+]);
+
+async function waitForReview(page) {
+  await page.waitForFunction(() => window.jQuery && !window.jQuery.active && !document.querySelector('#payment .blockOverlay'));
+}
+
+async function chooseCity(page, state, code) {
+  const field = page.locator('#billing_state');
+  if (await field.inputValue() !== state) await field.selectOption(state);
+  const option = page.locator('#billing_city option[value*="' + code + '"]').first();
+  const city = await option.getAttribute('value');
+  const response = page.waitForResponse(r => {
+    if (new URL(r.url()).searchParams.get('wc-ajax') !== reviewAction) return false;
+    return new URLSearchParams(r.request().postData()).get('city') === city;
+  });
+  await page.locator('#billing_city').selectOption(city);
+  await response;
+  return city;
+}
+
+async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence') {
+  test.skip(new URL(baseURL).hostname !== 'bsc.local', 'Requires the isolated local BSC catalog and checkout');
+  await page.context().addCookies(['analytics', 'meta'].map(key => ({
+    name: 'bsc_' + key + '_consent', url: origin, value: 'denied',
+  })));
+  await page.route('**/*', route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const action = url.searchParams.get('wc-ajax') || new URLSearchParams(req.postData()).get('action');
+    if (url.origin !== origin || action === 'checkout' || /order-pay|store\/v1\/checkout/.test(url.pathname)) return route.abort();
+    if (req.method() !== 'GET' && !allowed.has(action)) return route.abort();
+    return route.continue();
+  });
+  await page.goto(origin + '/product/' + slug + '/');
+  await page.locator('.bsc__product-cart .bsc__button-add-to-cart:visible:not([disabled])').first().click();
+  const firstReview = page.waitForResponse(r => new URL(r.url()).searchParams.get('wc-ajax') === reviewAction);
+  await page.locator('.footer__shopping-cart.has-items').click();
+  await firstReview;
+  await waitForReview(page);
+}
+
+async function expectPrice(page, price) {
+  await expect(page.locator('#review-summary__total')).toContainText(price);
+  await expect(page.locator('.bsc-checkout-total strong')).toContainText(price);
+}
+
+test('@webkit a guest sees the same quote in the bag and payment section in all three zones', async ({ page, baseURL }) => {
+  await startCheckout(page, baseURL);
+  for (const [state, city, price] of [
+    ['Antioquia', '05001000', '96.900'],
+    ['San Andres y Providencia', '88001000', '116.900'],
+    ['Cundinamarca', '11001000', '88.900'],
+  ]) {
+    await chooseCity(page, state, city);
+    await waitForReview(page);
+    await expectPrice(page, price);
+    await expect(page.locator('.bsc-review-status')).toBeHidden();
+  }
+  await page.locator('#billing_state').selectOption('');
+  await expectPrice(page, 'Por calcular');
+  await expect(page.locator('#bsc-shipping-pending-msg')).toBeVisible();
+  await expect(page.locator('#bsc-review-summary')).not.toContainText('87.900');
+});
+
+for (const status of [503, 200]) {
+  test('@webkit guest recovers a failed review without submitting an order, HTTP ' + status, async ({ page, baseURL }) => {
+    await startCheckout(page, baseURL);
+    const retry = page.getByRole('button', { name: 'Actualizar total', exact: true });
+    let offline = true;
+    let checkouts = 0;
+    page.on('request', req => {
+      if (new URL(req.url()).searchParams.get('wc-ajax') === 'checkout') checkouts++;
+    });
+    await page.route('**/*wc-ajax=update_order_review*', route => offline
+      ? route.fulfill({ status, contentType: 'application/json', body: status === 503 ? '{}' : '-1' })
+      : route.fallback());
+    const city = await chooseCity(page, 'San Andres y Providencia', '88001000');
+    await expect(retry).toBeVisible();
+    await expect(page.locator('#place_order')).toBeHidden();
+    await expect(page.locator('#review-summary__total')).toBeHidden();
+    const cancelled = await page.locator('form[name="checkout"]').evaluate(form =>
+      !form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(cancelled).toBe(true);
+    await expect(retry).toBeFocused();
+    offline = false;
+    await retry.click();
+    await expect(retry).toBeHidden();
+    await waitForReview(page);
+    await expectPrice(page, '116.900');
+    await expect(page.locator('#billing_city')).toHaveValue(city);
+    await expect(page.locator('#place_order')).toHaveCount(1);
+    await page.locator('#place_order').click({ trial: true });
+    expect(checkouts).toBe(0);
+  });
+}
+
+test('@webkit a rate-limited city list stays recoverable beside the field', async ({ page, baseURL }) => {
+  await startCheckout(page, baseURL);
+  let limited = true;
+  await page.route('**/wp-admin/admin-ajax.php*', route => {
+    if (!limited || new URLSearchParams(route.request().postData()).get('action') !== 'bsc_reload_city_fields') return route.fallback();
+    return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { success: false } });
+  });
+  await page.locator('#billing_state').selectOption('Antioquia');
+  const retry = page.getByRole('button', { name: 'Reintentar cargar ciudades' });
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#billing_city_field [role="alert"]')).toContainText('Espera 1 segundo.');
+  await expect(page.locator('#billing_city')).not.toContainText('Cargando');
+  await waitForReview(page);
+  const cancelled = await page.locator('form[name="checkout"]').evaluate(form =>
+    !form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(cancelled).toBe(true);
+  await expect(retry).toBeFocused();
+  limited = false;
+  await retry.click();
+  await chooseCity(page, 'Antioquia', '05001000');
+  await waitForReview(page);
+  await expectPrice(page, '96.900');
+  await expect(retry).toBeHidden();
+  await expect(page.locator('.bsc-city-status')).toHaveCount(0);
+});
+
+test('@webkit quantity changes refresh the payment amount and bag together', async ({ page, baseURL }) => {
+  await startCheckout(page, baseURL, 'serum-demo-mvp');
+  await expectPrice(page, '60.000');
+  const summaries = [];
+  page.on('request', req => {
+    if (new URLSearchParams(req.postData()).get('action') === 'bsc_get_review_summary') summaries.push(req.method());
+  });
+  for (const [button, price, qty] of [['plus', '110.000', '2'], ['minus', '60.000', '1']]) {
+    await page.locator('.bsc-checkout-cart--controls .bsc__qty-' + button).first().click();
+    await expect(page.locator('#review-summary__cart-count')).toHaveText(qty);
+    await expectPrice(page, price);
+    await waitForReview(page);
+    await page.locator('#place_order').click({ trial: true });
+  }
+  expect(summaries).toEqual([]);
+});

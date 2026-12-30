@@ -14,6 +14,7 @@ final class BSC_Order_Stock {
 		add_action( 'bsc_expire_stock_reservation', array( __CLASS__, 'expire' ) );
 		add_action( 'bsc_retry_stock_refund', array( __CLASS__, 'refund' ), 10, 2 );
 		add_action( 'woocommerce_checkout_order_exception', array( __CLASS__, 'checkout_exception' ) );
+		add_action( 'woocommerce_remove_order_items', array( __CLASS__, 'order_items_removed' ), 5, 2 );
 		add_action( 'woocommerce_after_order_object_save', array( __CLASS__, 'sync_showroom_customer' ), 40 );
 		add_action( 'bsc_sync_showroom_customer', array( __CLASS__, 'sync_showroom_customer' ) );
 		add_action( 'bsc_sync_showroom_customer_orders', array( __CLASS__, 'sync_showroom_customer_orders' ), 10, 2 );
@@ -43,6 +44,19 @@ final class BSC_Order_Stock {
 		$result = self::allocate( (int) $order->get_id(), false );
 		if ( is_wp_error( $result ) ) {
 			throw new Exception( $result->get_error_message() );
+		}
+	}
+
+	/**
+	 * WooCommerce reuses the pending order of a retried checkout by deleting its lines and creating new ones.
+	 * The deleted lines carry the reservation markers, so give their stock back before they disappear.
+	 *
+	 * @param mixed       $order Order whose lines are about to be removed.
+	 * @param string|null $type  Item type, or null for every type.
+	 */
+	public static function order_items_removed( $order, $type = null ): void {
+		if ( $order instanceof WC_Order && $order->get_id() && ( null === $type || 'line_item' === $type ) ) {
+			self::release( (int) $order->get_id(), 'items-removed', false );
 		}
 	}
 

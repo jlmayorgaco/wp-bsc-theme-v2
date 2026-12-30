@@ -63,7 +63,7 @@ function bsc_qa_verify_note_count( int $id ): int {
 	return count( array_filter( $notes, static function ( $note ) { return str_contains( $note->content, 'Pago Wompi verificado.' ); } ) );
 }
 function bsc_qa_fake_api( $pre, $args, $url ) {
-	if ( 'sandbox.wompi.co' !== wp_parse_url( $url, PHP_URL_HOST ) || ! preg_match( '{^/v1/transactions/(local-qa-[a-zA-Z0-9_-]+)$}D', (string) wp_parse_url( $url, PHP_URL_PATH ), $match ) ) { return $pre; }
+	if ( 'sandbox.wompi.co' !== wp_parse_url( $url, PHP_URL_HOST ) || ! preg_match( '{^/v1/transactions/(local-qa-[a-zA-Z0-9_-]+)$}D', (string) wp_parse_url( $url, PHP_URL_PATH ), $match ) ) { return new WP_Error( 'local_wompi_test_network_blocked' ); }
 	++$GLOBALS['qa_api_calls'];
 	if ( 'GET' !== $args['method'] || empty( $args['sslverify'] ) || ! str_starts_with( $args['headers']['Authorization'] ?? '', 'Bearer prv_test_' ) ) { throw new RuntimeException( 'Expected a verified read-only Sandbox request.' ); }
 	if ( $GLOBALS['qa_api_fail'] ) { return new WP_Error( 'qa_api_unavailable' ); }
@@ -92,6 +92,7 @@ try {
 	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ), 'Backend event completes a real HPOS order without browser return' );
 	$paid = wc_get_order( $order->get_id() );
 	bsc_qa_check( $paid->is_paid() && $paid->get_date_paid() && $paid->get_transaction_id() === $tx->id && $paid->get_meta( '_bsc_wompi_approved_id' ) === $tx->id, 'Payment state, date, ID and verification marker persist in MySQL' );
+	bsc_qa_check( 'test' === $paid->get_meta( '_bsc_wompi_approved_environment', true ) && ! bsc_analytics_order_is_paid( $paid ), 'A sandbox approval remains a valid WooCommerce payment but is excluded from sales analytics' );
 	$points = bsc_bp_get_balance( $qa_user_id );
 	bsc_qa_check( $points > 0 && bsc_qa_stock() === $stock, 'Payment awards points and keeps the existing stock deduction' );
 	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock && bsc_bp_get_balance( $qa_user_id ) === $points && 1 === bsc_qa_verify_note_count( $order->get_id() ), 'Duplicate event repeats neither stock, points nor verification notes' );
@@ -152,6 +153,34 @@ try {
 	$_GET = array( 'id' => $tx->id, 'key' => $order->get_order_key() );
 	bsc_maybe_complete_wompi_return();
 	bsc_qa_check( wc_get_order( $order->get_id() )->is_paid(), 'Native return with id/key works without the custom marker in real WordPress' );
+	$before_reservation = bsc_qa_stock();
+	$order = bsc_qa_order();
+	$tx = bsc_qa_transaction( $order, 'DECLINED' );
+	$GLOBALS['wp_query']->set( 'order-received', $order->get_id() );
+	$_GET = array( 'id' => $tx->id, 'key' => $order->get_order_key() );
+	bsc_maybe_complete_wompi_return();
+	bsc_qa_check( 'failed' === wc_get_order( $order->get_id() )->get_status() && $before_reservation === bsc_qa_stock(), 'Immediate decline on first return releases the reservation before any webhook' );
+	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && $before_reservation === bsc_qa_stock(), 'Duplicate decline does not release a second unit' );
+	$order = bsc_qa_order(); $tx = bsc_qa_transaction( $order, 'PENDING' );
+	$GLOBALS['wp_query']->set( 'order-received', $order->get_id() );
+	$_GET = array( 'id' => $tx->id, 'key' => $order->get_order_key() );
+	$stock = bsc_qa_stock();
+	bsc_maybe_complete_wompi_return();
+	$waiting = wc_get_order( $order->get_id() );
+	bsc_qa_check( bsc_wompi_waiting_for_bank( $waiting ) && $stock === bsc_qa_stock() && ! $waiting->get_date_paid(), 'A verified pending return prevents repeat checkout without marking as paid or adjusting stock' );
+	$other = bsc_qa_transaction( $order, 'DECLINED', '-earlier' );
+	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $other ) ) && 'pending' === wc_get_order( $order->get_id() )->get_status() && $stock === bsc_qa_stock(), 'A different failed attempt cannot release the current bank reservation' );
+	ob_start();
+	bsc_render_wompi_receipt( $waiting->get_id() );
+	$receipt = ob_get_clean();
+	bsc_qa_check( str_contains( $receipt, 'bsc_wompi_check=1' ) && ! str_contains( $receipt, 'data-bsc-wompi-open' ) && ! str_contains( $receipt, $tx->id ), 'An order awaiting its bank shows only a status link, without a second widget or transaction ID' );
+	$_GET = array( 'bsc_wompi_check' => '1', 'key' => $order->get_order_key() );
+	$tx->status = 'APPROVED';
+	bsc_maybe_complete_wompi_return();
+	bsc_maybe_complete_wompi_return();
+	$resolved = wc_get_order( $order->get_id() );
+	bsc_qa_check( $resolved->is_paid() && $resolved->get_transaction_id() === $tx->id && '' === $resolved->get_meta( '_bsc_wompi_pending_id' ), 'Status checks reconcile the stored approval' );
+	bsc_qa_check( $stock === $before_reservation - 1 && bsc_qa_stock() === $stock && 1 === bsc_qa_verify_note_count( $order->get_id() ), 'Repeated status checks preserve the original stock reservation and single verification note' );
 } finally {
 	remove_filter( 'pre_http_request', 'bsc_qa_fake_api', PHP_INT_MAX );
 	Wompi_Portal_Pagos_Main::$settings = $qa_settings;

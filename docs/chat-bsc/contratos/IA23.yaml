@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · IA23 Transcripción de notas de voz
+  version: 0.1.0
+  description: >-
+    Contrato interno, sin rutas HTTP públicas. Describe la configuración, los puertos y los resultados de la
+    transcripción de notas de voz. No modifica openapi.yaml. El audio vive solo en memoria durante la llamada y
+    nunca se guarda. La transcripción es texto no confiable: entra al flujo como un mensaje escrito y pasa por
+    el mismo minimizador y clasificador que cualquier texto. DeepSeek y la API de Claude no aceptan audio, por
+    eso el proveedor de voz es independiente del proveedor de texto.
+servers:
+  - url: /wp-json/bsc-chat/v1
+paths: {}
+x-configuration:
+  secrets:
+    BSC_CHAT_TRANSCRIBER_KEY:
+      description: >-
+        Credencial del proveedor de voz. Se lee con Secrets::get('transcriber') (requiere añadir
+        'transcriber' => 'BSC_CHAT_TRANSCRIBER_KEY' a Secrets::SETTINGS, archivo de seguridad ajeno a IA23).
+        Nunca aparece en registros, errores ni respuestas.
+    BSC_CHAT_META_TOKEN:
+      description: Token de Meta ya existente (Secrets::get('meta_token')). Solo se envía a graph.facebook.com y lookaside.fbsbx.com.
+  settings:
+    channel_switch:
+      type: object
+      description: Interruptor por canal. Apagado por defecto. Un canal ausente equivale a apagado.
+      properties:
+        whatsapp: { type: boolean, default: false }
+        instagram: { type: boolean, default: false }
+    base_url:
+      type: string
+      format: uri
+      description: https, sin credenciales, consulta ni fragmento. El adaptador agrega /v1/audio/transcriptions.
+      example: https://api.openai.com
+    model:
+      type: string
+      pattern: '^[a-zA-Z0-9_.:-]{1,64}$'
+      default: whisper-1
+      description: >-
+        Modelo del proveedor. Con un modelo cuyo nombre empieza por `whisper` se pide `response_format=verbose_json`
+        y son obligatorias la duración (`duration`) y las señales de calidad (`segments[].avg_logprob` y
+        `no_speech_prob`); sin ellas la respuesta es bad_response. Con cualquier otro modelo (por ejemplo
+        gpt-4o-transcribe o gpt-4o-mini-transcribe, que solo admiten `json` o `text`) se pide `json`, la respuesta
+        puede no traer duración ni señales, y la duración se toma de `usage.seconds` (type duration) si existe.
+        La forma exacta de cada modelo se confirma en IA24 (prueba externa).
+    language:
+      type: string
+      default: es
+    timeout_seconds:
+      type: integer
+      minimum: 1
+      maximum: 120
+      default: 20
+    max_seconds:
+      type: integer
+      minimum: 1
+      maximum: 3600
+      default: 90
+      description: Duración máxima. Se comprueba contra la duración declarada por el canal y contra la medida por el proveedor.
+    max_bytes:
+      type: integer
+      minimum: 1
+      default: 1048576
+      description: >-
+        Tamaño máximo (1 MiB). 90 s de ogg/opus de una nota de WhatsApp pesan unos 200-300 KB. Se comprueba contra
+        el tamaño declarado (solo si es un entero decimal; cualquier otro valor se ignora), Content-Length y los
+        bytes leídos.
+    min_confidence:
+      type: number
+      minimum: 0
+      maximum: 1
+      default: 0.5
+      description: >-
+        Umbral de confianza (confidence, o media de exp(avg_logprob) de los segmentos). Regla de fiabilidad: cae a
+        IA16 si la confianza está bajo el umbral, si el promedio de no_speech_prob es >= 0.5 o algún segmento
+        >= 0.8, o si el texto coincide con una frase típica de alucinación sobre silencio. Sin ninguna señal
+        (modelos json) se exige además un mínimo de 12 caracteres sin puntuación. Una señal ausente o fuera de
+        rango nunca se trata como segura.
+    languages:
+      type: array
+      items: { type: string }
+      default: [es]
+      description: Idiomas aceptados. El idioma que informa el proveedor no se reescribe; otro idioma cae a IA16 (language_mismatch). Un idioma ilegible queda como `und`.
+    micro_per_second:
+      type: integer
+      minimum: 1
+      description: Tarifa en microdólares por segundo de audio, para la reserva y el cobro de IA05.
+  allowed_media_types: [audio/ogg, audio/opus, audio/mpeg, audio/mp4, audio/aac, audio/amr]
+  allowed_hosts:
+    exact: [graph.facebook.com, lookaside.fbsbx.com]
+    suffix: [.fbcdn.net, .whatsapp.net, .cdninstagram.com]
+    rules: >-
+      https únicamente, puerto 443, sin credenciales en la URL, sin IP literal, cada etiqueta del host un nombre DNS
+      válido, redirecciones revalidadas a mano (máximo 3). El token de Meta solo viaja al host del primer salto.
+x-ports:
+  Transcriber:
+    method: "transcribe(AudioClip): TranscriptionResult"
+    throws: never
+  AudioSource:
+    method: "fetch(channel, ref): AudioClip|TranscriptionFailure"
+    throws: never
+    ref: 'WhatsApp: id de medio de Graph (solo dígitos). Instagram: URL directa del adjunto en el evento (payload.url).'
+x-use-case:
+  TranscribeVoice:
+    handle: "handle(thread, request, channel, ref, duration_hint?): VoiceOutcome"
+    order: [interruptor, duración declarada, presupuesto IA05 (reserva), descarga, transcripción, conciliación, validación del texto]
+    reservation: >-
+      Siempre max_seconds × micro_per_second, con el id `voice:{request}`. La duración declarada por el canal solo
+      se usa para rechazar si es finita y mayor que max_seconds; si es NaN, infinita, cero o negativa se ignora.
+    settlement: >-
+      Descarga fallida: costo 0. Rechazo inequívoco sin facturación del proveedor (unauthorized, too_large,
+      rate_limited, bad_format, o clave vacía decidida sin red): costo 0, no incierto, así que no cuenta para la
+      pausa diaria por fallos de IA05 ni bloquea las reservas de texto. Demora, 5xx o respuesta inválida tras enviar el
+      audio (timeout, provider_error, bad_response): costo nulo y fallo cierto (conserva la reserva completa y
+      cuenta para la pausa). Éxito: ceil(segundos × micro_per_second) y segundos facturados como entrada; si el
+      proveedor no informa duración, costo nulo sin fallo (queda la reserva).
+    never_stored: [audio]
+    stored_by_flow: >-
+      El flujo guarda el texto como mensaje entrante kind=text con la marca `auto_transcript`, para que la
+      asesora lo vea como transcripción automática junto a la referencia del medio.
+components:
+  schemas:
+    TranscriptionFailure:
+      type: string
+      enum:
+        - disabled
+        - no_budget
+        - too_long
+        - too_large
+        - bad_format
+        - bad_host
+        - redirect
+        - fetch_failed
+        - unauthorized
+        - rate_limited
+        - timeout
+        - provider_error
+        - bad_response
+        - empty
+        - low_confidence
+        - language_mismatch
+      description: >-
+        Todo motivo cae a IA16 (respuesta cortés y traspaso). Ninguno lleva clave, URL firmada, audio ni texto.
+    Transcription:
+      type: object
+      required: [text, language]
+      properties:
+        text: { type: string, maxLength: 8000 }
+        language: { type: string, example: es, description: 'Tal como lo informa el proveedor; "und" si es ilegible.' }
+        seconds: { type: [number, 'null'], minimum: 0, description: Duración facturada por el proveedor; nula si no la informa (modelos json). }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        no_speech: { type: [number, 'null'], minimum: 0, maximum: 1, description: Promedio de no_speech_prob de los segmentos. }
+        no_speech_peak: { type: [number, 'null'], minimum: 0, maximum: 1, description: Máximo de no_speech_prob de un segmento. }
+    VoiceOutcome:
+      type: object
+      description: Texto aceptado (transcription presente) o caída a IA16 (failure presente). Exactamente uno.
+      properties:
+        transcription: { $ref: '#/components/schemas/Transcription' }
+        failure: { $ref: '#/components/schemas/TranscriptionFailure' }
+        automatic: { type: boolean, const: true }
+        marker: { type: string, const: auto_transcript }
+    ProviderStatusMap:
+      type: object
+      description: Proyección fija del estado HTTP del proveedor.
+      properties:
+        '200': { description: 'JSON con text (string). Con whisper también duration y señales de calidad; si falta alguna, bad_response.' }
+        '401_403': { description: unauthorized }
+        '413': { description: too_large }
+        '429': { description: rate_limited }
+        '408_504_demora_cURL_28': { description: timeout }
+        otros: { description: provider_error }
+    MetaFetchStatusMap:
+      type: object
+      properties:
+        '401_403': { description: unauthorized }
+        '429': { description: rate_limited }
+        host_no_permitido: { description: bad_host }
+        redireccion_no_permitida: { description: redirect }
+        tipo_no_permitido: { description: bad_format }
+        tamano_excedido: { description: too_large }
+        otros: { description: fetch_failed }

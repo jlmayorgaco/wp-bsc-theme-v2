@@ -44,7 +44,8 @@ class BSC_Checkout_Cart {
 		$at_stock_limit = null !== $stock_total && (int) $quantity >= $stock_total;
 		$plus_label     = $at_stock_limit ? 'Stock máximo alcanzado' : 'Aumentar cantidad';
 
-		$link = get_permalink( $_product->get_id() );
+		$is_workshop = ! empty( $item['bsc_workshop_slot'] );
+		$link = $is_workshop ? bsc_workshops_public_url() . '#talleres-agenda' : get_permalink( $_product->get_id() );
 
 		[$brand_name, $brand_link] = $this->get_brand_data( $_product );
 
@@ -60,12 +61,14 @@ class BSC_Checkout_Cart {
 			<div class="item__col col2">
 				<div class="row">
 					<div class="col_name_brand">
-						<h5 class="item__name">
+						<h2 class="item__name">
 							<a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $name ); ?></a>
-						</h5>
-						<h5 class="item__brand">
+						</h2>
+						<?php if ( ! $is_workshop ) : ?>
+						<p class="item__brand">
 							<a href="<?php echo esc_url( $brand_link ); ?>"><?php echo esc_html( $brand_name ); ?></a>
-						</h5>
+						</p>
+						<?php endif; ?>
 						<?php if ( $item_data !== '' ) : ?>
 						<div class="item__variants">
 							<?php echo wp_kses_post( $item_data ); ?>
@@ -73,7 +76,7 @@ class BSC_Checkout_Cart {
 						<?php endif; ?>
 					</div>
 					<div class="col_total">
-						<h5 class="item__total"><?php echo wp_kses_post( $price_total ); ?></h5>
+						<p class="item__total"><?php echo wp_kses_post( $price_total ); ?></p>
 					</div>
 				</div>
 				<div

@@ -61,7 +61,8 @@ if ( 'POST' === $request_method && isset( $_POST['email'] ) ) {
 				bsc_bp_send_guest_recovery_email( (int) $user_id );
 			}
 
-			wp_safe_redirect( home_url( '/registro-familia-bubbles/' ) );
+			$from_points = 'bubble-points' === ( $_GET['from'] ?? '' );
+			wp_safe_redirect( home_url( $from_points ? '/mi-cuenta/bubble-points/' : '/registro-familia-bubbles/' ) );
 			exit;
 		}
 

@@ -47,6 +47,7 @@ namespace {
 	function bsc_is_wompi_gateway_id( $id ) { return 'wompi' === $id; }
 	function get_transient( $key ) { return $GLOBALS['consent'][ $key ] ?? false; }
 	function set_transient( $key, $value, $ttl ) { $GLOBALS['consent'][ $key ] = $value; return true; }
+	function delete_transient( $key ) { unset( $GLOBALS['consent'][ $key ] ); }
 	function as_has_scheduled_action( $hook, $args, $group ) { return in_array( $args, $GLOBALS['jobs'], true ); }
 	function as_schedule_single_action( $time, $hook, $args, $group, $unique ) { $GLOBALS['jobs'][] = $args; return 1; }
 	function facebook_for_woocommerce() { return $GLOBALS['meta']; }
@@ -55,7 +56,12 @@ namespace {
 		public function __construct( public string $code, public string $message ) {}
 	}
 	class BSC_DB_Lock {
-		public static function run( $resource, $callback, $timeout = 5 ) { return $callback(); }
+		public static function run( $resource, $callback, $timeout = 5 ) {
+			if ( ! empty( $GLOBALS['lock_failure'] ) ) {
+				throw new RuntimeException( 'Local lock unavailable' );
+			}
+			return $callback();
+		}
 	}
 	class WC_Product {}
 	class WC_Facebookcommerce_Utils {
@@ -165,17 +171,56 @@ namespace {
 	$cron = false;
 	$_COOKIE = $buyer_cookies;
 	$_GET[ BSC_META_PRIVATE_VIEW ] = '1';
+	$_GET['key'] = 'local-order-key';
+	$headers = apply_filters( 'wp_headers', array() );
+	expect_purchase( ! bsc_meta_tracking_allowed() && 'no-referrer' === $headers['Referrer-Policy'], 'A private order URL cannot load Pixel or become a referrer' );
 	bsc_meta_render_wompi_purchase( 2 );
+	bsc_meta_resume_wompi_purchase();
+	expect_purchase( ! $browser, 'Do not emit browser Purchase on a private confirmation URL' );
+	unset( $_GET['key'] );
+	$_GET['s'] = 'sample@example.test';
+	expect_purchase( ! bsc_meta_tracking_allowed(), 'Search terms containing contact details must not load Pixel' );
+	unset( $_GET['s'] );
+	$_COOKIE['bsc_meta_purchase_consent'] = str_repeat( 'b', 32 );
+	bsc_meta_resume_wompi_purchase();
+	expect_purchase( ! $browser, 'Another browser cannot resume the purchase' );
+	$_COOKIE = $buyer_cookies;
+	bsc_meta_resume_wompi_purchase();
 	expect_purchase( $browser['event_id'] === $meta->events[1]['event_id'] && json_encode( $browser['data'] ) === json_encode( $meta->events[1]['custom_data'] ), 'Browser and CAPI must share event ID, amount and catalog data' );
 	expect_purchase( array( 'catalog-item-88' ) === $browser['data']['content_ids'], 'Catalog IDs must come from Meta for WooCommerce' );
+	$browser = array();
+	bsc_meta_resume_wompi_purchase();
+	expect_purchase( ! $browser, 'A further navigation cannot repeat the resumed event' );
+	$plugin = $meta;
+	$meta = null;
+	bsc_meta_render_wompi_purchase( 2 );
+	expect_purchase( ! $browser, 'Unavailable Meta integration must not interrupt the confirmation page' );
+	$meta = $plugin;
+	$order->update_meta_data( '_bsc_payment_review_required', 'voided' );
+	expect_purchase( null === bsc_meta_confirmed_purchase( 2 ), 'Do not send a queued purchase after a verified void' );
+	$order->update_meta_data( '_bsc_payment_review_required', '' );
+	$order->update_meta_data( '_bsc_wompi_approved_environment', 'test' );
+	expect_purchase( null === bsc_meta_confirmed_purchase( 2 ), 'A sandbox payment stays excluded even after the gateway is switched back to production' );
+
+	$retry = new WC_Order( 5 );
+	bsc_meta_capture_purchase_consent( $retry );
+	expect_purchase( bsc_meta_purchase_has_consent( $retry ), 'Original checkout consent stored' );
+	$lock_failure = true;
+	bsc_meta_capture_purchase_consent( $retry );
+	$lock_failure = false;
+	expect_purchase( ! bsc_meta_purchase_has_consent( $retry ), 'Consent storage failure clears stale consent and allows the checkout retry' );
 
 	$order = $orders[3] = new WC_Order( 3 );
 	bsc_meta_capture_purchase_consent( $order );
 	approve_purchase( $order );
 	bsc_meta_queue_wompi_purchase( 3 );
+	$_GET['key'] = 'local-order-key';
+	bsc_meta_render_wompi_purchase( 3 );
+	unset( $_GET['key'] );
 	$_COOKIE['bsc_meta_consent'] = 'denied';
 	$_SERVER['REQUEST_METHOD'] = 'POST';
 	bsc_meta_revoke_purchase_consent();
+	expect_purchase( false === get_transient( 'bsc_return_' . bsc_meta_purchase_consent_key() ), 'Revocation removes the waiting browser event' );
 	$_COOKIE = array();
 	$cron = true;
 	bsc_meta_send_wompi_purchase( 3, 0 );

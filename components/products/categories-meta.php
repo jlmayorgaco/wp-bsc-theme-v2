@@ -82,7 +82,7 @@ class BSC_Product_Category_Meta {
 					if (!empty( $blocks_by_key['skin_type'] )) {
 						$skin_html = implode( ', ', array_map( 'esc_html', $blocks_by_key['skin_type'] ) ) . '.';
 						echo '<details class="bsc__product-detail-category">';
-						echo '<summary>Tipo de Piel</summary>';
+						echo '<summary><h2 class="bsc-product-detail-heading">Tipo de Piel</h2></summary>';
 						echo '<p>Apto para ' . wp_kses_post( $skin_html ) . '</p>';
 						echo '</details>';
 					}
@@ -91,7 +91,7 @@ class BSC_Product_Category_Meta {
 				case 'how_to_use':
 					if (!empty( $blocks_by_key['how_to_use'] )) {
 						echo '<details class="bsc__product-detail-category">';
-						echo '<summary>¿Cómo usar?</summary>';
+						echo '<summary><h2 class="bsc-product-detail-heading">¿Cómo usar?</h2></summary>';
 						foreach ($blocks_by_key['how_to_use'] as $html) {
 							echo '<p>' . esc_html( $html ) . '</p>';
 						}
@@ -102,7 +102,7 @@ class BSC_Product_Category_Meta {
 				case 'rutine_steps':
 					if (!empty( $blocks_by_key['rutine_steps'] )) {
 						echo '<details class="bsc__product-detail-category">';
-						echo '<summary>Paso de la rutina</summary>';
+						echo '<summary><h2 class="bsc-product-detail-heading">Paso de la rutina</h2></summary>';
 						foreach ($blocks_by_key['rutine_steps'] as $html) {
 							echo '<p>' . esc_html( $html ) . '</p>';
 						}

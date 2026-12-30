@@ -1,0 +1,66 @@
+.bsc-chat .bsc-chat__summary {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bsc-line, #dedcdb);
+  background: var(--bsc-panel, #faf9f9);
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-line {
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  gap: 8px;
+  font-size: 14px;
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-line dt {
+  font-weight: 700;
+  color: var(--bsc-muted, #666463);
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-line dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  color: var(--bsc-muted, #666463);
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-suggestion {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bsc-selected, #fdf1f5);
+  border: 1px solid var(--bsc-line, #dedcdb);
+  border-radius: 8px;
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-suggestion h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.bsc-chat .bsc-chat__summary .bsc-chat__sum-suggestion blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.bsc-chat .bsc-chat__summary button:focus-visible {
+  outline: 2px solid var(--bsc-focus, #6b2340);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .bsc-chat .bsc-chat__summary .bsc-chat__sum-line {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .bsc-chat .bsc-chat__summary .bsc-chat__button {
+    width: 100%;
+  }
+}
+
+/*# sourceMappingURL=thread-summary.css.map */

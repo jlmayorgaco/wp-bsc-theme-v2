@@ -1,0 +1,78 @@
+// Tokens exclusivos de la aplicación de Chat BSC (UX03).
+//
+// Se declaran bajo la raíz del módulo (#bsc-chat-app) y llevan el prefijo `--bsc-app-`: no se filtran al resto de WordPress
+// y no se confunden con los tokens compartidos de tokens.css (`.bsc-chat`), de los que toman el color de marca.
+// Mantener el rosa de marca y el texto oscuro: cambiar un valor aquí cambia toda la aplicación; cambiarlo en una regla no.
+//
+// Un token solo puede envolver a otro que NO se redefina más abajo. `--bsc-selected`, `--bsc-surface` y `--bsc-radius` se
+// redefinen en `.bsc-app__frame` (_workspace.scss), así que no se envuelven aquí: un `var()` se resuelve donde se declara.
+
+// Puntos de corte. Un contenedor (@container) no admite variables CSS, por eso son variables de Sass.
+$phone: 760px;
+$tablet: 1120px;
+
+@mixin root {
+	// ---- Color ----
+	// De marca (valor de respaldo = valor de tokens.css, por si la hoja compartida no cargara).
+	--bsc-app-ink: var(--bsc-ink, #303030);
+	--bsc-app-ink-hover: #4b3a40;
+	--bsc-app-muted: var(--bsc-muted, #666463);
+	--bsc-app-line: var(--bsc-line, #dedcdb);
+	--bsc-app-pink: var(--bsc-pink, #f7c0cd);
+	--bsc-app-focus: var(--bsc-focus, #6b2340);
+	--bsc-app-panel: var(--bsc-panel, #faf9f9);
+	--bsc-app-wait: var(--bsc-wait, #fdf4c6);
+	--bsc-app-info: var(--bsc-info, #c7e7f1);
+	--bsc-app-incoming: var(--bsc-incoming, #f4f4f3);
+	--bsc-app-outgoing: var(--bsc-outgoing, #fce6ec);
+	// Propios de la aplicación.
+	--bsc-app-surface: #fff;
+	--bsc-app-canvas: #fdfbfc;
+	--bsc-app-divider: #e9e5e7;
+	--bsc-app-accent: #943050;
+	--bsc-app-rail: #d0527e;
+	--bsc-app-danger: #8a1c1c;
+	--bsc-app-text: #29262a;
+	--bsc-app-scrim: rgb(48 48 48 / 45%);
+	--bsc-app-veil: rgb(255 255 255 / 55%);
+
+	// ---- Tipo ----
+	--bsc-app-font: Helvetica, Arial, sans-serif;
+	--bsc-app-font-inbox: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--bsc-app-font-mono: Consolas, monospace;
+	--bsc-app-fs-2xs: 12px;
+	--bsc-app-fs-xs: 13px;
+	--bsc-app-fs-sm: 14px;
+	--bsc-app-fs-md: 15px;
+	--bsc-app-fs-lg: 16px;
+	--bsc-app-fs-xl: 17px;
+	--bsc-app-fs-2xl: 18px;
+	--bsc-app-fs-title: 24px;
+	--bsc-app-lh: 1.45;
+
+	// ---- Espaciado ----
+	--bsc-app-space-1: 4px;
+	--bsc-app-space-2: 8px;
+	--bsc-app-space-3: 12px;
+	--bsc-app-space-4: 16px;
+	--bsc-app-space-5: 20px;
+	--bsc-app-space-6: 24px;
+	--bsc-app-gutter: 38px;
+
+	// ---- Borde y radio ----
+	--bsc-app-bw: 1px;
+	--bsc-app-bw-strong: 2px;
+	--bsc-app-radius-sm: 4px;
+	--bsc-app-radius-md: 8px;
+	--bsc-app-radius-pill: 999px;
+
+	// ---- Foco ----
+	--bsc-app-focus-width: 2px;
+	--bsc-app-focus-offset: 2px;
+
+	// ---- Medidas ----
+	--bsc-app-touch: 44px;
+	--bsc-app-view-max: 1140px;
+	--bsc-app-state-max: 640px;
+	--bsc-app-dialog-w: 480px;
+}

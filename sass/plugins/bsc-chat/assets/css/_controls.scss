@@ -1,0 +1,130 @@
+// Controles de la app (UX02, UX04): botones y campos. Se incluyen bajo #bsc-chat-app, cada uno en su posición original.
+@use 'base' as *;
+
+// Botones: principal, secundario y sus estados. Va tras el reinicio y antes de la cabecera.
+@mixin buttons {
+	// Botones (UX02). Principal: negro, texto blanco, forma redonda (--solid, --pause y .bsc-conv__button).
+	// Secundario: contorno negro sobre fondo transparente (.bsc-app__button solo, .bsc-conv__button--secondary).
+	// Estados: hover, :focus-visible (contorno global), disabled y busy (aria-busy="true").
+	.bsc-app__button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-block-size: var(--bsc-control-h);
+		padding: var(--bsc-app-space-2) var(--bsc-app-space-6);
+		border: var(--bsc-app-bw) solid $ink;
+		border-radius: var(--bsc-radius-button);
+		background: transparent;
+		color: $ink;
+		font-weight: 600;
+		text-decoration: none;
+		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s;
+
+		&:hover:not(:disabled, [aria-disabled="true"]) {
+			background: var(--bsc-app-outgoing);
+		}
+
+		&--solid,
+		&--pause {
+			color: #fff;
+			background: $ink;
+			border-color: $ink;
+			font-weight: 700;
+
+			&:hover:not(:disabled, [aria-disabled="true"]) {
+				background: var(--bsc-app-ink-hover);
+				color: #fff;
+			}
+		}
+
+		&--pause {
+			// Reserva el ancho de «Estado del bot», «Pausar bot» y «Reanudar bot»: no cambia al llegar el dato.
+			min-inline-size: var(--bsc-pause-w, 9.75rem);
+		}
+
+		&:disabled,
+		&[aria-disabled="true"] {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		&[aria-busy="true"] {
+			cursor: progress;
+
+			&::after {
+				content: "";
+				flex: none;
+				width: 14px;
+				height: 14px;
+				margin-left: 10px;
+				border: var(--bsc-app-bw-strong) solid currentcolor;
+				border-right-color: transparent;
+				border-radius: 50%;
+				animation: bsc-app-spin 0.9s linear infinite;
+			}
+		}
+	}
+}
+
+// Campos: una sola regla para todos. Va al final para ganar a los bloques de cada sección.
+@mixin fields {
+	// ---- Campos (UX02) ----
+	// Una sola regla para todos los campos de la app. El id repetido sube la especificidad por encima de los bloques
+	// de cada sección (que ponían borde 0, alto 40/48 px o su propio radio) y del reset de forms.css de WordPress,
+	// que dibuja la flecha del selector como imagen de fondo y el reset de arriba la borraba.
+	// Quedan fuera: casillas, radios y el buscador de Conversaciones, que es un solo control con una línea inferior.
+	&#bsc-chat-app {
+		select:not([multiple], [size], .bsc-conv__filters *),
+		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *),
+		textarea:not(.bsc-conv__form *) {
+			border: var(--bsc-app-bw) solid var(--bsc-field-border, #303030);
+			border-radius: var(--bsc-radius);
+			background-color: var(--bsc-app-surface);
+			color: $ink;
+		}
+
+		select:not([multiple], [size], .bsc-conv__filters *),
+		input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"], .bsc-conv__filters *) {
+			min-block-size: var(--bsc-control-h);
+			padding-block: 0;
+			padding-inline: 10px;
+			line-height: 1.4;
+		}
+
+		textarea:not(.bsc-conv__form *) {
+			min-block-size: 76px;
+			padding: 10px;
+		}
+
+		select:not([multiple], [size]) {
+			padding-inline-end: 36px;
+			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23303030' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+			background-repeat: no-repeat;
+			background-position: right 12px center;
+			background-size: 12px 8px;
+			appearance: none;
+			text-overflow: ellipsis;
+			cursor: pointer;
+		}
+
+		.bsc-conv__filters select {
+			padding-inline: 2px 20px;
+			background-color: transparent;
+			background-position: right 3px center;
+		}
+
+		select:disabled,
+		input:disabled,
+		textarea:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+
+		select:not(.bsc-conv__filters *):focus-visible,
+		input:not([type="checkbox"], [type="radio"], .bsc-conv__filters *):focus-visible,
+		textarea:focus-visible {
+			border-color: $focus;
+		}
+	}
+}

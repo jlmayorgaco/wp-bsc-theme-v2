@@ -1,0 +1,227 @@
+<?php
+/** Offline regression. No WordPress installation, HTTP requests, real addresses, orders or mail. */
+if ( 'cli' !== PHP_SAPI ) {
+	exit( 1 );
+}
+
+define( 'ABSPATH', __DIR__ );
+define( 'DAY_IN_SECONDS', 86400 );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'MINUTE_IN_SECONDS', 60 );
+$clock = 1800000000;
+$hooks = $settings = $metrics = array();
+$customer = 0;
+$mail_attempts = $tests = 0;
+$allowed = false;
+$gate = true;
+
+function add_action( $name, $fn, ...$rest ) { $GLOBALS['hooks'][ $name ][] = $fn; }
+function add_filter( $name, $fn, ...$rest ) { add_action( $name, $fn ); }
+function has_filter( $name, $fn = null ) {
+	$list = $GLOBALS['hooks'][ $name ] ?? array();
+	return $fn ? in_array( $fn, $list, true ) : (bool) $list;
+}
+function has_action( $name ) { return has_filter( $name ); }
+function apply_filters( $name, $value, ...$args ) {
+	foreach ( $GLOBALS['hooks'][ $name ] ?? array() as $fn ) {
+		$value = $fn( $value, ...$args );
+	}
+	return $value;
+}
+function get_option( $name, $default = false ) { return $GLOBALS['settings'][ $name ] ?? $default; }
+function update_option( $name, $value, $autoload ) { $GLOBALS['settings'][ $name ] = $value; }
+function current_time( $format ) { return 'mysql' === $format ? gmdate( 'Y-m-d H:i:s', $GLOBALS['clock'] ) : $GLOBALS['clock']; }
+function get_current_user_id() { return $GLOBALS['customer']; }
+function get_userdata( $id ) { return (object) array( 'user_email' => 'account' . $id . '@example.invalid' ); }
+function sanitize_email( $v ) { return $v; }
+function is_email( $v ) { return (bool) filter_var( $v, FILTER_VALIDATE_EMAIL ); }
+function wp_cache_delete( ...$args ) {}
+function wp_generate_password( ...$args ) { return str_repeat( 'a', 32 ); }
+function check_ajax_referer( ...$args ) {}
+function wp_send_json_success( $data ) { throw new CaptureResult( $data['captured'] ? 'yes' : 'no' ); }
+function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
+function get_permalink( $id ) { return ''; }
+function wp_get_attachment_image_url( ...$args ) { return ''; }
+function wc_get_checkout_url() { return '/checkout/'; }
+function wc_price( $value ) { return (string) $value; }
+function bsc_metrics_record_counter( $key ) { $GLOBALS['metrics'][] = $key; }
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function WC() { return $GLOBALS['wc']; }
+function wc_get_order( $id ) { return new WC_Order(); }
+function wc_get_product( $id ) { return 42 === $id ? new WC_Product() : false; }
+function bsc_cart_item_stock_key( $line ) { return $line['bsc_product_variant_key']; }
+function bsc_cart_item_has_enough_stock( $line, $qty ) { return $qty <= 3; }
+function bsc_build_product_variant_cart_item_data( $id, $item ) {
+	if ( 'small' !== $item['bsc_product_variant_key'] ) {
+		return new WP_Error();
+	}
+	return array( 'bsc_product_variant_key' => 'small', 'bsc_product_variant_price' => 85 );
+}
+function bsc_marketing_reminder_context( ...$args ) { return array(); }
+function bsc_marketing_reminder_send( $kind, $subject, $send ) {
+	$decision = apply_filters( 'bsc_cart_reminder_allowed', true );
+	if ( true !== $decision ) {
+		return 'issue_open' === $decision ? 'suppressed' : 'blocked';
+	}
+	++$GLOBALS['mail_attempts'];
+	return 'sent'; // No mail transport or template is invoked.
+}
+
+final class CaptureResult extends RuntimeException {}
+final class WP_Error {}
+final class BSC_DB_Lock {
+	public static function run( $resource, $callback, $timeout ) { return $callback(); }
+}
+final class WC_Order {
+	public function get_customer_id() { return 12; }
+	public function get_billing_email() { return 'different@example.invalid'; }
+}
+final class WC_Product {
+	public function is_purchasable() { return true; }
+	public function is_in_stock() { return true; }
+	public function is_sold_individually() { return false; }
+	public function has_enough_stock( $quantity ) { return true; }
+	public function get_name() { return 'Product'; }
+	public function get_id() { return 42; }
+	public function get_price() { return 120; }
+	public function get_price_html() { return '85'; }
+	public function get_image_id() { return 0; }
+}
+final class RecoveryTestCart {
+	public array $lines = array();
+	public int $fail_at = 0;
+	public function get_cart() { return $this->lines; }
+	public function is_empty() { return ! $this->lines; }
+	public function get_total() { return '85'; }
+	public function remove_cart_item( $key ) { unset( $this->lines[ $key ] ); }
+	public function add_to_cart( $id, $qty, $variation, $attributes, $options ) {
+		if ( count( $this->lines ) + 1 === $this->fail_at ) {
+			return false;
+		}
+		$key = 'item' . count( $this->lines );
+		$this->lines[ $key ] = $options + array( 'product_id' => $id, 'data' => new WC_Product(), 'quantity' => $qty );
+		return $key;
+	}
+}
+
+function expect_recovery( bool $condition, string $message ): void {
+	if ( ! $condition ) {
+		throw new RuntimeException( $message );
+	}
+	++$GLOBALS['tests'];
+	echo "PASS $message\n";
+}
+function capture_test_cart(): bool {
+	try {
+		bsc_abandoned_cart_capture();
+	} catch ( CaptureResult $result ) {
+		return 'yes' === $result->getMessage();
+	}
+	throw new RuntimeException( 'Missing capture result' );
+}
+
+require dirname( __DIR__ ) . '/inc/abandoned-cart.php';
+$cart = new RecoveryTestCart();
+$wc = (object) array( 'cart' => $cart );
+$cart->add_to_cart( 42, 1, 0, array(), array( 'bsc_product_variant_key' => 'small', 'bsc_product_variant_price' => 85 ) );
+$_POST = array( 'email' => 'form@example.invalid', 'phone' => '000', 'name' => 'Form' );
+expect_recovery( ! capture_test_cart() && ! bsc_abandoned_cart_get_rows(), 'Guest form data alone cannot create a record' );
+$customer = 12;
+expect_recovery( ! capture_test_cart(), 'No adapter means no capture for an account either' );
+
+add_filter( 'bsc_abandoned_cart_email_consent', static function () {
+	if ( 'exception' === $GLOBALS['allowed'] ) {
+		throw new RuntimeException();
+	}
+	return $GLOBALS['allowed'];
+} );
+$allowed = true;
+expect_recovery( ! capture_test_cart(), 'A permission check alone cannot bypass the shared contact gate' );
+add_filter( 'bsc_cart_reminder_allowed', static fn() => $GLOBALS['gate'] );
+add_action( 'bsc_cart_reminder_outcome', static function () {} );
+foreach ( array( false, 'yes', 'exception' ) as $allowed ) {
+	expect_recovery( ! capture_test_cart(), 'False, ambiguous or unavailable permission stops capture' );
+}
+$allowed = true;
+expect_recovery( capture_test_cart(), 'Verified permission and the shared gate allow a snapshot' );
+$row = bsc_abandoned_cart_get_rows()[0];
+$token = $row['token'];
+expect_recovery( 'account12@example.invalid' === $row['email'] && ! isset( $row['phone'] ) && ! isset( $row['name'] ), 'Checkout fields are ignored' );
+expect_recovery( 'small' === $row['items'][0]['bsc_product_variant_key'] && 85.0 === $row['items'][0]['unit_price'], 'Snapshot records the actual selection and price' );
+expect_recovery( capture_test_cart() && 1 === count( bsc_abandoned_cart_get_rows() ), 'A second capture updates the same snapshot' );
+$cart->lines = array();
+$clock += 5 * HOUR_IN_SECONDS;
+$allowed = false;
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts, 'Revocation before processing stops the reminder' );
+$allowed = true;
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts && ! bsc_abandoned_cart_get_rows()[0]['token'], 'Granting a new permission does not revive a revoked snapshot' );
+bsc_abandoned_cart_save_rows( array( $row ) );
+foreach ( array( 'authorized_at' => '', 'email' => 'new@example.invalid', 'converted_at' => 'done', 'recovered_at' => 'done', 'updated_at' => '2001-01-01 00:00:00' ) as $field => $value ) {
+	$test = array_merge( $row, array( $field => $value ) );
+	expect_recovery( ! bsc_abandoned_cart_can_contact( true, $test ), "Reminder blocked for $field" );
+}
+foreach ( array( 'product_id' => 999, 'quantity' => 4, 'bsc_product_variant_key' => 'deleted', 'unit_price' => 35 ) as $field => $value ) {
+	$test = $row;
+	$test['items'][0][ $field ] = $value;
+	expect_recovery( ! bsc_abandoned_cart_can_contact( true, $test ), "Unavailable selection blocked for $field" );
+}
+$test = $row;
+$test['items'] = array_fill( 0, 4, $row['items'][0] );
+expect_recovery( ! bsc_abandoned_cart_available_items( $test ), 'Combined quantities cannot exceed the stock pool' );
+$gate = 'issue_open';
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts && ! empty( bsc_abandoned_cart_get_rows()[0]['suppressed_at'] ), 'A support issue suppresses contact' );
+$gate = 'withdrawn';
+bsc_abandoned_cart_scheduled();
+$gate = true;
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts && ! empty( bsc_abandoned_cart_get_rows()[0]['stopped_at'] ), 'A permanent opt-out cannot rearm a previous snapshot' );
+bsc_abandoned_cart_save_rows( array( $row ) );
+bsc_abandoned_cart_cancel_empty();
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts && ! bsc_abandoned_cart_get_rows()[0]['token'], 'Removing the last item cancels the previous snapshot' );
+bsc_abandoned_cart_save_rows( array( $row ) );
+$gate = true;
+expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'An unsent token cannot be redeemed' );
+bsc_abandoned_cart_scheduled();
+bsc_abandoned_cart_scheduled();
+expect_recovery( 1 === $mail_attempts, 'The offline sender is reached only once' );
+$sent = bsc_abandoned_cart_get_rows()[0];
+expect_recovery( ! bsc_abandoned_cart_restore( 'invalid' ), 'Invalid link ignored' );
+$customer = 11;
+expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'A different account cannot redeem the link' );
+$customer = 12;
+$allowed = false;
+expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'Permission is checked again on recovery' );
+$allowed = true;
+$clock += 15 * DAY_IN_SECONDS;
+expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'Expiry is checked even before cron cleanup' );
+$clock -= 15 * DAY_IN_SECONDS;
+$test = $sent;
+$test['items'][] = $sent['items'][0];
+$cart->fail_at = 2;
+bsc_abandoned_cart_save_rows( array( $test ) );
+expect_recovery( ! bsc_abandoned_cart_restore( $token ) && $cart->is_empty(), 'A partial restore is rolled back' );
+$cart->fail_at = 0;
+bsc_abandoned_cart_save_rows( array( $sent ) );
+expect_recovery( bsc_abandoned_cart_restore( $token ) && 85 === $cart->lines['item0']['bsc_product_variant_price'], 'Correct account restores exact option and price' );
+expect_recovery( ! bsc_abandoned_cart_restore( $token ) && 1 === count( $cart->lines ), 'Existing session is left intact' );
+$cart->lines = array();
+expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'Consumed token cannot be reused with an empty cart' );
+
+bsc_abandoned_cart_save_rows( array( $row ) );
+bsc_abandoned_cart_mark_converted( 9 );
+bsc_abandoned_cart_mark_converted( 9 );
+bsc_abandoned_cart_scheduled();
+expect_recovery( 1 === $mail_attempts && 1 === count( array_keys( $metrics, 'abandoned_cart_converted', true ) ), 'A later payment matches the account even with different billing details and is counted once' );
+$cart->add_to_cart( 42, 1, 0, array(), array( 'bsc_product_variant_key' => 'small', 'bsc_product_variant_price' => 85 ) );
+expect_recovery( ! capture_test_cart(), 'An old tab cannot rearm a converted cart' );
+unset( $hooks['bsc_cart_reminder_allowed'] );
+bsc_abandoned_cart_save_rows( array( $row ) );
+expect_recovery( 0 === bsc_process_abandoned_carts() && 1 === $mail_attempts, 'Direct worker with no contact adapter remains inactive' );
+$clock += 15 * DAY_IN_SECONDS;
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! bsc_abandoned_cart_get_rows() && 1 === $mail_attempts, 'Retention cleanup continues without any provider' );
+echo "Cart recovery checks passed: $tests\n";

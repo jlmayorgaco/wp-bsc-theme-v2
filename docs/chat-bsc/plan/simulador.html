@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Practicar · Chat BSC</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#302b2e;background:#f6f5f3;--line:#e5dfe0;--pink:#f7c0cd;--ink:#302b2e}
+body,h1,h2,p{margin:0}button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #c8bfc1;min-height:44px;padding:9px 14px;border-radius:7px}button:hover,select:hover{border-color:#302b2e}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #17609b;outline-offset:3px}
+header{background:var(--pink);padding:14px max(4vw,20px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+strong.brand{display:flex;align-items:center;gap:12px;font-size:24px;letter-spacing:3px}header small{margin-left:auto;font-weight:600}
+main{max-width:1180px;margin:auto;padding:30px 22px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;line-height:1.2}h2{font-size:19px;line-height:1.35}
+.toolbar,.rolebar,.actions,.bottom,.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.toolbar{justify-content:space-between;margin:18px 0}.toolbar label{font-size:14px;font-weight:650}select{max-width:100%}
+.rolebar{gap:0;border-bottom:1px solid var(--line);padding:0 20px} .rolebar button{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;min-height:52px;font-size:15px}.rolebar button[aria-pressed=true]{border-color:#ad345e;font-weight:700;color:#852343}
+.board{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.columns{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr)}
+section{padding:24px}aside{padding:24px;border-left:1px solid var(--line);background:#fffcfa}
+.top{justify-content:space-between;margin-bottom:16px}.label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.3px;color:#6a565d}.feed{max-height:320px;min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:5px 10px 10px 0}
+.bubble{background:#f4f3f3;border-radius:4px 14px 14px;padding:12px 16px;max-width:88%;align-self:flex-start;overflow-wrap:anywhere}
+.mine{align-self:flex-end;background:#fbe1e9;border-radius:14px 4px 14px 14px}
+.bubble b{display:block;font-size:12px;margin-bottom:3px;color:#67505c}
+.actions{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.primary{background:var(--ink);color:white;border-color:var(--ink);font-weight:600}.primary:hover{background:#574950}
+aside p{margin:12px 0 18px}#status{font-weight:600;font-size:14px;background:#fff1c8;padding:5px 10px;border-radius:5px}
+ol{padding:0;margin:12px 0;list-style:none}li{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0}li span{color:#6a6267;font-size:14px}li b{margin-left:auto;text-align:right;font-size:14px}a{color:#772047}small,.sub{font-size:14px;color:#625a60}.sub{margin-top:8px}.bottom{justify-content:space-between;margin-top:18px;font-size:14px}#help{font-size:14px;min-height:40px}#refs{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+@media(max-width:760px){main{padding:20px 12px}.columns{display:block}aside{border:0;border-top:1px solid var(--line)}section,aside{padding:16px}.toolbar label{width:100%}select{width:100%}.rolebar{padding:0 5px}.rolebar button{flex:1;padding:5px 3px;font-size:14px}.feed{min-height:100px;max-height:236px}.actions button{width:100%}header{padding:10px 14px;gap:10px}header small{font-size:12px}.bubble{font-size:15px}.toolbar{margin:14px 0}.bottom span{max-width:100%}}
+</style>
+</head>
+<body>
+<header><strong class="brand"><svg viewBox="0 0 44 30" width="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2 3q5 7 10 0t10 0t10 0t10 0M2 13q5 7 10 0t10 0t10 0t10 0M2 23q5 7 10 0t10 0t10 0t10 0"/></svg>BSC</strong><span>Chat / Practicar</span><small>Simulación sin envíos</small></header>
+<main>
+<h1>Ensaya una conversación</h1>
+<p class="sub">Prototipo local con datos inventados. Cambia de rol para ver la misma historia desde otro lado.</p>
+<div class="toolbar"><label for="story">Escenario</label><select id="story"></select><button id="restart">Reiniciar</button></div>
+<div class="board">
+<nav class="rolebar" aria-label="Ver como"><button aria-pressed="true">Clienta</button><button aria-pressed="false">Asesora</button><button aria-pressed="false">Supervisora</button></nav>
+<div class="columns">
+<section>
+<div class="top"><h2 id="channel"></h2><span id="status" role="status"></span></div>
+<div id="feed" class="feed" aria-label="Conversación" tabindex="0"></div>
+<div class="actions"><button id="next" class="primary"></button><button id="problem"></button></div>
+</section>
+<aside>
+<div class="label" id="progress"></div>
+<p id="help" aria-live="polite"></p>
+<h2 id="summary"></h2><ol id="values"></ol>
+<div class="label">Fichas de este caso</div>
+<div id="refs"></div>
+</aside>
+</div>
+</div>
+<div class="bottom"><span>Sin conexión a WordPress, Meta, DeepSeek o pagos. Todo se borra al recargar.</span><a href="SIMULACION.md">Ver criterios de prueba</a></div>
+</main>
+<script>
+'use strict';
+// Cada paso describe una decisión de diseño. No se ejecutan comandos del comercio.
+const stories = [
+['Compra y pago','WhatsApp','VENTA01 VENTA03 VENTA05 VENTA08 PAGO01',[
+ ['Quiero un protector y dos espumas. ¿Cuánto sale?','Preparar combo','Cotizando','Sin aprobar','Aún puedes cambiar cantidades.','Confirma presentaciones y verifica el stock.','No hay pedido ni reserva al preguntar.','Agotar la espuma','Se agotó la espuma. ¿Revisamos otra opción?'],
+ ['Hay un protector de $48.000 y dos espumas de $32.000 cada una. Son $112.000 antes del envío. ¿Confirmas?','Confirmar combo','Por confirmar','3 unidades · $112.000','Comprueba los productos y el subtotal.','Espera una afirmación inequívoca.','Aprobación vinculada a esta revisión de dos líneas.','Responder «Sí 👎»','Prefiero confirmar contigo. ¿Quieres cambiar el combo?'],
+ ['Sí, confirmo los tres productos.','Abrir checkout','Combo aprobado','Subtotal $112.000','La dirección se completa en el checkout.','Genera una acción de pago segura de un solo uso.','Precio y stock se revisan al canjear.','Cambiar el precio','Cambió el precio. Te muestro el total actualizado para que decidas.'],
+ ['Envío $8.000. El total es $120.000. Puedes comprar como invitada.','Simular pago aprobado','Esperando pago','Total $120.000','El pago se hace en la tienda.','Espera la confirmación del proveedor.','Un mensaje de la clienta no acredita el pago.','Pago rechazado','No se aprobó el pago. Tu pedido sigue pendiente.'],
+ ['Pago confirmado. Ya tenemos los datos para preparar tu pedido.','Simular entrega','Pagado','Un pago · $120.000','Puedes consultar el estado de tu pedido.','Verifica entrega, sin pedir de nuevo la dirección.','Un pedido, un ingreso y un recibo.','Repetir notificación de pago','El pago ya estaba registrado. No se duplicó la compra.'],
+ ['El pedido figura entregado. ¿Lo recibiste bien?',null,'Entregado','Un pedido · $120.000','Puedes confirmar o pedir ayuda.','Si hay una novedad, detén la promoción.','Conciliar entrega y ventas netas.','Informar que no llegó','Abrimos una revisión de entrega. Una asesora seguirá contigo.']
+]],
+['Traspaso a una persona','Instagram','VENTA02 MSG01 CAN03 IA29',[
+ ['Me irritó una crema. Quiero hablar con alguien.','Pedir atención humana','Solicitud recibida','Sin venta','No necesitas repetir tu historia.','Prioriza la petición de ayuda.','Este tema impide una respuesta comercial automática.','Intentar vender','Dejamos la recomendación en pausa para que te ayude una persona.'],
+ ['Te paso con una asesora.','Tomar el chat','En espera','Atención humana','Una persona revisará tu consulta.','Abrir el hilo no lo asigna automáticamente.','La generación anterior del bot queda anulada.','Provocar toma simultánea','Una asesora ya está atendiendo el caso.'],
+ ['Soy Lina, te acompaño con la revisión.','Guardar nota interna','Con asesora','Lina asignada','Puedes seguir hablando con Lina.','Guarda la nota interna por separado.','Solo la titular autorizada puede responder.','Recibir respuesta vieja del bot','El bot permanece en pausa. No se envió la sugerencia anterior.'],
+ ['Nota privada · Consultar el lote con el equipo.',null,'En revisión','Atención humana','La conversación queda con Lina.','Solo el equipo ve la nota.','Una nota guardada, cero notas públicas.','Vencer ventana de respuesta','La conversación queda pendiente de un canal habilitado.']
+]],
+['Pausa y respuesta perdida','WhatsApp','SUP01 SUP02 SEC03 SIM03',[
+ ['¿Siguen atendiendo por aquí?','Pausar WhatsApp','Activo','Canal disponible','La atención puede cambiar por canal.','Consulta el alcance antes de confirmar.','Solo WhatsApp. Web e Instagram siguen activos.','Retirar permiso','La solicitud no se ejecutó. El estado no ha cambiado.'],
+ ['Tus mensajes quedan en espera.','Reanudar','Pausado','En espera','Tu consulta se conserva.','No repitas una acción si pierdes el acuse.','Comparar cuenta y versión tras cada cambio.','Perder respuesta al reanudar','Se perdió la respuesta. Se está verificando el estado sin repetir el cambio.'],
+ ['Tu consulta ya está de nuevo en la bandeja de atención.',null,'Activo','Atención disponible','El equipo puede continuar.','Consultar la cola antes de responder.','Una reanudación. Sin cambios en Web ni Instagram.','Probar pausa de otra cuenta','El cambio no afecta a esta conversación.']
+]],
+['Taller y última plaza','Web','CNX03 TAL05 PAGO02',[
+ ['¿Hay cupo para el taller del sábado?','Consultar cupos','Consulta','Sin reserva','Elegir fecha y grupo.','Comprobar la sesión exacta.','Una plaza disponible.','Pedir dos cupos','Solo queda una plaza. ¿Quieres entrar en la lista de espera?'],
+ ['Queda un cupo. ¿Quieres reservarlo?','Confirmar y pagar','Por confirmar','Una plaza libre','Completar el pago en la tienda.','Espera confirmación de la reserva.','Revalidar al convertir la reserva.','Simular otro pago antes','La última plaza se ocupó. Revisaremos el pago antes de confirmar.'],
+ ['Tu plaza quedó confirmada. Presenta tu código al llegar.','Registrar asistencia','Confirmada','Una plaza','El código corresponde a esta sesión.','Validar sesión y asistencia.','Una reserva confirmada, cero plazas libres.','Probar código vencido','Necesitamos revisar ese código. No se registró la asistencia.'],
+ ['Asistencia registrada. Te entregamos el kit.',null,'Asistió','Un kit','Tu asistencia está registrada.','No volver a entregar el kit.','Una sola asistencia y un kit.','Escanear dos veces','Tu asistencia ya quedó registrada.']
+]],
+['Seguimiento y campañas','WhatsApp','BAJA01 SEG02 MKT14 BI15 BI16',[
+ ['Quiero que me avisen cuando vuelva la crema.','Autorizar solo reposición','Solicitud','Sin promociones','Puedes retirar el permiso.','Guardar finalidad y variante.','No inferir permiso de cumpleaños o campaña.','Rechazar contacto','No se programó ningún aviso.'],
+ ['Te avisaremos una vez cuando llegue esa crema.','Adelantar 30 días','Esperando stock','Un aviso pendiente','Solo recibirás el aviso solicitado.','Comprobar stock y permiso al despachar.','La autorización de reposición no habilita anuncios.','Decir «No me escriban más»','Se canceló el aviso pendiente. No hay mensajes promocionales.'],
+ ['La crema que buscabas volvió a estar disponible.','Simular compra','Aviso recibido','Un aviso','Decides si quieres comprarla.','No repetir el aviso si ya se confirmó.','Cero duplicados y cero mensajes al control.','Repetir aviso de stock','El aviso ya fue entregado. No se envió otro.'],
+ ['Tu compra está confirmada.',null,'Pagado','Un pedido · $48.000','No te inscribimos a otras campañas.','La compra cancela recuperaciones pendientes.','Una venta en el libro. Sin permiso publicitario, cero eventos de anuncios.','Devolver el pedido','Devolución conciliada. Ingreso neto de esta compra $0.']
+]]
+];
+const el=id=>document.getElementById(id);
+const roles=[...document.querySelectorAll('nav button')];
+const pick=el('story');
+stories.forEach(([name],i)=>pick.add(new Option(name,i)));
+let step=0,role=0,incident=false;
+function put(parent,tag,text,cls){
+ const node=document.createElement(tag);
+ node.textContent=text;
+ if(cls)node.className=cls;
+ parent.append(node);
+ return node;
+}
+function render(){
+ const [name,channel,links,history]=stories[pick.selectedIndex];
+ const row=history[step];
+ const reconcile=incident&&row[7]==='Perder respuesta al reanudar';
+ const state=incident?(reconcile?'Verificando':'Caso alternativo'):row[2];
+ el('channel').textContent=channel+' · '+(role?'Sara M.':'Tienda BSC');
+ el('status').textContent=state;
+ roles.forEach((b,i)=>b.setAttribute('aria-pressed',String(role===i)));
+ const feed=el('feed');feed.replaceChildren();
+ function message(body,byCustomer,privateNote){
+   const node=put(feed,'div','', 'bubble'+(byCustomer===(role===0)?' mine':''));
+   put(node,'b',privateNote?'Equipo · Nota privada':byCustomer?(role?'Sara M.':'Tú'):'BSC');
+   put(node,'span',body.replace('Nota privada · ',''));
+ }
+ history.slice(0,step+1).forEach(([body],i)=>{
+   const privateNote=body.startsWith('Nota privada');
+   if(privateNote&&!role)return;
+   message(body,i===0||body.startsWith('Sí, confirmo'),privateNote);
+ });
+ if(incident&&role)put(feed,'small','Prueba · '+row[7]);
+ if(incident)message(row[8],false,false);
+ feed.scrollTop=feed.scrollHeight;
+ el('progress').textContent='Paso '+(step+1)+' de '+history.length+' · '+roles[role].textContent;
+ el('help').textContent=incident?(reconcile?'Consultar la versión de la cuenta antes de volver a intentar.':'Este caso alternativo se detiene aquí. Vuelve al paso previo para probar otra decisión.'):row[4+role];
+ el('summary').textContent=['Tu consulta','Seguimiento','Control del ensayo'][role];
+ const values=el('values');values.replaceChildren();
+ const pairs=[['Canal',channel],['Situación',incident?state:row[3]]];
+ if(role===2)pairs.push(['Mensajes reales','0'],['Cobros reales','$0'],['Proveedores','Sin conexión']);
+ for(const [key,value] of pairs){const li=put(values,'li','');put(li,'span',key);put(li,'b',value)}
+ el('refs').replaceChildren();
+ links.split(' ').forEach(id=>put(el('refs'),'a',id).href='tickets/'+id+'.md');
+ el('next').textContent=incident?(reconcile?'Consultar estado':'Volver al paso previo'):row[1]||'Siguiente historia';
+ el('problem').hidden=incident;
+ el('problem').textContent=row[7];
+}
+function reset(){step=0;incident=false;render()}
+roles.forEach((b,i)=>b.onclick=()=>{role=i;render()});
+pick.onchange=reset;el('restart').onclick=reset;
+el('next').onclick=()=>{
+ const row=stories[pick.selectedIndex][3][step];
+ if(incident){if(row[7]==='Perder respuesta al reanudar')step++;incident=false}
+ else if(row[1])step++;
+ else{pick.selectedIndex=(pick.selectedIndex+1)%stories.length;step=0}
+ render();
+};
+el('problem').onclick=()=>{incident=true;render();el('next').focus()};
+render();
+</script>
+</body>
+</html>

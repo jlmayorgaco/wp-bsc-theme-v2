@@ -11,8 +11,10 @@ class BSC_Checkout_Review_Summary {
 		$this->cart = WC()->cart;
 	}
 
-	public function render(): void {
-		bsc_recalculate_checkout_totals();
+	public function render( bool $calculate = true ): void {
+		if ( $calculate ) {
+			bsc_recalculate_checkout_totals();
+		}
 
 		$summary        = bsc_get_checkout_summary_payload();
 		$cart_count     = (int) $summary['cart_count'];
@@ -25,7 +27,7 @@ class BSC_Checkout_Review_Summary {
 			$cart_count !== 1 ? 's' : ''
 		);
 
-		echo '<div class="bsc bsc__review-summary" id="bsc-review-summary">';
+		echo '<div class="bsc bsc__review-summary" id="bsc-review-summary" aria-live="polite" aria-atomic="true">';
 		echo '  <div class="review-summary__container">';
 		if ( $this->cart->needs_shipping() ) {
 			$this->render_free_shipping_progress();
@@ -37,18 +39,29 @@ class BSC_Checkout_Review_Summary {
 			'review-summary__subtotal'
 		);
 
-		$this->render_row(
-			'Subtotal con descuento',
-			$summary['subtotal_discounted_html'],
-			'review-summary__subtotal-discounted'
-		);
+		if ( $summary['subtotal_html'] !== $summary['subtotal_discounted_html'] ) {
+			$this->render_row(
+				'Subtotal con descuento',
+				$summary['subtotal_discounted_html'],
+				'review-summary__subtotal-discounted'
+			);
+		}
 
 		if ( $this->cart->needs_shipping() ) {
 			$this->render_row(
 				$shipping_label,
-				$summary['shipping_total_html'],
+				preg_replace( '/^env[ií]o\s+/iu', '', $summary['shipping_total_html'] ),
 				'review-summary__shipping'
 			);
+		}
+
+		foreach ( $this->cart->get_fees() as $fee ) {
+			if ( 0.0 !== (float) $fee->total ) {
+				$this->render_row( esc_html( $fee->name ), wc_price( $fee->total ), 'review-summary__fee-' . sanitize_key( $fee->id ) );
+			}
+		}
+		if ( (float) $this->cart->get_total_tax() > 0 ) {
+			$this->render_row( 'Impuestos', wc_price( $this->cart->get_total_tax() ), 'review-summary__tax' );
 		}
 
 		$this->render_row(
@@ -81,7 +94,7 @@ class BSC_Checkout_Review_Summary {
 		}
 
 		$percent = max( 0, min( 100, (int) ( $progress['percent'] ?? 0 ) ) );
-		$bucket  = (int) ( round( $percent / 10 ) * 10 );
+		$bucket  = ! empty( $progress['qualified'] ) ? 100 : min( 90, (int) ( round( $percent / 10 ) * 10 ) );
 		$class   = ! empty( $progress['qualified'] )
 			? 'review-summary__shipping-progress is-qualified shipping-progress--' . $bucket
 			: 'review-summary__shipping-progress shipping-progress--' . $bucket;

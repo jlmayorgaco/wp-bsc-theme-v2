@@ -1,28 +1,37 @@
 jQuery(function ($) {
-  const requiredFieldLabels = {
-    billing_first_name: 'Nombres',
-    billing_last_name: 'Apellidos',
-    billing_cedula: 'Numero de cedula',
-    billing_email: 'Correo electronico',
-    billing_phone: 'Numero de telefono',
-    billing_country: 'Selecciona un pais',
-    billing_state: 'Selecciona un departamento',
-    billing_city: 'Selecciona una ciudad',
-    billing_postcode: 'Codigo postal',
-    billing_address_1: 'Direccion de entrega',
-  };
-
-  const shippingToggleSelector = '#ship_to_different_address';
-
-  const requiredFieldLabelsIfShippingEnabled = {
-    shipping_country: 'Selecciona un pais',
-    shipping_state: 'Selecciona un departamento',
-    shipping_city: 'Selecciona una ciudad',
-    shipping_postcode: 'Codigo postal',
-    shipping_address_1: 'Direccion de entrega',
-  };
+  // A gateway lookup can fail while the cart and totals are still valid.
+  // Refresh WooCommerce's payment fragment only. Never replay a checkout.
+  const retryPayment = '[data-bsc-retry-payment]';
+  const checkoutForm = document.querySelector('form[name="checkout"]');
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', function (event) {
+      const button = checkoutForm.querySelector(retryPayment);
+      if (!button) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      button.focus();
+    }, true);
+    $(checkoutForm).on('click', retryPayment, function () {
+      const button = this;
+      if (button.disabled) return;
+      button.disabled = true;
+      const label = button.textContent;
+      button.textContent = 'Consultando medios de pago…';
+      const finish = () => {
+        $(document.body).off('updated_checkout.bscGateways', finish);
+        window.clearTimeout(timer);
+        button.disabled = false;
+        button.textContent = label;
+        const current = checkoutForm.querySelector(retryPayment);
+        if (current && current.offsetWidth) current.focus();
+      };
+      const timer = window.setTimeout(finish, 15000);
+      $(document.body).one('updated_checkout.bscGateways', finish).trigger('update_checkout');
+    });
+  }
 
   function triggerWiggle($el) {
+    if (!$el.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     $el.removeClass('wiggle-animation');
     void $el[0].offsetWidth;
     $el.addClass('wiggle-animation');
@@ -36,7 +45,7 @@ jQuery(function ($) {
     $wrapper.addClass('has-error');
     $input.attr('aria-invalid', 'true');
     triggerWiggle($wrapper);
-    $input.one('input change', () => {
+    $input.off('.bscRequired').one('input.bscRequired change.bscRequired', () => {
       $wrapper.removeClass('has-error');
       $input.removeAttr('aria-invalid');
     });
@@ -45,21 +54,21 @@ jQuery(function ($) {
   function scrollToFirstError($form) {
     const $firstError = $form.find('.has-error').first();
     if ($firstError.length) {
-      $firstError[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const control = $firstError.find('input:enabled, select:enabled, textarea:enabled').first()[0];
+      if (control) control.focus({ preventScroll: true });
+      $firstError[0].scrollIntoView({ behavior: 'instant', block: 'center' });
     }
   }
 
   function isFieldEmpty($input) {
-    return $input.is('select')
-      ? !$input.val() || $input.prop('selectedIndex') === 0
-      : !$input.val().trim();
+    return !String($input.val() || '').trim();
   }
 
   function showCheckoutNotice(message, type) {
     let $notice = $('#bsc-checkout-notice');
 
     if (!$notice.length) {
-      $notice = $('<div id="bsc-checkout-notice" class="bsc__coupon-notice"></div>');
+      $notice = $('<div id="bsc-checkout-notice" class="bsc__coupon-notice" role="alert"></div>');
       $('form[name="checkout"]').prepend($notice);
     }
 
@@ -75,31 +84,25 @@ jQuery(function ($) {
   function validateRequiredFields($form) {
     let hasError = false;
 
-    $.each(requiredFieldLabels, function (fieldName) {
-      const $input = $form.find(`[name="${fieldName}"]`);
-      if ($input.length && isFieldEmpty($input)) {
+    // WooCommerce determines which fields are required for this order and country.
+    $form.find('.bsc__checkout-form .form-row').each(function () {
+      const $input = $(this).find('input:not([type=hidden]):enabled,select:enabled,textarea:enabled').first();
+      if (!$input.length || !$input.is(':visible')) return;
+      if (!$input.is('[required],[aria-required=true]') && !$(this).hasClass('validate-required')) return;
+      if (isFieldEmpty($input)) {
         markError($input);
         hasError = true;
       }
     });
 
-    if ($(shippingToggleSelector).is(':checked')) {
-      $.each(requiredFieldLabelsIfShippingEnabled, function (fieldName) {
-        const $input = $form.find(`[name="${fieldName}"]`);
-        if ($input.length && isFieldEmpty($input)) {
-          markError($input);
-          hasError = true;
-        }
-      });
-    }
-
     return hasError;
   }
 
   function toggleShippingVisibility() {
-    const state = $('#billing_state').val();
+    const state = $('input[name="ship_to_different_address"]:checked').length ? $('#shipping_state').val() : $('#billing_state').val();
     const $shippingRow = $('#review-summary__shipping').closest('.review-summary__row');
     const msgId = 'bsc-shipping-pending-msg';
+    if (!$shippingRow.length) return;
 
     if (!state) {
       $shippingRow.hide();
@@ -107,7 +110,7 @@ jQuery(function ($) {
         $shippingRow.after(
           '<div id="' + msgId + '" class="review-summary__row bsc-shipping-pending-row">' +
           '<div class="review-summary__label bsc-shipping-pending-notice">' +
-          'Selecciona tu departamento para ver el valor del envio.' +
+          'Selecciona tu departamento para ver el valor del envío.' +
           '</div></div>'
         );
       }
@@ -119,18 +122,24 @@ jQuery(function ($) {
 
   window.bscToggleShippingVisibility = toggleShippingVisibility;
 
-  let shippingRefreshTimer = null;
   let isReloadingBillingCity = false;
+  let cityLoadFailed = false;
   let cityReloadRequest = null;
   let cityReloadSequence = 0;
 
-  function queueShippingSummaryRefresh() {
-    clearTimeout(shippingRefreshTimer);
-    shippingRefreshTimer = setTimeout(() => {
-      if (typeof window.refreshReviewSummary === 'function') {
-        window.refreshReviewSummary();
-      }
-    }, 180);
+  function cityError(xhr) {
+    cityLoadFailed = true;
+    isReloadingBillingCity = false;
+    const $row = $('#billing_city_field');
+    $row.removeAttr('aria-busy').find('.bsc-city-retry, .bsc-city-status').remove();
+    $row.find('#billing_city option:first-child').text('Ciudades sin cargar');
+    const seconds = Number(xhr?.getResponseHeader('Retry-After'));
+    const message = seconds > 0 && seconds <= 60
+      ? 'No pudimos cargar las ciudades. Espera ' + seconds + (seconds === 1 ? ' segundo.' : ' segundos.')
+      : 'No pudimos cargar las ciudades. Reintenta antes de pagar.';
+    $('<span>', { class: 'bsc-city-status', role: 'alert', text: message }).appendTo($row);
+    $('<button>', { type: 'button', class: 'bsc-city-retry', text: 'Reintentar cargar ciudades' })
+      .on('click', () => $('#billing_state').trigger('change')).appendTo($row);
   }
 
   function setupCityLoader() {
@@ -146,6 +155,7 @@ jQuery(function ($) {
       cityReloadRequest = $.ajax({
         url: bsc_ajax.ajax_url,
         method: 'POST',
+        timeout: 15000,
         data: {
           action: 'bsc_reload_city_fields',
           billing_country: country,
@@ -154,6 +164,8 @@ jQuery(function ($) {
         },
         beforeSend: () => {
           isReloadingBillingCity = true;
+          cityLoadFailed = false;
+          $('#billing_city_field').attr('aria-busy', 'true').find('.bsc-city-retry, .bsc-city-status').remove();
 
           const $city = $('#billing_city');
           if ($city.length) {
@@ -164,17 +176,14 @@ jQuery(function ($) {
           }
 
           toggleShippingVisibility();
-          queueShippingSummaryRefresh();
-          $(document.body).trigger('update_checkout');
         },
         success: function (response) {
           if (requestSequence !== cityReloadSequence) {
             return;
           }
 
-          if (!response.success) {
-            isReloadingBillingCity = false;
-            showCheckoutNotice('Error al cargar las ciudades. Por favor recarga la pagina.', 'error');
+          if (!response?.success || !response.data?.html) {
+            cityError();
             return;
           }
 
@@ -183,16 +192,14 @@ jQuery(function ($) {
           $(document.body).trigger('city_to_select');
           updateCityPlaceholder();
           toggleShippingVisibility();
-          queueShippingSummaryRefresh();
           $(document.body).trigger('update_checkout');
         },
-        error: (_xhr, statusText) => {
+        error: (xhr, statusText) => {
           if (statusText === 'abort' || requestSequence !== cityReloadSequence) {
             return;
           }
 
-          isReloadingBillingCity = false;
-          showCheckoutNotice('Hubo un problema al cargar las ciudades.', 'error');
+          cityError(xhr);
         },
         complete: () => {
           if (requestSequence === cityReloadSequence) {
@@ -209,12 +216,12 @@ jQuery(function ($) {
       }
 
       toggleShippingVisibility();
-      queueShippingSummaryRefresh();
       $(document.body).trigger('update_checkout');
     });
   }
 
   function updateCityPlaceholder() {
+    $('#billing_city').attr('aria-label', 'Selecciona una ciudad');
     $('#billing_city option:first-child').text('Selecciona una ciudad');
   }
 
@@ -238,21 +245,100 @@ jQuery(function ($) {
 
   init();
 
-  $(document.body).on('updated_checkout', function () {
+  $(document.body).on('updated_checkout', function (_event, response) {
     toggleShippingVisibility();
-    if (typeof refreshReviewSummary === 'function') {
+    if (!response?.fragments?.['#bsc-review-summary'] && typeof refreshReviewSummary === 'function') {
       refreshReviewSummary();
     }
   });
 
-  $('form[name="checkout"]').on('submit', function (e) {
-    const $form = $(this);
-    const hasError = validateRequiredFields($form);
+  const form = document.querySelector('form[name="checkout"]');
+  if (!form) return;
 
-    if (hasError) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+  // WooCommerce locks #payment while refreshing. A failed review can leave it
+  // locked indefinitely, so keep recovery outside that fragment and never retry an order.
+  const $review = $(form).find('#order_review');
+  const $status = $('<div>', { class: 'bsc-review-status', role: 'status', hidden: true }).prependTo($review);
+  const $message = $('<p>').appendTo($status);
+  const $retry = $('<button>', { type: 'button', class: 'bsc-review-retry', text: 'Actualizar total' })
+    .on('click', () => {
+      $retry.prop('disabled', true);
+      $(document.body).trigger('update_checkout');
+    }).appendTo($status);
+  let activeReview = null;
+  let failedReview = false;
+
+  function showReviewStatus(failed) {
+    $message.text(failed ? 'No pudimos actualizar el total. Reintenta antes de pagar.' : 'Actualizando el total…');
+    $retry.prop('disabled', !failed);
+    $status.prop('hidden', false);
+  }
+
+  $(document).on('ajaxSend.bscReview', function (_event, xhr, settings) {
+    const url = new URL(settings.url, window.location.href);
+    if (url.origin !== window.location.origin || url.searchParams.get('wc-ajax') !== 'update_order_review') return;
+
+    activeReview = xhr;
+    if (failedReview) showReviewStatus(false);
+    function failReview() {
+      if (xhr !== activeReview) return;
+      failedReview = true;
+      $(form).addClass('bsc-review-failed');
+      showReviewStatus(true);
+    }
+
+    const timer = window.setTimeout(failReview, 15000);
+    xhr.always(() => window.clearTimeout(timer));
+    xhr.fail((_request, reason) => {
+      // When a newer change supersedes this request, WooCommerce cancels it first.
+      if (reason === 'abort') window.setTimeout(failReview, 0);
+      else failReview();
+    });
+    xhr.done(response => {
+      if (xhr !== activeReview || response?.reload === true) return;
+      const payment = response?.fragments?.['.woocommerce-checkout-payment'];
+      if (typeof payment !== 'string' || !payment.trim() || !form.querySelector('#payment')) {
+        failReview();
+        return;
+      }
+      activeReview = null;
+      failedReview = false;
+      $(form).removeClass('bsc-review-failed');
+      $status.prop('hidden', true);
+    });
+  });
+
+  // Validate before WooCommerce handles submit, including keyboard submissions.
+  form.addEventListener('submit', function (event) {
+    if (form.querySelector('.bsc-checkout-cart--controls.is-busy, #apply_coupon.bsc-loading, .checkout-cart__item .loading')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showCheckoutNotice('Espera a que se actualice tu bolsa.', 'error');
+      return;
+    }
+    if (activeReview || failedReview) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if ($status.prop('hidden')) showReviewStatus(false);
+      if (!$retry.prop('disabled')) $retry.trigger('focus');
+      return;
+    }
+    if (isReloadingBillingCity || cityLoadFailed) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showCheckoutNotice(cityLoadFailed ? 'Reintenta cargar las ciudades antes de pagar.' : 'Espera a que carguen las ciudades.', 'error');
+      const control = document.querySelector('.bsc-city-retry') || document.getElementById('billing_state');
+      if (control) control.focus();
+      return;
+    }
+    const $form = $(form);
+    if (validateRequiredFields($form)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const first = $form.find('.has-error :input').first();
+      const label = first.attr('aria-label') || first.attr('placeholder') || 'campo obligatorio';
+      showCheckoutNotice('Revisa el campo «' + label + '».', 'error');
       scrollToFirstError($form);
     }
-  });
+  }, true);
 });

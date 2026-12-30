@@ -75,6 +75,8 @@ class WC_Order {
 	public function set_transaction_id( $id ): void { $this->transaction_id = $id; }
 	public function get_meta( $key, $single = true ) { return $this->meta[ $key ] ?? ''; }
 	public function update_meta_data( $key, $value ): void { $this->meta[ $key ] = $value; }
+	public function delete_meta_data( $key ): void { unset( $this->meta[ $key ] ); }
+	public function needs_payment(): bool { return in_array( $this->status, array( 'pending', 'failed' ), true ); }
 	public function read_meta_data( $force = false ): void { $this->meta = $GLOBALS['db'][ $this->id ]->meta; }
 	public function is_paid(): bool { return in_array( $this->status, array( 'processing', 'completed' ), true ); }
 	public function get_date_paid() { return $this->date_paid; }
@@ -184,6 +186,13 @@ $GLOBALS['db'][69087]->transaction_id = 'original-approved';
 $GLOBALS['db'][69087]->meta['_bsc_wompi_approved_id'] = 'original-approved';
 expect_payment( 200 === process_event() && 'original-approved' === wc_get_order(69087)->transaction_id && 'multiple_approved_transactions' === wc_get_order(69087)->get_meta('_bsc_payment_review_required'), 'A second approved transaction is flagged without replacing the settled payment.' );
 expect_payment( 200 === process_event() && 1 === count($GLOBALS['notes']), 'Duplicate conflicting approvals must not duplicate review notes.' );
+reset_payment( 'processing' );
+$GLOBALS['db'][69087]->date_paid = true;
+$GLOBALS['db'][69087]->transaction_id = 'original-voided';
+$GLOBALS['db'][69087]->meta['_bsc_wompi_approved_id'] = 'original-voided';
+$GLOBALS['db'][69087]->meta['_bsc_payment_review_required'] = 'voided';
+expect_payment( 200 === process_event() && 'voided' === wc_get_order( 69087 )->get_meta( '_bsc_payment_review_required' ), 'Another approval cannot hide a verified void.' );
+expect_payment( 200 === process_event() && 1 === count( $GLOBALS['notes'] ), 'Reviewing an approval after a void is idempotent.' );
 
 foreach ( array( 'GET', 'bad_body', 'bad_signature', 'wrong_environment', 'wrong_type', 'missing_secret', 'oversized' ) as $failure ) {
 	reset_payment();
@@ -230,6 +239,19 @@ expect_payment( 200 === process_event() && 'processing' === wc_get_order(69087)-
 $GLOBALS['api_transaction']->status = 'VOIDED';
 expect_payment( 200 === process_event() && 'voided' === wc_get_order(69087)->get_meta('_bsc_payment_review_required') && 'processing' === wc_get_order(69087)->status, 'A settled void requires review, not stock reversal.' );
 
+foreach ( array( 'DECLINED', 'ERROR', 'VOIDED' ) as $terminal ) {
+	reset_payment();
+	$_GET = array( 'id' => 'test-transaction', 'key' => 'test_order_key', 'bsc_wompi_status' => 'APPROVED' );
+	$GLOBALS['api_transaction']->status = $terminal;
+	bsc_maybe_complete_wompi_return();
+	expect_payment( 'failed' === wc_get_order( 69087 )->status && ! wc_get_order( 69087 )->date_paid, 'First return can be terminal before PENDING or webhook: ' . $terminal );
+	$saves = $GLOBALS['save_calls'];
+	expect_payment( 200 === process_event() && $saves === $GLOBALS['save_calls'], 'A later notification cannot fail the order twice: ' . $terminal );
+	reset_payment();
+	$GLOBALS['db'][69087]->meta['_bsc_wompi_pending_id'] = 'another-pending';
+	$GLOBALS['api_transaction']->status = $terminal;
+	expect_payment( 200 === process_event() && 'pending' === wc_get_order( 69087 )->status && bsc_wompi_waiting_for_bank( wc_get_order( 69087 ) ), 'Preserve a different active bank attempt on late ' . $terminal );
+}
 foreach ( array( 'native', 'custom' ) as $return ) {
 	reset_payment();
 	$_GET = array('id'=>'test-transaction','key'=>'test_order_key','bsc_wompi_status'=>'DECLINED');
@@ -254,11 +276,25 @@ $GLOBALS['api_transaction']->status = 'PENDING';
 bsc_maybe_complete_wompi_return();
 bsc_maybe_complete_wompi_return();
 expect_payment( ! wc_get_order(69087)->date_paid && 1 === count($GLOBALS['jobs']), 'Pending browser returns queue one durable recovery.' );
+expect_payment( bsc_wompi_waiting_for_bank( wc_get_order(69087) ), 'Pending browser return suppresses a second widget before webhook delivery.' );
 $GLOBALS['api_transaction']->status = 'APPROVED';
 $job = array_values($GLOBALS['jobs'])[0];
 $GLOBALS['jobs'] = array();
 call_user_func_array('bsc_wompi_retry_transaction',$job['args']);
 expect_payment( wc_get_order(69087)->date_paid && ! $GLOBALS['jobs'], 'The background job confirms approval after the browser is gone.' );
+expect_payment( '' === wc_get_order(69087)->get_meta('_bsc_wompi_pending_id'), 'Confirmed payment clears the pending marker.' );
+reset_payment();
+$_GET = array('bsc_wompi_check'=>'1','id'=>'test-transaction','key'=>'test_order_key');
+bsc_maybe_complete_wompi_return();
+expect_payment( 0 === $GLOBALS['api_calls'] && ! $GLOBALS['jobs'], 'A status check cannot start a lookup from a URL transaction alone.' );
+$GLOBALS['db'][69087]->meta['_bsc_wompi_pending_id'] = 'test-transaction';
+$_GET = array('bsc_wompi_check'=>'1','key'=>'wrong-key');
+bsc_maybe_complete_wompi_return();
+expect_payment( 0 === $GLOBALS['api_calls'], 'Checking a pending transfer requires the correct order key.' );
+$_GET = array('bsc_wompi_check'=>'1','key'=>'test_order_key','id'=>'ignored-browser-id');
+$GLOBALS['api_transaction']->status = 'DECLINED';
+bsc_maybe_complete_wompi_return();
+expect_payment( 'failed' === wc_get_order(69087)->get_status() && ! bsc_wompi_waiting_for_bank( wc_get_order(69087) ), 'A verified decline clears the pending transfer and permits retry.' );
 reset_payment();
 $GLOBALS['api_transaction'] = null;
 expect_payment( 503 === process_event(), 'API outage starts durable recovery from the signed ID.' );

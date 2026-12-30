@@ -1,0 +1,2098 @@
+{
+  "F01": {
+    "status": "done",
+    "owner": "luna-F01",
+    "updated": "2026-12-18T15:45:15.861Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F02": {
+    "status": "done",
+    "owner": "luna-F02",
+    "updated": "2026-12-18T15:45:16.030Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F03": {
+    "status": "done",
+    "owner": "luna-F03",
+    "updated": "2026-12-18T15:45:16.198Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F07": {
+    "status": "done",
+    "owner": "luna-F07",
+    "updated": "2026-12-18T15:45:16.367Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "F08": {
+    "status": "done",
+    "owner": "luna-F08",
+    "updated": "2026-12-18T15:45:16.521Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-1.md",
+    "reviewer": "codex-review",
+    "integrated": "262c2945eddf20c6c11414eb20000145a26d0f67"
+  },
+  "DB01": {
+    "status": "done",
+    "owner": "luna-DB01",
+    "updated": "2026-12-18T16:10:45.087Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F04": {
+    "status": "done",
+    "owner": "luna-F04",
+    "updated": "2026-12-18T16:10:45.201Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F05": {
+    "status": "done",
+    "owner": "luna-F05",
+    "updated": "2026-12-18T16:10:45.313Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "F06": {
+    "status": "done",
+    "owner": "luna-F06",
+    "updated": "2026-12-18T16:10:45.425Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "CAT01": {
+    "status": "done",
+    "owner": "luna-CAT01",
+    "updated": "2026-12-18T16:10:45.567Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "IA01": {
+    "status": "done",
+    "owner": "luna-IA01",
+    "updated": "2026-12-18T16:10:45.700Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "IN01": {
+    "status": "done",
+    "owner": "luna-IN01",
+    "updated": "2026-12-18T16:10:45.811Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "BI01": {
+    "status": "done",
+    "owner": "luna-BI01",
+    "updated": "2026-12-18T16:10:45.923Z",
+    "evidence": "docs/chat-bsc/evidencia/ola-2.md",
+    "reviewer": "codex-review",
+    "integrated": "9e6af4f946e5e963982f05bcdcb33aab4d9c01e4"
+  },
+  "DB02": {
+    "status": "done",
+    "owner": "luna-DB02",
+    "updated": "2026-12-18T17:22:34.659Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "BI02": {
+    "status": "done",
+    "owner": "luna-BI02",
+    "updated": "2026-12-18T17:22:35.705Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "UI01": {
+    "status": "done",
+    "owner": "luna-UI01",
+    "updated": "2026-12-18T17:22:35.357Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "CAT02": {
+    "status": "done",
+    "owner": "luna-CAT02",
+    "updated": "2026-12-18T17:22:34.776Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA02": {
+    "status": "done",
+    "owner": "luna-IA02",
+    "updated": "2026-12-18T17:22:34.890Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA03": {
+    "status": "done",
+    "owner": "luna-IA03",
+    "updated": "2026-12-18T17:22:35.006Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "IA06": {
+    "status": "done",
+    "owner": "luna-IA06",
+    "updated": "2026-12-18T17:22:35.123Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "TAL01": {
+    "status": "done",
+    "owner": "luna-TAL01",
+    "updated": "2026-12-18T17:22:35.581Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "META02": {
+    "status": "done",
+    "owner": "luna-META02",
+    "updated": "2026-12-18T17:22:35.240Z",
+    "evidence": "ola-3/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "b211f73154d2084b1fa2e4e2aa50c2a410eb104e"
+  },
+  "DB03": {
+    "status": "done",
+    "owner": "luna-DB03",
+    "updated": "2026-12-18T17:49:17.400Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "HTTP01": {
+    "status": "done",
+    "owner": "luna-HTTP01",
+    "updated": "2026-12-18T17:49:17.507Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "DB04": {
+    "status": "done",
+    "owner": "luna-DB04",
+    "updated": "2026-12-18T17:49:17.833Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "IA04": {
+    "status": "done",
+    "owner": "luna-IA04",
+    "updated": "2026-12-18T17:49:17.941Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META03": {
+    "status": "done",
+    "owner": "luna-META03",
+    "updated": "2026-12-18T17:49:18.047Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META04": {
+    "status": "done",
+    "owner": "luna-META04",
+    "updated": "2026-12-18T17:49:18.154Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "BI06": {
+    "status": "done",
+    "owner": "luna-BI06",
+    "updated": "2026-12-18T17:49:18.373Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "META06": {
+    "status": "done",
+    "owner": "luna-META06",
+    "updated": "2026-12-18T17:49:18.262Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "CAT03": {
+    "status": "done",
+    "owner": "luna-CAT03",
+    "updated": "2026-12-18T17:49:17.614Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "CAT04": {
+    "status": "done",
+    "owner": "luna-CAT04",
+    "updated": "2026-12-18T17:49:17.723Z",
+    "evidence": "ola-4/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "0f9d21d60dae861b00606b6b1ec731ecff21e289"
+  },
+  "SALE01": {
+    "status": "done",
+    "owner": "luna-SALE01",
+    "updated": "2026-12-18T21:03:00.025Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IA07": {
+    "status": "done",
+    "owner": "luna-IA07",
+    "updated": "2026-12-18T21:02:59.156Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "OUT01": {
+    "status": "done",
+    "owner": "luna-OUT01",
+    "updated": "2026-12-18T21:02:59.757Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IN03": {
+    "status": "done",
+    "owner": "luna-IN03",
+    "updated": "2026-12-18T21:02:59.408Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IA05": {
+    "status": "done",
+    "owner": "luna-IA05",
+    "updated": "2026-12-18T21:02:59.019Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "CAT06": {
+    "status": "done",
+    "owner": "luna-CAT06",
+    "updated": "2026-12-18T21:02:58.854Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "META01": {
+    "status": "done",
+    "owner": "luna-META01",
+    "updated": "2026-12-18T21:02:59.582Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "UI02": {
+    "status": "done",
+    "owner": "luna-UI02",
+    "updated": "2026-12-18T21:02:59.894Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "CAT05": {
+    "status": "done",
+    "owner": "luna-CAT05",
+    "updated": "2026-12-18T21:02:58.699Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "BI07": {
+    "status": "done",
+    "owner": "luna-BI07",
+    "updated": "2026-12-18T21:03:00.189Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "IN02": {
+    "status": "done",
+    "owner": "luna-IN02",
+    "updated": "2026-12-18T21:02:59.281Z",
+    "evidence": "ola-5/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "8e397ea731f8d11bac8d587e8d9fc29024f2d7bf"
+  },
+  "UI07": {
+    "status": "done",
+    "owner": "luna-UI07",
+    "updated": "2026-12-18T21:49:34.861Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "META05": {
+    "status": "done",
+    "owner": "luna-META05",
+    "updated": "2026-12-18T21:49:34.455Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "OUT02": {
+    "status": "done",
+    "owner": "luna-OUT02",
+    "updated": "2026-12-18T21:49:34.733Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "SALE06": {
+    "status": "done",
+    "owner": "luna-SALE06",
+    "updated": "2026-12-18T21:49:34.984Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "OPS02": {
+    "status": "done",
+    "owner": "luna-OPS02",
+    "updated": "2026-12-18T21:49:34.588Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "IN04": {
+    "status": "done",
+    "owner": "luna-IN04",
+    "updated": "2026-12-18T21:49:34.327Z",
+    "evidence": "ola-6/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "35749db8bbfcf51f21991af13f5aff5ec24efcd6"
+  },
+  "HTTP02": {
+    "status": "done",
+    "owner": "luna-HTTP02",
+    "updated": "2026-12-18T22:50:29.961Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "META07": {
+    "status": "done",
+    "owner": "luna-META07",
+    "updated": "2026-12-18T22:50:30.330Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "CRM01": {
+    "status": "done",
+    "owner": "luna-CRM01",
+    "updated": "2026-12-18T22:50:30.719Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "CRM02": {
+    "status": "done",
+    "owner": "luna-CRM02",
+    "updated": "2026-12-18T22:50:31.113Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "OUT05": {
+    "status": "done",
+    "owner": "luna-OUT05",
+    "updated": "2026-12-18T22:50:31.463Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "OUT08": {
+    "status": "done",
+    "owner": "luna-OUT08",
+    "updated": "2026-12-18T22:50:31.838Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "BI03": {
+    "status": "done",
+    "owner": "luna-BI03",
+    "updated": "2026-12-18T22:50:32.182Z",
+    "evidence": "ola-7/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "67d520596a88d9f22265290ff701250e3c134b98"
+  },
+  "IA08": {
+    "status": "done",
+    "owner": "luna-IA08",
+    "updated": "2026-12-18T23:22:38.016Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "OPS01": {
+    "status": "done",
+    "owner": "luna-OPS01",
+    "updated": "2026-12-18T23:22:38.353Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "UI03": {
+    "status": "done",
+    "owner": "luna-UI03",
+    "updated": "2026-12-18T23:22:38.765Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "UI04": {
+    "status": "done",
+    "owner": "luna-UI04",
+    "updated": "2026-12-18T23:22:39.234Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "SALE02": {
+    "status": "done",
+    "owner": "luna-SALE02",
+    "updated": "2026-12-18T23:22:39.641Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "CRM03": {
+    "status": "done",
+    "owner": "luna-CRM03",
+    "updated": "2026-12-18T23:22:40.003Z",
+    "evidence": "ola-8/informe.md",
+    "reviewer": "codex-review",
+    "integrated": "d3db4bcfa468f6ec4b0509751f68011f8f01e6fb"
+  },
+  "F09": {
+    "status": "done",
+    "owner": "sonnet-F09",
+    "updated": "2026-12-19T01:03:15.543Z",
+    "evidence": "evidencia/F09.md",
+    "reviewer": "revisor-F09",
+    "integrated": "3872b57"
+  },
+  "IA09": {
+    "status": "done",
+    "owner": "sonnet-IA09",
+    "updated": "2026-12-19T00:27:47.332Z",
+    "evidence": "evidencia/IA09.md",
+    "reviewer": "revisor-IA09",
+    "integrated": "12d06ef"
+  },
+  "UI05": {
+    "status": "done",
+    "owner": "sonnet-UI05",
+    "updated": "2026-12-19T00:27:12.651Z",
+    "evidence": "evidencia/UI05.md",
+    "reviewer": "revisor-UI05",
+    "integrated": "daba7c5"
+  },
+  "UI06": {
+    "status": "done",
+    "owner": "sonnet-UI06",
+    "updated": "2026-12-19T00:56:43.539Z",
+    "evidence": "evidencia/UI06.md",
+    "reviewer": "revisor-UI06",
+    "integrated": "b628cd0"
+  },
+  "CX07": {
+    "status": "done",
+    "owner": "sonnet-CX07",
+    "updated": "2026-12-19T00:36:26.963Z",
+    "evidence": "evidencia/CX07.md",
+    "reviewer": "revisor-CX07",
+    "integrated": "47b9606"
+  },
+  "CX05": {
+    "status": "done",
+    "owner": "sonnet-CX05",
+    "updated": "2026-12-19T00:36:25.869Z",
+    "evidence": "evidencia/CX05.md",
+    "reviewer": "revisor-CX05",
+    "integrated": "11d22e2"
+  },
+  "IA12": {
+    "status": "done",
+    "owner": "sonnet-IA12",
+    "updated": "2026-12-19T01:06:23.044Z",
+    "evidence": "evidencia/IA12.md",
+    "reviewer": "revisor-IA12",
+    "integrated": "c0f3230"
+  },
+  "IA15": {
+    "status": "done",
+    "owner": "sonnet-IA15",
+    "updated": "2026-12-19T01:11:40.629Z",
+    "evidence": "evidencia/IA15.md",
+    "reviewer": "revisor-IA15",
+    "integrated": "3630ccb"
+  },
+  "IA16": {
+    "status": "done",
+    "owner": "sonnet-IA16",
+    "updated": "2026-12-19T00:46:48.615Z",
+    "evidence": "evidencia/IA16.md",
+    "reviewer": "revisor-IA16",
+    "integrated": "ee64b90"
+  },
+  "IA21": {
+    "status": "done",
+    "owner": "sonnet-IA21",
+    "updated": "2026-12-19T00:42:09.840Z",
+    "evidence": "evidencia/IA21.md",
+    "reviewer": "revisor-IA21",
+    "integrated": "738aa54"
+  },
+  "MKT03": {
+    "status": "done",
+    "owner": "sonnet-MKT03",
+    "updated": "2026-12-19T00:47:05.693Z",
+    "evidence": "evidencia/MKT03.md",
+    "reviewer": "revisor-MKT03",
+    "integrated": "f314da8"
+  },
+  "SALE03": {
+    "status": "done",
+    "owner": "sonnet-SALE03",
+    "updated": "2026-12-19T01:06:51.555Z",
+    "evidence": "evidencia/SALE03.md",
+    "reviewer": "revisor-SALE03",
+    "integrated": "1b9624b"
+  },
+  "CX08": {
+    "status": "done",
+    "owner": "sonnet-CX08",
+    "updated": "2026-12-19T01:02:13.007Z",
+    "evidence": "evidencia/CX08.md",
+    "reviewer": "revisor-CX08",
+    "integrated": "b6e8aeb"
+  },
+  "NEG10": {
+    "status": "done",
+    "owner": "sonnet-NEG10",
+    "updated": "2026-12-19T04:12:41.388Z",
+    "evidence": "evidencia/NEG10.md",
+    "reviewer": "revisor-NEG10",
+    "integrated": "63c5600"
+  },
+  "OPS03": {
+    "status": "done",
+    "owner": "sonnet-OPS03",
+    "updated": "2026-12-19T04:25:49.099Z",
+    "evidence": "evidencia/OPS03.md",
+    "reviewer": "revisor-OPS03",
+    "integrated": "e61f491"
+  },
+  "ADM01": {
+    "status": "done",
+    "owner": "sonnet-ADM01",
+    "updated": "2026-12-19T04:20:41.731Z",
+    "evidence": "evidencia/ADM01.md",
+    "reviewer": "revisor-ADM01",
+    "integrated": "cf7e873"
+  },
+  "CX06": {
+    "status": "done",
+    "owner": "sonnet-CX06",
+    "updated": "2026-12-19T04:36:01.956Z",
+    "evidence": "evidencia/CX06.md",
+    "reviewer": "revisor-CX06",
+    "integrated": "f49b02b"
+  },
+  "ADM11": {
+    "status": "done",
+    "owner": "sonnet-ADM11",
+    "updated": "2026-12-19T04:45:57.621Z",
+    "evidence": "evidencia/ADM11.md",
+    "reviewer": "revisor-ADM11",
+    "integrated": "f9bd4d2"
+  },
+  "ADM12": {
+    "status": "done",
+    "owner": "sonnet-ADM12",
+    "updated": "2026-12-19T04:33:27.435Z",
+    "evidence": "evidencia/ADM12.md",
+    "reviewer": "revisor-ADM12",
+    "integrated": "817386b"
+  },
+  "QA01": {
+    "status": "done",
+    "owner": "sonnet-QA01",
+    "updated": "2026-12-19T05:15:26.440Z",
+    "evidence": "evidencia/QA01.md",
+    "reviewer": "revisor-QA01",
+    "integrated": "d94adb7"
+  },
+  "OPS07": {
+    "status": "done",
+    "owner": "sonnet-OPS07",
+    "updated": "2026-12-19T11:35:06.833Z",
+    "evidence": "evidencia/OPS07.md",
+    "reviewer": "revisor-OPS07",
+    "integrated": "4b2fd4e"
+  },
+  "UI08": {
+    "status": "done",
+    "owner": "sonnet-UI08",
+    "updated": "2026-12-19T05:57:13.116Z",
+    "evidence": "evidencia/UI08.md",
+    "reviewer": "revisor-UI08",
+    "integrated": "35ccbbf"
+  },
+  "IA23": {
+    "status": "done",
+    "owner": "sonnet-IA23",
+    "updated": "2026-12-19T11:59:09.297Z",
+    "evidence": "evidencia/IA23.md",
+    "reviewer": "revisor-IA23",
+    "integrated": "beaa0b9"
+  },
+  "WEB01": {
+    "status": "done",
+    "owner": "sonnet-WEB01",
+    "updated": "2026-12-19T12:07:09.683Z",
+    "evidence": "evidencia/WEB01.md",
+    "reviewer": "revisor-WEB01",
+    "integrated": "438e4fd"
+  },
+  "ADM05": {
+    "status": "done",
+    "owner": "sonnet-ADM05",
+    "updated": "2026-12-19T12:05:23.177Z",
+    "evidence": "evidencia/ADM05.md",
+    "reviewer": "revisor-ADM05",
+    "integrated": "81f6551"
+  },
+  "IA13": {
+    "status": "done",
+    "owner": "sonnet-IA13",
+    "updated": "2026-12-19T12:44:15.749Z",
+    "evidence": "evidencia/IA13.md",
+    "reviewer": "revisor-IA13",
+    "integrated": "d6df79e"
+  },
+  "IA17": {
+    "status": "done",
+    "owner": "sonnet-IA17",
+    "updated": "2026-12-19T12:32:35.405Z",
+    "evidence": "evidencia/IA17.md",
+    "reviewer": "revisor-IA17",
+    "integrated": "05a9f37"
+  },
+  "WEB02": {
+    "status": "done",
+    "owner": "sonnet-WEB02",
+    "updated": "2026-12-19T13:50:54.271Z",
+    "evidence": "evidencia/WEB02.md",
+    "reviewer": "revisor-WEB02",
+    "integrated": "bcc7cc8"
+  },
+  "ADM02": {
+    "status": "done",
+    "owner": "sonnet-ADM02",
+    "updated": "2026-12-19T13:09:26.005Z",
+    "evidence": "evidencia/ADM02.md",
+    "reviewer": "revisor-ADM02",
+    "integrated": "d2ffb10"
+  },
+  "IA18": {
+    "status": "done",
+    "owner": "sonnet-IA18",
+    "updated": "2026-12-19T12:57:44.541Z",
+    "evidence": "evidencia/IA18.md",
+    "reviewer": "revisor-IA18",
+    "integrated": "81ffdc3"
+  },
+  "IA14": {
+    "status": "done",
+    "owner": "sonnet-IA14",
+    "updated": "2026-12-19T13:28:15.760Z",
+    "evidence": "evidencia/IA14.md",
+    "reviewer": "revisor-IA14",
+    "integrated": "4f4a6be"
+  },
+  "ADM03": {
+    "status": "done",
+    "owner": "sonnet-ADM03",
+    "updated": "2026-12-19T13:54:24.624Z",
+    "evidence": "evidencia/ADM03.md",
+    "reviewer": "revisor-ADM03",
+    "integrated": "677a4ba"
+  },
+  "ADM18": {
+    "status": "done",
+    "owner": "sonnet-ADM18",
+    "updated": "2026-12-19T16:52:59.280Z",
+    "evidence": "evidencia/ADM18.md",
+    "reviewer": "revisor-ADM18",
+    "integrated": "8487c9d"
+  },
+  "WEB05": {
+    "status": "done",
+    "owner": "sonnet-WEB05",
+    "updated": "2026-12-19T14:43:26.526Z",
+    "evidence": "evidencia/WEB05.md",
+    "reviewer": "revisor-WEB05",
+    "integrated": "7154b4c"
+  },
+  "ADM04": {
+    "status": "done",
+    "owner": "sonnet-ADM04",
+    "updated": "2026-12-19T14:18:47.222Z",
+    "evidence": "evidencia/ADM04.md",
+    "reviewer": "revisor-ADM04",
+    "integrated": "f49454c"
+  },
+  "IA20": {
+    "status": "done",
+    "owner": "sonnet-IA20",
+    "updated": "2026-12-19T14:36:43.787Z",
+    "evidence": "evidencia/IA20.md",
+    "reviewer": "revisor-IA20",
+    "integrated": "8bd8898"
+  },
+  "CX02": {
+    "status": "done",
+    "owner": "sonnet-CX02",
+    "updated": "2026-12-19T14:59:03.268Z",
+    "evidence": "evidencia/CX02.md",
+    "reviewer": "revisor-CX02",
+    "integrated": "17b4581"
+  },
+  "NEG01": {
+    "status": "done",
+    "owner": "sonnet-NEG01",
+    "updated": "2026-12-19T14:41:51.789Z",
+    "evidence": "evidencia/NEG01.md",
+    "reviewer": "revisor-NEG01",
+    "integrated": "4f88b47"
+  },
+  "WEB03": {
+    "status": "done",
+    "owner": "sonnet-WEB03",
+    "updated": "2026-12-19T16:31:49.242Z",
+    "evidence": "evidencia/WEB03.md",
+    "reviewer": "revisor-WEB03",
+    "integrated": "aa3157b"
+  },
+  "WEB04": {
+    "status": "done",
+    "owner": "sonnet-WEB04",
+    "updated": "2026-12-19T16:25:53.598Z",
+    "evidence": "evidencia/WEB04.md",
+    "reviewer": "revisor-WEB04",
+    "integrated": "07ac3b7"
+  },
+  "CX01": {
+    "status": "done",
+    "owner": "sonnet-CX01",
+    "updated": "2026-12-19T15:10:30.079Z",
+    "evidence": "evidencia/CX01.md",
+    "reviewer": "revisor-CX01",
+    "integrated": "15eb7d8"
+  },
+  "CX03": {
+    "status": "done",
+    "owner": "sonnet-CX03",
+    "updated": "2026-12-19T16:51:19.938Z",
+    "evidence": "evidencia/CX03.md",
+    "reviewer": "revisor-CX03",
+    "integrated": "8032819"
+  },
+  "NEG02": {
+    "status": "done",
+    "owner": "sonnet-NEG02",
+    "updated": "2026-12-19T16:54:41.830Z",
+    "evidence": "evidencia/NEG02.md",
+    "reviewer": "revisor-NEG02",
+    "integrated": "387b647"
+  },
+  "IA25": {
+    "status": "done",
+    "owner": "sonnet-IA25",
+    "updated": "2026-12-19T17:47:40.175Z",
+    "evidence": "evidencia/IA25.md",
+    "reviewer": "revisor-IA25",
+    "integrated": "15ed22d"
+  },
+  "ADM06": {
+    "status": "done",
+    "owner": "sonnet-ADM06",
+    "updated": "2026-12-19T17:25:01.840Z",
+    "evidence": "evidencia/ADM06.md",
+    "reviewer": "revisor-ADM06",
+    "integrated": "85af2bd"
+  },
+  "IA19": {
+    "status": "done",
+    "owner": "sonnet-IA19",
+    "updated": "2026-12-19T17:45:50.234Z",
+    "evidence": "evidencia/IA19.md",
+    "reviewer": "revisor-IA19",
+    "integrated": "19b7c63"
+  },
+  "CX04": {
+    "status": "done",
+    "owner": "sonnet-CX04",
+    "updated": "2026-12-19T17:49:23.547Z",
+    "evidence": "evidencia/CX04.md",
+    "reviewer": "revisor-CX04",
+    "integrated": "8bc47cc"
+  },
+  "ADM19": {
+    "status": "done",
+    "owner": "sonnet-ADM19",
+    "updated": "2026-12-19T18:21:48.550Z",
+    "evidence": "evidencia/ADM19.md",
+    "reviewer": "revisor-ADM19",
+    "integrated": "76ae397"
+  },
+  "ADM14": {
+    "status": "done",
+    "owner": "sonnet-ADM14",
+    "updated": "2026-12-19T18:17:40.955Z",
+    "evidence": "evidencia/ADM14.md",
+    "reviewer": "revisor-ADM14",
+    "integrated": "6944fd6"
+  },
+  "NEG05": {
+    "status": "done",
+    "owner": "sonnet-NEG05",
+    "updated": "2026-12-19T18:13:44.377Z",
+    "evidence": "evidencia/NEG05.md",
+    "reviewer": "revisor-NEG05",
+    "integrated": "4bdf3d5"
+  },
+  "NEG06": {
+    "status": "done",
+    "owner": "sonnet-NEG06",
+    "updated": "2026-12-19T18:39:45.397Z",
+    "evidence": "evidencia/NEG06.md",
+    "reviewer": "revisor-NEG06",
+    "integrated": "11578ca"
+  },
+  "SALE04": {
+    "status": "done",
+    "owner": "sonnet-SALE04",
+    "updated": "2026-12-19T19:35:01.773Z",
+    "evidence": "evidencia/SALE04.md",
+    "reviewer": "revisor-SALE04",
+    "integrated": "4bc7e99"
+  },
+  "SALE07": {
+    "status": "done",
+    "owner": "sonnet-SALE07",
+    "updated": "2026-12-19T18:55:50.106Z",
+    "evidence": "evidencia/SALE07.md",
+    "reviewer": "revisor-SALE07",
+    "integrated": "8c8763b"
+  },
+  "NEG07": {
+    "status": "done",
+    "owner": "sonnet-NEG07",
+    "updated": "2026-12-19T19:12:17.553Z",
+    "evidence": "evidencia/NEG07.md",
+    "reviewer": "revisor-NEG07",
+    "integrated": "0f8526d"
+  },
+  "ADM09": {
+    "status": "done",
+    "owner": "sonnet-ADM09",
+    "updated": "2026-12-19T19:14:54.055Z",
+    "evidence": "evidencia/ADM09.md",
+    "reviewer": "revisor-ADM09",
+    "integrated": "b6b1730"
+  },
+  "OPS06": {
+    "status": "done",
+    "owner": "sonnet-OPS06",
+    "updated": "2026-12-19T20:11:30.816Z",
+    "evidence": "evidencia/OPS06.md",
+    "reviewer": "revisor-OPS06",
+    "integrated": "74da5e2"
+  },
+  "ADM13": {
+    "status": "done",
+    "owner": "sonnet-ADM13",
+    "updated": "2026-12-19T20:04:20.698Z",
+    "evidence": "evidencia/ADM13.md",
+    "reviewer": "revisor-ADM13",
+    "integrated": "8f51888"
+  },
+  "SALE05": {
+    "status": "done",
+    "owner": "sonnet-SALE05",
+    "updated": "2026-12-19T21:30:29.080Z",
+    "evidence": "evidencia/SALE05.md",
+    "reviewer": "revisor-SALE05",
+    "integrated": "7c48016"
+  },
+  "ADM10": {
+    "status": "done",
+    "owner": "sonnet-ADM10",
+    "updated": "2026-12-19T21:39:56.940Z",
+    "evidence": "evidencia/ADM10.md",
+    "reviewer": "revisor-ADM10",
+    "integrated": "8fb202b"
+  },
+  "ADM20": {
+    "status": "done",
+    "owner": "sonnet-ADM20",
+    "updated": "2026-12-19T22:27:17.305Z",
+    "evidence": "evidencia/ADM20.md",
+    "reviewer": "revisor-ADM20",
+    "integrated": "5153f0b"
+  },
+  "SALE08": {
+    "status": "done",
+    "owner": "sonnet-SALE08",
+    "updated": "2026-12-19T22:24:04.817Z",
+    "evidence": "evidencia/SALE08.md",
+    "reviewer": "revisor-SALE08",
+    "integrated": "d008095"
+  },
+  "POS01": {
+    "status": "done",
+    "owner": "sonnet-POS01",
+    "updated": "2026-12-19T22:06:31.403Z",
+    "evidence": "evidencia/POS01.md",
+    "reviewer": "revisor-POS01",
+    "integrated": "db5a4ed"
+  },
+  "POS02": {
+    "status": "done",
+    "owner": "sonnet-POS02",
+    "updated": "2026-12-19T23:08:45.852Z",
+    "evidence": "evidencia/POS02.md",
+    "reviewer": "revisor-POS02",
+    "integrated": "1036588"
+  },
+  "NEG03": {
+    "status": "done",
+    "owner": "sonnet-NEG03",
+    "updated": "2026-12-19T23:21:47.517Z",
+    "evidence": "evidencia/NEG03.md",
+    "reviewer": "revisor-NEG03",
+    "integrated": "722988a"
+  },
+  "OUT03": {
+    "status": "done",
+    "owner": "sonnet-OUT03",
+    "updated": "2026-12-19T23:11:37.149Z",
+    "evidence": "evidencia/OUT03.md",
+    "reviewer": "revisor-OUT03",
+    "integrated": "0e0646b"
+  },
+  "ADM21": {
+    "status": "done",
+    "owner": "sonnet-ADM21",
+    "updated": "2026-12-19T23:02:13.629Z",
+    "evidence": "evidencia/ADM21.md",
+    "reviewer": "revisor-ADM21",
+    "integrated": "9b4951f"
+  },
+  "APP01": {
+    "status": "done",
+    "owner": "sonnet-APP01",
+    "updated": "2026-12-20T00:01:09.480Z",
+    "evidence": "evidencia/APP01.md",
+    "reviewer": "coordinador",
+    "integrated": "56a6bef"
+  },
+  "CON01": {
+    "status": "done",
+    "owner": "sonnet-CON01",
+    "updated": "2026-12-19T23:49:15.344Z",
+    "evidence": "evidencia/CON01.md",
+    "reviewer": "coordinador",
+    "integrated": "78012dc"
+  },
+  "CON02": {
+    "status": "done",
+    "owner": "sonnet-CON02",
+    "updated": "2026-12-20T00:14:41.718Z",
+    "evidence": "evidencia/CON02.md",
+    "reviewer": "coordinador",
+    "integrated": "26dde96"
+  },
+  "APP02": {
+    "status": "done",
+    "owner": "sonnet-APP02",
+    "updated": "2026-12-20T00:41:27.864Z",
+    "evidence": "evidencia/APP02.md",
+    "reviewer": "coordinador",
+    "integrated": "ba8cd80"
+  },
+  "CON03": {
+    "status": "done",
+    "owner": "sonnet-CON03",
+    "updated": "2026-12-20T00:57:51.940Z",
+    "evidence": "evidencia/CON03.md",
+    "reviewer": "coordinador",
+    "integrated": "e64047b"
+  },
+  "CON04": {
+    "status": "done",
+    "owner": "sonnet-CON04",
+    "updated": "2026-12-20T01:32:42.949Z",
+    "evidence": "evidencia/CON04.md",
+    "reviewer": "coordinador",
+    "integrated": "3cd6428"
+  },
+  "APP06": {
+    "status": "done",
+    "owner": "sonnet-APP06",
+    "updated": "2026-12-20T01:29:16.476Z",
+    "evidence": "evidencia/APP06.md",
+    "reviewer": "coordinador",
+    "integrated": "14a6823"
+  },
+  "MVP01": {
+    "status": "done",
+    "owner": "sonnet-MVP01",
+    "updated": "2026-12-20T02:34:11.353Z",
+    "evidence": "evidencia/MVP01.md",
+    "reviewer": "coordinador",
+    "integrated": "25a90e3"
+  },
+  "APP03": {
+    "status": "done",
+    "owner": "sonnet-APP03",
+    "updated": "2026-12-20T04:37:15.407Z",
+    "evidence": "evidencia/APP03.md",
+    "reviewer": "coordinador",
+    "integrated": "a01f250"
+  },
+  "OUT04": {
+    "status": "done",
+    "owner": "sonnet-OUT04",
+    "updated": "2026-12-20T04:08:21.222Z",
+    "evidence": "evidencia/OUT04.md",
+    "reviewer": "coordinador",
+    "integrated": "5654bd7"
+  },
+  "NEG04": {
+    "status": "done",
+    "owner": "sonnet-NEG04",
+    "updated": "2026-12-20T04:11:57.771Z",
+    "evidence": "evidencia/NEG04.md",
+    "reviewer": "coordinador",
+    "integrated": "e8f0fbc"
+  },
+  "OUT06": {
+    "status": "done",
+    "owner": "sonnet-OUT06",
+    "updated": "2026-12-20T04:26:32.028Z",
+    "evidence": "evidencia/OUT06.md",
+    "reviewer": "coordinador",
+    "integrated": "7bd3f5d"
+  },
+  "BI05": {
+    "status": "done",
+    "owner": "sonnet-BI05",
+    "updated": "2026-12-20T04:20:36.772Z",
+    "evidence": "evidencia/BI05.md",
+    "reviewer": "coordinador",
+    "integrated": "3b9111e"
+  },
+  "BI04": {
+    "status": "done",
+    "owner": "sonnet-BI04",
+    "updated": "2026-12-20T04:33:26.792Z",
+    "evidence": "evidencia/BI04.md",
+    "reviewer": "coordinador",
+    "integrated": "6faeb03"
+  },
+  "OUT07": {
+    "status": "done",
+    "owner": "sonnet-OUT07",
+    "updated": "2026-12-20T04:51:57.866Z",
+    "evidence": "evidencia/OUT07.md",
+    "reviewer": "coordinador",
+    "integrated": "2e89060"
+  },
+  "POS04": {
+    "status": "done",
+    "owner": "sonnet-POS04",
+    "updated": "2026-12-20T04:42:09.253Z",
+    "evidence": "evidencia/POS04.md",
+    "reviewer": "coordinador",
+    "integrated": "498fca6"
+  },
+  "APP04": {
+    "status": "done",
+    "owner": "sonnet-APP04",
+    "updated": "2026-12-20T05:17:04.232Z",
+    "evidence": "evidencia/APP04.md",
+    "reviewer": "coordinador",
+    "integrated": "e0f7a0a"
+  },
+  "POS03": {
+    "status": "done",
+    "owner": "sonnet-POS03",
+    "updated": "2026-12-20T04:58:55.782Z",
+    "evidence": "evidencia/POS03.md",
+    "reviewer": "coordinador",
+    "integrated": "34d4467"
+  },
+  "TAL02": {
+    "status": "done",
+    "owner": "sonnet-TAL02",
+    "updated": "2026-12-20T05:08:03.474Z",
+    "evidence": "evidencia/TAL02.md",
+    "reviewer": "coordinador",
+    "integrated": "ab05c92"
+  },
+  "MKT01": {
+    "status": "done",
+    "owner": "sonnet-MKT01",
+    "updated": "2026-12-20T05:20:56.536Z",
+    "evidence": "evidencia/MKT01.md",
+    "reviewer": "coordinador",
+    "integrated": "efab83b"
+  },
+  "TAL03": {
+    "status": "done",
+    "owner": "sonnet-TAL03",
+    "updated": "2026-12-20T05:28:44.580Z",
+    "evidence": "evidencia/TAL03.md",
+    "reviewer": "coordinador",
+    "integrated": "63994ac"
+  },
+  "BI08": {
+    "status": "done",
+    "owner": "sonnet-BI08",
+    "updated": "2026-12-20T05:24:34.978Z",
+    "evidence": "evidencia/BI08.md",
+    "reviewer": "coordinador",
+    "integrated": "7fe1aa7"
+  },
+  "APP05": {
+    "status": "done",
+    "owner": "sonnet-APP05",
+    "updated": "2026-12-20T06:15:16.712Z",
+    "evidence": "evidencia/APP05.md",
+    "reviewer": "coordinador",
+    "integrated": "e179679"
+  },
+  "TAL04": {
+    "status": "done",
+    "owner": "sonnet-TAL04",
+    "updated": "2026-12-20T05:49:10.715Z",
+    "evidence": "evidencia/TAL04.md",
+    "reviewer": "coordinador",
+    "integrated": "160799d"
+  },
+  "POS05": {
+    "status": "done",
+    "owner": "sonnet-POS05",
+    "updated": "2026-12-20T05:54:37.269Z",
+    "evidence": "evidencia/POS05.md",
+    "reviewer": "coordinador",
+    "integrated": "d98b4ec"
+  },
+  "MKT02": {
+    "status": "done",
+    "owner": "sonnet-MKT02",
+    "updated": "2026-12-20T05:44:46.688Z",
+    "evidence": "evidencia/MKT02.md",
+    "reviewer": "coordinador",
+    "integrated": "b26a2e4"
+  },
+  "BI10": {
+    "status": "done",
+    "owner": "sonnet-BI10",
+    "updated": "2026-12-20T06:10:55.809Z",
+    "evidence": "evidencia/BI10.md",
+    "reviewer": "coordinador",
+    "integrated": "257331c"
+  },
+  "MKT10": {
+    "status": "done",
+    "owner": "sonnet-MKT10",
+    "updated": "2026-12-20T05:59:50.555Z",
+    "evidence": "evidencia/MKT10.md",
+    "reviewer": "coordinador",
+    "integrated": "8e04117"
+  },
+  "MKT07": {
+    "status": "done",
+    "owner": "sonnet-MKT07",
+    "updated": "2026-12-20T05:59:58.463Z",
+    "evidence": "evidencia/MKT07.md",
+    "reviewer": "coordinador",
+    "integrated": "74c0931"
+  },
+  "MKT12": {
+    "status": "done",
+    "owner": "sonnet-MKT12",
+    "updated": "2026-12-20T06:00:02.115Z",
+    "evidence": "evidencia/MKT12.md",
+    "reviewer": "coordinador",
+    "integrated": "4c5c126"
+  },
+  "MKT04": {
+    "status": "done",
+    "owner": "sonnet-MKT04",
+    "updated": "2026-12-20T06:23:41.456Z",
+    "evidence": "evidencia/MKT04.md",
+    "reviewer": "coordinador",
+    "integrated": "ec91de4"
+  },
+  "MKT06": {
+    "status": "done",
+    "owner": "sonnet-MKT06",
+    "updated": "2026-12-20T06:19:23.858Z",
+    "evidence": "evidencia/MKT06.md",
+    "reviewer": "coordinador",
+    "integrated": "be38c86"
+  },
+  "ADM07": {
+    "status": "done",
+    "owner": "sonnet-ADM07",
+    "updated": "2026-12-20T06:37:31.652Z",
+    "evidence": "evidencia/ADM07.md",
+    "reviewer": "coordinador",
+    "integrated": "65255ad"
+  },
+  "MKT05": {
+    "status": "done",
+    "owner": "sonnet-MKT05",
+    "updated": "2026-12-20T06:42:46.703Z",
+    "evidence": "evidencia/MKT05.md",
+    "reviewer": "coordinador",
+    "integrated": "5a42d29"
+  },
+  "MKT08": {
+    "status": "done",
+    "owner": "sonnet-MKT08",
+    "updated": "2026-12-20T06:47:41.703Z",
+    "evidence": "evidencia/MKT08.md",
+    "reviewer": "coordinador",
+    "integrated": "b46f4e8"
+  },
+  "MKT11": {
+    "status": "done",
+    "owner": "sonnet-MKT11",
+    "updated": "2026-12-20T06:53:05.537Z",
+    "evidence": "evidencia/MKT11.md",
+    "reviewer": "coordinador",
+    "integrated": "5a4a000"
+  },
+  "NEG08": {
+    "status": "done",
+    "owner": "sonnet-NEG08",
+    "updated": "2026-12-20T06:57:36.501Z",
+    "evidence": "evidencia/NEG08.md",
+    "reviewer": "coordinador",
+    "integrated": "737e8a3"
+  },
+  "BI09": {
+    "status": "done",
+    "owner": "sonnet-BI09",
+    "updated": "2026-12-20T07:08:07.131Z",
+    "evidence": "evidencia/BI09.md",
+    "reviewer": "coordinador",
+    "integrated": "1146c4e"
+  },
+  "BI13": {
+    "status": "done",
+    "owner": "sonnet-BI13",
+    "updated": "2026-12-20T07:12:58.688Z",
+    "evidence": "evidencia/BI13.md",
+    "reviewer": "coordinador",
+    "integrated": "0799dc8"
+  },
+  "ADM16": {
+    "status": "done",
+    "owner": "sonnet-ADM16",
+    "updated": "2026-12-20T07:17:50.226Z",
+    "evidence": "evidencia/ADM16.md",
+    "reviewer": "coordinador",
+    "integrated": "bf555e4"
+  },
+  "MKT09": {
+    "status": "done",
+    "owner": "sonnet-MKT09",
+    "updated": "2026-12-20T07:38:15.637Z",
+    "evidence": "evidencia/MKT09.md",
+    "reviewer": "coordinador",
+    "integrated": "7c0a4df"
+  },
+  "MKT13": {
+    "status": "done",
+    "owner": "sonnet-MKT13",
+    "updated": "2026-12-20T07:38:16.015Z",
+    "evidence": "evidencia/MKT13.md",
+    "reviewer": "coordinador",
+    "integrated": "7c0a4df"
+  },
+  "BI12": {
+    "status": "done",
+    "owner": "sonnet-BI12",
+    "updated": "2026-12-20T07:22:06.657Z",
+    "evidence": "evidencia/BI12.md",
+    "reviewer": "coordinador",
+    "integrated": "4f26d13"
+  },
+  "ADM15": {
+    "status": "done",
+    "owner": "sonnet-ADM15",
+    "updated": "2026-12-20T07:45:53.609Z",
+    "evidence": "evidencia/ADM15.md",
+    "reviewer": "coordinador",
+    "integrated": "6760526"
+  },
+  "OPS04": {
+    "status": "done",
+    "owner": "sonnet-OPS04",
+    "updated": "2026-12-20T08:13:51.168Z",
+    "evidence": "evidencia/OPS04.md",
+    "reviewer": "coordinador",
+    "integrated": "8b12aaf"
+  },
+  "ADM17": {
+    "status": "done",
+    "owner": "sonnet-ADM17",
+    "updated": "2026-12-20T08:00:30.147Z",
+    "evidence": "evidencia/ADM17.md",
+    "reviewer": "coordinador",
+    "integrated": "0d4f4cd"
+  },
+  "ADM08": {
+    "status": "done",
+    "owner": "sonnet-ADM08",
+    "updated": "2026-12-20T08:18:33.443Z",
+    "evidence": "evidencia/ADM08.md",
+    "reviewer": "coordinador",
+    "integrated": "cc3aeba"
+  },
+  "BI11": {
+    "status": "done",
+    "owner": "sonnet-BI11",
+    "updated": "2026-12-20T08:36:00.615Z",
+    "evidence": "evidencia/BI11.md",
+    "reviewer": "coordinador",
+    "integrated": "3079855"
+  },
+  "QA03": {
+    "status": "done",
+    "owner": "sonnet-QA03",
+    "updated": "2026-12-20T08:48:04.483Z",
+    "evidence": "evidencia/QA03.md",
+    "reviewer": "coordinador",
+    "integrated": "0878d8a"
+  },
+  "NEG09": {
+    "status": "done",
+    "owner": "sonnet-NEG09",
+    "updated": "2026-12-20T08:58:24.989Z",
+    "evidence": "evidencia/NEG09.md",
+    "reviewer": "coordinador",
+    "integrated": "391e3c2"
+  },
+  "OPS05": {
+    "status": "done",
+    "owner": "sonnet-OPS05",
+    "updated": "2026-12-20T09:21:15.542Z",
+    "evidence": "evidencia/OPS05.md",
+    "reviewer": "coordinador",
+    "integrated": "46280c6"
+  },
+  "QA04": {
+    "status": "done",
+    "owner": "sonnet-QA04",
+    "updated": "2026-12-20T10:49:58.087Z",
+    "evidence": "evidencia/QA04.md",
+    "reviewer": "coordinador",
+    "integrated": "3ed16ab"
+  },
+  "QA07": {
+    "status": "done",
+    "owner": "sonnet-QA07",
+    "updated": "2026-12-20T09:55:58.131Z",
+    "evidence": "evidencia/QA07.md",
+    "reviewer": "coordinador",
+    "integrated": "36363e1"
+  },
+  "SIM01": {
+    "status": "done",
+    "owner": "sonnet-sim01",
+    "updated": "2026-12-20T17:30:56.982Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM01.md",
+    "reviewer": "revisor-sim01",
+    "integrated": "ffc9a6d"
+  },
+  "SEC01": {
+    "status": "done",
+    "owner": "sonnet-sec01",
+    "updated": "2026-12-20T17:30:57.156Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC01.md",
+    "reviewer": "revisor-sec01",
+    "integrated": "ffc9a6d"
+  },
+  "VENTA01": {
+    "status": "done",
+    "owner": "sonnet-venta01",
+    "updated": "2026-12-20T17:30:57.346Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA01.md",
+    "reviewer": "revisor-venta01",
+    "integrated": "ffc9a6d"
+  },
+  "DB05": {
+    "status": "done",
+    "owner": "sonnet-db05",
+    "updated": "2026-12-20T17:30:56.783Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/DB05.md",
+    "reviewer": "revisor-db05",
+    "integrated": "ffc9a6d"
+  },
+  "SUP01": {
+    "status": "done",
+    "owner": "sonnet-sup01",
+    "updated": "2026-12-20T17:30:56.591Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SUP01.md",
+    "reviewer": "revisor-sup01",
+    "integrated": "ffc9a6d"
+  },
+  "BAJA01": {
+    "status": "done",
+    "owner": "sonnet-baja01",
+    "updated": "2026-12-20T17:36:06.135Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BAJA01.md",
+    "reviewer": "revisor-baja01",
+    "integrated": "406eb96"
+  },
+  "VENTA07": {
+    "status": "done",
+    "owner": "sonnet-venta07",
+    "updated": "2026-12-20T17:41:04.116Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA07.md",
+    "reviewer": "revisor-venta07",
+    "integrated": "ca1a34c"
+  },
+  "SEC02": {
+    "status": "done",
+    "owner": "sonnet-sec02",
+    "updated": "2026-12-20T17:41:03.955Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC02.md",
+    "reviewer": "revisor-sec02",
+    "integrated": "ca1a34c"
+  },
+  "BLD01": {
+    "status": "done",
+    "owner": "haiku-bld01",
+    "updated": "2026-12-20T17:53:46.486Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BLD01.md",
+    "reviewer": "revisor-bld01",
+    "integrated": "9054c1d"
+  },
+  "SIM08": {
+    "status": "done",
+    "owner": "sonnet-sim08",
+    "updated": "2026-12-20T17:53:46.743Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM08.md",
+    "reviewer": "revisor-sim08",
+    "integrated": "9054c1d"
+  },
+  "MSG01": {
+    "status": "done",
+    "owner": "luna-msg01",
+    "updated": "2026-12-20T18:10:21.463Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG01.md",
+    "reviewer": "revisor-msg01",
+    "integrated": "49254b9"
+  },
+  "OPS12": {
+    "status": "done",
+    "owner": "sonnet-ops12",
+    "updated": "2026-12-20T18:10:21.073Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS12.md",
+    "reviewer": "revisor-ops12",
+    "integrated": "49254b9"
+  },
+  "VENTA02": {
+    "status": "done",
+    "owner": "sonnet-venta02",
+    "updated": "2026-12-20T18:10:21.644Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA02.md",
+    "reviewer": "revisor-venta02",
+    "integrated": "49254b9"
+  },
+  "SEC05": {
+    "status": "done",
+    "owner": "sonnet-sec05",
+    "updated": "2026-12-20T18:10:21.261Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC05.md",
+    "reviewer": "revisor-sec05",
+    "integrated": "49254b9"
+  },
+  "BOL01": {
+    "status": "done",
+    "owner": "sonnet-bol01",
+    "updated": "2026-12-20T19:09:40.956Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/BOL01.md",
+    "reviewer": "revisor-bol01",
+    "integrated": "899fa5c"
+  },
+  "SEC03": {
+    "status": "done",
+    "owner": "sonnet-sec03",
+    "updated": "2026-12-20T19:09:40.678Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC03.md",
+    "reviewer": "revisor-sec03",
+    "integrated": "899fa5c"
+  },
+  "UX01": {
+    "status": "done",
+    "owner": "haiku-ux01",
+    "updated": "2026-12-20T19:09:40.815Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX01.md",
+    "reviewer": "revisor-ux01",
+    "integrated": "899fa5c"
+  },
+  "CNX07": {
+    "status": "done",
+    "owner": "luna-cnx07",
+    "updated": "2026-12-20T19:41:15.456Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX07.md",
+    "reviewer": "revisor-cnx07",
+    "integrated": "7b07c48"
+  },
+  "SUP02": {
+    "status": "done",
+    "owner": "luna-sup02",
+    "updated": "2026-12-20T19:41:15.630Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SUP02.md",
+    "reviewer": "revisor-sup02",
+    "integrated": "7b07c48"
+  },
+  "PERF03": {
+    "status": "done",
+    "owner": "sonnet-perf03",
+    "updated": "2026-12-20T19:41:15.267Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF03.md",
+    "reviewer": "revisor-perf03",
+    "integrated": "7b07c48"
+  },
+  "PERF01": {
+    "status": "done",
+    "owner": "luna-perf01",
+    "updated": "2026-12-20T19:41:14.964Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF01.md",
+    "reviewer": "revisor-perf01",
+    "integrated": "7b07c48"
+  },
+  "UX03": {
+    "status": "done",
+    "owner": "haiku-ux03",
+    "updated": "2026-12-20T19:41:15.104Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX03.md",
+    "reviewer": "revisor-ux03",
+    "integrated": "7b07c48"
+  },
+  "SEC04": {
+    "status": "done",
+    "owner": "sonnet-sec04",
+    "updated": "2026-12-20T20:15:25.895Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SEC04.md",
+    "reviewer": "revisor-sec04",
+    "integrated": "f7050cb"
+  },
+  "MSG02": {
+    "status": "done",
+    "owner": "sonnet-msg02",
+    "updated": "2026-12-20T20:36:43.564Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/MSG02.md",
+    "reviewer": "revisor-msg02",
+    "integrated": "191214a"
+  },
+  "UX12": {
+    "status": "done",
+    "owner": "luna-ux12",
+    "updated": "2026-12-20T21:12:38.097Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX12.md",
+    "reviewer": "revisor-ux12",
+    "integrated": "58c7c60"
+  },
+  "UX06": {
+    "status": "done",
+    "owner": "luna-ux06",
+    "updated": "2026-12-20T21:12:37.953Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX06.md",
+    "reviewer": "revisor-ux06",
+    "integrated": "58c7c60"
+  },
+  "SIM02": {
+    "status": "done",
+    "owner": "sonnet-sim02",
+    "updated": "2026-12-20T21:19:17.507Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM02.md",
+    "reviewer": "revisor-sim02",
+    "integrated": "62b5db9"
+  },
+  "UX07": {
+    "status": "done",
+    "owner": "haiku-ux07",
+    "updated": "2026-12-20T22:12:42.786Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX07.md",
+    "reviewer": "revisor-ux07",
+    "integrated": "e443f8c"
+  },
+  "VENTA03": {
+    "status": "done",
+    "owner": "sonnet-venta03",
+    "updated": "2026-12-20T22:12:42.931Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA03.md",
+    "reviewer": "revisor-venta03",
+    "integrated": "e443f8c"
+  },
+  "CONTR01": {
+    "status": "done",
+    "owner": "sonnet-contr01",
+    "updated": "2026-12-20T22:12:42.609Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CONTR01.md",
+    "reviewer": "revisor-contr01",
+    "integrated": "e443f8c"
+  },
+  "PERF04": {
+    "status": "done",
+    "owner": "sonnet-perf04",
+    "updated": "2026-12-20T22:56:26.980Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF04.md",
+    "reviewer": "revisor-perf04",
+    "integrated": "aa93b82"
+  },
+  "UX08": {
+    "status": "done",
+    "owner": "haiku-ux08",
+    "updated": "2026-12-20T22:56:27.112Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX08.md",
+    "reviewer": "revisor-ux08",
+    "integrated": "aa93b82"
+  },
+  "VENTA04": {
+    "status": "done",
+    "owner": "luna-venta04",
+    "updated": "2026-12-20T22:56:27.244Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA04.md",
+    "reviewer": "revisor-venta04",
+    "integrated": "aa93b82"
+  },
+  "UX02": {
+    "status": "done",
+    "owner": "luna-ux02",
+    "updated": "2026-12-21T00:24:06.017Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX02.md",
+    "reviewer": "revisor-ux02",
+    "integrated": "e7e8d87"
+  },
+  "IA32": {
+    "status": "done",
+    "owner": "sonnet-ia32",
+    "updated": "2026-12-21T00:24:06.144Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA32.md",
+    "reviewer": "revisor-ia32",
+    "integrated": "e7e8d87"
+  },
+  "SIM09": {
+    "status": "done",
+    "owner": "sonnet-sim09",
+    "updated": "2026-12-21T00:24:06.294Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM09.md",
+    "reviewer": "revisor-sim09",
+    "integrated": "e7e8d87"
+  },
+  "VENTA05": {
+    "status": "done",
+    "owner": "sonnet-venta05",
+    "updated": "2026-12-21T00:24:05.888Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA05.md",
+    "reviewer": "revisor-venta05",
+    "integrated": "e7e8d87"
+  },
+  "VENTA06": {
+    "status": "done",
+    "owner": "sonnet-venta06",
+    "updated": "2026-12-21T01:25:45.070Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA06.md",
+    "reviewer": "revisor-venta06",
+    "integrated": "206a488"
+  },
+  "VENTA08": {
+    "status": "done",
+    "owner": "sonnet-venta08",
+    "updated": "2026-12-21T01:25:44.541Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VENTA08.md",
+    "reviewer": "revisor-venta08",
+    "integrated": "206a488"
+  },
+  "CAN01": {
+    "status": "done",
+    "owner": "sonnet-can01",
+    "updated": "2026-12-21T01:25:44.835Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN01.md",
+    "reviewer": "revisor-can01",
+    "integrated": "206a488"
+  },
+  "PERF02": {
+    "status": "done",
+    "owner": "luna-perf02",
+    "updated": "2026-12-21T02:06:04.280Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PERF02.md",
+    "reviewer": "revisor-perf02",
+    "integrated": "9e8313f"
+  },
+  "PAGO01": {
+    "status": "done",
+    "owner": "sonnet-pago01",
+    "updated": "2026-12-21T02:06:04.528Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PAGO01.md",
+    "reviewer": "revisor-pago01",
+    "integrated": "9e8313f"
+  },
+  "UX10": {
+    "status": "done",
+    "owner": "luna-ux10",
+    "updated": "2026-12-21T02:54:25.536Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX10.md",
+    "reviewer": "revisor-ux10",
+    "integrated": "c29ec0f"
+  },
+  "IA26": {
+    "status": "done",
+    "owner": "sonnet-ia26",
+    "updated": "2026-12-21T02:54:25.825Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA26.md",
+    "reviewer": "revisor-ia26",
+    "integrated": "c29ec0f"
+  },
+  "PAGO02": {
+    "status": "done",
+    "owner": "sonnet-pago02",
+    "updated": "2026-12-21T02:54:25.678Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/PAGO02.md",
+    "reviewer": "revisor-pago02",
+    "integrated": "c29ec0f"
+  },
+  "UX04": {
+    "status": "done",
+    "owner": "luna-ux04",
+    "updated": "2026-12-21T02:54:25.979Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX04.md",
+    "reviewer": "revisor-ux04",
+    "integrated": "c29ec0f"
+  },
+  "CAN02": {
+    "status": "done",
+    "owner": "sonnet-can02",
+    "updated": "2026-12-21T05:03:09.010Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN02.md",
+    "reviewer": "revisor-can02",
+    "integrated": "bc65223"
+  },
+  "IA27": {
+    "status": "done",
+    "owner": "sonnet-ia27",
+    "updated": "2026-12-21T05:03:09.244Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA27.md",
+    "reviewer": "revisor-ia27",
+    "integrated": "bc65223"
+  },
+  "UX05": {
+    "status": "done",
+    "owner": "luna-ux05",
+    "updated": "2026-12-21T05:03:08.760Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX05.md",
+    "reviewer": "revisor-ux05",
+    "integrated": "bc65223"
+  },
+  "UX09": {
+    "status": "done",
+    "owner": "luna-ux09",
+    "updated": "2026-12-21T06:45:42.080Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX09.md",
+    "reviewer": "revisor-ux09",
+    "integrated": "8075f4a"
+  },
+  "CAN03": {
+    "status": "done",
+    "owner": "sonnet-can03",
+    "updated": "2026-12-21T06:45:42.425Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN03.md",
+    "reviewer": "revisor-can03",
+    "integrated": "8075f4a"
+  },
+  "IA30": {
+    "status": "done",
+    "owner": "luna-ia30",
+    "updated": "2026-12-21T06:45:42.759Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA30.md",
+    "reviewer": "revisor-ia30",
+    "integrated": "8075f4a"
+  },
+  "CNX03": {
+    "status": "done",
+    "owner": "sonnet-cnx03",
+    "updated": "2026-12-21T06:45:43.133Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CNX03.md",
+    "reviewer": "revisor-cnx03",
+    "integrated": "8075f4a"
+  },
+  "CAN04": {
+    "status": "done",
+    "owner": "sonnet-can04",
+    "updated": "2026-12-21T08:47:47.271Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN04.md",
+    "reviewer": "revisor-can04",
+    "integrated": "911d8bf"
+  },
+  "IA31": {
+    "status": "done",
+    "owner": "sonnet-ia31",
+    "updated": "2026-12-21T08:47:47.102Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA31.md",
+    "reviewer": "revisor-ia31",
+    "integrated": "911d8bf"
+  },
+  "UX11": {
+    "status": "done",
+    "owner": "luna-ux11",
+    "updated": "2026-12-21T10:03:39.146Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX11.md",
+    "reviewer": "revisor-ux11",
+    "integrated": "7f34596"
+  },
+  "ENV01": {
+    "status": "done",
+    "owner": "sonnet-env01",
+    "updated": "2026-12-21T10:03:39.012Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/ENV01.md",
+    "reviewer": "revisor-env01",
+    "integrated": "7f34596"
+  },
+  "CAN05": {
+    "status": "done",
+    "owner": "sonnet-can05",
+    "updated": "2026-12-21T10:03:39.298Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN05.md",
+    "reviewer": "revisor-can05",
+    "integrated": "7f34596"
+  },
+  "TAL05": {
+    "status": "done",
+    "owner": "sonnet-tal05",
+    "updated": "2026-12-21T21:17:33.779Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/TAL05.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/TAL05.md"
+  },
+  "CX09": {
+    "status": "done",
+    "owner": "luna-cx09",
+    "updated": "2026-12-21T21:17:34.443Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CX09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/CX09.md"
+  },
+  "CAN06": {
+    "status": "done",
+    "owner": "sonnet-can06",
+    "updated": "2026-12-21T21:17:35.026Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/CAN06.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/CAN06.md"
+  },
+  "VT01": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:17:46.104Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT01.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT01.md"
+  },
+  "VT02": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:46.941Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT02.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT02.md"
+  },
+  "VT03": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:47.679Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT03.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT03.md"
+  },
+  "VT04": {
+    "status": "done",
+    "owner": "codex-integracion",
+    "updated": "2026-12-21T21:17:48.582Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT04.md",
+    "reviewer": "luna-pagos-wa",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT04.md"
+  },
+  "VT05": {
+    "status": "done",
+    "owner": "codex-integracion",
+    "updated": "2026-12-21T21:17:49.356Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT05.md",
+    "reviewer": "luna-pagos-wa",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT05.md"
+  },
+  "VT06": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:50.083Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT06.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT06.md"
+  },
+  "VT07": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:50.939Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT07.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT07.md"
+  },
+  "VT08": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:17:51.777Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT08.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT08.md"
+  },
+  "VT09": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:17:52.665Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT09.md"
+  },
+  "VT13": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:17:53.592Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT13.md"
+  },
+  "SIM03": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:29:48.054Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM03.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM03.md"
+  },
+  "VT10": {
+    "status": "done",
+    "owner": "luna-identidad-wa",
+    "updated": "2026-12-21T21:29:48.585Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/VT10.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/VT10.md"
+  },
+  "QA08": {
+    "status": "done",
+    "owner": "luna-pagos-wa",
+    "updated": "2026-12-21T21:29:49.131Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/QA08.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/QA08.md"
+  },
+  "SIM04": {
+    "status": "done",
+    "owner": "luna-ventas-wa",
+    "updated": "2026-12-21T21:41:00.424Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM04.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM04.md"
+  },
+  "SIM05": {
+    "status": "done",
+    "owner": "luna-venta-sim",
+    "updated": "2026-12-21T22:15:34.070Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/SIM05.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/SIM05.md"
+  },
+  "UX13": {
+    "status": "done",
+    "owner": "luna-venta-sim",
+    "updated": "2026-12-21T22:15:34.616Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/UX13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/UX13.md"
+  },
+  "OPS09": {
+    "status": "done",
+    "owner": "luna-salud",
+    "updated": "2026-12-21T22:15:35.110Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS09.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/OPS09.md"
+  },
+  "IA28": {
+    "status": "done",
+    "owner": "luna-acceso",
+    "updated": "2026-12-21T22:15:35.835Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA28.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/IA28.md"
+  },
+  "OPS13": {
+    "status": "done",
+    "owner": "luna-salud",
+    "updated": "2026-12-21T22:17:37.863Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/OPS13.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/OPS13.md"
+  },
+  "IA29": {
+    "status": "done",
+    "owner": "luna-acceso",
+    "updated": "2026-12-21T22:26:06.065Z",
+    "evidence": "docs/chat-bsc/evidencia/aceptacion/IA29.md",
+    "reviewer": "codex-integracion",
+    "integrated": "docs/chat-bsc/evidencia/aceptacion/IA29.md"
+  }
+}

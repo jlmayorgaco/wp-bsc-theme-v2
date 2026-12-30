@@ -1,0 +1,344 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM13 Auditoría y privacidad desde la interfaz
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Registro legible de cambios y accesos,
+    con filtros por persona, entidad, acción y fecha y paginación por cursor, y las herramientas para revisar, exportar y
+    borrar los datos de una clienta. La exportación y el borrado reutilizan los casos de uso de OPS02 (`Retention`),
+    que ya reparten el trabajo entre mensajes, rutina, perfil de piel (IA18) y modo sombra (IA19).
+
+
+    **El registro** es de solo lectura y proyecta una lista cerrada de campos: nunca devuelve mensajes, valores de
+    ajustes, secretos ni correos. El motivo se muestra como código de acción; el número de clienta que llevan algunos
+    motivos antiguos (`c12.skin`) sale como `c#`. Lo leen quienes tienen `bsc_chat_configure` o `bsc_chat_privacy`.
+
+
+    **La privacidad** exige `bsc_chat_privacy`. Cada operación deja primero su fila en la auditoría, confirmada en una
+    transacción propia, y solo después lee o borra. Si la fila no se puede escribir, no se lee ni se borra nada. La
+    auditoría no guarda el correo ni el nombre de la clienta: solo quién, cuándo, qué y el identificador de la solicitud
+    (`ref`) que une sus filas. Estas rutas no deben pasar por `RequestGuard::command()`.
+
+
+    **Borrar** pide doble confirmación: el texto `BORRAR <correo>` y la versión (`version`) que devolvió la revisión,
+    más una `Idempotency-Key`. Si los datos cambiaron desde la revisión se responde 409 y no se borra. Repetir la misma
+    clave y la misma carga devuelve el resultado anterior sin volver a borrar ni a auditar. La clave queda ligada a la
+    carga: el motivo de `erase.requested` lleva `erase.requested.<huella>`, una huella HMAC con clave del sitio del
+    correo normalizado y de `version`. La misma clave con otro correo u otra versión responde 409
+    `idempotency_mismatch` y no borra nada.
+
+    **`version` mira identificadores, no contenido.** Es una huella de los identificadores de lo que hay (y de cuántos
+    son), calculada en una sola pasada sin guardar los datos. Un texto editado con el mismo identificador no la cambia.
+    Si la clienta tiene más de 1000 páginas de datos la huella cubre solo las primeras y la revisión devuelve
+    `truncated: true`; el borrado no depende de ese tope y trabaja por lotes. Ninguna clienta queda imposible de borrar.
+
+    **Falla cerrado.** Si no se puede comprobar que la solicitud es única (la búsqueda por `ref` lanza o devuelve error),
+    se responde 503 `audit_unavailable`, se revierte la fila `erase.requested` y no se borra nada.
+
+
+    **Bóveda de exportaciones (contrato obligatorio, definido en `AuditQueries`).** `put(token, team, actor, payload, expires)`
+    guarda el contenido cifrado con `Encryption`, nunca en claro, fuera de la raíz web o en una tabla propia.
+    `take(token, team, actor, now)` es atómico: devuelve el contenido y lo borra solo si esa llamada afectó una fila
+    (`DELETE ... WHERE token=%s AND team_id=%d AND actor_id=%d AND expires_at>%d`, comprobando filas afectadas = 1); con
+    dos descargas simultáneas solo una lo recibe y lo ajeno no se toca. `purge(now)` la cuelga `periodic()` y llama a
+    `purge_expired()`. El caso de uso usa `take`, nunca `get` más `forget`.
+
+    **Exportar** deja el archivo en una bóveda temporal que vence a los 15 minutos, se entrega una sola vez a la
+    persona que la pidió y se borra. Nunca se envía por correo, WhatsApp, Instagram ni el chat web.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /audit:
+    get:
+      operationId: Audit_list
+      tags: [Audit]
+      summary: Registro de cambios y accesos, del más nuevo al más viejo
+      description: >-
+        Solo lectura. Los filtros se combinan con Y. `entity` y `action` coinciden con el valor exacto o con un prefijo
+        hasta un punto (`channel` coincide con `channel.web`, no con `chan`). `from` se incluye y `to` se excluye, en UTC.
+        Un parámetro desconocido o con forma inválida responde 400: no se ignora.
+      x-wp-capability: bsc_chat_configure
+      x-also-allowed-capability: bsc_chat_privacy
+      x-descriptor: plugins/bsc-chat/routes/audit.php
+      x-application: BSC\Chat\Application\Operations\AuditQueries
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string, pattern: '^[0-9]{1,19}$' }
+          description: '`next_cursor` de la página anterior. Se devuelven las filas con identificador menor.'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: actor
+          in: query
+          schema: { type: integer, minimum: 1 }
+          description: Número de la persona del equipo que hizo el cambio.
+        - name: entity
+          in: query
+          schema: { type: string, pattern: '^[a-z0-9_.-]{1,32}$' }
+        - name: action
+          in: query
+          description: 'Se busca sobre el motivo ya enmascarado: no admite números de clienta (`c12`); eso responde 400.'
+          schema: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time, pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$' }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time, pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$' }
+          description: Debe ser posterior a `from`.
+      responses:
+        '200':
+          description: Una página del registro del equipo de la persona autenticada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400': { description: Filtro, cursor o límite inválido, parámetro desconocido o `from` no anterior a `to`. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de configuración ni de privacidad. }
+        '503': { description: Fuente no disponible. La pantalla ofrece reintentar. }
+  /audit/privacy/review:
+    post:
+      operationId: Audit_review
+      tags: [Audit]
+      summary: Cuenta qué datos hay de una clienta, sin mostrarlos, y entrega la versión que exige el borrado
+      description: >-
+        Deja la fila `review.requested` antes de leer. La respuesta solo trae etiquetas fijas y conteos.
+        `version` es una huella estable de los elementos: si cambian, cambia.
+      x-wp-capability: bsc_chat_privacy
+      x-descriptor: plugins/bsc-chat/routes/audit.php
+      x-application: BSC\Chat\Application\Operations\AuditQueries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailBody' }
+      responses:
+        '200':
+          description: Resumen de lo que hay.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { description: Correo inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
+        '503': { description: Fuente no disponible. }
+  /audit/privacy/export:
+    post:
+      operationId: Audit_export
+      tags: [Audit]
+      summary: Prepara la exportación de una clienta en una bóveda temporal
+      description: >-
+        Deja `export.requested` antes de leer y `export.ready` al terminar. No devuelve datos: devuelve el identificador
+        con que se baja una vez. Vence a los 15 minutos.
+      x-wp-capability: bsc_chat_privacy
+      x-descriptor: plugins/bsc-chat/routes/audit.php
+      x-application: BSC\Chat\Application\Operations\AuditQueries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailBody' }
+      responses:
+        '201':
+          description: Exportación lista.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportReady' }
+        '400': { description: Correo inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
+        '422': { description: Demasiados datos para exportar desde la pantalla. Usar la herramienta de privacidad de WordPress. }
+        '503': { description: Fuente o auditoría no disponible. No se leyó ni se guardó nada. }
+  /audit/privacy/exports/{export_id}/download:
+    post:
+      operationId: Audit_download
+      tags: [Audit]
+      summary: Entrega la exportación una sola vez y la borra
+      description: >-
+        Solo la persona que la pidió, en el mismo equipo. Deja `export.downloaded` antes de entregar; si no se puede
+        auditar, no se entrega y la exportación sigue guardada hasta que venza. Vencida, ya descargada o ajena responde
+        410 sin distinguir cuál.
+      x-wp-capability: bsc_chat_privacy
+      x-descriptor: plugins/bsc-chat/routes/audit.php
+      x-application: BSC\Chat\Application\Operations\AuditQueries
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{32}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [format]
+              properties:
+                format: { type: string, enum: [json], description: Formato del archivo. Hoy solo JSON. Existe porque una ruta POST declara al menos un campo. }
+      responses:
+        '200':
+          description: El contenido, que es el de OPS02.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportFile' }
+        '400': { description: Identificador inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de privacidad. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
+        '410': { description: La exportación venció, ya se descargó o no es de esta persona. }
+        '503': { description: Auditoría no disponible. No se entregó nada. }
+  /audit/privacy/erase:
+    post:
+      operationId: Audit_erase
+      tags: [Audit]
+      summary: Borra los datos de una clienta con doble confirmación
+      description: >-
+        Orden: permisos y forma → fila `erase.requested` confirmada → comprobación de `version` → borrado por lotes de
+        OPS02 → fila `erase.done`. Un rechazo por versión deja `erase.conflict`; un fallo deja `erase.failed`. Se
+        conservan las bajas y las referencias contables. Con el tope de 20 vueltas de 50 identidades, si la última vuelta
+        aún llenó la página queda `erase.partial` y se responde `state: partial`, nunca `done`: se revisa de nuevo y se
+        continúa con una clave nueva. La misma `Idempotency-Key` desde la misma persona y con la misma carga es la misma
+        solicitud: si ya terminó devuelve `replayed: true` (con `done` o `partial`) sin borrar ni auditar otra vez; si
+        quedó a medias responde 409 `request_unfinished`; con otra carga responde 409 `idempotency_mismatch`.
+
+        **Después de un 500** (o una red caída) puede haber quedado `erase.requested` sin cierre. La misma clave ya no
+        sirve: la pantalla dice «pudo quedar a medias, revisa de nuevo», vuelve a revisar y repite con una clave NUEVA.
+        Un 503 no escribió nada y se puede reintentar con la misma clave.
+      x-wp-capability: bsc_chat_privacy
+      x-descriptor: plugins/bsc-chat/routes/audit.php
+      x-application: BSC\Chat\Application\Operations\AuditQueries
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EraseBody' }
+      responses:
+        '200':
+          description: Borrado completado (`done`), parcial (`partial`, quedan datos) o repetición de uno ya terminado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erased' }
+        '400': { description: Forma inválida, clave sin forma de UUID o texto de confirmación que no coincide (`confirmation_mismatch`). No se audita ni se borra. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso de privacidad. }
+        '409': { description: 'Los datos cambiaron desde la revisión (`version_conflict`), la misma clave quedó a medias (`request_unfinished`) o se usó con otra carga (`idempotency_mismatch`). No se borró nada nuevo.' }
+        '500': { description: 'El borrado falló después de auditarse (`erase_failed`). Quedó `erase.failed`; pudo quedar a medias. Revisar de nuevo y usar una clave NUEVA.' }
+        '503': { description: 'No se pudo comprobar la unicidad (`audit_unavailable`) o otro proceso tiene el bloqueo del equipo (`resource_lock_timeout`). No se borró nada; la misma clave sirve para reintentar.' }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    EmailBody:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, minLength: 3, format: email, maxLength: 254 }
+    EraseBody:
+      type: object
+      additionalProperties: false
+      required: [email, confirmation, version]
+      properties:
+        email: { type: string, minLength: 3, format: email, maxLength: 254 }
+        confirmation:
+          type: string
+          minLength: 8
+          maxLength: 300
+          description: 'El texto `BORRAR` (en mayúsculas), un espacio y el mismo correo. El correo no distingue mayúsculas.'
+        version: { type: string, minLength: 16, maxLength: 16, pattern: '^[a-f0-9]{16}$', description: La que devolvió `Audit_review`. }
+    AuditItem:
+      type: object
+      additionalProperties: false
+      required: [id, at, actor, entity, action, ref, version]
+      properties:
+        id: { type: integer, minimum: 1, description: Identificador del cambio. Es el cursor. }
+        at: { type: string, format: date-time, description: UTC. }
+        actor:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: { type: [integer, 'null'], description: Null si lo hizo el sistema. }
+            name: { type: [string, 'null'], maxLength: 80, description: Nombre visible de la persona del equipo, si se conoce. }
+        entity: { type: string, pattern: '^[a-z0-9_.-]{1,32}$|^unknown$' }
+        action: { type: string, maxLength: 64, description: 'Código de acción. Vacío si el motivo guardado no es un código. Un número de clienta sale como `c#`.' }
+        ref: { type: [string, 'null'], pattern: '^[a-f0-9-]{36}$', description: 'Identificador de la entidad o de la solicitud de privacidad. Es null en las filas de entidad `thread`: el identificador de un hilo es una puerta a la conversación.' }
+        version: { type: integer, minimum: 0 }
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, limit, privacy]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AuditItem' }
+        next_cursor: { type: [string, 'null'], description: Null en la última página. }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        privacy: { type: boolean, description: Si quien consulta puede exportar y borrar. La pantalla lo usa para retirar esas acciones. }
+    Review:
+      type: object
+      additionalProperties: false
+      required: [found, total, truncated, counts, version]
+      properties:
+        found: { type: boolean }
+        total: { type: integer, minimum: 0 }
+        truncated: { type: boolean, description: 'Verdadero si la clienta tiene más datos de los que la revisión recorre. El borrado igual los alcanza.' }
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, count]
+            properties:
+              label: { type: string, description: 'Etiqueta fija, por ejemplo «Mensaje».' }
+              count: { type: integer, minimum: 1 }
+        version: { type: string, pattern: '^[a-f0-9]{16}$' }
+    ExportReady:
+      type: object
+      additionalProperties: false
+      required: [export_id, expires_at, rows]
+      properties:
+        export_id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        expires_at: { type: string, format: date-time }
+        rows: { type: integer, minimum: 0 }
+    ExportFile:
+      type: object
+      additionalProperties: false
+      required: [generated_for, expires_at, rows]
+      properties:
+        generated_for: { type: integer, minimum: 1, description: Persona del equipo para la que se generó. }
+        expires_at: { type: string, format: date-time }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, label, value]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              value: { type: string }
+    Erased:
+      type: object
+      additionalProperties: false
+      required: [state, removed, replayed, note]
+      properties:
+        state: { type: string, enum: [done, partial], description: '`partial` si se agotaron las vueltas con la última llena.' }
+        removed: { type: integer, minimum: 0, description: 'Identidades compactadas. 0 en una repetición.' }
+        replayed: { type: boolean }
+        note: { type: string, description: Aviso fijo de lo que se conserva. }

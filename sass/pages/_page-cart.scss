@@ -77,6 +77,10 @@
   .bsc__cart-form {
     width: 100%;
     margin-bottom: var(--bsc-spacing-lg);
+
+    .bsc__button--outline:not(:hover):not(:active) {
+      color: #47363d;
+    }
   }
 
   .bsc__cart-table {

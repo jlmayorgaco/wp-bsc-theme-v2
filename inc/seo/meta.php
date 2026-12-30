@@ -14,13 +14,17 @@ defined( 'ABSPATH' ) || exit;
  * @param int    $max_length Maximum output length.
  */
 function bsc_seo_trim_text( string $text, int $max_length = 160 ): string {
-	$text = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $text ) ) );
+	$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	if ( function_exists( 'bsc_clean_product_description' ) ) {
+		$text = bsc_clean_product_description( $text );
+	}
+	$text = trim( preg_replace( '/\s+/u', ' ', $text ) ?? '' );
 
-	if ( '' === $text || strlen( $text ) <= $max_length ) {
+	if ( '' === $text || mb_strlen( $text, 'UTF-8' ) <= $max_length ) {
 		return $text;
 	}
 
-	return rtrim( substr( $text, 0, $max_length - 3 ), " \t\n\r\0\x0B.,;:-" ) . '...';
+	return rtrim( mb_substr( $text, 0, max( 1, $max_length - 3 ), 'UTF-8' ), " \t\n\r\0\x0B.,;:-" ) . '...';
 }
 
 /**
@@ -67,7 +71,7 @@ function bsc_seo_get_default_description(): string {
 		return bsc_seo_trim_text( $site_description );
 	}
 
-	return bsc_seo_trim_text( 'Skincare coreano, maquillaje, hair care, inner beauty y dispositivos de belleza seleccionados por Bubble Skin Care.' );
+	return bsc_seo_trim_text( 'Skincare coreano, maquillaje, hair care, inner beauty y dispositivos de belleza seleccionados por Bubbles Skin Care.' );
 }
 
 /**
@@ -78,15 +82,37 @@ function bsc_seo_get_current_product(): ?WC_Product {
 		return null;
 	}
 
-	$product = wc_get_product( get_the_ID() );
+	static $products = array();
+	$id = get_queried_object_id();
+	$products[ $id ] ??= wc_get_product( $id );
+	return $products[ $id ] instanceof WC_Product ? $products[ $id ] : null;
+}
 
-	return $product instanceof WC_Product ? $product : null;
+/** Distinguish e.g. hair toners and facial toners without altering the catalog labels. */
+function bsc_seo_category_section( WP_Term $term ): string {
+	if ( ! $term->parent ) {
+		return '';
+	}
+	$ancestors = get_ancestors( $term->term_id, 'product_cat', 'taxonomy' );
+	$group     = $ancestors ? get_term( end( $ancestors ), 'product_cat' ) : null;
+	$sections  = array(
+		'group-skin-care' => 'Cuidado de la piel',
+		'group-hair-care' => 'Cuidado del cabello',
+		'group-make-up'   => 'Maquillaje',
+	);
+	return $group instanceof WP_Term ? ( $sections[ $group->slug ] ?? '' ) : '';
 }
 
 /**
  * Build the title for the current request.
  */
 function bsc_seo_get_current_title(): string {
+	if ( is_404() ) {
+		return 'Página no encontrada | ' . get_bloginfo( 'name' );
+	}
+	if ( is_search() ) {
+		return 'Buscar productos | ' . get_bloginfo( 'name' );
+	}
 	$product = bsc_seo_get_current_product();
 
 	if ( $product instanceof WC_Product ) {
@@ -94,7 +120,16 @@ function bsc_seo_get_current_title(): string {
 		return '' !== $seo_title ? $seo_title : $product->get_name() . ' | ' . get_bloginfo( 'name' );
 	}
 
-	if ( is_front_page() || is_home() ) {
+	if ( is_front_page() ) {
+		$front_id = (int) get_option( 'page_on_front', 0 );
+		$custom   = $front_id ? bsc_seo_get_post_meta_value( $front_id, '_bsc_seo_title' ) : '';
+		if ( '' !== $custom ) {
+			return $custom;
+		}
+		$default = bsc_seo_get_default_title();
+		return $default === get_bloginfo( 'name' ) ? 'Skincare coreano en Colombia | Bubbles Skin Care' : $default;
+	}
+	if ( is_home() ) {
 		return bsc_seo_get_default_title();
 	}
 
@@ -106,6 +141,11 @@ function bsc_seo_get_current_title(): string {
 		}
 
 		$title = $post_id ? get_the_title( $post_id ) : '';
+		if ( 'Cart' === $title && function_exists( 'is_cart' ) && is_cart() ) {
+			$title = 'Carrito';
+		} elseif ( 'Checkout' === $title && function_exists( 'is_checkout' ) && is_checkout() ) {
+			$title = 'Finalizar compra';
+		}
 		return '' !== $title ? $title . ' | ' . get_bloginfo( 'name' ) : bsc_seo_get_default_title();
 	}
 
@@ -113,16 +153,17 @@ function bsc_seo_get_current_title(): string {
 		$term = get_queried_object();
 		if ( $term instanceof WP_Term ) {
 			$seo_title = bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_title' );
-			return '' !== $seo_title ? $seo_title : bsc_get_product_category_display_name( $term ) . ' | ' . get_bloginfo( 'name' );
+			if ( '' !== $seo_title ) {
+				return $seo_title;
+			}
+			$section = bsc_seo_category_section( $term );
+			$name    = bsc_get_product_category_display_name( $term );
+			return $name . ( $section ? ' · ' . $section : '' ) . ' | ' . get_bloginfo( 'name' );
 		}
 	}
 
 	if ( function_exists( 'is_shop' ) && is_shop() ) {
 		return 'Tienda | ' . get_bloginfo( 'name' );
-	}
-
-	if ( is_search() ) {
-		return 'Busqueda | ' . get_bloginfo( 'name' );
 	}
 
 	return bsc_seo_get_default_title();
@@ -132,6 +173,9 @@ function bsc_seo_get_current_title(): string {
  * Build the description for the current request.
  */
 function bsc_seo_get_current_description(): string {
+	if ( is_404() || is_search() ) {
+		return '';
+	}
 	$product = bsc_seo_get_current_product();
 
 	if ( $product instanceof WC_Product ) {
@@ -145,10 +189,15 @@ function bsc_seo_get_current_description(): string {
 			$product_description = $product->get_description();
 		}
 
-		return bsc_seo_trim_text( $product_description );
+		return bsc_seo_trim_text( $product_description ?: $product->get_name() . ' en ' . get_bloginfo( 'name' ) );
 	}
 
 	if ( is_front_page() || is_home() ) {
+		$front_id = is_front_page() ? (int) get_option( 'page_on_front', 0 ) : 0;
+		$custom   = $front_id ? bsc_seo_get_post_meta_value( $front_id, '_bsc_seo_description' ) : '';
+		if ( '' !== $custom ) {
+			return bsc_seo_trim_text( $custom );
+		}
 		return bsc_seo_get_default_description();
 	}
 
@@ -159,9 +208,25 @@ function bsc_seo_get_current_description(): string {
 			return bsc_seo_trim_text( $seo_description );
 		}
 
+		if ( is_page( 'contact-us' ) ) {
+			return 'Contacta a Bubbles Skin Care para resolver dudas sobre productos, pedidos, envíos, rutinas de skincare coreano y talleres en Bogotá.';
+		}
+
+		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+			return 'Talleres presenciales de skincare coreano en Bogotá. Aprende a crear tu rutina, consulta los horarios y reserva tu cupo o recibe un aviso de nuevas fechas.';
+		}
+
 		$excerpt = has_excerpt( $post_id ) ? get_the_excerpt( $post_id ) : '';
 		$content = '' !== $excerpt ? $excerpt : get_post_field( 'post_content', $post_id );
-		return bsc_seo_trim_text( $content );
+		// These pages are composed by theme templates and may have no editor content.
+		$fallbacks = array(
+			'product-category' => 'Explora la tienda de belleza coreana por categoría. Encuentra productos para el cuidado de la piel y el cabello, y maquillaje de marcas coreanas.',
+			'bubble-creators'  => 'Conoce el programa Bubble Creators, sus campañas y beneficios. Regístrate para crear contenido con Bubbles Skin Care y marcas de belleza coreana.',
+			'shipping-returns' => 'Consulta tarifas y tiempos de envío en Colombia, condiciones de envío gratis y pasos para solicitar un cambio o una devolución en Bubbles Skin Care.',
+			'faq'              => 'Resuelve dudas sobre cómo comprar en Bubbles Skin Care, medios de pago, disponibilidad de productos, envíos en Colombia y atención al cliente.',
+		);
+		$plain = bsc_seo_trim_text( strip_shortcodes( (string) $content ) );
+		return '' !== $plain ? $plain : ( $fallbacks[ get_post_field( 'post_name', $post_id ) ] ?? '' );
 	}
 
 	if ( function_exists( 'is_product_category' ) && is_product_category() ) {
@@ -177,12 +242,17 @@ function bsc_seo_get_current_description(): string {
 				return $term_description;
 			}
 
-			return bsc_seo_trim_text( sprintf( 'Compra %s en Bubble Skin Care: skincare coreano, maquillaje, hair care, inner beauty y dispositivos de belleza seleccionados.', $term->name ) );
+			$section = bsc_seo_category_section( $term );
+			$name    = bsc_get_product_category_display_name( $term );
+			if ( $section ) {
+				return bsc_seo_trim_text( sprintf( '%s en la sección de %s de Bubbles Skin Care. Consulta presentaciones, precios en pesos colombianos y disponibilidad.', $name, mb_strtolower( $section, 'UTF-8' ) ) );
+			}
+			return bsc_seo_trim_text( sprintf( 'Explora %s en Bubbles Skin Care. Compara productos y precios en pesos colombianos y consulta las opciones de envío para tu ciudad.', $name ) );
 		}
 	}
 
 	if ( function_exists( 'is_shop' ) && is_shop() ) {
-		return bsc_seo_trim_text( 'Productos coreanos de skincare, maquillaje, hair care, inner beauty y dispositivos en Bubble Skin Care.' );
+		return bsc_seo_trim_text( 'Productos coreanos de skincare, maquillaje, hair care, inner beauty y dispositivos en Bubbles Skin Care.' );
 	}
 
 	return bsc_seo_get_default_description();
@@ -192,6 +262,10 @@ function bsc_seo_get_current_description(): string {
  * Build a canonical URL for the current request.
  */
 function bsc_seo_get_canonical_url(): string {
+	// Each page of a paginated archive has its own canonical, without sorting or tracking parameters.
+	if ( is_paged() && is_archive() ) {
+		return (string) strtok( get_pagenum_link( max( 1, (int) get_query_var( 'paged' ) ), false ), '?' );
+	}
 	if ( is_singular() ) {
 		$url = wp_get_canonical_url();
 		return $url ? $url : get_permalink();
@@ -229,6 +303,12 @@ function bsc_seo_get_canonical_url(): string {
  */
 function bsc_seo_has_filter_query(): bool {
 	$filter_keys = array( 'orderby', 'min_price', 'max_price', 'rating_filter', 'subcat', 'bsc_recover_cart' );
+	if ( class_exists( 'BSC_Catalog_Filter_Config' ) ) {
+		$config = new BSC_Catalog_Filter_Config();
+		foreach ( array_keys( $config->get_groups() ) as $group ) {
+			$filter_keys = array_merge( $filter_keys, $config->get_group_field_names( $group ) );
+		}
+	}
 
 	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only query inspection for indexation rules.
 	foreach ( array_keys( wp_unslash( $_GET ) ) as $key ) {
@@ -248,11 +328,18 @@ function bsc_seo_has_filter_query(): bool {
  * Determine whether the current page should be noindexed.
  */
 function bsc_seo_should_noindex(): bool {
-	if ( is_404() || is_search() || is_preview() ) {
+	if ( is_404() || is_search() || is_preview() || ( function_exists( 'post_password_required' ) && is_singular() && post_password_required() ) ) {
 		return true;
 	}
 
-	if ( is_page( array( 'login', 'register', 'mi-cuenta' ) ) || is_page_template( 'page-bubble-points.php' ) ) {
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$product = bsc_seo_get_current_product();
+		if ( $product && ( 'hidden' === $product->get_catalog_visibility() || '1' === (string) $product->get_meta( '_bsc_product_archived' ) ) ) {
+			return true;
+		}
+	}
+
+	if ( isset( $_GET['taller_resultado'] ) || isset( $_GET['bsc_recover_cart'] ) || is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) ) || is_page_template( 'page-bubble-points.php' ) ) {
 		return true;
 	}
 
@@ -286,6 +373,9 @@ function bsc_seo_should_noindex(): bool {
  * Return the best image URL for social previews.
  */
 function bsc_seo_get_primary_image_url(): string {
+	if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+		return wp_get_attachment_image_url( bsc_workshops_hero_id(), 'full' ) ?: get_template_directory_uri() . '/images/talleres/mesa.webp';
+	}
 	$product = bsc_seo_get_current_product();
 	if ( $product instanceof WC_Product ) {
 		$urls = bsc_seo_get_product_image_urls( $product );
@@ -325,12 +415,18 @@ function bsc_seo_get_primary_image_url(): string {
 	return esc_url_raw( get_template_directory_uri() . '/images/bsc__placeholder_product.jpg' );
 }
 
-/**
- * Return product identifiers used by schema and Merchant Center.
- *
- * @param WC_Product $product Product instance.
- */
+function bsc_product_needs_option_identifiers( WC_Product $product ): bool {
+	return $product->is_type( 'variable' ) || ( $product->is_type( 'simple' )
+		&& function_exists( 'bsc_get_product_variant_matrix' )
+		&& count( bsc_get_product_variant_matrix( $product->get_id(), true ) ) > 1 );
+}
+
+/** Return product identifiers used by schema and Merchant Center. */
 function bsc_seo_get_product_identifier( WC_Product $product ): array {
+	// A parent code does not identify the particular option currently advertised.
+	if ( bsc_product_needs_option_identifiers( $product ) ) {
+		return array( 'gtin' => '', 'mpn' => '' );
+	}
 	$gtin_meta_keys = array( '_global_unique_id', '_gtin', '_wc_gpf_gtin', '_bsc_gtin', 'gtin' );
 	$mpn_meta_keys  = array( '_mpn', '_wc_gpf_mpn', '_bsc_mpn', 'mpn' );
 	$gtin           = '';
@@ -355,9 +451,22 @@ function bsc_seo_get_product_identifier( WC_Product $product ): array {
 	}
 
 	return array(
-		'gtin' => preg_replace( '/[^0-9]/', '', $gtin ),
+		'gtin' => bsc_seo_valid_gtin( $gtin ),
 		'mpn'  => sanitize_text_field( $mpn ),
 	);
+}
+
+/** Accept GS1 lengths with a valid check digit. Preserve significant leading zeroes. */
+function bsc_seo_valid_gtin( string $value ): string {
+	$digits = preg_replace( '/[\s-]+/', '', $value );
+	if ( ! preg_match( '/^(?:\d{8}|\d{12,14})$/D', $digits ) || ! trim( $digits, '0' ) ) {
+		return '';
+	}
+	$sum = 0;
+	foreach ( str_split( strrev( $digits ) ) as $offset => $digit ) {
+		$sum += (int) $digit * ( $offset % 2 ? 3 : 1 );
+	}
+	return 0 === $sum % 10 ? $digits : '';
 }
 
 /**
@@ -368,6 +477,9 @@ function bsc_seo_get_product_identifier( WC_Product $product ): array {
 function bsc_seo_filter_document_title( string $title ): string {
 	$seo_title = bsc_seo_get_current_title();
 
+	if ( is_paged() && ! is_404() && ( is_archive() || is_search() ) ) {
+		$seo_title .= ' · Página ' . absint( get_query_var( 'paged' ) );
+	}
 	return '' !== $seo_title ? $seo_title : $title;
 }
 add_filter( 'pre_get_document_title', 'bsc_seo_filter_document_title', 20 );
@@ -394,11 +506,24 @@ add_filter( 'wp_robots', 'bsc_seo_filter_robots', 999 );
  * Output central SEO meta tags.
  */
 function bsc_seo_output_meta_tags(): void {
-	$title       = bsc_seo_get_current_title();
+	if ( is_singular() && post_password_required() ) {
+		return;
+	}
+	$title       = bsc_seo_filter_document_title( '' );
 	$description = bsc_seo_get_current_description();
+	if ( '' !== $description && is_paged() && is_archive() && ! is_404() ) {
+		$description = bsc_seo_trim_text( sprintf( 'Página %d. %s', absint( get_query_var( 'paged' ) ), $description ) );
+	}
 	$canonical   = bsc_seo_get_canonical_url();
 	$image       = bsc_seo_get_primary_image_url();
-	$type        = bsc_seo_get_current_product() instanceof WC_Product ? 'product' : 'website';
+	$product     = bsc_seo_get_current_product();
+	$type        = $product ? 'product' : 'website';
+
+	if ( $product && '' !== $product->get_price() ) {
+		printf( '<meta property="product:price:amount" content="%s">' . "\n", esc_attr( bsc_storefront_price_amount( $product ) ) );
+		printf( '<meta property="product:price:currency" content="%s">' . "\n", esc_attr( get_woocommerce_currency() ) );
+		printf( '<meta property="product:availability" content="%s">' . "\n", $product->is_in_stock() ? 'in stock' : 'out of stock' );
+	}
 
 	if ( '' !== $description ) {
 		printf( '<meta name="description" content="%s">' . "\n", esc_attr( $description ) );
@@ -589,7 +714,13 @@ function bsc_seo_save_product_fields( WC_Product $product ): void {
 
 	foreach ( $fields as $key => $callback ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- WooCommerce verifies the product edit nonce; value is sanitized through an allowlisted callback before saving.
-		$value = isset( $_POST[ $key ] ) ? call_user_func( $callback, wp_unslash( $_POST[ $key ] ) ) : '';
+		if ( ! isset( $_POST[ $key ] ) || ! is_string( $_POST[ $key ] ) ) {
+			continue;
+		}
+		$value = call_user_func( $callback, wp_unslash( $_POST[ $key ] ) );
+		if ( '_bsc_seo_description' === $key && function_exists( 'bsc_clean_product_description' ) ) {
+			$value = bsc_clean_product_description( $value );
+		}
 		if ( '' === $value ) {
 			$product->delete_meta_data( $key );
 		} else {
@@ -679,6 +810,7 @@ add_action( 'save_post_post', 'bsc_seo_save_page_metabox' );
  * Render SEO fields when creating a product category.
  */
 function bsc_seo_render_product_cat_add_fields(): void {
+	wp_nonce_field( 'bsc_seo_category', 'bsc_seo_category_nonce' );
 	?>
 	<div class="form-field">
 		<label for="bsc_seo_title">Meta title BSC</label>
@@ -721,6 +853,7 @@ function bsc_seo_render_product_cat_edit_fields( WP_Term $term ): void {
 	<tr class="form-field">
 		<th scope="row"><label for="bsc_seo_title">Meta title BSC</label></th>
 		<td>
+			<?php wp_nonce_field( 'bsc_seo_category', 'bsc_seo_category_nonce' ); ?>
 			<input type="text" name="bsc_seo_title" id="bsc_seo_title" value="<?php echo esc_attr( bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_title' ) ); ?>">
 			<p class="description">Titulo SEO para la categoria.</p>
 		</td>
@@ -761,13 +894,17 @@ function bsc_seo_save_product_cat_fields( int $term_id ): void {
 		return;
 	}
 
-	// phpcs:disable WordPress.Security.NonceVerification.Missing -- WordPress taxonomy screens verify their own nonce before term save hooks.
+	// Quick edits, imports and background term updates do not carry the SEO form.
+	if ( ! current_user_can( 'edit_term', $term_id ) || ! isset( $_POST['bsc_seo_category_nonce'] ) ||
+		! is_string( $_POST['bsc_seo_category_nonce'] ) ||
+		! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bsc_seo_category_nonce'] ) ), 'bsc_seo_category' ) ) {
+		return;
+	}
 	$title       = isset( $_POST['bsc_seo_title'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_seo_title'] ) ) : '';
 	$description = isset( $_POST['bsc_seo_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bsc_seo_description'] ) ) : '';
 	$bottom_copy = isset( $_POST['bsc_seo_bottom_copy'] ) ? wp_kses_post( wp_unslash( $_POST['bsc_seo_bottom_copy'] ) ) : '';
 	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- bsc_seo_parse_faq_lines sanitizes each parsed FAQ field.
 	$faqs = isset( $_POST['bsc_seo_faqs'] ) ? bsc_seo_parse_faq_lines( (string) wp_unslash( $_POST['bsc_seo_faqs'] ) ) : array();
-	// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 	update_term_meta( $term_id, 'bsc_seo_title', $title );
 	update_term_meta( $term_id, 'bsc_seo_description', $description );
@@ -789,6 +926,24 @@ add_action( 'edited_product_cat', 'bsc_seo_save_product_cat_fields' );
  * @param string $post_type Sitemap post type.
  */
 function bsc_seo_filter_sitemap_pages( array $args, string $post_type ): array {
+	if ( in_array( $post_type, array( 'page', 'product' ), true ) ) {
+		$args['has_password'] = false;
+	}
+	if ( 'product' === $post_type && function_exists( 'wc_get_product_visibility_term_ids' ) ) {
+		$visibility = wc_get_product_visibility_term_ids();
+		// Only hidden products have both flags. A product can be catalog-only or search-only.
+		$args['tax_query'][] = array(
+			'relation' => 'OR',
+			array( 'taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => array( $visibility['exclude-from-catalog'] ), 'operator' => 'NOT IN' ),
+			array( 'taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => array( $visibility['exclude-from-search'] ), 'operator' => 'NOT IN' ),
+		);
+		$args['meta_query'][] = array(
+			'relation' => 'OR',
+			array( 'key' => '_bsc_product_archived', 'compare' => 'NOT EXISTS' ),
+			array( 'key' => '_bsc_product_archived', 'value' => '1', 'compare' => '!=' ),
+		);
+		return $args;
+	}
 	if ( 'page' !== $post_type ) {
 		return $args;
 	}
@@ -799,7 +954,7 @@ function bsc_seo_filter_sitemap_pages( array $args, string $post_type ): array {
 		$excluded[] = $sample_page->ID;
 	}
 
-	foreach ( array( 'login', 'register', 'mi-cuenta', 'mi-cuenta/bubble-points' ) as $private_path ) {
+	foreach ( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta', 'mi-cuenta/bubble-points' ) as $private_path ) {
 		$private_page = get_page_by_path( $private_path );
 		if ( $private_page instanceof WP_Post ) {
 			$excluded[] = $private_page->ID;
@@ -840,21 +995,76 @@ function bsc_seo_redirect_duplicate_bubble_points(): void {
 add_action( 'template_redirect', 'bsc_seo_redirect_duplicate_bubble_points', 1 );
 
 /**
- * Exclude the default product category from the public sitemap.
- *
- * @param array  $args     Sitemap term query args.
- * @param string $taxonomy Taxonomy name.
+ * Include navigable groups whose products are assigned only to children. Core
+ * term counts omit those hubs and include empty grids from sold-out inventory.
+ * Keep editorial pages, even if they are temporarily out of stock. Never
+ * redirect, deindex or remove the product pages on account of stock alone.
  */
+function bsc_seo_catalog_sitemap_ids(): ?array {
+	if ( ! class_exists( 'BSC_Catalog_Product_Query' ) ) {
+		return null;
+	}
+	$terms = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false, 'hierarchical' => false ) );
+	if ( is_wp_error( $terms ) || ! $terms ) {
+		return null;
+	}
+	$products = ( new BSC_Catalog_Product_Query() )->get_available_ids();
+	// A store-wide inventory outage must not empty the current sitemap.
+	if ( ! $products ) {
+		return null;
+	}
+	$ids = array();
+	foreach ( array_chunk( $products, 250 ) as $batch ) {
+		$matches = wp_get_object_terms( $batch, 'product_cat', array( 'fields' => 'ids' ) );
+		if ( is_wp_error( $matches ) ) {
+			return null;
+		}
+		foreach ( $matches as $id ) {
+			$ids[ (int) $id ] = true;
+		}
+	}
+	foreach ( array_keys( $ids ) as $id ) {
+		foreach ( get_ancestors( $id, 'product_cat', 'taxonomy' ) as $parent ) {
+			$ids[ (int) $parent ] = true;
+		}
+	}
+	foreach ( $terms as $term ) {
+		// Do not introduce unused taxonomy placeholders that only have seed copy.
+		if ( ! empty( $ids[ $term->term_id ] ) || (int) $term->count < 1 ) {
+			continue;
+		}
+		if ( '' !== bsc_seo_trim_text( $term->description )
+			|| '' !== bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_bottom_copy' )
+			|| bsc_seo_get_term_faqs( $term->term_id ) ) {
+			$ids[ $term->term_id ] = true;
+		}
+	}
+	return array_keys( $ids );
+}
+
+/** Respect the existing sitemap selection and always exclude the generic category. */
 function bsc_seo_hide_uncategorized_product_cat( array $args, string $taxonomy ): array {
 	if ( 'product_cat' !== $taxonomy ) {
 		return $args;
 	}
 
-	$term = get_term_by( 'slug', 'uncategorized', 'product_cat' );
+	$term     = get_term_by( 'slug', 'uncategorized', 'product_cat' );
+	$excluded = wp_parse_id_list( $args['exclude'] ?? array() );
 	if ( $term instanceof WP_Term ) {
-		$args['exclude'] = array_values( array_unique( array_merge( $args['exclude'] ?? array(), array( $term->term_id ) ) ) );
+		$excluded[] = $term->term_id;
 	}
+	$args['exclude'] = array_unique( $excluded );
 
+	$ids = bsc_seo_catalog_sitemap_ids();
+	if ( null !== $ids ) {
+		if ( ! empty( $args['include'] ) ) {
+			$ids = array_intersect( $ids, wp_parse_id_list( $args['include'] ) );
+		}
+		// WP_Term_Query ignores "exclude" when "include" is supplied.
+		$ids = array_values( array_diff( $ids, $excluded ) );
+		$args['include']    = $ids ?: array( 0 );
+		$args['hide_empty'] = false;
+	}
 	return $args;
 }
 add_filter( 'wp_sitemaps_taxonomies_query_args', 'bsc_seo_hide_uncategorized_product_cat', 10, 2 );
@@ -877,10 +1087,26 @@ add_filter( 'wp_sitemaps_add_provider', 'bsc_seo_hide_users_sitemap', 10, 2 );
  * @param array $post_types Public post types in the sitemap.
  */
 function bsc_seo_hide_blog_post_sitemap( array $post_types ): array {
-	unset( $post_types['post'] );
+	unset( $post_types['post'], $post_types['home_slide'] );
 	return $post_types;
 }
 add_filter( 'wp_sitemaps_post_types', 'bsc_seo_hide_blog_post_sitemap' );
+
+/**
+ * A cached rewrite for the former public slide type can outlive the deployment.
+ * WordPress discards the private query var and serves the home page with HTTP 200.
+ * Reject only those old rules, leaving editor previews and real pages untouched.
+ */
+function bsc_seo_retire_slide_route( WP $request ): void {
+	if (
+		str_starts_with( (string) $request->matched_rule, 'home_slide/' )
+		&& preg_match( '/(?:^|&)home_slide=/', (string) $request->matched_query )
+		&& ! is_post_type_viewable( 'home_slide' )
+	) {
+		$request->query_vars = array( 'error' => '404' );
+	}
+}
+add_action( 'parse_request', 'bsc_seo_retire_slide_route' );
 
 /**
  * Exclude blog taxonomies from the public sitemap.
@@ -914,8 +1140,12 @@ function bsc_seo_filter_robots_txt( string $output, bool $is_public ): string {
 		'Disallow: /*subcat=',
 		'Disallow: /*min_price=',
 		'Disallow: /*max_price=',
-		'Sitemap: ' . home_url( '/wp-sitemap.xml' ),
 	);
+	$sitemap = home_url( '/wp-sitemap.xml' );
+	// Core normally supplies the index already. Leave any other providers intact.
+	if ( ! preg_match( '~^Sitemap:\h*' . preg_quote( $sitemap, '~' ) . '\h*\r?$~mi', $output ) ) {
+		$lines[] = 'Sitemap: ' . $sitemap;
+	}
 
 	return rtrim( $output ) . "\n" . implode( "\n", $lines ) . "\n";
 }

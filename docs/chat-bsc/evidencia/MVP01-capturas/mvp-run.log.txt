@@ -1,0 +1,5 @@
+Corrida 1:
+[1A[2K  1 passed (1.8m)
+Corrida 2:
+[1A[2K  1 passed (2.0m)
+Comando: BSC_MVP_LIVE=1 npx playwright test tests/e2e/smoke/bsc-chat-mvp.spec.js --project=desktop --workers=1 --retries=0

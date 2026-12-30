@@ -1,0 +1,175 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · ADM01 Centro de control
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Añade la lectura
+    `Control_summary` del centro de control. La pausa reutiliza `Ops_pause` (POST /pause) sin cambios:
+    la pantalla la invoca una vez por canal, con una Idempotency-Key distinta por canal y versión.
+    Ninguna respuesta incluye secretos, mensajes ni datos de clientas. Los importes de IA van en
+    microdólares. Un dato que falta viaja como null y la pantalla lo muestra como «sin datos».
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /control:
+    get:
+      operationId: Control_summary
+      tags:
+        - Ops
+      summary: Estado de canales, atención, gasto de IA y alertas
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/control.php
+      x-application: BSC\Chat\Application\Operations\ControlSummary
+      responses:
+        '200':
+          description: Resumen del equipo autorizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlSummary'
+        '401':
+          description: Sesión vencida.
+        '403':
+          description: Sin permiso de lectura o equipo ajeno.
+        '503':
+          description: Fuente no disponible. La pantalla ofrece reintentar.
+components:
+  securitySchemes:
+    WordPressCookie:
+      type: apiKey
+      in: cookie
+      name: wordpress_logged_in
+    RestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+  schemas:
+    ControlSummary:
+      type: object
+      additionalProperties: false
+      required: [mode, degraded, channels, attention, spend, alerts, can_pause]
+      properties:
+        mode:
+          type: string
+          enum: [simulation, supervised, auto]
+        degraded:
+          type: boolean
+          description: Verdadero si un canal cayó, la cola está atrasada o se agotó el tope; la atención pasó a manual.
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlChannel'
+        attention:
+          oneOf:
+            - $ref: '#/components/schemas/ControlAttention'
+            - type: 'null'
+        spend:
+          oneOf:
+            - $ref: '#/components/schemas/ControlSpend'
+            - type: 'null'
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ControlAlert'
+        can_pause:
+          type: boolean
+          description: La persona tiene bsc_chat_configure. La pantalla lo comprueba también al escribir.
+        payments_review:
+          type: integer
+          minimum: 0
+          description: Pagos por revisar (importe distinto, sin prueba, conflicto o devolución retenida). Solo con bsc_chat_configure o bsc_chat_assign; sin permiso no se envía.
+        limits:
+          type: object
+          description: Solo con bsc_chat_configure. Topes de admisión de IA alcanzados hoy y turnos por canal, bolsa, motivo y ámbito.
+          additionalProperties: false
+          required: [reached, breakdown]
+          properties:
+            reached:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [scope, reason]
+                properties:
+                  scope: { type: string, enum: [global, web_anon, identified, account] }
+                  reason: { type: string, enum: [daily, monthly] }
+            breakdown:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [channel, bag, reason, scope, turns, amount]
+                properties:
+                  channel: { type: string }
+                  bag: { type: string, enum: [web_anon, identified] }
+                  reason: { type: string }
+                  scope: { type: string }
+                  turns: { type: integer, minimum: 0 }
+                  amount: { type: integer, minimum: 0 }
+    ControlChannel:
+      type: object
+      additionalProperties: false
+      required: [channel, state, connected, inbound, outbound, paused, version, checked_at, queue_lag_seconds, failed_jobs]
+      properties:
+        channel:
+          type: string
+          enum: [whatsapp, instagram]
+        state:
+          type: string
+          enum: [active, paused, down]
+        connected: { type: boolean }
+        inbound: { type: boolean }
+        outbound: { type: boolean }
+        paused: { type: boolean }
+        version:
+          type: integer
+          minimum: 1
+          description: Versión que se envía a /pause.
+        checked_at: { type: string }
+        queue_lag_seconds: { type: integer, minimum: 0 }
+        failed_jobs: { type: integer, minimum: 0 }
+    ControlAttention:
+      type: object
+      additionalProperties: false
+      required: [waiting, oldest_seconds, with_agent]
+      properties:
+        waiting: { type: integer, minimum: 0 }
+        oldest_seconds:
+          type: [integer, 'null']
+          minimum: 0
+          description: Nulo si nadie espera.
+        with_agent: { type: integer, minimum: 0 }
+    ControlSpend:
+      type: object
+      additionalProperties: false
+      required: [spent_micro, cap_micro, percent, period]
+      properties:
+        spent_micro: { type: integer, minimum: 0 }
+        cap_micro: { type: integer, minimum: 0 }
+        percent:
+          type: [integer, 'null']
+          description: Nulo si no hay tope definido.
+        period:
+          type: [string, 'null']
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+    ControlAlert:
+      type: object
+      additionalProperties: false
+      required: [code, severity, channel, target]
+      properties:
+        code:
+          type: string
+          enum: [channel_down, inbound_down, queue_lagging, failed_jobs, review_pending, attention_unavailable, spend_unavailable, budget_near, budget_exhausted, ai_limit_reached, payments_review]
+        severity:
+          type: string
+          enum: [warning, critical]
+        channel:
+          type: [string, 'null']
+          enum: [whatsapp, instagram, null]
+        target:
+          type: [string, 'null']
+          enum: [inbox, channels, assistant, null]
+          description: Pantalla donde se resuelve.

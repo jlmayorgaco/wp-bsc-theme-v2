@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · IA13 Base de conocimiento con fuente
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Declara las ocho rutas de la base
+    de conocimiento: entradas aprobadas con tema, texto plano, fuente, vigencia y estado, y la lista de preguntas
+    sin respuesta. Lectura con bsc_chat_read, escritura con bsc_chat_configure. El equipo sale de la sesión, nunca
+    del cuerpo. Las fechas de vigencia son días completos de America/Bogota (el último día incluido). El texto se
+    guarda como texto plano: una etiqueta o marca (`<` seguido de letra, `/`, `!` o `?`) se rechaza con 400 y el
+    resto se conserva tal cual (`<24h`, `<5 kg`, `>$150.000`); se quitan los caracteres de control, y una
+    instrucción escrita en él sigue siendo dato. Editar exige la versión leída; si otra persona guardó antes, la respuesta es 409.
+    Una pregunta sin respuesta se registra sin correo, teléfono, nombre ni dirección. Las rutas escritas exigen
+    Idempotency-Key. Solo se borra un borrador (DELETE con la versión leída); una entrada publicada no se borra: se despublica volviéndola a borrador. Un equipo puede guardar hasta 500 entradas (tope atómico).
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /knowledge:
+    get:
+      operationId: Knowledge_list
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      x-application: BSC\Chat\Http\KnowledgeController
+      summary: Lista las entradas del equipo, de la más antigua a la más reciente
+      parameters:
+        - { name: cursor, in: query, schema: { type: string, pattern: '^[0-9]{1,12}$' }, description: Último identificador de la página anterior. }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+        - { name: topic, in: query, schema: { $ref: '#/components/schemas/KnowledgeTopic' } }
+        - name: stage
+          in: query
+          description: draft (borradores), published (publicadas), live (publicadas y vigentes hoy) o expired (publicadas ya vencidas).
+          schema: { type: string, enum: [draft, published, live, expired] }
+      responses:
+        '200':
+          description: Página de entradas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgePage' }
+        '400': { description: Parámetro inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_read. }
+    post:
+      operationId: Knowledge_create
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Crea una entrada (borrador o publicada)
+      description: Publicar exige fuente. Un máximo de 500 entradas por equipo (409 al llegar al tope, también con procesos concurrentes).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KnowledgeInput' }
+      responses:
+        '201':
+          description: Entrada creada, con versión 1.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeEntry' }
+        '400': { description: Campo inválido, fecha inexistente, vigencia invertida o publicación sin fuente. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_configure. }
+        '409': { description: Se alcanzó el máximo de entradas del equipo. }
+  /knowledge/answer:
+    get:
+      operationId: Knowledge_answer
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Prueba qué respondería el asistente a una pregunta
+      description: Solo cuenta lo publicado y vigente hoy. No registra la pregunta, aunque no tenga respuesta.
+      parameters:
+        - { name: question, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 500 } }
+        - { name: topic, in: query, schema: { $ref: '#/components/schemas/KnowledgeTopic' }, description: Tema ya conocido; acota la búsqueda. }
+      responses:
+        '200':
+          description: La respuesta con su fuente, o found=false y handoff=true.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeAnswer' }
+        '400': { description: Falta la pregunta o un parámetro es inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_read. }
+  /knowledge/unanswered:
+    get:
+      operationId: Knowledge_gaps
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Grupos de preguntas sin respuesta, de más a menos frecuentes
+      parameters:
+        - { name: cursor, in: query, schema: { type: string, pattern: '^[0-9]{1,12}$' }, description: Posición inicial (offset) devuelta en next_cursor. }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+        - { name: gap_state, in: query, schema: { type: string, enum: [open, resolved, dismissed, all], default: open } }
+      responses:
+        '200':
+          description: Página de grupos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeGapPage' }
+        '400': { description: Parámetro inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_read. }
+  /knowledge/unanswered/{gap_id}:
+    post:
+      operationId: Knowledge_close
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Cierra un grupo como resuelto o descartado, o lo reabre
+      description: >-
+        resolved admite entry_id de la entrada que lo cubre (del mismo equipo). Si la pregunta vuelve a quedar sin
+        respuesta, un grupo resuelto se reabre; uno descartado sigue descartado y solo cuenta.
+      parameters:
+        - { name: gap_id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state]
+              properties:
+                state: { type: string, enum: [open, resolved, dismissed] }
+                entry_id: { type: integer, minimum: 0, maximum: 4294967295, description: Solo con state=resolved. 0 o ausente si no hay entrada. }
+      responses:
+        '200':
+          description: Grupo actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeGap' }
+        '400': { description: Estado inválido o entrada inexistente. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_configure. }
+        '404': { description: El grupo no existe en el equipo. }
+        '409': { description: "Misma `Idempotency-Key` con otro cuerpo, o la versión leída ya no es la vigente." }
+  /knowledge/{entry_id}:
+    get:
+      operationId: Knowledge_get
+      x-wp-capability: bsc_chat_read
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Una entrada del equipo
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+      responses:
+        '200':
+          description: La entrada con su versión.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeEntry' }
+        '400': { description: Marcador de ruta o consulta no válidos. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_read. }
+        '404': { description: No existe en el equipo. }
+    delete:
+      operationId: Knowledge_delete
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Borra un borrador
+      description: >-
+        Solo un borrador y con la versión leída. Suelta el enlace de los grupos que apuntaban a él (conservan su
+        estado). Una entrada publicada responde 409: primero se despublica.
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1, maximum: 4294967295 }
+      responses:
+        '200':
+          description: Borrador borrado.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, deleted]
+                properties:
+                  id: { type: integer }
+                  deleted: { type: boolean }
+        '400': { description: Marcador de ruta o consulta no válidos. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_configure. }
+        '404': { description: No existe en el equipo. }
+        '409': { description: Está publicada o la versión cambió. }
+    post:
+      operationId: Knowledge_update
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/knowledge.php
+      summary: Edita, publica o despublica una entrada con control de versión
+      description: >-
+        Reemplaza los campos y publica o despublica con status. version es la que la persona leyó: si otra
+        conexión guardó antes, no se escribe nada y la respuesta es 409.
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/KnowledgeInput'
+                - type: object
+                  required: [version]
+                  properties:
+                    version: { type: integer, minimum: 1, maximum: 4294967295 }
+      responses:
+        '200':
+          description: Entrada guardada, con la versión siguiente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnowledgeEntry' }
+        '400': { description: Campo inválido o publicación sin fuente. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin bsc_chat_configure. }
+        '404': { description: No existe en el equipo. }
+        '409': { description: La versión cambió; hay que volver a leer. }
+components:
+  schemas:
+    KnowledgeTopic:
+      type: string
+      enum: [envios, devoluciones, bubble_points, pagos, talleres, producto]
+    KnowledgeInput:
+      type: object
+      additionalProperties: false
+      required: [topic, title, body, source, status, valid_from, valid_until]
+      properties:
+        topic: { $ref: '#/components/schemas/KnowledgeTopic' }
+        title: { type: string, minLength: 1, maxLength: 400, description: Se reduce a texto plano de una línea (máximo 120 caracteres tras limpiar). }
+        body: { type: string, minLength: 1, maxLength: 4000, description: Se reduce a texto plano (máximo 1200 caracteres tras limpiar). }
+        source: { type: string, minLength: 0, maxLength: 600, description: Obligatoria para publicar (máximo 200 caracteres tras limpiar). }
+        status: { type: string, enum: [draft, published] }
+        valid_from: { type: string, maxLength: 10, description: 'AAAA-MM-DD en America/Bogota o vacío (desde ya).' }
+        valid_until: { type: string, maxLength: 10, description: 'AAAA-MM-DD en America/Bogota, último día incluido, o vacío (sin vencimiento).' }
+        gap: { type: integer, maximum: 4294967295, minimum: 0, description: 'Opcional. Grupo de preguntas sin respuesta que esta entrada cubre (del mismo equipo). Con status published el grupo pasa a resolved y queda enlazado a la entrada en la misma transacción; con draft queda abierto y enlazado. Un grupo inexistente rechaza todo con 404.' }
+    KnowledgeEntry:
+      type: object
+      additionalProperties: false
+      required: [id, topic, title, body, format, source, status, valid_from, valid_until, version, updated_at]
+      properties:
+        id: { type: integer }
+        topic: { $ref: '#/components/schemas/KnowledgeTopic' }
+        title: { type: string }
+        body: { type: string }
+        format: { type: string, enum: [plain], description: Texto plano; quien lo muestre debe escaparlo y quien lo envíe a un modelo debe tratarlo como dato. }
+        source: { type: string }
+        status: { type: string, enum: [draft, published] }
+        valid_from: { type: [string, 'null'] }
+        valid_until: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        updated_at: { type: string, format: date-time }
+    KnowledgePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/KnowledgeEntry' }
+        next_cursor: { type: [string, 'null'] }
+    KnowledgeAnswer:
+      type: object
+      additionalProperties: false
+      required: [found, handoff, score, confidence, entry]
+      properties:
+        found: { type: boolean }
+        score: { type: integer, minimum: 0, description: Puntaje de la entrada elegida (0 si no hay respuesta). }
+        confidence: { type: number, minimum: 0, maximum: 1, description: Fracción de las palabras con contenido de la pregunta que la entrada cubre (0 si no hay respuesta). Quien llama puede abstenerse por debajo de su propio umbral. }
+        handoff: { type: boolean, description: Verdadero cuando no hay respuesta aprobada y hay que pasar a una persona. }
+        entry:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, topic, title, text, source, valid_until]
+          properties:
+            id: { type: integer }
+            topic: { $ref: '#/components/schemas/KnowledgeTopic' }
+            title: { type: string }
+            text: { type: string }
+            source: { type: string }
+            valid_until: { type: [string, 'null'] }
+    KnowledgeGap:
+      type: object
+      additionalProperties: false
+      required: [id, sample, topic, hits, state, entry_id, first_seen, last_seen]
+      properties:
+        id: { type: integer }
+        sample: { type: string, description: Ejemplo ya redactado, sin correo, teléfono, nombre ni dirección. }
+        topic: { type: [string, 'null'], description: Tema probable. }
+        hits: { type: integer, minimum: 1 }
+        state: { type: string, enum: [open, resolved, dismissed] }
+        entry_id: { type: [integer, 'null'] }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+    KnowledgeGapPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/KnowledgeGap' }
+        next_cursor: { type: [string, 'null'] }

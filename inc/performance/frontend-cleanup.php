@@ -8,6 +8,54 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * The BSC checkout renders a classic form, and /cart/ normally redirects back
+ * to it. WooCommerce otherwise prefetches the unused cart block and its React
+ * dependencies whenever the customer has something in their bag.
+ */
+function bsc_skip_unused_cart_block_prefetch( string $template ): string {
+	if ( 'page-checkout.php' !== basename( $template ) || ! function_exists( 'is_checkout' ) || ! is_checkout()
+		|| ! has_action( 'template_redirect', 'bsc_2_0_redirect_cart_page_to_checkout' )
+		|| ( function_exists( 'bsc_workshops_cart_has_tickets' ) && bsc_workshops_cart_has_tickets() )
+		|| ! class_exists( \Automattic\WooCommerce\Blocks\Package::class ) ) {
+		return $template;
+	}
+
+	try {
+		$controller = \Automattic\WooCommerce\Blocks\Package::container()->get( \Automattic\WooCommerce\Blocks\AssetsController::class );
+		remove_filter( 'wp_resource_hints', array( $controller, 'add_resource_hints' ), 10 );
+	} catch ( Throwable $error ) {
+		// Keep WooCommerce's defaults when a version has a different asset controller.
+	}
+	return $template;
+}
+add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
+
+/** Only the two custom templates that render their own catalog and booking controls. */
+function bsc_uses_landing_assets(): bool {
+	return ! is_admin() && ! is_rtl() && ! is_customize_preview()
+		&& ( is_front_page() || ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) )
+		&& is_readable( get_template_directory() . '/storefront-landing.css' );
+}
+
+add_action( 'wp_enqueue_scripts', static function () {
+	if ( ! bsc_uses_landing_assets() ) {
+		return;
+	}
+
+	// These are the legacy plugin's widgets. Keep WooCommerce and the theme's cart and tabs.
+	// Product hearts on the home page still rely on spacing from this stylesheet.
+	if ( ! is_front_page() ) {
+		wp_dequeue_style( 'bsc-plugin-styles' );
+	}
+	foreach ( array( 'bsc-filter-multicheck-style', 'bsc-fixed-carousel', 'bsc-tabs-carousel', 'wc-bsc-shortcode-styles' ) as $handle ) {
+		wp_dequeue_style( $handle );
+	}
+	foreach ( array( 'bsc-ajax-script', 'bsc_wc_shop_product_filters_script', 'bsc-filter-multicheck-script', 'bsc-tabs-carousel-js' ) as $handle ) {
+		wp_dequeue_script( $handle );
+	}
+}, 110 );
+
+/**
  * Return true for responses that contain private/session state.
  */
 function bsc_should_bypass_page_cache(): bool {
@@ -24,14 +72,19 @@ function bsc_should_bypass_page_cache(): bool {
 		return true;
 	}
 
-	if ( function_exists( 'bsc_meta_is_private_view' ) && bsc_meta_is_private_view() ) {
+	if ( ( function_exists( 'bsc_meta_is_private_view' ) && bsc_meta_is_private_view() )
+		|| ( function_exists( 'bsc_analytics_sensitive_request' ) && bsc_analytics_sensitive_request() ) ) {
 		return true;
 	}
 
-	foreach ( array( 'wc-ajax', 'add-to-cart', 'order-pay', 'key', 'routine_run' ) as $query_arg ) {
+	foreach ( array( 'wc-ajax', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
 		if ( isset( $_GET[ $query_arg ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cache routing only; no state is changed.
 			return true;
 		}
+	}
+
+	if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+		return true;
 	}
 
 	if ( function_exists( 'is_cart' ) && is_cart() ) {

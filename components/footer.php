@@ -8,10 +8,10 @@ $skin_quiz_url        = esc_url( home_url( '/skin-quiz/' ) );
 $shipping_returns_url = esc_url( home_url( '/shipping-returns/' ) );
 $faq_url              = esc_url( home_url( '/faq/' ) );
 $contact_url          = esc_url( home_url( '/contact-us/' ) );
-$product_category_url = esc_url( home_url( '/product-category/' ) );
+$available_url        = add_query_arg( 'filter_disponibles', 'todos', wc_get_page_permalink( 'shop' ) );
 $cart_items_count     = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
 $checkout_aria_label  = sprintf(
-	_n( 'Ir al checkout con %d producto', 'Ir al checkout con %d productos', $cart_items_count, 'bsc-2-0' ),
+	_n( 'Ir a pagar con %d producto', 'Ir a pagar con %d productos', $cart_items_count, 'bsc-2-0' ),
 	$cart_items_count
 );
 ?><footer class="bsc footer">
@@ -39,7 +39,7 @@ $checkout_aria_label  = sprintf(
 		<div class="footer__divider footer__divider--short"></div>
 		<ul class="footer__list">
 			<li class="footer__list-item">
-			<a href="<?php echo esc_url( $product_category_url ); ?>" class="footer__link">Entrega inmediata</a>
+			<a href="<?php echo esc_url( $available_url ); ?>" class="footer__link">Productos disponibles</a>
 			</li>
 			<li class="footer__list-item">
 			<a
@@ -122,7 +122,7 @@ $checkout_aria_label  = sprintf(
 		</div>
 		</div>
 
-		<a href="<?php echo esc_url( wc_get_checkout_url() ); ?>" class="footer__shopping-cart" aria-label="<?php echo esc_attr( $checkout_aria_label ); ?>">
+		<a href="<?php echo esc_url( wc_get_checkout_url() ); ?>" class="footer__shopping-cart<?php echo $cart_items_count > 0 ? ' has-items' : ''; ?>" aria-label="<?php echo esc_attr( $checkout_aria_label ); ?>">
 		<svg class="bsc-icon bsc-icon--bag" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 			<path d="M4.5 8h15l1 12h-17l1-12Z" />
 			<path d="M9 8V6a3 3 0 0 1 6 0v2" />

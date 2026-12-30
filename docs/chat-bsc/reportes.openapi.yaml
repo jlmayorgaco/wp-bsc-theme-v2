@@ -1,0 +1,239 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · BI10 Reportes agregados y exportación
+  version: 0.1.0
+  description: >-
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Dos rutas de solo lectura sobre
+    `/reports/{kind}`: consulta y exportación CSV de cinco reportes por separado (campaigns, service, products, hours,
+    comments). Solo cuentan WhatsApp e Instagram; el total es la suma de los dos canales y los percentiles se calculan
+    sobre las muestras de cada grupo, nunca promediando percentiles de otros grupos. Ninguna respuesta lleva episodios,
+    hilos, pedidos, personas, texto de mensajes ni tokens. Un grupo con entre 1 y `min_group - 1` casos se oculta (sus cifras
+    van en null y `suppressed` en true) y, si queda un único grupo oculto, también el menor de sus hermanos, para que el total
+    no lo delate por resta. Un grupo vacío no se oculta. Las horas son de America/Bogota. El período admite hasta 92 días y
+    llega como máximo hasta el final de hoy; el último día parcial se marca con `period.partial`. La exportación exige el
+    permiso `bsc_chat_configure` en cada canal pedido y deja una constancia de auditoría antes de entregar el archivo. Las
+    rutas quedan inertes hasta que el módulo conecte `ReportsController` y el coordinador añada `routes/reports.php`.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /reports/{kind}:
+    get:
+      operationId: Reports_get
+      x-wp-capability: bsc_chat_monitor
+      x-descriptor: plugins/bsc-chat/routes/reports.php
+      x-application: BSC\Chat\Http\ReportsController
+      summary: Un reporte agregado del período
+      description: >-
+        Sin `channel` se piden los dos canales y hace falta acceso a ambos; un acceso parcial es 403, nunca un informe
+        parcial. `campaigns` no admite `channel`: el anuncio lleva su propio destino.
+      parameters:
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/Until'
+        - $ref: '#/components/parameters/Channel'
+      responses:
+        '200':
+          description: Reporte con su período, política de supresión y frescura.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Report' }
+              examples:
+                service:
+                  summary: Servicio. Mediana y P90 por canal y propósito, con muestras y pendientes.
+                  value:
+                    kind: service
+                    period: { from: '2026-12-07', until: '2026-12-21', timezone: America/Bogota, days: 14, partial: true, complete_until: '2026-12-20 05:00:00.000000' }
+                    channels: [instagram, whatsapp]
+                    policy: { min_group: 5 }
+                    freshness: { as_of: '2026-12-20 15:00:00.000000', newest_fact_at: '2026-12-09 14:00:00.000000', lag_seconds: 972000, stale: true }
+                    data:
+                      metrics:
+                        first_useful:
+                          total: { n: 29, suppressed: false, samples: 26, pending: 2, invalid: 1, p50_ms: 100000, p90_ms: 600000, percentile_reason: null }
+                          by_channel:
+                            - { key: instagram, n: 11, suppressed: false, reason: null, samples: 11, pending: 0, invalid: 0, p50_ms: 200000, p90_ms: 500000, percentile_reason: null }
+                            - { key: whatsapp, n: 18, suppressed: false, reason: null, samples: 15, pending: 2, invalid: 1, p50_ms: 60000, p90_ms: 600000, percentile_reason: null }
+                          by_purpose:
+                            - { key: purchase, n: 19, suppressed: false, reason: null, samples: 16, pending: 2, invalid: 1, p50_ms: 120000, p90_ms: 640000, percentile_reason: null }
+                            - { key: support, n: 10, suppressed: false, reason: null, samples: 10, pending: 0, invalid: 0, p50_ms: 50000, p90_ms: 400000, percentile_reason: null }
+                hours:
+                  summary: Horarios. Inicios y pagos por hora y día de la semana, con el denominador de los días completos.
+                  value:
+                    kind: hours
+                    period: { from: '2026-12-07', until: '2026-12-21', timezone: America/Bogota, days: 14, partial: true, complete_until: '2026-12-20 05:00:00.000000' }
+                    channels: [instagram, whatsapp]
+                    policy: { min_group: 5 }
+                    freshness: { as_of: '2026-12-20 15:00:00.000000', newest_fact_at: '2026-12-20 04:59:59.000000', lag_seconds: 36001, stale: true }
+                    data:
+                      denominators:
+                        days: 13
+                        weekday_days: [{ key: d1, days: 2 }, { key: d7, days: 1 }]
+                        partial_weeks: true
+                        complete_until: '2026-12-20 05:00:00.000000'
+                      starts:
+                        total: { n: 60, suppressed: false }
+                        by_channel: [{ key: instagram, n: 6, suppressed: false, reason: null }, { key: whatsapp, n: 54, suppressed: false, reason: null }]
+                        by_hour: [{ key: h00, n: null, suppressed: true, reason: small_group, per_day_milli: null }, { key: h10, n: 13, suppressed: false, reason: null, per_day_milli: 1000 }]
+                        by_weekday: [{ key: d1, n: 10, suppressed: false, reason: null, days: 2, per_day_milli: 5000 }, { key: d7, n: null, suppressed: true, reason: small_group, days: 1, per_day_milli: null }]
+                      payments:
+                        total: { n: 6, suppressed: false }
+                        by_hour: [{ key: h15, n: 6, suppressed: false, reason: null, per_day_milli: 462 }]
+                        by_weekday: []
+                products:
+                  summary: Productos. Líneas por SKU (variación o, si no hay, producto) y demanda por chat; monedas separadas.
+                  value:
+                    kind: products
+                    period: { from: '2026-12-07', until: '2026-12-21', timezone: America/Bogota, days: 14, partial: true, complete_until: '2026-12-20 05:00:00.000000' }
+                    channels: [instagram, whatsapp]
+                    policy: { min_group: 5 }
+                    freshness: { as_of: '2026-12-20 15:00:00.000000', newest_fact_at: '2026-12-10 16:00:00.000000', lag_seconds: 860400, stale: true }
+                    data:
+                      skus:
+                        - { sku: v101, suppressed: false, sold_units: 7, refunded_units: 1, net_units: 6, asked: 3, missed: 2, money: [{ currency: COP, net_minor: 50000 }, { currency: USD, net_minor: 5000 }] }
+                      totals:
+                        events: 26
+                        suppressed: false
+                        money: [{ currency: COP, net_minor: 174000, net_units: 23 }, { currency: USD, net_minor: 5000, net_units: 1 }]
+                comments:
+                  summary: Comentarios. Iniciales, respuestas del equipo y del público, eliminados y temas.
+                  value:
+                    kind: comments
+                    period: { from: '2026-12-07', until: '2026-12-21', timezone: America/Bogota, days: 14, partial: true, complete_until: '2026-12-20 05:00:00.000000' }
+                    channels: [instagram, whatsapp]
+                    policy: { min_group: 5 }
+                    freshness: { as_of: '2026-12-20 15:00:00.000000', newest_fact_at: '2026-12-11 16:41:00.000000', lag_seconds: 771540, stale: true }
+                    data:
+                      created:
+                        total: { n: 13, suppressed: false }
+                        by_channel: [{ key: instagram, n: 6, suppressed: false, reason: null }, { key: whatsapp, n: 7, suppressed: false, reason: null }]
+                        by_topic: [{ key: price, n: 5, suppressed: false, reason: null }, { key: stock, n: null, suppressed: true, reason: small_group }]
+                        by_label: [{ key: rules, n: 10, suppressed: false, reason: null }]
+                      replies: [{ key: team, n: null, suppressed: true, reason: complement }, { key: public, n: 6, suppressed: false, reason: null }, { key: other, n: null, suppressed: true, reason: small_group }]
+                      deleted:
+                        total: { n: 8, suppressed: false }
+                        by_channel: [{ key: instagram, n: null, suppressed: true, reason: complement }, { key: whatsapp, n: null, suppressed: true, reason: small_group }]
+                campaigns:
+                  summary: Campañas. Retorno vinculado de BI08 con los anuncios pequeños ocultos. El gasto no es personal y se conserva.
+                  value:
+                    kind: campaigns
+                    period: { from: '2026-12-07', until: '2026-12-21', timezone: America/Bogota, days: 14, partial: true, complete_until: '2026-12-20 05:00:00.000000' }
+                    channels: [instagram, whatsapp]
+                    policy: { min_group: 5 }
+                    freshness: { as_of: '2026-12-20 15:00:00.000000', newest_fact_at: '2026-12-20 00:00:00.000000', lag_seconds: 54000, stale: true }
+                    definitions: { linked_roas: { label: ROAS vinculado } }
+                    data:
+                      ads:
+                        - { ad_id: '111', campaign_id: c111, currency: COP, spend_minor: 20000000, orders: null, paid_minor: null, refunded_minor: null, net_minor: null, roas_milli: null, roas_reason: suppressed, assists: 0, first_source: null, channels: [whatsapp], suppressed: true }
+                        - { ad_id: '444', campaign_id: c444, currency: COP, spend_minor: 10000000, orders: 7, paid_minor: 70000000, refunded_minor: 0, net_minor: 70000000, roas_milli: 7000, roas_reason: null, assists: 0, first_source: 7, channels: [whatsapp], suppressed: false }
+                      provisional: true
+        '400': { description: Tipo de período inválido, excesivo, futuro, invertido o con parámetros ajenos. }
+        '401': { description: Sesión o nonce ausentes o vencidos. }
+        '403': { description: Sin acceso al equipo o a alguno de los canales pedidos. }
+        '404': { description: Reporte desconocido. }
+        '503': { description: Servicio no disponible. }
+  /reports/{kind}/export:
+    get:
+      operationId: Reports_export
+      x-wp-capability: bsc_chat_configure
+      x-descriptor: plugins/bsc-chat/routes/reports.php
+      x-application: BSC\Chat\Http\ReportsController
+      summary: Exportación agregada en CSV
+      description: >-
+        Una fila por cifra: `kind,from,until,path,value`. Solo números, booleanos, vacíos (celda oculta) y textos de lista
+        cerrada de letras, dígitos y `_ . : / -`; cualquier otro texto, un correo o una URL abortan la exportación. Una
+        celda que empezaría una fórmula lleva un apóstrofo delante. La respuesta solo se entrega si la constancia de
+        auditoría se guardó.
+      parameters:
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/Until'
+        - $ref: '#/components/parameters/Channel'
+      responses:
+        '200':
+          description: Archivo CSV dentro de JSON.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filename, content_type, rows, csv]
+                properties:
+                  filename: { type: string, example: bsc-report-comments-2026-12-07-2026-12-21.csv }
+                  content_type: { type: string, const: 'text/csv; charset=utf-8' }
+                  rows: { type: integer, minimum: 1 }
+                  csv: { type: string }
+              example:
+                filename: bsc-report-comments-2026-12-07-2026-12-21.csv
+                content_type: text/csv; charset=utf-8
+                rows: 47
+                csv: "kind,from,until,path,value\r\ncomments,2026-12-07,2026-12-21,data.created.total.n,13\r\ncomments,2026-12-07,2026-12-21,data.created.by_topic.stock.n,\r\n"
+        '400': { description: Mismas causas que la consulta, o un valor que no es de lista cerrada. }
+        '401': { description: Sesión o nonce ausentes o vencidos. }
+        '403': { description: Falta el permiso de exportación o el acceso a un canal. }
+        '404': { description: Reporte desconocido. }
+        '503': { description: No se pudo registrar la constancia de auditoría. No se entrega archivo. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  parameters:
+    Kind:
+      name: kind
+      in: path
+      required: true
+      schema: { type: string, enum: [campaigns, service, products, hours, comments] }
+    From:
+      name: from
+      in: query
+      required: true
+      description: Primer día de Bogotá, inclusivo (`Y-m-d`).
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    Until:
+      name: until
+      in: query
+      required: true
+      description: Último día de Bogotá, exclusivo. Máximo 92 días desde `from` y, a lo sumo, mañana.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    Channel:
+      name: channel
+      in: query
+      required: false
+      description: Un solo canal. No admitido en `campaigns`.
+      schema: { type: string, enum: [whatsapp, instagram] }
+  schemas:
+    Report:
+      type: object
+      required: [kind, period, channels, policy, freshness, data]
+      properties:
+        kind: { type: string, enum: [campaigns, service, products, hours, comments] }
+        period:
+          type: object
+          required: [from, until, timezone, days, partial, complete_until]
+          properties:
+            from: { type: string }
+            until: { type: string }
+            timezone: { type: string, const: America/Bogota }
+            days: { type: integer, minimum: 1, maximum: 92 }
+            partial: { type: boolean, description: El último día aún no terminó. }
+            complete_until: { type: string, description: Fin UTC de los días completos. }
+        channels: { type: array, items: { type: string, enum: [whatsapp, instagram] } }
+        policy:
+          type: object
+          properties:
+            min_group: { type: integer }
+            suppression: { type: string }
+            percentiles: { type: string }
+        freshness:
+          type: object
+          required: [as_of, newest_fact_at, lag_seconds, stale]
+          properties:
+            as_of: { type: string }
+            newest_fact_at: { type: [string, 'null'] }
+            lag_seconds: { type: [integer, 'null'] }
+            stale: { type: boolean, description: Sin hechos nuevos en más de seis horas. }
+        definitions: { type: object, description: Solo en `campaigns`. Fórmula y fuente de cada métrica. }
+        data:
+          type: object
+          description: Cuerpo propio de cada reporte. Cada celda lleva `n`, `suppressed` y `reason` (`small_group` o `complement`).

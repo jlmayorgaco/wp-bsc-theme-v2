@@ -1,0 +1,1 @@
+Antes de armar tu rutina: ¿quieres que BSC recuerde tu tipo de piel, tu preocupación y tu presupuesto para próximas conversaciones? Solo se guarda si respondes que sí. Puedes pedir que lo borremos cuando quieras, y si prefieres que no, recibes la rutina igual. Responde sí o no.

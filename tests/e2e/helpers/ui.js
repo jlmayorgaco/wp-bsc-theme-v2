@@ -292,7 +292,15 @@ async function openFirstProductFromCategory(page, categoryPath) {
 }
 
 async function interactWithPrimaryCardAddToCart(page, projectName) {
-  const productCard = page.locator('.bsc__product-card').first();
+  // The first card may require a size or color choice on the product page.
+  // Keep the same card while the direct button turns into quantity controls.
+  const direct = page.locator('.bsc__product-card button.bsc__button-add-to-cart:visible:enabled').first();
+  await expect(direct).toBeVisible();
+  const id = await direct.getAttribute('data-product_id');
+  expect(id).toMatch(/^[0-9]+$/);
+  const productCard = page.locator('.bsc__product-card').filter({
+    has: page.locator('[data-product_id="' + id + '"]'),
+  }).first();
   const addButton = productCard.locator('.bsc__button-add-to-cart').first();
 
   await expect(addButton).toBeVisible();

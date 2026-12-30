@@ -1,0 +1,118 @@
+@use 'workspace';
+@use '_tokens' as tokens;
+@use 'base';
+@use 'controls';
+@use '_inbox' as inbox;
+@use 'sections';
+@use 'demo-selector';
+@use 'section-polish';
+@use 'steps';
+@use 'practice';
+
+// Aplicación de Chat BSC dentro de wp-admin (APP01).
+//
+// Todo está acotado a #bsc-chat-app: no toca el lateral, la barra superior ni nada más de WordPress.
+// Los valores salen de _tokens.scss (UX03): variables `--bsc-app-*` declaradas en la raíz. El color de marca viene de tokens.css
+// (.bsc-chat) con el mismo valor de respaldo, para que no quede una página sin color si no cargara.
+// El ancho útil lo da el contenedor y no la ventana, porque el lateral de WordPress ocupa 160 px, 36 px o nada.
+$phone: tokens.$phone;
+$tablet: tokens.$tablet;
+$ink: var(--bsc-app-ink);
+$line: var(--bsc-app-line);
+$pink: var(--bsc-app-pink);
+$muted: var(--bsc-app-muted);
+$focus: var(--bsc-app-focus);
+
+#bsc-chat-app {
+	@include tokens.root;
+
+	container-type: inline-size;
+	container-name: bscapp;
+	margin: var(--bsc-app-space-5) 0 0;
+	background: var(--bsc-app-surface);
+	border: var(--bsc-app-bw) solid $line;
+	color: $ink;
+	font: var(--bsc-app-fs-md)/var(--bsc-app-lh) var(--bsc-app-font);
+
+	// Medidas comunes de los controles (UX02): un alto de campo, un radio de campo y un radio de botón.
+	--bsc-control-h: var(--bsc-app-touch);
+	--bsc-radius: var(--bsc-app-radius-sm);
+	--bsc-radius-button: var(--bsc-app-radius-pill);
+
+	@include base.reset;
+	@include controls.buttons;
+	@include base.shell;
+	@include inbox.inbox;
+	@include sections.sections;
+
+	@include workspace.layout;
+
+	@include controls.fields;
+	@include demo-selector.layout;
+	@include section-polish.layout;
+	@include steps.layout;
+	@include practice.layout;
+}
+
+// (UX03: este bloque y los dos siguientes quedan FUERA de #bsc-chat-app: aquí no existen los tokens `--bsc-app-*`, por eso llevan valores literales.)
+// UX01: avisos nativos de WordPress sobre la aplicación. No se ocultan ni se mueven (son del núcleo y de otros plugins, y
+// pueden ser de seguridad): solo se compacta su espacio para que la aplicación empiece más arriba. Sin esta regla un aviso de
+// actualización dejaba la aplicación en y=128 (1366 px) o y=141 (390 px) y en la bandeja cabían unas cinco filas.
+// Siguen siendo descartables: el botón de cierre de WordPress conserva un objetivo de 36 px.
+#wpbody-content:has(.bsc-chat-app-wrap) {
+	> .update-nag,
+	> .bsc-chat-app-wrap > :is(.notice, .updated, .error) {
+		margin: 4px 0 0;
+		// Solo el relleno vertical: los avisos con icono (WooCommerce) conservan su relleno lateral.
+		padding-block: 2px;
+		font-size: 13px;
+		line-height: 1.4;
+	}
+
+	> .update-nag {
+		display: block;
+		margin-inline: 0;
+	}
+
+	> .bsc-chat-app-wrap > :is(.notice, .updated, .error) {
+		p {
+			margin: 4px 0;
+			padding: 0;
+			font-size: 13px;
+		}
+
+		// El botón de cerrar de WordPress conserva su relleno; solo se garantiza el objetivo táctil de 44 px.
+		.notice-dismiss {
+			min-block-size: 44px;
+			min-inline-size: 44px;
+		}
+	}
+
+	> .bsc-chat-app-wrap > #bsc-chat-app {
+		margin-top: 6px;
+	}
+}
+
+// UX01: la bandeja ocupa justo el alto restante de la ventana (Shell.jsx mide `--bsc-inbox-height`). wp-admin reserva 65 px
+// debajo para su pie, y eso dejaba un scroll global de unos 53 px con el redactor pegado al borde. Solo mientras se ve la
+// bandeja se quita esa reserva y se oculta el pie (agradecimiento y versión); lateral, barra superior y avisos no se tocan.
+#wpbody-content:has(.bsc-app__frame[data-inbox]) {
+	padding-bottom: 0;
+}
+
+#wpwrap:has(.bsc-app__frame[data-inbox]) #wpfooter {
+	display: none;
+}
+
+@keyframes bsc-app-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#bsc-chat-app * {
+		transition: none !important;
+		animation: none !important;
+	}
+}

@@ -185,13 +185,26 @@
     $select.prop('disabled', true);
     $button.prop('disabled', true).text(strings.saving || 'Guardando...');
 
+    function saveStatus(addressValidated) {
+    var retrying = false;
     $.post(ajaxUrl, {
       action: 'bsc_update_order_status',
       nonce: nonce,
       order_id: orderId,
       status: status,
+      address_validated: addressValidated ? 1 : 0,
     })
       .done(function (response) {
+        if (!response.success && response.data && response.data.code === 'address_change_pending' && !addressValidated) {
+          if (window.confirm(strings.addressConfirm || 'Este pedido tiene un cambio de dirección pendiente del chat. ¿Ya validaste la dirección?')) {
+            retrying = true;
+            saveStatus(true);
+            return;
+          }
+          alert((response.data && response.data.message) || '');
+          return;
+        }
+
         if (!response.success) {
           alert((strings.saveError || 'Error al actualizar estado') + ': ' + ((response.data && response.data.message) || 'desconocido'));
           return;
@@ -209,10 +222,16 @@
         alert(strings.connectionError || 'Error de conexion. Intenta de nuevo.');
       })
       .always(function () {
+        if (retrying) {
+          return;
+        }
         $select.prop('disabled', false);
         $button.text(originalLabel);
         updateStatusPendingState($select);
       });
+    }
+
+    saveStatus(false);
   });
 
   $(document).on('blur', '.bsc-tracking-code, .bsc-tracking-link', function () {
@@ -244,14 +263,28 @@
 
     $cell.find('.bsc-tracking-code, .bsc-tracking-link').prop('disabled', true);
 
+    function saveTracking(addressValidated) {
+    var retrying = false;
     $.post(ajaxUrl, {
       action: 'bsc_save_tracking',
       nonce: nonce,
       order_id: orderId,
       tracking_code: trackingCode,
       tracking_link: trackingLink,
+      address_validated: addressValidated ? 1 : 0,
     })
       .done(function (response) {
+        if (!response.success && response.data && response.data.code === 'address_change_pending' && !addressValidated) {
+          if (window.confirm(strings.addressConfirm || 'Este pedido tiene un cambio de dirección pendiente del chat. ¿Ya validaste la dirección?')) {
+            // Los campos siguen bloqueados hasta que termine la segunda petición.
+            retrying = true;
+            saveTracking(true);
+            return;
+          }
+          alert((response.data && response.data.message) || '');
+          return;
+        }
+
         if (!response.success) {
           alert((strings.trackingError || 'Error al guardar tracking') + ': ' + ((response.data && response.data.message) || 'desconocido'));
           return;
@@ -267,8 +300,14 @@
         alert(strings.connectionError || 'Error de conexion. Intenta de nuevo.');
       })
       .always(function () {
+        if (retrying) {
+          return;
+        }
         $cell.find('.bsc-tracking-code, .bsc-tracking-link').prop('disabled', false);
       });
+    }
+
+    saveTracking(false);
   });
 
   $(document).on('change', '#cb-select-all-1, #cb-select-all-2', function () {

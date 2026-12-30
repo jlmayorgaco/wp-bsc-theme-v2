@@ -102,7 +102,7 @@
 	</a>
 
 	<div class="sidebar-mobile__carita">
-		<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_profile_logo.png" alt="BSC Profile">
+		<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_profile_logo.png" alt="BSC Profile"<?php if ( bsc_uses_landing_assets() ) : ?> loading="lazy" decoding="async" fetchpriority="low"<?php endif; ?>>
 	</div>
 
 	<!-- Social Media -->
@@ -124,8 +124,8 @@
 
 	<!-- Footer -->
 	<div class="sidebar-mobile__copy">
-		<h5>© 2020 - 2026 BSC | Bubbles Skin Care</h5>
-		<h4>Todos los derechos reservados</h4>
+		<strong>© 2020 - <?php echo esc_html( wp_date( 'Y' ) ); ?> BSC | Bubbles Skin Care</strong>
+		<span>Todos los derechos reservados</span>
 	</div>
 
 
