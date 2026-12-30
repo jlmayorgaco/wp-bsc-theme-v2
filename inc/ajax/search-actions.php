@@ -51,7 +51,8 @@ function bsc_search_product_is_eligible( $product ): bool {
 		? bsc_product_is_publicly_listable( $product, 'search' )
 		: 'publish' === $product->get_status();
 
-	if ( ! $is_publicly_listable || ! $product->is_purchasable() || ! bsc_search_product_has_available_stock( $product ) ) {
+	if ( ! $is_publicly_listable || ! $product->is_purchasable() || ! bsc_search_product_has_available_stock( $product )
+		|| ( function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_product_is_sold_out( $product ) ) ) {
 		return false;
 	}
 
@@ -208,8 +209,10 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 		) );
 	}
 
+	// The intent matched a category even when all of it is sold out; do not fall back to a text guess.
+	$solar_category = ! is_wp_error( $terms ) && ! empty( $terms );
 	$in_title = $by_sku = $translated = array();
-	if ( $lookup['solar'] && $by_category ) {
+	if ( $lookup['solar'] && $solar_category ) {
 		// A skin type narrows the first choices but never outranks the product type.
 		$preferred = '' !== $lookup['modifier']
 			? $fetch( array( 'post__in' => $by_category, 's' => $lookup['modifier'] ) )
@@ -244,9 +247,11 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 	$ids    = bsc_search_filter_eligible_product_ids( $candidates, $preview ? $limit : 0 );
 	$offset = max( 0, $paged - 1 ) * $limit;
 	$result = array( 'ids' => array_slice( $ids, $offset, $limit ), 'total' => count( $ids ) );
-	if ( ! $preview && ! $ids && ! $offset && $candidates && function_exists( 'bsc_product_is_publicly_listable' ) ) {
+	// A sold-out product is not named in public results; the shopper sees only what is available.
+	$offer_unavailable = ! ( function_exists( 'bsc_catalog_hides_out_of_stock' ) && bsc_catalog_hides_out_of_stock() );
+	if ( $offer_unavailable && ! $preview && ! $ids && ! $offset && $candidates && function_exists( 'bsc_product_is_publicly_listable' ) ) {
 		// Only offer a request for a known public item, never for text in a description.
-		$matches = $lookup['solar'] && $by_category ? $by_category : array_merge( $in_title, $by_sku, $by_category, $translated );
+		$matches = $lookup['solar'] && $solar_category ? $by_category : array_merge( $in_title, $by_sku, $by_category, $translated );
 		$result += bsc_search_unavailable_options( array_unique( $matches ), $fetch );
 	}
 	return $result;

@@ -1518,6 +1518,11 @@ if (!function_exists( 'bsc_create_header_menu' )) {
 						if ( '' === $category_url ) {
 							continue;
 						}
+						// A category left without available products is not announced in the menu.
+						$menu_term = get_term_by( 'slug', sanitize_title( wp_basename( untrailingslashit( $path ) ) ), 'product_cat' );
+						if ( $menu_term instanceof WP_Term && function_exists( 'bsc_catalog_term_has_sellable_products' ) && ! bsc_catalog_term_has_sellable_products( (int) $menu_term->term_id ) ) {
+							continue;
+						}
 						$link = $category_url . substr( $link, strpos( $link, $path ) + strlen( $path ) );
 					}
 					if ( '' !== $link ) {

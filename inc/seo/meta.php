@@ -999,8 +999,7 @@ add_action( 'template_redirect', 'bsc_seo_redirect_duplicate_bubble_points', 1 )
 /**
  * Include navigable groups whose products are assigned only to children. Core
  * term counts omit those hubs and include empty grids from sold-out inventory.
- * Keep editorial pages, even if they are temporarily out of stock. Never
- * redirect, deindex or remove the product pages on account of stock alone.
+ * Only categories with at least one sellable product are listed (VEN-13).
  */
 function bsc_seo_catalog_sitemap_ids(): ?array {
 	if ( ! class_exists( 'BSC_Catalog_Product_Query' ) ) {
@@ -1030,17 +1029,8 @@ function bsc_seo_catalog_sitemap_ids(): ?array {
 			$ids[ (int) $parent ] = true;
 		}
 	}
-	foreach ( $terms as $term ) {
-		// Do not introduce unused taxonomy placeholders that only have seed copy.
-		if ( ! empty( $ids[ $term->term_id ] ) || (int) $term->count < 1 ) {
-			continue;
-		}
-		if ( '' !== bsc_seo_trim_text( $term->description )
-			|| '' !== bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_bottom_copy' )
-			|| bsc_seo_get_term_faqs( $term->term_id ) ) {
-			$ids[ $term->term_id ] = true;
-		}
-	}
+	// A category or brand without available products stays out of the sitemap, even with
+	// editorial copy. Its URL still loads and returns as soon as something is restocked.
 	return array_keys( $ids );
 }
 

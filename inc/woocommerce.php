@@ -937,6 +937,10 @@ function bsc_get_public_product_archive_meta_query(): array {
 function bsc_apply_public_product_query_constraints( array $args, string $context = 'catalog' ): array {
 	$meta_query   = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : array();
 	$meta_query[] = bsc_get_public_product_archive_meta_query();
+	if ( function_exists( 'bsc_catalog_add_sellable_clause' ) && bsc_catalog_hides_out_of_stock() ) {
+		// Sold-out products stay out of every public list built with these constraints.
+		$meta_query = bsc_catalog_add_sellable_clause( $meta_query );
+	}
 	$args['meta_query'] = $meta_query;
 
 	$visibility_tax_query = bsc_get_public_product_visibility_tax_query( $context );
