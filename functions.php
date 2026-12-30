@@ -101,6 +101,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/payments/wompi-compat.php';
 	require_once get_template_directory() . '/inc/payments/wompi-security.php';
 	require_once get_template_directory() . '/inc/payments/wompi-merchant-cache.php';
+	require_once get_template_directory() . '/inc/payments/nequi-push.php';
 	require_once get_template_directory() . '/inc/payments/wompi-checks.php';
 	require_once get_template_directory() . '/inc/payments/wompi-reminders.php';
 	if ( is_admin() ) {

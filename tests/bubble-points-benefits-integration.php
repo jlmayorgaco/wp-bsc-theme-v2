@@ -35,6 +35,10 @@ $c( 1470 === $s['affordable']['points'] && 2130 === $s['next']['points'], 'balan
 $s = bsc_bp_tier_status( 99999 );
 $c( 9060 === $s['affordable']['points'] && null === $s['next'], 'balance above top tier has no next' );
 
+// Keep the detailed explanation in the cart and out of the payment step.
+$c( false !== has_action( 'woocommerce_cart_totals_after_order_total', 'bsc_bp_render_cart_benefits_row' ), 'cart includes the points breakdown' );
+$c( false === has_action( 'woocommerce_review_order_after_order_total', 'bsc_bp_render_cart_benefits_row' ), 'checkout goes straight to payment' );
+
 // Guest, no balance, with balance.
 $guest = $strip( bsc_bp_benefit_lines( 0, 0, 40 ) );
 $c( str_contains( $guest, '40 Bubble Points' ) && str_contains( $guest, 'inicia sesión o crea tu cuenta' ), 'guest sees earn rule and recovery path' );

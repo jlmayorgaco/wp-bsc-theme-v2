@@ -292,6 +292,7 @@ try {
 	foreach ( array( 1, 2 ) as $pass ) {
 		bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock - 1 && 1 === bsc_qa_verify_note_count( $expired->get_id() ), 'Late approval after expiry allocates exactly once, pass ' . $pass );
 	}
+	require __DIR__ . '/nequi-push-fixture.php';
 } finally {
 	wp_set_current_user( 0 );
 	if ( null === $qa_prior_inbox ) {
@@ -313,6 +314,7 @@ try {
 		}
 	}
 	foreach ( $qa_orders as $id ) {
+		wp_clear_scheduled_hook( 'bsc_nequi_recheck', array( $id, 'test' ) );
 		foreach ( array( 600, 4 * HOUR_IN_SECONDS, DAY_IN_SECONDS ) as $delay ) {
 			wp_clear_scheduled_hook( 'bsc_wompi_check_order', array( $id, 'test', $delay ) );
 		}
@@ -326,4 +328,4 @@ try {
 	wp_delete_user( $qa_user_id );
 	wp_delete_post( $qa_product_id, true );
 }
-echo wp_json_encode( array( 'checks' => $qa_checks, 'failures' => array(), 'woocommerce' => WC_VERSION, 'api' => 'intercepted Sandbox GETs', 'storage' => 'real local MySQL/HPOS', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;
+echo wp_json_encode( array( 'checks' => $qa_checks, 'failures' => array(), 'woocommerce' => WC_VERSION, 'api' => 'intercepted Sandbox requests', 'storage' => 'real local MySQL/HPOS', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;

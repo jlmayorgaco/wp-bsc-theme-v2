@@ -29,7 +29,9 @@ $order_view->set_logo(
 $void_review       = 'voided' === $order->get_meta( '_bsc_payment_review_required', true );
 $confirmation_copy = bsc_get_order_confirmation_copy( $order->get_status(), (string) $order->get_order_number(), $void_review );
 $waiting_for_bank  = bsc_wompi_waiting_for_bank( $order ) || ( 'wompi' === $order->get_payment_method() && $order->needs_payment() && function_exists( 'bsc_wompi_held' ) && bsc_wompi_held( $order ) );
-if ( $waiting_for_bank ) {
+if ( $waiting_for_bank && function_exists( 'bsc_nequi_waiting' ) && bsc_nequi_waiting( $order ) ) {
+	$confirmation_copy = bsc_nequi_pending_copy( $order );
+} elseif ( $waiting_for_bank ) {
 	$confirmation_copy['title']   = 'Pago en verificación';
 	$confirmation_copy['message'] = 'Estamos verificando tu pago. No pagues de nuevo. Si ya ves un débito, contáctanos con el número del pedido.';
 } elseif ( ! $void_review && 'wompi' === $order->get_payment_method() && $order->has_status( 'failed' ) && $order->needs_payment() ) {
