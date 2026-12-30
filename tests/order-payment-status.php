@@ -53,6 +53,7 @@ class WC_Order {
 	public function get_status(): string { return $this->status; }
 	public function get_meta( $key, $single = true ) { return '_bsc_archived_at' === $key && $this->archived ? '2026-09-03' : ( $this->meta[ $key ] ?? '' ); }
 	public function update_meta_data( $key, $value ): void { $this->meta[ $key ] = $value; }
+	public function delete_meta_data( $key ): void { unset( $this->meta[ $key ] ); }
 	public function read_meta_data( $force = false ): void {}
 	public function get_date_paid() { return $this->is_paid() ? true : null; }
 	public function get_total(): string { return '1000.00'; }

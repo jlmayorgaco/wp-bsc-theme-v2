@@ -1122,6 +1122,28 @@ function bsc_seo_hide_blog_taxonomy_sitemaps( array $taxonomies ): array {
 add_filter( 'wp_sitemaps_taxonomies', 'bsc_seo_hide_blog_taxonomy_sitemaps' );
 
 /**
+ * The live WordPress bootstrap emits one newline before core's XML declaration.
+ * Inspect the small, existing PHP buffer before core renders the sitemap or XSL.
+ * Never start a buffer, trim a response, suppress warnings or disturb a handler.
+ */
+function bsc_seo_remove_sitemap_preamble(): void {
+	if ( ! get_query_var( 'sitemap' ) && ! get_query_var( 'sitemap-stylesheet' ) ) {
+		return;
+	}
+	if ( ! in_array( ob_get_length(), array( 1, 2 ), true ) ) {
+		return;
+	}
+	$buffer = ob_get_status();
+	if ( 'default output handler' !== ( $buffer['name'] ?? '' ) || ! ( $buffer['flags'] & PHP_OUTPUT_HANDLER_CLEANABLE ) ) {
+		return;
+	}
+	if ( in_array( ob_get_contents(), array( "\n", "\r\n" ), true ) ) {
+		ob_clean();
+	}
+}
+add_action( 'template_redirect', 'bsc_seo_remove_sitemap_preamble', 9 );
+
+/**
  * Add BSC-specific crawl directives to robots.txt.
  *
  * @param string $output    Existing robots.txt output.

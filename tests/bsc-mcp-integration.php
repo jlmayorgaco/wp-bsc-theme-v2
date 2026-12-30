@@ -97,7 +97,18 @@ foreach ( $list as $tool ) {
 	$check( ! $result->isError && isset( $result->structuredContent ), "$name MCP" );
 	unset( $data['generated_at'], $result->structuredContent['generated_at'] );
 	$check( $data === $result->structuredContent, "$name REST/MCP parity" );
-	$check( ! preg_match( '/"(email|billing|shipping|address|phone|customer_id|order_id|transaction_id|meta_data|token|notes)"\s*:/i', wp_json_encode( $data ) ), "$name no customer fields" );
+	$privacy_sample = $data;
+	if ( 'funnel' === $name && isset( $data['web']['shipping'] ) ) {
+		// Only the exact numeric shipping breakdown is exempt. Never skip an address object.
+		$shipping = $data['web']['shipping'];
+		$check( is_array( $shipping ) && ! array_diff( array_keys( $shipping ), array( 'charged', 'zero' ) ), 'Only shipping fee groups' );
+		foreach ( $shipping as $counts ) {
+			$check( is_array( $counts ) && array_keys( $counts ) === array( 'created', 'paid', 'order_value', 'shipping_total' )
+				&& 4 === count( array_filter( $counts, static fn( $value ) => is_int( $value ) || is_float( $value ) ) ), 'Only aggregate shipping counts and amounts' );
+		}
+		unset( $privacy_sample['web']['shipping'] );
+	}
+	$check( ! preg_match( '/"(email|billing|shipping|address|phone|customer_id|order_id|transaction_id|meta_data|token|notes)"\s*:/i', wp_json_encode( $privacy_sample ) ), "$name no customer fields" );
 	if ( 'sales' === $name ) {
 		$check( abs( $data['total']['gross'] - $data['total']['refunds'] - $data['total']['net'] ) < 0.01, 'sales net' );
 		$check( array_sum( array_column( $data['channels'], 'paid_orders' ) ) === $data['total']['paid_orders'], 'channel totals' );

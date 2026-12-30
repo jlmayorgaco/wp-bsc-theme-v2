@@ -19,6 +19,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const web = { hidden: true, querySelector: () => ({ addEventListener: (name, fn) => { webEvents[name] = fn; } }) };
   const button = { addEventListener: (name, callback) => { buttonEvents[name] = callback; } };
   const status = { dataset: {} };
+  const review = { hidden: true };
   const states = [];
   const scripts = [];
   let timeout;
@@ -50,7 +51,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const document = {
     readyState: 'complete',
     querySelectorAll: () => [button],
-    getElementById: id => id === 'bsc-wompi-web' ? web : status,
+    getElementById: id => id === 'bsc-wompi-web' ? web : id === 'bsc-wompi-review' ? review : status,
     createElement: () => ({ remove() { this.removed = true; } }),
     head: { appendChild: tag => {
       if (blocked) throw new Error('Script injection blocked');
@@ -61,7 +62,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const widget = window.WidgetCheckout;
   if (missing) delete window.WidgetCheckout;
   vm.runInNewContext(script, { window, document, URL, CustomEvent });
-  return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, button, scripts, states, widget, expire: () => timeout() };
+  return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, review, button, scripts, states, widget, expire: () => timeout() };
 }
 
 test('blocked CDN offers a same-tab checkout for this signed order only, then locks until status is checked', () => {
@@ -179,9 +180,12 @@ test('closing without a transaction stays on payment and permits retry of the sa
     const ui = openWidget();
     assert.equal(ui.callbacks.length, 1);
     ui.callbacks[0](result);
+    assert.equal(ui.review.hidden, false);
+    assert.match(ui.status.textContent, /consulta el estado/);
     assert.equal(ui.window.location.href, ui.paymentUrl);
     ui.buttonEvents.click({ preventDefault() {} });
     assert.equal(ui.callbacks.length, 2);
+    assert.equal(ui.review.hidden, true);
     assert.equal(ui.window.location.href, ui.paymentUrl);
   }
 });
