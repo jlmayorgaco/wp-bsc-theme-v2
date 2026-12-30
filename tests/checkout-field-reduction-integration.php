@@ -61,7 +61,7 @@ foreach ( array( 'billing_first_name', 'billing_last_name', 'billing_cedula', 'b
 
 // A posted order without postcode keeps the shipping rate by city.
 $package = array( 'destination' => array( 'country' => 'CO', 'state' => 'Cundinamarca', 'city' => 'BOGOTÁ D.C.', 'postcode' => '', 'address_1' => 'Calle 1 # 2-3' ) );
-$c( function_exists( 'bsc_checkout_destination_has_rate_context' ) ? (bool) bsc_checkout_destination_has_rate_context( $package['destination'] ) : true, 'rate context ok without postcode' );
+$c( function_exists( 'bsc_checkout_destination_has_rate_context' ) && bsc_checkout_destination_has_rate_context( $package['destination'] ) && ! bsc_checkout_destination_has_rate_context( array( 'country' => 'CO', 'state' => '', 'postcode' => '110111' ) ), 'rate context depends on department, not postcode' );
 
 echo "$ok ok, $bad fail\n";
 exit( $bad ? 1 : 0 );
