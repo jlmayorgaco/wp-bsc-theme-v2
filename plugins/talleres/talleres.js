@@ -1,4 +1,74 @@
 (() => {
+  // The browser owns the final srcset, priority and lazy loading, even without JS.
+  // Only add a small temporary layer if the full image is still on its way.
+  const showPreview = async (image) => {
+    const ready = () => image.complete && image.naturalWidth > 0;
+    if (ready() || navigator.connection?.saveData || document.hidden) return;
+    const mobile = window.matchMedia('(max-width: 760px)');
+    const { workshopPreview, workshopPreviewMobile } = image.dataset;
+    const source = () => mobile.matches && workshopPreviewMobile ? workshopPreviewMobile : workshopPreview;
+    const url = source();
+    if (!url || image.currentSrc === url) return;
+
+    const preview = new Image();
+    const target = image.closest('picture') || image;
+    const motion = preview.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (motion && target !== image) {
+      // If the full photo wins the race, blend it directly over the tiny background.
+      image.addEventListener('load', () => {
+        if (!preview.isConnected) image.animate({ opacity: [0.3, 1] }, 140);
+      }, { once: true });
+    }
+    preview.alt = '';
+    preview.className = 'bsc-workshops__preview';
+    preview.setAttribute('aria-hidden', 'true');
+    if (workshopPreviewMobile) preview.dataset.artDirected = '';
+    preview.fetchPriority = image.fetchPriority === 'high' ? 'high' : 'low';
+    preview.src = url;
+    try {
+      await preview.decode();
+    } catch {
+      return; // A missing preview must never interrupt the original download.
+    }
+    if (ready() || source() !== url) return;
+
+    target.before(preview);
+    if (motion) preview.animate({ opacity: [0, 1] }, 140);
+    const remove = () => {
+      preview.remove();
+      image.removeEventListener('load', reveal);
+      if (workshopPreviewMobile) mobile.removeEventListener('change', remove);
+    };
+    const reveal = async () => {
+      try {
+        await image.decode();
+        if (motion && preview.isConnected) {
+          // Start at the current opacity if the preview was still fading in.
+          await preview.animate({ opacity: [getComputedStyle(preview).opacity, 0] }, 180).finished;
+        }
+      } catch {
+        // A resize or a cancelled animation may interrupt decoding.
+      } finally {
+        remove();
+      }
+    };
+    image.addEventListener('load', reveal, { once: true });
+    if (workshopPreviewMobile) mobile.addEventListener('change', remove, { once: true });
+  };
+
+  const hero = document.querySelector('.bsc-workshops__hero img[data-workshop-preview]');
+  if (hero) showPreview(hero);
+  if ('IntersectionObserver' in window) {
+    const near = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        showPreview(entry.target);
+      }
+    }, { rootMargin: '160px 0px' });
+    document.querySelectorAll('.bsc-workshops img[loading="lazy"][data-workshop-preview]').forEach(image => near.observe(image));
+  }
+
   const carousel = document.querySelector('[data-workshop-carousel]');
   if (carousel) {
     const slides = [...carousel.querySelectorAll('.bsc-workshops__slide')];

@@ -121,6 +121,13 @@ try {
 	get_template_part( 'components/products/sold-out-help', null, array( 'product' => $sold_out ) );
 	$help = ob_get_clean();
 	shopping_check( str_contains( $help, 'data-bsc-alternative=' ) && str_contains( $help, 'sold_out_alternatives' ) && ! str_contains( $help, 'add-to-cart=' ), 'Alternatives link to a product page without changing the cart' );
+	require_once dirname( __DIR__ ) . '/components/products/card.php';
+	$card = new BSC_Products_Card();
+	$card->setProduct( $sold_out );
+	ob_start();
+	$card->render_button();
+	$card_html = ob_get_clean();
+	shopping_check( str_contains( $card_html, 'bsc__card-alternatives' ) && str_contains( $card_html, '#bsc-sold-out-title' ) && str_contains( $card_html, 'disabled' ) && ! str_contains( $card_html, 'data-product_id' ), 'Sold-out card links to alternatives without add-to-cart' );
 	$_GET['bsc_option'] = array( $small );
 	shopping_check( null === bsc_shopping_selected( $fixture ), 'Malformed links ignored' );
 	// Keep the same link through a price change, then withdraw only the sold-out option.
@@ -152,11 +159,15 @@ try {
 	$empty = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
 	shopping_check( 'https://schema.org/OutOfStock' === $empty['offers']['availability'], 'Parent stock cannot mask unavailable presentations' );
 	shopping_check( ! bsc_product_alternatives( $sold_out ), 'Reviewed recommendation disappears when its last option sells out' );
+	$card = new BSC_Products_Card();
+	$card->setProduct( $sold_out );
+	ob_start();
+	$card->render_button();
+	shopping_check( ! str_contains( ob_get_clean(), 'bsc__card-alternatives' ), 'Sold-out card without available substitute shows no link' );
 	// VEN-02: use only this disposable product. Exercise the same queries before and after restocking.
 	$args = array( 'post_type' => 'product', 'post_status' => 'publish', 'post__in' => array( $id ), 'fields' => 'ids' );
 	$catalog = apply_filters( 'woocommerce_shortcode_products_query', $args, array(), 'products' );
 	$sitemap = apply_filters( 'wp_sitemaps_posts_query_args', $args, 'product' );
-	require_once dirname( __DIR__ ) . '/components/products/card.php';
 	require_once dirname( __DIR__ ) . '/components/products/slider.php';
 	$slider = new BSC_Products_Sliders();
 	$slider->setSlug( 'ultimos_lanzamientos' );

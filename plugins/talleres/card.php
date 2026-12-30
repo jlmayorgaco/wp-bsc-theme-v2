@@ -14,14 +14,23 @@ $is_demo = bsc_workshops_is_demo( $id );
 $preferred = $is_demo ? ( $settings['preferred_slot'] ?? '' ) : '';
 $selected = isset( $open[ $preferred ] ) ? $preferred : array_key_first( $open );
 $seats = $selected ? bsc_workshops_available( $open[ $selected ], $args['counts'][ $selected ] ?? 0 ) : 0;
-$photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'large', false, array( 'loading' => 'lazy', 'alt' => '' ) ) : '';
+$sizes = '(max-width: 530px) calc(100vw - 38px), (max-width: 760px) calc(50vw - 27px), (max-width: 980px) calc(50vw - 185px), 305px';
+$photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'large', false, array(
+	'loading'  => 'lazy',
+	'decoding' => 'async',
+	'sizes'    => $sizes,
+	'alt'      => '',
+) ) : '';
 ?>
 <article class="bsc-workshops__card" aria-labelledby="workshop-<?php echo esc_attr( $id ); ?>">
 	<?php if ( $args['month'] ) : ?><span class="bsc-workshops__month"><?php echo esc_html( $args['month'] ); ?></span><?php endif; ?>
 	<?php if ( $photo ) : ?>
 		<?php echo $photo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped attachment markup. ?>
 	<?php else : ?>
-		<img src="<?php echo esc_url( $args['assets'] . 'mesa.webp' ); ?>" width="1104" height="974" loading="lazy" alt="">
+		<img src="<?php echo esc_url( $args['assets'] . 'mesa.webp' ); ?>"
+			srcset="<?php echo esc_url( $args['assets'] . 'mesa-400w.webp' ); ?> 400w, <?php echo esc_url( $args['assets'] . 'mesa-760w.webp' ); ?> 760w, <?php echo esc_url( $args['assets'] . 'mesa.webp' ); ?> 1104w"
+			sizes="<?php echo esc_attr( $sizes ); ?>" data-workshop-preview="<?php echo esc_url( $args['assets'] . 'previa-mesa.webp' ); ?>"
+			width="1104" height="974" loading="lazy" decoding="async" alt="">
 	<?php endif; ?>
 	<div class="bsc-workshops__card-content">
 		<header class="bsc-workshops__card-heading">

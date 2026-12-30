@@ -33,6 +33,51 @@ test('home fetches the first banner and neighbors, then restores each responsive
   expect(seen.size).toBe(count);
 });
 
+test('workshops fetch one priority cover and defer the lower photo', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().includes('/images/talleres/portada-')) requests.push(request.url());
+  });
+  await page.goto(process.env.PW_ROUTE_WORKSHOPS || '/talleres/');
+  const hero = page.locator('.bsc-workshops__hero img[fetchpriority="high"]');
+  await expect(hero).toHaveAttribute('fetchpriority', 'high');
+  await expect(hero).toHaveAttribute('loading', 'eager');
+  await hero.evaluate(image => image.decode());
+  await expect(page.locator('.bsc-workshops__photo-band img[loading]')).toHaveAttribute('loading', 'lazy');
+
+  // A custom WordPress attachment takes precedence over the theme's art-directed cover.
+  const src = await hero.evaluate(image => image.currentSrc);
+  if (src.includes('/images/talleres/')) {
+    const layout = await page.evaluate(() => matchMedia('(max-width: 760px)').matches ? 'movil' : 'escritorio');
+    expect(src).toContain('/portada-' + layout + '-');
+    expect(requests).toEqual([src]);
+  }
+});
+
+test('a slow workshop cover keeps its crop and replaces the temporary preview', async ({ page }) => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/images/talleres/portada-*', async route => {
+    await gate;
+    await route.continue();
+  });
+  const hero = page.locator('.bsc-workshops__hero');
+  const photo = hero.locator('picture img');
+  const preview = hero.locator('.bsc-workshops__preview');
+  await page.goto(process.env.PW_ROUTE_WORKSHOPS || '/talleres/', { waitUntil: 'domcontentloaded' });
+  test.skip(!await photo.count(), 'The theme cover was replaced in WordPress');
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute('aria-hidden', 'true');
+  const layout = await page.evaluate(() => matchMedia('(max-width: 760px)').matches ? 'movil' : 'escritorio');
+  await expect(preview).toHaveAttribute('src', new RegExp('previa-' + layout + '\\.webp$'));
+  const bounds = await photo.boundingBox();
+  expect(await preview.boundingBox()).toEqual(bounds);
+  release();
+  await photo.evaluate(image => image.decode());
+  await expect(preview).toHaveCount(0);
+  expect(await photo.boundingBox()).toEqual(bounds);
+});
+
 test('workshop gallery shows covers without starting the corresponding videos', async ({ page }) => {
   const media = new Set();
   page.on('request', request => {
