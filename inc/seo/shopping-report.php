@@ -68,6 +68,7 @@ function bsc_shopping_report(): void {
 	$query = new WP_Query( $args );
 	$reasons = array(
 		'not_public' => 'No visible en catálogo', 'workshop' => 'Taller',
+		'out_of_stock' => 'Agotado. Volverá al feed cuando haya existencias.',
 		'missing_price' => 'Falta precio válido', 'not_purchasable' => 'No se puede comprar',
 		'no_selectable_option' => 'Sin presentaciones disponibles', 'missing_image' => 'Falta imagen',
 		'missing_title' => 'Falta título', 'missing_description' => 'Falta descripción',

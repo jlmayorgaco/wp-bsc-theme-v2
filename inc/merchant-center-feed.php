@@ -304,6 +304,10 @@ function bsc_merchant_center_exclusion_reason( WC_Product $product, ?WC_Product 
 		&& bsc_get_product_variant_matrix( $id, true ) && ! bsc_shopping_choices( $product ) ) {
 		return 'no_selectable_option';
 	}
+	// Preserve the specific matrix diagnosis. A purchasable backorder stays eligible.
+	if ( ! $product->is_in_stock() || ( $parent && ! $parent->is_in_stock() ) ) {
+		return 'out_of_stock';
+	}
 
 	if ( empty( bsc_merchant_center_get_image_urls( $product, $parent ) ) ) {
 		return 'missing_image';
@@ -429,7 +433,7 @@ function bsc_merchant_center_write_offer( WC_Product $product, ?WC_Product $pare
 }
 
 function bsc_merchant_center_feed_cache_key(): string {
-	return 'bsc_merchant_feed_v4_' . md5(
+	return 'bsc_merchant_feed_v5_' . md5(
 		implode(
 			'|',
 			array(
@@ -446,7 +450,7 @@ function bsc_merchant_center_flush_feed_cache(): void {
 }
 foreach ( array( 'updated_post_meta', 'added_post_meta', 'deleted_post_meta' ) as $bsc_feed_hook ) {
 	add_action( $bsc_feed_hook, static function ( $meta_id, $id, $key ): void {
-		if ( in_array( $key, array( '_bsc_variant_matrix', '_bsc_shopping_codes', '_bsc_product_archived', '_bsc_identifier_review', '_bsc_gtin', '_bsc_mpn', '_global_unique_id', '_thumbnail_id', '_price' ), true )
+		if ( in_array( $key, array( '_stock_status', '_bsc_variant_matrix', '_bsc_shopping_codes', '_bsc_product_archived', '_bsc_identifier_review', '_bsc_gtin', '_bsc_mpn', '_global_unique_id', '_thumbnail_id', '_price' ), true )
 			&& in_array( get_post_type( $id ), array( 'product', 'product_variation' ), true ) ) {
 			bsc_merchant_center_flush_feed_cache();
 		}

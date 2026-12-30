@@ -52,6 +52,16 @@ try {
 	$GLOBALS['wp_query'] = $query_before_sitemap;
 }
 bsc_storefront_assert( 1 === substr_count( bsc_seo_filter_robots_txt( $sitemap . "\n", true ), $sitemap ), 'Keep a single sitemap directive when WordPress already supplied it' );
+$custom = "User-agent: *\r\nDisallow: /cart/\r\nUser-agent: ExampleBot\r\nAllow: /\r\nSitemap: https://example.org/other.xml\r\n";
+$mixed  = $custom . $sitemap . "\r\n  sItEmAp :\t" . home_url( '/wp-sitemap.xml' ) . " # duplicate\r\n";
+$robots = bsc_seo_filter_robots_txt( $mixed, true );
+bsc_storefront_assert( 1 === substr_count( $robots, home_url( '/wp-sitemap.xml' ) ) && str_contains( $robots, 'https://example.org/other.xml' ), 'Deduplicate the store index and preserve other providers' );
+bsc_storefront_assert( 1 === substr_count( $robots, 'Disallow: /cart/' ) && ! str_contains( strstr( $robots, 'User-agent: ExampleBot' ), 'Disallow:' ), 'Storefront restrictions belong only to the wildcard group' );
+bsc_storefront_assert( $robots === bsc_seo_filter_robots_txt( $robots, true ), 'Applying the robots filter twice is safe' );
+bsc_storefront_assert( $mixed === bsc_seo_filter_robots_txt( $mixed, false ), 'Private site robots output stays unchanged' );
+$shared = "User-agent: *\nUser-agent: ExampleBot\nAllow: /\n";
+bsc_storefront_assert( str_starts_with( bsc_seo_filter_robots_txt( $shared, true ), $shared . "User-agent: *\n" ), 'Keep consecutive agent names together without changing their shared rules' );
+bsc_storefront_assert( str_contains( bsc_seo_filter_robots_txt( "User-agent: ExampleBot\nAllow: /\n", true ), "User-agent: *\nDisallow: /cart/" ), 'Add a wildcard group when no default one exists' );
 bsc_storefront_assert( ! isset( bsc_seo_hide_blog_post_sitemap( array( 'home_slide' => true ) )['home_slide'] ), 'Internal slides do not appear in sitemaps' );
 $request = new WP();
 $request->matched_rule = 'home_slide/([^/]+)/?$';

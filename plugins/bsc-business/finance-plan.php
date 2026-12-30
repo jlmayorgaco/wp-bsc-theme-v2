@@ -83,6 +83,11 @@ $cards( array(
 	</tbody></table>
 	</div>
 <?php endif; ?>
+<?php $rep = BSC_Business_Replenishment::summary( $rows ); ?>
+<h3>Sugerido frente a la regla actual</h3>
+<p><?php echo esc_html( $rep['new'] . ' referencias en revisión por ser nuevas · ' . $rep['stockout'] . ' agotadas por mucho tiempo (demanda no medible, no es demanda cero) · ' . $rep['only_model'] . ' que solo pide el modelo · ' . $rep['only_rule'] . ' que solo pide la regla de stock bajo · ' . $rep['both'] . ' en las que coinciden. ' ); ?>
+	<?php echo esc_html( null === $rep['median_error'] ? 'Aún no hay historial para medir el error.' : 'Error mediano de la demanda en las últimas 4 semanas: ' . number_format_i18n( $rep['median_error'] * 100, 0 ) . ' %.' ); ?></p>
+<p class="description">La regla actual pide reponer cuando el stock llega al umbral de stock bajo de Configuración. El error compara lo previsto con lo vendido en los días con stock de las últimas 4 semanas, usando solo los días anteriores para calcular el ritmo. Solo lectura: no se crean órdenes ni se cambia stock.</p>
 <h3>Qué revisar antes de comprar</h3>
 <p class="description">Las ventas de 28 días son unidades pagadas antes de devoluciones. La velocidad automática usa hasta 56 días con observación de stock positivo. Si se indicó demanda manual, prevalece mientras la cotización esté vigente. Confirma reservas, vencimientos, costo de divisa y mínimos globales de proveedor antes de aprobar una compra.</p>
 <?php
@@ -103,11 +108,13 @@ $page = min( $pages, max( 1, absint( bsc_business_filter( 'num' ) ) ) );
 	<?php endforeach; ?>
 </nav>
 <div class="bsc-business__scroll">
-<table class="widefat striped"><thead><tr><th>Producto o variante</th><th>Stock</th><th>Vendidas 28 días</th><th>Días con stock / observados</th><th>Costo puesto en bodega</th><th>Aporte unitario</th><th>Decisión</th></tr></thead><tbody>
+<table class="widefat striped"><thead><tr><th>Producto o variante</th><th>Stock</th><th>Vendidas 28 días</th><th>Días con stock / observados</th><th>Estado de la demanda</th><th>Regla actual</th><th>Error 4 semanas</th><th>Costo puesto en bodega</th><th>Aporte unitario</th><th>Decisión</th></tr></thead><tbody>
 <?php foreach ( array_slice( $ordered, 25 * ( $page - 1 ), 25, true ) as $ref => $r ) : ?>
 	<tr><th scope="row"><a href="<?php echo esc_url( $edit( 'quote', $ref ) ); ?>"><?php echo esc_html( $r['name'] ); ?></a></th>
 	<td><?php echo esc_html( $r['stock'] ?? 'Sin cifra' ); ?></td><td><?php echo esc_html( $f['items'][ $ref ]['qty'] ?? 0 ); ?></td>
 	<td><?php echo esc_html( $r['demand']['days'] . ' / ' . $r['demand']['observed'] ); ?></td>
+	<td><?php echo esc_html( BSC_Business_Replenishment::STATUS[ $r['status'] ?? 'unknown' ] ); ?></td><td><?php echo esc_html( $r['compare'] ?? '' ); ?></td>
+	<td><?php echo esc_html( isset( $r['backtest']['error'] ) ? number_format_i18n( $r['backtest']['error'] * 100, 0 ) . ' %' : 'Sin dato' ); ?></td>
 	<td><?php echo esc_html( $cop( $r['cost'] ?? null ) ); ?></td><td><?php echo esc_html( $cop( $r['unit_margin'] ?? null ) ); ?></td>
 	<td><?php echo esc_html( isset( $buy[ $ref ] ) ? 'Revisar compra de ' . $buy[ $ref ] : ( isset( $r['qty'] ) && $plan ? 'Fuera del presupuesto asignado' : $r['reason'] ) ); ?></td></tr>
 <?php endforeach; ?>
