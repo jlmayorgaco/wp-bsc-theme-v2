@@ -39,6 +39,14 @@ foreach ( array( '3001234567', '300 123 4567', '+57 300 123 4567' ) as $raw ) {
 	$order->set_billing_phone( apply_filters( 'woocommerce_process_checkout_field_billing_phone', $raw ) );
 	$c( '3001234567' === $order->get_billing_phone(), 'order receives normalized phone' );
 }
+$errors = new WP_Error( 'shipping', 'Synthetic delivery failure', array( 'id' => 'shipping_method' ) );
+do_action( 'woocommerce_after_checkout_validation', array( 'billing_phone' => '3001234567' ), $errors );
+$notice = $errors->get_error_data( 'shipping' );
+$c( $notice === array( 'id' => 'shipping_method', 'bsc-checkout-stage' => 'shipping' ), 'shipping marker preserves existing metadata' );
+$c( str_contains( wc_get_notice_data_attr( array( 'data' => $notice ) ), 'data-bsc-checkout-stage="shipping"' ), 'shipping stage reaches notice' );
+$errors = new WP_Error( 'other', 'shipping' );
+do_action( 'woocommerce_after_checkout_validation', array( 'billing_phone' => '3001234567' ), $errors );
+$c( null === $errors->get_error_data( 'shipping' ), 'free text cannot create shipping marker' );
 $old = new WC_Order();
 $c( '' === $old->get_billing_phone(), 'existing order does not require retroactive edits' );
 echo "$ok ok, $bad fail\n";

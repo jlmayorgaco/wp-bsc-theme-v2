@@ -17,7 +17,7 @@ En GA4 → Explorar → Exploración de embudos, crear un embudo abierto para in
 | Ficha | `view_item` | Verificar artículo, variante de entrada y precio efectivo. |
 | Bolsa | `add_to_cart`, `remove_from_cart`, `view_cart` | Usar cantidades confirmadas. La visita a la bolsa puede omitirse en una compra directa. |
 | Checkout | `begin_checkout`, `add_shipping_info`, `add_payment_info` | Comprobar método único, recarga y reintento. Tras 30 minutos sin actividad del checkout se admite un nuevo intento de la misma bolsa. |
-| Errores | `checkout_error` | Cuenta fallos al enviar el formulario de WooCommerce. No permite atribuirlos todos a Wompi. |
+| Errores | `checkout_error` | Distingue validación, ciudades, transporte, recálculo, envío del pedido y apertura de la pasarela. Los resultados bancarios se consultan en la conciliación del proveedor. |
 | Venta | `purchase`, `refund` | Revisar ID de transacción, artículos, impuestos, transporte, valor y COP. Reconciliar devoluciones parciales. |
 | Asesoría | `whatsapp_click` | Es intención de contacto. El parámetro `placement` distingue la ficha agotada con `sold_out`. |
 
@@ -51,6 +51,10 @@ Para renovar un permiso vencido en el mismo equipo, ejecutar `node tools/bsc-ga4
 El desglose por canal cuenta eventos agrupados por el canal de la sesión. El desglose por producto usa las métricas de unidades `itemsViewed`, `itemsAddedToCart`, `itemsCheckedOut` e `itemsPurchased`. Una acción puede incluir varias unidades. Una respuesta sin filas no permite determinar si faltó actividad o medición.
 
 La dimensión de evento `checkout_stage` clasifica los códigos de formulario y pasarela. Los totales anteriores a su registro no permiten reconstruir cada etapa. Después de registrarla revisar una vez que Google procese eventos nuevos y contrastar `checkout_error` con la suma desglosada. No transmitir texto de errores, identificadores de pago o valores de los campos.
+
+En [#87](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/87), `shipping` identifica un rechazo de dirección o método de entrega marcado por WooCommerce. Un recálculo fallido corresponde a `order_review`. Los demás fallos al enviar el pedido usan `order_submission`. Un mismo rechazo de envío se cuenta una sola vez. El lector diario muestra en `checkout_error_coverage` los eventos clasificados y los que carecen de etapa. Un valor `null` indica que falta detalle o que el total y el desglose son incompatibles.
+
+Para [#86](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/86), al proporcionar el informe diario mediante `BSC_GA4_DAILY_FILE`, el cierre incluye `ga4_comparison`. Cada diferencia resta el conteo del servidor a los eventos de GA4 del mismo día de Colombia. Se contrastan inicios, pedidos creados y pagos web por separado. Consentimiento, reintentos y tiempos de procesamiento pueden explicar diferencias. Estas cifras no permiten atribuir una venta individual ni deducir abandonos. Consultar el campo `wompi` para los resultados de transacciones conocidas por fecha de creación del pedido.
 
 ### Comparación de fichas desde Instagram
 

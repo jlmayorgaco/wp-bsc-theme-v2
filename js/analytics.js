@@ -266,7 +266,7 @@
     if (stage === 'form_validated' || stage === 'checkout_accepted') {
       touchCheckout(data.cart);
       pushEcommerceEvent(stage, { checkout_stage: stage }, 'bsc_ga4_' + stage + '_' + data.cart);
-    } else if (['form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission'].includes(stage)) {
+    } else if (['form_validation', 'gateway_unavailable', 'city_load', 'shipping', 'order_review', 'order_submission'].includes(stage)) {
       trackSignal('checkout_error', stage);
     }
   }
@@ -699,7 +699,11 @@
       $(document.body).on('updated_checkout', function (_event, response) {
         if (response?.result === 'success') trackCheckout();
       });
-      $(document.body).on('checkout_error', function () { trackFormStage('order_submission'); });
+      $(document.body).on('checkout_error', function () {
+        // WooCommerce replaces this group before each failed submission.
+        var shipping = document.querySelector('form[name="checkout"] .woocommerce-NoticeGroup-checkout [data-bsc-checkout-stage="shipping"]');
+        trackFormStage(shipping ? 'shipping' : 'order_submission');
+      });
       $('form[name="checkout"]').on('checkout_place_order_success', function (_event, result) {
         var method = $(this).find('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]').first().val();
         trackCheckout(method);

@@ -188,6 +188,26 @@ test('@webkit checkout errors are counted without text or customer data, only wi
   }
 });
 
+test('@webkit checkout uses the current shipping notice without reading its contents', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/radio/');
+    const signals = await page.evaluate(() => {
+      const group = document.createElement('div');
+      group.className = 'woocommerce-NoticeGroup-checkout';
+      document.querySelector('form[name="checkout"]').prepend(group);
+      for (const code of ['shipping', 'shipping', 'unexpected']) {
+        group.innerHTML = '<li data-bsc-checkout-stage="' + code + '">shipping sample@example.test</li>';
+        window.jQuery(document.body).trigger('checkout_error', [group.innerHTML]);
+      }
+      return window.measurements.filter(args => args[1] === 'checkout_error');
+    });
+    expect(signals).toEqual(allowed ? ['shipping', 'order_submission']
+      .map(stage => ['event', 'checkout_error', { send_to: 'G-TEST', checkout_stage: stage }]) : []);
+  }
+});
+
 test('@webkit stages are allowlisted and deduplicated independently with consent', async ({ page, context }) => {
   await storefront(context);
   for (const allowed of [true, false]) {
