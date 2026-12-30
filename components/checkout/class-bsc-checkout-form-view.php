@@ -12,7 +12,7 @@ class BSC_Checkout_Form_View {
 		'billing_last_name'  => 'Apellidos',
 		'billing_cedula'     => 'N&uacute;mero de c&eacute;dula',
 		'billing_email'      => 'Correo electr&oacute;nico',
-		'billing_phone'      => 'N&uacute;mero de tel&eacute;fono',
+		'billing_phone'      => 'Celular',
 		'billing_country'    => 'Selecciona un pa&iacute;s',
 		'billing_state'      => 'Selecciona un departamento',
 		'billing_city'       => 'Selecciona una ciudad',

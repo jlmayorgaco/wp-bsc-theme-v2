@@ -33,6 +33,7 @@ function bsc_require_checkout_phone( array $fields ): array {
 	}
 
 	$phone                     = &$fields['billing']['billing_phone'];
+	$phone['label']            = 'Celular';
 	$phone['required']         = true;
 	$phone['type']             = 'tel';
 	$phone['validate']         = array( 'phone' );
@@ -77,14 +78,14 @@ function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	// WooCommerce already reports an empty required field.
 	if ( '' === $phone ) {
 		if ( ! $errors->get_error_message( 'billing_phone_required' ) ) {
-			$errors->add( 'billing_phone_required', '<strong>Teléfono</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
+			$errors->add( 'billing_phone_required', '<strong>Celular</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
 		}
 		return;
 	}
 
 	if ( '' === bsc_normalize_checkout_phone( $phone ) ) {
 		$errors->remove( 'billing_phone_validation' );
-		$errors->add( 'billing_phone_validation', 'Escribe un <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
+		$errors->add( 'billing_phone_validation', 'Escribe tu <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
 	}
 }
 
