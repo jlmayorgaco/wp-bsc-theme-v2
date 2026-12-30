@@ -20,6 +20,27 @@ function bsc_city_check( bool $result, string $description ): void {
 }
 
 bsc_city_check( class_exists( 'DYCDCPWC_Woo_Places_Class' ), 'Colombia cities integration is active' );
+$destinations = bsc_get_colombia_shipping_places();
+$count = 0;
+$renamed = 0;
+foreach ( $destinations as $state => $cities ) {
+	$labels = bsc_checkout_city_display_labels( $cities );
+	$html = bsc_render_checkout_city_field( 'billing_city', array( 'required' => true ), 'CO', $state, '' );
+	$valid = array_keys( $cities ) === array_keys( $labels ) && count( array_unique( $labels ) ) === count( $cities );
+	foreach ( $cities as $code => $original ) {
+		++$count;
+		$label = $labels[ $code ];
+		$value = bsc_format_checkout_city_option_value( (string) $code, $original );
+		$valid = $valid && str_contains( $html, 'value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</option>' );
+		if ( $label !== $original ) {
+			++$renamed;
+			$parent = $cities[ substr( (string) $code, 0, 5 ) . '000' ] ?? '';
+			$valid = $valid && '' !== $parent && str_ends_with( $label, ', ' . $parent );
+		}
+	}
+	bsc_city_check( $valid, "Every $state destination is distinct and keeps its original code and value" );
+}
+bsc_city_check( $count > 0 && $renamed > 0, "$count destinations reviewed, $renamed clarified" );
 $order = wc_create_order( array( 'created_via' => 'local-city-fixture' ) );
 if ( ! $order instanceof WC_Order ) {
 	throw new RuntimeException( 'Unable to initialize city fixture' );

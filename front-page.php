@@ -302,6 +302,19 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		</div>
 	</section>
 
+	<section class="bsc-guide-discover" aria-labelledby="bsc-discover-title">
+		<h2 id="bsc-discover-title">Skincare coreano en Colombia</h2>
+		<p>Compra online con envíos desde Bogotá o visítanos en el showroom. Si tienes dudas, te ayudamos a elegir tu rutina.</p>
+		<div class="bsc-guide-actions">
+			<a class="bsc-guide-button" href="<?php echo esc_url( bsc_guide_catalog_url() ); ?>">Comprar skincare</a>
+			<a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">Showroom en Bogotá</a>
+			<?php if ( bsc_guide_url( 'asesoria-skincare' ) ) : ?>
+				<a href="<?php echo esc_url( bsc_guide_url( 'asesoria-skincare' ) ); ?>">Asesoría personalizada</a>
+			<?php endif; ?>
+			<a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>">Talleres</a>
+		</div>
+	</section>
+
 	<section class="section home__contact--section">
 		<div class="home__contact__container">
 		<div class="home__contact__cols">
@@ -318,13 +331,13 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				>
 			</div>
 
-			<!-- BSC-021: blog mockup con badge "Próximamente" -->
-			<div class="home__contact__blog-row">
+			<?php $blog_url = bsc_guide_url( 'blog' ); ?>
+			<a class="home__contact__blog-row" href="<?php echo esc_url( $blog_url ?: home_url( '/contact-us/' ) ); ?>">
 				<img
 				class="home__contact__blog-card"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image1.png' ); ?>"
-				alt="Bubble Blog"
+				alt=""
 				>
 				<img
 				class="home__contact__blog-photo"
@@ -338,8 +351,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image3.png' ); ?>"
 				alt=""
 				>
-				<div class="home__contact__blog-coming-soon">Próximamente</div>
-			</div>
+				<span class="bsc-guide-button"><?php echo $blog_url ? 'Leer las guías de skincare' : 'Visitar el showroom en Bogotá'; ?></span>
+			</a>
 			</div>
 
 			<!-- Right Column -->
