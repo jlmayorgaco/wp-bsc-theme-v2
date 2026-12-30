@@ -18,26 +18,43 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function bsc_get_whatsapp_number() {
-	$phone = (string) get_option( 'bsc_whatsapp_number', '573156922859' );
+	$phone = (string) get_option( 'bsc_whatsapp_number', '' );
 	$phone = preg_replace( '/\D+/', '', $phone );
 
 	return $phone ?: '573156922859';
 }
 
-/**
- * Retorna la URL completa de WhatsApp con número y mensaje pre-llenado.
- *
- * @param string $context  'general' | 'product' | 'support' | 'order' | 'encargo'
- * @return string URL de WhatsApp con el mensaje codificado.
- */
-function bsc_get_whatsapp_url( $context = 'general' ) {
-	// BSC-064: configurable from BSC Settings admin page
-	$phone = bsc_get_whatsapp_number();
-
-	$messages = array(
+/** Editable storefront messages. Order, workshop and special-order links keep their own intent. */
+function bsc_whatsapp_message_defaults(): array {
+	return array(
 		'general' => '¡Hola Bubble Skin Care! 🌈✨💗 Quiero más información sobre sus productos.',
 		'product' => '¡Hola Bubble Skin Care! Tengo una pregunta sobre un producto de la tienda.',
 		'support' => '¡Hola Bubble Skin Care! Necesito ayuda con mi pedido.',
+	);
+}
+
+function bsc_clean_whatsapp_messages( array $input ): array {
+	$messages = array();
+	foreach ( bsc_whatsapp_message_defaults() as $key => $default ) {
+		if ( isset( $input[ $key ] ) && is_string( $input[ $key ] ) ) {
+			$value = sanitize_textarea_field( $input[ $key ] );
+			if ( '' !== $value ) {
+				$messages[ $key ] = $value;
+			}
+		}
+	}
+	return $messages;
+}
+
+function bsc_get_whatsapp_messages(): array {
+	$saved = get_option( 'bsc_whatsapp_messages', array() );
+	return bsc_clean_whatsapp_messages( is_array( $saved ) ? $saved : array() ) + bsc_whatsapp_message_defaults();
+}
+
+/** Return a prefilled link. Encode the message once, after choosing its context. */
+function bsc_get_whatsapp_url( $context = 'general' ) {
+	$phone    = bsc_get_whatsapp_number();
+	$messages = bsc_get_whatsapp_messages() + array(
 		'order'   => '¡Hola Bubble Skin Care! Tuve un problema con mi pedido y necesito ayuda.',
 		'encargo' => '¡Hola Bubble Skin Care! 🌈✨💗 Quiero hacer un encargo.',
 		'talleres' => '¡Hola Bubble Skin Care! Quiero más información sobre sus talleres coreanos.',

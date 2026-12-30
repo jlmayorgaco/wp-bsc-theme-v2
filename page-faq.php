@@ -123,7 +123,7 @@ bsc_render_static_page_template(
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;OFRECEN ASESOR&Iacute;A PERSONALIZADA?</h2>
-				<p>&iexcl;S&iacute;! Contamos con una asesor&iacute;a personalizada coreana online para ayudarte a elegir los productos correctos seg&uacute;n tu piel. Tiene un costo de $30.000, que es 100% redimible en productos y tiene fecha de vencimiento de 12 meses. La asesor&iacute;a es realizada por una cosmet&oacute;loga&ndash;cosmiatra y una persona con m&aacute;s de 10 a&ntilde;os de experiencia en productos coreanos, por lo que tendr&aacute;s acompa&ntilde;amiento con criterio profesional y pr&aacute;ctico. Escr&iacute;benos en nuestro Instagram: @bubbles.skincare o WhatsApp 315 6922859 para agendarla.</p>
+				<p>&iexcl;S&iacute;! Contamos con una asesor&iacute;a personalizada coreana online para ayudarte a elegir los productos correctos seg&uacute;n tu piel. Tiene un costo de $30.000, que es 100% redimible en productos y tiene fecha de vencimiento de 12 meses. La asesor&iacute;a es realizada por una cosmet&oacute;loga&ndash;cosmiatra y una persona con m&aacute;s de 10 a&ntilde;os de experiencia en productos coreanos, por lo que tendr&aacute;s acompa&ntilde;amiento con criterio profesional y pr&aacute;ctico. Escr&iacute;benos en nuestro Instagram: @bubbles.skincare o WhatsApp <?php echo esc_html( bsc_get_whatsapp_display() ); ?> para agendarla.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
