@@ -34,13 +34,13 @@ add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
 function bsc_home_slides_query(): WP_Query {
 	static $query = null;
 	if ( null === $query ) {
-		$query = new WP_Query( array(
+		$query = new WP_Query( bsc_offer_filter_slides_args( array(
 			'post_type'      => 'home_slide',
 			'post_status'    => 'publish',
 			'posts_per_page' => 10,
 			'orderby'        => array( 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'ASC' ),
 			'no_found_rows'  => true,
-		) );
+		) ) );
 	}
 	return clone $query;
 }
@@ -195,11 +195,21 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 		return $headers;
 	}
 
-	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=300, stale-while-revalidate=30';
-	if ( function_exists( 'is_product' ) && is_product() ) {
-		$headers['Cache-Control'] = 'public, max-age=0, s-maxage=300, must-revalidate';
+	$ttl = 300;
+	// The home must expire with the next slide boundary (inc/offer-schedule.php) and pages that
+	// promote workshops with the next date they show.
+	if ( function_exists( 'bsc_offer_cache_ttl' ) && ! is_admin() && is_front_page() ) {
+		$ttl = bsc_offer_cache_ttl( $ttl );
 	}
-	$headers['X-Accel-Expires'] = '300';
+	if ( function_exists( 'bsc_workshops_cache_ttl' ) && ! is_admin()
+		&& ( is_front_page() || ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) ) ) {
+		$ttl = bsc_workshops_cache_ttl( $ttl );
+	}
+	$headers['Cache-Control']   = "public, max-age=0, s-maxage={$ttl}, stale-while-revalidate=" . ( $ttl < 300 ? 0 : 30 );
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$headers['Cache-Control'] = "public, max-age=0, s-maxage={$ttl}, must-revalidate";
+	}
+	$headers['X-Accel-Expires'] = (string) $ttl;
 	unset( $headers['Pragma'], $headers['Expires'] );
 
 	return $headers;

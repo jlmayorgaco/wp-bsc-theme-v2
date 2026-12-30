@@ -12,24 +12,24 @@
   var fieldPlaceholders = {
     billing_first_name: 'Nombres',
     billing_last_name: 'Apellidos',
-    billing_country: 'Selecciona un pais',
-    billing_address_1: 'Direccion de entrega',
-    billing_address_2: 'Complemento de direccion',
+    billing_country: 'Selecciona un país',
+    billing_address_1: 'Dirección de entrega',
+    billing_address_2: 'Complemento de dirección',
     billing_state: 'Selecciona un departamento',
     billing_city: 'Selecciona una ciudad',
-    billing_postcode: 'Codigo postal',
-    billing_phone: 'Numero de telefono',
-    billing_email: 'Correo electronico',
+    billing_postcode: 'Código postal',
+    billing_phone: 'Número de celular',
+    billing_email: 'Correo electrónico',
     shipping_first_name: 'Nombres',
     shipping_last_name: 'Apellidos',
-    shipping_country: 'Selecciona un pais',
-    shipping_address_1: 'Direccion de entrega',
-    shipping_address_2: 'Complemento de direccion',
+    shipping_country: 'Selecciona un país',
+    shipping_address_1: 'Dirección de entrega',
+    shipping_address_2: 'Complemento de dirección',
     shipping_state: 'Selecciona un departamento',
     shipping_city: 'Selecciona una ciudad',
-    shipping_postcode: 'Codigo postal',
-    shipping_phone: 'Numero de telefono',
-    shipping_email: 'Correo electronico'
+    shipping_postcode: 'Código postal',
+    shipping_phone: 'Número de celular',
+    shipping_email: 'Correo electrónico'
   };
 
   function updateRenderedSelectText(form, control, placeholder) {

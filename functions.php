@@ -51,6 +51,7 @@ add_filter( 'language_attributes', static function ( $attributes ) {
 } );
 require_once get_template_directory() . '/inc/contact-store.php';
 require_once get_template_directory() . '/inc/newsletter-store.php';
+require_once get_template_directory() . '/inc/first-purchase-offer.php';
 require_once get_template_directory() . '/inc/register-customer.php';
 require_once get_template_directory() . '/inc/bsc-static-pages.php';
 require_once get_template_directory() . '/inc/bsc-url-helpers.php';
@@ -72,6 +73,7 @@ require_once get_template_directory() . '/inc/analytics/consent.php';
 require_once get_template_directory() . '/inc/analytics/ga4-delivery.php';
 require_once get_template_directory() . '/inc/analytics/metrics.php';
 require_once get_template_directory() . '/inc/analytics/measurement-gap.php';
+require_once get_template_directory() . '/inc/analytics/campaign-links.php';
 require_once get_template_directory() . '/inc/merchant-center-feed.php';
 require_once get_template_directory() . '/inc/meta-catalog-feed.php';
 require_once get_template_directory() . '/inc/seo/shopping-report.php';
@@ -140,13 +142,13 @@ require_once get_template_directory() . '/scripts/script_custom_types.php';
 
 // Runtime behavior modules.
 require_once get_template_directory() . '/inc/performance/frontend-cleanup.php';
+require_once get_template_directory() . '/inc/offer-schedule.php';
 require_once get_template_directory() . '/inc/security/security-hooks.php';
 require_once get_template_directory() . '/inc/security/rest-batch-compat.php';
 require_once get_template_directory() . '/inc/security/admin-action-permissions.php';
 require_once get_template_directory() . '/inc/product/product-extra-images.php';
-if ( defined( 'WP_CLI' ) && WP_CLI ) {
-	require_once get_template_directory() . '/inc/product/complement-preview.php';
-}
+require_once get_template_directory() . '/inc/product/complement-preview.php';
+require_once get_template_directory() . '/inc/product/complementary.php';
 require_once get_template_directory() . '/inc/routing/frontend-routing.php';
 
 // AJAX actions.

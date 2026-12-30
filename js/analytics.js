@@ -217,6 +217,8 @@
     search_no_results: ['empty', 'sold_out'],
     back_in_stock_request: ['whatsapp_intent'],
     search_result_select: ['product', 'suggestion', 'all'],
+    search_reformulate: ['link', 'form'],
+    search_add_to_cart: ['results'],
     search_suggestions_error: ['http', 'invalid', 'network'],
     catalog_filter_apply: ['price', 'category', 'attribute'],
     catalog_sort_change: ['price', 'price_desc', 'date', 'popularity', 'rating', 'default', 'other'],
@@ -742,6 +744,9 @@
 
   function trackCartChange(name, item) {
     if (!item?.item_id || !item.quantity || !Number.isFinite(item.price)) return;
+    if (name === 'add_to_cart' && document.querySelector('main.bsc__search-page')) {
+      observe('search_add_to_cart', 'results');
+    }
     pushEcommerceEvent(name, {
       currency: analyticsConfig.currency || 'COP',
       value: item.price * item.quantity,
@@ -788,8 +793,12 @@
     } catch (_error) { /* A blocked tag cannot stop the link. */ }
   }
 
+  document.addEventListener('submit', function (event) {
+    if (event.target.matches?.('.bsc__search-results-form')) observe('search_reformulate', 'form');
+  });
   document.addEventListener('click', function (event) {
     if (!hasAnalyticsConsent()) return;
+    if (event.target.closest?.('a[data-bsc-reformulate]')) observe('search_reformulate', 'link');
     trackWhatsAppLink(event.target.closest?.('a[href]'));
     trackStorefrontIntent(event.target.closest?.('main a[data-bsc-intent][href]'));
     var hero = event.target.closest?.('.bsc__home-swiper [data-bsc-promotion] a.hero__button[href]');
@@ -833,7 +842,12 @@
         var quantity = parseInt($button.data('quantity'), 10);
         if (!Number.isFinite(quantity) || quantity < 1) quantity = 1;
 
-        trackCartChange('add_to_cart', item?.item_id ? item : buttonItem($button, quantity));
+        var added = item?.item_id ? item : buttonItem($button, quantity);
+        // Las adiciones desde «Complétalo con» se miden como su propia lista.
+        if ($button.closest('[data-bsc-complements]').length) {
+          added = Object.assign({}, added, { item_list_id: 'complementarios', item_list_name: 'complementarios' });
+        }
+        trackCartChange('add_to_cart', added);
       });
 
       $(document.body).on('updated_checkout', function (_event, response) {
