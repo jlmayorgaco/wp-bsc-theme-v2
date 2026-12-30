@@ -8,6 +8,31 @@
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'bsc_wompi_retry_transaction', 'bsc_wompi_retry_transaction', 10, 4 );
+add_filter( 'woocommerce_cancel_unpaid_order', 'bsc_wompi_guard_pending_expiry', 20, 2 );
+
+/** Seconds between successive checks of a known transaction. */
+const BSC_WOMPI_RETRY_DELAYS = array( 60, 300, 900, 1800, 3600, 10800, 21600, 43200 );
+
+/**
+ * WooCommerce's stock timeout can run before the bank resolves a transfer.
+ * Protect only a server-verified PENDING, never a redirect parameter or a
+ * widget opening. The first pending marker bounds the hold across attempts.
+ */
+function bsc_wompi_guard_pending_expiry( $cancel, $order ): bool {
+	if ( ! $cancel || ! $order instanceof WC_Order || 'wompi' !== $order->get_payment_method() || 'pending' !== $order->get_status() ) {
+		return (bool) $cancel;
+	}
+	if ( $order->get_date_paid() || $order->get_meta( '_bsc_wompi_approved_id', true ) ) {
+		return false;
+	}
+	$id = $order->get_meta( '_bsc_wompi_pending_id', true );
+	$at = $order->get_meta( '_bsc_wompi_pending_at', true );
+	if ( ! bsc_wompi_valid_transaction_id( $id ) || ! is_scalar( $at ) || ! ctype_digit( (string) $at ) ) {
+		return true;
+	}
+	$age = time() - (int) $at;
+	return $age < 0 || $age >= array_sum( BSC_WOMPI_RETRY_DELAYS );
+}
 
 /**
  * Persist a unique recovery job with bounded backoff.
@@ -19,7 +44,7 @@ add_action( 'bsc_wompi_retry_transaction', 'bsc_wompi_retry_transaction', 10, 4 
  * @return bool
  */
 function bsc_wompi_schedule_reconciliation( string $transaction_id, int $order_id = 0, int $attempt = 0, string $environment = '' ): bool {
-	$delays      = array( 60, 300, 900, 1800, 3600, 10800, 21600, 43200 );
+	$delays      = BSC_WOMPI_RETRY_DELAYS;
 	$environment = '' !== $environment ? $environment : bsc_wompi_environment();
 	$context     = array(
 		'transaction_id' => $transaction_id,
@@ -65,7 +90,7 @@ function bsc_wompi_schedule_reconciliation( string $transaction_id, int $order_i
  * @param string $environment Environment captured when scheduling.
  */
 function bsc_wompi_retry_transaction( string $transaction_id, int $order_id = 0, int $attempt = 0, string $environment = '' ): void {
-	if ( ! bsc_wompi_valid_transaction_id( $transaction_id ) || $order_id < 0 || $attempt < 0 || $attempt > 7 ) {
+	if ( ! bsc_wompi_valid_transaction_id( $transaction_id ) || $order_id < 0 || ! isset( BSC_WOMPI_RETRY_DELAYS[ $attempt ] ) ) {
 		return;
 	}
 	$environment = '' !== $environment ? $environment : bsc_wompi_environment();

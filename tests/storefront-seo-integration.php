@@ -24,6 +24,33 @@ $fixture->update_meta_data( '_bsc_identifier_review', 'not_assigned' );
 bsc_storefront_assert( 'not_assigned' === bsc_merchant_identifier_status( $fixture, $missing ), 'A reviewed absence can be published' );
 bsc_storefront_assert( 'supplied' === bsc_merchant_identifier_status( $fixture, array( 'gtin' => '4006381333931', 'mpn' => '' ) ), 'A supplied identifier overrides the absence flag' );
 $sitemap = 'Sitemap: ' . home_url( '/wp-sitemap.xml' );
+$query_before_sitemap = $GLOBALS['wp_query'];
+try {
+	foreach ( array(
+		array( 'sitemap', 'index', "\n", '' ),
+		array( 'sitemap', 'posts', "\r\n", '' ),
+		array( 'sitemap-stylesheet', 'index', "\n", '' ),
+		array( 'sitemap', 'taxonomies', "\nWarning", "\nWarning" ),
+		array( 'sitemap', 'posts', 'x', 'x' ),
+		array( 'sitemap', 'posts', '', '' ),
+		array( 'page_id', '1', "\n", "\n" ),
+	) as $case ) {
+		$GLOBALS['wp_query'] = new WP_Query();
+		set_query_var( $case[0], $case[1] );
+		ob_start();
+		echo $case[2];
+		bsc_seo_remove_sitemap_preamble();
+		$actual = ob_get_clean();
+		bsc_storefront_assert( $actual === $case[3], 'Only the isolated newline is removed for ' . $case[0] . ' / ' . $case[1] );
+	}
+	set_query_var( 'sitemap', 'index' );
+	ob_start( static fn( $value ) => $value );
+	echo "\n";
+	bsc_seo_remove_sitemap_preamble();
+	bsc_storefront_assert( "\n" === ob_get_clean(), 'Third-party output handlers are preserved' );
+} finally {
+	$GLOBALS['wp_query'] = $query_before_sitemap;
+}
 bsc_storefront_assert( 1 === substr_count( bsc_seo_filter_robots_txt( $sitemap . "\n", true ), $sitemap ), 'Keep a single sitemap directive when WordPress already supplied it' );
 bsc_storefront_assert( ! isset( bsc_seo_hide_blog_post_sitemap( array( 'home_slide' => true ) )['home_slide'] ), 'Internal slides do not appear in sitemaps' );
 $request = new WP();

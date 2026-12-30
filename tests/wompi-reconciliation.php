@@ -247,10 +247,37 @@ foreach ( array( 'DECLINED', 'ERROR', 'VOIDED' ) as $terminal ) {
 	expect_payment( 'failed' === wc_get_order( 69087 )->status && ! wc_get_order( 69087 )->date_paid, 'First return can be terminal before PENDING or webhook: ' . $terminal );
 	$saves = $GLOBALS['save_calls'];
 	expect_payment( 200 === process_event() && $saves === $GLOBALS['save_calls'], 'A later notification cannot fail the order twice: ' . $terminal );
+	$GLOBALS['api_transaction']->status = 'PENDING';
+	expect_payment( 200 === process_event() && ! bsc_wompi_waiting_for_bank( wc_get_order( 69087 ) ) && $saves === $GLOBALS['save_calls'], 'An out-of-order pending result cannot lock a retry after ' . $terminal );
+	$GLOBALS['db'][69087]->meta['_bsc_wompi_pending_id'] = 'test-transaction';
+	$GLOBALS['db'][69087]->meta['_bsc_wompi_pending_at'] = time();
+	$GLOBALS['api_transaction']->status = $terminal;
+	expect_payment( 200 === process_event() && ! bsc_wompi_waiting_for_bank( wc_get_order( 69087 ) ) && ! wc_get_order( 69087 )->get_meta( '_bsc_wompi_pending_at' ), 'A fresh final lookup repairs a stale pending marker after ' . $terminal );
+	$GLOBALS['api_transaction']->id = 'second-transaction';
+	$GLOBALS['api_transaction']->status = 'PENDING';
+	expect_payment( true === bsc_wompi_reconcile_transaction( $GLOBALS['api_transaction'] ) && 'second-transaction' === wc_get_order( 69087 )->get_meta( '_bsc_wompi_pending_id' ), 'A new attempt can still wait for a bank after ' . $terminal );
 	reset_payment();
 	$GLOBALS['db'][69087]->meta['_bsc_wompi_pending_id'] = 'another-pending';
 	$GLOBALS['api_transaction']->status = $terminal;
 	expect_payment( 200 === process_event() && 'pending' === wc_get_order( 69087 )->status && bsc_wompi_waiting_for_bank( wc_get_order( 69087 ) ), 'Preserve a different active bank attempt on late ' . $terminal );
+}
+foreach ( array(
+	array( 'DECLINED', 'No pudo autenticar al pagador', 'authentication', 'identidad' ),
+	array( 'DECLINED', 'Rechazada por el usuario', 'user_rejected', 'autorización' ),
+	array( 'DECLINED', 'Sin información', 'declined', 'motivo' ),
+	array( 'ERROR', 'No pudo autenticar', 'method_error', 'error' ),
+	array( 'VOIDED', 'Sin información', 'voided', 'anulado' ),
+) as [ $status, $detail, $category, $guidance ] ) {
+	reset_payment();
+	$GLOBALS['api_transaction']->status = $status;
+	$GLOBALS['api_transaction']->status_message = $detail . ' private@example.invalid';
+	expect_payment( 200 === process_event(), 'Authenticated failure received: ' . $category );
+	$failed = wc_get_order( 69087 );
+	expect_payment( $category === $failed->get_meta( '_bsc_wompi_failure_category' ) && str_contains( bsc_wompi_failure_guidance( $failed ), $guidance ), 'Correct fixed retry help: ' . $category );
+	expect_payment( ! str_contains( json_encode( array( $failed->meta, $GLOBALS['logs'], bsc_wompi_failure_guidance( $failed ) ) ), 'private@example.invalid' ), 'No raw gateway messages: ' . $category );
+	$GLOBALS['api_transaction']->id = 'new-payment';
+	$GLOBALS['api_transaction']->status = 'APPROVED';
+	expect_payment( true === bsc_wompi_reconcile_transaction( $GLOBALS['api_transaction'] ) && '' === wc_get_order( 69087 )->get_meta( '_bsc_wompi_failure_category' ), 'Approval clears obsolete guidance: ' . $category );
 }
 foreach ( array( 'native', 'custom' ) as $return ) {
 	reset_payment();

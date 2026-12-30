@@ -86,6 +86,18 @@ function bsc_wompi_order_status_url( WC_Order $order ): string {
 	return add_query_arg( 'bsc_wompi_check', '1', $order->get_checkout_order_received_url() );
 }
 
+/** The payment page shows fixed help only. Never interpolate provider messages. */
+function bsc_wompi_failure_guidance( WC_Order $order ): string {
+	return match ( $order->get_meta( '_bsc_wompi_failure_category', true ) ) {
+		'authentication' => 'No se pudo verificar tu identidad. Si vuelves a intentarlo, completa la verificación en la app o página de tu banco.',
+		'user_rejected'  => 'La solicitud de pago fue rechazada desde el medio de pago. Si querías comprar, revisa la solicitud de autorización en tu banco.',
+		'method_error'   => 'El medio de pago informó un error.',
+		'voided'         => 'Wompi informó que este intento fue anulado.',
+		'declined'       => 'El medio de pago rechazó la transacción. Tu banco puede confirmar el motivo.',
+		default          => 'Wompi no confirmó el pago de tu pedido.',
+	};
+}
+
 /**
  * Render Wompi checkout using one WidgetCheckout instance.
  *
@@ -162,6 +174,7 @@ function bsc_render_wompi_receipt( int $order_id ): void {
 	?>
 	<div id="wompi-button" class="wompi-button-holder bsc-wompi-receipt">
 		<p id="bsc-wompi-status" role="status" aria-live="polite" aria-atomic="true">Estamos preparando el pago con Wompi.</p>
+		<p id="bsc-wompi-review" hidden><a href="<?php echo esc_url( $wompi_data['statusUrl'] ); ?>">Consultar estado del pedido</a></p>
 		<button type="button" class="button alt bsc-wompi-receipt__button" data-bsc-wompi-open aria-describedby="bsc-wompi-status">
 			<?php esc_html_e( 'Pagar ahora', 'bsc-2-0' ); ?>
 		</button>
@@ -280,6 +293,8 @@ function bsc_get_wompi_widget_inline_script(): string {
 
 	function report(state, message, locked) {
 		busy = locked;
+		var review = document.getElementById('bsc-wompi-review');
+		if (review) review.hidden = state !== 'closed' && state !== 'open_error';
 		offerStatus = state === 'check_status';
 		if (webCheckout) {
 			// Only offer a handoff if the initial script failed before any widget opened.
@@ -374,7 +389,7 @@ function bsc_get_wompi_widget_inline_script(): string {
 				window.clearTimeout(waitingTimer);
 				var transaction = result && result.transaction;
 				if (!transaction || !transaction.id) {
-					report('closed', 'Wompi se cerró sin confirmar el pago. Si no autorizaste un cargo, puedes reintentar aquí.', false);
+					report('closed', 'Wompi se cerró sin confirmar el pago. Si ya lo autorizaste, consulta el estado antes de volver a pagar. Si no, reintenta aquí.', false);
 					return;
 				}
 				var redirectUrl = data.redirectUrl;
