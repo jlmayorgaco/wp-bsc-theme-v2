@@ -56,14 +56,17 @@ require_once get_template_directory() . '/inc/home-brands.php';
 require_once get_template_directory() . '/inc/responsive-images.php';
 require_once get_template_directory() . '/inc/product/product-location-code.php';
 require_once get_template_directory() . '/inc/product-category-labels.php';
+require_once get_template_directory() . '/inc/seo/trust-copy.php';
 require_once get_template_directory() . '/inc/seo/meta.php';
 require_once get_template_directory() . '/inc/seo/shopping.php';
 require_once get_template_directory() . '/inc/seo/structured-data.php';
+require_once get_template_directory() . '/inc/seo/guides.php';
 require_once get_template_directory() . '/inc/analytics/orders.php';
 require_once get_template_directory() . '/inc/analytics/ga4.php';
 require_once get_template_directory() . '/inc/analytics/consent.php';
 require_once get_template_directory() . '/inc/analytics/ga4-delivery.php';
 require_once get_template_directory() . '/inc/analytics/metrics.php';
+require_once get_template_directory() . '/inc/analytics/measurement-gap.php';
 require_once get_template_directory() . '/inc/merchant-center-feed.php';
 require_once get_template_directory() . '/inc/seo/shopping-report.php';
 
@@ -74,9 +77,12 @@ if ( defined( 'JETPACK__VERSION' ) ) {
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/order-status.php';
 	require get_template_directory() . '/inc/woocommerce.php';
+	require_once get_template_directory() . '/inc/woocommerce-spanish-copy.php';
 	require_once get_template_directory() . '/inc/checkout-account.php';
 	require_once get_template_directory() . '/inc/checkout-fields.php';
+	require_once get_template_directory() . '/inc/checkout-translations.php';
 	require_once get_template_directory() . '/inc/catalog-stock-visibility.php';
+	require_once get_template_directory() . '/inc/stock-alerts.php';
 	require_once get_template_directory() . '/inc/product/product-reviews.php';
 	require_once get_template_directory() . '/inc/product/product-availability.php';
 	require_once get_template_directory() . '/inc/product/alternatives.php';
@@ -105,6 +111,7 @@ require_once get_template_directory() . '/emails/bsc-email-helpers.php';
 require_once get_template_directory() . '/emails/bsc-email-previews.php';
 require_once get_template_directory() . '/emails/bsc-followup-emails.php';
 require_once get_template_directory() . '/inc/abandoned-cart.php';
+require_once get_template_directory() . '/inc/repurchase-simulation.php';
 
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/emails/bsc-emails.php';
