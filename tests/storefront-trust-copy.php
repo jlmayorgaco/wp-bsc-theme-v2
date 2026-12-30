@@ -11,6 +11,9 @@ function esc_html( $text ) { return htmlspecialchars( (string) $text ); }
 function esc_attr( $text ) { return esc_html( $text ); }
 function esc_url( $url ) { return esc_html( $url ); }
 function get_template_directory_uri() { return 'https://example.invalid'; }
+function home_url( $path = '' ) { return 'https://example.invalid' . $path; }
+// The FAQ shares its returns section with the shipping policy (#366).
+function get_template_part( $slug ) { require dirname( __DIR__ ) . '/' . $slug . '.php'; }
 function bsc_get_whatsapp_display() { return 'WhatsApp'; }
 function wp_kses( $text, $tags ) { return strip_tags( $text, '<strong>' ); }
 function get_option( $name, $default ) { return $default; }
