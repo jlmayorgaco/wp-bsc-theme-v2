@@ -52,6 +52,10 @@ function bsc_get_report_tabs(): array {
 			'label'    => 'Stock',
 			'callback' => 'bsc_reports_tab_stock',
 		),
+		'devoluciones' => array(
+			'label'    => 'Devoluciones',
+			'callback' => 'bsc_reports_tab_devoluciones',
+		),
 	);
 	if ( function_exists( 'bsc_reports_tab_alertas' ) ) {
 		$tabs['alertas'] = array(
@@ -1010,5 +1014,100 @@ function bsc_reports_tab_stock(): void {
 		?>
 	</div>
 	<?php endif; ?>
+	<?php
+}
+
+// LOG-04: conciliación de devoluciones (solo lectura).
+function bsc_reports_returns_range(): array {
+	$now = current_datetime();
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only report filters.
+	$start = bsc_reports_get_date( isset( $_GET['date_start'] ) ? sanitize_text_field( wp_unslash( $_GET['date_start'] ) ) : '', $now->modify( '-60 days' )->format( 'Y-m-d' ) );
+	$end   = bsc_reports_get_date( isset( $_GET['date_end'] ) ? sanitize_text_field( wp_unslash( $_GET['date_end'] ) ) : '', $now->format( 'Y-m-d' ) );
+	// phpcs:enable
+	return array( $start, $end );
+}
+
+add_action(
+	'admin_init',
+	function () {
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 'bsc-reports' !== $page || ! isset( $_GET['bsc_returns_csv'] ) || ! class_exists( 'BSC_Returns_Reconciliation' ) ) {
+			return;
+		}
+		if ( ! bsc_current_user_has_bsc_page_access( 'bsc-reports' ) ) {
+			wp_die( 'Sin permisos.' );
+		}
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['bsc_returns_nonce'] ?? '' ) ), 'bsc_returns_export' ) ) {
+			wp_die( 'Nonce inválido.' );
+		}
+		list( $start, $end ) = bsc_reports_returns_range();
+		$aggregate = BSC_Returns_Reconciliation::aggregate( BSC_Returns_Reconciliation::scan( $start, $end ) );
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="bsc-devoluciones-' . $start . '_' . $end . '.csv"' );
+		$out = fopen( 'php://output', 'w' );
+		fputs( $out, "\xEF\xBB\xBF" );
+		fputcsv( $out, array( 'Hallazgo', 'Severidad', 'Pedidos', 'Valor reembolsado de esos pedidos' ) );
+		foreach ( $aggregate as $row ) {
+			fputcsv( $out, bsc_csv_safe_row( array( $row['label'], $row['severity'], $row['orders'], $row['amount'] ) ) );
+		}
+		fclose( $out );
+		exit;
+	}
+);
+
+function bsc_reports_tab_devoluciones(): void {
+	list( $start, $end ) = bsc_reports_returns_range();
+	$rows      = BSC_Returns_Reconciliation::scan( $start, $end );
+	$aggregate = BSC_Returns_Reconciliation::aggregate( $rows );
+	$flagged   = array_filter( $rows, static fn( $r ) => ! empty( $r['findings'] ) );
+	$csv_url   = wp_nonce_url(
+		add_query_arg(
+			array(
+				'page'            => 'bsc-reports',
+				'tab'             => 'devoluciones',
+				'date_start'      => $start,
+				'date_end'        => $end,
+				'bsc_returns_csv' => 1,
+			),
+			admin_url( 'admin.php' )
+		),
+		'bsc_returns_export',
+		'bsc_returns_nonce'
+	);
+	$labels = BSC_Returns_Reconciliation::codes();
+	?>
+	<p>Revisión de solo lectura: compara cada reembolso con el stock devuelto, los Bubble Points y el estado del pedido. No crea reembolsos, no mueve inventario y no consulta a Wompi.</p>
+	<form method="get" class="bsc-admin-reports__filters">
+		<input type="hidden" name="page" value="bsc-reports">
+		<input type="hidden" name="tab" value="devoluciones">
+		<label>Desde <input type="date" name="date_start" value="<?php echo esc_attr( $start ); ?>"></label>
+		<label>Hasta <input type="date" name="date_end" value="<?php echo esc_attr( $end ); ?>"></label>
+		<button class="button">Filtrar</button>
+		<a class="button" href="<?php echo esc_url( $csv_url ); ?>">Descargar CSV agregado</a>
+	</form>
+	<p><strong><?php echo esc_html( count( $rows ) ); ?></strong> pedidos con reembolso; <strong><?php echo esc_html( count( $flagged ) ); ?></strong> con hallazgos.</p>
+	<div class="bsc-admin-table-wrap bsc-admin-table-wrap--flush"><table class="wp-list-table widefat fixed striped">
+		<thead><tr><th>Pedido</th><th>Estado</th><th>Reembolsos</th><th>Reembolsado</th><th>Hallazgos</th></tr></thead>
+		<tbody>
+		<?php foreach ( $flagged as $row ) : ?>
+			<tr>
+				<td><a href="<?php echo esc_url( get_edit_post_link( $row['order_id'] ) ?: admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $row['order_id'] ) ); ?>">#<?php echo esc_html( $row['number'] ); ?></a></td>
+				<td><?php echo esc_html( wc_get_order_status_name( $row['status'] ) ); ?></td>
+				<td><?php echo esc_html( $row['refunds'] ); ?></td>
+				<td><?php echo wp_kses_post( wc_price( $row['refunded'] ) ); ?></td>
+				<td><?php foreach ( $row['findings'] as $f ) : ?>
+					<div><?php echo esc_html( ( $labels[ $f['code'] ][0] ?? $f['code'] ) . ' (' . $f['detail'] . ')' ); ?></div>
+				<?php endforeach; ?></td>
+			</tr>
+		<?php endforeach; ?>
+		<?php if ( ! $flagged ) : ?>
+			<tr><td colspan="5">Sin hallazgos en este periodo.</td></tr>
+		<?php endif; ?>
+		</tbody>
+	</table></div>
+	<p class="description">Un reembolso sin stock devuelto puede ser correcto si el artículo llegó dañado: confírmalo antes de corregir.</p>
 	<?php
 }
