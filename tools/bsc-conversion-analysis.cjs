@@ -108,6 +108,18 @@ function analyze(input) {
 }
 
 function run(argv = process.argv.slice(2)) {
+  if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
+    process.stdout.write([
+      'Uso: node tools/bsc-conversion-analysis.cjs <archivo-json-agregado>',
+      'Entrada JSON v1 en COP: coverage{period,source}; productPage{visits,addToCart,paidOrders,revenueCop,cogsCop};',
+      'checkout{starts,paidOrders,revenueCop,cogsCop}; combos y complements{eligibleOrders,acceptedOrders,itemRevenueCop,itemCogsCop,discountCop,incrementalShippingCop};',
+      'shipping{freeThresholdCop,candidateThresholdsCop?,minimumContributionRate,carts:[{zone,subtotalCop,count,carrierCostCop,chargedShippingCop,cogsCop}]};',
+      'instagram{sessions,consentedSessions,productViews,addToCart,paidOrders,revenueCop,cogsCop};',
+      'repurchase{eligibleCustomers,contactedCustomers,purchases,revenueCop,cogsCop,unsubscribes}. Conteos agregados; sin identificadores ni PII.',
+      'Ejemplo sintético: tests/fixtures/bsc-conversion-synthetic.json',
+    ].join('\n') + '\n');
+    return;
+  }
   const inputPath = argv[0];
   if (!inputPath || argv.length > 1) throw new Error('Uso: node tools/bsc-conversion-analysis.cjs <archivo-json-agregado>');
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
