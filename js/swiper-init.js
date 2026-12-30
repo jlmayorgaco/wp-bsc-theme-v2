@@ -65,6 +65,10 @@
       swiper.slides.forEach(function (slide) {
         var distance = Math.abs(Number(slide.dataset.swiperSlideIndex) - swiper.realIndex);
         if (distance > 1 && distance !== count - 1) return;
+        // Upgrade lazy images of the neighbors so a swipe never reveals an unrequested picture.
+        slide.querySelectorAll('img[loading="lazy"]').forEach(function (lazy) {
+          lazy.loading = 'eager';
+        });
         var template = slide.querySelector('template[data-slide-picture]');
         if (template) {
           var image = template.content.querySelector('img');

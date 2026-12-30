@@ -8,6 +8,7 @@
 $slides_query = bsc_home_slides_query();
 
 $slides = array();
+$workshop_availability = function_exists( 'bsc_workshops_public_availability' ) ? bsc_workshops_public_availability() : array( 'open' => true );
 
 if ($slides_query->have_posts()) {
 	// Warm the attachment and size metadata for the entire loop with one batch.
@@ -26,17 +27,25 @@ if ($slides_query->have_posts()) {
 
 		$button_text = (string) get_post_meta( $slide_post_id, '_slide_button_text', true );
 		$button_link = (string) get_post_meta( $slide_post_id, '_slide_button_link', true );
-		list( $button_text, $button_link ) = bsc_workshops_slide_cta( $button_text, $button_link );
+		$slide_title    = get_the_title();
+		$slide_subtitle = (string) get_post_meta( $slide_post_id, '_slide_subtitle', true );
+		if ( empty( $workshop_availability['open'] ) && bsc_workshops_slide_is_promo( $button_text, $button_link ) ) {
+			// No bookable date: never keep a date or an invitation to book in the slide copy.
+			$closed         = bsc_workshops_slide_closed_copy();
+			$slide_title    = $closed['title'];
+			$slide_subtitle = $closed['subtitle'];
+		}
+		list( $button_text, $button_link ) = bsc_workshops_slide_cta( $button_text, $button_link, $workshop_availability );
 
 		$slides[] = array(
 			'promotion_id'     => 'slide_' . (int) $slide_post_id,
-			'title'            => get_the_title(),
-			'subtitle'         => get_post_meta( $slide_post_id, '_slide_subtitle', true ),
+			'title'            => $slide_title,
+			'subtitle'         => $slide_subtitle,
 			'desktop_image_id' => $render_desktop_image_id,
 			'mobile_image_id'  => $render_mobile_image_id,
 			'button_text'      => $button_text,
 			'button_link'      => $button_link,
-			'ends_at'         => bsc_offer_schedule_enabled() ? (int) get_post_meta( $slide_post_id, BSC_OFFER_ENDS_META, true ) : 0,
+			'ends_at'          => (int) get_post_meta( $slide_post_id, BSC_OFFER_ENDS_META, true ),
 		);
 	}
 	wp_reset_postdata();
@@ -62,7 +71,7 @@ if (count( $repeated_slides ) > 0) : ?>
 				<?php
 				$image_attrs = array(
 					'alt'      => $slide['title'],
-					'loading'  => 0 === $i ? 'eager' : 'lazy',
+					'loading'  => $i < 2 ? 'eager' : 'lazy',
 					'decoding' => 0 === $i ? 'sync' : 'async',
 					'sizes'    => '100vw',
 				);

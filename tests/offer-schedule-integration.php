@@ -92,16 +92,17 @@ try {
 	$_POST = array();
 	wp_clear_scheduled_hook( BSC_OFFER_BOUNDARY_EVENT, array( $always ) );
 
-	// Cache headers: front page TTL is clamped to the next boundary.
-	if ( function_exists( 'bsc_offer_clamp_cache_headers' ) ) {
-		$GLOBALS['wp_query'] = new WP_Query();
-		$GLOBALS['wp_query']->is_home = true;
-		$GLOBALS['wp_query']->is_front_page = true;
-		update_post_meta( $running, BSC_OFFER_ENDS_META, time() + 40 );
-		wp_set_current_user( 0 );
-		$headers = bsc_offer_clamp_cache_headers( array( 'Cache-Control' => 'public, s-maxage=300' ) );
-		offer_check( preg_match( '/s-maxage=(\d+)/', $headers['Cache-Control'], $m ) && (int) $m[1] <= 40 && (int) $m[1] >= 1, 'front page s-maxage clamped to next boundary' );
-	}
+	// Cache headers: the single page-cache implementation clamps the front page TTL to the next boundary.
+	$GLOBALS['wp_query'] = new WP_Query();
+	$GLOBALS['wp_query']->is_home = true;
+	$GLOBALS['wp_query']->is_front_page = true;
+	update_post_meta( $running, BSC_OFFER_ENDS_META, time() + 40 );
+	wp_set_current_user( 0 );
+	$ttl     = bsc_offer_cache_ttl( 300 );
+	offer_check( $ttl >= 1 && $ttl <= 40 && 7 === bsc_offer_cache_ttl( 7, time() ), 'offer cache TTL never outlives the next boundary nor the default' );
+	$headers = bsc_frontend_page_cache_headers( array() );
+	offer_check( preg_match( '/s-maxage=(\d+)/', $headers['Cache-Control'], $m ) && (int) $m[1] <= 40 && (int) $m[1] >= 1 && $headers['X-Accel-Expires'] === $m[1], 'front page s-maxage clamped to next boundary' );
+	offer_check( 1 === count( array_filter( (array) ( $GLOBALS['wp_filter']['wp_headers']->callbacks[ PHP_INT_MAX ] ?? array() ), static fn( $cb ) => is_string( $cb['function'] ) && str_contains( $cb['function'], 'cache' ) ) ), 'a single wp_headers filter sets the page cache window' );
 
 	// Coupons.
 	if ( class_exists( 'WC_Coupon' ) ) {
@@ -132,18 +133,30 @@ try {
 	// OFF state: behaves like MVP2.
 	update_option( 'bsc_offer_schedule_enabled', 0 );
 	offer_check( ! bsc_offer_schedule_enabled(), 'switch reads as off' );
-	$off_args = array( 'post_type' => 'home_slide' );
-	offer_check( $off_args === bsc_offer_filter_slides_args( $off_args ), 'off: slide query args untouched' );
-	offer_check( array( 'Cache-Control' => 'x' ) === bsc_offer_clamp_cache_headers( array( 'Cache-Control' => 'x' ) ), 'off: cache headers untouched' );
+	$off_args = bsc_offer_filter_slides_args( array( 'post_type' => 'home_slide' ) );
+	offer_check( isset( $off_args['meta_query']['bsc_offer_end'] ) && ! isset( $off_args['meta_query']['bsc_offer_start'] ), 'off: slide query keeps only the end date' );
+	$off_ids = get_posts( bsc_offer_filter_slides_args( array( 'post_type' => 'home_slide', 'post_status' => 'publish', 'post__in' => $slides, 'posts_per_page' => -1, 'fields' => 'ids' ) ) );
+	offer_check( ! in_array( $expired, $off_ids, true ), 'off: an expired promotion is still hidden (safety rule)' );
+	offer_check( in_array( $future, $off_ids, true ) && in_array( $running, $off_ids, true ) && in_array( $zero, $off_ids, true ), 'off: start dates are ignored, slides without an end stay' );
+	$future_start = time() + 31;
+	update_post_meta( $future, BSC_OFFER_STARTS_META, $future_start );
+	offer_check( $future_start !== bsc_offer_next_boundary() && bsc_offer_next_boundary() > time(), 'off: cache boundary follows end dates only' );
 	bsc_offer_schedule_events( $future );
 	offer_check( false === wp_next_scheduled( BSC_OFFER_BOUNDARY_EVENT, array( $future ) ), 'off: no events scheduled' );
 	$purged = 0;
 	bsc_offer_run_boundary( $future );
 	offer_check( 0 === $purged, 'off: boundary does not purge' );
+	require_once ABSPATH . 'wp-admin/includes/template.php';
+	require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+	require_once ABSPATH . 'wp-admin/includes/screen.php';
 	global $wp_meta_boxes;
 	unset( $wp_meta_boxes['home_slide'] );
 	bsc_offer_add_slide_box();
-	offer_check( empty( $wp_meta_boxes['home_slide']['side']['default']['bsc_offer_schedule'] ), 'off: schedule metabox hidden' );
+	offer_check( ! empty( $wp_meta_boxes['home_slide']['side']['default']['bsc_offer_schedule'] ), 'off: the end date box stays available' );
+	ob_start();
+	bsc_offer_render_slide_box( get_post( $running ) );
+	$box = ob_get_clean();
+	offer_check( str_contains( $box, 'name="bsc_offer_ends_at"' ) && ! str_contains( $box, 'bsc_offer_starts_at' ) && ! str_contains( $box, 'data-bsc-offer-suggestion' ), 'off: box shows only the end date, no start nor calendar' );
 	ob_start();
 	bsc_offer_render_coupon_field();
 	offer_check( '' === ob_get_clean(), 'off: coupon field hidden' );
@@ -153,9 +166,14 @@ try {
 		offer_check( true === bsc_offer_validate_coupon( true, $off_coupon ), 'off: future coupon is not blocked' );
 	}
 	wp_set_current_user( 1 );
-	$_POST = array( 'bsc_offer_nonce' => wp_create_nonce( 'bsc_offer_schedule_save' ), 'bsc_offer_starts_at' => '2031-01-01T00:00' );
+	$_POST = array( 'bsc_offer_nonce' => wp_create_nonce( 'bsc_offer_schedule_save' ), 'bsc_offer_starts_at' => '2031-01-01T00:00', 'bsc_offer_ends_at' => '2031-02-01T00:00' );
 	bsc_offer_save_slide( $zero );
-	offer_check( '' === (string) get_post_meta( $zero, BSC_OFFER_STARTS_META, true ), 'off: save ignores posted dates' );
+	offer_check( '' === (string) get_post_meta( $zero, BSC_OFFER_STARTS_META, true ) && bsc_offer_parse_local( '2031-02-01T00:00' ) === (int) get_post_meta( $zero, BSC_OFFER_ENDS_META, true ), 'off: save ignores the start and keeps the end date' );
+	$_POST['bsc_offer_ends_at'] = '';
+	$kept_start = (int) get_post_meta( $running, BSC_OFFER_STARTS_META, true );
+	bsc_offer_save_slide( $running );
+	offer_check( $kept_start === (int) get_post_meta( $running, BSC_OFFER_STARTS_META, true ) && '' === (string) get_post_meta( $running, BSC_OFFER_ENDS_META, true ), 'off: clearing the end keeps the stored start' );
+	offer_check( false === wp_next_scheduled( BSC_OFFER_BOUNDARY_EVENT, array( $zero ) ), 'off: saving an end date schedules no event' );
 	$_POST = array();
 	echo "OK\n";
 } finally {

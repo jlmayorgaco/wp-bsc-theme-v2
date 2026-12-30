@@ -466,6 +466,7 @@ function bsc_workshops_admin_save(): void {
 	} );
 	if ( is_int( $result ) ) {
 		bsc_workshops_kick_mail();
+		bsc_workshops_availability_changed( 'workshop_saved' );
 		bsc_workshops_admin_redirect( $result, 'saved' );
 	}
 	bsc_workshops_admin_redirect( $id, is_string( $result ) ? $result : 'failed' );
@@ -604,6 +605,7 @@ function bsc_workshops_admin_booking(): void {
 	} );
 	if ( in_array( $result, array( 'updated', 'queued' ), true ) ) {
 		bsc_workshops_kick_mail();
+		bsc_workshops_availability_changed( 'booking_changed' );
 	}
 	bsc_workshops_admin_redirect( $id, is_string( $result ) ? $result : 'failed', 'taller-inscripciones' );
 }

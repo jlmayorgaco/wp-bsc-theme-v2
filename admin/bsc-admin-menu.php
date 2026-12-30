@@ -1012,7 +1012,7 @@ function bsc_render_settings_page(): void {
 							<input type="checkbox" name="bsc_offer_schedule_enabled" value="1" <?php checked( (bool) get_option( 'bsc_offer_schedule_enabled', 0 ) ); ?>>
 							Ofertas con fecha programada (pendiente de aprobación de la dueña)
 						</label>
-						<p class="description">Permite fijar inicio y fin (hora de Bogotá) en las diapositivas del home y una fecha de inicio en los cupones. Apagado, todo se comporta como antes y los campos no aparecen.</p>
+						<p class="description">Permite fijar el inicio (hora de Bogotá) de las diapositivas del home y de los cupones, con sugerencias del calendario comercial. La fecha de fin de una diapositiva se respeta siempre: apagado, una promoción vencida igual sale sola de la portada.</p>
 					</td>
 				</tr>
 				<tr>

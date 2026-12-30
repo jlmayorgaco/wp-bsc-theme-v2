@@ -4,8 +4,8 @@ defined( 'ABSPATH' ) || exit;
 $workshop = $args['workshop'];
 $settings = $args['settings'];
 $availability_labels = array(
-	'ended'    => 'Esta edición finalizó',
-	'full'     => '¡Cupos agotados!',
+	'ended'    => 'Próximas fechas pronto',
+	'full'     => 'Próximas fechas pronto',
 	'upcoming' => 'Nuevas fechas próximamente',
 );
 $open = $args['open'];

@@ -3,9 +3,11 @@
  * Ofertas con inicio y fin programados (diapositivas del home y cupones de campaña).
  *
  * Las fechas se guardan como marcas de tiempo UTC y se capturan en hora de Bogotá.
- * Una diapositiva fuera de ventana nunca se renderiza; la caché pública se acorta para que
- * una página no sobreviva a un límite, se purga en cada límite y el navegador oculta
- * las vencidas mientras tanto.
+ * El fin (_bsc_offer_ends_at) es la única fecha de vencimiento de una diapositiva y se respeta
+ * siempre: una promoción vencida nunca se renderiza, aunque el interruptor esté apagado.
+ * El inicio programado, el calendario, los eventos de purga y el inicio de cupones sí dependen
+ * del interruptor bsc_offer_schedule_enabled. La caché pública del home se acorta para que una
+ * página no sobreviva al próximo límite y el navegador oculta las vencidas mientras tanto.
  *
  * @package BSC2
  */
@@ -60,10 +62,10 @@ function bsc_offer_post_window( int $post_id ): array {
 	);
 }
 
-/** Cláusula meta_query que deja pasar solo las diapositivas dentro de su ventana. */
-function bsc_offer_meta_query( ?int $now = null ): array {
-	$now = $now ?? time();
-	return array(
+/** Cláusula meta_query que deja pasar solo las diapositivas dentro de su ventana (o sin vencer, sin inicio). */
+function bsc_offer_meta_query( ?int $now = null, bool $with_start = true ): array {
+	$now   = $now ?? time();
+	$query = array(
 		'relation'            => 'AND',
 		'bsc_offer_start'     => array(
 			'relation' => 'OR',
@@ -80,50 +82,49 @@ function bsc_offer_meta_query( ?int $now = null ): array {
 			array( 'key' => BSC_OFFER_ENDS_META, 'value' => $now, 'type' => 'NUMERIC', 'compare' => '>' ),
 		),
 	);
+	if ( ! $with_start ) {
+		unset( $query['bsc_offer_start'] );
+	}
+	return $query;
 }
 
-/** Agrega la ventana a los argumentos de WP_Query de las diapositivas. */
+/**
+ * Agrega la ventana a los argumentos de WP_Query de las diapositivas.
+ * El fin se aplica siempre (regla de seguridad); el inicio solo con el interruptor encendido.
+ */
 function bsc_offer_filter_slides_args( array $args ): array {
-	if ( ! bsc_offer_schedule_enabled() ) {
-		return $args;
-	}
+	$window   = bsc_offer_meta_query( null, bsc_offer_schedule_enabled() );
 	$existing = isset( $args['meta_query'] ) && is_array( $args['meta_query'] ) ? $args['meta_query'] : array();
-	$args['meta_query']   = $existing ? array( 'relation' => 'AND', $existing, bsc_offer_meta_query() ) : bsc_offer_meta_query();
+	$args['meta_query']    = $existing ? array( 'relation' => 'AND', $existing, $window ) : $window;
 	$args['cache_results'] = false; // La consulta cambia con el reloj.
 	return $args;
 }
 
-/** Próximo inicio o fin de cualquier diapositiva publicada después de $now (0 si no hay). */
+/** Próximo límite de cualquier diapositiva publicada después de $now (0 si no hay): fin siempre, inicio con el interruptor. */
 function bsc_offer_next_boundary( ?int $now = null ): int {
 	global $wpdb;
 	$now  = $now ?? time();
+	$keys = bsc_offer_schedule_enabled() ? array( BSC_OFFER_STARTS_META, BSC_OFFER_ENDS_META ) : array( BSC_OFFER_ENDS_META );
+	$in   = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
 	$rows = $wpdb->get_col( $wpdb->prepare(
 		"SELECT MIN(CAST(m.meta_value AS UNSIGNED)) FROM {$wpdb->postmeta} m
 		 INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
 		 WHERE p.post_type = 'home_slide' AND p.post_status = 'publish'
-		   AND m.meta_key IN (%s, %s) AND CAST(m.meta_value AS UNSIGNED) > %d",
-		BSC_OFFER_STARTS_META,
-		BSC_OFFER_ENDS_META,
-		$now
+		   AND m.meta_key IN ({$in}) AND CAST(m.meta_value AS UNSIGNED) > %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+		array_merge( $keys, array( $now ) )
 	) );
 	return (int) ( $rows[0] ?? 0 );
 }
 
-/** El home no puede vivir en la caché pública más allá del próximo límite. */
-function bsc_offer_clamp_cache_headers( array $headers ): array {
-	if ( ! bsc_offer_schedule_enabled() || ! function_exists( 'is_front_page' ) || ! is_front_page() || ( function_exists( 'bsc_should_bypass_page_cache' ) && bsc_should_bypass_page_cache() ) ) {
-		return $headers;
-	}
-	$next = bsc_offer_next_boundary();
-	if ( $next <= 0 ) {
-		return $headers;
-	}
-	$ttl = max( 1, min( 300, $next - time() ) );
-	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=' . $ttl . ', must-revalidate';
-	$headers['X-Accel-Expires'] = (string) $ttl;
-	return $headers;
+/**
+ * Segundos que el home puede vivir en la caché pública sin sobrevivir al próximo límite.
+ * Única implementación del tope de s-maxage: la usa bsc_frontend_page_cache_headers().
+ */
+function bsc_offer_cache_ttl( int $default, ?int $now = null ): int {
+	$now  = $now ?? time();
+	$next = bsc_offer_next_boundary( $now );
+	return $next > $now ? max( 1, min( $default, $next - $now ) ) : $default;
 }
-add_filter( 'wp_headers', 'bsc_offer_clamp_cache_headers', PHP_INT_MAX );
 
 /** Programa un evento en cada límite futuro de la diapositiva y retira los anteriores. */
 function bsc_offer_schedule_events( int $post_id ): void {
@@ -238,22 +239,23 @@ function bsc_offer_render_suggestions(): void {
 
 /* ---------- Admin: diapositivas ---------- */
 
+/** El fin de la promoción siempre se puede editar; el inicio programado solo con el interruptor encendido. */
 function bsc_offer_add_slide_box(): void {
-	if ( ! bsc_offer_schedule_enabled() ) {
-		return;
-	}
-	add_meta_box( 'bsc_offer_schedule', __( 'Programación (hora de Bogotá)', 'bsc-2-0' ), 'bsc_offer_render_slide_box', 'home_slide', 'side', 'default' );
+	$title = bsc_offer_schedule_enabled() ? __( 'Programación (hora de Bogotá)', 'bsc-2-0' ) : __( 'Vigencia (hora de Bogotá)', 'bsc-2-0' );
+	add_meta_box( 'bsc_offer_schedule', $title, 'bsc_offer_render_slide_box', 'home_slide', 'side', 'default' );
 }
 add_action( 'add_meta_boxes_home_slide', 'bsc_offer_add_slide_box' );
 
-function bsc_offer_render_window_fields( int $starts, int $ends, bool $with_end = true ): void {
+function bsc_offer_render_window_fields( int $starts, int $ends, bool $with_end = true, bool $with_start = true ): void {
 	wp_nonce_field( 'bsc_offer_schedule_save', 'bsc_offer_nonce' );
-	bsc_offer_render_suggestions();
-	printf(
-		'<p><label for="bsc_offer_starts_at"><strong>%1$s</strong></label><br><input type="datetime-local" id="bsc_offer_starts_at" name="bsc_offer_starts_at" value="%2$s"></p>',
-		esc_html__( 'Empieza', 'bsc-2-0' ),
-		esc_attr( bsc_offer_format_local( $starts ) )
-	);
+	if ( $with_start ) {
+		bsc_offer_render_suggestions();
+		printf(
+			'<p><label for="bsc_offer_starts_at"><strong>%1$s</strong></label><br><input type="datetime-local" id="bsc_offer_starts_at" name="bsc_offer_starts_at" value="%2$s"></p>',
+			esc_html__( 'Empieza', 'bsc-2-0' ),
+			esc_attr( bsc_offer_format_local( $starts ) )
+		);
+	}
 	if ( $with_end ) {
 		printf(
 			'<p><label for="bsc_offer_ends_at"><strong>%1$s</strong></label><br><input type="datetime-local" id="bsc_offer_ends_at" name="bsc_offer_ends_at" value="%2$s"></p>',
@@ -261,20 +263,23 @@ function bsc_offer_render_window_fields( int $starts, int $ends, bool $with_end 
 			esc_attr( bsc_offer_format_local( $ends ) )
 		);
 	}
-	echo '<p class="description">' . esc_html__( 'Déjalas vacías para que no tenga límite. Fuera de la ventana se oculta sola.', 'bsc-2-0' ) . '</p>';
+	echo '<p class="description">' . ( $with_start
+		? esc_html__( 'Déjalas vacías para que no tenga límite. Fuera de la ventana se oculta sola.', 'bsc-2-0' )
+		: esc_html__( 'Opcional. Pasada esta fecha la diapositiva sale sola de la portada.', 'bsc-2-0' ) ) . '</p>';
 }
 
 function bsc_offer_render_slide_box( WP_Post $post ): void {
 	[ $starts, $ends ] = bsc_offer_post_window( $post->ID );
-	bsc_offer_render_window_fields( $starts, $ends );
+	bsc_offer_render_window_fields( $starts, $ends, true, bsc_offer_schedule_enabled() );
 }
 
 /** Lee y valida los campos publicados; devuelve null si el nonce no es válido. */
-function bsc_offer_read_posted_window( bool $with_end = true ): ?array {
+function bsc_offer_read_posted_window( bool $with_end = true, ?int $kept_starts = null ): ?array {
 	if ( ! isset( $_POST['bsc_offer_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bsc_offer_nonce'] ) ), 'bsc_offer_schedule_save' ) ) {
 		return null;
 	}
-	$starts = bsc_offer_parse_local( sanitize_text_field( wp_unslash( $_POST['bsc_offer_starts_at'] ?? '' ) ) );
+	// Con el interruptor apagado el inicio no se publica: se conserva el guardado y solo cuenta para validar el fin.
+	$starts = null !== $kept_starts ? $kept_starts : bsc_offer_parse_local( sanitize_text_field( wp_unslash( $_POST['bsc_offer_starts_at'] ?? '' ) ) );
 	$ends   = $with_end ? bsc_offer_parse_local( sanitize_text_field( wp_unslash( $_POST['bsc_offer_ends_at'] ?? '' ) ) ) : 0;
 	if ( $starts > 0 && $ends > 0 && $ends <= $starts ) {
 		$ends = 0; // Un fin anterior al inicio nunca debe esconder la oferta para siempre.
@@ -283,14 +288,16 @@ function bsc_offer_read_posted_window( bool $with_end = true ): ?array {
 }
 
 function bsc_offer_save_slide( int $post_id ): void {
-	if ( ! bsc_offer_schedule_enabled() || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
+	if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}
-	$window = bsc_offer_read_posted_window();
+	$scheduling = bsc_offer_schedule_enabled();
+	$window     = bsc_offer_read_posted_window( true, $scheduling ? null : bsc_offer_post_window( $post_id )[0] );
 	if ( null === $window ) {
 		return;
 	}
-	foreach ( array( BSC_OFFER_STARTS_META => $window[0], BSC_OFFER_ENDS_META => $window[1] ) as $key => $value ) {
+	$fields = $scheduling ? array( BSC_OFFER_STARTS_META => $window[0], BSC_OFFER_ENDS_META => $window[1] ) : array( BSC_OFFER_ENDS_META => $window[1] );
+	foreach ( $fields as $key => $value ) {
 		if ( $value > 0 ) {
 			update_post_meta( $post_id, $key, $value );
 		} else {
