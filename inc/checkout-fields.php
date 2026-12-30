@@ -149,3 +149,45 @@ function bsc_localize_checkout_city_script(): void {
 		)
 	);
 }
+
+/**
+ * Fields the checkout asks for, trimmed to what delivery, invoicing and payment need.
+ *
+ * The shipping rate depends on department and city, never on the postal code, and the
+ * address line already carries apartment or tower. Company, second address line and
+ * postal code add typing without changing the rate, the invoice or the Wompi payment.
+ * Account screens keep their own address fields.
+ */
+function bsc_checkout_removed_fields(): array {
+	return array(
+		'billing'  => array( 'billing_company', 'billing_address_2', 'billing_postcode' ),
+		'shipping' => array( 'shipping_company', 'shipping_address_2', 'shipping_postcode', 'shipping_phone' ),
+	);
+}
+
+add_filter( 'woocommerce_checkout_fields', 'bsc_trim_checkout_fields', 40 );
+function bsc_trim_checkout_fields( array $fields ): array {
+	foreach ( bsc_checkout_removed_fields() as $group => $keys ) {
+		foreach ( $keys as $key ) {
+			unset( $fields[ $group ][ $key ] );
+		}
+	}
+
+	$attributes = array(
+		'billing_cedula' => array( 'inputmode' => 'numeric', 'autocomplete' => 'off', 'maxlength' => '15' ),
+		'billing_email'  => array( 'inputmode' => 'email', 'autocapitalize' => 'none', 'spellcheck' => 'false' ),
+	);
+	foreach ( $attributes as $key => $extra ) {
+		if ( isset( $fields['billing'][ $key ] ) ) {
+			$fields['billing'][ $key ]['custom_attributes'] = array_merge( (array) ( $fields['billing'][ $key ]['custom_attributes'] ?? array() ), $extra );
+		}
+	}
+	foreach ( array( 'billing_first_name', 'billing_last_name', 'shipping_first_name', 'shipping_last_name' ) as $key ) {
+		$group = 0 === strpos( $key, 'billing' ) ? 'billing' : 'shipping';
+		if ( isset( $fields[ $group ][ $key ] ) ) {
+			$fields[ $group ][ $key ]['custom_attributes'] = array_merge( (array) ( $fields[ $group ][ $key ]['custom_attributes'] ?? array() ), array( 'autocapitalize' => 'words' ) );
+		}
+	}
+
+	return $fields;
+}
