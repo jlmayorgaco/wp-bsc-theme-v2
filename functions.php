@@ -94,6 +94,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/catalog-stock-visibility.php';
 	require_once get_template_directory() . '/inc/stock-alerts.php';
 	require_once get_template_directory() . '/inc/product/product-reviews.php';
+	require_once get_template_directory() . '/inc/review-request.php';
 	require_once get_template_directory() . '/inc/product/product-availability.php';
 	require_once get_template_directory() . '/inc/product/alternatives.php';
 	require_once get_template_directory() . '/inc/product-price.php';

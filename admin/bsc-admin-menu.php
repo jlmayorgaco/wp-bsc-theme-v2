@@ -881,6 +881,8 @@ function bsc_render_settings_page(): void {
 			'owner'       => sanitize_text_field( wp_unslash( $_POST['bsc_stock_alerts_owner'] ?? 'Compras' ) ),
 		) );
 		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_review_request_enabled', isset( $_POST['bsc_review_request_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_review_request_days', max( 1, min( 60, intval( wp_unslash( $_POST['bsc_review_request_days'] ?? 7 ) ) ) ) );
 		update_option( 'bsc_complementary_enabled', isset( $_POST['bsc_complementary_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
 		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
@@ -1116,6 +1118,20 @@ function bsc_render_settings_page(): void {
 							Mostrar opiniones y corazones de valoración en la tienda.
 						</label>
 						<p class="description">Solo pueden opinar quienes compraron el producto y cada opinión espera tu aprobación en Comentarios. Apagado, la tienda no muestra formularios ni valoraciones.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Pedir reseña después de la entrega</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_review_request_enabled" value="1" <?php checked( (bool) get_option( 'bsc_review_request_enabled', 0 ) ); ?>>
+							Pedir reseña después de la entrega (pendiente de aprobación de la dueña).
+						</label>
+						<p>
+							<input type="number" id="bsc_review_request_days" name="bsc_review_request_days" value="<?php echo esc_attr( (string) ( function_exists( 'bsc_review_request_days' ) ? bsc_review_request_days() : 7 ) ); ?>" class="small-text" min="1" max="60">
+							días después de la entrega
+						</p>
+						<p class="description">Un solo correo por pedido, con el enlace a la opinión de cada producto. Solo sale si las reseñas están activadas, el pedido sigue entregado y la cliente autorizó mensajes; nunca a pedidos cancelados o reembolsados. Apagado, no se programa nada.</p>
 					</td>
 				</tr>
 				<tr>
