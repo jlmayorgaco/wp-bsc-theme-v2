@@ -33,6 +33,7 @@ function bsc_require_checkout_phone( array $fields ): array {
 	}
 
 	$phone                     = &$fields['billing']['billing_phone'];
+	$phone['label']            = 'Celular';
 	$phone['required']         = true;
 	$phone['type']             = 'tel';
 	$phone['validate']         = array( 'phone' );
@@ -57,6 +58,19 @@ function bsc_process_checkout_phone( $value ) {
 	return '' !== $normalized ? $normalized : $value;
 }
 
+// WooCommerce renders error data as notice attributes. Never copy address or message text.
+add_action( 'woocommerce_after_checkout_validation', 'bsc_mark_shipping_error', 30, 2 );
+function bsc_mark_shipping_error( array $posted, WP_Error $errors ): void {
+	if ( ! $errors->get_error_messages( 'shipping' ) ) {
+		return;
+	}
+	$data = $errors->get_error_data( 'shipping' ) ?? array();
+	if ( is_array( $data ) ) {
+		$data['bsc-checkout-stage'] = 'shipping';
+		$errors->add_data( $data, 'shipping' );
+	}
+}
+
 add_action( 'woocommerce_after_checkout_validation', 'bsc_validate_checkout_phone', 10, 2 );
 function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	$phone = trim( (string) ( $data['billing_phone'] ?? '' ) );
@@ -64,14 +78,14 @@ function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	// WooCommerce already reports an empty required field.
 	if ( '' === $phone ) {
 		if ( ! $errors->get_error_message( 'billing_phone_required' ) ) {
-			$errors->add( 'billing_phone_required', '<strong>Teléfono</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
+			$errors->add( 'billing_phone_required', '<strong>Celular</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
 		}
 		return;
 	}
 
 	if ( '' === bsc_normalize_checkout_phone( $phone ) ) {
 		$errors->remove( 'billing_phone_validation' );
-		$errors->add( 'billing_phone_validation', 'Escribe un <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
+		$errors->add( 'billing_phone_validation', 'Escribe tu <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
 	}
 }
 

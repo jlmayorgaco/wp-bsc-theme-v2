@@ -1,23 +1,24 @@
-# BSC Unified Roadmap and Operating Manual
+# BSC · Roadmap y manual de operación
 
-Última consolidación del plan comercial · 29 de diciembre de 2026
-Repositorio: wp-bsc-theme-v2
-Rama esperada de release: main
-Objetivo: mantener una sola fuente de verdad para roadmap, release, QA, deploy, arquitectura, operaciones, tickets historicos y reglas de trabajo.
+El [roadmap general de GitHub #219](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219) reúne las entregas y el trabajo pendiente. **GitHub Issues es la referencia para decidir qué está abierto, qué lo bloquea y qué se aceptó.** Este manual conserva especificaciones, pruebas y antecedentes de cada versión.
 
-## Politica de documentacion
+| Frente | Seguimiento |
+| --- | --- |
+| Comercio y operaciones | [#78 · 84 fichas y 16 épicas](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/78) |
+| Chat BSC | [#220 · Ejecución por hito](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/220) · [#286 · Aceptaciones anteriores](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/286) |
+| Tienda, QA y producción | [#301 · BSC-RM y controles de producción](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) |
+| Propuestas | [#318 · Decisiones de producto y arquitectura](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/318) |
+| Histórico | [#302 · Fichas originales, solicitudes y entregas](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/302) |
 
-Archivos markdown activos:
+## Cómo registrar y cerrar trabajo
 
-- `ROADMAP_BSC.md`: documento unico para roadmap, estado de release, checklist, arquitectura, operaciones, QA y backlog.
-- `project documentation`: guia corta para agentes y colaboradores; debe apuntar siempre a este roadmap.
-
-Reglas:
+1. Buscar por código y alcance en [Issues](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues?q=is%3Aissue), incluidos los cerrados. Conservar los identificadores originales. Por ejemplo, `BI05` de Chat y `BI-05` del plan comercial son distintos.
+2. Crear cada requisito nuevo en GitHub, enlazar su issue padre y registrar hito, criterios de aceptación y bloqueos. Para Chat, conservar el código en el título con el formato `[Chat BSC · ID] Título` y seguir el [registro de revisión](docs/chat-bsc/plan/AGENTES.md). Para comercio, mantener [el mapa de fichas](tools/bsc-plan-issues.json).
+3. Adjuntar evidencia saneada con el entorno, la revisión y el resultado. Diferenciar implementación, ensayo y publicación. Cerrar solo el alcance aceptado. Si queda trabajo distinto, enlazar su issue.
+4. Ejecutar `node tools/bsc-roadmap.cjs` con GitHub CLI autenticada para comparar la copia actual con GitHub. El comando es de solo lectura. Verifica la jerarquía, fichas, dependencias y cierres. La barra de #78 conserva su denominador comercial.
 
 - No crear nuevos `.md` sueltos para tickets, changelog, release notes, checklists o runbooks.
-- No usar `.Codex/tickets/` como cola activa. Las tareas nuevas se agregan en la seccion "Backlog operativo" de este archivo.
-- La evidencia historica vive en git commits y en las secciones consolidadas de este archivo.
-- Si una tarea se completa, moverla o marcarla dentro de este archivo; no crear archivos paralelos.
+- La antigua cola `.Codex/tickets/` está [archivada en #304](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/304). Conservar los contratos y la evidencia técnica en sus rutas versionadas.
 - Los artefactos generados, videos, reportes, `node_modules`, capturas y resultados de Playwright no deben subirse salvo instruccion explicita.
 
 ## Identidad del proyecto
@@ -78,7 +79,7 @@ Regla CSS/Sass:
 
 ## Estado actual de release
 
-Branch activo: `main`
+El trabajo habitual se integra en `MVP2`. La publicación en `main` sigue el [flujo de revisión](DEPLOYMENT.md). Los cortes siguientes describen su fecha de ejecución.
 
 Gate prod-readiness cliente documentado el 2026-06-13:
 
@@ -975,8 +976,8 @@ Desde la raíz del tema, `node tools/bsc-plan.cjs barra` muestra un segmento por
 - [ ] P0 · Dirección y analítica · 1 d · Depende de -
 - Buscar `G-KL5BEXGM8Q` en las propiedades autorizadas y cotejar dominio, cuenta, propiedad, flujo, zona de Bogotá, moneda COP e histórico. Revisar BSC → Configuración y la precedencia de `BSC_GA4_MEASUREMENT_ID` sobre la opción de WordPress. Si falta acceso, seguir [la ruta de recuperación](#recuperación-de-ventas-web).
 - **Aceptación.** Registro privado de responsables, acceso de administración de BSC comprobado, acceso de respaldo y permisos mínimos del equipo. Ver una visita consentida de prueba en Tiempo real. Si se requiere migrar, documentar motivo, destino, fecha, histórico y reversión. Confirmar que se envía a un único destino previsto.
-- Avance · 2026-12-29 · Acceso de lectura verificado a la cuenta, la propiedad y el flujo Web BSC. Coinciden el dominio, la zona de Bogotá, la moneda COP y la etiqueta. Conservar el histórico y evitar una propiedad duplicada.
-- Bloqueo · Acceso · Verificar rol de administración, responsable de respaldo y una visita consentida en Tiempo real en el destino previsto.
+- Avance · 2026-12-29 · Acceso de lectura verificado a la cuenta, la propiedad y el flujo Web BSC. Coinciden el dominio, la zona de Bogotá, la moneda COP y la etiqueta. Conservar el histórico y evitar una propiedad duplicada. 30 dic · En el servidor se verificó que la opción de medición coincide con el flujo identificado y no está reemplazada por una constante. 30 dic · Se comprobó el acceso al panel de Tiempo real. La sesión disponible no tiene permiso para gestionar usuarios de la cuenta. No se modificaron los permisos ni las preferencias de consentimiento.
+- Bloqueo · Acceso · Confirmar responsable de administración y respaldo de la cuenta de BSC, y verificar una visita de prueba con consentimiento en Tiempo real.
 
 ###### MED-06 · Corregir compras e ingresos del panel de Conversión
 
@@ -1019,27 +1020,27 @@ Desde la raíz del tema, `node tools/bsc-plan.cjs barra` muestra un segmento por
 
 ###### CAP-06 · Recuperar Search Console y medir búsquedas orgánicas
 
-- [ ] P0 · SEO y administración del dominio · 1 d · Depende de -
+- [x] P0 · SEO y administración del dominio · 1 d · Depende de -
 - Localizar la propiedad existente del dominio o prefijo HTTPS y sus responsables. Si falta, [verificar la propiedad](https://support.google.com/webmasters/answer/9008080?hl=es) desde una cuenta de BSC. Registrar historial de sitemaps, indexación, inspección de URL, incidencias y rendimiento por dispositivo, página y consulta.
 - **Aceptación.** Acceso de BSC probado. Exportación privada de 28 días completos frente a los 28 previos con clics, impresiones, CTR y posición. Separar marca y genéricas. Si faltan datos, registrar cobertura y fecha del siguiente corte. Inspeccionar portada, categoría, segunda página y producto disponible.
 - Avance · 2026-12-29 · La vinculación con GA4 permite consultar páginas y búsquedas. Existe una exportación de consultas. El comparador de docs/busquedas-google.md permite examinar períodos de 28 días.
-- Bloqueo · Acceso · Hace falta la propiedad directa de Search Console para inspección, mapas, cobertura y el período de comparación.
+- Evidencia · 2026-12-30 · Acceso directo comprobado a la propiedad HTTPS. Se archivaron en privado dos períodos web consecutivos de 28 días completos al 28 de diciembre. Se compararon páginas, dispositivos, marca, términos ambiguos y otras consultas. Se registró la cobertura parcial de consultas, con nuevo corte al 25 de enero. Se inspeccionaron portada, Skin Care, Tónicos página 2 y la ficha comprable de 345 Relief Cream. Se contrastaron la cobertura, las incidencias y el historial de mapas. El perfil actual no es propietario verificado. Conservar fuera del repositorio el responsable y el acceso de respaldo. La lectura posterior al reenvío sigue en CAP-01.
 
 ###### OPS-05 · Publicar correcciones web por lotes reversibles
 
 - [ ] P0 · Release y QA · 1–2 d · Depende de OPS-06
 - Preparar primero el lote de pago y el del contador. Separar consentimiento, etiquetas y SEO según sus pruebas. Comparar el SHA publicado con el candidato y revisar todo lo incluido en el PR. Trabajar en MVP2, usar HEAD separado para ensayos y seguir [el flujo de revisión](DEPLOYMENT.md). Preservar cambios ajenos y evitar incluir funcionalidades sin validar.
 - **Aceptación.** Por lote registrar alcance, pruebas de regresión, copia y reversión ensayada, revisión hacia main, PHP 8.3, verificación del despliegue y SHA servido. Comprobar con caché renovada el recorrido y los indicadores afectados. Si falta acceso a un proveedor, mantener abierta su validación. Cerrar al verificar los lotes efectivamente publicados.
-- Avance · 2026-12-30 · Los PR 76, 77, 100, 101, 106 y 107 se fusionaron. El [verificador](https://github.com/jlmayorgaco/wp-bsc-theme-v2/actions/runs/52684367217) pasó. El marcador del sitio y main coinciden en 095db17 en este corte. Portada y tienda con caché pública, bolsa y checkout con respuestas privadas. La revisión anterior del desfase consta en [BSC-01](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/79).
-- Bloqueo · Publicación · El desfase quedó resuelto. Para la entrega siguiente falta completar OPS-06, revisar el lote y comprobar los cambios tras su publicación.
+- Avance · 2026-12-30 · Los PR 76, 77, 100, 101, 106 y 107 se fusionaron. El [verificador](https://github.com/jlmayorgaco/wp-bsc-theme-v2/actions/runs/52684367217) pasó. El marcador del sitio y main coinciden en 095db17 en este corte. Portada y tienda con caché pública, bolsa y checkout con respuestas privadas. La revisión anterior del desfase consta en [BSC-01](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/79). [Ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · OPS-06 entrega los dos archivos de ejecución del lote de catálogo y la prueba de reversión sobre el árbol publicado. 30 dic · [Segundo ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · El candidato d7c71fa añade dos plantillas. Se aplicaron, revirtieron y reaplicaron los cuatro archivos de ejecución de #218 sobre la base publicada. Pasaron los dos navegadores y se conservaron pedidos y configuración.
+- Bloqueo · Publicación · Revisar el alcance del PR y comprobar el SHA y el recorrido público después de una publicación autorizada.
 
 ###### OPS-06 · Preparar una versión de ensayo compatible con producción
 
-- [ ] P0 · Ingeniería y alojamiento · 2–4 d · Depende de -
+- [x] P0 · Ingeniería y alojamiento · 2–4 d · Depende de -
 - Reconstruir en un HEAD separado el alcance de cada lote contra main. Revisar archivos ausentes, dependencias y cambios previos, versiones de WooCommerce y PHP, caché, cron y datos de prueba. Reproducir la configuración sin contactos, cobros reales ni datos personales. Entregar a OPS-05 el candidato y la lista exacta de cambios.
 - **Aceptación.** Comparar SHA de origen y destino y separar cambios ajenos. Cada lote aplica y revierte en ensayo, pasa PHP 8.3 y permite entrar, filtrar, agregar y llegar al pago. Comprobar que restaura configuración y respeta pedidos nuevos. Una diferencia sin resolver excluye el lote afectado.
 - Avance · 2026-12-30 · Se ensayó la reversión de los lotes aislados sobre WooCommerce 11.1.2 y PHP 8.3, conservando pedidos, intentos, opciones y un pedido posterior. La [intervención de alojamiento](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/79) documenta copia de archivos y base, realineación de árboles idénticos y corrección de permisos. El administrador público autenticado indica WooCommerce 11.3.2. El siguiente lote se revisa en HEAD separado.
-- Bloqueo · Alojamiento · Completar la comparación con WooCommerce 11.3.2, PHP web, tareas programadas y restauración en réplica.
+- Evidencia · 2026-12-30 · [Ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · Base publicada 6af323d, base MVP2 e322f6e con el mismo árbol y candidato f03467a. Se compararon PHP web, caché y cron. Con WooCommerce 11.3.2 y PHP 8.3 se aplicó, revirtió y reaplicó el lote de catálogo. Chromium y WebKit pasaron el filtro, la bolsa y el checkout antes y después de revertir. Se conservaron configuración, pedidos, devoluciones y un pedido posterior con intento simulado. Revalidar si cambia el lote.
 
 ###### OPS-07 · Detectar caídas del recorrido de compra después de publicar
 
@@ -1068,11 +1069,14 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-02 · Sacar los agotados de la vista pública
 
-- [ ] P0 · Catálogo y SEO · 1–2 d · Depende de WEB-10
+- [x] P0 · Catálogo y SEO · 1–2 d · Depende de WEB-10
 - En producción 260 de 634 fichas están agotadas y aparecen en listados y en el mapa del sitio. Determinar la causa en producción (opción `woocommerce_hide_out_of_stock_items`, consultas del tema publicado y del plugin de filtros, búsqueda, portada, recomendaciones, mapa XML y feed). Retirar los agotados de listados, búsqueda, sugerencias, portada, mapa del sitio y feed. La URL directa de una ficha agotada no da 404: muestra «Agotado» con alternativas de WEB-15 y lleva `noindex, follow` mientras esté agotada.
 - **Aceptación.** Con una referencia disponible, otra agotada y una variable con solo una variante agotada, comprobar listado, filtros, búsqueda, portada, mapa y feed. Al reponer stock la ficha vuelve sola a todos los listados y al índice. Registrar el conteo antes y después sin editar existencias.
-- Avance · 2026-12-29 · Causa: el stock de bodega y tienda escribe `_stock_status` sin el término `outofstock`, así que la opción de WooCommerce no basta (339 diferencias en la copia local). `inc/catalog-stock-visibility.php` filtra por la meta en consultas principales, códigos cortos, relacionados y mapa del sitio, y pone `noindex, follow` en la ficha agotada. El mapa local pasó de 578 a 173 productos. La ficha agotada ofrece aviso o encargo por WhatsApp y la categoría con disponibles. El feed de Merchant Center conserva `out_of_stock`. Para agotados temporales se conserva out_of_stock en el XML de productos simples, conforme a la [recomendación de Google](https://support.google.com/merchants/answer/6324448?hl=es). Las presentaciones sin URL de compra válida se excluyen. Pendiente conciliar este criterio con la aceptación y probar en producción.
-- Bloqueo · Decisión · Confirmar el tratamiento de los agotados temporales en el feed de Shopping y verificar la reposición en el catálogo publicado.
+- Avance · 2026-12-29 · Causa: el stock de bodega y tienda escribe `_stock_status` sin el término `outofstock`, así que la opción de WooCommerce no basta (339 diferencias en la copia local). `inc/catalog-stock-visibility.php` filtra por la meta en consultas principales, códigos cortos, relacionados y mapa del sitio, y pone `noindex, follow` en la ficha agotada. El mapa local pasó de 578 a 173 productos. La ficha agotada ofrece aviso o encargo por WhatsApp y la categoría con disponibles. El feed de Merchant Center conserva `out_of_stock`. Para agotados temporales se conserva out_of_stock en el XML de productos simples, conforme a la [recomendación de Google](https://support.google.com/merchants/answer/6324448?hl=es). Las presentaciones sin URL de compra válida se excluyen. Pendiente conciliar este criterio con la aceptación y probar en producción. 30 dic · La oferta temporal agotada comprobada estaba fuera del mapa y su ficha tenía noindex. El RSS conserva agotados temporales con estado explícito.
+- Evidencia · 2026-12-30 · En [#135](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/135), dos productos desechables de Local permitieron verificar agotamiento y reposición. La oferta con presentaciones volvió con una sola opción, su enlace original y el precio esperado. Se comprobó su reaparición en el catálogo filtrado, carrusel de portada, búsqueda, recomendaciones y consulta del mapa. La referencia simple conservó su ID en el RSS y pasó de `out_of_stock` a `in_stock`. El cotejo de 519 ofertas del XML local incluye 40 presentaciones. No se editaron existencias reales.
+- Decisión · 2026-12-30 · Retirar del feed de Shopping toda oferta agotada y volver a incluirla al reponer con el mismo identificador. Esta decisión sustituye el tratamiento provisional de los agotados temporales descrito arriba. Se mantienen los encargos que aún se pueden comprar.
+- Evidencia · 2026-12-30 · MVP2 excluyó del XML local las 341 ofertas agotadas de las 519 originales. Quedaron 178, incluidas 40 presentaciones. Pasaron 64 comprobaciones de agotamiento, reposición y ofertas y 26 del catálogo. La vista de administración explica las omisiones y la clave de caché se renueva incluso cuando cambia directamente el estado de inventario. Se ensayó con productos de prueba, incluidas dos variaciones nativas y una matriz BSC.
+- Evidencia · 2026-12-30 · Implementación de [#135](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/135) verificada en MVP2 en e0a75e0. Pasaron 159 controles de Shopping, catálogo, filtros, carrusel y búsqueda. El control de producción queda en VEN-12.
 
 ###### VEN-03 · Exigir un teléfono válido en el checkout
 
@@ -1083,19 +1087,19 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-04 · Corregir ciudades y textos en inglés del recorrido de compra
 
-- [ ] P0 · Checkout y contenidos · 1 d · Depende de -
+- [x] P0 · Checkout y contenidos · 1 d · Depende de -
 - El plugin `wc-departamentos-y-ciudades-colombia` lista centros poblados como municipios; «CARTAGENA (C/MARCA)», código 25898006, aparece bajo Cundinamarca y confunde con Cartagena de Indias. Corregir desde el tema con un filtro, sin editar el plugin: nombre claro con su municipio o retirar los centros poblados que no se despachan, según decida logística. Recorrer en español carrito, checkout, Mi cuenta, correos y mensajes de WooCommerce y traducir lo que salga en inglés, empezando por «Select an option…».
 - **Aceptación.** Listado de ciudades antes y después revisado por logística. Buscar «Cartagena» en cada departamento devuelve solo opciones inequívocas. Un barrido automatizado de las plantillas del recorrido no encuentra textos visibles en inglés. La tarifa de envío por zona no cambia.
 - Avance · 2026-12-29 · Los centros poblados se muestran con su municipio, por ejemplo «CARTAGENA, ZIPACON (C/MARCA)», en la lista del servidor y en la del navegador. El valor guardado no cambia y los pedidos se resuelven por código. El aviso del plugin y la calculadora de envío ya dicen «Selecciona…». Pasaron las 11 pruebas de checkout-city-integration.php. Falta el barrido completo de textos en inglés y la revisión de logística.
-- Bloqueo · Logística · Validar los municipios y centros poblados con cobertura antes de dar por finalizado el recorrido.
+- Evidencia · 2026-12-30 · Se confirmó la cobertura de toda Colombia y se preservaron las tarifas vigentes de Bogotá y Cundinamarca, resto del país y San Andrés y Providencia. Se conservaron los 1.273 destinos y códigos de 32 departamentos. Los 254 nombres aclarados incluyen su municipio. El barrido de 45 plantillas y 113 mensajes, las pruebas de integración de direcciones, campos, cuentas y tarifas y los recorridos en Chromium y WebKit pasaron en local. En ausencia del paquete de idioma, el tema traduce los mensajes de compra y respeta las traducciones instaladas. El primer intento móvil excedió el tiempo de navegación. La repetición en serie pasó sin ampliar el límite.
 
 ###### VEN-05 · Unificar los textos de confianza con «+8 años de experiencia»
 
-- [ ] P0 · Contenidos · 0–1 d · Depende de -
+- [x] P0 · Contenidos · 0–1 d · Depende de -
 - Reemplazar «Más de 5 años» del checkout (`components/checkout/class-bsc-checkout-main-view.php`), la descripción SEO `bsc_seo_default_description` («+15 años») y cualquier otra mención en tema, páginas, correos, datos estructurados y chat. Revisar con Dirección la frase de la fundadora en `components/product-category.php` («Hace más de 15 años probé…»), que habla de su historia personal. Conservar el umbral de envío gratis en COP 300.000 en todos los textos.
 - **Aceptación.** Búsqueda en código y en la base sin otra antigüedad que «+8 años», salvo la frase personal si Dirección la aprueba. Portada, ficha, checkout, FAQ y metadatos coinciden en antigüedad, envío y medios de pago.
-- Avance · 2026-12-29 · Checkout y FAQ dicen «más de 8 años». La descripción SEO de producción vive en `bsc_seo_default_description` y se corrige en VEN-12. La frase personal de la fundadora espera decisión de Dirección.
-- Bloqueo · Decisión · Dirección debe revisar la mención a la experiencia personal. Hay que validar la descripción guardada en WordPress.
+- Avance · 2026-12-29 · El primer diagnóstico situó el cambio de la descripción SEO en VEN-12. La frase personal de la fundadora espera decisión de Dirección. 30 dic · La revisión de los archivos encontró la FAQ dañada y la banda de checkout con cinco años. Ambas plantillas se corrigieron y pasaron la prueba de renderizado. La antigüedad de la portada está en blogdescription, no en bsc_seo_default_description.
+- Evidencia · 2026-12-30 · Dirección confirmó que solo la historia personal de la fundadora conserva los 15 años. FAQ, checkout y las dos fuentes de la descripción comercial usan «+8 años de experiencia» en MVP2. El filtro de presentación conserva el texto original en administración. Se comprobó el umbral de COP 300.000, se revisaron páginas, fichas y metadatos locales y se ensayó la descripción pública en WordPress local sin escribir opciones. El dato guardado en producción se corrige en VEN-12.
 
 ###### VEN-06 · Mostrar existencias y plazo de entrega en la ficha
 
@@ -1133,6 +1137,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - **Aceptación.** Un recorrido local con GA4 interceptado registra cada evento una sola vez y en orden. El panel distingue pedidos creados, pagados, fallidos y vencidos. Guía corta en esta ficha de dónde mirar cada paso.
 - Avance · 2026-12-29 · [Guía de lectura](docs/medicion-shopping.md). En GA4 → Explorar, seguir de view_item_list a purchase. En BSC → Conversión, comparar pagos por fecha, estados de Wompi y recepción HTTP. Pasan 78 escenarios de navegador entre Chromium y WebKit, incluidos rechazo, recarga, errores y recorrido interceptado. El control diario se ejecuta en modo lectura con OAuth. Pendientes dependencias y recepción real.
 
+- Evidencia · 2026-12-30 · Para #86 y #87, ejecutar `node tools/bsc-checkout-coverage.cjs AAAA-MM-DD` con las conexiones de lectura de GA4 y de la tienda. Comparar inicios, pedidos creados y pagos web, cada uno con su fecha. `checkout_errors` separa los fallos del navegador por etapa e informa si falta detalle o si excede el total. `wompi` resume resultados del servidor por fecha de creación del pedido. Una espera agotada en pantalla no acredita rechazo. Mantener los informes en privado.
+- Bloqueo · Medición · Completar MED-03 y contrastar la atribución con una compra consentida después de que GA4 procese los eventos. Los cortes del 27, 29 y 30 de diciembre no devolvieron desglose de errores por etapa. El último corte era parcial.
+
 ###### VEN-11 · Pulir páginas de error y mapa del sitio
 
 - [x] P2 · SEO y contenidos · 0–1 d · Depende de -
@@ -1145,6 +1152,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P0 · Operaciones · 1 d · Depende de VEN-01, VEN-02, VEN-03, VEN-04, VEN-05, OPS-06
 - Con el acceso SSH que entregue Dirección: inventariar versión, PHP, caché FastCGI y cron (cierra lo pendiente de OPS-06), copia de seguridad de archivos y base, publicación por lotes reversibles según OPS-05 y purga de caché. Ajustes de base de datos que no viajan con el código: ocultar agotados, teléfono obligatorio, ID de Meta Pixel en BSC → Configuración, descripción SEO, página `cookies` y limpieza de las 23 fichas de CAP-02. Cada cambio de datos queda con su reversión escrita antes de aplicarlo.
 - **Aceptación.** Antes y después del lote: portada, categoría, ficha, bolsa y checkout responden en móvil, Wompi abre y no se crea ningún pedido real. Primera visita móvil muestra el aviso y, al aceptar, GA4 recibe la visita en Tiempo real. Reversión ensayada. Sin `git push` ni cambios fuera del lote aprobado.
+
+- Control de VEN-02 · Comparar los conteos del XML, el mapa y los listados antes y después del release. Verificar la ficha directa del agotado, las variantes parciales y la recuperación del mismo ID en la próxima reposición natural, sin editar stock. Registrar la lectura de Merchant Center en CAP-07.
+- Control de VEN-05 · Guardar la descripción original de WordPress para reversión. En `blogdescription` sustituir únicamente la afirmación comercial «+15 años de experiencia» por «+8 años de experiencia». Revisar también `bsc_seo_default_description` si existe. Purgar la caché y comprobar descripción, Open Graph, Twitter, FAQ y checkout. Conservar los 15 años del testimonio personal.
 
 ##### Fase 1 · Data warehouse y conciliación
 
@@ -1175,7 +1185,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P0 · Datos y talleres · 2–3 d · Depende de DW-03
 - Resolver línea original al devolver, incluyendo variante, tipo de entrada, cantidad y descuentos. Separar asistencia de venta. Guardar flete, impuesto, recargo y devolución sin desglose fuera de la suma de artículos.
 - **Aceptación.** Conciliar pedido mixto con dos plazas, una crema y devolución de una plaza. Una orden, una cesta y una plaza neta. Reembolso sin líneas abre pendiente y evita declarar cierre definitivo.
-- Avance · 2026-12-22 · `tests/warehouse/orders.php` comprueba cesta mixta y devolución de una plaza. `load.php` impide cerrar una devolución sin desglose. Pendiente contraste con una venta mixta de ensayo. El 29 de diciembre se repitieron en MySQL desechable 5 comprobaciones por modalidad, con HPOS y con pedidos clásicos de WooCommerce 11.1.2, sobre cesta mixta con plazas y productos.
+- Avance · 2026-12-30 · [Ensayo de venta mixta en #147](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/147#issuecomment-8225622656). [WooCommerce](tests/warehouse/woo.php) conservó un pedido, una cesta, una plaza neta y 160.000 COP tras devolver una de dos plazas. Dos cargas consecutivas con HPOS y pedidos clásicos dieron el mismo resultado. [La conciliación](tests/warehouse/load.php) impide cerrar una devolución sin desglose. Sigue pendiente DW-03.
 
 ###### DW-05 · Unificar venta asistida, showroom y encargos
 
@@ -1265,19 +1275,19 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### CAP-01 · Corregir mapas XML y comprobar descubrimiento
 
-- [ ] P0 · Web y SEO · 1–2 d · Depende de -
+- [x] P0 · Web y SEO · 1–2 d · Depende de -
 - Localizar la salida prematura en arranque, plugins, tema o servidor sin recortar toda la respuesta. Identificar si el alojamiento sirve un `robots.txt` estático. Declarar el índice una sola vez. Revisar las seis URL de `home_slide`, retirar las internas del sitemap y decidir el destino de cada una. Coordinar el envío con CAP-06.
 - **Aceptación.** Índice y todos los hijos vigentes válidos sin recorte en frío y caliente, sin páginas privadas ni diapositivas internas. Registrar lectura y páginas detectadas en Search Console. Comparar clics e impresiones cuando haya datos. Nunca prometer indexación.
-- Avance · 2026-12-29 · Dos lecturas públicas del índice y los cuatro mapas hijos confirmaron un salto de línea antes de la declaración XML. La redirección /?sitemap=index también devuelve ese único byte. /robots.txt no cita el mapa y /?robots=1 lo declara dos veces. Las seis rutas de home_slide respondieron 200 sin noindex. En MVP2 las reglas antiguas las convertían en copias de portada. Tras corregirlas las seis devuelven 404 con noindex, la portada conserva los seis banners y los tres mapas hijos y el índice pasan dos lecturas estrictas. Ambos robots locales anuncian el mapa una sola vez. Se comprobó el HTML de las 745 URL del mapa local final, con 578 fichas, ocho páginas y 159 categorías. La propuesta de mapa incorpora ocho categorías padre con oferta y omite 81 rutas sin productos disponibles ni contenido propio. Mantiene las fichas agotadas y 26 categorías con contenido y sin existencias. No se redirigen ni eliminan las rutas omitidas. Falta revisar esas exclusiones con datos de Search Console, aislar la salida temprana y la respuesta estática o de caché en el alojamiento, comprobar destinos equivalentes, publicar con revisión y validar en Search Console. El índice público devolvió HTTP 200 y un salto de línea antes de la declaración XML. La lectura estricta falla y la lectura tras quitar el byte inicial reconoce el índice. En la copia aislada con mapas habilitados solo para esta prueba pasaron el índice y tres archivos secundarios, con ocho páginas, 634 productos y 229 categorías. La copia volvió al estado anterior. En el ensayo local con indexación habilitada para la prueba se leen el índice y sus tres mapas sin diapositivas. El dominio público aún entrega un salto de línea antes de la declaración XML, incluye home_slide y omite la directiva de mapa en robots.txt. El dominio ya excluye home_slide. Persisten un salto de línea inicial en XML y XSL, y la falta de directiva en /robots.txt. WordPress sí proporciona la directiva en /?robots=1. Con el mismo salto inyectado, las dos rondas de índice, tres mapas y dos XSL pasaron en la copia aislada. Se limpia exclusivamente el salto aislado en el búfer PHP predeterminado antes del renderizado.
-- Bloqueo · Publicación · Validar la corrección en el alojamiento, localizar el emisor temprano, unificar el robots.txt servido con el de WordPress y revisar Search Console.
+- Avance · 2026-12-29 · Dos lecturas públicas del índice y los cuatro mapas hijos confirmaron un salto de línea antes de la declaración XML. La redirección /?sitemap=index también devuelve ese único byte. /robots.txt no cita el mapa y /?robots=1 lo declara dos veces. Las seis rutas de home_slide respondieron 200 sin noindex. En MVP2 las reglas antiguas las convertían en copias de portada. Tras corregirlas las seis devuelven 404 con noindex, la portada conserva los seis banners y los tres mapas hijos y el índice pasan dos lecturas estrictas. Ambos robots locales anuncian el mapa una sola vez. Se comprobó el HTML de las 745 URL del mapa local final, con 578 fichas, ocho páginas y 159 categorías. La propuesta de mapa incorpora ocho categorías padre con oferta y omite 81 rutas sin productos disponibles ni contenido propio. Mantiene las fichas agotadas y 26 categorías con contenido y sin existencias. No se redirigen ni eliminan las rutas omitidas. Falta revisar esas exclusiones con datos de Search Console, aislar la salida temprana y la respuesta estática o de caché en el alojamiento, comprobar destinos equivalentes, publicar con revisión y validar en Search Console. El índice público devolvió HTTP 200 y un salto de línea antes de la declaración XML. La lectura estricta falla y la lectura tras quitar el byte inicial reconoce el índice. En la copia aislada con mapas habilitados solo para esta prueba pasaron el índice y tres archivos secundarios, con ocho páginas, 634 productos y 229 categorías. La copia volvió al estado anterior. En el ensayo local con indexación habilitada para la prueba se leen el índice y sus tres mapas sin diapositivas. El dominio público aún entrega un salto de línea antes de la declaración XML, incluye home_slide y omite la directiva de mapa en robots.txt. El dominio ya excluye home_slide. Persisten un salto de línea inicial en XML y XSL, y la falta de directiva en /robots.txt. WordPress sí proporciona la directiva en /?robots=1. Con el mismo salto inyectado, las dos rondas de índice, tres mapas y dos XSL pasaron en la copia aislada. Se limpia exclusivamente el salto aislado en el búfer PHP predeterminado antes del renderizado. [Ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · El índice y los tres hijos pasaron dos lecturas públicas. Se identificó el emisor de la línea inicial en el complemento anterior y la respuesta de robots servida por el alojamiento. En WordPress se evita duplicar el índice y modificar reglas de otros rastreadores. 30 dic · Se respaldó la respuesta del servidor y se publicó el índice una sola vez en robots.txt. Verificado con y sin parámetro, con lectura independiente de WordPress y dos lecturas estrictas del índice y los tres mapas hijos. 30 dic · Se confirmó acceso directo a Search Console, se compararon dos períodos de 28 días y se volvió a enviar el mismo índice tras verificarlo. Google aceptó el envío y conservó una sola entrada. El último registro del índice es del 21 de diciembre y la lectura del mapa de productos es del 30.
+- Evidencia · 2026-12-30 · [CAP-01 #160](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/160). Search Console procesó el índice el 30 de diciembre. Solo figuran los tres mapas vigentes, todos correctos. La consola informa 631 páginas descubiertas en el índice. Sus lecturas por mapa son de fechas distintas y muestran 9 páginas, 373 productos y 243 categorías. Dos lecturas actuales del XML público sin recortar confirmaron 9 páginas, 373 productos y 231 categorías, sin rutas privadas ni diapositivas. El mapa de categorías de Google corresponde al 24 de diciembre. Ambas respuestas de robots anuncian el índice una sola vez. Las cifras de descubrimiento no equivalen a páginas indexadas. La comparación de tráfico queda en CAP-06.
 
 ###### CAP-02 · Limpiar fichas y recuperar inventario crítico
 
 - [ ] P0 · Catálogo y compras · 1–3 d · Depende de -
 - Inventariar los 23 registros con restos editoriales y las fichas sin formato, validar títulos, imágenes y variante. Revisar físicamente NINELESS, top consultados, sustitutos y fecha del proveedor. Prevenir recurrencia en importador y feed.
 - **Aceptación.** Listado previo con copia reversible, revisión de los disponibles primero. Cero marcadores en feed y ficha, precio y stock concordantes en diez muestras. No reactivar anuncios ni cambiar existencias sin comprobación.
-- Avance · 2026-12-29 · De 634 productos públicos, 375 disponibles. Hay 23 textos con `contentReference` u `oaicite`, 12 disponibles. Priorizar 345 Relief Cream, 147 Barrier Cream y PDRN Pink Collagen Capsule Cream por sus enlaces desde portada. Verificar las cuatro referencias agotadas de Dr. Melaxin, limpiadores y esencias con compras. MVP2 limpia las importaciones. Al ensayar la limpieza en las 23 fichas públicas se conservaron las etiquetas y no quedaron referencias. En 76 fichas seleccionadas por sus opciones, 11 precios visibles diferían del feed y la API. Dos superaban el anunciado, COLORGRAM 12668 y MEDICUBE 69636. Distinguir formatos y muestras como VT 12649. En la API pública, cinco artículos disponibles superaban $200.000. Al ordenar Skin Care por precio descendente se veían cuatro y al aplicar el máximo predeterminado desaparecían los cuatro. MVP2 deja el tope abierto hasta elegirlo, ordena y filtra por el precio visible y comprueba las existencias de cada presentación antes de paginar. Se identificó en Local una ficha marcada disponible con cero unidades en ambos inventarios. Falta validar cada presentación, limpiar el origen, comprobar stock físico y contrastar después de publicar. Se volvió a comprobar que la ficha pública de Crema 345 respondió HTTP 200, con su propia canónica y residuos editoriales. La misma ruta local devuelve 404. No conviene eliminar ni redirigir esa ficha pública. Nuevo corte de la API con 634 referencias públicas y 374 con disponibilidad. La ficha 345 sigue con restos editoriales. Once de las 76 fichas de la muestra servida contienen marcadores. El precio del feed resulta inferior a cualquier presentación disponible en 12668 y 69636.
-- Bloqueo · Acceso · Se necesita el inventario por variante y una copia reversible de las fichas de WooCommerce antes de editar producción.
+- Avance · 2026-12-29 · De 634 productos públicos, 375 disponibles. Hay 23 textos con `contentReference` u `oaicite`, 12 disponibles. Priorizar 345 Relief Cream, 147 Barrier Cream y PDRN Pink Collagen Capsule Cream por sus enlaces desde portada. Verificar las cuatro referencias agotadas de Dr. Melaxin, limpiadores y esencias con compras. MVP2 limpia las importaciones. Al ensayar la limpieza en las 23 fichas públicas se conservaron las etiquetas y no quedaron referencias. En 76 fichas seleccionadas por sus opciones, 11 precios visibles diferían del feed y la API. Dos superaban el anunciado, COLORGRAM 12668 y MEDICUBE 69636. Distinguir formatos y muestras como VT 12649. En la API pública, cinco artículos disponibles superaban $200.000. Al ordenar Skin Care por precio descendente se veían cuatro y al aplicar el máximo predeterminado desaparecían los cuatro. MVP2 deja el tope abierto hasta elegirlo, ordena y filtra por el precio visible y comprueba las existencias de cada presentación antes de paginar. Se identificó en Local una ficha marcada disponible con cero unidades en ambos inventarios. Falta validar cada presentación, limpiar el origen, comprobar stock físico y contrastar después de publicar. Se volvió a comprobar que la ficha pública de Crema 345 respondió HTTP 200, con su propia canónica y residuos editoriales. La misma ruta local devuelve 404. No conviene eliminar ni redirigir esa ficha pública. Nuevo corte de la API con 634 referencias públicas y 374 con disponibilidad. La ficha 345 sigue con restos editoriales. Once de las 76 fichas de la muestra servida contienen marcadores. El precio del feed resulta inferior a cualquier presentación disponible en 12668 y 69636. [Ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · Copia privada y reversión ensayada de 23 descripciones, 13 con existencias declaradas. Sin marcadores en las 76 fichas revisadas ni en el RSS generado y publicado. El importador limpia descripción e ingredientes antes de guardar. 30 dic · Respaldo y limpieza transaccional de las 23 descripciones en producción. Se confirmaron las huellas previstas y cero marcas en los 23 HTML y en las 653 ofertas del nuevo corte. Se preparó el conteo físico por ubicación con ventas pagadas de los últimos 28 días completos.
+- Bloqueo · Catálogo · Confirmar el conteo físico por presentación, los sustitutos y la reposición del proveedor. No se modificaron las existencias.
 
 ###### CAP-03 · Publicar dos rutas de alta intención
 
@@ -1303,8 +1313,8 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P1 · Catálogo y marketing · 2–4 d · Depende de -
 - Localizar la cuenta de BSC, [verificar y reclamar la tienda](https://support.google.com/merchants/answer/176793?hl=es) si procede. Revisar la fuente ya existente, última descarga, país, moneda, transporte, devoluciones y fichas gratuitas. En `inc/merchant-center-feed.php` distinguir identificador sin investigar de producto sin identificador asignado. Verificar [GTIN](https://support.google.com/merchants/answer/6324461?hl=es), marca y MPN por variante desde envase o fabricante, sin inventarlos.
 - **Aceptación.** Clasificar los registros por identificador confirmado, inexistente o pendiente. Corregir el uso de [identifier_exists](https://support.google.com/merchants/answer/6324478?hl=es). Contrastar diez ofertas prioritarias con ficha y checkout. Documentar exclusiones, última sincronización, elegibles, aprobadas y rechazadas por motivo. Evitar una segunda fuente duplicada.
-- Avance · 2026-12-29 · XML válido, 633 artículos y 374 disponibles. Los 633 declaraban `identifier_exists=no` sin GTIN ni MPN. El taller 70321 redirige y se excluye. Hay 34 marcas con doble codificación y cinco con el nombre de la tienda. MVP2 evita ambos problemas y distingue códigos suministrados, pendientes y ausencia confirmada. Las 569 ofertas locales coincidieron con el catálogo y se documentaron diez exclusiones. Para 25 productos con opciones se contrastó la API. Diez recorridos por navegador en Chromium y WebKit mantuvieron el importe hasta checkout. Falta verificar códigos físicos, separar ofertas por variante personalizada y comprobar el diagnóstico y la última sincronización de Merchant Center. Feed público leído en XML estricto con 633 ofertas únicas. El precio y la disponibilidad por URL coinciden con la API. El taller 70321 está fuera del feed y devuelve redirección. La coincidencia entre estas fuentes no acredita el precio por presentación ni la recepción en Google. Nueva descarga del 29 de diciembre con 633 artículos, 373 disponibles y 260 agotados, todos sin GTIN ni MPN. En MVP2, Productos → Google Shopping permite auditar precio, estado, presentación, códigos, enlace y exclusiones. Las etiquetas de fabricante quedan pendientes mientras no se hayan revisado.
-- Bloqueo · Acceso · Se necesita el panel de Merchant Center con la fuente activa, el historial de procesamiento y los diagnósticos.
+- Avance · 2026-12-29 · XML válido, 633 artículos y 374 disponibles. Los 633 declaraban `identifier_exists=no` sin GTIN ni MPN. El taller 70321 redirige y se excluye. Hay 34 marcas con doble codificación y cinco con el nombre de la tienda. MVP2 evita ambos problemas y distingue códigos suministrados, pendientes y ausencia confirmada. Las 569 ofertas locales coincidieron con el catálogo y se documentaron diez exclusiones. Para 25 productos con opciones se contrastó la API. Diez recorridos por navegador en Chromium y WebKit mantuvieron el importe hasta checkout. Falta verificar códigos físicos, separar ofertas por variante personalizada y comprobar el diagnóstico y la última sincronización de Merchant Center. Feed público leído en XML estricto con 633 ofertas únicas. El precio y la disponibilidad por URL coinciden con la API. El taller 70321 está fuera del feed y devuelve redirección. La coincidencia entre estas fuentes no acredita el precio por presentación ni la recepción en Google. Nueva descarga del 29 de diciembre con 633 artículos, 373 disponibles y 260 agotados, todos sin GTIN ni MPN. En MVP2, Productos → Google Shopping permite auditar precio, estado, presentación, códigos, enlace y exclusiones. Las etiquetas de fabricante quedan pendientes mientras no se hayan revisado. 30 dic · Se revisaron los avisos de Search Console sobre envío, política de devoluciones y fecha de vigencia de las ofertas. El acceso disponible en Merchant Center deriva a un registro nuevo. No se abrió una cuenta ni se creó una fuente adicional.
+- Bloqueo · Acceso · Localizar el panel del comercio de BSC, validar la fuente activa y comparar el historial de descargas y aprobaciones por oferta.
 
 ###### CAP-08 · Corregir paginación, encabezados y metadatos
 
@@ -1332,11 +1342,11 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### CAP-11 · Igualar precio, presentación y stock en tienda y feed
 
-- [ ] P0 · Catálogo e integración · 2–3 d · Depende de -
+- [x] P0 · Catálogo e integración · 2–3 d · Depende de -
 - Reproducir los desacuerdos de CAP-02 por referencia y presentación. Contrastar tarjeta, ficha, oferta estructurada, API, feed, bolsa y checkout con la misma selección. Revisar precio desde, muestras, promociones, vencimiento y caché. CAP-07 conserva identificadores, fuente y aprobación en Merchant Center.
 - **Aceptación.** Repetir las 76 fichas de la muestra anterior o documentar bajas. Cero diferencias inexplicadas para la misma opción activa. Comprobar URL que abre la opción anunciada, actualización de precio y retiro de agotados. Aislar ofertas incoherentes hasta corregirlas. Adjuntar cotejo del feed generado y publicado.
 - Avance · 2026-12-29 · Se repitieron las 76 fichas públicas y se documentó una redirección adicional. En 65 coinciden los importes y en 11 difieren. En ocho el precio anunciado no está entre las opciones disponibles. Se reprodujeron las 11 con opciones públicas, disponibilidad binaria y recursos auxiliares ficticios. El precio inicial del lote coincide con la ficha, el XML generado, Product y Store API. Las 16 presentaciones recorrieron bolsa y checkout de WooCommerce, un único flete en Cundinamarca y total correcto, sin guardar pedidos. Quedan URL de opción, vigencia de promociones, cambio de inventario y diagnóstico del canal. Se replicaron en el candidato corregido de PHP 8.3 los 11 casos con 16 opciones y totales de compra. No hubo divergencias en ensayo. Se verificaron enlaces por presentación, precio, promoción, ProductGroup, oferta, GA4 y cambio de stock en tests/shopping-integration.php. El corte público de diez fichas detectó discrepancias en Collagen Jelly Cream de Medicube y Madagascar Centella Ampoule. Se reprodujeron los precios de 110 ml, 55 ml y 100 ml con inventario sintético. Pasan 34 comprobaciones de Shopping. Repetir la muestra tras publicar y revisar la caché por parámetro bsc_option.
-- Bloqueo · Acceso · Falta el feed activo y el diagnóstico por identificador de oferta de Merchant Center para conciliar las presentaciones.
+- Evidencia · 2026-12-30 · [Ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · La generación directa coincide con las 654 ofertas publicadas. Se verificaron las 76 fichas históricas, 105 ofertas de la muestra y los 126 enlaces por presentación del catálogo. Sin diferencias inexplicadas para la misma opción. Se verificaron cambio de precio, invalidación de caché y retiro individual al agotar existencias. La fuente descargada por Google y su aprobación siguen en CAP-07.
 
 ###### CAP-12 · Retirar promociones y llamados a talleres sin disponibilidad
 
@@ -1369,6 +1379,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Ejecutar matriz contra `inc/payments/wompi-security.php`, recibos y stock en sandbox. Validar entorno, importe, moneda, referencia, transacción y aprobación. Contrastar el extracto y dejar incierto en revisión.
 - **Aceptación.** Aprobado, rechazado, caducado, doble aviso, evento tardío, pago sin retorno, reembolso parcial y evidencia falsa. Una reserva, un cobro reconocido, una notificación, un asiento. Nunca aceptar captura como pago. Iniciar ya la matriz del proveedor con WEB-04. La dependencia de DW-03 corresponde al cierre contable. Antes de publicar cambios de cobro, adjuntar el cotejo del pedido de ensayo contra el proveedor, incluida la liberación de stock y la devolución cuando proceda.
 - Avance · 2026-12-29 · Wompi Sandbox confirmó nueve intentos en ocho pedidos con comercio, referencia, importe, moneda y método verificados. Se repitió cada notificación en el manejador local contra la API del proveedor. Los rechazos repusieron la unidad y no se duplicaron reservas ni aprobaciones. Una anulación posterior a la aprobación de tarjeta quedó marcada para revisión. Reembolso parcial simulado solo en WooCommerce. Pasaron 26 verificaciones de WooCommerce con API interceptada. Falta conciliar extracto, asiento, avisos externos y procedimiento de devolución del proveedor. El recibo comunica la anulación y BSC detiene el correo en cola antes de buscar el destinatario.
+
+- Evidencia · 2026-12-30 · En la copia local pasaron 150 controles de conciliación, 32 de Wompi con WooCommerce y HPOS, 9 de reutilización de reserva y 40 de medición comercial, incluidas devoluciones parciales. El proveedor estaba interceptado. Los ensayos no agregan movimientos a la matriz de Sandbox.
+- Bloqueo · Proveedor y contabilidad · Cotejar extracto, avisos externos, devolución y asiento con el proveedor y DW-03. Comprobar el webhook y los retornos de WEB-04 en la matriz física de WEB-01.
 
 ###### WEB-03 · Recuperar pago y carrito sin presión
 
@@ -1403,11 +1416,11 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### WEB-08 · Evitar bloqueos de bolsa por acumulación de solicitudes
 
-- [ ] P1 · Backend y QA · 1 d · Depende de -
+- [x] P1 · Backend y QA · 1 d · Depende de -
 - Verificar cómo cuenta las acciones de la bolsa [el limitador](inc/security/security-hooks.php) en instalaciones con y sin caché persistente. Distinguir la actividad de varios invitados en una misma red de los reintentos seguidos. Conservar los límites de protección y el tratamiento de errores en la interfaz.
 - **Aceptación.** Simular el reloj y las operaciones concurrentes sin enviar tráfico de carga a producción. Comprobar el límite en ráfaga, la recuperación al finalizar el intervalo y la continuidad de una sesión normal. Si se rechaza un cambio, ningún artículo o evento se duplica. Verificar la configuración del alojamiento y la proporción real de bloqueos sin guardar datos personales.
 - Avance · 2026-12-29 · Se reprodujo en Local el bloqueo de la operación 31 incluso con 30 segundos entre acciones. En MVP2 los cuatro contadores de bolsa conservan su vencimiento. Se mantiene el rechazo de la ráfaga. La interfaz indica el tiempo de espera y distingue el límite de un bloqueo temporal de la base de datos. Durante pruebas repetidas la carga de ciudades devolvió 429 por la misma acumulación. Las consultas de ciudades, resumen y lista de cupones ahora conservan el vencimiento y respetan los límites existentes. La ciudad ofrece reintentar junto al campo. La búsqueda conserva el límite de 60 consultas por minuto sin prolongar el bloqueo y ofrece la búsqueda completa. Pasaron 74 controles de tiempo, caché y redes compartidas, 29 en WordPress con una segunda conexión y cinco recorridos de error y reintento en Chromium y WebKit sin duplicados. Monitoreo separa por acción e invitado o cuenta el volumen, el porcentaje limitado y los fallos temporales. Las nuevas estadísticas usan totales diarios con retención de siete días. Los invitados de una misma IP aún comparten el límite. Falta validar el tipo de caché, el origen de la IP y la frecuencia real en producción. Se repitieron 74 pruebas de la ventana de solicitudes y la integración con la base local. En cinco perfiles se verificó que un fallo de red, un límite 429 y una respuesta de ocupación 503 no suman unidades ni eventos. Se repitieron en el candidato aislado 74 comprobaciones de la ventana y 29 de integración de los contadores. Persisten las comprobaciones de frecuencia efectiva del alojamiento. El lote de contador pasó 74 pruebas del intervalo y 29 integradas en PHP 8.3. La operación 30 se acepta sin prolongar el plazo. Los encabezados públicos de cart y checkout declaran private, no-cache y no-store.
-- Bloqueo · Alojamiento · Los encabezados de bolsa y checkout están verificados. Faltan el límite del servidor y las cifras agregadas de solicitudes y rechazos reales para comparar con el ensayo.
+- Evidencia · 2026-12-30 · [Segundo ensayo del 30 de diciembre](docs/ensayo-catalogo-2026-12-30.md) · Reloj y caché, 74 casos. Integración, 29. Reintento sin duplicados, cinco perfiles. Verificados almacenamiento, origen de la dirección, límites del alojamiento y los archivos instalados. En las 57 decisiones de bolsa observadas hubo cero rechazos y cero fallos temporales. Muestra limitada a agregar y consultar cantidades.
 
 ###### WEB-09 · Recuperar productos ocultos por filtros y paginación
 
@@ -1623,16 +1636,7 @@ Tickets historicos que quedan como referencia/seguimiento:
 - PHP refactorization audit plan: seguir refactors por fases, empezando por bajo riesgo.
 - Deep theme audit: base de los P0/P1/P2 listados abajo.
 
-Pendientes historicos consolidados:
-
-- BSC-001: WhatsApp helper centralizado.
-- BSC-002: eliminar URLs localhost/bsc.local hardcodeadas - cerrado por `BSC-RM-024`.
-- BSC-003: quantity controls completos.
-- BSC-005: add-to-cart iPad/touch.
-- BSC-009: mobile menu redesign.
-- BSC-010: unificar arbol mobile/desktop.
-- BSC-014: product gallery stretching.
-- BSC-045 a BSC-053: backups, monitoreo, accesibilidad, i18n.
+La [conciliación de requisitos históricos #317](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/317#issuecomment-8225973481) enlaza cada antecedente con su evidencia y los pendientes que conserva. El [índice de tienda #301](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) permite consultar los controles por código.
 
 ## Changelog consolidado
 
@@ -1716,7 +1720,7 @@ Estado observado:
 
 Uso recomendado:
 
-- Registrar nuevas tareas directamente en este archivo, bajo la prioridad o backlog correspondiente.
+- Registrar nuevas tareas en el frente correspondiente del [roadmap de GitHub](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219).
 - Resolver primero P0, despues P1, despues P2/P3.
 - No mezclar refactors grandes con fixes visuales pequenos.
 - Cada ticket debe pasar `npm run lint`, `npm run test:e2e:smoke` y, si toca UI, `npm run test:e2e:visual`.
@@ -4201,20 +4205,11 @@ Acceptance:
 
 ---
 
-# Tickets existentes a consolidar
+# Seguimiento de requisitos históricos
 
-Estos items ya aparecen o se infieren de documentos/backlog existentes y deben mapearse a tickets nuevos o cerrarse con evidencia:
+El [plan original #303](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/303) conserva la numeración de tres cifras. En [#317](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/317#issuecomment-8225973481) se documentaron las pruebas de bolsa y galería y se separaron los hallazgos de [WhatsApp #323](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/323) y [menú móvil #324](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/324).
 
-- BSC-001: helper WhatsApp/admin setting.
-- BSC-002: hardcoded localhost - cerrado por `BSC-RM-024` con `lint:local-urls`.
-- BSC-003: cantidad/quantity controls.
-- BSC-005: iPad add-to-cart.
-- BSC-009: mobile menu redesign.
-- BSC-010: unificar mobile/desktop menu.
-- BSC-014: product gallery stretching.
-- BSC-045 a BSC-053: backups, monitoring, accesibilidad, i18n y checks pre-launch.
-
-Regla: no mantener dos tickets para el mismo problema. Si un ticket anterior queda cubierto por `BSC-RM-*`, enlazarlo y cerrar el duplicado.
+Las 35 fichas BSC-RM sin cierre individual al consolidar el plan se revisan por código en [accesibilidad #316](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/316), [administración #325](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/325), [formularios #326](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/326), [inventario y compra #327](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/327), [navegación #328](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/328) y [caché y recursos #329](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/329). Antes de abrir otra ficha, buscar el código en [#301](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/301) y enlazar la evidencia al trabajo existente.
 
 ---
 
@@ -4268,7 +4263,7 @@ Cross-browser:
 
 Toda tarea de esta lista debe cerrar con:
 
-1. Entrada actualizada en este `ROADMAP_BSC.md`; no crear ticket `.md` separado.
+1. Issue de GitHub vinculado a su entrega, con resultado y evidencia. Actualizar la ficha técnica correspondiente.
 2. Archivos tocados limitados al objetivo.
 3. Riesgos y rollback documentados en la seccion correspondiente.
 4. `npm run lint` ejecutado o razon clara si no aplica.

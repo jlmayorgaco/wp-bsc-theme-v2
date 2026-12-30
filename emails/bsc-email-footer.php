@@ -5,10 +5,9 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/bsc-email-design-system.php';
+require_once __DIR__ . '/bsc-email-helpers.php';
 
-$email_whatsapp_url  = function_exists( 'bsc_get_email_whatsapp_url' )
-	? bsc_get_email_whatsapp_url()
-	: 'https://wa.me/573156922859';
+$email_whatsapp_url  = bsc_get_email_whatsapp_url();
 $email_instagram_url = function_exists( 'bsc_get_email_instagram_url' )
 	? bsc_get_email_instagram_url()
 	: 'https://www.instagram.com/bubbles.skincare?igsi=em1zNmw0Z2pjMDlu';

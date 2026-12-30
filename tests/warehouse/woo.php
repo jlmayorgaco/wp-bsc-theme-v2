@@ -147,6 +147,52 @@ Command::execute( 'load', [ 'from' => '2026-02-01', 'to' => '2026-02-28' ] + $ap
 Command::execute( 'publish', [ 'through' => '2026-02-28' ] + $apply );
 $feb = Command::execute( 'check', [ 'month' => '2026-02', 'control' => 'wompi=-20000' ] );
 dw_check( $feb['canClose'] && (int) $feb['report']['net'] === -2000000, 'DW-04 reembolso Woo posterior a cierre' );
+
+// DW-04. Cesta mixta con una plaza devuelta. Solo para el laboratorio de woo.php.
+$seat = new WC_Product_Simple();
+$seat->set_name( 'Plaza de taller de prueba' );
+$seat->set_virtual( true );
+$seat->set_regular_price( '40000' );
+$seat->save();
+$mixed = wc_create_order( [ 'created_via' => 'checkout' ] );
+$mixed->set_payment_method( 'wompi' );
+$mixed->add_product( $product, 1 );
+$seatLine = $mixed->add_product( $seat, 2 );
+$lineItem = $mixed->get_item( $seatLine );
+$lineItem->add_meta_data( '_bsc_workshop_id', 42, true );
+$lineItem->save();
+$mixed->calculate_totals();
+$mixed->update_meta_data( '_bsc_wompi_approved_id', 'mixed-lab' );
+$mixed->save();
+$mixed->payment_complete( 'mixed-lab' );
+$mixed->set_date_paid( strtotime( '2026-03-10 12:00:00 UTC' ) );
+$mixed->save();
+$adjust = wc_create_refund( [
+	'order_id' => $mixed->get_id(), 'amount' => 40000, 'refund_payment' => false, 'restock_items' => false,
+	'line_items' => [ $seatLine => [ 'qty' => 1, 'refund_total' => 40000 ] ],
+] );
+if ( is_wp_error( $adjust ) ) {
+	throw new RuntimeException( 'Error creando devolución de plaza' );
+}
+$adjust->set_date_created( strtotime( '2026-03-12 12:00:00 UTC' ) );
+$adjust->save();
+foreach ( [ $adjust, $mixed ] as $record ) {
+	$wpdb->update( $table, [ $field => '2026-03-12 12:00:00' ], [ 'ID' => $record->get_id() ] );
+}
+wp_cache_flush();
+$march = [ 'from' => '2026-03-01', 'to' => '2026-03-31' ];
+foreach ( [ 1, 2 ] as $pass ) {
+	Command::execute( 'load', $march + $apply );
+	Command::execute( 'publish', [ 'through' => $march['to'] ] + $apply );
+	$summary = Command::execute( 'check', [ 'month' => '2026-03', 'control' => 'wompi=160000' ] );
+	$row = $summary['report'];
+	dw_check( $summary['canClose'] && 1 === (int) $row['orders'] && 1 === (int) $row['baskets']
+		&& 1 === (int) $row['seats'] && 12000000 === (int) $row['products']
+		&& 4000000 === (int) $row['workshops'] && 16000000 === (int) $row['net']
+		&& 16000000 === (int) $row['cash'] && 0 === (int) $row['issues'],
+		'DW-04 Woo pedido mixto con devolución de plaza, pasada ' . $pass );
+}
+
 require_once $theme . '/inc/analytics/metrics.php';
 require __DIR__ . '/race.php';
 Command::execute( 'sync', $apply );
