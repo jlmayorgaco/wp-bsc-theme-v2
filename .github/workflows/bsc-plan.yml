@@ -1,0 +1,39 @@
+name: Progreso comercial de BSC
+
+on:
+  issues:
+    types: [closed, reopened]
+  push:
+    branches: [main, MVP2]
+    paths:
+      - '.github/workflows/bsc-plan.yml'
+      - 'tools/bsc-plan*.cjs'
+      - 'tools/bsc-plan-issues.json'
+      - 'ROADMAP_BSC.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: bsc-plan-78
+  cancel-in-progress: false
+
+jobs:
+  progress:
+    if: github.repository == 'jlmayorgaco/wp-bsc-theme-v2' && (github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'plan comercial'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Comprobar el plan y el conteo
+        run: |
+          node tools/bsc-plan.cjs check
+          node --test tests/bsc-plan-github.test.cjs
+      - name: Sincronizar la barra del issue 78
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/bsc-plan.cjs barra --actualizar-78
