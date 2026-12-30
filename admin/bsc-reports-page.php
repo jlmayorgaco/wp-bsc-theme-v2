@@ -53,6 +53,12 @@ function bsc_get_report_tabs(): array {
 			'callback' => 'bsc_reports_tab_stock',
 		),
 	);
+	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
+		$tabs['recompra'] = array(
+			'label'    => 'Recompra (simulacion)',
+			'callback' => 'bsc_reports_tab_recompra',
+		);
+	}
 	if ( function_exists( 'bsc_business_can_view' ) && bsc_business_can_view() ) {
 		$tabs['negocio'] = array(
 			'label'    => 'Análisis comercial',

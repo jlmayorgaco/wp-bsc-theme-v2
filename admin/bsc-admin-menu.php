@@ -884,6 +884,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_metrics_retention_days', max( 30, min( 365, intval( wp_unslash( $_POST['bsc_metrics_retention_days'] ?? 120 ) ) ) ) );
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
+		update_option( 'bsc_repurchase_simulation_enabled', isset( $_POST['bsc_repurchase_simulation_enabled'] ) ? 1 : 0 );
 		$gemini_api_key = isset( $_POST['bsc_gemini_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_gemini_api_key'] ) ) : '';
 		if ( '' !== $gemini_api_key ) {
 			update_option( 'bsc_gemini_api_key', $gemini_api_key, false );
@@ -1162,6 +1163,17 @@ function bsc_render_settings_page(): void {
 								class="small-text">
 							horas después de la última actividad
 						</p>
+					</td>
+				</tr>
+
+				<tr>
+					<th>Simulación de recompra</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_repurchase_simulation_enabled" value="1" <?php checked( (int) get_option( 'bsc_repurchase_simulation_enabled', 0 ), 1 ); ?>>
+							Mostrar en Informes la pestaña «Recompra (simulación)».
+						</label>
+						<p class="description">Solo lectura y con cifras agregadas: no envía mensajes ni programa contactos. Contactar clientes exige permiso verificable y textos aprobados.</p>
 					</td>
 				</tr>
 
