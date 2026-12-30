@@ -4,7 +4,7 @@ if ( 'cli' !== PHP_SAPI || defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
 define( 'ABSPATH', __DIR__ . '/' );
-foreach ( array( 'ledger', 'inputs', 'economics', 'purchasing' ) as $module ) {
+foreach ( array( 'ledger', 'inputs', 'retention', 'economics', 'purchasing', 'replenishment' ) as $module ) {
 	require __DIR__ . '/../plugins/bsc-business/' . $module . '.php';
 }
 
@@ -130,3 +130,36 @@ for ( $b = 0; $b <= 30; ++$b ) {
 bi_assert( true, 'All 31 small budgets compared with exhaustive choices' );
 $large = BSC_Business_Purchasing::allocate( array( 'X' => array( 'qty' => 10000 ) + $rows['A'] ), 24001 );
 bi_assert( 'ratio' === $large['method'] && 24000 === $large['spent'], 'Bounded optimizer fallback stays below budget' );
+
+// OPS-02: replenishment reading with synthetic observations.
+$days = static function ( int $n, int $stock ): array {
+	$out = array();
+	for ( $i = 1; $i <= $n; ++$i ) {
+		$out[ sprintf( '2026-03-%02d', $i ) ] = $stock;
+	}
+	return $out;
+};
+$measured = BSC_Business_Purchasing::demand( $days( 30, 5 ), array() );
+$new = BSC_Business_Purchasing::demand( $days( 10, 5 ), array() );
+$gone = BSC_Business_Purchasing::demand( $days( 30, 0 ), array() );
+bi_assert( 'new' === BSC_Business_Replenishment::status( $new, 3 ), 'New reference goes to review' );
+bi_assert( 'stockout' === BSC_Business_Replenishment::status( $gone, 0 ) && null === $gone['rate'], 'Prolonged stock-out is not measurable demand and not zero demand' );
+bi_assert( 'measured' === BSC_Business_Replenishment::status( $measured, 5 ) && 'unknown' === BSC_Business_Replenishment::status( $measured, null ), 'Measured and unknown stock statuses' );
+bi_assert( true === BSC_Business_Replenishment::current_rule( 3, 3 ) && false === BSC_Business_Replenishment::current_rule( 4, 3 ) && null === BSC_Business_Replenishment::current_rule( null, 3 ), 'Current rule triggers at or below the threshold' );
+bi_assert( 'Solo el modelo' === BSC_Business_Replenishment::compare( false, true, 'measured' ) && 'Solo la regla' === BSC_Business_Replenishment::compare( true, false, 'measured' ) &&
+	'Regla pide; falta evidencia' === BSC_Business_Replenishment::compare( true, false, 'stockout' ), 'Model and rule comparison labels' );
+// 56 days: 28 for training at 2 units/day, then 28 in which sales are 1/day and 4 days out of stock.
+$obs = array();
+$sales = array();
+for ( $i = 0; $i < 56; ++$i ) {
+	$date = ( new DateTimeImmutable( '2026-03-01' ) )->modify( '+' . $i . ' days' )->format( 'Y-m-d' );
+	$obs[ $date ] = $i >= 52 ? 0 : 5;
+	$sales[ $date ] = $i < 28 ? 2 : ( $i >= 52 ? 0 : 1 );
+}
+$bt = BSC_Business_Replenishment::backtest( $obs, $sales );
+bi_assert( 48.0 === $bt['expected'] && 24 === $bt['actual'] && 4 === $bt['stockout_days'] && 1.0 === $bt['error'] && 1.0 === $bt['bias'], 'Backtest counts only days with stock and reports error and bias' );
+bi_assert( null === BSC_Business_Replenishment::backtest( $days( 10, 5 ), array() ), 'No backtest without history' );
+$row = BSC_Business_Replenishment::annotate( array( 'stock' => 2, 'name' => 'x' ), $new, array(), array(), 3 );
+bi_assert( 'new' === $row['status'] && 'Regla pide; falta evidencia' === $row['compare'] && ! isset( $row['qty'] ), 'Annotation never creates a quantity' );
+$sum = BSC_Business_Replenishment::summary( array( $row, array( 'status' => 'measured', 'compare' => 'Solo el modelo', 'backtest' => array( 'error' => 0.2 ) ) ) );
+bi_assert( 1 === $sum['new'] && 1 === $sum['only_model'] && 0.2 === $sum['median_error'], 'Summary counts' );

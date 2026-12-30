@@ -337,7 +337,8 @@ function bsc_seo_get_website_schema(): array {
  * Build FAQ schema for configured product categories.
  */
 function bsc_seo_get_faq_schema(): array {
-	if ( ! function_exists( 'is_product_category' ) || ! is_product_category() || ! function_exists( 'bsc_seo_get_term_faqs' ) ) {
+	if ( ! function_exists( 'is_product_category' ) || ! is_product_category() || ! function_exists( 'bsc_seo_get_term_faqs' )
+		|| is_paged() || bsc_seo_has_filter_query() ) {
 		return array();
 	}
 

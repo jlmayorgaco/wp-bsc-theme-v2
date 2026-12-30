@@ -1087,11 +1087,11 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-04 · Corregir ciudades y textos en inglés del recorrido de compra
 
-- [ ] P0 · Checkout y contenidos · 1 d · Depende de -
+- [x] P0 · Checkout y contenidos · 1 d · Depende de -
 - El plugin `wc-departamentos-y-ciudades-colombia` lista centros poblados como municipios; «CARTAGENA (C/MARCA)», código 25898006, aparece bajo Cundinamarca y confunde con Cartagena de Indias. Corregir desde el tema con un filtro, sin editar el plugin: nombre claro con su municipio o retirar los centros poblados que no se despachan, según decida logística. Recorrer en español carrito, checkout, Mi cuenta, correos y mensajes de WooCommerce y traducir lo que salga en inglés, empezando por «Select an option…».
 - **Aceptación.** Listado de ciudades antes y después revisado por logística. Buscar «Cartagena» en cada departamento devuelve solo opciones inequívocas. Un barrido automatizado de las plantillas del recorrido no encuentra textos visibles en inglés. La tarifa de envío por zona no cambia.
 - Avance · 2026-12-29 · Los centros poblados se muestran con su municipio, por ejemplo «CARTAGENA, ZIPACON (C/MARCA)», en la lista del servidor y en la del navegador. El valor guardado no cambia y los pedidos se resuelven por código. El aviso del plugin y la calculadora de envío ya dicen «Selecciona…». Pasaron las 11 pruebas de checkout-city-integration.php. Falta el barrido completo de textos en inglés y la revisión de logística.
-- Bloqueo · Logística · Validar los municipios y centros poblados con cobertura antes de dar por finalizado el recorrido.
+- Evidencia · 2026-12-30 · Se confirmó la cobertura de toda Colombia y se preservaron las tarifas vigentes de Bogotá y Cundinamarca, resto del país y San Andrés y Providencia. Se conservaron los 1.273 destinos y códigos de 32 departamentos. Los 254 nombres aclarados incluyen su municipio. El barrido de 45 plantillas y 113 mensajes, las pruebas de integración de direcciones, campos, cuentas y tarifas y los recorridos en Chromium y WebKit pasaron en local. En ausencia del paquete de idioma, el tema traduce los mensajes de compra y respeta las traducciones instaladas. El primer intento móvil excedió el tiempo de navegación. La repetición en serie pasó sin ampliar el límite.
 
 ###### VEN-05 · Unificar los textos de confianza con «+8 años de experiencia»
 
@@ -1136,6 +1136,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Comprobar que con permiso se envían `view_item_list`, `view_item`, `add_to_cart`, `begin_checkout`, `add_payment_info` y `purchase` con valor en COP, y documentar cómo leer el embudo en GA4 y el informe de BSC → Conversión. Añadir al panel la proporción de pedidos pendientes y fallidos de Wompi por día para detectar rechazos.
 - **Aceptación.** Un recorrido local con GA4 interceptado registra cada evento una sola vez y en orden. El panel distingue pedidos creados, pagados, fallidos y vencidos. Guía corta en esta ficha de dónde mirar cada paso.
 - Avance · 2026-12-29 · [Guía de lectura](docs/medicion-shopping.md). En GA4 → Explorar, seguir de view_item_list a purchase. En BSC → Conversión, comparar pagos por fecha, estados de Wompi y recepción HTTP. Pasan 78 escenarios de navegador entre Chromium y WebKit, incluidos rechazo, recarga, errores y recorrido interceptado. El control diario se ejecuta en modo lectura con OAuth. Pendientes dependencias y recepción real.
+
+- Evidencia · 2026-12-30 · Para #86 y #87, ejecutar `node tools/bsc-checkout-coverage.cjs AAAA-MM-DD` con las conexiones de lectura de GA4 y de la tienda. Comparar inicios, pedidos creados y pagos web, cada uno con su fecha. `checkout_errors` separa los fallos del navegador por etapa e informa si falta detalle o si excede el total. `wompi` resume resultados del servidor por fecha de creación del pedido. Una espera agotada en pantalla no acredita rechazo. Mantener los informes en privado.
+- Bloqueo · Medición · Completar MED-03 y contrastar la atribución con una compra consentida después de que GA4 procese los eventos. Los cortes del 27, 29 y 30 de diciembre no devolvieron desglose de errores por etapa. El último corte era parcial.
 
 ###### VEN-11 · Pulir páginas de error y mapa del sitio
 
@@ -1376,6 +1379,9 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Ejecutar matriz contra `inc/payments/wompi-security.php`, recibos y stock en sandbox. Validar entorno, importe, moneda, referencia, transacción y aprobación. Contrastar el extracto y dejar incierto en revisión.
 - **Aceptación.** Aprobado, rechazado, caducado, doble aviso, evento tardío, pago sin retorno, reembolso parcial y evidencia falsa. Una reserva, un cobro reconocido, una notificación, un asiento. Nunca aceptar captura como pago. Iniciar ya la matriz del proveedor con WEB-04. La dependencia de DW-03 corresponde al cierre contable. Antes de publicar cambios de cobro, adjuntar el cotejo del pedido de ensayo contra el proveedor, incluida la liberación de stock y la devolución cuando proceda.
 - Avance · 2026-12-29 · Wompi Sandbox confirmó nueve intentos en ocho pedidos con comercio, referencia, importe, moneda y método verificados. Se repitió cada notificación en el manejador local contra la API del proveedor. Los rechazos repusieron la unidad y no se duplicaron reservas ni aprobaciones. Una anulación posterior a la aprobación de tarjeta quedó marcada para revisión. Reembolso parcial simulado solo en WooCommerce. Pasaron 26 verificaciones de WooCommerce con API interceptada. Falta conciliar extracto, asiento, avisos externos y procedimiento de devolución del proveedor. El recibo comunica la anulación y BSC detiene el correo en cola antes de buscar el destinatario.
+
+- Evidencia · 2026-12-30 · En la copia local pasaron 150 controles de conciliación, 32 de Wompi con WooCommerce y HPOS, 9 de reutilización de reserva y 40 de medición comercial, incluidas devoluciones parciales. El proveedor estaba interceptado. Los ensayos no agregan movimientos a la matriz de Sandbox.
+- Bloqueo · Proveedor y contabilidad · Cotejar extracto, avisos externos, devolución y asiento con el proveedor y DW-03. Comprobar el webhook y los retornos de WEB-04 en la matriz física de WEB-01.
 
 ###### WEB-03 · Recuperar pago y carrito sin presión
 
