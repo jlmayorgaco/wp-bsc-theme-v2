@@ -37,8 +37,25 @@ function bsc_guide_kind(): string {
 	if ( in_array( $role, array( 'index', 'service' ), true ) ) {
 		return $role;
 	}
-	return $page->post_parent && 'index' === get_post_meta( $page->post_parent, '_bsc_guide_root', true )
-		&& 'publish' === get_post_status( $page->post_parent ) && ! post_password_required( $page->post_parent ) ? 'article' : '';
+	if ( ! $page->post_parent || 'index' !== get_post_meta( $page->post_parent, '_bsc_guide_root', true )
+		|| post_password_required( $page->post_parent ) ) {
+		return '';
+	}
+	// WordPress checks access to the requested page. An editor may preview a
+	// guide while its parent is still a draft, without adding any public links.
+	$parent_status = get_post_status( $page->post_parent );
+	$preview = 'draft' === $parent_status && ( is_preview() || 'draft' === $page->post_status )
+		&& current_user_can( 'edit_post', $page->ID ) && current_user_can( 'read_post', $page->post_parent );
+	return 'publish' === $parent_status || $preview ? 'article' : '';
+}
+
+/** Keep the published index and the recommendations on the same visibility rules. */
+function bsc_guide_siblings( int $parent_id, int $exclude = 0 ): array {
+	return get_posts( array(
+		'post_parent' => $parent_id, 'post_type' => 'page', 'post_status' => 'publish',
+		'has_password' => false, 'exclude' => $exclude ? array( $exclude ) : array(),
+		'orderby' => 'date ID', 'order' => 'DESC', 'posts_per_page' => $exclude ? 3 : -1,
+	) );
 }
 
 function bsc_guide_image( WP_Post $page ): string {

@@ -1,0 +1,467 @@
+@use "../tokens/public" as bsc;
+
+// Editorial pages only. Landing pages share the compact actions in _guides.scss.
+.bsc-guides {
+  width: min(1140px, 100% - 48px);
+  margin-inline: auto;
+  padding: 26px 0 68px;
+  font-size: 17px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  nav {
+    margin-bottom: 22px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    color: bsc.$text-soft;
+
+    [aria-hidden] {
+      margin: 0 6px;
+    }
+  }
+
+  :is(h1, h2, h3) {
+    color: inherit;
+    line-height: 1.18;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(32px, 3.25vw, 46px);
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+
+    &::after {
+      content: "";
+      display: block;
+      width: 72px;
+      height: 14px;
+      background: url("images/bsc_title_underline.png") left center / contain no-repeat;
+      margin: 20px 0;
+    }
+  }
+
+  h2 {
+    font-size: clamp(22px, 2vw, 26px);
+  }
+
+  p {
+    margin: 0 0 16px;
+  }
+
+  [id] {
+    scroll-margin-top: 100px;
+  }
+
+  .bsc-guide-actions {
+    margin-top: 54px;
+    padding-top: 32px;
+    border-top: 1px solid bsc.$border-soft;
+  }
+
+  a.bsc-guides__jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    padding: 10px 23px;
+    background: bsc.$text;
+    color: bsc.$surface;
+    border: 1px solid bsc.$border;
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: none;
+    letter-spacing: 0.04em;
+
+    &:hover, &:focus-visible {
+      color: bsc.$text;
+      background: bsc.$brand;
+    }
+  }
+}
+
+.bsc-guides__cover, .bsc-guides__products {
+  border: 1px solid bsc.$border;
+  border-radius: 18px;
+  overflow: hidden;
+  background: bsc.$surface;
+}
+
+.bsc-guides__strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 26px;
+  border-bottom: 1px solid bsc.$border;
+  background: bsc.$brand-yellow;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 17px;
+}
+
+.bsc-guides__dots {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid bsc.$border;
+  background: bsc.$surface;
+  box-shadow: -21px 0 0 -1px bsc.$brand-blue, -21px 0 bsc.$border,
+    -42px 0 0 -1px bsc.$brand, -42px 0 bsc.$border;
+}
+
+.bsc-guides__intro {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+}
+
+.bsc-guides__lead {
+  align-self: center;
+  padding: clamp(30px, 3.6vw, 50px);
+  letter-spacing: 0.012em;
+
+  p.bsc-guides__credit {
+    color: bsc.$text-soft;
+    font-size: 13px;
+    margin-bottom: 22px;
+  }
+}
+
+.bsc-guides__photo {
+  position: relative;
+  border-left: 1px solid bsc.$border;
+  min-height: 350px;
+  background: bsc.$surface-soft;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 4%;
+    bottom: 7%;
+    width: clamp(92px, 10vw, 134px);
+    aspect-ratio: 1.65;
+    background: url("images/bsc_profile_logo.png") center / contain no-repeat;
+    transform: rotate(10deg);
+  }
+}
+
+.bsc-guides__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(315px, 34%);
+  align-items: start;
+  gap: clamp(34px, 5vw, 80px);
+  margin: 52px 0 58px;
+}
+
+.bsc-guides__body {
+  line-height: 1.75;
+  counter-reset: section;
+  min-width: 0;
+
+  > h2 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 36px 0 14px;
+    font-size: clamp(21px, 1.9vw, 25px);
+    counter-increment: section;
+
+    &:first-child {
+      margin-top: 0;
+    }
+
+    &::before {
+      content: counter(section, decimal-leading-zero);
+      display: grid;
+      place-items: center;
+      flex: 0 0 40px;
+      height: 40px;
+      font-size: 16px;
+      letter-spacing: 0;
+      border: 1px solid bsc.$border;
+      border-radius: 50%;
+      background: bsc.$brand;
+    }
+
+    &:nth-of-type(3n + 2)::before {
+      background: bsc.$brand-blue;
+    }
+
+    &:nth-of-type(3n)::before {
+      background: bsc.$brand-yellow;
+    }
+  }
+
+  a {
+    font-weight: 600;
+    text-decoration-color: bsc.$brand;
+    text-decoration-thickness: 3px;
+
+    &:hover {
+      text-decoration-color: bsc.$text;
+    }
+  }
+
+  :is(ul, ol) {
+    padding-left: 1.5em;
+    margin: 16px 0;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  blockquote {
+    padding: 20px 24px;
+    margin: 24px 0;
+    background: bsc.$surface-soft;
+    border-left: 4px solid bsc.$brand;
+
+    p:last-child {
+      margin: 0;
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: left;
+    font-size: 0.92em;
+    line-height: 1.5;
+    margin: 24px 0;
+  }
+
+  th, td {
+    vertical-align: top;
+    padding: 12px;
+    border: 1px solid bsc.$border-soft;
+  }
+
+  th {
+    background: bsc.$brand-yellow;
+  }
+
+  figure {
+    margin-inline: 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+  }
+}
+
+.bsc-guides__products {
+  h2 {
+    padding: 18px 22px;
+    background: bsc.$brand-blue;
+    border-bottom: 1px solid bsc.$border;
+    font-size: 20px;
+    letter-spacing: 0.035em;
+  }
+}
+
+.bsc-guides__item {
+  padding: 14px 18px;
+  font-size: 15px;
+  line-height: 1.4;
+
+  + .bsc-guides__item {
+    border-top: 1px solid bsc.$border-muted;
+  }
+
+  a.bsc-guides__product {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    text-decoration: none;
+
+    img {
+      width: 64px;
+      height: 72px;
+      object-fit: contain;
+    }
+
+    strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    &:hover strong {
+      text-decoration: underline;
+    }
+  }
+
+  .bsc-guides__option {
+    display: block;
+    padding: 8px 0;
+    text-align: center;
+  }
+}
+
+.bsc-guides__sum {
+  border-top: 1px solid bsc.$border;
+  background: bsc.$surface-soft;
+  padding: 18px 22px;
+
+  p {
+    font-size: 14px;
+    margin: 6px 0 0;
+  }
+}
+
+.bsc-guides__help {
+  background: bsc.$surface-soft;
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+
+  &::before {
+    content: "";
+    display: block;
+    background: url("images/bsc_rainbow.png") center / contain no-repeat;
+    width: 96px;
+    height: 56px;
+    margin: 0 auto 15px;
+  }
+
+  h2 {
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+}
+
+.bsc-guides .bsc-guides__heading {
+  text-align: center;
+  margin: 52px 0 32px;
+  letter-spacing: 0.06em;
+
+  &::after {
+    content: "";
+    display: block;
+    width: 70px;
+    height: 12px;
+    background: url("images/bsc_title_underline.png") center / contain no-repeat;
+    margin: 18px auto 0;
+  }
+}
+
+.bsc-guides__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 42px 28px;
+
+  > a {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    text-decoration: none;
+
+    > span {
+      margin-top: auto;
+      font-size: 15px;
+      font-weight: 700;
+      border-bottom: 3px solid bsc.$brand;
+    }
+
+    &:hover > span {
+      border-color: bsc.$text;
+    }
+  }
+
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid bsc.$border;
+  }
+
+  h3 {
+    margin: 18px 0 12px;
+    font-size: 22px;
+  }
+
+  p {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .bsc-guides__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bsc-guides__columns {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 34px;
+  }
+}
+
+@media (max-width: 740px) {
+  .bsc-guides {
+    width: calc(100% - 36px);
+    padding: 17px 0 48px;
+    font-size: 16px;
+
+    nav {
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+
+    &--article nav a:nth-of-type(2) ~ span {
+      display: none;
+    }
+
+    h1 {
+      font-size: clamp(26px, 7.5vw, 34px);
+
+      &::after {
+        margin: 15px 0;
+        width: 58px;
+      }
+    }
+  }
+
+  .bsc-guides__strip {
+    font-size: 15px;
+    padding: 7px 18px;
+  }
+
+  .bsc-guides__intro, .bsc-guides__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bsc-guides__photo {
+    grid-row: 1;
+    border-left: 0;
+    border-bottom: 1px solid bsc.$border;
+    min-height: 0;
+    height: clamp(150px, 46vw, 260px);
+  }
+
+  .bsc-guides__lead {
+    padding: 23px;
+    line-height: 1.5;
+  }
+
+  .bsc-guides__body {
+    th, td {
+      padding: 7px;
+      font-size: 14px;
+    }
+  }
+}
