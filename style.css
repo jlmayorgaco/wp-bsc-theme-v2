@@ -5051,6 +5051,9 @@ textarea:focus-visible {
   .bsc__product--page .bsc__product-info > .bsc__product-meta {
     order: 3;
   }
+  .bsc__product--page .bsc__product-info > .bsc-availability {
+    order: 1;
+  }
   .bsc__product--page .bsc__product-info > .bsc-sold-out {
     order: 1;
     margin: 0.5rem 0 1.25rem;
