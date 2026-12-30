@@ -6,14 +6,17 @@
 
 /**
  * Font Awesome 6.5.0 — local, served from theme vendor/ directory.
- * Webfonts live at vendor/webfonts/ (CSS uses relative ../webfonts/ paths).
+ * The page loads a trimmed stylesheet with only the icons the theme and its plugins use
+ * (vendor/fontawesome/bsc-icons.min.css, built by tools/build-fontawesome-subset.js).
+ * The full all.min.css stays in the repo as the source for that tool. Webfonts live at
+ * vendor/webfonts/ (CSS uses relative ../webfonts/ paths).
  */
 function bsc_enqueue_fontawesome() {
 	wp_enqueue_style(
 		'fontawesome',
-		get_template_directory_uri() . '/vendor/fontawesome/all.min.css',
+		get_template_directory_uri() . '/vendor/fontawesome/bsc-icons.min.css',
 		array(),
-		'6.5.0'
+		bsc_get_asset_version( 'vendor/fontawesome/bsc-icons.min.css' )
 	);
 }
 add_action( 'wp_enqueue_scripts', 'bsc_enqueue_fontawesome' );

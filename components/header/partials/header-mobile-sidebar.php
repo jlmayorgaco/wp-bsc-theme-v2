@@ -109,13 +109,13 @@
 	<!-- Social Media -->
 	<ul class="sidebar-mobile__socials">
 	<li class="sidebar-mobile__social">
-		<a href="https://www.instagram.com/bubbles.skincare/" target="_blank" rel="noopener">
-		<i class="fab fa-instagram"></i>
+		<a href="https://www.instagram.com/bubbles.skincare/" target="_blank" rel="noopener" aria-label="Instagram">
+		<i class="fab fa-instagram" aria-hidden="true"></i>
 		</a>
 	</li>
 	<li class="sidebar-mobile__social">
-		<a href="https://www.tiktok.com/@bubblesskincare" target="_blank" rel="noopener">
-		<i class="fab fa-tiktok"></i>
+		<a href="https://www.tiktok.com/@bubblesskincare" target="_blank" rel="noopener" aria-label="TikTok">
+		<i class="fab fa-tiktok" aria-hidden="true"></i>
 		</a>
 	</li>
 

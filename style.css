@@ -19488,4 +19488,39 @@ i.fas {
   }
 }
 
+@media (pointer: coarse), (max-width: 1000px) {
+  .header-mobile__icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sidebar-mobile__social {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .footer__social-icon,
+  .footer__whatsapp {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bsc__qty-minus,
+  .bsc__qty-plus,
+  .quantity-btn,
+  .delete-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bsc__quantity-controls {
+    gap: 0.25rem;
+  }
+  .bsc__filters-mobile-toggle,
+  .bsc__filters-mobile-close,
+  .bsc__active-filter-badge,
+  .bsc__filters-sort-select {
+    min-height: 44px;
+  }
+  .bsc__filters-mobile-close {
+    min-width: 44px;
+  }
+}
+
 /*# sourceMappingURL=style.css.map */
