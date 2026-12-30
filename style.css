@@ -5037,6 +5037,24 @@ textarea:focus-visible {
     margin-bottom: 0.5rem;
     font-size: 1.5rem;
   }
+  .bsc__product--page .bsc__product-gallery {
+    max-width: clamp(260px, 42svh, 100%);
+    margin-inline: auto;
+  }
+  .bsc__product--page .bsc__product-info {
+    display: flex;
+    flex-direction: column;
+  }
+  .bsc__product--page .bsc__product-info > .bsc__product-shortdesc {
+    order: 2;
+  }
+  .bsc__product--page .bsc__product-info > .bsc__product-meta {
+    order: 3;
+  }
+  .bsc__product--page .bsc__product-info > .bsc-sold-out {
+    order: 1;
+    margin: 0.5rem 0 1.25rem;
+  }
   .bsc__product--page .bsc-product-options {
     width: 100%;
     margin-bottom: 1.25rem;
@@ -5103,6 +5121,11 @@ textarea:focus-visible {
     font-size: 0.9em;
     letter-spacing: 0;
     white-space: nowrap;
+  }
+  .bsc__product--page .bsc__product-cart--add-to-cart-button .bsc__button-add-to-cart:disabled:not(.is-selection-required) {
+    background-color: #ece7ea;
+    color: #5b5257;
+    cursor: not-allowed;
   }
   .bsc__product--page .bsc__product-cart--add-to-cart-button .bsc__button-add-to-cart.is-selection-required {
     cursor: pointer;
