@@ -60,6 +60,7 @@ require_once get_template_directory() . '/inc/seo/trust-copy.php';
 require_once get_template_directory() . '/inc/seo/meta.php';
 require_once get_template_directory() . '/inc/seo/shopping.php';
 require_once get_template_directory() . '/inc/seo/structured-data.php';
+require_once get_template_directory() . '/inc/seo/guides.php';
 require_once get_template_directory() . '/inc/analytics/orders.php';
 require_once get_template_directory() . '/inc/analytics/ga4.php';
 require_once get_template_directory() . '/inc/analytics/consent.php';

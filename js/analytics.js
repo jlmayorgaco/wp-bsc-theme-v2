@@ -635,6 +635,19 @@
     });
   }
 
+  // Count navigation intents separately from bookings, payments and WhatsApp clicks.
+  function trackStorefrontIntent(link) {
+    if (!link || analyticsConfig.sensitive_page || consentState(analyticsCookie) !== 'granted'
+      || !/^G-[A-Z0-9]+$/.test(measurementId) || privateLink(new URL(location.href))
+      || !safeAttributionUrl(location.href) || isPaymentPage()) return;
+    var intent = link.dataset.bscIntent;
+    if (!['directions', 'showroom_stock', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
+    pushEcommerceEvent('bsc_' + intent + '_click', {
+      page_location: location.origin + location.pathname,
+      page_referrer: '',
+    });
+  }
+
   function trackWhatsAppLink(link) {
     if (!link || !hasAnalyticsConsent() || analyticsConfig.sensitive_page || privateLink(new URL(location.href))) return;
     try {
@@ -662,6 +675,7 @@
   document.addEventListener('click', function (event) {
     if (!hasAnalyticsConsent()) return;
     trackWhatsAppLink(event.target.closest?.('a[href]'));
+    trackStorefrontIntent(event.target.closest?.('main a[data-bsc-intent][href]'));
     var alternative = event.target.closest?.('a[data-bsc-alternative]');
     if (alternative) {
       var choices = readEventData('bsc-ga4-alternatives');
