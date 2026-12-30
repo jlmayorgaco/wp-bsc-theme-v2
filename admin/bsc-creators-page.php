@@ -150,6 +150,7 @@ function bsc_creators_export_csv(): void {
 	foreach (bsc_creators_get_applications() as $application) {
 		fputcsv(
 			$out,
+			bsc_csv_safe_row(
 			array(
 				$application['date'] ?? '',
 				bsc_creators_status_options()[ bsc_creators_normalize_status( (string) ( $application['status'] ?? 'new' ) ) ],
@@ -163,6 +164,7 @@ function bsc_creators_export_csv(): void {
 				! empty( $application['consent'] ) ? 'si' : 'no',
 				$application['ip_hash'] ?? '',
 				$application['retention_days'] ?? '',
+			)
 			)
 		);
 	}

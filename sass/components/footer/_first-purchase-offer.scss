@@ -1,0 +1,128 @@
+@use "../../tokens/public" as bsc;
+
+// DEM-05: invitacion de primera compra (solo existe con el interruptor encendido).
+.bsc-fpo {
+  box-sizing: border-box;
+  max-width: 28rem;
+  margin: 0 auto 1.5rem;
+  padding: 1rem;
+  color: bsc.$text;
+  background: bsc.$surface-soft;
+  border-radius: 0.875rem;
+}
+
+.bsc-fpo__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.bsc-fpo__text {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.bsc-fpo__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.bsc-fpo__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid bsc.$border-soft;
+  border-radius: 0.5rem;
+}
+
+.bsc-fpo__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+
+  a {
+    text-decoration: underline;
+  }
+}
+
+.bsc-fpo__submit {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  color: bsc.$text;
+  background: bsc.$brand;
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.bsc-fpo__feedback {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.bsc-fpo__feedback--error {
+  color: bsc.$danger;
+}
+
+// Barra inferior: solo escritorio; en movil nunca tapa menu, carrito, pago ni cookies.
+.bsc-fpo-bar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .bsc-fpo-bar:not([hidden]) {
+    position: fixed;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 24rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    background: bsc.$surface;
+    border: 1px solid bsc.$border-soft;
+    border-radius: 999px;
+    box-shadow: 0 0.25rem 1rem rgba(34, 34, 34, 0.12);
+    font-size: 0.875rem;
+  }
+
+  body.mobile-menu-open .bsc-fpo-bar,
+  body:has(.bsc-analytics-consent:not([hidden])) .bsc-fpo-bar {
+    display: none;
+  }
+}
+
+.bsc-fpo-bar__link {
+  color: inherit;
+  text-decoration: none;
+
+  span {
+    text-decoration: underline;
+  }
+}
+
+.bsc-fpo-bar__close {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+}

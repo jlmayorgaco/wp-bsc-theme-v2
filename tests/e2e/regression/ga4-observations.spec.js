@@ -29,7 +29,8 @@ async function setup(page, consent = 'granted', path = '/?s=privado') {
       return route.fulfill({json:{success:false,data:{message:'No válido'}}});
     }
     return route.fulfill({contentType:'text/html', body: `<!doctype html><html><title>Prueba privada</title><body>
-      <main data-bsc-search-empty="1">
+      <main class="bsc__search-page" data-bsc-search-empty="1">
+      <a data-bsc-reformulate href="/?s=privado">Reformular</a>
       <div class="bsc__home-swiper"><div data-bsc-promotion="slide_234" style="height:60px"><a href="#promo" class="hero__button">Banner</a></div></div>
       <a class="bsc-search-stock__request" href="https://wa.me/12345678?text=privado">Aviso</a>
       <div class="bsc__header--desktop"><div class="header__search"><input class="header-search-input"><ul class="search-results"></ul></div></div>
@@ -60,6 +61,8 @@ test('@webkit campaign impressions, search, filters, variants, cart and coupon',
   await expect.poll(()=>names(page)).toContain('view_promotion');
   await page.locator('.hero__button').click();
   await page.locator('.bsc-search-stock__request').click();
+  await page.locator('[data-bsc-reformulate]').click();
+  await page.evaluate(()=>jQuery(document.body).trigger('bsc_cart_change', ['add_to_cart',{item_id:'123',price:123,quantity:1}]));
   await page.locator('[name=attr]').check();
   await expect.poll(()=>names(page)).toContain('catalog_filter_apply');
   await page.locator('select').selectOption('price-desc');
@@ -80,7 +83,7 @@ test('@webkit campaign impressions, search, filters, variants, cart and coupon',
   const rows=await page.evaluate(()=>events);
   expect(errors).toEqual([]);
   for(const event of ['search_no_results','back_in_stock_request','view_promotion','select_promotion',
-    'search_result_select','search_suggestions_error','catalog_filter_apply','catalog_sort_change',
+    'search_reformulate','search_add_to_cart','search_result_select','search_suggestions_error','catalog_filter_apply','catalog_sort_change',
     'catalog_load_error','product_option_select','product_option_required','cart_add_error','coupon_result','whatsapp_click']) {
     expect(rows.filter(([name])=>name===event),event).toHaveLength(1);
   }

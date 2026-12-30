@@ -39,6 +39,12 @@ function bsc_order_channel( string $type, string $source, string $medium ): arra
 	if ( 'utm' === $type && in_array( $source, array( 'creators', 'bsc_creators' ), true ) ) {
 		return array( 'creators', 'Creators' );
 	}
+	if ( 'utm' === $type && 'influencer' === $source ) {
+		return array( 'influencer', 'Influencer' );
+	}
+	if ( 'utm' === $type && 'email' === $source ) {
+		return array( 'email', 'Email' );
+	}
 	if ( in_array( $source, array( 'google', 'google.com', 'www.google.com', 'google.com.co', 'www.google.com.co' ), true ) ) {
 		if ( $paid ) {
 			return array( 'google_paid', 'Google · anuncio' );

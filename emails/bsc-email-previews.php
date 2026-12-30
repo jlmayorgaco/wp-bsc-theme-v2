@@ -373,10 +373,13 @@ function bsc_render_email_preview_page(): void {
 		wp_die( esc_html__( 'No tienes permisos para previsualizar correos.', 'bsc-2-0' ) );
 	}
 
-	$slug        = sanitize_key( (string) ( $_GET['template'] ?? '' ) );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- El nonce se verifica justo debajo.
+	$slug        = isset( $_GET['template'] ) && is_scalar( $_GET['template'] ) ? sanitize_key( wp_unslash( $_GET['template'] ) ) : '';
 	$definitions = bsc_get_email_preview_definitions();
 
-	if ( isset( $_GET['_wpnonce'] ) && ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'bsc_preview_email_' . $slug ) ) {
+	// El nonce es obligatorio: sin él la URL sería predecible y abrible desde un enlace externo.
+	$nonce = isset( $_GET['_wpnonce'] ) && is_scalar( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+	if ( '' === $nonce || ! wp_verify_nonce( $nonce, 'bsc_preview_email_' . $slug ) ) {
 		wp_die( esc_html__( 'Solicitud no válida.', 'bsc-2-0' ) );
 	}
 

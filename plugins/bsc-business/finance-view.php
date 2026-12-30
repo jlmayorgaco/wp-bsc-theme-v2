@@ -76,6 +76,31 @@ $actual = $c['actual'];
 $missing = array_filter( $f['items'], static fn( $r ) => $r['known'] < $r['qty'] );
 $first = array_key_first( $missing );
 ?>
+<?php if ( isset( $f['assistance'] ) ) : ?>
+	<?php
+	$groups = $f['assistance'];
+	$web_count = array_sum( array_column( $groups, 'count' ) );
+	$reviewed = $web_count - $groups['unknown']['count'];
+	?>
+	<h2>¿Cuántas compras web se completaron sin ayuda?</h2>
+	<p><?php echo esc_html( $dates( $now ) ); ?> · 28 días cerrados por fecha de pago.
+		Con evidencia en <?php echo esc_html( "$reviewed de $web_count" ); ?> pedidos (<?php echo esc_html( $ratio( $reviewed, $web_count ) ); ?>).</p>
+	<table class="widefat striped">
+		<thead><tr><th scope="col">Compra web</th><th scope="col">Pedidos</th><th scope="col">Minutos de ayuda</th><th scope="col">Contribución con costos reales</th><th scope="col">Pedidos excluidos del margen</th></tr></thead>
+		<tbody>
+		<?php foreach ( array( 'autonomous' => 'Autónoma', 'assisted' => 'Asistida', 'unknown' => 'Desconocida' ) as $key => $label ) : ?>
+			<?php $group = $groups[ $key ]; ?>
+			<tr><th scope="row"><?php echo esc_html( $label ); ?></th>
+				<td><?php echo esc_html( $group['count'] ); ?></td>
+				<td><?php echo esc_html( $group['minutes'] ?? 'Sin dato' ); ?></td>
+				<td><?php echo esc_html( $cop( $group['margin'] ) ); ?></td>
+				<td><?php echo esc_html( $group['count'] - $group['known'] ); ?></td></tr>
+		<?php endforeach; ?>
+		</tbody>
+	</table>
+	<p>Clasifica la ayuda en el pedido y actualiza el corte. Solo cuentan los siete días previos al pago.
+		Los minutos se muestran por separado. El margen excluye pedidos con costos incompletos o estimados y no descuenta tiempo de atención.</p>
+<?php endif; ?>
 <div class="bsc-business__filters">
 	<h2>Margen de contribución antes de pauta</h2>
 	<?php $download( 'profit', 'Detalle de 56 días CSV' ); ?>

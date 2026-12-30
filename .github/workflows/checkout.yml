@@ -27,7 +27,14 @@ jobs:
           php tests/order-payment-status.php
           php tests/checkout-payment-availability.php
           node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs
+      - name: Verificar búsquedas, clasificación comercial y registro de pruebas
+        run: |
+          php tests/search-intent.php
+          php tests/business-assistance.php
+          php tests/business-finance.php
+          php tests/business-analytics.php
+          node --test tests/ux/compra-sin-ayuda.test.cjs
       - name: Preparar WooCommerce desechable
         run: bash tests/ci/checkout.sh
       - name: Probar invitado, tarifas, reintentos y bolsa
-        run: npm run test:checkout
+        run: npm run test:checkout -- --max-failures=2

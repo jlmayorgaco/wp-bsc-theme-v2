@@ -19,6 +19,22 @@
         .show();
     }
 
+    $('#bsc-contact-status').on('submit', function (event) {
+      event.preventDefault();
+      var $result = $(this).find('[role="status"]').text('Consultando…');
+      var $button = $(this).find('button').prop('disabled', true);
+      $.post(bsc_ajax.ajax_url, {
+        action: 'bsc_contact_status',
+        nonce: bsc_ajax.nonce,
+        ref: $('#bsc-status-ref').val(),
+        email: $('#bsc-status-email').val(),
+      }).done(function (response) {
+        $result.text(response?.data?.message || 'Revisa los datos e intenta de nuevo.');
+      }).fail(function () {
+        $result.text('No pudimos consultar. Espera un minuto y vuelve a intentarlo.');
+      }).always(function () { $button.prop('disabled', false); });
+    });
+
     $form.on('submit', function (event) {
       event.preventDefault();
       $notice.hide();
@@ -33,6 +49,9 @@
       })
         .done(function (response) {
           if (response && response.success) {
+            $('#bsc-status-ref').val(response.data.ref || '');
+            $('#bsc-status-email').val($('#bsc-contact-email').val());
+            $('#bsc-contact-status [role="status"]').empty();
             $form[0].reset();
             showNotice(response.data.message, true);
             return;

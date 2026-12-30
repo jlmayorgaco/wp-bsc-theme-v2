@@ -4250,6 +4250,7 @@ body.admin-bar .bsc__header--mobile {
   position: relative;
   width: 100%;
   height: auto !important;
+  background-color: var(--color--surface-soft);
 }
 .bsc-swiper__slide .slide__image img {
   display: block;
@@ -6237,6 +6238,40 @@ i.fas {
   font-family: BSCSolid, "Font Awesome 6 Free";
 }
 
+@media (pointer: coarse), (max-width: 1000px) {
+  .header-mobile__icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sidebar-mobile__social {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .footer__social-icon,
+  .footer__whatsapp {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bsc__qty-minus,
+  .bsc__qty-plus,
+  .quantity-btn,
+  .delete-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bsc__quantity-controls {
+    gap: 0.25rem;
+  }
+  .bsc__filters-mobile-toggle,
+  .bsc__filters-mobile-close,
+  .bsc__active-filter-badge,
+  .bsc__filters-sort-select {
+    min-height: 44px;
+  }
+  .bsc__filters-mobile-close {
+    min-width: 44px;
+  }
+}
 .home__about--section img.about__icon {
   height: auto;
 }

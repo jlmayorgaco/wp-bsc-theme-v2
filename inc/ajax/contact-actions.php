@@ -7,6 +7,33 @@ defined( 'ABSPATH' ) || exit;
 
 add_action( 'wp_ajax_bsc_contact_form_submit', 'bsc_contact_form_submit' );
 add_action( 'wp_ajax_nopriv_bsc_contact_form_submit', 'bsc_contact_form_submit' );
+add_action( 'wp_ajax_bsc_contact_status', 'bsc_contact_status' );
+add_action( 'wp_ajax_nopriv_bsc_contact_status', 'bsc_contact_status' );
+
+/** Only disclose the stage and filing time to someone holding both credentials. */
+function bsc_contact_status(): void {
+	check_ajax_referer( 'bsc_ajax_action', 'nonce' );
+	nocache_headers();
+	bsc_rate_limit( 'contact_status', 8, MINUTE_IN_SECONDS );
+	$id = is_string( $_POST['ref'] ?? null ) ? strtolower( trim( wp_unslash( $_POST['ref'] ) ) ) : '';
+	$email = is_string( $_POST['email'] ?? null ) ? strtolower( trim( wp_unslash( $_POST['email'] ) ) ) : '';
+	$labels = array(
+		'new'         => 'Recibido',
+		'in_progress' => 'En seguimiento',
+		'answered'    => 'Respondido',
+		'discarded'   => 'Cerrado. Si necesitas una aclaración, escríbenos con tu radicado',
+	);
+	if ( wp_is_uuid( $id, 4 ) && is_email( $email ) ) {
+		foreach ( bsc_contact_get_messages() as $row ) {
+			if ( hash_equals( $row['id'], $id ) && hash_equals( strtolower( $row['email'] ), $email ) ) {
+				wp_send_json_success( array(
+					'message' => $labels[ $row['status'] ] . '. Registro del ' . $row['date'] . ' (hora de la tienda).',
+				) );
+			}
+		}
+	}
+	wp_send_json_error( array( 'message' => 'No encontramos esa combinación. Revisa el radicado y el correo o contáctanos.' ) );
+}
 
 function bsc_get_contact_email_recipient(): string {
 	$option_email = sanitize_email( (string) get_option( 'bsc_contact_email', '' ) );
@@ -55,7 +82,8 @@ function bsc_contact_form_submit() {
 	);
 
 	$stored     = false;
-	$message_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'contact_', true );
+	$message_id = wp_generate_uuid4();
+	$filed_at   = current_time( 'mysql' );
 
 	if ( function_exists( 'bsc_contact_get_messages' ) && function_exists( 'bsc_contact_save_messages' ) ) {
 		if ( ! bsc_form_data_lock() ) { wp_send_json_error( array( 'message' => 'Intenta nuevamente en unos segundos.' ), 503 ); }
@@ -68,16 +96,24 @@ function bsc_contact_form_submit() {
 				'message'   => $message,
 				'status'    => 'new',
 				'source'    => 'contact-form',
-				'date'      => current_time( 'mysql' ),
+				'date'      => $filed_at,
 				'mail_sent' => false,
 			),
 			function_exists( 'bsc_privacy_form_metadata' ) ? bsc_privacy_form_metadata() : array()
 		);
-		bsc_contact_save_messages( $messages );
-		BSC_DB_Lock::release( 'form-data' );
-		$stored = true;
+		try {
+			bsc_contact_save_messages( $messages );
+			$stored = in_array( $message_id, array_column( bsc_contact_get_messages(), 'id' ), true );
+		} finally {
+			BSC_DB_Lock::release( 'form-data' );
+		}
 	}
 
+	if ( ! $stored ) {
+		wp_send_json_error( array( 'message' => 'No pudimos registrar la solicitud. Intenta nuevamente en unos minutos o escríbenos por WhatsApp.' ), 503 );
+	}
+	$receipt = "Radicado {$message_id}. Registro del {$filed_at} (hora de la tienda).";
+	$body = $receipt . "\n\n" . $body;
 	$sent = wp_mail( $to, $subject, $body, $headers );
 
 	if ( $sent && function_exists( 'bsc_contact_get_messages' ) && function_exists( 'bsc_contact_save_messages' ) && bsc_form_data_lock() ) {
@@ -95,14 +131,12 @@ function bsc_contact_form_submit() {
 		BSC_DB_Lock::release( 'form-data' );
 	}
 
-	if ( ! $stored && ! $sent ) {
-		wp_send_json_error( array( 'message' => 'No pudimos recibir tu mensaje en este momento. Escríbenos por WhatsApp o inténtalo de nuevo en unos minutos.' ), 503 );
-	}
-
 	if ( ! $sent ) {
 		error_log( 'BSC contacto: el aviso por correo fallo; el mensaje quedo guardado en BSC Admin.' );
-		wp_send_json_success( array( 'message' => 'Recibimos tu mensaje y lo tenemos guardado. Te respondemos pronto; si es urgente, escríbenos por WhatsApp.' ) );
 	}
 
-	wp_send_json_success( array( 'message' => 'Gracias por escribirnos. Te respondemos pronto.' ) );
+	wp_send_json_success( array(
+		'message' => 'Tu mensaje ha quedado guardado. ' . $receipt . ' Conserva este número para consultar el estado aquí con tu correo.',
+		'ref'     => $message_id,
+	) );
 }

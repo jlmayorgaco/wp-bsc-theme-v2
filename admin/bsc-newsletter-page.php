@@ -133,6 +133,7 @@ function bsc_newsletter_export_csv(): void {
 
 		fputcsv(
 			$out,
+			bsc_csv_safe_row(
 			array(
 				$subscriber['date'] ?? '',
 				$statuses[ $status ],
@@ -142,6 +143,7 @@ function bsc_newsletter_export_csv(): void {
 				! empty( $subscriber['consent'] ) ? 'si' : 'no',
 				$subscriber['ip_hash'] ?? '',
 				$subscriber['retention_days'] ?? '',
+			)
 			)
 		);
 	}
@@ -196,6 +198,12 @@ function bsc_render_newsletter_page(): void {
 				<?php echo esc_html( $notice_message ); ?>
 			</div>
 		<?php endif; ?>
+
+		<?php
+		if ( function_exists( 'bsc_fpo_render_admin_report' ) ) {
+			bsc_fpo_render_admin_report();
+		}
+		?>
 
 		<form method="get" class="bsc-admin-newsletter__filters bsc-admin-filter-panel">
 			<input type="hidden" name="page" value="bsc-newsletter">
