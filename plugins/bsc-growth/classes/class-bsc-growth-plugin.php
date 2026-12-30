@@ -9,6 +9,7 @@ class BSC_Growth_Plugin {
 
 	public static function register_hooks(): void {
 		BSC_Growth_Bundles::register_hooks();
+		BSC_Growth_Intent_Routes::register_hooks();
 		BSC_Growth_Skin_Quiz_Store::register_hooks();
 		BSC_Growth_Skin_Quiz::register_hooks();
 		BSC_Growth_Skin_Quiz_Admin::register_hooks();

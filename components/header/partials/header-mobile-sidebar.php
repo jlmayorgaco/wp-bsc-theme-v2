@@ -72,6 +72,7 @@
 										class="mobile-nav__image"
 										src="<?php echo esc_url( $menu->getImage() ); ?>"
 										alt="<?php echo esc_attr( $menu->getName() ); ?>"
+										<?php echo bsc_get_url_size_attrs( $menu->getImage() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 										loading="lazy"
 										decoding="async"
 									>
@@ -102,7 +103,7 @@
 	</a>
 
 	<div class="sidebar-mobile__carita">
-		<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_profile_logo.png" alt="BSC Profile"<?php if ( bsc_uses_landing_assets() ) : ?> loading="lazy" decoding="async" fetchpriority="low"<?php endif; ?>>
+		<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_profile_logo.png" alt="BSC Profile" width="370" height="232"<?php if ( bsc_uses_landing_assets() ) : ?> loading="lazy" decoding="async" fetchpriority="low"<?php endif; ?>>
 	</div>
 
 	<!-- Social Media -->
