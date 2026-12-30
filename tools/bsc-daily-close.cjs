@@ -136,11 +136,22 @@ function closeDay({ query = fetchReport, day, goal, previous, analytics } = {}) 
   const start = day.slice(0, 8) + '01';
   const month = sales(checked(query('sales', start, day), start, day));
   let ga = null;
+  let comparison = null;
   if (analytics) {
     const entries = analytics.daily?.filter(row => row.date === day);
     if (entries?.length !== 1) throw Error('El informe GA4 debe contener un único registro para el día.');
     const names = ['begin_checkout', 'form_validated', 'checkout_accepted', 'wompi_step', 'checkout_error', 'purchase'];
     ga = Object.fromEntries(names.map(name => [name, count(entries[0].counts?.[name])]));
+    // Separate event counts from server observations. No attempt to join people or orders.
+    const classified = entries[0].checkout_error_coverage?.classified;
+    const compare = (events, server) => ({ events, server, difference: server == null ? null : events - server });
+    comparison = {
+      checkout_starts: compare(ga.begin_checkout, today.activity?.checkouts ?? null),
+      orders_created: compare(ga.checkout_accepted, today.orders_created),
+      web_payments: compare(ga.purchase, today.sales.paid),
+      errors_classified: classified == null ? null : count(classified),
+      errors_unclassified: classified == null || classified > ga.checkout_error ? null : ga.checkout_error - classified,
+    };
   }
   let wompi = null;
   try { wompi = reconcile(day, query); } catch { /* Report missing coverage rather than zero payments. */ }
@@ -148,7 +159,7 @@ function closeDay({ query = fetchReport, day, goal, previous, analytics } = {}) 
     day, generated_at: status.generated_at, currency: 'COP', partial_day: day === current,
     web: today, previous_week: prior, net_change: today.sales.net - prior.sales.net,
     month_to_date: { start, ...month, gap: goal ? Math.max(0, goal - month.net) : null },
-    wompi, ga4: ga, alerts: alerts(today, prior, wompi, previous, ga, day === current),
+    wompi, ga4: ga, ga4_comparison: comparison, alerts: alerts(today, prior, wompi, previous, ga, day === current),
     coverage: 'Actividad agregada, no sesiones. Cobros por fecha de pago, devoluciones por fecha propia. Wompi por creación del pedido y solo IDs conocidos. No incluye enlaces independientes.',
   };
 }

@@ -129,8 +129,10 @@ const BSCSearchConsole = (() => {
       const [name, value] = row.map(normalize);
       if (/^(fecha|fechas|date|dates|periodo|intervalo de fechas|date range)$/.test(name)) return '';
       if (/^(tipo de busqueda|search type)$/.test(name)) {
-        check(value === 'web', 'Selecciona el tipo de búsqueda Web en los dos informes.');
-        return 'web';
+        if (value === 'web') return 'web';
+        // Keep text-only results distinct from an unspecified Web export.
+        check(value === 'web (basada en texto)', 'Selecciona el tipo de búsqueda Web en los dos informes.');
+        return 'web-text';
       }
       return JSON.stringify([name, value]);
     }).filter(Boolean).sort();
@@ -143,7 +145,7 @@ const BSCSearchConsole = (() => {
       const [header, ...body] = csv(input);
       const headings = header.map(normalize);
       const first = headings[0];
-      if (['filtro', 'filter', 'filtros', 'filters'].includes(first)) {
+      if (['filtro', 'filtrar', 'filter', 'filtros', 'filters'].includes(first)) {
         check(!tables.filtros, 'Hay dos tablas de filtros en el mismo periodo.');
         tables.filtros = filters(body);
         continue;
