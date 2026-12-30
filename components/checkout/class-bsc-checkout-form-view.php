@@ -38,7 +38,9 @@ class BSC_Checkout_Form_View {
 	}
 
 	protected function prepare_fields(): void {
-		$this->fields['billing']['billing_cedula']['custom_attributes']['inputmode'] = 'numeric';
+		if ( isset( $this->fields['billing']['billing_cedula'] ) ) {
+			$this->fields['billing']['billing_cedula']['custom_attributes']['inputmode'] = 'numeric';
+		}
 		if ( ! WC()->cart->needs_shipping() ) {
 			$this->placeholder_map['billing_address_1'] = 'Dirección de facturación';
 			$this->fields['billing']['billing_address_1']['label'] = $this->placeholder_map['billing_address_1'];
@@ -88,7 +90,7 @@ class BSC_Checkout_Form_View {
 
 				$this->render_locked_country_field( 'billing_country', 'billing_country', 'País' );
 
-				echo '<div class="bsc__grid-3">';
+				echo '<div class="bsc__grid-2">';
 				woocommerce_form_field( 'billing_state', $this->fields['billing']['billing_state'], $this->checkout->get_value( 'billing_state' ) );
 				echo bsc_render_checkout_city_field( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The field helper escapes all labels, attributes and options.
 					'billing_city',
@@ -97,7 +99,6 @@ class BSC_Checkout_Form_View {
 					(string) $this->checkout->get_value( 'billing_state' ),
 					(string) $this->checkout->get_value( 'billing_city' )
 				);
-				woocommerce_form_field( 'billing_postcode', $this->fields['billing']['billing_postcode'], $this->checkout->get_value( 'billing_postcode' ) );
 				echo '</div>';
 
 				woocommerce_form_field( 'billing_address_1', $this->fields['billing']['billing_address_1'], $this->checkout->get_value( 'billing_address_1' ) );
