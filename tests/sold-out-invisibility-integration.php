@@ -21,6 +21,10 @@ function so_check( $ok, string $label ): void {
 	echo "PASS $label\n";
 }
 
+foreach ( array( 'sk-rutina-s10-protectores-solares', 'sk-rutina-s7-serums' ) as $slug ) {
+	so_check( bsc_catalog_landing_priority( $slug ) < bsc_catalog_landing_priority( 'sk-ingredient-acido-hialuronico' ), "Prioritize $slug over ingredient" );
+}
+
 /** Create a published, priced product in a category. */
 function so_product( string $name, string $status, array $term_ids ): WC_Product_Simple {
 	$product = new WC_Product_Simple();
