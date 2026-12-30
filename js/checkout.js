@@ -300,7 +300,37 @@ jQuery(function ($) {
     $toggle.trigger('change');
   }
 
+  function applyCheckoutAutocompleteHints() {
+    const fields = {
+      billing_first_name: 'section-billing given-name',
+      billing_last_name: 'section-billing family-name',
+      billing_email: 'section-billing email',
+      billing_phone: 'section-billing tel',
+      billing_address_1: 'section-billing address-line1',
+      billing_address_2: 'section-billing address-line2',
+      billing_city: 'section-billing address-level2',
+      billing_state: 'section-billing address-level1',
+      billing_postcode: 'section-billing postal-code',
+      billing_country: 'section-billing country',
+      shipping_first_name: 'section-shipping given-name',
+      shipping_last_name: 'section-shipping family-name',
+      shipping_address_1: 'section-shipping address-line1',
+      shipping_address_2: 'section-shipping address-line2',
+      shipping_city: 'section-shipping address-level2',
+      shipping_state: 'section-shipping address-level1',
+      shipping_postcode: 'section-shipping postal-code',
+      shipping_country: 'section-shipping country',
+    };
+    const form = document.querySelector('form[name="checkout"]');
+    if (!form) return;
+    Object.entries(fields).forEach(([name, hint]) => {
+      const field = form.elements.namedItem(name);
+      if (field && !field.getAttribute('autocomplete')) field.setAttribute('autocomplete', hint);
+    });
+  }
+
   function init() {
+    applyCheckoutAutocompleteHints();
     setupCityLoader();
     setupShippingToggle();
     clarifyDepartment();
@@ -312,6 +342,7 @@ jQuery(function ($) {
   init();
 
   $(document.body).on('updated_checkout', function (_event, response) {
+    applyCheckoutAutocompleteHints();
     toggleShippingVisibility();
     if (!response?.fragments?.['#bsc-review-summary'] && typeof refreshReviewSummary === 'function') {
       refreshReviewSummary();
