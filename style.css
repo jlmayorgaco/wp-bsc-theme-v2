@@ -13006,6 +13006,7 @@ body.admin-bar .bsc__header--mobile {
   position: relative;
   width: 100%;
   height: auto !important;
+  background-color: var(--color--surface-soft);
 }
 .bsc-swiper__slide .slide__image img {
   display: block;

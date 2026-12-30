@@ -177,7 +177,7 @@ get_header();
 			<h2 id="talleres-invitacion">¿Te animas a vivir la verdadera rutina coreana en tu piel?</h2>
 			<ul class="bsc-workshops__perks">
 				<li>100% presencial en Bogotá</li>
-				<li>Cupos muuuy limitados</li>
+				<?php if ( $can_book ) : ?><li>Cupos muuuy limitados</li><?php endif; ?>
 				<li>20% OFF en K-Beauty</li>
 				<li>Taller coreano personalizado y exclusivo</li>
 			</ul>

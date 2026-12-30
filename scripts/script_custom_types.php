@@ -152,6 +152,14 @@ function bsc_render_home_slide_fields( $post ) {
 		esc_html__( 'Los numeros menores aparecen primero. Usa 1, 2, 3...', 'bsc-2-0' )
 	);
 
+	$valid_until = (int) get_post_meta( $post->ID, '_slide_valid_until', true );
+	printf(
+		'<p><label for="slide_valid_until">%1$s</label><br><input type="datetime-local" name="slide_valid_until" id="slide_valid_until" value="%2$s"><span class="description"> %3$s</span></p>',
+		esc_html__( 'Vigente hasta', 'bsc-2-0' ),
+		esc_attr( $valid_until > 0 ? wp_date( 'Y-m-d\TH:i', $valid_until ) : '' ),
+		esc_html__( 'Opcional. Pasada esta fecha el slide sale solo de la portada.', 'bsc-2-0' )
+	);
+
 	foreach ($fields as $name => $config) {
 		$value = get_post_meta( $post->ID, "_{$name}", true );
 		printf(
@@ -225,6 +233,14 @@ function bsc_save_home_slide_meta( $post_id ) {
 			: $value;
 
 		update_post_meta( $post_id, "_$field", $clean );
+	}
+
+	$until_raw  = sanitize_text_field( wp_unslash( $_POST['slide_valid_until'] ?? '' ) );
+	$until_date = '' !== $until_raw ? DateTimeImmutable::createFromFormat( '!Y-m-d\TH:i', $until_raw, wp_timezone() ) : false;
+	if ( $until_date && $until_date->getTimestamp() > 0 ) {
+		update_post_meta( $post_id, '_slide_valid_until', $until_date->getTimestamp() );
+	} else {
+		delete_post_meta( $post_id, '_slide_valid_until' );
 	}
 
 	$desktop_image_id = absint( wp_unslash( $_POST['slide_desktop_image_id'] ?? 0 ) );

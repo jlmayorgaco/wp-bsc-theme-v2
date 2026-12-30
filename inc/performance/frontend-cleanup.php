@@ -40,9 +40,30 @@ function bsc_home_slides_query(): WP_Query {
 			'posts_per_page' => 10,
 			'orderby'        => array( 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'ASC' ),
 			'no_found_rows'  => true,
+			// A promotion past its end date leaves the carousel on its own, even from a stale cache.
+			'meta_query'     => array(
+				'relation' => 'OR',
+				array( 'key' => '_slide_valid_until', 'compare' => 'NOT EXISTS' ),
+				array( 'key' => '_slide_valid_until', 'value' => '' ),
+				array( 'key' => '_slide_valid_until', 'value' => '0' ),
+				array( 'key' => '_slide_valid_until', 'value' => time(), 'type' => 'NUMERIC', 'compare' => '>' ),
+			),
 		) );
 	}
 	return clone $query;
+}
+
+/** Earliest end of a visible, time-limited slide: the page must not be cached beyond it. */
+function bsc_home_slides_next_expiry( ?int $now = null ): int {
+	$now  = $now ?? time();
+	$next = 0;
+	foreach ( bsc_home_slides_query()->posts as $post ) {
+		$until = (int) get_post_meta( $post->ID, '_slide_valid_until', true );
+		if ( $until > $now && ( ! $next || $until < $next ) ) {
+			$next = $until;
+		}
+	}
+	return $next;
 }
 
 /** Resolve missing or obsolete uploads identically in the preload and the picture. */
@@ -195,11 +216,17 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 		return $headers;
 	}
 
-	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=300, stale-while-revalidate=30';
-	if ( function_exists( 'is_product' ) && is_product() ) {
-		$headers['Cache-Control'] = 'public, max-age=0, s-maxage=300, must-revalidate';
+	$ttl = 300;
+	// Pages that promote workshops or time-limited slides must expire with the date they show.
+	if ( function_exists( 'bsc_workshops_cache_ttl' ) && ! is_admin()
+		&& ( is_front_page() || ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) ) ) {
+		$ttl = bsc_workshops_cache_ttl( $ttl, null, is_front_page() ? bsc_home_slides_next_expiry() : 0 );
 	}
-	$headers['X-Accel-Expires'] = '300';
+	$headers['Cache-Control']   = "public, max-age=0, s-maxage={$ttl}, stale-while-revalidate=" . ( $ttl < 300 ? 0 : 30 );
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$headers['Cache-Control'] = "public, max-age=0, s-maxage={$ttl}, must-revalidate";
+	}
+	$headers['X-Accel-Expires'] = (string) $ttl;
 	unset( $headers['Pragma'], $headers['Expires'] );
 
 	return $headers;
