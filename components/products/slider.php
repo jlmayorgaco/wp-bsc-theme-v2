@@ -95,10 +95,12 @@
 					'orderby'                => 'post__in',
 					'posts_per_page'         => $this->max_products,
 					'meta_query'             => array(
-						array(
-							'key'   => '_stock_status',
-							'value' => 'instock',
-						),
+						function_exists( 'bsc_catalog_sellable_meta_clause' )
+							? bsc_catalog_sellable_meta_clause()
+							: array(
+								'key'   => '_stock_status',
+								'value' => 'instock',
+							),
 					),
 					'no_found_rows'          => true,     // skip COUNT(*) — no pagination needed in sliders
 					'cache_results'          => true,
@@ -158,10 +160,12 @@
 				'order'                  => 'DESC',
 				'post__not_in'           => $exclude_ids,
 				'meta_query'             => array(
-					array(
-						'key'   => '_stock_status',
-						'value' => 'instock',
-					),
+					function_exists( 'bsc_catalog_sellable_meta_clause' )
+						? bsc_catalog_sellable_meta_clause()
+						: array(
+							'key'   => '_stock_status',
+							'value' => 'instock',
+						),
 				),
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
@@ -254,6 +258,9 @@
 		}
 
 		private function isEligibleProduct( WC_Product $product ): bool {
+			if ( function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_product_is_sold_out( $product ) ) {
+				return false;
+			}
 			if (function_exists( 'bsc_recommendation_product_is_eligible' )) {
 				return bsc_recommendation_product_is_eligible( $product );
 			}

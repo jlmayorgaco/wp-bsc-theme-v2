@@ -25,16 +25,29 @@ async function chooseCity(page, state, code) {
   return city;
 }
 
-async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence', instagram = false) {
+async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence', instagram = false, analytics = false) {
   test.skip(new URL(baseURL).hostname !== 'bsc.local', 'Requires the isolated local BSC catalog and checkout');
   await page.context().addCookies(['analytics', 'meta'].map(key => ({
-    name: 'bsc_' + key + '_consent', url: origin, value: 'denied',
+    name: 'bsc_' + key + '_consent', url: origin, value: key === 'analytics' && analytics ? 'granted' : 'denied',
   })));
   await page.route('**/*', route => {
     const req = route.request();
     const url = new URL(req.url());
     const action = url.searchParams.get('wc-ajax') || new URLSearchParams(req.postData()).get('action');
     if (url.origin !== origin || action === 'checkout' || /order-pay|store\/v1\/checkout/.test(url.pathname)) return route.abort();
+    if (analytics && url.pathname.endsWith('/js/analytics.js')) {
+      // Only the GA adapter is simulated. Keep the real theme, cart, shipping and payment form.
+      const script = require('node:fs').readFileSync('js/analytics.js', 'utf8');
+      return route.fulfill({ contentType: 'application/javascript', body: `
+        window.bsc_analytics.measurement_id = 'G-QAFIXTURE';
+        window.gtag = (op, name, field, cb) => {
+          if (op === 'get') return cb(field === 'client_id' ? '321.1710000001' : 1710000002);
+          if (op !== 'event') return;
+          const events = JSON.parse(sessionStorage.getItem('qaEvents') || '[]');
+          sessionStorage.setItem('qaEvents', JSON.stringify([...events, [name, field]]));
+        };
+      ` + script });
+    }
     if (req.method() !== 'GET' && !allowed.has(action)) return route.abort();
     return route.continue();
   });
@@ -59,18 +72,43 @@ async function expectPrice(page, price) {
   await expect(page.locator('.bsc-checkout-total strong')).toContainText(price);
 }
 
-test('@webkit Instagram guest can fix the email and continue without a postal code', async ({ page, baseURL }) => {
+test('@webkit Colombian destinations and account prompts stay unambiguous in Spanish', async ({ page, baseURL }) => {
+  await startCheckout(page, baseURL);
+  for (const [state, code, label] of [
+    ['Cundinamarca', '25898006', 'CARTAGENA, ZIPACON (C/MARCA)'],
+    ['Bolivar', '13001000', 'CARTAGENA (BOL)'],
+    ['Caqueta', '18150000', 'CARTAGENA DEL CHAIRA (CAQ)'],
+    ['San Andres y Providencia', '88564000', 'PROVIDENCIA (S/ANDRES)'],
+  ]) {
+    await chooseCity(page, state, code);
+    await waitForReview(page);
+    await expect(page.locator('#billing_city option:checked')).toHaveText(label);
+    await expect(page.locator('#billing_city option').first()).toContainText('Selecciona');
+  }
+  const english = /\b(?:select an option|select a state|billing address|your order|place order|order notes|log in|remember me|lost your password|email address|username|register|shipping address)\b/i;
+  expect(await page.locator('body').innerText()).not.toMatch(english);
+  await page.goto(origin + '/my-account/');
+  await expect(page.locator('input[type="password"]').first()).toBeAttached();
+  expect(await page.locator('body').innerText()).not.toMatch(english);
+});
+
+async function instagramCheckout(page, baseURL, analytics) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await startCheckout(page, baseURL, undefined, true);
+  await startCheckout(page, baseURL, undefined, true, analytics);
   await page.evaluate(() => {
-    window.checkoutStages = [];
-    document.addEventListener('bsc:checkout', event => window.checkoutStages.push(event.detail));
+    document.addEventListener('bsc:checkout', event => {
+      const stages = JSON.parse(sessionStorage.getItem('qaStages') || '[]');
+      sessionStorage.setItem('qaStages', JSON.stringify([...stages, event.detail]));
+    });
   });
   const requests = [];
+  const payment = origin + '/checkout/order-pay/123/?key=local-qa';
+  await page.route(payment, route => route.fulfill({ contentType: 'text/html', body: '<p>Wompi QA</p>' }));
   await page.route('**/*wc-ajax=checkout*', route => {
     if (new URL(route.request().url()).origin !== origin) return route.abort();
     requests.push(new URLSearchParams(route.request().postData()));
+    if (analytics) return route.fulfill({ json: { result: 'success', redirect: payment } });
     return route.fulfill({ json: { result: 'failure', messages: '<div class="woocommerce-error">QA</div>' } });
   });
   await expect(page.locator('#billing_state option[value="Cundinamarca"]')).toContainText('Bogotá');
@@ -97,11 +135,30 @@ test('@webkit Instagram guest can fix the email and continue without a postal co
   expect(requests[0].get('billing_phone')).toBe('3001234567');
   expect(requests[0].get('billing_city')).toBe(city);
   expect(requests[0].get('payment_method')).toBe('wompi');
-  expect(await page.evaluate(() => window.checkoutStages)).toEqual([
+  expect(requests[0].get('bsc_ga4_client_id')).toBe(analytics ? '321.1710000001' : null);
+  expect(requests[0].get('bsc_ga4_session_id')).toBe(analytics ? '1710000002' : null);
+  if (analytics) {
+    await page.waitForURL(payment);
+    const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('qaEvents')));
+    const names = events.map(e => e[0]);
+    const steps = ['view_item', 'add_to_cart', 'begin_checkout', 'add_shipping_info', 'form_validated', 'add_payment_info', 'checkout_accepted'];
+    expect(names.filter(n => steps.includes(n))).toEqual(steps);
+    expect(names).toEqual(expect.arrayContaining(['cta_click','checkout_section','checkout_field_error','checkout_retry','shipping_quote']));
+    expect(events.find(e => e[0] === 'add_payment_info')[1]).toMatchObject({ payment_type: 'wompi', currency: 'COP' });
+    expect(names).not.toContain('purchase');
+    expect(JSON.stringify(events)).not.toMatch(/prueba@example|3001234567|Calle de prueba|billing_/i);
+  }
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('qaStages')))).toEqual([
     { stage: 'form_validation' }, { stage: 'form_validated' },
   ]);
   expect(errors).toEqual([]);
-});
+}
+
+for (const analytics of [false, true]) {
+  test('@webkit Instagram guest can fix the email and continue without a postal code · GA ' + analytics, async ({ page, baseURL }) => {
+    await instagramCheckout(page, baseURL, analytics);
+  });
+}
 
 test('@webkit a guest sees the same quote in the bag and payment section in all three zones', async ({ page, baseURL }) => {
   await startCheckout(page, baseURL);

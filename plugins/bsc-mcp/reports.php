@@ -244,6 +244,9 @@ final class Reports {
 				'abandoned_cart_email',
 				'abandoned_cart_recovered',
 				'abandoned_cart_converted',
+				'abandoned_cart_order',
+				'abandoned_cart_paid',
+				'abandoned_cart_recovered_paid',
 			),
 			0
 		);
@@ -258,10 +261,12 @@ final class Reports {
 		);
 		$items  = array();
 		$daily  = array();
+		$cart_days = 0;
 		$end    = new \DateTimeImmutable( $to, wp_timezone() );
 		for ( $date = new \DateTimeImmutable( $from, wp_timezone() ); $date <= $end; $date = $date->modify( '+1 day' ) ) {
 			$day = $date->format( 'Y-m-d' );
 			if ( is_array( $store['days'][ $day ] ?? null ) ) {
+				$cart_days += (int) isset( $store['days'][ $day ]['abandoned_cart_paid'] );
 				foreach ( array_keys( $events ) as $key ) {
 					$value           = max( 0, (int) ( $store['days'][ $day ][ $key ] ?? 0 ) );
 					$events[ $key ] += $value;
@@ -337,7 +342,11 @@ final class Reports {
 		}
 		usort( $items, static fn( $a, $b ) => $a['views'] === $b['views'] ? $a['id'] <=> $b['id'] : $b['views'] <=> $a['views'] );
 		$threshold = (float) get_option( 'bsc_free_shipping_threshold', 300000 );
-		return compact( 'events', 'daily', 'web', 'items', 'threshold' );
+		if ( ! $cart_days ) {
+			unset( $events['abandoned_cart_order'], $events['abandoned_cart_paid'], $events['abandoned_cart_recovered_paid'] );
+		}
+		$cart_windows = function_exists( 'bsc_abandoned_cart_windows' ) ? bsc_abandoned_cart_windows( $from, $to ) : null;
+		return compact( 'events', 'daily', 'web', 'items', 'threshold', 'cart_days', 'cart_windows' );
 	}
 
 	/**
@@ -457,6 +466,8 @@ final class Reports {
 	 */
 	private static function sales( string $range ): array {
 		$total = array();
+		$ga4_delivery = function_exists( 'bsc_metrics_delivery_totals' ) && function_exists( 'bsc_metrics_delivery_state' )
+			? bsc_metrics_delivery_totals() : null;
 		self::add_amount( $total, true, 0.0 );
 		$days     = array();
 		$channels = array();
@@ -482,6 +493,9 @@ final class Reports {
 				$date               = $refund ? $event->get_date_created() : $order->get_date_paid();
 				$day                = wp_date( 'Y-m-d', $date->getTimestamp() );
 				$via                = self::channel( $order );
+				if ( 'web' === $via && is_array( $ga4_delivery ) ) {
+					++$ga4_delivery[ $refund ? 'refund' : 'purchase' ][ bsc_metrics_delivery_state( $event, $order ) ];
+				}
 				$sum                = (float) ( $refund ? $event->get_amount() : $order->get_total() );
 				$days[ $day ]     ??= array();
 				$channels[ $via ] ??= array();
@@ -491,7 +505,7 @@ final class Reports {
 			}
 		}
 		ksort( $days );
-		return compact( 'total', 'days', 'channels', 'excluded' );
+		return compact( 'total', 'days', 'channels', 'excluded', 'ga4_delivery' );
 	}
 
 	/**
@@ -632,7 +646,7 @@ final class Reports {
 	}
 
 	/**
-	 * Expose only four counters, never a cart record.
+	 * Expose only aggregate counters, never a cart record.
 	 *
 	 * @throws \RuntimeException If the BSC snapshot helper is unavailable.
 	 */
@@ -642,8 +656,10 @@ final class Reports {
 		}
 		$snapshot = bsc_metrics_get_abandoned_cart_snapshot();
 		$counts   = array();
-		foreach ( array( 'active', 'reminded', 'recovered', 'converted' ) as $key ) {
-			$counts[ $key ] = (int) $snapshot[ $key ];
+		foreach ( array( 'active', 'reminded', 'recovered', 'converted', 'ordered', 'legacy', 'recovered_paid' ) as $key ) {
+			if ( isset( $snapshot[ $key ] ) ) {
+				$counts[ $key ] = (int) $snapshot[ $key ];
+			}
 		}
 		return array( 'counts' => $counts );
 	}

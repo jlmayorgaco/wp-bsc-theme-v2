@@ -9,10 +9,14 @@ require dirname( __DIR__ ) . '/plugins/bsc-mcp/reconciliation.php';
 final class WC_Order {
 	public function __construct( public int $id, public string $tx, public string $pending = '', public bool $verified = false ) {}
 	public function get_id() { return $this->id; }
+	public function get_date_created() { return new DateTimeImmutable( '-' . $this->id . ' days' ); }
 	public function get_transaction_id() { return $this->tx; }
 	public function get_currency() { return 'COP'; }
 	public function get_total() { return 25000; }
 	public function get_meta( $key, $single ) {
+		if ( '_bsc_wompi_receipt_stage' === $key ) {
+			return match ( $this->id ) { 2 => 'prepared', 15 => 'checkout', default => 'other' };
+		}
 		return '_bsc_wompi_pending_id' === $key ? $this->pending : ( $this->verified ? $this->tx : '' );
 	}
 }
@@ -85,6 +89,8 @@ foreach ( array( 'matched_paid', 'no_id', 'declined', 'approved_not_recorded' ) 
 	$assert( 1 === $a['totals'][ $name ] );
 }
 $assert( 1 === $a['reasons']['authentication'] );
+$assert( 4 === $a['age_groups']['h24']['eligible'] && 1 === $a['age_groups']['h24']['no_id'] && 0 === $a['age_groups']['d7']['eligible'] );
+$assert( array( 'checkout' => 0, 'prepared' => 1, 'unknown' => 0 ) === $a['no_id_stages'] );
 $assert( ! preg_match( '/private|fixture|verified-1|rejected-3|unrecorded-4/', json_encode( $a ) ) );
 $b = $run( $rows, 2 );
 $assert( 4 === $b['orders'] && null === $b['next_page'] && 2 === $b['retries'] );
@@ -96,6 +102,8 @@ $c = $run( array( new WC_Order( 9, 'denied-9' ), new WC_Order( 10, 'wrong-10' ),
 $assert( 3 === $c['incomplete'] && 1 === $c['attempts']['payment_link'] && 1 === $c['totals']['mismatch'] );
 $d = $run( array( new WC_Order( 13, 'void-13' ), new WC_Order( 14, 'tx-17' ), new WC_Order( 15, '../../bad' ) ) );
 $assert( 1 === $d['totals']['voided'] && 1 === $d['totals']['mismatch'] && 1 === $d['totals']['no_id'] );
+$assert( 1 === $d['no_id_stages']['checkout'] );
+$assert( 1 === $run( array( new WC_Order( 16, '' ) ) )['no_id_stages']['unknown'] );
 Wompi_Portal_Pagos_Main::$test = true;
 $n = $calls;
 $assert( 3 === $run( $rows )['totals']['unknown'] && $calls === $n );

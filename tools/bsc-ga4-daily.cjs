@@ -1,12 +1,20 @@
 'use strict';
 // Read-only Google Analytics Data API. Reports aggregate event counts, never user or transaction identifiers.
+const observations = [
+  'view_promotion', 'select_promotion', 'search_no_results', 'back_in_stock_request',
+  'search_result_select', 'search_suggestions_error', 'catalog_filter_apply', 'catalog_sort_change',
+  'catalog_no_results', 'catalog_load_error', 'product_option_select', 'product_option_required',
+  'cart_add_error', 'coupon_result',
+];
+const { spec, places } = require('../js/analytics-journey.js');
+const journey = Object.keys(spec);
 const events = [
   'page_view', 'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'remove_from_cart', 'view_cart',
   'begin_checkout', 'add_shipping_info', 'add_payment_info', 'form_validated', 'checkout_accepted',
-  'wompi_step', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
+  'wompi_step', 'checkout_error', 'purchase', 'refund', 'whatsapp_click', ...observations, ...journey,
 ];
 const checkoutErrorStages = [
-  'form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission',
+  'form_validation', 'gateway_unavailable', 'city_load', 'shipping', 'order_review', 'order_submission',
   'wompi_timeout', 'wompi_load_error', 'wompi_unavailable', 'wompi_open_error',
 ];
 
@@ -74,7 +82,14 @@ function report(data, days, stageData = null) {
     if (counts.begin_checkout > counts.form_validated) checks.push('Conteo diario: hay más inicios de checkout que validaciones locales. Revisar consentimiento y errores del formulario.');
     if (counts.form_validated > counts.checkout_accepted) checks.push('Conteo diario: hay más validaciones que aceptaciones de WooCommerce. Contrastar errores y pedidos creados.');
     if (counts.checkout_error) checks.push('Revisar errores al enviar pedidos y estados de Wompi.');
-    return { date, counts, checkout_errors_by_stage: hasStageBreakdown ? (errorsByDay.get(date) || {}) : null, checks };
+    const stages = errorsByDay.get(date);
+    const detail = Object.keys(stages).length ? stages : null;
+    const classified = detail ? Object.values(detail).reduce((sum, value) => sum + value, 0) : null;
+    const remaining = classified === null || classified > counts.checkout_error ? null : counts.checkout_error - classified;
+    if (classified > counts.checkout_error) checks.push('El desglose supera al total de errores. Repetir ambas lecturas del día.');
+    if (remaining > 0) checks.push('Hay errores sin etapa identificada. La cobertura es parcial.');
+    return { date, counts, checkout_errors_by_stage: detail,
+      checkout_error_coverage: { classified, unclassified: remaining }, checks };
   });
   return { notes, daily };
 }
@@ -88,7 +103,7 @@ async function readDaily({ property, token, end, count, request = fetch }) {
     dateRanges: [{ startDate: days[0], endDate: days.at(-1) }],
     dimensions: [{ name: 'date' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }],
     dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: events, caseSensitive: true } } },
-    limit: '2000',
+    limit: String(Math.max(events.length, checkoutErrorStages.length) * days.length),
   };
   try {
     response = await request('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':runReport', {
@@ -143,7 +158,7 @@ async function runDaily(args = process.argv.slice(2), env = process.env) {
   return daily;
 }
 
-module.exports = { daysEnding, report, readDaily, runDaily };
+module.exports = { daysEnding, report, readDaily, runDaily, observations, journey, spec, places };
 
 if (require.main === module) {
   runDaily().then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {

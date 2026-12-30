@@ -16,6 +16,8 @@ function get_option( $name ) { return true; }
 function get_transient( $name ) { return true; }
 function get_page_template_slug( $id ): string { return ''; }
 function update_post_meta( ...$args ): void {}
+function get_post_status( $id ) { return 'publish'; }
+function update_option( ...$args ): void {}
 
 class WC_Order {
 	public function __construct( private string $status, private bool $paid, private string $method = 'cash', private string $transaction = '' ) {}
@@ -28,7 +30,7 @@ class WC_Order {
 $pages = array();
 $insertions = array();
 $lookups = array();
-foreach ( array( 'login', 'register', 'mi-cuenta', 'mi-cuenta/bubble-points', 'product-category', 'bubble-creators', 'shipping-returns', 'faq', 'contact-us', 'registro-familia-bubbles' ) as $index => $path ) {
+foreach ( array( 'login', 'register', 'mi-cuenta', 'mi-cuenta/bubble-points', 'product-category', 'bubble-creators', 'shipping-returns', 'faq', 'contact-us', 'cookies', 'privacy', 'registro-familia-bubbles' ) as $index => $path ) {
 	$pages[ $path ] = (object) array( 'ID' => $index + 1 );
 }
 function get_page_by_path( $path ) {

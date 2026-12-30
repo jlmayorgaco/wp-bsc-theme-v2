@@ -182,7 +182,10 @@ function bsc_ga4_order_from_confirmation(): ?WC_Order {
 function bsc_ga4_checkout_data(): array {
 	$items = bsc_ga4_get_cart_items();
 	$tiers = array();
-	if ( $items && WC()->cart->needs_shipping() && WC()->cart->has_calculated_shipping() && WC()->customer->has_calculated_shipping() ) {
+	$physical = $items && WC()->cart->needs_shipping();
+	// A Colombian quote is ready with department, city and a selected rate. WooCommerce's
+	// full-address flag can still be false while optional address fields are empty.
+	if ( $physical && bsc_checkout_destination_is_complete( bsc_get_checkout_shipping_destination() ) ) {
 		$chosen = (array) WC()->session?->get( 'chosen_shipping_methods', array() );
 		foreach ( WC()->shipping()->get_packages() as $index => $package ) {
 			$rate = $package['rates'][ $chosen[ $index ] ?? '' ] ?? null;
@@ -201,6 +204,7 @@ function bsc_ga4_checkout_data(): array {
 		),
 		'cart'          => md5( wp_json_encode( array_map( static fn( array $item ): array => array( $item['item_id'], $item['quantity'], $item['item_variant'] ?? '', $item['price'] ), $items ) ) ),
 		'shipping_tier' => implode( ' / ', array_unique( $tiers ) ),
+		'shipping_state' => $tiers ? ( (float) WC()->cart->get_shipping_total() > 0 ? 'charged' : 'free' ) : ( $physical ? 'pending' : '' ),
 	);
 }
 
@@ -285,7 +289,13 @@ function bsc_ga4_output_page_events(): void {
 	} elseif ( is_wc_endpoint_url( 'order-received' ) ) {
 		$order = bsc_ga4_has_consent() ? bsc_ga4_order_from_confirmation() : null;
 		if ( $order && bsc_ga4_purchase_trackable( $order ) && ! $order->get_meta( BSC_GA4_DELIVERED, true ) ) {
+			if ( $order->get_meta( BSC_GA4_PENDING, true ) ) {
+				bsc_ga4_complete_wompi_context( $order );
+			}
 			if ( bsc_ga4_server_context( $order ) && bsc_ga4_queue_event( 'purchase', $order->get_id() ) ) {
+				return;
+			}
+			if ( ! bsc_ga4_allow_browser_purchase( $order ) ) {
 				return;
 			}
 			$event_name = 'purchase';

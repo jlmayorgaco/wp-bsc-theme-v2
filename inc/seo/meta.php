@@ -104,6 +104,23 @@ function bsc_seo_category_section( WP_Term $term ): string {
 }
 
 /**
+ * Defaults for category pages without an editorial override.
+ */
+function bsc_seo_shopping_guide( WP_Term $term ): array {
+	$guides = array(
+		'sk-rutina-s10-protectores-solares-crema' => array(
+			'title'       => 'Protectores solares coreanos en Colombia',
+			'description' => 'Compara protectores solares coreanos en crema, sérum y barra. Revisa el acabado, la cantidad, el precio en pesos colombianos y las unidades disponibles.',
+		),
+		'sk-tipo-piel-grasa' => array(
+			'title'       => 'Skincare coreano para piel grasa en Colombia',
+			'description' => 'Encuentra skincare coreano para piel grasa. Compara texturas, acabados y tamaños de limpiadores, hidratantes y protectores solares. Consulta precios en COP.',
+		),
+	);
+	return $guides[ $term->slug ] ?? array();
+}
+
+/**
  * Build the title for the current request.
  */
 function bsc_seo_get_current_title(): string {
@@ -140,6 +157,12 @@ function bsc_seo_get_current_title(): string {
 			return $seo_title;
 		}
 
+		if ( is_page( 'contact-us' ) ) {
+			return 'Tienda de skincare coreano en Bogotá | ' . get_bloginfo( 'name' );
+		}
+		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+			return 'Talleres de skincare coreano en Bogotá | ' . get_bloginfo( 'name' );
+		}
 		$title = $post_id ? get_the_title( $post_id ) : '';
 		if ( 'Cart' === $title && function_exists( 'is_cart' ) && is_cart() ) {
 			$title = 'Carrito';
@@ -155,6 +178,10 @@ function bsc_seo_get_current_title(): string {
 			$seo_title = bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_title' );
 			if ( '' !== $seo_title ) {
 				return $seo_title;
+			}
+			$guide = bsc_seo_shopping_guide( $term );
+			if ( $guide ) {
+				return $guide['title'] . ' | ' . get_bloginfo( 'name' );
 			}
 			$section = bsc_seo_category_section( $term );
 			$name    = bsc_get_product_category_display_name( $term );
@@ -209,7 +236,7 @@ function bsc_seo_get_current_description(): string {
 		}
 
 		if ( is_page( 'contact-us' ) ) {
-			return 'Contacta a Bubbles Skin Care para resolver dudas sobre productos, pedidos, envíos, rutinas de skincare coreano y talleres en Bogotá.';
+			return 'Visita Bubbles Skin Care en Bogotá, carrera 15 #93A-62, oficina 101. Abrimos de lunes a sábado de 10 a. m. a 6 p. m. Consulta existencias por WhatsApp.';
 		}
 
 		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
@@ -242,6 +269,10 @@ function bsc_seo_get_current_description(): string {
 				return $term_description;
 			}
 
+			$guide = bsc_seo_shopping_guide( $term );
+			if ( $guide ) {
+				return bsc_seo_trim_text( $guide['description'] );
+			}
 			$section = bsc_seo_category_section( $term );
 			$name    = bsc_get_product_category_display_name( $term );
 			if ( $section ) {
@@ -395,6 +426,9 @@ function bsc_seo_get_primary_image_url(): string {
 		}
 	}
 
+	if ( is_page() && function_exists( 'bsc_guide_kind' ) && bsc_guide_kind() ) {
+		return bsc_guide_image( get_queried_object() );
+	}
 	$default_image_url = esc_url_raw( (string) get_option( 'bsc_seo_default_image_url', '' ) );
 	if ( '' !== $default_image_url ) {
 		return $default_image_url;
@@ -518,6 +552,9 @@ function bsc_seo_output_meta_tags(): void {
 	$image       = bsc_seo_get_primary_image_url();
 	$product     = bsc_seo_get_current_product();
 	$type        = $product ? 'product' : 'website';
+	if ( is_page() && function_exists( 'bsc_guide_kind' ) && 'article' === bsc_guide_kind() ) {
+		$type = 'article';
+	}
 
 	if ( $product && '' !== $product->get_price() ) {
 		$choice = bsc_shopping_selected( $product );
@@ -999,8 +1036,7 @@ add_action( 'template_redirect', 'bsc_seo_redirect_duplicate_bubble_points', 1 )
 /**
  * Include navigable groups whose products are assigned only to children. Core
  * term counts omit those hubs and include empty grids from sold-out inventory.
- * Keep editorial pages, even if they are temporarily out of stock. Never
- * redirect, deindex or remove the product pages on account of stock alone.
+ * Only categories with at least one sellable product are listed (VEN-13).
  */
 function bsc_seo_catalog_sitemap_ids(): ?array {
 	if ( ! class_exists( 'BSC_Catalog_Product_Query' ) ) {
@@ -1030,17 +1066,8 @@ function bsc_seo_catalog_sitemap_ids(): ?array {
 			$ids[ (int) $parent ] = true;
 		}
 	}
-	foreach ( $terms as $term ) {
-		// Do not introduce unused taxonomy placeholders that only have seed copy.
-		if ( ! empty( $ids[ $term->term_id ] ) || (int) $term->count < 1 ) {
-			continue;
-		}
-		if ( '' !== bsc_seo_trim_text( $term->description )
-			|| '' !== bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_bottom_copy' )
-			|| bsc_seo_get_term_faqs( $term->term_id ) ) {
-			$ids[ $term->term_id ] = true;
-		}
-	}
+	// A category or brand without available products stays out of the sitemap, even with
+	// editorial copy. Its URL still loads and returns as soon as something is restocked.
 	return array_keys( $ids );
 }
 
@@ -1166,11 +1193,46 @@ function bsc_seo_filter_robots_txt( string $output, bool $is_public ): string {
 		'Disallow: /*max_price=',
 	);
 	$sitemap = home_url( '/wp-sitemap.xml' );
-	// Core normally supplies the index already. Leave any other providers intact.
-	if ( ! preg_match( '~^Sitemap:\h*' . preg_quote( $sitemap, '~' ) . '\h*\r?$~mi', $output ) ) {
-		$lines[] = 'Sitemap: ' . $sitemap;
+	// Core and other providers can both announce this index. Paths are case-sensitive.
+	$index_pattern = '~^\h*(?i:sitemap)\h*:\h*' . preg_quote( $sitemap, '~' ) . '\h*(?:#.*)?$~';
+	$result        = array();
+	$agents        = array();
+	$in_rules      = false;
+	$insert_at     = null;
+	foreach ( preg_split( '/\r\n|\n|\r/', rtrim( $output ) ) as $line ) {
+		if ( preg_match( $index_pattern, $line ) ) {
+			continue;
+		}
+		if ( preg_match( '/^\h*user-agent\h*:\h*([^\s#]+)/i', $line, $agent ) ) {
+			if ( $in_rules ) {
+				$agents   = array();
+				$in_rules = false;
+			}
+			$agents[] = $agent[1];
+		} elseif ( preg_match( '/^\h*(allow|disallow)\h*:\h*([^\s#]*)/i', $line, $rule ) ) {
+			$in_rules = true;
+			if ( array( '*' ) === $agents ) {
+				$insert_at = count( $result ) + 1;
+				if ( 'disallow' === strtolower( $rule[1] ) ) {
+					$lines = array_diff( $lines, array( 'Disallow: ' . $rule[2] ) );
+				}
+			}
+		}
+		$result[] = $line;
 	}
 
-	return rtrim( $output ) . "\n" . implode( "\n", $lines ) . "\n";
+	// Never append storefront restrictions to a specific crawler's group.
+	if ( null === $insert_at ) {
+		if ( array( '*' ) !== $agents ) {
+			if ( $agents && ! $in_rules ) {
+				$result[] = 'Disallow:';
+			}
+			$result[] = 'User-agent: *';
+		}
+		$insert_at = count( $result );
+	}
+	array_splice( $result, $insert_at, 0, $lines );
+	$result[] = 'Sitemap: ' . $sitemap;
+	return implode( "\n", $result ) . "\n";
 }
 add_filter( 'robots_txt', 'bsc_seo_filter_robots_txt', 20, 2 );

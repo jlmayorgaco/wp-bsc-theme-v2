@@ -303,6 +303,7 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 	<?php endif; ?>
 
 	<?php get_template_part( 'components/products/reviews', null, array( 'product' => $product ) ); ?>
+	<?php bsc_guide_related_link( $product->get_slug() ); ?>
 
 	<div class="bsc__product-recommendations">
 		<div class="section__container">

@@ -409,7 +409,8 @@ class BSC_Growth_CRM {
 		return count(
 			array_filter(
 				bsc_abandoned_cart_get_rows(),
-				static fn( array $row ): bool => strtolower( (string) ( $row['email'] ?? '' ) ) === strtolower( $email ) && empty( $row['converted_at'] )
+				static fn( array $row ): bool => strtolower( (string) ( $row['email'] ?? '' ) ) === strtolower( $email )
+					&& empty( $row['converted_at'] ) && empty( $row['stopped_at'] ) && empty( $row['recovered_at'] )
 			)
 		);
 	}

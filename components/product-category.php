@@ -223,6 +223,9 @@ class BSCShopPage {
 			return false;
 		}
 
+		if ( function_exists( 'bsc_catalog_id_is_sellable' ) ) {
+			return bsc_catalog_id_is_sellable( $product_id );
+		}
 		if ( class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $product_id ) ) {
 			return BSC_Stock::get_total_stock( $product_id ) > 0;
 		}
@@ -479,7 +482,8 @@ class BSCShopPage {
 
 		$this->renderBreadcrumbs( null, null, $cat );
 
-		echo "<h1 class='bsc__title bsc-hero__subtitle bsc__title--subcategory'>" . esc_html( bsc_get_product_category_display_name( $cat ) ) . '</h1>';
+		$heading = 'group-skin-care' === $cat->slug ? 'Skincare coreano en Colombia' : bsc_get_product_category_display_name( $cat );
+		echo "<h1 class='bsc__title bsc-hero__subtitle bsc__title--subcategory'>" . esc_html( $heading ) . '</h1>';
 
 		if (!empty( $cat->description )) {
 			echo "<p class='bsc__description bsc__description--description-category'>" . wp_kses_post( $cat->description ) . '</p>';
@@ -713,8 +717,9 @@ class BSCShopPage {
 		$this->renderPagination( $products_query );
 		echo '</div>'; // .shop__products-region
 		echo '</div>'; // .shop__catalog-layout
-		if ( function_exists( 'bsc_seo_render_product_category_content' ) ) {
+		if ( ! is_paged() && ! bsc_seo_has_filter_query() && function_exists( 'bsc_seo_render_product_category_content' ) ) {
 			bsc_seo_render_product_category_content( $cat );
+			bsc_guide_related_link( $cat->slug );
 		}
 		echo '</section>';
 		echo '</section>';
@@ -755,8 +760,9 @@ class BSCShopPage {
 
 		$this->renderPagination( $products_query );
 
-		if ( function_exists( 'bsc_seo_render_product_category_content' ) ) {
+		if ( ! is_paged() && ! bsc_seo_has_filter_query() && function_exists( 'bsc_seo_render_product_category_content' ) ) {
 			bsc_seo_render_product_category_content( $cat );
+			bsc_guide_related_link( $cat->slug );
 		}
 
 		echo '</section></div>';

@@ -52,6 +52,16 @@ try {
 	$GLOBALS['wp_query'] = $query_before_sitemap;
 }
 bsc_storefront_assert( 1 === substr_count( bsc_seo_filter_robots_txt( $sitemap . "\n", true ), $sitemap ), 'Keep a single sitemap directive when WordPress already supplied it' );
+$custom = "User-agent: *\r\nDisallow: /cart/\r\nUser-agent: ExampleBot\r\nAllow: /\r\nSitemap: https://example.org/other.xml\r\n";
+$mixed  = $custom . $sitemap . "\r\n  sItEmAp :\t" . home_url( '/wp-sitemap.xml' ) . " # duplicate\r\n";
+$robots = bsc_seo_filter_robots_txt( $mixed, true );
+bsc_storefront_assert( 1 === substr_count( $robots, home_url( '/wp-sitemap.xml' ) ) && str_contains( $robots, 'https://example.org/other.xml' ), 'Deduplicate the store index and preserve other providers' );
+bsc_storefront_assert( 1 === substr_count( $robots, 'Disallow: /cart/' ) && ! str_contains( strstr( $robots, 'User-agent: ExampleBot' ), 'Disallow:' ), 'Storefront restrictions belong only to the wildcard group' );
+bsc_storefront_assert( $robots === bsc_seo_filter_robots_txt( $robots, true ), 'Applying the robots filter twice is safe' );
+bsc_storefront_assert( $mixed === bsc_seo_filter_robots_txt( $mixed, false ), 'Private site robots output stays unchanged' );
+$shared = "User-agent: *\nUser-agent: ExampleBot\nAllow: /\n";
+bsc_storefront_assert( str_starts_with( bsc_seo_filter_robots_txt( $shared, true ), $shared . "User-agent: *\n" ), 'Keep consecutive agent names together without changing their shared rules' );
+bsc_storefront_assert( str_contains( bsc_seo_filter_robots_txt( "User-agent: ExampleBot\nAllow: /\n", true ), "User-agent: *\nDisallow: /cart/" ), 'Add a wildcard group when no default one exists' );
 bsc_storefront_assert( ! isset( bsc_seo_hide_blog_post_sitemap( array( 'home_slide' => true ) )['home_slide'] ), 'Internal slides do not appear in sitemaps' );
 $request = new WP();
 $request->matched_rule = 'home_slide/([^/]+)/?$';
@@ -90,6 +100,11 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 		if ( abs( (float) $schema['offers']['price'] - $expected ) >= 0.5 || false !== strpos( $schema['description'], 'contentReference' ) ) {
 			throw new RuntimeException( "Product schema mismatch for $id" );
 		}
+		$o = $schema["offers"];
+		$expected_rate = (float) $o["price"] >= 300000 ? 0 : bsc_get_other_shipping_price();
+		if ( "OfferShippingDetails" !== $o["shippingDetails"]["@type"] || "CO" !== $o["shippingDetails"]["shippingDestination"]["addressCountry"] || (float) $o["shippingDetails"]["shippingRate"]["value"] !== (float) $expected_rate || "MerchantReturnPolicy" !== $o["hasMerchantReturnPolicy"]["@type"] || "CO" !== $o["hasMerchantReturnPolicy"]["applicableCountry"] || isset( $o["priceValidUntil"] ) && ! $product->is_on_sale() ) {
+			throw new RuntimeException( "Shipping or returns missing in offer for $id" );
+		}
 		if ( $lowest ) {
 			++$options;
 			$different += (int) ( abs( $expected - wc_get_price_to_display( $product ) ) >= 0.5 );
@@ -119,3 +134,10 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 	}
 }
 bsc_storefront_assert( $checked > 0, "Verified $checked product offers, $options with available options, $different with a different parent price, $feed configurable feed items" );
+
+$org = bsc_seo_get_organization_schema();
+bsc_storefront_assert( 'MerchantReturnPolicy' === ( $org['hasMerchantReturnPolicy']['@type'] ?? '' ) && 5 === $org['hasMerchantReturnPolicy']['merchantReturnDays'], 'Organization carries the return policy' );
+bsc_storefront_assert( in_array( 'https://www.instagram.com/bubbles.skincare/', $org['sameAs'] ?? array(), true ) && in_array( 'https://www.tiktok.com/@bubblesskincare', $org['sameAs'] ?? array(), true ), 'Organization sameAs lists Instagram and TikTok' );
+$free = bsc_seo_offer_shipping_details( 300000.0 );
+$paid = bsc_seo_offer_shipping_details( 299999.0 );
+bsc_storefront_assert( 0 === $free['shippingRate']['value'] && bsc_get_other_shipping_price() === $paid['shippingRate']['value'], 'Free shipping applies exactly from the threshold' );

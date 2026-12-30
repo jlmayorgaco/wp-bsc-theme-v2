@@ -1518,6 +1518,11 @@ if (!function_exists( 'bsc_create_header_menu' )) {
 						if ( '' === $category_url ) {
 							continue;
 						}
+						// A category left without available products is not announced in the menu.
+						$menu_term = get_term_by( 'slug', sanitize_title( wp_basename( untrailingslashit( $path ) ) ), 'product_cat' );
+						if ( $menu_term instanceof WP_Term && function_exists( 'bsc_catalog_term_has_sellable_products' ) && ! bsc_catalog_term_has_sellable_products( (int) $menu_term->term_id ) ) {
+							continue;
+						}
 						$link = $category_url . substr( $link, strpos( $link, $path ) + strlen( $path ) );
 					}
 					if ( '' !== $link ) {
@@ -1679,7 +1684,12 @@ if (!function_exists( 'bsc_build_header_nav' )) {
 		$configs = bsc_get_header_menu_configs();
 		$workshops = array( 'name' => 'TALLERES', 'slug' => 'BSC_MENU_NAV_TALLERES', 'link' => bsc_workshops_public_url(), 'menus' => array() );
 		$contact_index = array_search( 'BSC_MENU_NAV_CONTACT', array_column( $configs, 'slug' ), true );
-		array_splice( $configs, false === $contact_index ? count( $configs ) : $contact_index, 0, array( $workshops ) );
+		$extras = array( $workshops );
+		$blog = bsc_guide_url( 'blog' );
+		if ( $blog ) {
+			$extras[] = array( 'name' => 'BLOG', 'slug' => 'BSC_MENU_NAV_BLOG', 'link' => $blog, 'menus' => array() );
+		}
+		array_splice( $configs, false === $contact_index ? count( $configs ) : $contact_index, 0, $extras );
 
 		foreach ( $configs as $config ) {
 			if (array_key_exists( 'enabled', $config ) && !$config['enabled']) {

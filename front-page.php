@@ -186,7 +186,7 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				</div>
 
 				<div class="bsc-kb-card__front">
-					<img class="bsc-kb-card__icon" loading="lazy" decoding="async" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25px">
+					<img class="bsc-kb-card__icon" loading="lazy" decoding="async" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25" height="25">
 					<p class="bsc-kb-text">
 						<?php echo wp_kses( $g['text'], array( 'strong' => array() ) ); ?>
 					</p>
@@ -216,7 +216,7 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		</div>
 		<div class="section__front">
 		<div class="section__container">
-		<img class="brands__title" loading="lazy" decoding="async" alt="" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
+		<img class="brands__title" loading="lazy" decoding="async" alt="" width="1024" height="256" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
 			<ul class="brands__items">
 		<?php
 		$brands = bsc_get_home_brand_items();
@@ -224,13 +224,18 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		foreach ( $brands as $brand ) {
 			$name      = (string) ( $brand['name'] ?? '' );
 			$slug      = (string) ( $brand['slug'] ?? '' );
-			$image_url = bsc_home_brand_get_image_url( $brand, 'medium' );
 			$brand_url = bsc_home_brand_get_link( $brand );
+			$brand_term = bsc_home_brand_get_term( $brand );
+			if ( $brand_term instanceof WP_Term && function_exists( 'bsc_catalog_term_has_sellable_products' ) && ! bsc_catalog_term_has_sellable_products( (int) $brand_term->term_id ) ) {
+				continue; // A brand with nothing available is not announced; its page still loads.
+			}
 
 			?>
 			<li class="brands__item" data-brand-name="<?php echo esc_attr( $name ); ?>" data-brand-slug="<?php echo esc_attr( $slug ); ?>">
 			<a href="<?php echo esc_url( $brand_url ); ?>">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $image_url ); ?>" alt="<?php echo esc_attr( 'Marca ' . $name ); ?>">
+				<?php
+				echo bsc_get_home_brand_image_html( $brand, 'Marca ' . $name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				?>
 			</a>
 			</li>
 			<?php
@@ -302,6 +307,19 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		</div>
 	</section>
 
+	<section class="bsc-guide-discover" aria-labelledby="bsc-discover-title">
+		<h2 id="bsc-discover-title">Skincare coreano en Colombia</h2>
+		<p>Compra online con envíos desde Bogotá o visítanos en el showroom. Si tienes dudas, te ayudamos a elegir tu rutina.</p>
+		<div class="bsc-guide-actions">
+			<a class="bsc-guide-button" href="<?php echo esc_url( bsc_guide_catalog_url() ); ?>">Comprar skincare</a>
+			<a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">Showroom en Bogotá</a>
+			<?php if ( bsc_guide_url( 'asesoria-skincare' ) ) : ?>
+				<a href="<?php echo esc_url( bsc_guide_url( 'asesoria-skincare' ) ); ?>">Asesoría personalizada</a>
+			<?php endif; ?>
+			<a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>">Talleres</a>
+		</div>
+	</section>
+
 	<section class="section home__contact--section">
 		<div class="home__contact__container">
 		<div class="home__contact__cols">
@@ -315,39 +333,47 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_wave.png' ); ?>"
 				alt="Wave"
+				width="101"
+				height="23"
 				>
 			</div>
 
-			<!-- BSC-021: blog mockup con badge "Próximamente" -->
-			<div class="home__contact__blog-row">
+			<?php $blog_url = bsc_guide_url( 'blog' ); ?>
+			<a class="home__contact__blog-row" href="<?php echo esc_url( $blog_url ?: home_url( '/contact-us/' ) ); ?>">
 				<img
 				class="home__contact__blog-card"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image1.png' ); ?>"
-				alt="Bubble Blog"
+				alt=""
+				width="427"
+				height="236"
 				>
 				<img
 				class="home__contact__blog-photo"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image2.png' ); ?>"
 				alt=""
+				width="163"
+				height="197"
 				>
 				<img
 				class="home__contact__blog-sticker"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image3.png' ); ?>"
 				alt=""
+				width="64"
+				height="64"
 				>
-				<div class="home__contact__blog-coming-soon">Próximamente</div>
-			</div>
+				<span class="bsc-guide-button"><?php echo $blog_url ? 'Leer las guías de skincare' : 'Visitar el showroom en Bogotá'; ?></span>
+			</a>
 			</div>
 
 			<!-- Right Column -->
 			<div class="home__contact__col home__contact__col--right">
 			<div class="home__contact__hearts">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
 			</div>
 
 			<p class="home__contact__description">
@@ -369,6 +395,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_final_image.png' ); ?>"
 				alt="BSC Skin Care First"
+				width="364"
+				height="187"
 			>
 			</div>
 

@@ -46,20 +46,38 @@ function bsc_metrics_wompi_created( array &$sales, WC_Order $order ): void {
 	++$sales['wompi_daily'][ $day ][ bsc_metrics_wompi_state( $order ) ];
 }
 
+/** Allowlist of checkout diagnostics. Never publish arbitrary order metadata. */
+function bsc_metrics_capture_labels(): array {
+	return array(
+		'no_consent'    => 'Sin permiso de analítica',
+		'revoked'       => 'Permiso retirado',
+		'no_receipt'    => 'Sin comprobante de permiso',
+		'no_client'     => 'Sin identificador de Google',
+		'no_stream'     => 'Falta el flujo de GA4',
+		'storage_error' => 'Error al guardar el contexto',
+	);
+}
+
 /** HTTP acceptance is not evidence that a transaction was included in the GA4 reports. */
 function bsc_metrics_delivery_state( $record, WC_Order $order ): string {
 	$flag = $record->get_meta( '_bsc_ga4_delivered', true );
 	if ( in_array( $flag, array( 'accepted', 'unconfirmed' ), true ) ) {
 		return $flag;
 	}
-	if ( ! $order->get_meta( '_bsc_ga4_order_context', true ) ) {
-		return 'no_context';
+	$context = $order->get_meta( '_bsc_ga4_order_context', true );
+	if ( ! $context ) {
+		$reason = $order->get_meta( '_bsc_ga4_capture', true );
+		return is_string( $reason ) && isset( bsc_metrics_capture_labels()[ $reason ] ) ? $reason : 'no_context';
+	}
+	if ( ! empty( $context['consent_key'] ) && 'denied' === get_transient( $context['consent_key'] ) ) {
+		return 'revoked';
 	}
 	return function_exists( 'bsc_ga4_server_context' ) && bsc_ga4_server_context( $order ) ? 'unverified' : 'ineligible';
 }
 
 function bsc_metrics_delivery_totals(): array {
-	$counts = array_fill_keys( array( 'accepted', 'unconfirmed', 'no_context', 'ineligible', 'unverified' ), 0 );
+	$counts = array_fill_keys( array( 'accepted', 'unconfirmed', 'no_context', 'ineligible', 'unverified' ), 0 )
+		+ array_fill_keys( array_keys( bsc_metrics_capture_labels() ), 0 );
 	return array( 'purchase' => $counts, 'refund' => $counts );
 }
 
@@ -76,18 +94,26 @@ function bsc_metrics_render_coverage( array $sales ): void {
 	<div class="bsc-growth-admin__channel-scroll" role="region" aria-label="Envíos a Google Analytics" tabindex="0">
 	<table class="widefat striped">
 	<caption class="screen-reader-text">Recepción de los eventos de servidor</caption>
-	<thead><tr><th>Evento</th><th>Total</th><th>HTTP 2xx</th><th>Sin contexto</th><th>Sin autorización o configuración vigente</th><th>Sin confirmar</th><th>Respuesta incierta</th></tr></thead>
+	<thead><tr><th>Estado del envío</th><th>Compras</th><th>Devoluciones</th></tr></thead>
 	<tbody>
-	<?php foreach ( array( 'purchase' => 'Compras', 'refund' => 'Devoluciones' ) as $key => $label ) : ?>
-		<?php $counts = $sales['ga4_delivery'][ $key ]; ?>
-		<tr><th scope="row"><?php echo esc_html( $label ); ?></th><td><?php echo (int) array_sum( $counts ); ?></td>
-		<?php foreach ( array( 'accepted', 'no_context', 'ineligible', 'unverified', 'unconfirmed' ) as $state ) : ?>
-			<td><?php echo (int) $counts[ $state ]; ?></td>
-		<?php endforeach; ?>
-		</tr>
+	<?php
+	$delivery = $sales['ga4_delivery'];
+	$labels   = array(
+		'accepted'    => 'HTTP 2xx',
+		'unverified'  => 'Sin confirmar',
+		'unconfirmed' => 'Respuesta incierta',
+		'ineligible'  => 'Sin autorización o configuración vigente',
+		'no_context'  => 'Sin contexto ni motivo registrado',
+	) + bsc_metrics_capture_labels();
+	foreach ( $labels as $state => $label ) :
+		?>
+		<tr><th scope="row"><?php echo esc_html( $label ); ?></th>
+		<td><?php echo (int) ( $delivery['purchase'][ $state ] ?? 0 ); ?></td>
+		<td><?php echo (int) ( $delivery['refund'][ $state ] ?? 0 ); ?></td></tr>
 	<?php endforeach; ?>
+	<tr><th scope="row">Total</th><td><?php echo (int) array_sum( $delivery['purchase'] ); ?></td><td><?php echo (int) array_sum( $delivery['refund'] ); ?></td></tr>
 	</tbody></table></div>
-	<p>Sin contexto incluye pedidos antiguos, consentimiento ausente o identificadores no disponibles. Contrasta los eventos sin confirmar con las acciones programadas y las transacciones de GA4 antes de reenviar.</p>
+	<p>Los pagos anteriores al diagnóstico pueden carecer de motivo. Respeta los permisos retirados o ausentes. Contrasta los envíos sin confirmar con las acciones programadas y las transacciones de GA4.</p>
 	<h2>Wompi por fecha de creación</h2>
 	<p>Estado actual por pedido web. Los porcentajes usan como base los pedidos del día. Solo se marca como vencida una cancelación automática registrada por WooCommerce.</p>
 	<?php

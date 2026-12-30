@@ -21,6 +21,7 @@
 
 .bsc-analytics-consent[hidden],
 .bsc-analytics-consent [hidden],
+body.mobile-menu-open .bsc-analytics-consent,
 body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analytics-consent {
   display: none;
 }
@@ -164,6 +165,16 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
     .footer__shopping-cart {
       right: 76px;
     }
+  }
+}
+
+.bsc .footer__legal-links {
+  margin: 0.5rem 0 0;
+  font-size: 0.8em;
+  text-transform: none;
+
+  a {
+    text-decoration: underline;
   }
 }
 

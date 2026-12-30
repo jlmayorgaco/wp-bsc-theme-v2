@@ -84,6 +84,42 @@ async function completeCheckout(page) {
   });
 }
 
+test('@webkit late Google identifiers are retried without delaying payment or surviving a permission change', async ({ page, context }) => {
+  await storefront(context);
+  await context.addCookies([{ url: origin, name: 'bsc_ga4_order_consent', value: 'invalid' }]);
+  await page.goto(origin + '/checkout/');
+  await page.waitForFunction(() => window.readyForCheckout);
+  const result = await page.evaluate(() => {
+    const form = document.forms.checkout;
+    const client = () => form.elements.bsc_ga4_client_id?.value;
+    const initial = client();
+    form.elements.bsc_ga4_client_id.remove();
+    let callbacks = [];
+    window.gtag = (op, id, name, cb) => { if (op === 'get') callbacks.push([name, cb]); };
+    const update = () => window.jQuery(document.body).trigger('updated_checkout', [{ result: 'success' }]);
+    update();
+    const fields = callbacks.map(([name]) => name);
+    callbacks[0][1]('bad-format');
+    const invalid = client();
+    update();
+    callbacks[1][1]('123.999');
+    const recovered = new FormData(form).get('bsc_ga4_client_id');
+    form.elements.bsc_ga4_client_id.remove();
+    const proceeds = form.dispatchEvent(new Event('submit', { cancelable: true }));
+    document.cookie = 'bsc_ga4_order_consent=' + 'a'.repeat(32) + '; Path=/';
+    callbacks[2][1]('999.999');
+    const rotated = client();
+    callbacks = [];
+    update();
+    document.cookie = 'bsc_analytics_consent=denied; Path=/';
+    for (const [field, cb] of callbacks) cb(field === 'client_id' ? '222.333' : 1700000001);
+    return { initial, fields, invalid, recovered, proceeds, rotated, denied: client(),
+      session: form.elements.bsc_ga4_session_id?.value };
+  });
+  expect(result).toEqual({ initial: '100.101', fields: ['client_id'], invalid: undefined, recovered: '123.999',
+    proceeds: true, rotated: undefined, denied: undefined, session: undefined });
+});
+
 test('@webkit reviewed alternatives expose a list and selection only with consent', async ({ page, context }) => {
   await storefront(context);
   for (const allowed of [true, false]) {
@@ -188,6 +224,26 @@ test('@webkit checkout errors are counted without text or customer data, only wi
   }
 });
 
+test('@webkit checkout uses the current shipping notice without reading its contents', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/radio/');
+    const signals = await page.evaluate(() => {
+      const group = document.createElement('div');
+      group.className = 'woocommerce-NoticeGroup-checkout';
+      document.querySelector('form[name="checkout"]').prepend(group);
+      for (const code of ['shipping', 'shipping', 'unexpected']) {
+        group.innerHTML = '<li data-bsc-checkout-stage="' + code + '">shipping sample@example.test</li>';
+        window.jQuery(document.body).trigger('checkout_error', [group.innerHTML]);
+      }
+      return window.measurements.filter(args => args[1] === 'checkout_error');
+    });
+    expect(signals).toEqual(allowed ? ['shipping', 'order_submission']
+      .map(stage => ['event', 'checkout_error', { send_to: 'G-TEST', checkout_stage: stage }]) : []);
+  }
+});
+
 test('@webkit stages are allowlisted and deduplicated independently with consent', async ({ page, context }) => {
   await storefront(context);
   for (const allowed of [true, false]) {
@@ -213,13 +269,15 @@ test('@webkit Wompi signals never carry a payment URL or imply a confirmed trans
       const send = state => document.dispatchEvent(new CustomEvent('bsc:wompi', { detail: { state, id: 'secret', url: location.href } }));
       send('closed');
       document.body.insertAdjacentHTML('beforeend', '<button data-bsc-wompi-open></button>');
-      ['load_error', 'load_error', 'web_checkout', 'opening', 'waiting', 'return', 'APPROVED', 'secret'].forEach(send);
+      ['load_error', 'load_error', 'unavailable', 'open_error', 'timeout', 'timeout', 'web_checkout',
+        'opening', 'waiting', 'return', 'APPROVED', 'DECLINED', 'secret'].forEach(send);
       return window.measurements;
     });
-    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED/);
+    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED|DECLINED/);
     const signals = calls.filter(args => args[0] === 'event' && args[1] !== 'begin_checkout');
-    expect(signals).toEqual(allowed ? ['load_error', 'web_checkout', 'opening', 'waiting', 'return']
-      .map(state => ['event', state === 'load_error' ? 'checkout_error' : 'wompi_step',
+    const failures = ['load_error', 'unavailable', 'open_error', 'timeout'];
+    expect(signals).toEqual(allowed ? [...failures, 'web_checkout', 'opening', 'waiting', 'return']
+      .map(state => ['event', failures.includes(state) ? 'checkout_error' : 'wompi_step',
         { send_to: 'G-TEST', checkout_stage: 'wompi_' + state }]) : []);
   }
 });

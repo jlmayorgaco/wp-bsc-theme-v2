@@ -310,6 +310,10 @@ class BSC_Products_Card {
 	}
 
 	public function render(): void {
+		// Last line of defence: no list, slider or AJAX response may show a sold-out product.
+		if ( $this->id > 0 && function_exists( 'bsc_catalog_product_is_sold_out' ) && bsc_catalog_hides_out_of_stock() && bsc_catalog_product_is_sold_out( $this->id ) ) {
+			return;
+		}
 		if ( function_exists( 'bsc_catalog_visible_items' ) && (
 			is_shop() || is_product_category() || is_search()
 			|| doing_action( 'wp_ajax_bsc_filter_products' ) || doing_action( 'wp_ajax_nopriv_bsc_filter_products' )

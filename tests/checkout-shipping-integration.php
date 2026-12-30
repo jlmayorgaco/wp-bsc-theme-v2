@@ -92,8 +92,13 @@ WC()->customer = new WC_Customer( 0, true );
 $cart          = WC()->cart;
 $zones         = array(
 	array( 'Cundinamarca', '11001000', 10000 ),
+	array( 'Cundinamarca', 'CARTAGENA, ZIPACON (C/MARCA) (25898006)', 10000 ),
+	array( 'Bolivar', 'CARTAGENA (BOL) (13001000)', 18000 ),
+	array( 'Caqueta', 'CARTAGENA DEL CHAIRA (CAQ) (18150000)', 18000 ),
 	array( 'Antioquia', '05001000', 18000 ),
 	array( 'San Andres y Providencia', '88001000', 38000 ),
+	array( 'San Andres y Providencia', '88564000', 38000 ),
+	array( 'San Andres y Providencia', 'SANTA CATALINA, PROVIDENCIA (S/ANDRES) (88564006)', 38000 ),
 );
 
 $cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 310000 ) ) );
@@ -105,6 +110,10 @@ foreach ( array( 299999, 300000, 300001 ) as $value ) {
 		$shipping = $value >= 300000 ? 0 : $cost;
 		$total    = $value + $shipping;
 		$summary  = bsc_get_checkout_summary_payload();
+		WC()->customer->set_calculated_shipping( false );
+		$tier = bsc_ga4_checkout_data()['shipping_tier'];
+		WC()->customer->set_calculated_shipping( true );
+		bsc_check_shipping( '' !== $tier && ! str_contains( $tier, $city ), 'Analytics has a rate without a full-address flag or city data' );
 		$html     = bsc_test_shipping_summary();
 		$order    = new BSC_Test_Shipping_Order();
 		WC()->checkout()->set_data_from_cart( $order );
@@ -163,6 +172,7 @@ bsc_check_shipping( 'Antioquia' === WC()->customer->get_billing_state() && '0500
 $fields['shipping_city'] = '';
 bsc_sync_customer_shipping_destination( $fields );
 bsc_check_shipping( '' === bsc_get_customer_checkout_destination()['city'], 'No billing city attached to another department' );
+bsc_check_shipping( '' === bsc_ga4_checkout_data()['shipping_tier'], 'No analytics quote for a cleared shipping city' );
 bsc_test_shipping_address( 'Cundinamarca', '' );
 $cart->calculate_totals();
 bsc_check_shipping( '' === WC()->customer->get_shipping_city() && 10000 === (int) $cart->get_shipping_total(), 'Previous island city cleared on department change' );
@@ -174,6 +184,7 @@ bsc_check_shipping( 'Por calcular' === $summary['shipping_total_html'] && 'Por c
 $cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 100000, true ) ) );
 $cart->calculate_totals();
 bsc_check_shipping( ! bsc_checkout_shipping_pending() && ! str_contains( bsc_test_shipping_summary(), 'review-summary__shipping' ) && wc_price( 100000 ) === bsc_get_checkout_summary_payload()['cart_total_html'], 'Virtual-only orders need no quote' );
+bsc_check_shipping( '' === bsc_ga4_checkout_data()['shipping_tier'], 'Virtual products do not create a GA4 shipping event' );
 
 $cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 100000 ) ) );
 bsc_test_shipping_address( 'Antioquia', '05001000' );
