@@ -52,6 +52,10 @@ function bsc_get_email_preview_definitions(): array {
 			'label'    => 'Complementa tu rutina coreana',
 			'template' => 'bsc-followup-repurchase.php',
 		),
+		'review-request'      => array(
+			'label'    => 'Pedir reseña tras la entrega',
+			'template' => 'bsc-review-request.php',
+		),
 		'abandoned-cart'      => array(
 			'label'    => 'Carrito abandonado',
 			'template' => 'bsc-abandoned-cart.php',
@@ -321,6 +325,19 @@ function bsc_get_email_preview_context( string $slug ): array {
 				'shop_url'        => $shop_url,
 				'account_url'     => $account_url,
 				'order'           => $order,
+			);
+
+		case 'review-request':
+			return array(
+				'order'         => $order,
+				'customer_name' => 'Preview Customer',
+				'products'      => array(
+					array(
+						'id'   => $product->get_id(),
+						'name' => $product->get_name(),
+						'url'  => get_permalink( $product->get_id() ) . '#bsc-reviews',
+					),
+				),
 			);
 
 		case 'abandoned-cart':

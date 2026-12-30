@@ -500,6 +500,12 @@ function bsc_get_email_template_manifest(): array {
 			'file'    => 'bsc-followup-repurchase.php',
 		),
 		array(
+			'slug'    => 'review-request',
+			'label'   => 'Pedir reseña tras la entrega',
+			'trigger' => 'Un solo envio N dias despues de la entrega, apagado por defecto',
+			'file'    => 'bsc-review-request.php',
+		),
+		array(
 			'slug'    => 'abandoned-cart',
 			'label'   => 'Carrito abandonado',
 			'trigger' => 'Cron horario segun ultima actividad de checkout',
