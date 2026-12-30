@@ -14,6 +14,8 @@ $customer = 0;
 $mail_attempts = $tests = 0;
 $allowed = false;
 $gate = true;
+$pending_orders = array();
+$before_reminder_send = null;
 
 function add_action( $name, $fn, ...$rest ) { $GLOBALS['hooks'][ $name ][] = $fn; }
 function add_filter( $name, $fn, ...$rest ) { add_action( $name, $fn ); }
@@ -43,11 +45,15 @@ function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
 function get_permalink( $id ) { return ''; }
 function wp_get_attachment_image_url( ...$args ) { return ''; }
 function wc_get_checkout_url() { return '/checkout/'; }
+function wc_get_page_permalink( $page ) { return '/shop/'; }
+function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
 function wc_price( $value ) { return (string) $value; }
 function bsc_metrics_record_counter( $key ) { $GLOBALS['metrics'][] = $key; }
+function bsc_send_email_from_template( ...$args ) { return true; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function WC() { return $GLOBALS['wc']; }
 function wc_get_order( $id ) { return new WC_Order(); }
+function wc_get_orders( $args ) { return $GLOBALS['pending_orders']; }
 function wc_get_product( $id ) { return 42 === $id ? new WC_Product() : false; }
 function bsc_cart_item_stock_key( $line ) { return $line['bsc_product_variant_key']; }
 function bsc_cart_item_has_enough_stock( $line, $qty ) { return $qty <= 3; }
@@ -63,8 +69,15 @@ function bsc_marketing_reminder_send( $kind, $subject, $send ) {
 	if ( true !== $decision ) {
 		return 'issue_open' === $decision ? 'suppressed' : 'blocked';
 	}
-	++$GLOBALS['mail_attempts'];
-	return 'sent'; // No mail transport or template is invoked.
+	if ( is_callable( $GLOBALS['before_reminder_send'] ) ) {
+		( $GLOBALS['before_reminder_send'] )();
+	}
+	$sent = $send(); // The template adapter is a local stub; no mail transport is invoked.
+	if ( true === $sent ) {
+		++$GLOBALS['mail_attempts'];
+		return 'sent';
+	}
+	return 'failed';
 }
 
 final class CaptureResult extends RuntimeException {}
@@ -148,6 +161,12 @@ $row = bsc_abandoned_cart_get_rows()[0];
 $token = $row['token'];
 expect_recovery( 'account12@example.invalid' === $row['email'] && ! isset( $row['phone'] ) && ! isset( $row['name'] ), 'Checkout fields are ignored' );
 expect_recovery( 'small' === $row['items'][0]['bsc_product_variant_key'] && 85.0 === $row['items'][0]['unit_price'], 'Snapshot records the actual selection and price' );
+expect_recovery( bsc_abandoned_cart_can_contact( true, $row ), 'No current payment order leaves the cart eligible' );
+$pending_orders = array( new WC_Order() );
+expect_recovery( ! bsc_abandoned_cart_can_contact( true, $row ), 'An existing pending order suppresses cart contact' );
+$pending_orders = false;
+expect_recovery( ! bsc_abandoned_cart_can_contact( true, $row ), 'Unavailable current order list fails closed' );
+$pending_orders = array();
 expect_recovery( capture_test_cart() && 1 === count( bsc_abandoned_cart_get_rows() ), 'A second capture updates the same snapshot' );
 $cart->lines = array();
 $clock += 5 * HOUR_IN_SECONDS;
@@ -185,6 +204,12 @@ expect_recovery( ! $mail_attempts && ! bsc_abandoned_cart_get_rows()[0]['token']
 bsc_abandoned_cart_save_rows( array( $row ) );
 $gate = true;
 expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'An unsent token cannot be redeemed' );
+$pending_orders = array();
+$before_reminder_send = static function (): void { $GLOBALS['pending_orders'] = array( new WC_Order() ); };
+bsc_abandoned_cart_scheduled();
+expect_recovery( ! $mail_attempts && empty( bsc_abandoned_cart_get_rows()[0]['reminded_at'] ), 'A pending order arriving after the initial check blocks the send callback' );
+$before_reminder_send = null;
+$pending_orders = array();
 bsc_abandoned_cart_scheduled();
 bsc_abandoned_cart_scheduled();
 expect_recovery( 1 === $mail_attempts, 'The offline sender is reached only once' );

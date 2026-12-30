@@ -288,7 +288,13 @@ function bsc_process_abandoned_carts(): int {
 		$result  = bsc_marketing_reminder_send(
 			'cart',
 			$subject,
-			static function () use ( $email, $row ): bool {
+			static function () use ( $email, $row, $cart_hash ): bool {
+				// Re-read status, consent, stock and open payment orders after the shared contact reservation.
+				$latest = bsc_abandoned_cart_find_row( $cart_hash );
+				if ( $latest !== $row || ! empty( $latest['reminded_at'] ) || ! empty( $latest['converted_at'] )
+					|| true !== apply_filters( 'bsc_abandoned_cart_contact_eligible', true, $latest ) ) {
+					return false;
+				}
 				return bsc_send_email_from_template(
 					$email,
 					'Tu bolsa de BSC te está esperando',
