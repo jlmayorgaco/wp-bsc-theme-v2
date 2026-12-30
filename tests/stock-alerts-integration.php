@@ -59,6 +59,20 @@ $c( isset( $pages['alertas'] ), 'pestaña Alertas de stock registrada' );
 ob_start(); bsc_reports_tab_alertas(); $html = ob_get_clean();
 $c( str_contains( $html, 'Alertas de stock y demanda' ), 'la pestaña se dibuja' );
 
+// La página de Configuración dibuja el bloque sin errores (regresión: constantes sin comillas).
+$admin_ids = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+if ( $admin_ids ) {
+	wp_set_current_user( (int) $admin_ids[0] );
+	delete_option( 'bsc_stock_alerts_config' );
+	if ( ! function_exists( 'bsc_render_settings_page' ) ) {
+		require_once get_template_directory() . '/admin/bsc-admin-menu.php';
+	}
+	require_once ABSPATH . "wp-admin/includes/template.php"; require_once ABSPATH . "wp-admin/includes/misc.php";
+	ob_start();
+	try { bsc_render_settings_page(); $page = ob_get_clean(); } catch ( Throwable $e ) { ob_end_clean(); $page = ""; }
+	$c( str_contains( $page, 'name="bsc_stock_alerts_enabled"' ) && ! str_contains( $page, 'name="bsc_stock_alerts_enabled" value="1" checked' ), 'Configuración dibuja las alertas, apagadas por defecto' );
+	wp_set_current_user( 0 );
+}
 foreach ( $keys as $k ) { '__none__' === $saved[ $k ] ? delete_option( $k ) : update_option( $k, $saved[ $k ], false ); }
 echo "$ok pass, $bad fail" . PHP_EOL;
 exit( $bad ? 1 : 0 );

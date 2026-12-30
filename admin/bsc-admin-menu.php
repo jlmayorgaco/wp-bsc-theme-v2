@@ -1154,18 +1154,18 @@ function bsc_render_settings_page(): void {
 				<tr>
 					<th>Alertas de stock</th>
 					<td>
-						<?php $bsc_sa = function_exists( bsc_stock_alerts_config ) ? bsc_stock_alerts_config() : array( enabled => false, minimum => 3, window_days => 7, views => 10, failed => 1, searches => 5, owner => Compras ); ?>
+						<?php $bsc_sa = function_exists( 'bsc_stock_alerts_config' ) ? bsc_stock_alerts_config() : array( 'enabled' => false, 'minimum' => 3, 'window_days' => 7, 'views' => 10, 'failed' => 1, 'searches' => 5, 'owner' => 'Compras' ); ?>
 						<label>
-							<input type="checkbox" name="bsc_stock_alerts_enabled" value="1" <?php checked( $bsc_sa[enabled] ); ?>>
+							<input type="checkbox" name="bsc_stock_alerts_enabled" value="1" <?php checked( $bsc_sa['enabled'] ); ?>>
 							Revisar el stock dos veces al día y avisar solo al equipo (Informes → Alertas de stock).
 						</label>
 						<p class="description">No envía mensajes a clientes ni crea órdenes de compra.</p>
-						<p>Mínimo de unidades: <input type="number" min="0" name="bsc_stock_alerts_minimum" value="<?php echo esc_attr( (string) $bsc_sa[minimum] ); ?>" class="small-text">
-						Ventana en días: <input type="number" min="1" max="30" name="bsc_stock_alerts_window" value="<?php echo esc_attr( (string) $bsc_sa[window_days] ); ?>" class="small-text">
-						Vistas para marcar demanda: <input type="number" min="1" name="bsc_stock_alerts_views" value="<?php echo esc_attr( (string) $bsc_sa[views] ); ?>" class="small-text">
-						Intentos rechazados: <input type="number" min="1" name="bsc_stock_alerts_failed" value="<?php echo esc_attr( (string) $bsc_sa[failed] ); ?>" class="small-text">
-						Búsquedas sin resultado: <input type="number" min="1" name="bsc_stock_alerts_searches" value="<?php echo esc_attr( (string) $bsc_sa[searches] ); ?>" class="small-text">
-						Responsable: <input type="text" name="bsc_stock_alerts_owner" value="<?php echo esc_attr( $bsc_sa[owner] ); ?>" class="regular-text"></p>
+						<p>Mínimo de unidades: <input type="number" min="0" name="bsc_stock_alerts_minimum" value="<?php echo esc_attr( (string) $bsc_sa['minimum'] ); ?>" class="small-text">
+						Ventana en días: <input type="number" min="1" max="30" name="bsc_stock_alerts_window" value="<?php echo esc_attr( (string) $bsc_sa['window_days'] ); ?>" class="small-text">
+						Vistas para marcar demanda: <input type="number" min="1" name="bsc_stock_alerts_views" value="<?php echo esc_attr( (string) $bsc_sa['views'] ); ?>" class="small-text">
+						Intentos rechazados: <input type="number" min="1" name="bsc_stock_alerts_failed" value="<?php echo esc_attr( (string) $bsc_sa['failed'] ); ?>" class="small-text">
+						Búsquedas sin resultado: <input type="number" min="1" name="bsc_stock_alerts_searches" value="<?php echo esc_attr( (string) $bsc_sa['searches'] ); ?>" class="small-text">
+						Responsable: <input type="text" name="bsc_stock_alerts_owner" value="<?php echo esc_attr( $bsc_sa['owner'] ); ?>" class="regular-text"></p>
 					</td>
 				</tr>
 				<tr>
