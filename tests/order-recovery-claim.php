@@ -112,6 +112,12 @@ $shipping_unknown = bsc_order_recovery_current_quote( $order, static fn(): array
 order_claim_check( false === $shipping_unknown['stock_valid'], 'missing current shipping quote fails closed' );
 $inspected = bsc_order_recovery_inspect( $order, static fn(): array => array( 'shipping_valid' => true, 'currency' => 'COP', 'total_minor' => 185000 ) );
 order_claim_check( array( 'eligible' => true, 'reason' => 'eligible' ) === $inspected, 'CLI inspection result reveals policy only' );
+$raced_inspection = bsc_order_recovery_inspect( $order, static function ( WC_Order $candidate ): array {
+	$candidate->paid = (object) array();
+	return array( 'shipping_valid' => true, 'currency' => 'COP', 'total_minor' => 185000 );
+} );
+order_claim_check( array( 'eligible' => false, 'reason' => 'payment_approved' ) === $raced_inspection, 'payment approval during quote resolution wins the race' );
+$order->paid = null;
 order_claim_check( 'no_consent' === bsc_order_recovery_eligibility( $order, 'yes', $quote ), 'non-boolean or absent consent fails closed' );
 $bad_quote = $quote;
 $bad_quote['stock_valid'] = false;
@@ -143,6 +149,7 @@ order_claim_check( 'payment_approved' === bsc_order_recovery_eligibility( $order
 $order->status = 'pending';
 $order->meta['_bsc_wompi_pending_id'] = 'synthetic-transaction';
 order_claim_check( 'payment_uncertain' === bsc_order_recovery_eligibility( $order, true, $quote ), 'pending gateway transaction is treated as uncertain' );
+order_claim_check( ! bsc_order_recovery_verify_claim( $token, $order, 22, true, $quote, $now + 90 ), 'late gateway transaction blocks a previously issued claim' );
 $order->meta = array( '_bsc_payment_review_required' => 'voided' );
 order_claim_check( 'payment_uncertain' === bsc_order_recovery_eligibility( $order, true, $quote ), 'manual payment review blocks recovery' );
 $order->meta = array();
