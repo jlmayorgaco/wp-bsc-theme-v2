@@ -842,7 +842,12 @@
         var quantity = parseInt($button.data('quantity'), 10);
         if (!Number.isFinite(quantity) || quantity < 1) quantity = 1;
 
-        trackCartChange('add_to_cart', item?.item_id ? item : buttonItem($button, quantity));
+        var added = item?.item_id ? item : buttonItem($button, quantity);
+        // Las adiciones desde «Complétalo con» se miden como su propia lista.
+        if ($button.closest('[data-bsc-complements]').length) {
+          added = Object.assign({}, added, { item_list_id: 'complementarios', item_list_name: 'complementarios' });
+        }
+        trackCartChange('add_to_cart', added);
       });
 
       $(document.body).on('updated_checkout', function (_event, response) {
