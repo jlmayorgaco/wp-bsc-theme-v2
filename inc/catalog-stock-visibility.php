@@ -250,16 +250,20 @@ function bsc_catalog_redirect_sold_out_product(): void {
  * @return array<int,true> Term IDs.
  */
 function bsc_catalog_sellable_term_ids( string $taxonomy = 'product_cat' ): array {
+	// Every cached map carries the generation it was built from: a restock that lands while another
+	// request is still building the map bumps the generation, so that stale map is never served.
+	$generation = bsc_catalog_sellable_terms_generation();
+	$memo_key   = $taxonomy . ':' . $generation;
 	// Runtime cache: one lookup per request, dropped as soon as stock or categories change.
-	$memo = wp_cache_get( $taxonomy, 'bsc_sellable_terms' );
+	$memo = wp_cache_get( $memo_key, 'bsc_sellable_terms' );
 	if ( is_array( $memo ) ) {
 		return $memo;
 	}
 	$key    = 'bsc_sellable_terms_' . $taxonomy;
 	$cached = get_transient( $key );
-	if ( is_array( $cached ) ) {
-		wp_cache_set( $taxonomy, $cached, 'bsc_sellable_terms' );
-		return $cached;
+	if ( is_array( $cached ) && isset( $cached['generation'], $cached['terms'] ) && $generation === $cached['generation'] && is_array( $cached['terms'] ) ) {
+		wp_cache_set( $memo_key, $cached['terms'], 'bsc_sellable_terms' );
+		return $cached['terms'];
 	}
 
 	global $wpdb;
@@ -285,10 +289,19 @@ function bsc_catalog_sellable_term_ids( string $taxonomy = 'product_cat' ): arra
 			$set[ (int) $ancestor ] = true;
 		}
 	}
-	set_transient( $key, $set, DAY_IN_SECONDS );
-	wp_cache_set( $taxonomy, $set, 'bsc_sellable_terms' );
+	// Stock changed in this request while the map was being built: answer with it, but cache nothing.
+	if ( bsc_catalog_sellable_terms_generation() !== $generation ) {
+		return $set;
+	}
+	set_transient( $key, array( 'generation' => $generation, 'terms' => $set ), DAY_IN_SECONDS );
+	wp_cache_set( $memo_key, $set, 'bsc_sellable_terms' );
 
 	return $set;
+}
+
+/** Current generation of the sellable-term map; changes on every flush. */
+function bsc_catalog_sellable_terms_generation(): string {
+	return (string) get_option( 'bsc_sellable_terms_generation', '' );
 }
 
 /** Whether a category, brand or tag still has something to buy. */
@@ -316,9 +329,10 @@ function bsc_catalog_filter_sellable_terms( $terms, string $taxonomy = 'product_
 
 /** Forget the cached term map. Memoised copies in this request are rebuilt on next use. */
 function bsc_catalog_flush_sellable_terms(): void {
+	// A new generation invalidates maps that other requests are still building from the old stock.
+	update_option( 'bsc_sellable_terms_generation', uniqid( '', true ), false );
 	foreach ( array( 'product_cat', 'product_tag', 'product_brand' ) as $taxonomy ) {
 		delete_transient( 'bsc_sellable_terms_' . $taxonomy );
-		wp_cache_delete( $taxonomy, 'bsc_sellable_terms' );
 	}
 }
 
