@@ -63,6 +63,12 @@ function bsc_get_report_tabs(): array {
 			'callback' => 'bsc_reports_tab_alertas',
 		);
 	}
+	if ( function_exists( 'bsc_reports_tab_embudo' ) ) {
+		$tabs['embudo'] = array(
+			'label'    => 'Embudo de compra',
+			'callback' => 'bsc_reports_tab_embudo',
+		);
+	}
 	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
 		$tabs['recompra'] = array(
 			'label'    => 'Recompra (simulación)',
