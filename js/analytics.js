@@ -266,7 +266,7 @@
     if (stage === 'form_validated' || stage === 'checkout_accepted') {
       touchCheckout(data.cart);
       pushEcommerceEvent(stage, { checkout_stage: stage }, 'bsc_ga4_' + stage + '_' + data.cart);
-    } else if (['form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission'].includes(stage)) {
+    } else if (['form_validation', 'gateway_unavailable', 'city_load', 'shipping', 'order_review', 'order_submission'].includes(stage)) {
       trackSignal('checkout_error', stage);
     }
   }
@@ -635,6 +635,19 @@
     });
   }
 
+  // Count navigation intents separately from bookings, payments and WhatsApp clicks.
+  function trackStorefrontIntent(link) {
+    if (!link || analyticsConfig.sensitive_page || consentState(analyticsCookie) !== 'granted'
+      || !/^G-[A-Z0-9]+$/.test(measurementId) || privateLink(new URL(location.href))
+      || !safeAttributionUrl(location.href) || isPaymentPage()) return;
+    var intent = link.dataset.bscIntent;
+    if (!['directions', 'showroom_stock', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
+    pushEcommerceEvent('bsc_' + intent + '_click', {
+      page_location: location.origin + location.pathname,
+      page_referrer: '',
+    });
+  }
+
   function trackWhatsAppLink(link) {
     if (!link || !hasAnalyticsConsent() || analyticsConfig.sensitive_page || privateLink(new URL(location.href))) return;
     try {
@@ -662,6 +675,7 @@
   document.addEventListener('click', function (event) {
     if (!hasAnalyticsConsent()) return;
     trackWhatsAppLink(event.target.closest?.('a[href]'));
+    trackStorefrontIntent(event.target.closest?.('main a[data-bsc-intent][href]'));
     var alternative = event.target.closest?.('a[data-bsc-alternative]');
     if (alternative) {
       var choices = readEventData('bsc-ga4-alternatives');
@@ -699,7 +713,11 @@
       $(document.body).on('updated_checkout', function (_event, response) {
         if (response?.result === 'success') trackCheckout();
       });
-      $(document.body).on('checkout_error', function () { trackFormStage('order_submission'); });
+      $(document.body).on('checkout_error', function () {
+        // WooCommerce replaces this group before each failed submission.
+        var shipping = document.querySelector('form[name="checkout"] .woocommerce-NoticeGroup-checkout [data-bsc-checkout-stage="shipping"]');
+        trackFormStage(shipping ? 'shipping' : 'order_submission');
+      });
       $('form[name="checkout"]').on('checkout_place_order_success', function (_event, result) {
         var method = $(this).find('input[name="payment_method"]:checked, input[type="hidden"][name="payment_method"]').first().val();
         trackCheckout(method);

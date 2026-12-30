@@ -16,6 +16,14 @@ function row(...dimensions) {
   return { dimensionValues: dimensions.map(value => ({ value })), metricValues: [{ value: String(metric) }] };
 }
 
+const itemMetrics = ['itemsViewed', 'itemsAddedToCart', 'itemsCheckedOut', 'itemsPurchased'];
+function itemReport(values = []) {
+  const rows = values.map(([id, ...units]) => ({
+    dimensionValues: [{ value: id }], metricValues: units.map(n => ({ value: String(n) })),
+  }));
+  return { ...fixture(['itemId'], rows), metricHeaders: itemMetrics.map(name => ({ name })) };
+}
+
 test('date range rejects invalid dates and caps report windows', () => {
   assert.deepEqual(daysEnding('2026-01-02', 2), ['2026-01-01', '2026-01-02']);
   assert.throws(() => daysEnding('2026-02-30'));
@@ -33,7 +41,7 @@ test('device, browser, and channel reports keep aggregate counts and suppress un
 
   const browser = aggregateRows(fixture(['browser', 'eventName'], [row('Safari (in-app)', 'begin_checkout', 5)]), 'browser', []);
   assert.equal(browser.segments[0].segment, 'Safari (in-app)');
-  const channel = aggregateRows(fixture(['defaultChannelGroup', 'eventName'], [row('Organic Social', 'page_view', 7)]), 'defaultChannelGroup', []);
+  const channel = aggregateRows(fixture(['sessionDefaultChannelGroup', 'eventName'], [row('Organic Social', 'page_view', 7)]), 'sessionDefaultChannelGroup', []);
   assert.equal(channel.segments[0].segment, 'Organic Social');
 });
 
@@ -75,11 +83,14 @@ test('item query retains only public-shaped item IDs and never exports URL, cont
   for (const value of ['ana@example.invalid', 'https://private.invalid/?key=x', 'ORD-123456', 'TX-123456', 'user1234', '12345678']) {
     assert.equal(safeItemId(value), false);
   }
-  const result = aggregateItems(fixture(['itemId', 'eventName'], [
-    row('BSC-ABC123', 'view_item', 9), row('BSC-ABC123', 'purchase', 1), row('ana@example.invalid', 'purchase', 2),
-    row('https://private.invalid/?key=x', 'purchase', 2), row('ORD-123456', 'purchase', 2), row('user1234', 'purchase', 2),
+  const result = aggregateItems(itemReport([
+    ['BSC-ABC123', 9, 3, 2, 1], ['ana@example.invalid', 1, 1, 0, 0], ['https://private.invalid/?key=x', 2, 1, 0, 0],
+    ['ORD-123456', 2, 1, 0, 0], ['user1234', 2, 1, 0, 0],
   ]));
-  assert.deepEqual(result.items, [{ item_id: 'BSC-ABC123', counts: { view_item: 9, add_to_cart: 0, begin_checkout: 0, purchase: 1 } }]);
+  assert.deepEqual(result.items, [{ item_id: 'BSC-ABC123', units: { itemsViewed: 9, itemsAddedToCart: 3, itemsCheckedOut: 2, itemsPurchased: 1 } }]);
+  assert.throws(() => aggregateItems(itemReport([['12345', 1, 1]])), /incompletas/);
+  assert.throws(() => aggregateItems(itemReport([['12345', 2, 1, 0, 0], ['12345', 1, 1, 0, 0]])), /duplicadas/);
+  assert.throws(() => aggregateItems(fixture(['itemId', 'eventName'])), /unidades/);
   assert.equal(result.excluded_rows, 4);
   assert.doesNotMatch(JSON.stringify(result), /ana@|https:|ORD-123456|user1234|key=x/);
 });
@@ -87,7 +98,7 @@ test('item query retains only public-shaped item IDs and never exports URL, cont
 test('Google may omit rows completely when a dimension has no traffic', () => {
   const empty = dimensions => ({ ...fixture(dimensions), rows: undefined, rowCount: undefined });
   assert.equal(aggregateInstagram(empty(['sessionManualAdContent', 'eventName'])).coverage, 'no_data');
-  assert.equal(aggregateItems(empty(['itemId', 'eventName'])).coverage, 'no_data');
+  assert.equal(aggregateItems({ ...itemReport(), rows: undefined, rowCount: undefined }).coverage, 'no_data');
   assert.equal(aggregateRows(empty(['browser', 'eventName']), 'browser').coverage, 'no_data');
 });
 
@@ -97,9 +108,9 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
     const dimensions = body.dimensions.map(({ name }) => name);
     if (dimensions[0] === 'deviceCategory') return fixture(dimensions, [row('Mobile', 'page_view', 10)]);
     if (dimensions[0] === 'browser') return fixture(dimensions, [row('Chrome', 'page_view', 10)]);
-    if (dimensions[0] === 'defaultChannelGroup') return fixture(dimensions, [row('Organic Social', 'page_view', 10)]);
+    if (dimensions[0] === 'sessionDefaultChannelGroup') return fixture(dimensions, [row('Organic Social', 'page_view', 10)]);
     if (dimensions[0] === 'sessionManualAdContent') return fixture(dimensions, [row('compacta', 'page_view', 8), row('habitual', 'page_view', 7)]);
-    return fixture(dimensions, [row('BSC-ABC123', 'view_item', 4)]);
+    return itemReport([['BSC-ABC123', 4, 1, 1, 0]]);
   };
   const result = await readSegments({ ...base, request: async (url, options) => {
     requests.push({ url, options, body: JSON.parse(options.body) });
@@ -111,7 +122,11 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
     assert.equal(url, 'https://analyticsdata.googleapis.com/v1beta/properties/12345:runReport');
     assert.equal(options.method, 'POST');
     assert.equal(options.redirect, 'error');
-    assert.equal(body.metrics[0].name, 'eventCount');
+    if (body.dimensions[0].name === 'itemId') {
+      assert.deepEqual(body.dimensions, [{ name: 'itemId' }]);
+      assert.equal(body.dimensionFilter, undefined);
+      assert.deepEqual(body.metrics.map(m => m.name), itemMetrics);
+    } else assert.equal(body.metrics[0].name, 'eventCount');
     assert.deepEqual(body.dateRanges, [{ startDate: '2026-01-01', endDate: '2026-01-02' }]);
     assert.doesNotMatch(options.body, /synthetic-token|clientId|userId|transactionId|pageLocation|fullPageUrl/);
   }
@@ -122,6 +137,7 @@ test('readSegments sends only allowlisted aggregate dimensions, metrics, dates, 
   assert.ok(expressions.some(({ filter }) => filter.fieldName === 'sessionManualCampaignName' && filter.stringFilter.value === 'bsc_ficha'));
   assert.ok(expressions.some(({ filter }) => filter.fieldName === 'sessionManualAdContent'
     && filter.inListFilter.values.join() === 'compacta,habitual'));
+  assert.equal(result.channel.segments[0].segment, 'Organic Social');
   assert.equal(result.instagram_campaign.variants[0].variant, 'compacta');
   assert.equal(result.items.items[0].item_id, 'BSC-ABC123');
   assert.doesNotMatch(JSON.stringify(result), /synthetic-token|transactionId|clientId|pageLocation/);

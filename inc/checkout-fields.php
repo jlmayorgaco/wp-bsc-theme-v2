@@ -33,6 +33,7 @@ function bsc_require_checkout_phone( array $fields ): array {
 	}
 
 	$phone                     = &$fields['billing']['billing_phone'];
+	$phone['label']            = 'Celular';
 	$phone['required']         = true;
 	$phone['type']             = 'tel';
 	$phone['validate']         = array( 'phone' );
@@ -57,6 +58,19 @@ function bsc_process_checkout_phone( $value ) {
 	return '' !== $normalized ? $normalized : $value;
 }
 
+// WooCommerce renders error data as notice attributes. Never copy address or message text.
+add_action( 'woocommerce_after_checkout_validation', 'bsc_mark_shipping_error', 30, 2 );
+function bsc_mark_shipping_error( array $posted, WP_Error $errors ): void {
+	if ( ! $errors->get_error_messages( 'shipping' ) ) {
+		return;
+	}
+	$data = $errors->get_error_data( 'shipping' ) ?? array();
+	if ( is_array( $data ) ) {
+		$data['bsc-checkout-stage'] = 'shipping';
+		$errors->add_data( $data, 'shipping' );
+	}
+}
+
 add_action( 'woocommerce_after_checkout_validation', 'bsc_validate_checkout_phone', 10, 2 );
 function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	$phone = trim( (string) ( $data['billing_phone'] ?? '' ) );
@@ -64,14 +78,14 @@ function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	// WooCommerce already reports an empty required field.
 	if ( '' === $phone ) {
 		if ( ! $errors->get_error_message( 'billing_phone_required' ) ) {
-			$errors->add( 'billing_phone_required', '<strong>Teléfono</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
+			$errors->add( 'billing_phone_required', '<strong>Celular</strong> es obligatorio para coordinar la entrega.', array( 'id' => 'billing_phone' ) );
 		}
 		return;
 	}
 
 	if ( '' === bsc_normalize_checkout_phone( $phone ) ) {
 		$errors->remove( 'billing_phone_validation' );
-		$errors->add( 'billing_phone_validation', 'Escribe un <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
+		$errors->add( 'billing_phone_validation', 'Escribe tu <strong>celular de 10 dígitos</strong>, por ejemplo 300 123 4567.', array( 'id' => 'billing_phone' ) );
 	}
 }
 
@@ -134,4 +148,46 @@ function bsc_localize_checkout_city_script(): void {
 			'i18n_select_city_text' => esc_attr( 'Selecciona una ciudad…' ),
 		)
 	);
+}
+
+/**
+ * Fields the checkout asks for, trimmed to what delivery, invoicing and payment need.
+ *
+ * The shipping rate depends on department and city, never on the postal code, and the
+ * address line already carries apartment or tower. Company, second address line and
+ * postal code add typing without changing the rate, the invoice or the Wompi payment.
+ * Account screens keep their own address fields.
+ */
+function bsc_checkout_removed_fields(): array {
+	return array(
+		'billing'  => array( 'billing_company', 'billing_address_2', 'billing_postcode' ),
+		'shipping' => array( 'shipping_company', 'shipping_address_2', 'shipping_postcode', 'shipping_phone' ),
+	);
+}
+
+add_filter( 'woocommerce_checkout_fields', 'bsc_trim_checkout_fields', 40 );
+function bsc_trim_checkout_fields( array $fields ): array {
+	foreach ( bsc_checkout_removed_fields() as $group => $keys ) {
+		foreach ( $keys as $key ) {
+			unset( $fields[ $group ][ $key ] );
+		}
+	}
+
+	$attributes = array(
+		'billing_cedula' => array( 'inputmode' => 'numeric', 'autocomplete' => 'off', 'maxlength' => '15' ),
+		'billing_email'  => array( 'inputmode' => 'email', 'autocapitalize' => 'none', 'spellcheck' => 'false' ),
+	);
+	foreach ( $attributes as $key => $extra ) {
+		if ( isset( $fields['billing'][ $key ] ) ) {
+			$fields['billing'][ $key ]['custom_attributes'] = array_merge( (array) ( $fields['billing'][ $key ]['custom_attributes'] ?? array() ), $extra );
+		}
+	}
+	foreach ( array( 'billing_first_name', 'billing_last_name', 'shipping_first_name', 'shipping_last_name' ) as $key ) {
+		$group = 0 === strpos( $key, 'billing' ) ? 'billing' : 'shipping';
+		if ( isset( $fields[ $group ][ $key ] ) ) {
+			$fields[ $group ][ $key ]['custom_attributes'] = array_merge( (array) ( $fields[ $group ][ $key ]['custom_attributes'] ?? array() ), array( 'autocapitalize' => 'words' ) );
+		}
+	}
+
+	return $fields;
 }

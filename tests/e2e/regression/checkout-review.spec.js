@@ -59,6 +59,26 @@ async function expectPrice(page, price) {
   await expect(page.locator('.bsc-checkout-total strong')).toContainText(price);
 }
 
+test('@webkit Colombian destinations and account prompts stay unambiguous in Spanish', async ({ page, baseURL }) => {
+  await startCheckout(page, baseURL);
+  for (const [state, code, label] of [
+    ['Cundinamarca', '25898006', 'CARTAGENA, ZIPACON (C/MARCA)'],
+    ['Bolivar', '13001000', 'CARTAGENA (BOL)'],
+    ['Caqueta', '18150000', 'CARTAGENA DEL CHAIRA (CAQ)'],
+    ['San Andres y Providencia', '88564000', 'PROVIDENCIA (S/ANDRES)'],
+  ]) {
+    await chooseCity(page, state, code);
+    await waitForReview(page);
+    await expect(page.locator('#billing_city option:checked')).toHaveText(label);
+    await expect(page.locator('#billing_city option').first()).toContainText('Selecciona');
+  }
+  const english = /\b(?:select an option|select a state|billing address|your order|place order|order notes|log in|remember me|lost your password|email address|username|register|shipping address)\b/i;
+  expect(await page.locator('body').innerText()).not.toMatch(english);
+  await page.goto(origin + '/my-account/');
+  await expect(page.locator('input[type="password"]').first()).toBeAttached();
+  expect(await page.locator('body').innerText()).not.toMatch(english);
+});
+
 test('@webkit Instagram guest can fix the email and continue without a postal code', async ({ page, baseURL }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

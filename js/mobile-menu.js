@@ -39,7 +39,9 @@
   }
 
   function toggleMobileMenu() {
-    setMobileMenuState(!sidebar.classList.contains('is-open'));
+    var opening = !sidebar.classList.contains('is-open');
+    setMobileMenuState(opening);
+    if (!opening) menuToggleBtn.focus({ preventScroll: true });
   }
 
   menuToggleBtn.addEventListener('click', toggleMobileMenu);
