@@ -197,14 +197,28 @@ function bsc_wompi_apply_check( WC_Order $order, array $snapshot, int $delay = 0
 	$id = $order->get_id();
 	$state = $snapshot['state'];
 	$hold = in_array( $state, array( 'approved', 'multiple', 'pending' ), true );
+	$waiting = array_filter( $snapshot['attempts'], static fn( $tx ) => 'PENDING' === $tx->status );
+	$pending = 'pending' === $state && 1 === count( $waiting ) ? reset( $waiting )->id : '';
 	// A missing approval is a cash exception, never a reason to create a charge.
-	$stored = BSC_DB_Lock::run( 'payment-order:' . $id, static function () use ( $id, $state, $hold, $order ) {
+	$stored = BSC_DB_Lock::run( 'payment-order:' . $id, static function () use ( $id, $state, $hold, $order, $pending ) {
 		$fresh = wc_get_order( $id );
 		if ( ! $fresh instanceof WC_Order || $fresh->get_date_paid() || 'wompi' !== $fresh->get_payment_method()
 			|| bsc_wompi_launch_nonce( $order ) !== bsc_wompi_launch_nonce( $fresh ) ) {
 			return false;
 		}
 		$fresh->read_meta_data( true );
+		// A final webhook can win the race with a reference search. Never reopen its hold.
+		if ( $pending && ! bsc_wompi_held( $fresh ) ) {
+			$events = (array) $fresh->get_meta( '_bsc_wompi_events', true );
+			foreach ( array( 'APPROVED', 'DECLINED', 'ERROR', 'VOIDED' ) as $final ) {
+				if ( in_array( hash( 'sha256', $pending . ':' . $final ), $events, true ) ) {
+					return false;
+				}
+			}
+			// Bind the status button now so a decline before the worker can release this exact attempt.
+			$fresh->update_meta_data( '_bsc_wompi_pending_id', $pending );
+			$fresh->update_meta_data( '_bsc_wompi_pending_at', time() );
+		}
 		$fresh->update_meta_data( '_bsc_wompi_last_check', $state );
 		if ( $hold && ( 'pending' !== $state || ! $fresh->get_meta( '_bsc_wompi_observed_hold', true ) ) ) {
 			$fresh->update_meta_data( '_bsc_wompi_observed_hold', $state );

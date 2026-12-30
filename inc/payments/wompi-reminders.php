@@ -35,7 +35,7 @@ add_action( 'woocommerce_checkout_create_order', 'bsc_wompi_capture_permission',
 function bsc_wompi_reminder_candidate( WC_Order $order, array $attempts ): bool {
 	$permission = $order->get_meta( '_bsc_wompi_reminder_optin', true );
 	$age = time() - (int) ( $permission['at'] ?? 0 );
-	if ( ! $attempts || ! $order->get_customer_id() || ( $permission['account'] ?? 0 ) !== $order->get_customer_id()
+	if ( ! $attempts || 1 !== ( $permission['version'] ?? 0 ) || ! $order->get_customer_id() || ( $permission['account'] ?? 0 ) !== $order->get_customer_id()
 		|| $age < 4 * HOUR_IN_SECONDS || $age > DAY_IN_SECONDS || 'failed' !== $order->get_status()
 		|| 'wompi' !== $order->get_payment_method() || bsc_wompi_held( $order )
 		|| $order->get_meta( '_bsc_wompi_reminder_reserved', true )
