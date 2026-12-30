@@ -493,6 +493,53 @@
   overflow-x: auto;
 }
 
+.bsc-business__scroll:focus-visible,
+.bsc-goal select:focus-visible,
+.bsc-goal input:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 2px;
+}
+
+.bsc-goal__bar {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  height: 1rem;
+}
+
+.bsc-goal__owners {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.bsc-goal__owners legend {
+  font-weight: 600;
+}
+
+.bsc-goal input[type=text] {
+  min-height: 2.75rem;
+  max-width: 100%;
+}
+
+.bsc-goal__actions li {
+  margin-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .bsc-goal .button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+  .bsc-goal__owners label,
+  .bsc-goal__owners input {
+    width: 100%;
+  }
+}
 .bsc-business__driver {
   display: inline-block;
   margin-right: 24px;

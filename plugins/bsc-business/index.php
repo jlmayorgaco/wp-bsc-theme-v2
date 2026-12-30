@@ -19,6 +19,7 @@ function bsc_business_load(): void {
 	require_once __DIR__ . '/purchasing.php';
 	require_once __DIR__ . '/replenishment.php';
 	require_once __DIR__ . '/economics.php';
+	require_once __DIR__ . '/goal.php';
 	require_once __DIR__ . '/inputs.php';
 }
 
@@ -93,6 +94,7 @@ if ( is_admin() ) {
 	add_action( 'woocommerce_process_shop_order_meta', array( BSC_Business_Assistance::class, 'save' ), 55 );
 	require_once __DIR__ . '/admin.php';
 	require_once __DIR__ . '/finance-admin.php';
+	require_once __DIR__ . '/goal-admin.php';
 	if ( '1' === getenv( 'BSC_DW_ENABLED' ) ) {
 		require_once __DIR__ . '/warehouse/manual.php';
 	}

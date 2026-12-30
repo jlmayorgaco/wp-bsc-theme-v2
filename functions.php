@@ -99,6 +99,11 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/product-price.php';
 	require_once get_template_directory() . '/inc/payments/wompi-compat.php';
 	require_once get_template_directory() . '/inc/payments/wompi-security.php';
+	require_once get_template_directory() . '/inc/payments/wompi-checks.php';
+	require_once get_template_directory() . '/inc/payments/wompi-reminders.php';
+	if ( is_admin() ) {
+		require_once get_template_directory() . '/admin/bsc-wompi-page.php';
+	}
 	require_once get_template_directory() . '/inc/analytics/meta-purchase.php';
 }
 

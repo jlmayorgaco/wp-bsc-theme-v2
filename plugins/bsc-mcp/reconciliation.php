@@ -56,6 +56,8 @@ final class Reconciliation {
 		$text = is_string( $text ) ? $text : '';
 		return match ( true ) {
 			(bool) preg_match( '/no pudo autenticar/iu', $text ) => 'authentication',
+			(bool) preg_match( '/tarjeta restringida/iu', $text ) => 'restricted',
+			(bool) preg_match( '/(?:opci[oó]n|medio) de pago no est[aá] disponible/iu', $text ) => 'unavailable',
 			(bool) preg_match( '/rechazada por el usuario/iu', $text ) => 'user_rejected',
 			default => 'unspecified',
 		};
@@ -65,7 +67,7 @@ final class Reconciliation {
 	public static function page( iterable $rows, int $page, callable $eligible, callable $paid ): array {
 		$totals = array_fill_keys( array( 'matched_paid', 'approved_not_recorded', 'multiple_approved', 'mismatch', 'declined', 'pending', 'voided', 'error', 'no_id', 'unknown' ), 0 );
 		$attempts = array_fill_keys( array( 'APPROVED', 'DECLINED', 'PENDING', 'VOIDED', 'ERROR', 'unavailable', 'mismatch', 'payment_link' ), 0 );
-		$reasons = array_fill_keys( array( 'authentication', 'user_rejected', 'unspecified' ), 0 );
+		$reasons = array_fill_keys( array( 'authentication', 'user_rejected', 'restricted', 'unavailable', 'unspecified' ), 0 );
 		$no_id_stages = array_fill_keys( array( 'checkout', 'prepared', 'unknown' ), 0 );
 		$age_groups = array_fill_keys( array( 'h24', 'd7' ), array( 'eligible' => 0, 'no_id' => 0, 'matched_paid' => 0, 'pending' => 0, 'declined' => 0 ) );
 		$now = time();
