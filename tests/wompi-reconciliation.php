@@ -5,6 +5,19 @@
  */
 if ( PHP_SAPI !== 'cli' ) { exit; }
 define( 'ABSPATH', __DIR__ );
+define( 'DAY_IN_SECONDS', 86400 );
+define( 'HOUR_IN_SECONDS', 3600 );
+function get_option( $key, $default = false ) { return $GLOBALS['settings'][ $key ] ?? $default; }
+function update_option( $key, $value, $autoload = false ) {
+	if ( ! empty( $GLOBALS['reject_store'] ) ) { return false; }
+	$GLOBALS['settings'][ $key ] = $value;
+	return true;
+}
+function wp_cache_delete( ...$args ) {}
+function remove_accents( $text ) { return $text; }
+function bsc_analytics_is_checkout_order( $order ) { return true; }
+function get_current_user_id() { return 42; }
+function current_user_can( $cap ) { return ! empty( $GLOBALS['manager'] ); }
 
 function add_action( $hook, $callback, $priority = 10, $argc = 1 ): void { $GLOBALS['hooks'][ $hook ] = array( $callback, $priority, $argc ); }
 function add_filter( ...$args ): void {}
@@ -47,7 +60,7 @@ function wp_schedule_single_event( $at, $hook, $args ): bool {
 }
 class Wompi_Portal_Pagos_Main {
 	public static function get_setting( $key, $default = '' ) {
-		return array( 'testmode' => 'no', 'event_secret_key' => $GLOBALS['event_secret'] )[ $key ] ?? $default;
+		return array( 'testmode' => 'no', 'event_secret_key' => $GLOBALS['event_secret'], 'private_key' => 'prv_prod_fixture' )[ $key ] ?? $default;
 	}
 }
 class Wompi_Portal_Pagos_API {
@@ -66,6 +79,9 @@ class WC_Order {
 	public string $gateway = 'wompi';
 	public function __construct( public int $id = 69087, public string $status = 'pending' ) {}
 	public function get_id(): int { return $this->id; }
+	public function get_customer_id(): int { return 42; }
+	public function get_date_created() { return new DateTimeImmutable(); }
+	public function save_meta_data(): void { $GLOBALS['db'][ $this->id ]->meta = $this->meta; }
 	public function get_status(): string { return $this->status; }
 	public function get_payment_method(): string { return $this->gateway; }
 	public function get_order_key(): string { return 'test_order_key'; }
@@ -110,6 +126,7 @@ require dirname( __DIR__ ) . '/inc/payments/wompi-compat.php';
 require dirname( __DIR__ ) . '/inc/payments/wompi-security.php';
 
 function reset_payment( string $status = 'pending' ): void {
+	$GLOBALS['settings'] = array();
 	$GLOBALS['db'] = array( 69087 => new WC_Order( 69087, $status ) );
 	$GLOBALS['api_transaction'] = (object) array( 'id' => 'test-transaction', 'reference' => '69087', 'status' => 'APPROVED', 'amount_in_cents' => 100000, 'currency' => 'COP' );
 	foreach ( array( 'api_calls', 'save_calls', 'payment_calls', 'fail_save_at' ) as $key ) { $GLOBALS[ $key ] = 0; }
@@ -265,6 +282,8 @@ foreach ( array(
 	array( 'DECLINED', 'No pudo autenticar al pagador', 'authentication', 'identidad' ),
 	array( 'DECLINED', 'Rechazada por el usuario', 'user_rejected', 'autorización' ),
 	array( 'DECLINED', 'Sin información', 'declined', 'motivo' ),
+	array( 'DECLINED', 'Tarjeta Restringida', 'restricted', 'otra tarjeta' ),
+	array( 'DECLINED', 'WN Esta opción de pago no está disponible.', 'unavailable', 'otro medio' ),
 	array( 'ERROR', 'No pudo autenticar', 'method_error', 'error' ),
 	array( 'VOIDED', 'Sin información', 'voided', 'anulado' ),
 ) as [ $status, $detail, $category, $guidance ] ) {
@@ -358,4 +377,5 @@ $body->data->transaction->reference='99999';
 expect_payment( 200 === bsc_wompi_process_webhook('POST',json_encode($body)) && wc_get_order(69087)->date_paid, 'Only API reference and signature-covered fields are authoritative.' );
 $logs=json_encode($GLOBALS['logs']);
 expect_payment( ! str_contains($logs,'private@example.invalid') && ! str_contains($logs,'local-event-secret') && ! str_contains($logs,'test_order_key'), 'Logs exclude customer data, secrets and order keys.' );
+require __DIR__ . '/wompi-controls-fixture.php';
 fwrite(STDOUT,"Wompi reconciliation regression: $checks checks passed.\n");

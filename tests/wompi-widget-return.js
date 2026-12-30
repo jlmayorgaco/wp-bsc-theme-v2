@@ -10,7 +10,7 @@ const script = execFileSync(process.env.PHP_BIN || 'php', [
   '-n', path.join(__dirname, 'order-payment-status.php'), '--widget-script',
 ], { encoding: 'utf8' });
 
-function openWidget({ failFirstOpen = false, missing = false, failConstructor = false, blocked = false } = {}) {
+function openWidget({ failFirstOpen = false, missing = false, failConstructor = false, blocked = false, control, respond } = {}) {
   const callbacks = [];
   let openAttempts = 0;
   const buttonEvents = {};
@@ -25,11 +25,13 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   let timeout;
   const paymentUrl = 'https://shop.example.test/checkout/order-pay/69087/?key=test';
   const window = {
+    fetch: respond,
     addEventListener: (name, fn) => { pageEvents[name] = fn; },
     setTimeout: fn => { timeout = fn; },
     clearTimeout: () => { timeout = null; },
     location: { href: paymentUrl },
     bscWompiData: {
+      control,
       reference: '69087',
       currency: 'COP',
       publicKey: 'pub_test_fixture',
@@ -61,9 +63,66 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   };
   const widget = window.WidgetCheckout;
   if (missing) delete window.WidgetCheckout;
-  vm.runInNewContext(script, { window, document, URL, CustomEvent });
+  vm.runInNewContext(script, { window, document, URL, URLSearchParams, CustomEvent });
   return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, review, button, scripts, states, widget, expire: () => timeout() };
 }
+
+const guard = { url: '/admin-ajax.php', page: 1000, nonce: 'one-order', retry: true, measure: false };
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const reply = state => ({ json: async () => ({ success: true, data: { state } }) });
+const clickPay = ui => ui.buttonEvents.click({ preventDefault() {} });
+
+test('a retry requires an explicit click and one authorization even after double clicks', async () => {
+  const calls = [];
+  const ui = openWidget({ control: guard, respond: async (url, opts) => {
+    calls.push([url, Object.fromEntries(opts.body), opts.referrerPolicy]);
+    return reply('ok');
+  } });
+  assert.equal(calls.length, 0);
+  clickPay(ui);
+  clickPay(ui);
+  assert.equal(ui.callbacks.length, 0);
+  await flush();
+  assert.equal(ui.callbacks.length, 1);
+  assert.deepEqual(calls, [[guard.url, {
+    action: 'bsc_wompi_control', order: '69087', nonce: guard.nonce, page: '1000', seq: '1', step: 'launch',
+  }, 'no-referrer']]);
+});
+
+test('failed authorization or a late response offers status only on both payment paths', async () => {
+  for (const missing of [false, true]) {
+    for (const outcome of ['hold', 'busy', 'outage', 'late']) {
+      const ui = openWidget({ missing, control: { ...guard, retry: false }, respond: async () => {
+        if (outcome === 'outage') throw new Error('Offline');
+        return reply(outcome === 'late' ? 'ok' : outcome);
+      } });
+      if (missing) {
+        ui.scripts[0].onerror();
+        ui.webEvents.click();
+      }
+      if (outcome === 'late') ui.expire();
+      await flush();
+      assert.equal(ui.window.location.href, ui.paymentUrl);
+      assert.equal(ui.callbacks.length, 0);
+      assert.equal(ui.status.dataset.state, 'check_status');
+      clickPay(ui);
+      assert.equal(ui.window.location.href, ui.window.bscWompiData.statusUrl);
+    }
+  }
+});
+
+test('opted-in browser events include only fixed stages and controls', async () => {
+  const calls = [];
+  const ui = openWidget({ control: { ...guard, retry: false, measure: true }, respond: async (url, opts) => {
+    calls.push(Object.fromEntries(opts.body));
+    return reply('ok');
+  } });
+  await flush();
+  ui.callbacks[0]({ transaction: { id: 'must-stay-private', status: 'APPROVED' } });
+  assert.deepEqual(calls.map(x => x.step), ['launch', 'opening', 'waiting', 'return']);
+  assert.deepEqual(calls.map(x => x.seq), ['1', '2', '3', '4']);
+  assert.doesNotMatch(JSON.stringify(calls), /must-stay-private|APPROVED|key=|signature|8890000/);
+});
 
 test('blocked CDN offers a same-tab checkout for this signed order only, then locks until status is checked', () => {
   const ui = openWidget({ missing: true });

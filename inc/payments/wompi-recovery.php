@@ -107,6 +107,13 @@ function bsc_wompi_retry_transaction( string $transaction_id, int $order_id = 0,
 	try {
 		$transaction = bsc_get_wompi_transaction_for_return( $transaction_id );
 		if ( $transaction ) {
+			$external = $order_id ? null : bsc_wompi_route_external( $transaction );
+			if ( null !== $external ) {
+				if ( ! $external || 'PENDING' === $transaction->status ) {
+					bsc_wompi_schedule_reconciliation( $transaction_id, 0, $attempt + 1, $environment );
+				}
+				return;
+			}
 			// Browser jobs are bound to the order whose key was verified, never to another order.
 			if ( $order_id && (string) ( $transaction->reference ?? '' ) !== (string) $order_id ) {
 				bsc_wompi_log( 'error', 'retry_order_mismatch', $context );

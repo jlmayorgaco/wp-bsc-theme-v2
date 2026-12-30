@@ -28,10 +28,10 @@ $order_view->set_logo(
 );
 $void_review       = 'voided' === $order->get_meta( '_bsc_payment_review_required', true );
 $confirmation_copy = bsc_get_order_confirmation_copy( $order->get_status(), (string) $order->get_order_number(), $void_review );
-$waiting_for_bank  = bsc_wompi_waiting_for_bank( $order );
+$waiting_for_bank  = bsc_wompi_waiting_for_bank( $order ) || ( 'wompi' === $order->get_payment_method() && $order->needs_payment() && function_exists( 'bsc_wompi_held' ) && bsc_wompi_held( $order ) );
 if ( $waiting_for_bank ) {
 	$confirmation_copy['title']   = 'Pago en verificación';
-	$confirmation_copy['message'] = 'Wompi está esperando la respuesta de tu banco. No repitas el pago mientras esté en verificación. Puedes consultar el estado aquí.';
+	$confirmation_copy['message'] = 'Estamos verificando tu pago. No pagues de nuevo. Si ya ves un débito, contáctanos con el número del pedido.';
 } elseif ( ! $void_review && 'wompi' === $order->get_payment_method() && $order->has_status( 'failed' ) && $order->needs_payment() ) {
 	$confirmation_copy['message'] = esc_html( bsc_wompi_failure_guidance( $order ) ) . ' Revisa los movimientos de tu banco. Si no hubo cobro, puedes reintentar con este pedido o elegir otro medio de pago. Si ves un cargo, contáctanos antes de volver a pagar.';
 }
@@ -58,7 +58,7 @@ if ( ! $void_review && $order->needs_payment() ) {
 		$order_actions,
 		array(
 			'payment' => true,
-			'label'   => $waiting_for_bank ? 'Consultar estado del pago' : 'Completar pago',
+			'label'   => $waiting_for_bank ? 'Consultar estado del pago' : ( 'wompi' === $order->get_payment_method() && $order->has_status( 'failed' ) ? 'Reintentar con este pedido' : 'Completar pago' ),
 			'url'     => $waiting_for_bank ? bsc_wompi_order_status_url( $order ) : $order->get_checkout_payment_url(),
 		)
 	);
