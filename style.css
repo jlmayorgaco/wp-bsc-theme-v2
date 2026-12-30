@@ -10880,6 +10880,27 @@ body.page-skin-quiz #mobileSidebar {
   min-height: 44px;
   padding: 0.5rem;
 }
+.bsc-skin-guide__budget {
+  padding: 0.5rem 0;
+  color: #544b50;
+  font-size: 0.875rem;
+}
+.bsc-skin-guide__budget summary {
+  min-height: 44px;
+  cursor: pointer;
+  line-height: 44px;
+}
+.bsc-skin-guide__budget label {
+  font-weight: 400;
+}
+.bsc-skin-guide__relaxed, .bsc-skin-guide__stretch-intro {
+  color: #544b50;
+  font-size: 0.9375rem;
+}
+.bsc-skin-guide__stretch-title {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1rem;
+}
 .bsc-skin-guide__actions {
   display: flex;
   flex-wrap: wrap;

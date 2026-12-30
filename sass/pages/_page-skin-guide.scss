@@ -35,6 +35,33 @@
     }
   }
 
+  &__budget {
+    padding: 0.5rem 0;
+    color: #544b50;
+    font-size: 0.875rem;
+
+    summary {
+      min-height: 44px;
+      cursor: pointer;
+      line-height: 44px;
+    }
+
+    label {
+      font-weight: 400;
+    }
+  }
+
+  &__relaxed,
+  &__stretch-intro {
+    color: #544b50;
+    font-size: 0.9375rem;
+  }
+
+  &__stretch-title {
+    margin: 1.5rem 0 0.25rem;
+    font-size: 1rem;
+  }
+
   &__actions {
     display: flex;
     flex-wrap: wrap;

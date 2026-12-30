@@ -49,25 +49,72 @@ foreach ( $combos as $name => $q ) {
 	$c( $all_reasons, "$name every result explains why" );
 }
 
-// Budget cap: every result is within the cap and the cap never adds products.
+// Default: no budget filter. The budget is optional and secondary in the form.
 $free = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne' ) );
-$cap  = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => '50000' ) );
-$within = true;
-foreach ( $cap['products'] as $p ) { $within = $within && (float) bsc_storefront_price_amount( $p ) <= 50000; }
-$c( $within && count( $cap['products'] ) <= count( $free['products'] ), 'budget cap respected (' . count( $cap['products'] ) . ' <= ' . count( $free['products'] ) . ')' );
+$c( 0 === bsc_skin_guide_answers( array( 'bsc_piel' => 'grasa' ) )['tope'] && ! $free['stretch'] && '' === $free['relaxed'], 'default: no budget, no stretch section, nothing relaxed' );
+$html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne' ) );
+$c( str_contains( $html, '<option value="0" selected' ) || str_contains( $html, '<option value="0" >' ) || str_contains( $html, 'Sin tope' ), 'form offers Sin tope' );
+$c( str_contains( $html, '<details class="bsc-skin-guide__budget">' ) && ! str_contains( $html, 'estirarte' ), 'budget collapsed by default, no stretch section' );
+$sorted = true; $prev = null;
+foreach ( $free['products'] as $p ) { $sorted = $sorted && 'instock' === get_post_meta( $p->get_id(), '_stock_status', true ); }
+$c( $sorted && count( $free['products'] ) > 1, 'ordered result is all in stock' );
+$sales = array_map( static fn( $p ) => $p->get_total_sales(), $free['products'] );
+$c( $sales === array_values( $sales ) && $sales[0] >= end( $sales ), 'popularity (total_sales) favours the first result' );
+
+$pr_of = static fn( $p ) => (float) ( bsc_get_product_lowest_available_price( $p )['price'] ?? $p->get_price() );
+// Budget chosen: within-cap list + gentle above-cap section (up to +holgura_pct).
+$prices = array_map( $pr_of, $free['products'] );
+sort( $prices );
+$cap = (int) $prices[ (int) floor( count( $prices ) / 3 ) ];
+$f_topes = static function ( array $r ) use ( $cap ) { $r['topes'] = array( $cap ); $r['holgura_pct'] = 30; return $r; };
+add_filter( 'bsc_skin_guide_rules', $f_topes );
+$m = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => (string) $cap ) );
+$within = true; foreach ( $m['products'] as $p ) { $within = $within && $pr_of( $p ) <= $cap; }
+$above = true;  foreach ( $m['stretch'] as $p ) { $pr = $pr_of( $p ); $above = $above && $pr > $cap && $pr <= $cap * 1.3; }
+echo '  cap ' . $cap . ': ' . count( $m['products'] ) . ' within, ' . count( $m['stretch'] ) . ' stretch' . PHP_EOL;
+$c( $m['products'] && $within, 'budget: results within cap' );
+$c( $above, 'budget: stretch section only holds products above cap and up to +30%' );
+$html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => (string) $cap ) );
+$c( ! $m['stretch'] || str_contains( $html, 'Si puedes estirarte un poco' ), 'budget: gentle section rendered when there are near-cap products' );
+$c( str_contains( $html, '<details class="bsc-skin-guide__budget" open>' ), 'budget: details open once chosen' );
+// holgura 0 hides the section.
+add_filter( 'bsc_skin_guide_rules', static function ( array $r ) { $r['holgura_pct'] = 0; return $r; }, 20 );
+$m0 = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => (string) $cap ) );
+$c( ! $m0['stretch'], 'holgura_pct 0 disables the stretch section' );
+
+// Zero matches inside the budget: relax budget, never an empty page.
+add_filter( 'bsc_skin_guide_rules', static function ( array $r ) { $r['topes'] = array( 1000 ); return $r; }, 30 );
+$low = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => '1000' ) );
+$c( $low['products'] && 'presupuesto' === $low['relaxed'] && $sellable( $low ), 'tiny budget: closest matches shown, budget relaxed' );
+$html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne', 'bsc_tope' => '1000' ) );
+$c( str_contains( $html, 'estas son las más cercanas' ), 'tiny budget: explains it shows the closest' );
+remove_all_filters( 'bsc_skin_guide_rules' );
+
+// Zero matches for the need: relax the need, keep skin type.
+add_filter( 'bsc_skin_guide_rules', static function ( array $r ) { $r['necesidad']['acne']['terms'] = array( 'no-existe' ); return $r; } );
+$rel = $run( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne' ) );
+$c( $rel['products'] && 'necesidad' === $rel['relaxed'] && $sellable( $rel ), 'need without products: falls back to skin type' );
+remove_all_filters( 'bsc_skin_guide_rules' );
+
+// Rules file feeds everything: a filter override changes the mapping and the form.
+add_filter( 'bsc_skin_guide_rules', static function ( array $r ) { $r['piel']['grasa']['label'] = 'Piel brillante'; return $r; } );
+$c( str_contains( bsc_skin_guide_render( array( 'bsc_piel' => 'grasa' ) ), 'Piel brillante' ), 'rules filter overrides labels' );
+remove_all_filters( 'bsc_skin_guide_rules' );
+$file = require get_theme_file_path( 'inc/skin-guide-rules.php' );
+$c( 'sk-necesidad-rojez' === $file['piel']['sensible']['terms'][0] && 30 === $file['holgura_pct'], 'rules file is the source of the mapping' );
 
 // Out-of-stock catalog slices (local sunscreens are all agotados) return nothing, never an unsellable product.
 $sun = $run( array( 'bsc_piel' => 'mixta', 'bsc_necesidad' => 'solar' ) );
 $c( $sellable( $sun ), 'solar slice has no unsellable product (' . count( $sun['products'] ) . ' results)' );
 
 // Zero matches: a cap no product satisfies, and a map pointing to a missing term.
-add_filter( 'bsc_skin_guide_map', static function ( array $m ) { $m['piel']['grasa']['terms'] = array( 'no-existe' ); return $m; } );
+add_filter( 'bsc_skin_guide_rules', static function ( array $m ) { $m['piel']['grasa']['terms'] = array( 'no-existe' ); return $m; } );
 $missing = $run( array( 'bsc_piel' => 'grasa' ) );
 $c( ! $missing['products'] && $missing['unmapped'], 'unmapped term gives zero matches' );
 $html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa' ) );
 $c( str_contains( $html, 'No encontramos productos' ) && str_contains( $html, 'Explorar la tienda' ) && str_contains( $html, 'api.whatsapp.com' ), 'zero state offers browse + WhatsApp' );
 $c( str_contains( $html, 'Borrar respuestas' ), 'zero state offers clearing answers' );
-remove_all_filters( 'bsc_skin_guide_map' );
+remove_all_filters( 'bsc_skin_guide_rules' );
 
 // Results render with price, stock and analytics list; no answers in the event payload.
 $html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne' ) );
