@@ -151,6 +151,7 @@ try {
 
 	$order = $checkout_order( current_time( 'mysql' ), 'bacs' );
 	foreach ( $order->get_items() as $line ) {
+		$line->set_name( 'Personalized for synthetic@example.invalid' );
 		$line->add_meta_data( '_bsc_product_variant_key', 'rose-02', true );
 	}
 	bsc_ga4_capture_order_context( $order );
@@ -180,6 +181,7 @@ try {
 	bsc_ga4_deliver_order_event( 'purchase', $id, 0 );
 	bsc_ga4_deliver_order_event( 'purchase', $id, 0 );
 	$params = $calls[0]['events'][0]['params'] ?? array();
+	ga4_test( ! isset( $params['coupon'] ) && ! str_contains( wp_json_encode( $params ), 'synthetic@example.invalid' ), 'GA4 excludes individual coupon codes and personalized order line labels' );
 	ga4_test( 1 === count( $calls ) && 'purchase' === $calls[0]['events'][0]['name'] && 24000 === $params['value'] && 12000 === $params['items'][0]['price'], 'Server delivers a paid purchase once with the amount actually charged for items' );
 
 	ga4_test( 'rose-02' === ( $params['items'][0]['item_variant'] ?? '' ), 'Verified purchase retains the selected option' );
@@ -290,9 +292,10 @@ try {
 	$refund_lines = $wpdb->get_results( $wpdb->prepare(
 		"SELECT i.order_item_id, i.order_id FROM {$wpdb->prefix}woocommerce_order_items i
 		 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id
-		 WHERE m.meta_key = '_product_id' AND m.meta_value = %s AND i.order_item_name = %s",
+		 WHERE m.meta_key = '_product_id' AND m.meta_value = %s AND i.order_item_name IN (%s, %s)",
 		(string) $product->get_id(),
-		$product->get_name()
+		$product->get_name(),
+		'Personalized for synthetic@example.invalid'
 	) );
 	foreach ( $refund_lines as $row ) {
 		if ( in_array( (int) $row->order_id, $cleanup, true ) && ! wc_get_order( (int) $row->order_id )

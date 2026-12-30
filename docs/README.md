@@ -1,5 +1,7 @@
 # Documentación de BSC
 
+El [roadmap general de GitHub #219](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/219) centraliza los requisitos, las dependencias y los cierres. Consulta el [flujo de trabajo](../ROADMAP_BSC.md#cómo-registrar-y-cerrar-trabajo) antes de añadir una ficha.
+
 ## Migración de la aplicación
 
 [Mapa funcional y plan para Laravel, Rust o Next.js](migracion/README.md) · [Modelo de datos](migracion/datos.md) · [Contratos HTTP](migracion/api.md) · [Vistas](migracion/vistas.md)

@@ -58,6 +58,19 @@ function bsc_process_checkout_phone( $value ) {
 	return '' !== $normalized ? $normalized : $value;
 }
 
+// WooCommerce renders error data as notice attributes. Never copy address or message text.
+add_action( 'woocommerce_after_checkout_validation', 'bsc_mark_shipping_error', 30, 2 );
+function bsc_mark_shipping_error( array $posted, WP_Error $errors ): void {
+	if ( ! $errors->get_error_messages( 'shipping' ) ) {
+		return;
+	}
+	$data = $errors->get_error_data( 'shipping' ) ?? array();
+	if ( is_array( $data ) ) {
+		$data['bsc-checkout-stage'] = 'shipping';
+		$errors->add_data( $data, 'shipping' );
+	}
+}
+
 add_action( 'woocommerce_after_checkout_validation', 'bsc_validate_checkout_phone', 10, 2 );
 function bsc_validate_checkout_phone( array $data, WP_Error $errors ): void {
 	$phone = trim( (string) ( $data['billing_phone'] ?? '' ) );

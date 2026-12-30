@@ -30,7 +30,7 @@ $checkout_aria_label  = sprintf(
 			<a href="<?php echo esc_url( $faq_url ); ?>" class="footer__link">Preguntas frecuentes</a>
 			</li>
 			<li class="footer__list-item">
-			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto</a>
+			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto y showroom en Bogotá</a>
 			</li>
 		</ul>
 		</div>
@@ -72,6 +72,11 @@ $checkout_aria_label  = sprintf(
 		<div class="footer__divider footer__divider--short"></div>
 		<ul class="footer__list">
 			<li class="footer__list-item"><a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>" class="footer__link">Talleres coreanos</a></li>
+			<?php foreach ( array( 'blog' => 'Blog de skincare', 'asesoria-skincare' => 'Asesoría online' ) as $slug => $label ) : ?>
+				<?php if ( bsc_guide_url( $slug ) ) : ?>
+					<li class="footer__list-item"><a href="<?php echo esc_url( bsc_guide_url( $slug ) ); ?>" class="footer__link"><?php echo esc_html( $label ); ?></a></li>
+				<?php endif; ?>
+			<?php endforeach; ?>
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $bubble_creators_url ); ?>" class="footer__link">Bubble Creators</a>
 			</li>

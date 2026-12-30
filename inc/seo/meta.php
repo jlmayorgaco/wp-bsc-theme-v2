@@ -140,6 +140,12 @@ function bsc_seo_get_current_title(): string {
 			return $seo_title;
 		}
 
+		if ( is_page( 'contact-us' ) ) {
+			return 'Tienda de skincare coreano en Bogotá | ' . get_bloginfo( 'name' );
+		}
+		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
+			return 'Talleres de skincare coreano en Bogotá | ' . get_bloginfo( 'name' );
+		}
 		$title = $post_id ? get_the_title( $post_id ) : '';
 		if ( 'Cart' === $title && function_exists( 'is_cart' ) && is_cart() ) {
 			$title = 'Carrito';
@@ -209,7 +215,7 @@ function bsc_seo_get_current_description(): string {
 		}
 
 		if ( is_page( 'contact-us' ) ) {
-			return 'Contacta a Bubbles Skin Care para resolver dudas sobre productos, pedidos, envíos, rutinas de skincare coreano y talleres en Bogotá.';
+			return 'Visita Bubbles Skin Care en Bogotá, carrera 15 #93A-62, oficina 101. Abrimos de lunes a sábado de 10 a. m. a 6 p. m. Consulta existencias por WhatsApp.';
 		}
 
 		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
@@ -395,6 +401,9 @@ function bsc_seo_get_primary_image_url(): string {
 		}
 	}
 
+	if ( is_page() && function_exists( 'bsc_guide_kind' ) && bsc_guide_kind() ) {
+		return bsc_guide_image( get_queried_object() );
+	}
 	$default_image_url = esc_url_raw( (string) get_option( 'bsc_seo_default_image_url', '' ) );
 	if ( '' !== $default_image_url ) {
 		return $default_image_url;
@@ -518,6 +527,9 @@ function bsc_seo_output_meta_tags(): void {
 	$image       = bsc_seo_get_primary_image_url();
 	$product     = bsc_seo_get_current_product();
 	$type        = $product ? 'product' : 'website';
+	if ( is_page() && function_exists( 'bsc_guide_kind' ) && 'article' === bsc_guide_kind() ) {
+		$type = 'article';
+	}
 
 	if ( $product && '' !== $product->get_price() ) {
 		$choice = bsc_shopping_selected( $product );
@@ -1166,11 +1178,46 @@ function bsc_seo_filter_robots_txt( string $output, bool $is_public ): string {
 		'Disallow: /*max_price=',
 	);
 	$sitemap = home_url( '/wp-sitemap.xml' );
-	// Core normally supplies the index already. Leave any other providers intact.
-	if ( ! preg_match( '~^Sitemap:\h*' . preg_quote( $sitemap, '~' ) . '\h*\r?$~mi', $output ) ) {
-		$lines[] = 'Sitemap: ' . $sitemap;
+	// Core and other providers can both announce this index. Paths are case-sensitive.
+	$index_pattern = '~^\h*(?i:sitemap)\h*:\h*' . preg_quote( $sitemap, '~' ) . '\h*(?:#.*)?$~';
+	$result        = array();
+	$agents        = array();
+	$in_rules      = false;
+	$insert_at     = null;
+	foreach ( preg_split( '/\r\n|\n|\r/', rtrim( $output ) ) as $line ) {
+		if ( preg_match( $index_pattern, $line ) ) {
+			continue;
+		}
+		if ( preg_match( '/^\h*user-agent\h*:\h*([^\s#]+)/i', $line, $agent ) ) {
+			if ( $in_rules ) {
+				$agents   = array();
+				$in_rules = false;
+			}
+			$agents[] = $agent[1];
+		} elseif ( preg_match( '/^\h*(allow|disallow)\h*:\h*([^\s#]*)/i', $line, $rule ) ) {
+			$in_rules = true;
+			if ( array( '*' ) === $agents ) {
+				$insert_at = count( $result ) + 1;
+				if ( 'disallow' === strtolower( $rule[1] ) ) {
+					$lines = array_diff( $lines, array( 'Disallow: ' . $rule[2] ) );
+				}
+			}
+		}
+		$result[] = $line;
 	}
 
-	return rtrim( $output ) . "\n" . implode( "\n", $lines ) . "\n";
+	// Never append storefront restrictions to a specific crawler's group.
+	if ( null === $insert_at ) {
+		if ( array( '*' ) !== $agents ) {
+			if ( $agents && ! $in_rules ) {
+				$result[] = 'Disallow:';
+			}
+			$result[] = 'User-agent: *';
+		}
+		$insert_at = count( $result );
+	}
+	array_splice( $result, $insert_at, 0, $lines );
+	$result[] = 'Sitemap: ' . $sitemap;
+	return implode( "\n", $result ) . "\n";
 }
 add_filter( 'robots_txt', 'bsc_seo_filter_robots_txt', 20, 2 );

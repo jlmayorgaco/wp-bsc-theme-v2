@@ -17,7 +17,7 @@ En GA4 → Explorar → Exploración de embudos, crear un embudo abierto para in
 | Ficha | `view_item` | Verificar artículo, variante de entrada y precio efectivo. |
 | Bolsa | `add_to_cart`, `remove_from_cart`, `view_cart` | Usar cantidades confirmadas. La visita a la bolsa puede omitirse en una compra directa. |
 | Checkout | `begin_checkout`, `add_shipping_info`, `add_payment_info` | Comprobar método único, recarga y reintento. Tras 30 minutos sin actividad del checkout se admite un nuevo intento de la misma bolsa. |
-| Errores | `checkout_error` | Cuenta fallos al enviar el formulario de WooCommerce. No permite atribuirlos todos a Wompi. |
+| Errores | `checkout_error` | Distingue validación, ciudades, transporte, recálculo, envío del pedido y apertura de la pasarela. Los resultados bancarios se consultan en la conciliación del proveedor. |
 | Venta | `purchase`, `refund` | Revisar ID de transacción, artículos, impuestos, transporte, valor y COP. Reconciliar devoluciones parciales. |
 | Asesoría | `whatsapp_click` | Es intención de contacto. El parámetro `placement` distingue la ficha agotada con `sold_out`. |
 
@@ -46,7 +46,15 @@ El propietario de la aplicación debe habilitar Google Analytics Data API y crea
 4. Ejecutar `node tools/bsc-ga4-daily.cjs 2026-12-28 7 --segments` para añadir dispositivo, navegador, canal, campaña y producto. No publicar resultados reales en el repositorio. Una dimensión ausente o sujeta a umbral limita la cobertura. Google puede omitir cifras. Comparar la compra por fecha con el cierre de WooCommerce y la cobertura separada de Wompi.
 5. Para retirar el acceso, revocar la autorización en la cuenta de Google y quitar el archivo cifrado local. En modo de prueba Google puede requerir volver a autorizar después de siete días. [Guía de OAuth de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) y [política del modo de prueba](https://support.google.com/cloud/answer/15549945).
 
+Para renovar un permiso vencido en el mismo equipo, ejecutar `node tools/bsc-ga4-connect.cjs ID_NUMERICO --renew`. El cliente se lee del perfil protegido de la misma propiedad. El permiso anterior solo se reemplaza cuando Google acepta la nueva autorización y la lectura de prueba funciona.
+
+El desglose por canal cuenta eventos agrupados por el canal de la sesión. El desglose por producto usa las métricas de unidades `itemsViewed`, `itemsAddedToCart`, `itemsCheckedOut` e `itemsPurchased`. Una acción puede incluir varias unidades. Una respuesta sin filas no permite determinar si faltó actividad o medición.
+
 La dimensión de evento `checkout_stage` clasifica los códigos de formulario y pasarela. Los totales anteriores a su registro no permiten reconstruir cada etapa. Después de registrarla revisar una vez que Google procese eventos nuevos y contrastar `checkout_error` con la suma desglosada. No transmitir texto de errores, identificadores de pago o valores de los campos.
+
+En [#87](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/87), `shipping` identifica un rechazo de dirección o método de entrega marcado por WooCommerce. Un recálculo fallido corresponde a `order_review`. Los demás fallos al enviar el pedido usan `order_submission`. Un mismo rechazo de envío se cuenta una sola vez. El lector diario muestra en `checkout_error_coverage` los eventos clasificados y los que carecen de etapa. Un valor `null` indica que falta detalle o que el total y el desglose son incompatibles.
+
+Para [#86](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/86), al proporcionar el informe diario mediante `BSC_GA4_DAILY_FILE`, el cierre incluye `ga4_comparison`. Cada diferencia resta el conteo del servidor a los eventos de GA4 del mismo día de Colombia. Se contrastan inicios, pedidos creados y pagos web por separado. Consentimiento, reintentos y tiempos de procesamiento pueden explicar diferencias. Estas cifras no permiten atribuir una venta individual ni deducir abandonos. Consultar el campo `wompi` para los resultados de transacciones conocidas por fecha de creación del pedido.
 
 ### Comparación de fichas desde Instagram
 
@@ -56,6 +64,7 @@ Comparar periodos, productos y audiencias equivalentes. Revisar el acceso a vari
 
 ## Operación del catálogo
 
+- Según [VEN-02 #135](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/135), el feed omite las ofertas agotadas, incluidas las temporales. Cada oferta vuelve con su ID al reponer. Si una presentación se agota, las demás siguen disponibles. Los encargos que aún admiten compra se conservan como `backorder`. Verificar el XML publicado y la siguiente lectura de Merchant Center por separado.
 - En **Productos → Google Shopping**, buscar por nombre o ID. Revisar las referencias con stock y demanda primero. Abrir cada enlace y contrastar la presentación con su envase y la foto disponible. Comprobar que cada tono se vea correctamente en la imagen usada. La vista permite detectar omisiones internas. La aprobación se consulta en Merchant Center.
 - En **Datos del producto → Inventario**, guardar primero los tonos y tamaños y después sus GTIN o MPN reales. Revisarlos al renombrar la presentación. El dígito de control válido no demuestra titularidad. No reutilizar códigos entre tamaños ni sustituirlos por SKU internos. En **Productos vinculados**, escoger hasta tres alternativas revisadas. Si no hay sustituto, dejar la selección vacía.
 - Comprobar la fuente existente `/?feed=bsc-google-merchant` y el historial de IDs antes de cambiar de versión. Las combinaciones BSC usan IDs individuales. Revisar correspondencia con las campañas y evitar duplicar fuentes. Verificar dominio, país de venta, idioma, COP, imágenes, tiempos y tarifas de envío, cambios y devoluciones, contacto y [fichas gratuitas](https://support.google.com/merchants/answer/9199328?hl=es). No anunciar agotados como comprables.

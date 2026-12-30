@@ -21,9 +21,9 @@ const dimensionAllow = {
     ['edge', 'Edge'], ['firefox', 'Firefox'], ['opera', 'Opera'], ['android browser', 'Android Browser'],
     ['internet explorer', 'Internet Explorer'], ['(not set)', 'not_set'],
   ]),
-  defaultChannelGroup: new Map([
+  sessionDefaultChannelGroup: new Map([
     ...['Direct', 'Organic Search', 'Paid Search', 'Organic Social', 'Paid Social', 'Referral', 'Email',
-      'Display', 'Video', 'Affiliates', 'Organic Shopping', 'Paid Shopping', 'Cross-network', 'SMS', 'Mobile Push'].map(value => [value.toLowerCase(), value]),
+      'Display', 'Video', 'Unassigned', 'Paid Video', 'Organic Video', 'Audio', 'Paid Other', 'Affiliates', 'Organic Shopping', 'Paid Shopping', 'Cross-network', 'SMS', 'Mobile Push'].map(value => [value.toLowerCase(), value]),
     ['(not set)', 'not_set'],
   ]),
 };
@@ -46,9 +46,9 @@ function metadataState(data) {
     || data?.metadata?.samplingMetadatas?.length ? 'partial' : 'available';
 }
 
-function validRows(data, dimensionNames) {
+function validRows(data, dimensionNames, metricNames = ['eventCount']) {
   return data?.dimensionHeaders?.map(d => d.name).join() === dimensionNames.join()
-    && data?.metricHeaders?.map(d => d.name).join() === 'eventCount'
+    && data?.metricHeaders?.map(d => d.name).join() === metricNames.join()
     && Array.isArray(data.rows ?? []) && (data.rowCount ?? 0) === (data.rows?.length ?? 0);
 }
 
@@ -124,33 +124,26 @@ function safeItemId(value) {
   return typeof value === 'string' && /^(?:BSC:[A-Z0-9_-]{1,12}:\d{1,6}|BSC-[A-Z0-9_-]{1,30}|[1-9]\d{0,5})$/i.test(value);
 }
 
+// GA4 item reports count units, not occurrences of a web event. Never mix the two.
+const itemMetrics = ['itemsViewed', 'itemsAddedToCart', 'itemsCheckedOut', 'itemsPurchased'];
+
 function aggregateItems(data) {
-  const itemEvents = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
-  if (!validRows(data, ['itemId', 'eventName'])) throw Error('La respuesta agregada de producto de GA4 tiene columnas inesperadas.');
-  if (!data.rows?.length) return { coverage: metadataState(data) === 'partial' ? 'partial' : 'no_data', items: [], excluded_rows: 0 };
-  const grouped = new Map();
+  if (!validRows(data, ['itemId'], itemMetrics)) throw Error('Las columnas de producto no corresponden a unidades de GA4.');
+  const items = [];
   let excluded = 0;
-  for (const row of data.rows) {
-    const itemId = row.dimensionValues?.[0]?.value;
-    const event = row.dimensionValues?.[1]?.value;
-    const value = safeCount(row.metricValues?.[0]?.value);
-    if (!safeItemId(itemId) || !itemEvents.includes(event) || value === null) {
-      excluded++;
-      continue;
+  const seen = new Set();
+  for (const row of data.rows || []) {
+    const id = row.dimensionValues?.[0]?.value;
+    if (!safeItemId(id)) { excluded++; continue; }
+    const values = row.metricValues?.map(m => safeCount(m.value));
+    if (seen.has(id) || values?.length !== itemMetrics.length || values.includes(null)) {
+      throw Error('El desglose de producto contiene filas duplicadas o incompletas.');
     }
-    if (!grouped.has(itemId)) grouped.set(itemId, Object.fromEntries(itemEvents.map(name => [name, 0])));
-    grouped.get(itemId)[event] += value;
+    seen.add(id);
+    items.push({ item_id: id, units: Object.fromEntries(itemMetrics.map((metric, i) => [metric, values[i]])) });
   }
-  const partial = metadataState(data) === 'partial';
-  if (partial) {
-    for (const [itemId, counts] of grouped) {
-      for (const event of itemEvents) {
-        if (!data.rows.some(row => row.dimensionValues?.[0]?.value === itemId && row.dimensionValues?.[1]?.value === event
-          && safeItemId(itemId) && safeCount(row.metricValues?.[0]?.value) !== null)) counts[event] = null;
-      }
-    }
-  }
-  return { coverage: partial ? 'partial' : (grouped.size ? 'available' : 'no_data'), items: Array.from(grouped, ([item_id, counts]) => ({ item_id, counts })), excluded_rows: excluded };
+  const coverage = metadataState(data) === 'partial' ? 'partial' : (items.length ? 'available' : 'no_data');
+  return { coverage, items, excluded_rows: excluded };
 }
 
 async function readSegments({ property, token, end, count = 7, request = fetch }) {
@@ -183,7 +176,7 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
     catch { return { coverage: 'unavailable', segments: [] }; }
   }
   const [device, browser, channel, campaignResult, itemResult] = await Promise.all([
-    oneDimension('deviceCategory'), oneDimension('browser'), oneDimension('defaultChannelGroup'),
+    oneDimension('deviceCategory'), oneDimension('browser'), oneDimension('sessionDefaultChannelGroup'),
     query('instagram campaign', {
       dimensions: [{ name: 'sessionManualAdContent' }, { name: 'eventName' }],
       dimensionFilter: { andGroup: { expressions: [
@@ -194,8 +187,7 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
     }),
     query('item id', {
       limit: '10000',
-      dimensions: [{ name: 'itemId' }, { name: 'eventName' }],
-      dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'], caseSensitive: true } } },
+      dimensions: [{ name: 'itemId' }], metrics: itemMetrics.map(name => ({ name })),
     }),
   ]);
   let campaign = { coverage: 'unavailable', campaign: campaignValues, variants: [] };
@@ -209,13 +201,13 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
   const metadata = [
     ...[device, browser, channel].map(report => report.coverage), campaign.coverage, items.coverage,
   ];
-  const notes = [];
-  notes.push('Solo incluye eventos que GA4 recibió; ausencia de fila no mide visitas sin consentimiento ni pérdida de etiqueta.');
+  const notes = ['El canal corresponde a la sesión. El desglose por producto cuenta unidades y no eventos.'];
+  notes.push('Solo incluye eventos recibidos por GA4. La falta de una fila puede deberse al consentimiento o a la etiqueta.');
   if ([device, browser, channel, campaign, items].some(report => report.coverage === 'partial')) {
     notes.push('GA4 indica umbral, agrupación u otro recorte; los conteos ausentes se conservan como null.');
   }
   if (campaign.coverage === 'no_data') notes.push('No hay cobertura observada para las dos variantes exactas de la campaña Instagram solicitada.');
-  if (items.coverage === 'no_data') notes.push('No hay itemId de producto público elegible en el período.');
+  if (items.coverage === 'no_data') notes.push('No hay unidades observadas para identificadores de catálogo admitidos en el período.');
   if (metadata.includes('unavailable')) notes.push('Una o más dimensiones no estuvieron disponibles; consulta sus estados de cobertura.');
   return { date_range: { start: startDate, end: endDate }, device, browser, channel, instagram_campaign: campaign, items, notes };
 }
