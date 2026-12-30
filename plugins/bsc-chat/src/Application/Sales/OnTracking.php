@@ -348,6 +348,27 @@ final class OnTracking {
 		);
 	}
 
+	/** Consulta pedida por la clienta. No consume el aviso automático ni crea otra guía. */
+	public function requested( int $id, string $thread, int $team, string $channel ): ?string {
+		if ( $id < 1 || ! ( $this->enabled )() || ! ( $this->autonomy )( $channel, $thread, $team ) ) {
+			return null;
+		}
+		$order = $this->ledger->order( $id );
+		if ( ! $order || empty( $order['paid'] ) || ! empty( $order['case_open'] ) || 'ship' !== $order['kind']
+			|| in_array( $order['status'], self::INACTIVE_STATUSES, true ) ) {
+			return null;
+		}
+		$owner = $this->owner( $id, $order );
+		if ( ! $owner || $thread !== $owner['thread_id'] || $team !== $owner['team_id'] || $channel !== $owner['channel'] ) {
+			return null;
+		}
+		$guide = $this->guide( $order );
+		if ( null === $guide ) {
+			return 'Aún no tengo una guía confirmada para este pedido. ¿Quieres que una asesora revise el despacho?';
+		}
+		return '¡Claro! 💖 Tu guía de ' . $guide['name'] . ' es ' . $guide['code'] . ". Puedes seguirla aquí\n" . $guide['url'];
+	}
+
 	/**
 	 * Hilo con titularidad comprobada sobre el pedido, o null.
 	 *

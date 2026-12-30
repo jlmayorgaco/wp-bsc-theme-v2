@@ -20,6 +20,7 @@ return array(
 			'catalog'          => array( 'type' => 'enum', 'values' => array( 'bsc' ), 'required' => false ),
 			'role'             => array( 'type' => 'enum', 'values' => array( 'customer', 'agent', 'supervisor' ), 'required' => false ),
 			'action'           => array( 'type' => 'string', 'min' => 1, 'max' => 32, 'required' => false ),
+			'quote_cop'        => array( 'type' => 'int', 'min' => 1, 'max' => 9999999, 'required' => false ),
 			'allow_deepseek'   => array( 'type' => 'bool' ),
 		),
 		'handler'    => array(

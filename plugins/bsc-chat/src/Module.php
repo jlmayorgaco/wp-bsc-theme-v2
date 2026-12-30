@@ -624,6 +624,19 @@ final class Module {
 			}
 			// Pantallas y recursos del administrador. Cada una vuelve a comprobar el modo al ejecutarse.
 			Menu::register();
+			if ( 'supervised' === self::$mode && class_exists( \BSC\Chat\Admin\ConsultationPdf::class ) ) {
+				\BSC\Chat\Admin\ConsultationPdf::register( static function ( string $id ): bool {
+					$user = get_current_user_id();
+					if ( ! $user || ! current_user_can( 'bsc_chat_reply' ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,64}$/D', $id ) ) {
+						return false;
+					}
+					$thread = self::chat()->get( $id, self::TEAM );
+					return null !== $thread && $user === $thread->owner_id && ConversationState::Human === $thread->state
+						&& 'bsc_consult' === $thread->service_reason() && 'whatsapp' === self::thread_channel( $id )
+						&& self::policy()->allows( $user, 'bsc_chat_reply', self::ACCOUNT, self::TEAM, 'whatsapp', $user )
+						&& self::media_capability( $thread, 'whatsapp' )['outbound'];
+				} );
+			}
 			self::connect_checkout();
 			self::connect_postsale();
 			self::connect_workshops();
@@ -1037,7 +1050,8 @@ final class Module {
 					self::assert_window_open( $thread );
 					self::replies()->enqueue( $thread );
 					self::$dirty = true;
-				}
+				},
+				\BSC\Chat\Admin\ConsultationPdf::allows( ... )
 			);
 			( new InboxController( $routes, $queries, $read, $transfer, $reply, $actor, $scope, static fn( Actor $who, array $filters ): ?string => self::inbox_revision( $who, $filters ), new SyncConversation( $queries, self::cursor_key(), static fn( int $team, string $thread, ?int $after ): array => ( new MessageDeliveryStore( self::db(), self::work(), self::chat(), self::crypto(), self::audit(), static fn(): array => array() ) )->delivery_changes( $team, $thread, $after ) ) ) )->bind();
 			( new NotesController( $routes, new AddNote( $chat, $work, $policy->allows( ... ) ), $queries, $actor, $scope ) )->bind();
@@ -1450,7 +1464,14 @@ final class Module {
 		if ( PracticeAdviceController::class === $class && 'simulation' === self::$mode && self::simulation_runs_flag()
 			&& function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() ) {
 			$catalog = new BscCatalog();
-			$practice = new PracticeStore( $catalog, $catalog->category_offers( ... ), $catalog->search_with_availability( ... ), SimulatedAssistant::product_query( ... ), $catalog->textures( ... ) );
+			$practice = new PracticeStore(
+				$catalog, $catalog->category_offers( ... ), $catalog->search_with_availability( ... ),
+				SimulatedAssistant::product_query( ... ), $catalog->textures( ... ),
+				static function ( int $id, ?int $variant ): string {
+					$image = $variant ? get_the_post_thumbnail_url( $variant, 'woocommerce_thumbnail' ) : false;
+					return (string) ( $image ?: get_the_post_thumbnail_url( $id, 'woocommerce_thumbnail' ) );
+				}
+			);
 			return new PracticeAdviceController(
 				self::simulation_controller(),
 				static fn( int $actor ): bool => $actor === get_current_user_id() && self::practice_ai_available(),
@@ -2844,12 +2865,12 @@ final class Module {
 						}
 						return true === ( new GroundingGuard() )->check( $draft, array( array( 'items' => $items ) ) )['ok'];
 					},
-					static function ( string $candidate ) use ( $ground ): ?string {
+					static function ( string $candidate ) use ( $ground ): \BSC\Chat\Domain\Sales\ProductOffer|string|null {
 						if ( is_callable( $ground ) ) {
 							$label = $ground( $candidate );
 							return is_string( $label ) && '' !== $label ? $label : null;
 						}
-						return \BSC\Chat\Application\Assistant\MatchProductName::available( $candidate, ( new BscCatalog() )->search_with_availability( $candidate ) );
+						return \BSC\Chat\Application\Assistant\MatchProductName::offer( $candidate, ( new BscCatalog() )->search_with_availability( $candidate ) );
 					},
 					static function ( string $event ): ?array {
 						$source = self::media_source( $event );
@@ -3395,6 +3416,9 @@ final class Module {
 							}
 						}
 						$author = $context->message->author;
+						if ( ! \BSC\Chat\Admin\ConsultationPdf::allows( $context->message->body, $context->thread->id, $context->identity->channel, $context->thread->service_reason() ) ) {
+							return false;
+						}
 						if ( 'bot' === $author ) {
 							return true;
 						}
@@ -3404,7 +3428,14 @@ final class Module {
 					},
 					static fn( string $channel, string $account ): ?ChannelAdapter => self::adapter( $channel, $account ),
 					// El texto del enlace de compra se revela solo bajo la reserva de la entrega (SALE02).
-					self::private_link( ... )
+					self::private_link( ... ),
+					static function ( MessageDeliveryContext $context ): ?array {
+						$channel = $context->identity->channel;
+						$id = $context->thread->id;
+						// La entrega ya comprobó la ventana de servicio y el permiso de la cuenta.
+						$matrix = self::thread_capabilities( array( $id => array( 'channel' => $channel, 'window' => 'open' ) ) );
+						return \BSC\Chat\Infrastructure\Meta\CatalogCards::for_store( $context->message->body, $channel, $matrix[ $id ] );
+					}
 				);
 			}
 		);
@@ -8615,6 +8646,17 @@ final class Module {
 
 	private static function manage_order( Conversation $thread, string $intent, #[SensitiveParameter] string $text ): string {
 		$wa = self::whatsapp_checkout_enabled() && 'whatsapp' === self::thread_channel( $thread->id );
+		if ( 'tracking' === $intent ) {
+			$order = OrderRequest::number( $text );
+			if ( ! $order && ! preg_match( '/\d/', $text ) ) {
+				$order = self::tracking_ledger()->only_order( $thread->id, $thread->team_id );
+			}
+			if ( ! $order ) {
+				return self::order_reply( $thread, '¿Qué pedido revisamos? Escribe «guía del pedido» y el número. No compartas tu cédula.' );
+			}
+			$answer = self::on_tracking()->requested( $order, $thread->id, $thread->team_id, self::thread_channel( $thread->id ) );
+			return null === $answer ? self::review_order( $thread ) : self::order_reply( $thread, $answer );
+		}
 		if ( 'coupon' === $intent ) {
 			if ( $wa ) {
 				return self::order_reply( $thread, 'Puedes aplicar el descuento aquí mismo. Cuando veas el resumen con el envío, escribe «cupón» y tu código. Te mostraré el total actualizado antes de pagar.' );

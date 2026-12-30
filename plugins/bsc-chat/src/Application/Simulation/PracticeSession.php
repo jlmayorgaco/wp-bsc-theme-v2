@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Simulation;
 
 use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use Closure;
 use InvalidArgumentException;
 
@@ -97,6 +98,8 @@ final class PracticeSession {
 		$view = Practice::view( $state, $role );
 		$view['next_role'] = match ( true ) {
 			'bot' !== $state['owner'] => 'agent',
+			'consult_payment' === ( $state['desk'] ?? '' ) => 'supervisor',
+			'consult_form' === ( $state['desk'] ?? '' ) => 'customer',
 			! empty( $state['account'] ) && in_array( $state['stage'], array( 'payment_pending', 'paid' ), true ) => 'supervisor',
 			! empty( $state['account'] ) && 'shipped' === $state['stage'] => 'customer',
 			'shipped' === $state['stage'], 'delivered' === $state['stage'] => 'supervisor',
@@ -131,6 +134,13 @@ final class PracticeSession {
 		}
 		$text   = self::phrase( $body, null !== $store );
 		$data   = array( 'channel' => $channel, 'action' => $body['action'], 'phrase' => hash( 'sha256', $text ) );
+		if ( isset( $body['quote_cop'] ) ) {
+			if ( ! $store || 'agent' !== $role || 'special_reply' !== $body['action']
+				|| ! is_int( $body['quote_cop'] ) || $body['quote_cop'] < 1 || $body['quote_cop'] > 9999999 ) {
+				throw new OperationRejected( 'invalid_request' );
+			}
+			$data['quote_cop'] = $body['quote_cop'];
+		}
 		$events = $run->events();
 		$id     = (string) $body['event_id'];
 		if ( ! preg_match( '/^[A-Za-z0-9_.:-]{1,80}$/D', $id ) ) {
@@ -156,6 +166,9 @@ final class PracticeSession {
 				&& ! empty( $state['store_catalog'] ) !== (bool) $store ) {
 				throw new OperationRejected( 'conflict' );
 			}
+			if ( $store ) {
+				$state = Practice::store_actions( $state );
+			}
 			$action = '' !== $text ? Practice::interpret( $state, $text ) : $body['action'];
 			$can_act = in_array( $action, array_column( Practice::view( $state, $role )['actions'], 'id' ), true );
 			$fallback = '' !== $text && in_array( $action, array( 'search', 'off_topic', 'clarify', 'greet' ), true );
@@ -164,7 +177,11 @@ final class PracticeSession {
 			}
 			$offers = $catalog && in_array( $action, array( 'search', 'add_proposed', 'product' ), true ) ? $catalog( $events ) : array();
 			$question = '' !== $text && ( in_array( $action, array( 'search', 'off_topic' ), true ) || ( $store && 'product' === $action ) );
-			if ( $advisor && $question && 'customer' === $role && ! PracticeCatalog::sensitive( $text ) ) {
+			$local = $store && ( \BSC\Chat\Domain\Assistant\StoreReplies::match( $text )
+				|| AssistantPolicy::off_topic( $text ) || null !== AssistantPolicy::health_risk( $text )
+				|| preg_match( '/\b(?:comprobante|pague|transferi|consigne|pago|guia|direccion|cedula|cuenta)\b/', Practice::normalize( $text ) )
+				|| ! in_array( $state['stage'], array( 'browse', 'catalog', 'cart', 'quoted' ), true ) );
+			if ( $advisor && $question && ! $local && 'customer' === $role && ! PracticeCatalog::sensitive( $text ) ) {
 				// El asesor recibe únicamente filtros públicos, jamás mensajes anteriores ni datos privados.
 				$public = array_intersect_key( $state, array_flip( array( 'stage', 'owner', 'price', 'stock', 'total', 'discount' ) ) );
 				$public['available'] = array_column( $state['actions'], 'id' );
@@ -180,7 +197,7 @@ final class PracticeSession {
 					$state['store_catalog'] = true;
 					$storeTurn = $store( $action, $text, $state, $advice['intent'] ?? '', $advice['plan'] ?? array() );
 				}
-				$story = Practice::apply( $state, $channel, $action, $id, $exchange, $text, $advice['answer'] ?? null, $offers, $storeTurn );
+				$story = Practice::apply( $state, $channel, $action, $id, $exchange, $text, $advice['answer'] ?? null, $offers, $storeTurn, $data['quote_cop'] ?? null );
 				// Solo una oferta concreta generada en PHP puede dar contexto al siguiente «sí».
 				$offered = $advice['offered'] ?? '';
 				if ( ! $store && $question && in_array( $offered, array( 'add', 'add_second' ), true )

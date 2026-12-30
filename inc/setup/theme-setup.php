@@ -131,6 +131,11 @@ if (!function_exists( 'bsc_create_default_pages' )) {
 				'title'    => 'Contacto',
 				'template' => 'page-contact-us.php',
 			),
+			// page-cookies.php applies by slug. The footer and the cookie notice link here.
+			array(
+				'slug'  => 'cookies',
+				'title' => 'Política de cookies',
+			),
 			array(
 				'slug'    => 'registro-familia-bubbles',
 				'template' => 'page-registro-familia-bubbles.php',

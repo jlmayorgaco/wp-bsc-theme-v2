@@ -42,6 +42,7 @@ paths:
                 catalog: { type: string, enum: [bsc] }
                 action: { type: string, minLength: 1, maxLength: 32, description: "Por defecto message. Solo message requiere y admite text." }
                 role: { type: string, enum: [customer, agent, supervisor] }
+                quote_cop: { type: integer, minimum: 1, maximum: 9999999, description: "Precio en pesos de la respuesta especial de una asesora en el catálogo de práctica. Solo para catalog=bsc, role=agent y action=special_reply." }
                 allow_deepseek: { type: boolean, description: "Solo true con autorización de claves y un mensaje de clienta. Con false se exige catalog=bsc y no se contacta al proveedor." }
       responses:
         '201':

@@ -46,6 +46,102 @@ test('Practicar abre el catálogo BSC directamente sin clave y envía la pregunt
   expect(state.storeWrites).toEqual([]);
 });
 
+async function openCatalog(page, context) {
+  const state = await serve(context, sim);
+  state.html = allowance(state.html, null, true);
+  await page.route('**/bsc-chat/v1/practice-ai/*/turn*', async route => {
+    const body = route.request().postDataJSON();
+    const run_id = new URL(route.request().url()).pathname.split('/').at(-2);
+    const answer = await sim.ask({ op: 'practiceCatalog', actor: ME, params: { run_id }, body });
+    await route.fulfill({ status: answer.status, json: answer.data });
+  });
+  await open(page, '#/conversaciones', { width: 1366, height: 768 });
+  await page.getByRole('button', { name: 'Practicar', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Practicar una venta' });
+  const input = dialog.getByRole('textbox', { name: 'Mensaje de prueba' });
+  const step = id => dialog.locator('[data-practice-action="' + id + '"]').click();
+  const say = async (text, expected) => {
+    await input.fill(text);
+    await input.press('Enter');
+    await expect(dialog.getByRole('log').locator('[data-from="bot"]').last()).toContainText(expected);
+  };
+  const as = name => dialog.getByRole('button', { name: 'Continuar como ' + name }).click();
+  return { state, dialog, step, say, as };
+}
+
+test('WhatsApp · conserva la oferta, revisa la transferencia y entrega la guía', async ({ page, context }) => {
+  const { state, dialog, step, say } = await openCatalog(page, context);
+  await say('¿Tienen catálogo?', 'bubblesskincare.com');
+  await dialog.getByText('Probar fotos y voz').click();
+  await step('voice_sample');
+  await expect(dialog.locator('a.bsc-practice__product')).toHaveAttribute('href', 'https://example.invalid/producto/limpiador/');
+  await say('¿Son originales?', 'Corea');
+  await say('Sí, agrégalo', 'Agregué');
+  await say('Sí', 'cotización');
+  await say('Confirmo la cotización', 'primera compra');
+  await say('Tengo cuenta', 'autorizas');
+  await say('Sí autorizo', 'guardada');
+  await say('Usar guardada', '65.900');
+  await say('Confirmo el pedido', 'Bre-B');
+  await say('Nequi', 'no transfieras');
+  await say('Ya pagué', 'verificar');
+  await dialog.getByRole('button', { name: 'Continuar como supervisión' }).click();
+  await step('bank_short');
+  await expect(dialog.getByRole('log')).toContainText('faltan $900');
+  await expect(dialog.locator('[data-practice-action="dispatch"]')).toHaveCount(0);
+  await step('bank_exact');
+  await step('dispatch');
+  await dialog.getByRole('button', { name: 'Continuar como clienta' }).click();
+  await say('¿Me pasas la guía?', 'BSC-204');
+  await say('Ya lo recibí', 'Registramos la entrega');
+  expect(state.storeWrites).toEqual([]);
+  expect(state.external).toEqual([]);
+});
+
+test('WhatsApp · la asesora toma un encargo de una foto externa y devuelve el chat', async ({ page, context }) => {
+  const { state, dialog, step, say, as } = await openCatalog(page, context);
+  await dialog.getByText('Probar fotos y voz').click();
+  await step('photo_external');
+  await expect(dialog.getByRole('log')).toContainText('por encargo');
+  await say('Sí', 'precio y plazo');
+  await as('asesora');
+  await step('take');
+  await dialog.getByLabel('Valor sin envío (COP)').fill('94500');
+  await step('special_reply');
+  await as('clienta');
+  await expect(dialog.getByRole('log')).toContainText('$94.500');
+  await say('Busco un limpiador barato', '58.900');
+  expect(state.storeWrites).toEqual([]);
+  expect(state.external).toEqual([]);
+});
+
+test('WhatsApp · asesoría con pago, once preguntas, revisión y entrega simulada', async ({ page, context }) => {
+  const { state, dialog, step, say, as } = await openCatalog(page, context);
+  await say('Tengo manchas, poros y acné', '$30.000');
+  await say('Sí', 'pago');
+  await expect(dialog.getByRole('log')).not.toContainText('11.');
+  await as('supervisión');
+  await step('consult_paid');
+  await as('clienta');
+  await expect(dialog.getByRole('log')).toContainText('11. Una foto de tu piel');
+  await step('consult_form');
+  await as('asesora');
+  await step('take');
+  const uploadBodies = [];
+  page.on('request', req => { if (req.method() === 'POST') uploadBodies.push(req.postData() || ''); });
+  await dialog.getByLabel(/PDF de ejemplo/).setInputFiles({
+    name: 'local-only.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nLOCAL_TEST_ONLY\n%%EOF')
+  });
+  await step('consult_pdf');
+  await as('clienta');
+  await expect(dialog.getByRole('log')).toContainText('entrega del PDF');
+  await expect(dialog.getByRole('link', { name: 'Descargar rutina de prueba' })).toHaveAttribute('href', /^blob:/);
+  expect(uploadBodies.join('')).not.toMatch(/LOCAL_TEST_ONLY|local-only\.pdf|application\/pdf/);
+  await say('¿Tienen catálogo?', 'bubblesskincare.com');
+  expect(state.storeWrites).toEqual([]);
+  expect(state.external).toEqual([]);
+});
+
 async function practice(page, context, quota) {
   const state = await serve(context, sim);
   state.html = allowance(state.html, quota);

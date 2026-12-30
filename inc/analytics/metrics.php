@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/channel-report.php';
+require_once __DIR__ . '/daily-report.php';
 
 function bsc_metrics_default_store(): array {
 	return array(
@@ -357,6 +358,8 @@ function bsc_metrics_order_records( array $args ): iterable {
 function bsc_metrics_period_sales( string $start_date, string $end_date ): array {
 	$sales = array(
 		'channels'         => array(),
+		'wompi_daily'      => array(),
+		'ga4_delivery'     => bsc_metrics_delivery_totals(),
 		'payments_with_source' => 0,
 		'web_created'      => 0,
 		'web_shipped'      => 0,
@@ -384,6 +387,7 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 			continue;
 		}
 		++$sales['web_created'];
+		bsc_metrics_wompi_created( $sales, $order );
 		bsc_count_web_channel( $sales, $order, 'created' );
 		if ( $order->has_status( array( 'shipped', 'completed' ) ) ) {
 			++$sales['web_shipped'];
@@ -404,6 +408,7 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 			continue;
 		}
 		++$sales['checkout_orders'];
+		++$sales['ga4_delivery']['purchase'][ bsc_metrics_delivery_state( $order, $order ) ];
 		$sales['checkout_amount'] += $value;
 		bsc_count_web_channel( $sales, $order, 'payment', $value );
 		foreach ( $order->get_items() as $item ) {
@@ -427,6 +432,7 @@ function bsc_metrics_period_sales( string $start_date, string $end_date ): array
 			++$sales['refund_count'];
 			if ( bsc_analytics_is_checkout_order( $order ) ) {
 				++$sales['web_refunds'];
+				++$sales['ga4_delivery']['refund'][ bsc_metrics_delivery_state( $refund, $order ) ];
 				bsc_count_web_channel( $sales, $order, 'refund', $currency === $order->get_currency() ? (float) $refund->get_amount() : 0.0 );
 				if ( $currency === $order->get_currency() ) {
 					$sales['web_refund_total'] += (float) $refund->get_amount();

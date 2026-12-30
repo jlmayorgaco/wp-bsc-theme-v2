@@ -194,7 +194,7 @@ function bsc_merchant_center_get_description( WC_Product $product, ?WC_Product $
 	return '';
 }
 
-function bsc_merchant_center_get_title( WC_Product $product, ?WC_Product $parent = null ): string {
+function bsc_merchant_center_get_title( WC_Product $product, ?WC_Product $parent = null, ?array $presentation = null ): string {
 	$title = bsc_seo_get_post_meta_value( $product->get_id(), '_bsc_seo_title' );
 	$title = '' !== $title ? $title : wp_strip_all_tags( $product->get_name() );
 
@@ -210,13 +210,13 @@ function bsc_merchant_center_get_title( WC_Product $product, ?WC_Product $parent
 
 	$title = wp_trim_words( preg_replace( '/\s+/', ' ', $title ), 22, '' );
 	if ( $product->is_type( 'simple' ) && '' !== trim( $title ) ) {
-		$choice = bsc_get_product_lowest_available_price( $product )['option_name'] ?? '';
+		$choice = $presentation['label'] ?? bsc_get_product_lowest_available_price( $product )['option_name'] ?? '';
 		if ( '' !== $choice && false === mb_stripos( $title, $choice ) ) {
 			$suffix = ' - ' . mb_substr( $choice, 0, 75 );
 			$title = rtrim( mb_substr( $title, 0, 150 - mb_strlen( $suffix ) ) ) . $suffix;
 		}
 	}
-	return $title;
+	return mb_substr( $title, 0, 150 );
 }
 
 function bsc_merchant_center_get_image_urls( WC_Product $product, ?WC_Product $parent = null ): array {
@@ -293,12 +293,16 @@ function bsc_merchant_center_exclusion_reason( WC_Product $product, ?WC_Product 
 		return 'workshop';
 	}
 
-	if ( '' === (string) $product->get_price() ) {
+	if ( '' === (string) $product->get_price() || (float) $product->get_price() <= 0 ) {
 		return 'missing_price';
 	}
 
 	if ( ! $product->is_purchasable() ) {
 		return 'not_purchasable';
+	}
+	if ( ! $parent && $product->is_type( 'simple' ) && function_exists( 'bsc_get_product_variant_matrix' )
+		&& bsc_get_product_variant_matrix( $id, true ) && ! bsc_shopping_choices( $product ) ) {
+		return 'no_selectable_option';
 	}
 
 	if ( empty( bsc_merchant_center_get_image_urls( $product, $parent ) ) ) {
@@ -337,26 +341,40 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 		return false;
 	}
 
+	$choices = $parent ? array() : bsc_shopping_choices( $product );
+	if ( $choices ) {
+		foreach ( $choices as $choice ) {
+			bsc_merchant_center_write_offer( $product, null, $choice );
+		}
+		return true;
+	}
+	bsc_merchant_center_write_offer( $product, $parent );
+	return true;
+}
+
+function bsc_merchant_center_write_offer( WC_Product $product, ?WC_Product $parent, ?array $presentation = null ): void {
 	$images       = bsc_merchant_center_get_image_urls( $product, $parent );
-	$identifiers  = bsc_merchant_center_get_identifier( $product );
+	$identifiers  = $presentation ?? bsc_merchant_center_get_identifier( $product );
 	$regular      = (float) $product->get_regular_price();
 	$sale         = (float) $product->get_sale_price();
 	$is_on_sale   = $product->is_on_sale() && $regular > 0 && $sale > 0 && $sale < $regular;
-	$option       = $parent ? null : bsc_get_product_lowest_available_price( $product );
+	$option       = $presentation;
 	if ( $option ) {
 		$is_on_sale = $option['price'] > 0 && $option['price'] < $option['regular_price'];
 	}
-	$link         = $product->get_permalink();
+	$link         = $presentation['url'] ?? $product->get_permalink();
+	$title        = bsc_merchant_center_get_title( $product, $parent, $presentation );
+	$description  = mb_substr( bsc_merchant_center_get_description( $product, $parent ), 0, 5000 );
 	$brand        = bsc_merchant_center_get_brand( $product, $parent );
 	$product_type = bsc_merchant_center_get_product_type( $product, $parent );
 
 	echo "\t\t<item>\n";
-	bsc_merchant_center_write_tag( 'title', bsc_merchant_center_get_title( $product, $parent ) );
+	bsc_merchant_center_write_tag( 'title', $title );
 	bsc_merchant_center_write_url_tag( 'link', $link );
-	bsc_merchant_center_write_tag( 'description', bsc_merchant_center_get_description( $product, $parent ) );
-	bsc_merchant_center_write_tag( 'g:id', bsc_merchant_center_get_item_id( $product ) );
-	bsc_merchant_center_write_tag( 'g:title', bsc_merchant_center_get_title( $product, $parent ) );
-	bsc_merchant_center_write_tag( 'g:description', bsc_merchant_center_get_description( $product, $parent ) );
+	bsc_merchant_center_write_tag( 'description', $description );
+	bsc_merchant_center_write_tag( 'g:id', $presentation['id'] ?? bsc_merchant_center_get_item_id( $product ) );
+	bsc_merchant_center_write_tag( 'g:title', $title );
+	bsc_merchant_center_write_tag( 'g:description', $description );
 	bsc_merchant_center_write_url_tag( 'g:link', $link );
 	bsc_merchant_center_write_url_tag( 'g:image_link', $images[0] ?? '' );
 
@@ -377,6 +395,19 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 
 	if ( $parent instanceof WC_Product ) {
 		bsc_merchant_center_write_tag( 'g:item_group_id', bsc_merchant_center_get_item_id( $parent ) );
+		foreach ( $product->get_attributes() as $attribute => $value ) {
+			$field = array( 'color' => 'color', 'tono' => 'color', 'tamano' => 'size', 'size' => 'size', 'talla' => 'size' )[ preg_replace( '/^pa_/', '', $attribute ) ] ?? '';
+			if ( $field && '' !== $value ) {
+				bsc_merchant_center_write_tag( 'g:' . $field, $product->get_attribute( $attribute ) );
+			}
+		}
+	} elseif ( $presentation ) {
+		bsc_merchant_center_write_tag( 'g:item_group_id', bsc_merchant_center_get_item_id( $product ) );
+		foreach ( array( 'color', 'size' ) as $field ) {
+			if ( '' !== $presentation[ $field ] ) {
+				bsc_merchant_center_write_tag( 'g:' . $field, $presentation[ $field ] );
+			}
+		}
 	}
 
 	bsc_merchant_center_write_tag( 'g:brand', $brand );
@@ -395,12 +426,10 @@ function bsc_merchant_center_write_item( WC_Product $product, ?WC_Product $paren
 	}
 
 	echo "\t\t</item>\n";
-
-	return true;
 }
 
 function bsc_merchant_center_feed_cache_key(): string {
-	return 'bsc_merchant_feed_v3_' . md5(
+	return 'bsc_merchant_feed_v4_' . md5(
 		implode(
 			'|',
 			array(
@@ -413,8 +442,17 @@ function bsc_merchant_center_feed_cache_key(): string {
 }
 
 function bsc_merchant_center_flush_feed_cache(): void {
-	update_option( 'bsc_merchant_feed_cache_version', (string) time(), false );
+	update_option( 'bsc_merchant_feed_cache_version', wp_generate_uuid4(), false );
 }
+foreach ( array( 'updated_post_meta', 'added_post_meta', 'deleted_post_meta' ) as $bsc_feed_hook ) {
+	add_action( $bsc_feed_hook, static function ( $meta_id, $id, $key ): void {
+		if ( in_array( $key, array( '_bsc_variant_matrix', '_bsc_shopping_codes', '_bsc_product_archived', '_bsc_identifier_review', '_bsc_gtin', '_bsc_mpn', '_global_unique_id', '_thumbnail_id', '_price' ), true )
+			&& in_array( get_post_type( $id ), array( 'product', 'product_variation' ), true ) ) {
+			bsc_merchant_center_flush_feed_cache();
+		}
+	}, 10, 3 );
+}
+unset( $bsc_feed_hook );
 add_action( 'save_post_product', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'save_post_product_variation', 'bsc_merchant_center_flush_feed_cache' );
 add_action( 'woocommerce_product_set_stock_status', 'bsc_merchant_center_flush_feed_cache' );

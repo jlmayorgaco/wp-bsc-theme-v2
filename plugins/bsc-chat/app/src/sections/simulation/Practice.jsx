@@ -10,6 +10,16 @@ import { SalesEvents } from './Events.jsx';
 const channels = { whatsapp: 'WhatsApp', instagram: 'Instagram', web: 'Chat web' };
 const senders = { ...roles, bot: 'BSC', system: 'Actividad', note: 'Nota privada' };
 
+function ProductLinks({ cards }) {
+  if (!Array.isArray(cards)) return null;
+  return cards.filter(card => /^https:\/\//i.test(card.url)).map(card => (
+    <a className="bsc-practice__product" href={card.url} target="_blank" rel="noopener noreferrer" key={card.url + card.name}>
+      {/^https:\/\//i.test(card.image) ? <img src={card.image} alt="" width="56" height="56" onError={event => { event.currentTarget.hidden = true; }} /> : null}
+      <span>{card.name}<small>Ver producto ↗</small></span>
+    </a>
+  ));
+}
+
 const feedbackText = {
   local: 'BSC resolvió este paso en local. No se usó saldo.',
   replayed: 'Mensaje ya procesado.',
@@ -75,6 +85,8 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
   const [phrase, setPhrase] = useState('');
   const [reset, setReset] = useState(false);
   const [running, setRunning] = useState(false);
+  const [routine, setRoutine] = useState(null);
+  useEffect(() => () => { if (routine) URL.revokeObjectURL(routine.url); }, [routine]);
   const base = 'simulation/runs/' + demo.run_id;
   const state = data?.result;
   const actions = state?.actions || [];
@@ -104,7 +116,7 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
     if (panel.current) panel.current.scrollTop = 0;
   }, [state?.stage]);
 
-  async function update(action = '', text = '', seconds = 3600) {
+  async function update(action = '', text = '', seconds = 3600, service = {}) {
     if (terminal) return;
     if (action && (request.current || !data)) return;
     if (action === 'reset') setRunning(false);
@@ -130,6 +142,7 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
         if (storeCatalog && !advance) {
           const body = { ...version, channel, role: action === 'reset' ? 'supervisor' : role, action,
             catalog: 'bsc', allow_deepseek: assisted, ...(text ? { text } : {}) };
+          if (action === 'special_reply' && role === 'agent' && service.price) body.quote_cop = service.price;
           const send = () => client.post('practice-ai/' + demo.run_id + '/turn', body, { key, signal });
           next = assisted ? await send() : await requestPractice(send, signal);
         } else if (assisted) {
@@ -140,6 +153,9 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
           next = await requestPractice(() => client.post(base + (advance ? '/advance' : '/commands'), command, { key, signal }), signal);
         }
         if (signal.aborted) return;
+        // Ningún byte ni nombre del PDF se guarda en la historia o sale del navegador.
+        if (action === 'consult_pdf') setRoutine(service.file ? { id: key, url: URL.createObjectURL(service.file) } : null);
+        if (action === 'reset') setRoutine(null);
         const feedback = next?.advice;
         setSource(feedback?.source || '');
         if (Number.isInteger(feedback?.remaining)) setRemaining(feedback.remaining);
@@ -166,6 +182,7 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
     }
   }
   function change(setter, value) {
+    if (setter === setChannel) setRoutine(null);
     setAdvisor(false);
     setSource('');
     setRunning(false);
@@ -255,8 +272,10 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
                     editor.current?.focus();
                   }}><Icon name="messages" />{example}</button> : null}
                 </div> : null}
-                {state.messages.map(({ from, text }, index) => <div className="bsc-practice__message" key={index} data-from={from}>
-                  <strong>{from === 'bot' ? <Icon name="waves" /> : null}{senders[from]}</strong><p>{text}</p>
+                {state.messages.map(({ from, text, cards, routine_id }, index) => <div className="bsc-practice__message" key={index} data-from={from}>
+                  <strong>{from === 'bot' ? <Icon name="waves" /> : null}{senders[from]}</strong><p>{text.split('https://bubblesskincare.com').map((part, i) => <span key={i}>{i > 0 ? <a href="https://bubblesskincare.com" target="_blank" rel="noopener noreferrer">bubblesskincare.com</a> : null}{part}</span>)}</p>
+                  <ProductLinks cards={cards} />
+                  {routine && routine_id === routine.id ? <a href={routine.url} download="Rutina-BSC-DEMO.pdf">Descargar rutina de prueba</a> : null}
                 </div>)}
               </div>
               {showInput ? <div className="bsc-practice__composer">

@@ -67,6 +67,11 @@ function bsc_render_checkout_city_field( string $key, array $field, string $coun
 	// Restore only a city that belongs to the current department. Older addresses can lack the suffix.
 	$selected_code = '';
 	$saved = bsc_normalize_shipping_text( $value );
+	// A value written by the browser list carries its code after the display name.
+	if ( '' !== $value && preg_match( '/\((\d{8})\)\s*$/', $value, $code_match ) && isset( $cities[ $code_match[1] ] ) ) {
+		$selected_code = $code_match[1];
+		$saved         = '';
+	}
 	$matches = array();
 	foreach ( $cities as $code => $label ) {
 		if ( '' === $saved ) {
@@ -85,6 +90,8 @@ function bsc_render_checkout_city_field( string $key, array $field, string $coun
 		$selected_code = $matches[0];
 	}
 
+	$city_labels = function_exists( 'bsc_checkout_city_display_labels' ) ? bsc_checkout_city_display_labels( $cities ) : $cities;
+
 	ob_start();
 	?>
 	<p class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>" id="<?php echo esc_attr( $field_id ); ?>_field" data-priority="<?php echo esc_attr( $field['priority'] ?? '' ); ?>">
@@ -99,7 +106,7 @@ function bsc_render_checkout_city_field( string $key, array $field, string $coun
 	<select aria-label="<?php echo esc_attr( $label ); ?>" name="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $field_id ); ?>" class="<?php echo esc_attr( implode( ' ', $input_classes ) ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" data-placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php if ( $required ) : ?>required aria-required="true"<?php endif; ?>>
 		<option value=""><?php echo esc_html( $placeholder ); ?></option>
 		<?php foreach ( $cities as $city_code => $city_name ) : ?>
-		<option value="<?php echo esc_attr( bsc_format_checkout_city_option_value( (string) $city_code, (string) $city_name ) ); ?>"<?php selected( $selected_code, (string) $city_code ); ?>><?php echo esc_html( $city_name ); ?></option>
+		<option value="<?php echo esc_attr( bsc_format_checkout_city_option_value( (string) $city_code, (string) $city_name ) ); ?>"<?php selected( $selected_code, (string) $city_code ); ?>><?php echo esc_html( $city_labels[ $city_code ] ?? $city_name ); ?></option>
 		<?php endforeach; ?>
 	</select>
 	</p>

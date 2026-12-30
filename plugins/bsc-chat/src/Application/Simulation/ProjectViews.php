@@ -228,6 +228,9 @@ trait ProjectViewsConversations {
 			if ( isset( $ctx['practice_threads'][ $thread['id'] ] ) ) {
 				$practice = $ctx['practice_threads'][ $thread['id'] ];
 				$item['practice'] = array( 'order' => $practice['order'], 'summary' => $practice['summary'] );
+				if ( isset( $practice['desk'] ) ) {
+					$item['reason'] = 'bsc_' . $practice['desk'];
+				}
 			}
 			$owner = array_key_exists( 'owner', $over ) ? $over['owner'] : $thread['owner'];
 			$oid   = self::conv_owner_id( $ctx, $owner );
@@ -3706,7 +3709,7 @@ final class ProjectViews {
 			$ctx['data']['threads'][] = array(
 				'id' => $local, 'customer' => $local, 'channel' => $channel,
 				'state' => $state, 'owner' => 'human' === $state ? 'me' : null,
-				'reason' => 'waiting' === $state ? 'Solicitud de asesora' : '', 'order' => null,
+				'reason' => isset( $story['desk'] ) ? 'bsc_' . $story['desk'] : ( 'waiting' === $state ? 'Solicitud de asesora' : '' ), 'order' => null,
 				'opened_at' => $first, 'last_at' => $last, 'waiting_since' => 'waiting' === $state ? $last : null,
 				'unread' => 0, 'version' => count( $messages ), 'messages' => $messages,
 			);

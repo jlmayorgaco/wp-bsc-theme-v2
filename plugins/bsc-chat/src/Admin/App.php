@@ -279,6 +279,10 @@ final class App {
 			'mode'          => Module::mode(),
 			'restUrl'       => rest_url( 'bsc-chat/v1/' ),
 			'nonce'         => wp_create_nonce( 'wp_rest' ),
+			'routineUpload' => 'supervised' === Module::mode() && current_user_can( 'bsc_chat_reply' ) ? array(
+				'url' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'bsc_routine_upload' ),
+				'questions' => \BSC\Chat\Domain\Assistant\StoreReplies::FORM,
+			) : null,
 			'adminUrl'      => admin_url( 'index.php' ),
 			'loginUrl'      => wp_login_url( self::url() ),
 			'appUrl'        => self::url(),

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Application\Assistant;
 
+use BSC\Chat\Domain\Assistant\StoreReplies;
+
 use BSC\Chat\Application\Simulation\Practice;
 use BSC\Chat\Application\Simulation\PracticeCatalog;
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Sales\ProductOffer;
 use BSC\Chat\Ports\Catalog;
 use Closure;
@@ -53,15 +56,73 @@ final readonly class PracticeStore {
 		private Closure $categories,
 		private Closure $byName,
 		private Closure $productQuery,
-		private ?Closure $textures = null
+		private ?Closure $textures = null,
+		private ?Closure $thumbnail = null
 	) {}
 
 	/** Only a confirmed server-side offer can become a line in the practice journal. */
 	public function turn( string $action, string $text, array $state, string $intent, array $plan = array() ): ?array {
+		$reply = $this->resolve( $action, $text, $state, $intent, $plan );
+		if ( ! $reply ) {
+			return null;
+		}
+		$refs = $reply['options'] ?? $reply['bundle'] ?? $reply['lines'] ?? ( isset( $reply['offer'] ) ? array( $reply['offer'] ) : array() );
+		foreach ( array_slice( $refs, 0, 3 ) as $ref ) {
+			if ( ! empty( $ref['url'] ) ) {
+				$reply['cards'][] = array(
+					'name' => $ref['name'], 'url' => $ref['url'],
+					'image' => $this->thumbnail ? ( $this->thumbnail )( $ref['id'], $ref['variation'] ) : '',
+				);
+			}
+		}
+		return $reply;
+	}
+
+	private function resolve( string $action, string $text, array $state, string $intent, array $plan ): ?array {
+		if ( 'photo_external' === $action ) {
+			return array(
+				'incoming' => '📷 Foto de prueba · sérum coreano fuera del catálogo. ¿Se puede conseguir?',
+				'answer' => StoreReplies::PHOTO_UNKNOWN, 'unavailable' => true, 'ask_special' => true,
+				'focus' => array( 'family' => 'serum' ),
+			);
+		}
+		if ( 'photo_catalog' === $action || 'voice_sample' === $action ) {
+			$voice = 'voice_sample' === $action;
+			$answer = $this->search( $state, $voice ? 'Busco un limpiador barato' : 'Recomiéndame un sérum acuoso', '', array() );
+			$answer['incoming'] = $voice ? '🎙 Nota de voz simulada · Busco un limpiador barato.' : '📷 Foto simulada · etiqueta de un sérum acuoso. ¿Tienen algo así?';
+			return $answer;
+		}
+		if ( '' !== $text && in_array( $action, array( 'search', 'product', 'off_topic', 'clarify' ), true ) ) {
+			if ( AssistantPolicy::off_topic( $text ) ) {
+				return array( 'answer' => 'Puedo ayudarte con los productos y pedidos de BSC. ¿Qué buscas?' );
+			}
+			if ( null !== AssistantPolicy::health_risk( $text ) ) {
+				return array(
+					'answer' => 'Para cuidarte, prefiero que una asesora revise tu consulta 💖 No envíes fotos de tu piel ni datos médicos por aquí.',
+					'topic' => 'care', 'handoff' => true,
+				);
+			}
+			$rule = StoreReplies::match( $text );
+			if ( $rule && 'transfer' !== $rule['topic'] ) {
+				if ( 'catalog' === $rule['topic'] ) {
+					$rule['discovery'] = 'overview';
+				}
+				return $rule;
+			}
+			if ( 'transfer' === ( $rule['topic'] ?? '' ) ) {
+				if ( ! StoreReplies::paid_claim( $text ) ) {
+					return array( 'answer' => StoreReplies::METHODS . ' Primero revisemos tu carrito y el envío para confirmar el total.', 'topic' => 'methods' );
+				}
+				if ( 'consult_payment' === ( $state['desk'] ?? '' ) ) {
+					return array( 'answer' => '¡Gracias! Verificaremos primero el pago de la asesoría. No transfieras de nuevo 💖', 'topic' => 'receipt' );
+				}
+				return array( 'answer' => 'approved' === $state['payment'] ? '¡Listo! 💖 Ya tenemos confirmado el pago de tu pedido de prueba.' : StoreReplies::RECEIPT, 'topic' => 'receipt' );
+			}
+		}
 		if ( 'add_proposed' === $action ) {
 			return $this->accept( $state );
 		}
-		if ( in_array( $action, array( 'quote', 'confirm', 'wa_review', 'wompi', 'pay' ), true ) ) {
+		if ( in_array( $action, array( 'quote', 'confirm', 'wa_review', 'wompi', 'pay', 'nequi', 'bancolombia', 'breb' ), true ) ) {
 			foreach ( $state['items'] as $item ) {
 				$reference = $state['store_items'][ $item['sku'] ] ?? null;
 				if ( ! $reference || ! $this->current( $reference ) ) {
@@ -112,6 +173,16 @@ final readonly class PracticeStore {
 			return array( 'answer' => 'Solo puedo consultar productos y precios. Para indicaciones médicas necesitas orientación profesional.' );
 		}
 		$previous = $state['store_offer'] ?? null;
+		if ( ! empty( $state['unavailable'] ) && preg_match( '/^(?:(?:tienes?|tienen|muestrame|quiero|hay) )?(?:algo (?:parecido|similar)|otra opcion|alternativas?|algo mas|otra|otro|si)$/', $query ) ) {
+			$family = $state['store_focus']['family'] ?? '';
+			if ( isset( self::CATEGORIES[ $family ], PracticePlan::FAMILIES[ $family ] ) ) {
+				$reply = $this->selection( array( $family ), $state['items'], false, $state['store_focus']['budget'] ?? null );
+				if ( isset( $reply['offer'] ) ) {
+					return $reply;
+				}
+				return array( 'answer' => 'Por ahora no tengo otra opción disponible de ' . PracticePlan::FAMILIES[ $family ] . '. ¿Quieres que revisemos si se consigue por encargo?', 'unavailable' => true, 'focus' => $state['store_focus'], 'ask_special' => true );
+			}
+		}
 		if ( $previous && preg_match( self::PRICE, $query ) ) {
 			if ( isset( $state['store_bundle'] ) ) {
 				return $this->bundle( $state['store_bundle'] );
@@ -193,13 +264,17 @@ final readonly class PracticeStore {
 		$prefix = $acne ? 'Puedo mostrarte el catálogo, sin recomendar un tratamiento para el acné. ' : '';
 		if ( ! $offers ) {
 			if ( isset( PracticePlan::FAMILIES[ $family ] ) && ! $acne ) {
-				return array( 'answer' => $prefix . 'No pude identificar la referencia exacta. ¿Recuerdas la marca o prefieres que te recomiende una opción?', 'focus' => array( 'family' => $family ) );
+				return array( 'answer' => $prefix . 'No pude identificar la referencia exacta. Podemos consultar si se consigue por encargo. ¿Quieres que te muestre una opción parecida?', 'focus' => array( 'family' => $family ), 'unavailable' => true );
 			}
-			return array( 'answer' => $prefix . 'No pude identificar el producto. ¿Qué tipo de producto buscas?' );
+			return array( 'answer' => $prefix . 'No pude identificar el producto. Si es de cuidado coreano, podemos revisar si se consigue por encargo. ¿Qué tipo de producto buscas?', 'unavailable' => true );
 		}
 		if ( ! $offers[0]->available ) {
 			$first = $offers[0];
-			return array( 'answer' => $prefix . 'Encontré ' . $first->label . ' por ' . self::price( intdiv( $first->price->cents, 100 ) ) . ', pero está agotado para envío. Dime otra marca o categoría para buscar más opciones.' );
+			return array(
+				'answer' => $prefix . 'Encontré ' . $first->label . ' por ' . self::price( intdiv( $first->price->cents, 100 ) ) . ', pero está agotado para envío. Puedo consultar si se consigue por encargo. ¿Te muestro algo parecido?',
+				'options' => array( self::reference( $first, $family ?? '', $query ) ),
+				'unavailable' => true, 'focus' => array( 'family' => $family, 'budget' => PracticePlan::budget( $query, false ) ),
+			);
 		}
 		$seen = $other ? $previous['seen'] : array();
 		foreach ( $offers as $offer ) {
@@ -272,7 +347,7 @@ final readonly class PracticeStore {
 		if ( ! $options ) {
 			$limit = $request['budget'] ? ' hasta ' . self::price( $request['budget'] ) : '';
 			$reason = $request['cheaper'] ? 'No encontré otra opción más barata' : 'No encontré una opción disponible de ' . $label . $needs . $limit;
-			return array( 'answer' => $intro . $reason . '. ¿Prefieres ajustar la búsqueda o hablar con una asesora?', 'focus' => $focus );
+			return array( 'answer' => $intro . $reason . '. ¿Quieres ver algo parecido o consultar si se consigue por encargo?', 'focus' => $focus, 'unavailable' => true );
 		}
 		if ( $request['compare'] && count( $options ) > 1 ) {
 			$pair = array_slice( $options, 0, 2, true );
@@ -285,6 +360,7 @@ final readonly class PracticeStore {
 			}
 			return array(
 				'answer' => $intro . $choices[0] . ' y ' . $choices[1] . '. ¿Te suena alguna o quieres que te recomiende una?',
+				'options' => array_map( static fn( ProductOffer $o ): array => self::reference( $o, $family, $label ), array_values( $pair ) ),
 				'focus' => $focus,
 			);
 		}
@@ -431,7 +507,7 @@ final readonly class PracticeStore {
 		return array(
 			'id' => $offer->product_id, 'variation' => $offer->variation_id, 'key' => $offer->variant_key,
 			'sku' => $sku, 'name' => $offer->label, 'price' => intdiv( $offer->price->cents, 100 ),
-			'family' => $family, 'query' => $query, 'seen' => $seen,
+			'family' => $family, 'query' => $query, 'seen' => $seen, 'url' => $offer->url,
 		);
 	}
 

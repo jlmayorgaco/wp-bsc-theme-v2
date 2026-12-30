@@ -20,6 +20,7 @@ use BSC\Chat\Ports\MessageDeliveryStore;
 use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Ports\HumanAgentChannelAdapter;
 use BSC\Chat\Ports\ReferencedChannelAdapter;
+use BSC\Chat\Ports\RichChannelAdapter;
 use BSC\Chat\Ports\TemplateChannelAdapter;
 use Closure;
 use Throwable;
@@ -42,6 +43,7 @@ final readonly class DeliverMessage {
 	 * @param callable(MessageDeliveryContext):bool         $allows Autorización actual del autor y canal.
 	 * @param callable(string,string):?ChannelAdapter       $adapter Resolución por canal y cuenta.
 	 * @param null|callable(MessageDeliveryContext):?string $resolve_link Texto efímero para un enlace autorizado bajo la reserva.
+	 * @param null|Closure(MessageDeliveryContext):?array $product_card Tarjeta de una ficha pública validada.
 	 */
 	public function __construct(
 		private MessageDeliveryStore $store,
@@ -49,7 +51,8 @@ final readonly class DeliverMessage {
 		private Clock $clock,
 		callable $allows,
 		callable $adapter,
-		?callable $resolve_link = null
+		?callable $resolve_link = null,
+		private ?Closure $product_card = null
 	) {
 		$this->allows       = Closure::fromCallable( $allows );
 		$this->adapter      = Closure::fromCallable( $adapter );
@@ -150,8 +153,22 @@ final readonly class DeliverMessage {
 		if ( $adapter instanceof ReferencedChannelAdapter ) {
 			$adapter = $adapter->with_reference( $job_id );
 		}
+		// La preparación puede degradar a texto. Después del primer intento de red no se repite el mensaje.
+		$card = null;
+		if ( null === $route && null === $context->template && 'service' === $context->purpose
+			&& 'bot' === $context->message->author && 'text' === $context->message->kind
+			&& null === $context->courtesy_event && str_contains( $body, 'https://' )
+			&& $adapter instanceof RichChannelAdapter && null !== $this->product_card ) {
+			try {
+				$card = ( $this->product_card )( $context );
+			} catch ( Throwable ) {
+				$card = null;
+			}
+		}
 		try {
-			if ( 'human_agent' === $route && $adapter instanceof HumanAgentChannelAdapter ) {
+			if ( null !== $card && $adapter instanceof RichChannelAdapter ) {
+				$result = $adapter->send_rich( $context->identity->account, $context->identity->subject, $card );
+			} elseif ( 'human_agent' === $route && $adapter instanceof HumanAgentChannelAdapter ) {
 				$result = $adapter->send_as_human_agent( $context->identity->account, $context->identity->subject, $body );
 			} elseif ( 'private_reply' === $route && $adapter instanceof HumanAgentChannelAdapter && null !== $comment ) {
 				$result = $adapter->reply_privately( $context->identity->account, $comment[0], $body );

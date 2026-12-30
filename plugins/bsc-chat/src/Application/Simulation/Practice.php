@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Simulation;
 
 use BSC\Chat\Domain\Inbox\Delivery;
+use BSC\Chat\Domain\Assistant\StoreReplies;
 use InvalidArgumentException;
 
 /** Máquina de estados pura; el llamador persiste el resultado en su ejecución aislada. */
@@ -44,6 +45,12 @@ final class Practice {
 		return trim( preg_replace( '/\s+/u', ' ', $normalized ?? '' ) ?? '' );
 	}
 
+	/** Actualiza acciones de una sesión abierta sin cambiar su historia ni su versión. */
+	public static function store_actions( array $s ): array {
+		$s['store_catalog'] = true;
+		return self::describe( $s );
+	}
+
 	/** Interpreta únicamente frases de tienda conocidas. Las demás requieren aclaración. */
 	public static function interpret( array $state, string $text ): string {
 		$s = $state ?: self::initial( 'web' );
@@ -52,6 +59,12 @@ final class Practice {
 		}
 		$normalized = self::normalize( $text );
 		$available = array_column( $s['actions'], 'id' );
+		if ( ! empty( $s['store_catalog'] ) ) {
+			$step = PracticeDesk::interpret( $s, $normalized );
+			if ( $step && in_array( $step, $available, true ) ) {
+				return $step;
+			}
+		}
 		if ( ! empty( $s['store_ask_quote'] ) && in_array( 'quote', $available, true ) && in_array( $normalized, array( 'si', 'si por favor', 'dale' ), true ) ) {
 			return 'quote';
 		}
@@ -109,7 +122,7 @@ final class Practice {
 	}
 
 	/** Acciones válidas y visibles para cada rol. El transporte inyectado debe ser un doble local. */
-	public static function apply( array $state, string $channel, string $action, string $eventId, callable $exchange, string $text = '', ?string $advice = null, array $offers = array(), ?array $storeTurn = null ): array {
+	public static function apply( array $state, string $channel, string $action, string $eventId, callable $exchange, string $text = '', ?string $advice = null, array $offers = array(), ?array $storeTurn = null, ?int $quoteCop = null ): array {
 		if ( '' === $eventId || strlen( $eventId ) > 128 ) {
 			throw new InvalidArgumentException( 'Evento inválido.' );
 		}
@@ -140,6 +153,10 @@ final class Practice {
 		$s['events'][ $eventId ] = $action;
 		$s['texts'][ $eventId ] = $text;
 		$s['effects'] = array();
+		unset( $s['ask_special'], $s['special_quoted'] );
+		if ( 'advice' === ( $s['desk'] ?? '' ) ) {
+			unset( $s['desk'] );
+		}
 		unset( $s['offered'], $s['proposal'], $s['proposal_family'], $s['store_offer'], $s['store_bundle'], $s['store_discovery'], $s['store_ask_quote'], $s['store_focus'], $s['store_closed'] );
 		$incoming = '';
 		$reply = '';
@@ -158,6 +175,19 @@ final class Practice {
 			case 'store_reply':
 				$incoming = $storeTurn['incoming'] ?? '';
 				$reply = $storeTurn['answer'];
+				if ( isset( $storeTurn['topic'] ) ) {
+					// Una duda informativa no borra la selección. Un «sí» a la asesoría nunca acepta un producto.
+					if ( ! in_array( $storeTurn['topic'], array( 'advice', 'catalog' ), true ) && empty( $storeTurn['handoff'] ) ) {
+						foreach ( array( 'store_focus', 'store_offer', 'store_bundle', 'offered', 'proposal', 'proposal_family', 'store_ask_quote' ) as $key ) {
+							if ( isset( $state[ $key ] ) ) {
+								$s[ $key ] = $state[ $key ];
+							}
+						}
+					}
+					PracticeDesk::route( $s, $storeTurn, $reply );
+				}
+				$s['unavailable'] = ! empty( $storeTurn['unavailable'] );
+				$s['ask_special'] = ! empty( $storeTurn['ask_special'] );
 				if ( isset( $storeTurn['focus'] ) ) {
 					$s['store_focus'] = $storeTurn['focus'];
 				}
@@ -184,6 +214,21 @@ final class Practice {
 					$s['stage'] = 'cart';
 				}
 				break;
+			case 'reminder_allow':
+				$s['followup'] = 'allowed';
+				$incoming = 'Sí, quiero un recordatorio de este carrito.';
+				$reply = '¡Listo! Te recordaré este carrito una sola vez si queda pendiente. Puedes escribir «no me recuerdes» para cancelarlo.';
+				break;
+			case 'reminder_stop':
+				$s['followup'] = 'stopped';
+				$incoming = 'No me recuerdes.';
+				$reply = 'Listo, cancelé el recordatorio del carrito.';
+				break;
+			case 'reminder_test':
+				$s['followup'] = 'sent';
+				$reply = '¡Hola! 💖 Dejaste algunos productos en el carrito. ¿Quieres retomar tu compra? Si prefieres dejarlo así, no volveré a recordártelo.';
+				$s['effects'][] = 'Plantilla de recuperación simulada. Sin envío externo.';
+				break;
 			case 'receipts_reverse':
 				// Mismo reductor de producción. En Instagram el eco acredita el envío.
 				$late = 'instagram' === $channel ? Delivery::Sent : Delivery::Delivered;
@@ -197,6 +242,12 @@ final class Practice {
 			case 'member':
 			case 'guest':
 				$s['account'] = $action;
+				if ( 'identity' === $s['stage'] ) {
+					$incoming = 'member' === $action ? 'Tengo cuenta verificada.' : 'Soy nueva.';
+					$s['stage'] = 'whatsapp' === $channel ? 'wa_permission' : 'address';
+					$reply = 'whatsapp' === $channel ? '¿Me autorizas a usar este celular de prueba y tus datos ficticios para la entrega y la factura?' : '¡Listo! Elige los datos ficticios de entrega para calcular el envío.';
+					break;
+				}
 				$s['stage'] = $s['items'] ? 'cart' : 'catalog';
 				$incoming = 'member' === $action ? '¿Reconoces mi cuenta?' : 'Quiero comprar como invitada.';
 				$reply = 'member' === $action
@@ -233,7 +284,7 @@ final class Practice {
 				$reply = 'Quité la espuma y recalculé el carrito. Revisa la nueva cotización.';
 				break;
 			case 'greet':
-				$reply = '¡Hola! Soy el asistente de BSC. ¿Buscas algo para limpiar tu piel, protegerte del sol o consultar tu pedido?';
+				$reply = ! empty( $s['store_catalog'] ) ? '¡Hola! 💖 Soy la asistente virtual de BSC. ¿Ya tienes algo en mente o te ayudo a elegir?' : '¡Hola! Soy el asistente de BSC. ¿Buscas algo para limpiar tu piel, protegerte del sol o consultar tu pedido?';
 				break;
 			case 'product':
 				$incoming = '¿Qué productos y precios tienen?';
@@ -277,6 +328,11 @@ final class Practice {
 				break;
 			case 'confirm':
 				$incoming = 'Confirmo la cotización.';
+				if ( 'whatsapp' === $channel && ! empty( $s['store_catalog'] ) && empty( $s['account'] ) ) {
+					$s['stage'] = 'identity';
+					$reply = '¡Listooo! ✨ ¿Ya tienes cuenta en BSC o es tu primera compra? Puedes responder «tengo cuenta» o «soy nueva».';
+					break;
+				}
 				if ( 'whatsapp' === $channel && ! empty( $s['account'] ) ) {
 					$s['stage'] = 'wa_permission';
 					$reply = '¿Me autorizas a usar este celular de prueba y los datos de facturación ficticios para esta compra? No envíes documentos, números de tarjeta ni claves.';
@@ -334,8 +390,12 @@ final class Practice {
 				$s['stage'] = 'checkout';
 				$s['order'] = 'DEMO-1001';
 				$reply = 'Tu pedido de prueba está listo. Abre Wompi de prueba para pagar. Te avisaré aquí cuando llegue la confirmación.';
+				if ( ! empty( $s['store_catalog'] ) ) {
+					$reply = '¡Listo! Tu pedido de prueba está confirmado 💖 ¿Prefieres pagar con Nequi, Bancolombia, llave Bre-B o Wompi?';
+				}
 				break;
 			case 'wompi':
+				$s['method'] = 'wompi';
 				$s['stage'] = 'payment_pending';
 				$s['payment'] = 'pending';
 				$s['order'] = 'DEMO-1001';
@@ -343,6 +403,7 @@ final class Practice {
 				$reply = 'Tu pago está en verificación. Te avisaré cuando llegue la confirmación. No hagas otro pago.';
 				break;
 			case 'wompi_approved':
+			case 'bank_exact':
 			case 'pay':
 				$incoming = 'pay' === $action ? 'Quiero pagar.' : '';
 				$s['stage'] = 'paid';
@@ -352,6 +413,10 @@ final class Practice {
 				$s['confirmations'] = 1;
 				$s['effects'][] = 'Pago ficticio aprobado. Un asiento y una confirmación.';
 				$reply = 'Recibimos tu pago de prueba de ' . self::cop( $s['total'] ) . ' COP. Estamos preparando el pedido ' . $s['order'] . '.';
+				if ( ! empty( $s['store_catalog'] ) ) {
+					unset( $s['shortfall'] );
+					$reply = '¡Listooo! 💖 ' . $reply . ' Te compartiremos la guía cuando salga. ¡Gracias por tu compra! 🌈〰️';
+				}
 				break;
 			case 'dispatch':
 			case 'shipping':
@@ -381,6 +446,10 @@ final class Practice {
 				}
 				break;
 			case 'clarify':
+				if ( ! empty( $s['store_catalog'] ) && 'quoted' === $s['stage'] ) {
+					$reply = 'Tu carrito sigue en ' . self::cop( $s['total'] ) . ' COP antes del envío. Para continuar escribe «confirmo la cotización» o dime qué más buscas.';
+					break;
+				}
 				$reply = isset( $state['offered'] ) && in_array( self::normalize( $text ), array( 'no', 'no gracias' ), true )
 					? 'De acuerdo, no lo agregué. ¿Quieres ver otro producto?'
 					: '¿Puedes aclarar qué necesitas sobre los productos o tu pedido?';
@@ -422,6 +491,7 @@ final class Practice {
 				break;
 			case 'resume':
 				$s['owner'] = 'bot';
+				unset( $s['desk'] );
 				self::message( $s, 'system', 'Asistencia automática reanudada.' );
 				break;
 			case 'price_change':
@@ -461,9 +531,16 @@ final class Practice {
 				$s = SalesScenario::financial( $s, $action );
 				self::message( $s, 'system', 'Acuse tardío reconciliado sin cambiar el pago.' );
 				break;
+			default:
+				[ $incoming, $reply, $sender ] = PracticeDesk::apply( $s, $action, $quoteCop );
+				break;
 		}
 		if ( '' !== $text ) {
 			$incoming = $text;
+		}
+		if ( 'allowed' === ( $s['followup'] ?? '' ) && ( ! in_array( $s['stage'], array( 'cart', 'quoted' ), true ) || 'bot' !== $s['owner']
+			|| $s['items'] !== $state['items'] || ! empty( $s['store_closed'] ) || isset( $s['desk'] ) ) ) {
+			$s['followup'] = 'stopped';
 		}
 		if ( in_array( $s['stage'], array( 'cart', 'catalog' ), true ) ) {
 			$s['freight'] = 0;
@@ -480,6 +557,12 @@ final class Practice {
 				$s['transport'] = $exchange( $channel, $incoming, $reply, self::transport_id( $channel, $eventId ) );
 			}
 			self::message( $s, $sender, $reply );
+			if ( 'consult_pdf' === $action ) {
+				$s['messages'][ array_key_last( $s['messages'] ) ]['routine_id'] = $eventId;
+			}
+			if ( ! empty( $storeTurn['cards'] ) ) {
+				$s['messages'][ array_key_last( $s['messages'] ) ]['cards'] = $storeTurn['cards'];
+			}
 		}
 		return self::describe( $s );
 	}
@@ -498,6 +581,7 @@ final class Practice {
 		$out = array_intersect_key( $s, array_flip( array( 'channel', 'stage', 'summary', 'messages', 'actions', 'total', 'order', 'items' ) ) );
 		if ( ! empty( $s['store_catalog'] ) ) {
 			$out['store_catalog'] = true;
+			$out += array_intersect_key( $s, array_flip( array( 'desk', 'method', 'shortfall' ) ) );
 		}
 		if ( ! empty( $s['account'] ) ) {
 			$out += array_intersect_key( $s, array_flip( array( 'account', 'coupon', 'discount', 'freight', 'destination' ) ) );
@@ -709,15 +793,19 @@ final class Practice {
 			}
 			$ids = array_merge( $ids, array_keys( self::FAULTS ) );
 		}
+		if ( ! empty( $s['store_catalog'] ) ) {
+			PracticeDesk::actions( $s, $ids, $defs );
+		}
 		$ids[] = 'reset';
 		$s['actions'] = array_map( static fn( string $id ): array => array( 'id' => $id, 'label' => $defs[ $id ][0], 'role' => $defs[ $id ][1] ), $ids );
 		$s['summary'] = array(
+			'identity' => 'Elige si ya tienes cuenta o eres nueva.',
 			'wa_permission' => 'Autoriza el uso del celular ficticio para este pedido.',
 			'wa_consumer' => 'Acepta la factura de consumidor final o solicita una asesora.',
 			'wa_saved' => 'Elige la dirección guardada o proporciona otra dirección ficticia.',
 			'wa_name' => 'Indica quién recibe el pedido de prueba.',
 			'wa_delivery' => 'Indica la ciudad y dirección ficticias de entrega.',
-			'wa_summary' => 'Revisa la entrega y el total antes de generar el enlace de Wompi.',
+			'wa_summary' => 'Revisa la entrega y el total antes de elegir cómo pagar.',
 			'address' => $wa ? 'Indica el destino aquí mismo en WhatsApp.' : 'Confirma la entrega en el formulario privado de prueba.',
 			'checkout' => 'Revisa el total antes de abrir Wompi.',
 			'payment_pending' => 'Falta el aviso de Wompi. Simula el resultado en Supervisión.',
@@ -745,6 +833,9 @@ final class Practice {
 			$s['summary'] = 'Elige una opción o pide una recomendación.';
 		} elseif ( isset( $s['store_discovery'] ) ) {
 			$s['summary'] = 'overview' === $s['store_discovery'] ? 'Cuéntame qué te gustaría comprar o si buscas un regalo.' : 'Indica un presupuesto o pide otras opciones.';
+		}
+		if ( ! empty( $s['store_catalog'] ) ) {
+			$s['summary'] = PracticeDesk::summary( $s ) ?? $s['summary'];
 		}
 		if ( 'waiting' === $s['owner'] ) {
 			$s['summary'] = 'Una asesora debe tomar esta conversación. El bot está en pausa.';

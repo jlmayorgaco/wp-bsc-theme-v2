@@ -262,7 +262,11 @@ function bsc_ga4_output_page_events(): void {
 		if ( $product instanceof WC_Product ) {
 			$event_name = 'view_item';
 			$item = bsc_ga4_get_product_item( $product );
-			$item['price'] = (float) bsc_storefront_price_amount( $product );
+			$choice = bsc_shopping_selected( $product );
+			$item['price'] = $choice ? $choice['price'] : (float) bsc_storefront_price_amount( $product );
+			if ( $choice ) {
+				$item['item_variant'] = $choice['key'];
+			}
 			$params     = array(
 				'currency' => get_woocommerce_currency(),
 				'value'    => $item['price'],

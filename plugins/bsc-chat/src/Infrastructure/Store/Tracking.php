@@ -181,6 +181,16 @@ final class Tracking implements TrackingLedger {
 		);
 	}
 
+	/** No elegir a ciegas entre dos pedidos del mismo chat. */
+	public function only_order( string $thread, int $team ): int {
+		$p = $this->p;
+		$rows = $this->db->get_col( $this->db->prepare(
+			"SELECT o.order_id FROM `{$p}orders` o INNER JOIN `{$p}threads` t ON t.id=o.thread_id WHERE o.thread_id=%s AND t.team_id=%d AND o.order_id>0 LIMIT 2",
+			$thread, $team
+		) );
+		return '' === $this->db->last_error && is_array( $rows ) && 1 === count( $rows ) ? (int) $rows[0] : 0;
+	}
+
 	/**
 	 * Hilo de la identidad `account` verificada de un cliente (el más reciente). Es la prueba de titularidad cuando el pedido no
 	 * tiene vínculo con un hilo. Una identidad sin verificar, o con verificación futura, no cuenta.

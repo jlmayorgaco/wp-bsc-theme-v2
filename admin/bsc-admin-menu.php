@@ -855,6 +855,18 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_email_from_name', sanitize_text_field( wp_unslash( $_POST['bsc_email_from_name'] ?? 'Bubble Skin Care' ) ) );
 		update_option( 'bsc_email_from_address', sanitize_email( wp_unslash( $_POST['bsc_email_from_address'] ?? '' ) ) );
 		update_option( 'bsc_low_stock_threshold', max( 0, intval( wp_unslash( $_POST['bsc_low_stock_threshold'] ?? 3 ) ) ) );
+		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
+		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
+			// Accept a number or a range such as 1-3; store the range with an en dash.
+			$bsc_delivery_days = trim( sanitize_text_field( wp_unslash( $_POST[ $bsc_delivery_option ] ?? '' ) ) );
+			$bsc_delivery_days = preg_match( '/^(\d{1,2})(?:\s*[-–a]\s*(\d{1,2}))?$/u', $bsc_delivery_days, $bsc_delivery_match )
+				? $bsc_delivery_match[1] . ( isset( $bsc_delivery_match[2] ) ? '–' . $bsc_delivery_match[2] : '' )
+				: '';
+			update_option( $bsc_delivery_option, $bsc_delivery_days );
+		}
+		$bsc_dispatch_cutoff = sanitize_text_field( wp_unslash( $_POST['bsc_dispatch_cutoff'] ?? '' ) );
+		update_option( 'bsc_dispatch_cutoff', preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $bsc_dispatch_cutoff ) ? $bsc_dispatch_cutoff : '' );
 		$parking_page_enabled = isset( $_POST['bsc_parking_page_enabled'] ) ? 1 : 0;
 		update_option( 'bsc_parking_page_enabled', $parking_page_enabled );
 		update_option( 'woocommerce_coming_soon', $parking_page_enabled ? 'yes' : 'no' );
@@ -1000,6 +1012,47 @@ function bsc_render_settings_page(): void {
 							value="<?php echo esc_attr( get_option( 'bsc_low_stock_threshold', 3 ) ); ?>"
 							class="small-text" min="0">
 						<p class="description">Productos con stock bodega menor a este valor aparecen como alerta en el Dashboard.</p>
+					</td>
+				</tr>
+
+				<tr><th colspan="2"><h2 class="bsc-admin-settings__section-title bsc-admin-settings__section-title--spaced">Ficha de producto</h2></th></tr>
+				<tr>
+					<th>Reseñas y estrellas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_reviews_enabled" value="1" <?php checked( (bool) get_option( 'bsc_reviews_enabled', 0 ) ); ?>>
+							Mostrar opiniones y corazones de valoración en la tienda.
+						</label>
+						<p class="description">Solo pueden opinar quienes compraron el producto y cada opinión espera tu aprobación en Comentarios. Apagado, la tienda no muestra formularios ni valoraciones.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="bsc_stock_hint_threshold">Mostrar «Quedan N» desde</label></th>
+					<td>
+						<input type="number" id="bsc_stock_hint_threshold" name="bsc_stock_hint_threshold"
+							value="<?php echo esc_attr( function_exists( 'bsc_product_stock_hint_threshold' ) ? bsc_product_stock_hint_threshold() : 3 ); ?>"
+							class="small-text" min="0" max="50">
+						<p class="description">Con esta cantidad o menos la ficha dice cuántas unidades quedan. 0 lo desactiva.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Tiempo de entrega (días hábiles)</th>
+					<td>
+						<?php foreach ( array( 'bsc_delivery_days_bogota' => 'Bogotá y Cundinamarca', 'bsc_delivery_days_national' => 'Resto del país', 'bsc_delivery_days_san_andres' => 'San Andrés y Providencia' ) as $bsc_delivery_option => $bsc_delivery_zone ) : ?>
+							<p>
+								<label for="<?php echo esc_attr( $bsc_delivery_option ); ?>"><?php echo esc_html( $bsc_delivery_zone ); ?></label><br>
+								<input type="text" id="<?php echo esc_attr( $bsc_delivery_option ); ?>" name="<?php echo esc_attr( $bsc_delivery_option ); ?>"
+									value="<?php echo esc_attr( get_option( $bsc_delivery_option, '' ) ); ?>" class="small-text" placeholder="1-3" inputmode="numeric">
+							</p>
+						<?php endforeach; ?>
+						<p class="description">Escribe un número o un rango, por ejemplo 1-3. Vacío no muestra la zona; si todas están vacías la ficha no promete plazos.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="bsc_dispatch_cutoff">Hora de corte de despacho</label></th>
+					<td>
+						<input type="time" id="bsc_dispatch_cutoff" name="bsc_dispatch_cutoff" value="<?php echo esc_attr( get_option( 'bsc_dispatch_cutoff', '' ) ); ?>">
+						<p class="description">Pagos antes de esta hora en día hábil salen el mismo día. Vacío no muestra el aviso.</p>
 					</td>
 				</tr>
 

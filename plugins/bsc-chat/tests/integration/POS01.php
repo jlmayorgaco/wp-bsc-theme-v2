@@ -451,6 +451,14 @@ function p1_refused( array $env, array $w, string $expected, string $label, bool
 /** Camino normal: un aviso encolado de forma duradera, una huella, sin declarar la entrega. */
 function p1_normal( array $env ): void {
 	$w   = p1_world( $env );
+	p1_check( $w['id'] === $env['tracking']->only_order( $w['thread'], 1 ), 'Un único pedido del hilo.' );
+	p1_check( 0 === $env['tracking']->only_order( $w['thread'], 2 ), 'No inferir el pedido de otro equipo.' );
+	$answer = $env['on']->requested( $w['id'], $w['thread'], 1, 'whatsapp' );
+	p1_check( str_contains( (string) $answer, '123456789012' ) && str_contains( $answer, 'https://www.servientrega.com/' ), 'La titular puede consultar la guía.' );
+	foreach ( array( array( p1_uuid(), 1, 'whatsapp' ), array( $w['thread'], 2, 'whatsapp' ), array( $w['thread'], 1, 'instagram' ) ) as $foreign ) {
+		p1_check( null === $env['on']->requested( $w['id'], ...$foreign ), 'La guía no se comparte con otro hilo, equipo o canal.' );
+	}
+	p1_check( 0 === p1_jobs( $env, $w ) && 0 === p1_events( $env, $w ), 'La consulta no consume el aviso del despacho.' );
 	$e   = p1_mark( $env );
 	$res = $e['on']->handle( $w['id'] );
 	p1_check( OnTracking::SENT === $res, 'Camino normal: enviado, fue ' . $res . '.' );

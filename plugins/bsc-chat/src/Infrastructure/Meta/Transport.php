@@ -138,6 +138,11 @@ final readonly class Transport implements ChannelAdapter, RichChannelAdapter {
 				'recipient' => array( 'id' => $sender ),
 				'message'   => array( 'text' => $body ),
 			);
+		// Solo fichas públicas de la tienda. Ninguna vista previa de pagos, guías o rutinas privadas.
+		if ( $whatsapp && 1 === preg_match_all( '~https?://~i', $body )
+			&& preg_match( '~https://(?:www\.)?bubblesskincare\.com/(?:producto|product)/[a-zA-Z0-9_-]+/?(?=\s|$)~', $body ) ) {
+			$payload['text']['preview_url'] = true;
+		}
 		return $this->post( $account, $sender, $payload );
 	}
 

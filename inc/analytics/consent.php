@@ -122,9 +122,9 @@ function bsc_cookie_preferences_render(): void {
 		</div>
 		<p>Las esenciales mantienen tu bolsa. <?php if ( $analytics && $meta ) : ?>Con las opcionales medimos cómo llegas a la tienda y personalizamos anuncios con Meta.<?php elseif ( $analytics ) : ?>Con tu permiso medimos cómo llegas a la tienda.<?php else : ?>Con tu permiso medimos y personalizamos anuncios con Meta.<?php endif; ?> <a href="<?php echo esc_url( bsc_get_static_page_url( 'cookies' ) ); ?>">Política de cookies</a></p>
 		<div class="bsc-analytics-consent__actions" data-bsc-cookie-summary>
-			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-accept>Aceptar</button>
+			<button type="button" class="bsc__button bsc-analytics-consent__accept" data-bsc-cookie-accept>Aceptar</button>
 			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-reject>Rechazar</button>
-			<button type="button" class="bsc__button bsc__button--outline" data-bsc-cookie-customize>Personalizar</button>
+			<button type="button" class="bsc-analytics-consent__customize" data-bsc-cookie-customize>Configurar</button>
 		</div>
 		<form class="bsc-analytics-consent__form" data-bsc-cookie-details hidden>
 			<div class="bsc-analytics-consent__options">

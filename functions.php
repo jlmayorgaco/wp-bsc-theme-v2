@@ -57,6 +57,7 @@ require_once get_template_directory() . '/inc/responsive-images.php';
 require_once get_template_directory() . '/inc/product/product-location-code.php';
 require_once get_template_directory() . '/inc/product-category-labels.php';
 require_once get_template_directory() . '/inc/seo/meta.php';
+require_once get_template_directory() . '/inc/seo/shopping.php';
 require_once get_template_directory() . '/inc/seo/structured-data.php';
 require_once get_template_directory() . '/inc/analytics/orders.php';
 require_once get_template_directory() . '/inc/analytics/ga4.php';
@@ -64,6 +65,7 @@ require_once get_template_directory() . '/inc/analytics/consent.php';
 require_once get_template_directory() . '/inc/analytics/ga4-delivery.php';
 require_once get_template_directory() . '/inc/analytics/metrics.php';
 require_once get_template_directory() . '/inc/merchant-center-feed.php';
+require_once get_template_directory() . '/inc/seo/shopping-report.php';
 
 if ( defined( 'JETPACK__VERSION' ) ) {
 	require get_template_directory() . '/inc/jetpack.php';
@@ -73,6 +75,11 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/order-status.php';
 	require get_template_directory() . '/inc/woocommerce.php';
 	require_once get_template_directory() . '/inc/checkout-account.php';
+	require_once get_template_directory() . '/inc/checkout-fields.php';
+	require_once get_template_directory() . '/inc/catalog-stock-visibility.php';
+	require_once get_template_directory() . '/inc/product/product-reviews.php';
+	require_once get_template_directory() . '/inc/product/product-availability.php';
+	require_once get_template_directory() . '/inc/product/alternatives.php';
 	require_once get_template_directory() . '/inc/product-price.php';
 	require_once get_template_directory() . '/inc/payments/wompi-compat.php';
 	require_once get_template_directory() . '/inc/payments/wompi-security.php';

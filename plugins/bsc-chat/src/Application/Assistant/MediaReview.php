@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Application\Assistant;
 
+use BSC\Chat\Domain\Assistant\StoreReplies;
+
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\MediaKind;
@@ -111,9 +113,9 @@ final class MediaReview {
 	 */
 	private Closure $guard;
 	/**
-	 * Nombre del catálogo para un candidato del proveedor, o nulo si no existe.
+	 * Oferta o nombre confirmado en el catálogo, o nulo si no existe.
 	 *
-	 * @var Closure(string):?string
+	 * @var Closure(string):(\BSC\Chat\Domain\Sales\ProductOffer|string|null)
 	 */
 	private Closure $ground;
 	/**
@@ -144,7 +146,7 @@ final class MediaReview {
 	 * @param callable(string):bool                 $available `voice` o `image`: hay proveedor y está encendido.
 	 * @param callable(string,string,string):bool   $admit Cuota IA32: canal, hilo, operación.
 	 * @param callable(string,list<string>):bool       $guard Guardia de contenido: texto y nombres leídos que puede mencionar.
-	 * @param callable(string):?string              $ground Nombre del catálogo para un candidato.
+	 * @param callable(string):(\BSC\Chat\Domain\Sales\ProductOffer|string|null) $ground Oferta verificada o nombre del catálogo.
 	 * @param callable(string):?array               $source Referencia del medio por evento.
 	 * @param bool                                  $automatic Habilita el envío automático autorizado: sin él no se pide permiso.
 	 * @param ImageSource|null                      $images Descarga de imágenes.
@@ -510,7 +512,19 @@ final class MediaReview {
 	 * @param array<string,mixed> $result Lectura del proveedor.
 	 */
 	private function propose( Conversation $thread, string $event, array $result ): string {
-		$reading = ReviewScreenshot::interpret( $result, $this->ground );
+		$unlisted = false;
+		$links = array();
+		$reading = ReviewScreenshot::interpret( $result, function ( string $candidate ) use ( &$unlisted, &$links ): ?string {
+			$match = ( $this->ground )( $candidate );
+			if ( $match instanceof \BSC\Chat\Domain\Sales\ProductOffer ) {
+				$links[ $match->label ] = $match->url;
+				return $match->label;
+			}
+			if ( null === $match ) {
+				$unlisted = true;
+			}
+			return $match;
+		} );
 		if ( 'payment' === $reading['kind'] ) {
 			return $this->handoff( $thread, $event, 'media-unclear', true );
 		}
@@ -522,7 +536,16 @@ final class MediaReview {
 			$text = $this->compose( 'media-choose', array( 'first' => $labels[0], 'second' => $labels[1] ), $labels );
 		}
 		if ( null === $text ) {
+			if ( ! $labels && $unlisted && empty( $result['text'] ) && ( $result['confidence'] ?? 0 ) >= 0.85 ) {
+				return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear', true );
+			}
 			return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear' );
+		}
+		// Solo después de validar la plantilla y las etiquetas. Nunca se reenvían enlaces leídos de la foto.
+		foreach ( $labels as $label ) {
+			if ( isset( $links[ $label ] ) && mb_strlen( $text . "\n" . $links[ $label ] ) <= 1000 ) {
+				$text .= "\n" . $links[ $label ];
+			}
 		}
 		$shown = 1 === count( $labels ) ? 'confirm' : ( 2 === count( $labels ) ? 'choose' : 'confirm' );
 		return $this->work->run(
@@ -548,8 +571,11 @@ final class MediaReview {
 	 * @param string       $event Evento.
 	 * @param string       $template Plantilla de la alternativa.
 	 */
-	private function alternative( Conversation $thread, string $name, string $state, string $event, string $template ): string {
+	private function alternative( Conversation $thread, string $name, string $state, string $event, string $template, bool $unlisted = false ): string {
 		$text = $this->compose( $template );
+		if ( $unlisted && null !== $text ) {
+			$text = StoreReplies::PHOTO_UNKNOWN;
+		}
 		return $this->work->run(
 			function () use ( $thread, $name, $state, $event, $text, $template ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
@@ -580,6 +606,9 @@ final class MediaReview {
 	 */
 	private function handoff( Conversation $thread, string $event, string $template, bool $payment = false ): string {
 		$text = $this->compose( $template );
+		if ( $payment && null !== $text ) {
+			$text = StoreReplies::RECEIPT;
+		}
 		return $this->work->run(
 			function () use ( $thread, $event, $text, $payment ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );

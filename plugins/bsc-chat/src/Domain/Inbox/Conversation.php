@@ -95,7 +95,7 @@ final readonly class Conversation {
 		if ( ! in_array( $this->state, array( ConversationState::Bot, ConversationState::Waiting ), true ) ) {
 			throw new DomainException( 'thread_already_owned' );
 		}
-		return $this->transition( ConversationState::Human, $agent_id );
+		return $this->transition( ConversationState::Human, $agent_id, $this->service_reason() );
 	}
 
 	/**
@@ -113,7 +113,12 @@ final readonly class Conversation {
 		if ( ConversationState::Human !== $this->state ) {
 			throw new DomainException( 'invalid_transition' );
 		}
-		return $agent_id === $this->owner_id ? $this : $this->transition( ConversationState::Human, $agent_id );
+		return $agent_id === $this->owner_id ? $this : $this->transition( ConversationState::Human, $agent_id, $this->service_reason() );
+	}
+
+	/** La solicitud sigue pendiente hasta que se resuelve o se devuelve al bot. */
+	public function service_reason(): ?string {
+		return in_array( $this->reason, array( 'bsc_consult', 'bsc_special', 'bsc_invima', 'bsc_pickup', 'bsc_transfer' ), true ) ? $this->reason : null;
 	}
 
 	/**

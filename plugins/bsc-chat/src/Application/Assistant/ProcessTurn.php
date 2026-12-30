@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Application\Assistant;
 
+use BSC\Chat\Domain\Assistant\StoreReplies;
+
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Application\Sales\AssistCheckout;
 use BSC\Chat\Application\Sales\RoutineAdvisor;
@@ -256,6 +258,21 @@ final class ProcessTurn {
 		// Salud y riesgo (VENTA02): medicación, embarazo, menores, reacción adversa o enfermedad pasan a una asesora antes de cualquier
 		// cotización, cambio o respuesta. Un solo léxico en `AssistantPolicy`, igual para las reglas locales, el simulador y la IA.
 		$risky  = ! $injected && ( $risk || null !== AssistantPolicy::health_risk( $text ) );
+		$rule = ! $injected && ! $risky && ! AssistantPolicy::off_topic( $text ) && $this->topic_enabled( 'catalog' ) ? StoreReplies::match( $text ) : null;
+		if ( ! $injected && ! $risky && $this->topic_enabled( 'catalog' ) && preg_match( '/^(?:s[ií]|dale|claro)(?:,? por favor)?[.! ]*$/iuD', trim( $text ) ) ) {
+			// Solo una invitación entregada en el turno anterior puede darle significado a un «sí».
+			$recent = $this->store->messages( $id, $team, max( 0, $thread->sequence_no - 2 ) );
+			foreach ( $recent as $prior ) {
+				if ( 'bot' === $prior->author && $prior->sequence_no === $thread->sequence_no - 1
+					&& in_array( $prior->delivery, array( Delivery::Sent, Delivery::Delivered, Delivery::Read ), true ) ) {
+					$rule = match ( $prior->body ) {
+						StoreReplies::ADVICE => StoreReplies::match( 'quiero agendar la asesoría' ),
+						StoreReplies::PHOTO_UNKNOWN => StoreReplies::match( 'por encargo' ),
+						default => null,
+					};
+				}
+			}
+		}
 		$denies = AssistantPolicy::denies_action( $text );
 		// La respuesta a la pregunta de entrega (POS02) va antes del bot: «1», «2» o «3» no es una pregunta para el asistente (CON04).
 		if ( ! $thread->accepts_bot_reply( $generation, $version ) ) {
@@ -275,7 +292,7 @@ final class ProcessTurn {
 			}
 		}
 		// La aprobación de la selección va después de la salida a una asesora y solo con una cotización viva (CON03).
-		if ( null !== $this->sales && null !== $this->live && ! $injected && ! $risky && $this->topic_enabled( 'catalog' ) ) {
+		if ( null === $rule && null !== $this->sales && null !== $this->live && ! $injected && ! $risky && $this->topic_enabled( 'catalog' ) ) {
 			$done = $this->sell( $thread, $generation, $version, $text, $denies );
 			if ( null !== $done ) {
 				return $done;
@@ -328,7 +345,10 @@ final class ProcessTurn {
 				}
 				$scope = Intent::Other === $intent && AssistantPolicy::off_topic( $text );
 				// Admisión (IA32): antes de gastar en el modelo se aplican cuotas, repeticiones y tope de gasto.
-				$needs  = null === $intent || ( null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) );
+				if ( null !== $rule ) {
+					$intent = Intent::Explore;
+				}
+				$needs  = null === $rule && ( null === $intent || ( null !== $this->compose && in_array( $intent->value, self::COMPOSED, true ) ) );
 				$action = $this->admit( $thread, $request, $text, $origin, $needs );
 				$model  = ! $needs || Admission::MODEL === $action;
 				if ( Admission::MODEL === $action && $needs ) {
@@ -347,7 +367,10 @@ final class ProcessTurn {
 				if ( in_array( $intent, array( Intent::Explore, Intent::Stock, Intent::PriceConcern, Intent::CompareSizes, Intent::LowerSpend, Intent::Buy ), true ) && ! $this->topic_enabled( 'catalog' ) ) {
 					$intent = Intent::Human;
 				}
-				if ( ! $dropped && Intent::Human !== $intent ) {
+				if ( ! $dropped && Intent::Human !== $intent && null !== $rule ) {
+					$reply = $rule['answer'];
+					$handoff = $rule['handoff'];
+				} elseif ( ! $dropped && Intent::Human !== $intent ) {
 					[ $reply, $handoff, $checked, $offer ] = $this->respond( $intent, $context, $thread, $request, $text, $model ) + array( 3 => null );
 				}
 			}
@@ -366,7 +389,7 @@ final class ProcessTurn {
 			return 'limited';
 		}
 		return $this->work->run(
-			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope, $offer ): string {
+			function () use ( $id, $team, $generation, $version, $reply, $intent, $handoff, $checked, $scope, $offer, $rule ): string {
 				$current = $this->store->get( $id, $team );
 				if ( null === $current || ! $current->accepts_bot_reply( $generation, $version ) || ! ( $this->enabled )( $current ) ) {
 						return 'discarded';
@@ -386,7 +409,8 @@ final class ProcessTurn {
 					if ( null !== $reply ) {
 						$current = $this->store->append( $id, $team, $send ? new Message( $sequence, 'bot', 'text', $reply, Delivery::Pending ) : new Message( $sequence, 'system', 'event', 'Sugerencia: ' . $reply, Delivery::Internal ), $current->version );
 					}
-					$next = $current->request_human( 'action_or_classification_unavailable', $this->clock->now() );
+					$reason = ! empty( $rule['handoff'] ) ? 'bsc_' . $rule['topic'] : 'action_or_classification_unavailable';
+					$next = $current->request_human( $reason, $this->clock->now() );
 					$this->store->save( $next, $current->version );
 					( $this->notify )( $next );
 					if ( $send ) {
@@ -639,13 +663,14 @@ final class ProcessTurn {
 			$memory = null === $this->memory ? $context : $this->memory->context( $thread->id, $thread->team_id, $text );
 			$channel = ( $this->channel )( $thread );
 			$wa = $this->whatsapp_checkout && 'whatsapp' === $channel;
-			$out = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ), $wa || 'web' === $channel );
+			$social = in_array( $channel, array( 'whatsapp', 'instagram' ), true );
+			$out = $this->compose->handle( $thread->id, $request, $text, $memory, $level, $this->guidance( $intent ), $intent, $this->customer_name( $thread, $text ), $social || 'web' === $channel );
 			switch ( $out['status'] ) {
 				case 'reply':
-					if ( $wa ) {
+					if ( $social ) {
 						$choices = $out['choices'] ?? array();
 						$reply = $out['text'];
-						if ( preg_match( '~https?://|www\.~i', $reply ) ) {
+						if ( $wa && preg_match( '~https?://|www\.~i', $reply ) ) {
 							if ( ! $choices ) {
 								return array( null, true, false );
 							}
@@ -655,7 +680,13 @@ final class ProcessTurn {
 							}
 							$reply = implode( "\n", $lines ) . "\n" . ( 1 === count( $lines ) ? '¿Lo agrego a tu pedido? Dime «agrega ese».' : '¿Cuál te gusta más? Puedes decirme «el segundo».' );
 						}
-						return array( $reply, false, false, $choices );
+						foreach ( $choices as $choice ) {
+							$link = "\n" . $choice->url;
+							if ( ! str_contains( $reply, $choice->url ) && mb_strlen( $reply . $link ) <= ( 'instagram' === $channel ? 1000 : 1988 ) ) {
+								$reply .= $link;
+							}
+						}
+						return array( $reply, false, false, $wa ? $choices : null );
 					}
 					return array( $out['text'], false, false, $out['offer'] ?? null );
 				case 'suggest':

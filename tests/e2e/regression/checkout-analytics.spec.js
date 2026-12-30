@@ -24,7 +24,13 @@ async function storefront(context, analyticsAllowed = true) {
     const radios = url.pathname === '/radio/';
     const item = { item_id: url.searchParams.get('s') === 'solar' ? 'P02' : 'P01', price: 17000, quantity: 2 };
     const ecommerce = { currency: 'COP', value: 34000, items: empty ? [] : [item] };
-    const data = list ? { event: 'view_item_list', ecommerce } : { cart: 'basket-1', ecommerce };
+    const pageEvent = list ? 'view_item_list'
+      : ({ '/product/': 'view_item', '/cart/': 'view_cart', '/confirmed/': 'purchase' })[url.pathname];
+    const data = pageEvent ? { event: pageEvent, ecommerce } : { cart: 'basket-1', ecommerce };
+    if (pageEvent === 'purchase') {
+      data.key = 'bsc_ga4_paid_purchase_41';
+      data.ecommerce.transaction_id = 'QA41';
+    }
     return route.fulfill({ contentType: 'text/html', body: `<!doctype html>
       <html lang="es"><title>Compra 300 123 4567</title><body>
       <form name="checkout">
@@ -32,7 +38,10 @@ async function storefront(context, analyticsAllowed = true) {
         ${radios ? '<input type="radio" name="payment_method" value="other">' : ''}
         <input type="${radios ? 'radio' : 'hidden'}" name="payment_method" value="wompi" ${radios ? 'checked' : ''}>
       </form>
-      <script type="application/json" id="bsc-ga4-${list ? 'page' : 'checkout'}">${JSON.stringify(data)}</script>
+      <div data-bsc-list-item="P01"><a href="#product">Producto</a></div>
+      ${url.searchParams.has('soldout') ? '<a data-bsc-alternative="P02" href="#other">Otro producto</a><script type="application/json" id="bsc-ga4-alternatives">{"currency":"COP","item_list_id":"sold_out_alternatives","items":[{"item_id":"P02","price":57000,"quantity":1}]}</script>' : ''}
+      <button data-product_sku="P01" data-quantity="2" data-product_price="17000">Agregar</button>
+      <script type="application/json" id="bsc-ga4-${pageEvent ? 'page' : 'checkout'}">${JSON.stringify(data)}</script>
       <script type="application/json" id="bsc-meta-purchase">${broken ? '{"pixel":"11","event_id":"42","data":{}}' : 'invalid JSON'}</script>
       <script src="/jquery.js"></script>
       <script>
@@ -72,6 +81,59 @@ async function completeCheckout(page) {
   });
 }
 
+test('@webkit reviewed alternatives expose a list and selection only with consent', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/product/?soldout=1');
+    await page.locator('[data-bsc-alternative]').click();
+    const calls = await page.evaluate(() => window.measurements.filter(args => args[0] === 'event'));
+    expect(calls.map(args => args[1])).toEqual(allowed ? ['view_item', 'view_item_list', 'select_item'] : []);
+    if (allowed) expect(calls.at(-1)[2]).toMatchObject({ item_list_id: 'sold_out_alternatives', items: [{ item_id: 'P02' }] });
+  }
+});
+
+test('@webkit VEN-10 consented browser journey in COP with a single purchase after reload', async ({ page, context }) => {
+  await storefront(context);
+  const seen = [];
+  async function visit(path) {
+    await page.goto(origin + path);
+    await page.waitForFunction(() => window.readyForCheckout);
+  }
+  async function collect() {
+    seen.push(...await page.evaluate(() => window.measurements.filter(args => args[0] === 'event')));
+  }
+  await visit('/?s=crema');
+  await page.locator('[data-bsc-list-item] a').click();
+  await collect();
+  await visit('/product/');
+  await page.evaluate(() => {
+    const $ = window.jQuery;
+    $(document.body).trigger('added_to_cart', [{}, 'qa', $('button[data-product_sku]')]);
+  });
+  await collect();
+  await visit('/cart/');
+  await collect();
+  await visit('/hidden/');
+  expect((await completeCheckout(page)).proceeds).toBe(true);
+  await collect();
+  await visit('/confirmed/');
+  await collect();
+  await page.reload();
+  await page.waitForFunction(() => window.readyForCheckout);
+  await collect();
+  expect(seen.map(args => args[1])).toEqual([
+    'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'view_cart',
+    'begin_checkout', 'add_shipping_info', 'add_payment_info', 'purchase',
+  ]);
+  for (const [, , data] of seen) {
+    expect(data).toMatchObject({ send_to: 'G-TEST', currency: 'COP', value: 34000,
+      items: [{ item_id: 'P01', price: 17000, quantity: 2 }] });
+  }
+  expect(seen.at(-1)[2].transaction_id).toBe('QA41');
+  expect(JSON.stringify(seen)).not.toMatch(/sample|billing_email|4567|@/);
+});
+
 for (const method of ['hidden', 'radio']) {
   test('@webkit checkout events use the selected ' + method + ' method once, without checkout credentials', async ({ page, context }) => {
     await storefront(context);
@@ -101,6 +163,36 @@ for (const method of ['hidden', 'radio']) {
     expect((await completeCheckout(page)).events).toEqual([]);
   });
 }
+
+test('@webkit checkout errors are counted without text or customer data, only with consent', async ({ page, context }) => {
+  await storefront(context);
+  for (const path of ['/radio/', '/empty/', '/denied/']) {
+    if (path === '/denied/') await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + path);
+    await page.waitForFunction(() => window.readyForCheckout);
+    const errors = await page.evaluate(() => {
+      for (let i = 0; i < 2; i++) {
+        window.jQuery(document.body).trigger('checkout_error', ['<p>sample@example.test 3001234567</p>']);
+      }
+      return window.measurements.filter(args => args[1] === 'checkout_error');
+    });
+    expect(errors).toEqual(path === '/radio/'
+      ? [['event', 'checkout_error', { send_to: 'G-TEST', checkout_stage: 'order_submission' }]] : []);
+  }
+});
+
+test('@webkit returning after checkout inactivity starts another attempt without clearing purchases', async ({ page, context }) => {
+  await storefront(context);
+  await page.goto(origin + '/hidden/');
+  await completeCheckout(page);
+  await page.evaluate(() => {
+    sessionStorage.setItem('bsc_ga4_paid_purchase_10', '1');
+    sessionStorage.setItem('bsc_ga4_checkout_activity_basket-1', String(Date.now() - 31 * 60 * 1000));
+  });
+  await page.reload();
+  expect((await completeCheckout(page)).events).toEqual(['begin_checkout', 'add_shipping_info', 'add_payment_info']);
+  expect(await page.evaluate(() => sessionStorage.getItem('bsc_ga4_paid_purchase_10'))).toBe('1');
+});
 
 test('@webkit empty cart, denied consent and broken tags cannot block the payment redirect', async ({ page, context }) => {
   await storefront(context);

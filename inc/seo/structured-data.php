@@ -409,7 +409,7 @@ function bsc_seo_output_structured_data(): void {
 	if ( function_exists( 'is_product' ) && is_product() ) {
 		$product = bsc_seo_get_current_product();
 		if ( $product instanceof WC_Product ) {
-			bsc_seo_print_json_ld( bsc_seo_get_product_schema( $product ) );
+			bsc_seo_print_json_ld( bsc_shopping_schema( $product, bsc_seo_get_product_schema( $product ) ) );
 			bsc_seo_print_json_ld( bsc_seo_get_breadcrumb_schema() );
 		}
 		return;

@@ -108,6 +108,11 @@ class BSC_Growth_Conversion {
 					<?php self::render_metric_card( 'Devoluciones (' . number_format_i18n( $sales['web_refunds'] ) . ')', wp_strip_all_tags( BSC_Growth_Plugin::price_html( $sales['web_refund_total'] ) ) ); ?>
 					<?php self::render_metric_card( 'Cobrado menos devoluciones', wp_strip_all_tags( BSC_Growth_Plugin::price_html( $sales['web_net'] ) ) ); ?>
 				</div>
+				<?php if ( function_exists( 'bsc_metrics_render_coverage' ) && isset( $sales['ga4_delivery'] ) && current_user_can( 'manage_woocommerce' ) ) : ?>
+					<section class="bsc-growth-admin__card bsc-growth-admin__channels">
+						<?php bsc_metrics_render_coverage( $sales ); ?>
+					</section>
+				<?php endif; ?>
 				<?php if ( isset( $sales['channels'] ) ) : ?>
 					<?php self::render_channels( $sales ); ?>
 				<?php endif; ?>
