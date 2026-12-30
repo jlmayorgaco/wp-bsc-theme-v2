@@ -100,6 +100,8 @@ try {
 	$sold_out->set_name( 'QA sin inventario' );
 	$sold_out->set_status( 'publish' );
 	$sold_out->set_regular_price( '75000' );
+	$sold_out->set_image_id( $image );
+	$sold_out->set_short_description( 'Producto de prueba sin variantes.' );
 	$sold_out->set_stock_status( 'outofstock' );
 	$sold_out->save();
 	shopping_check( ! bsc_product_alternatives( $sold_out ), 'No recommendations invented without review' );
@@ -142,6 +144,59 @@ try {
 	$empty = bsc_shopping_schema( $fixture, bsc_seo_get_product_schema( $fixture ) );
 	shopping_check( 'https://schema.org/OutOfStock' === $empty['offers']['availability'], 'Parent stock cannot mask unavailable presentations' );
 	shopping_check( ! bsc_product_alternatives( $sold_out ), 'Reviewed recommendation disappears when its last option sells out' );
+	// VEN-02: use only this disposable product. Exercise the same queries before and after restocking.
+	$args = array( 'post_type' => 'product', 'post_status' => 'publish', 'post__in' => array( $id ), 'fields' => 'ids' );
+	$catalog = apply_filters( 'woocommerce_shortcode_products_query', $args, array(), 'products' );
+	$sitemap = apply_filters( 'wp_sitemaps_posts_query_args', $args, 'product' );
+	require_once dirname( __DIR__ ) . '/components/products/card.php';
+	require_once dirname( __DIR__ ) . '/components/products/slider.php';
+	$slider = new BSC_Products_Sliders();
+	$slider->setSlug( 'ultimos_lanzamientos' );
+	$slider->setMax( 1 );
+	$slider->setSkus( array( (string) $id ) );
+	foreach ( array( false, true ) as $available ) {
+		$rows[1]['stock_tienda'] = (int) $available;
+		update_post_meta( $id, '_bsc_variant_matrix', $rows );
+		$fixture->set_stock_status( $available ? 'instock' : 'outofstock' );
+		$fixture->save();
+		$expected = $available ? array( $id ) : array();
+		$state    = $available ? 'restocked' : 'sold out';
+		shopping_check( $expected === get_posts( $catalog ), "Shortcode catalog when $state" );
+		shopping_check( $expected === get_posts( $sitemap ), "Sitemap query when $state" );
+		shopping_check( $expected === bsc_search_filter_eligible_product_ids( array( $id ) ), "Search suggestions when $state" );
+		shopping_check( $expected === bsc_catalog_filter_sellable_ids( array( $id ) ), "Related products when $state" );
+		shopping_check( $available === (bool) bsc_product_alternatives( $sold_out ), "Reviewed alternative when $state" );
+		$context = BSC_Catalog_Request_Context::from_request( array() );
+		$filtered = ( new BSC_Catalog_Product_Query() )->get_query( $context, array( 'fields' => 'ids', 'posts_per_page' => -1 ) );
+		shopping_check( $available === in_array( $id, $filtered->posts, true ), "Filtered catalog when $state" );
+		ob_start();
+		$slider->render();
+		$cards = ob_get_clean();
+		shopping_check( $available === str_contains( $cards, 'href="' . esc_url( get_permalink( $id ) ) . '"' ), "Home slider when $state" );
+	}
+	ob_start();
+	bsc_merchant_center_write_item( $fixture );
+	$restored = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+	shopping_check( 1 === count( $restored->item ) && $choices[ $large ]['url'] === (string) $restored->item[0]->link, 'Only restocked size returns with its original link' );
+	// A plain SKU remains identifiable in the current RSS even while temporarily unavailable.
+	$plain_id = $sold_out->get_id();
+	foreach ( array( false, true ) as $available ) {
+		if ( $available ) {
+			$sold_out->set_stock_status( 'instock' );
+			$sold_out->save();
+		}
+		$expected = $available ? array( $plain_id ) : array();
+		$state    = $available ? 'restocked' : 'sold out';
+		$catalog['post__in'] = $sitemap['post__in'] = array( $plain_id );
+		shopping_check( $expected === get_posts( $catalog ) && $expected === get_posts( $sitemap ), "Simple SKU in lists and sitemap when $state" );
+		shopping_check( $expected === bsc_search_filter_eligible_product_ids( array( $plain_id ) ), "Simple SKU search when $state" );
+		ob_start();
+		bsc_merchant_center_write_item( $sold_out );
+		$xml = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+		$item = $xml->item[0]->children( 'http://base.google.com/ns/1.0' );
+		shopping_check( (string) $item->availability === ( $available ? 'in_stock' : 'out_of_stock' )
+			&& (string) $item->id === bsc_merchant_center_get_item_id( $sold_out ), "Simple SKU status in RSS when $state" );
+	}
 	// Repeat two public discrepancies with synthetic stock. No customer or production records.
 	foreach ( array(
 		array( 119900, array( '110ml' => 129900 ) ),
