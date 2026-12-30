@@ -81,9 +81,22 @@ test('duplicate shipping thresholds do not duplicate totals and missing costs ca
   duplicated.shipping.candidateThresholdsCop.push(duplicated.shipping.freeThresholdCop);
   const report = analyze(duplicated);
   assert.equal(report.observed.freeShipping.scenarios.length, 3);
+  assert.deepEqual(report.observed.freeShipping, analyze(fixture).observed.freeShipping);
   const missingCost = structuredClone(fixture);
   missingCost.shipping.carts[0].carrierCostCop = null;
   assert.throws(() => analyze(missingCost), /debe ser un número finito/);
+});
+
+test('CLI accepts UTF-8 BOM, page lists and individual page files together', t => {
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bsc-pages-'));
+  const file = path.join(tmp, 'pages.json');
+  t.after(() => { fs.unlinkSync(file); fs.rmdirSync(tmp); });
+  fs.writeFileSync(file, '\uFEFF' + JSON.stringify([funnelPage]));
+  const result = require('node:child_process').execFileSync(process.execPath, [
+    require.resolve('../tools/bsc-conversion-analysis.cjs'), 'prioritize',
+    '--funnel', file, '--inventory', path.join(__dirname, 'fixtures/bsc-inventory-page-synthetic.json'),
+  ], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(result), prioritize([funnelPage], [inventoryPage]));
 });
 
 test('requires complete paginated pages and consistent period/currency/timezone snapshots', () => {

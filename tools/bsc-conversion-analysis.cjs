@@ -4,6 +4,10 @@
 // Offline, aggregate-only descriptive analysis and explicitly assumption-driven scenarios.
 const fs = require('node:fs');
 
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
 function finite(value, label, { min = 0 } = {}) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min) throw new Error(`${label}: debe ser un número finito >= ${min}.`);
   return value;
@@ -142,7 +146,7 @@ function analyze(input) {
   ]) if (numerator > denominator) throw new Error(`${label} no puede exceder su denominador.`);
   const shipping = object(input.shipping, 'shipping');
   const threshold = money(shipping.freeThresholdCop, 'shipping.freeThresholdCop');
-  const thresholds = [threshold, ...(Array.isArray(shipping.candidateThresholdsCop) ? shipping.candidateThresholdsCop.map((value, i) => money(value, `shipping.candidateThresholdsCop[${i}]`)) : [])];
+  const thresholds = [...new Set([threshold, ...(Array.isArray(shipping.candidateThresholdsCop) ? shipping.candidateThresholdsCop.map((value, i) => money(value, `shipping.candidateThresholdsCop[${i}]`)) : [])])];
   const minimumMarginRate = finite(shipping.minimumContributionRate, 'shipping.minimumContributionRate', { min: 0 });
   if (minimumMarginRate > 1) throw new Error('shipping.minimumContributionRate debe estar entre 0 y 1.');
   if (!Array.isArray(shipping.carts) || shipping.carts.length === 0) throw new Error('shipping.carts debe incluir carritos agregados por zona.');
@@ -169,7 +173,7 @@ function analyze(input) {
   });
   const cartCount = carts.reduce((sum, row) => sum + row.count, 0);
   const acceptedThresholdCarts = carts.filter(row => row.subtotalCop >= threshold).reduce((sum, row) => sum + row.count, 0);
-  const shippingScenarios = [...new Set(thresholds)].map(candidate => {
+  const shippingScenarios = thresholds.map(candidate => {
     const rows = carts.flatMap(row => row.thresholdScenarios).filter(row => row.thresholdCop === candidate);
     const revenueCop = rows.reduce((sum, row) => sum + row.revenueCop, 0);
     const contributionCop = rows.reduce((sum, row) => sum + row.contributionCop, 0);
@@ -195,7 +199,7 @@ function analyze(input) {
       productPage: { visits: f.visits, addToCart: f.addToCart, paidOrders: f.paidOrders, addToCartPerVisit: ratio(f.addToCart, f.visits), paidOrdersPerVisit: ratio(f.paidOrders, f.visits), margin: margin(f.revenueCop, f.cogsCop) },
       checkout: { starts: c.starts, paidOrders: c.paidOrders, paidPerStart: ratio(c.paidOrders, c.starts), margin: margin(c.revenueCop, c.cogsCop) },
       combos: initiative(combos, 'combo'), complements: initiative(complements, 'complemento'),
-      freeShipping: { thresholdCop: threshold, candidateThresholdsCop: [...new Set(thresholds)], minimumContributionRate: minimumMarginRate, cartCount, cartsAtOrAboveThreshold: acceptedThresholdCarts, scenarios: shippingScenarios, byZone: carts },
+      freeShipping: { thresholdCop: threshold, candidateThresholdsCop: thresholds, minimumContributionRate: minimumMarginRate, cartCount, cartsAtOrAboveThreshold: acceptedThresholdCarts, scenarios: shippingScenarios, byZone: carts },
       instagram: { sessions: instagram.sessions, consentCoverage: ratio(instagram.consentedSessions, instagram.sessions), productViewRate: ratio(instagram.productViews, instagram.sessions), addToCartRate: ratio(instagram.addToCart, instagram.sessions), paidOrderRate: ratio(instagram.paidOrders, instagram.sessions), margin: margin(instagram.revenueCop, instagram.cogsCop) },
       repurchase: { eligibleCustomers: repurchase.eligibleCustomers, contactedCustomers: repurchase.contactedCustomers, purchases: repurchase.purchases, purchaseRate: ratio(repurchase.purchases, repurchase.contactedCustomers), unsubscribeRate: ratio(repurchase.unsubscribes, repurchase.contactedCustomers), margin: margin(repurchase.revenueCop, repurchase.cogsCop) },
     },
@@ -213,7 +217,7 @@ function run(argv = process.argv.slice(2)) {
       'instagram{sessions,consentedSessions,productViews,addToCart,paidOrders,revenueCop,cogsCop};',
       'repurchase{eligibleCustomers,contactedCustomers,purchases,revenueCop,cogsCop,unsubscribes}. Conteos agregados; sin identificadores ni PII.',
       'Priorizar: node tools/bsc-conversion-analysis.cjs prioritize --funnel funnel-p1.json [--funnel funnel-p2.json] --inventory inventory-p1.json [--inventory inventory-p2.json] [--urls urls.json] [--min-views 20] [--max-units-per-view 0.05] [--campaign slug].',
-      'Los archivos funnel e inventory son respuestas JSON completas de página MCP; funnel requiere added_units y ambos requieren page,next_page,matched,generated_at,timezone,currency. Añade todas las páginas consecutivas hasta next_page=null.',
+      'Cada archivo acepta una página MCP o una lista JSON de páginas. Funnel requiere added_units y ambos requieren page,next_page,matched,generated_at,timezone,currency. Añade todas las páginas consecutivas hasta next_page=null.',
       'urls.json opcional: mapa local {"123":"https://bubblesskincare.com/product/slug/"}. No se infieren URLs ni slugs.',
       'Ejemplo sintético: tests/fixtures/bsc-conversion-synthetic.json',
     ].join('\n') + '\n');
@@ -235,9 +239,9 @@ function run(argv = process.argv.slice(2)) {
       } else throw new Error(`Opción desconocida: ${key}`);
     }
     if (!args.funnel.length || !args.inventory.length) throw new Error('prioritize requiere al menos un --funnel y un --inventory.');
-    const funnelPages = args.funnel.map(file => JSON.parse(fs.readFileSync(file, 'utf8')));
-    const inventoryPages = args.inventory.map(file => JSON.parse(fs.readFileSync(file, 'utf8')));
-    const urls = args.urls ? JSON.parse(fs.readFileSync(args.urls, 'utf8')) : {};
+    const funnelPages = args.funnel.flatMap(readJson);
+    const inventoryPages = args.inventory.flatMap(readJson);
+    const urls = args.urls ? readJson(args.urls) : {};
     const report = prioritize(funnelPages, inventoryPages, {
       urls,
       minViews: args.minViews === undefined ? 20 : Number(args.minViews),
@@ -249,7 +253,7 @@ function run(argv = process.argv.slice(2)) {
   }
   const inputPath = argv[0];
   if (!inputPath || argv.length > 1) throw new Error('Uso: node tools/bsc-conversion-analysis.cjs <archivo-json-agregado>');
-  const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
+  const input = readJson(inputPath);
   process.stdout.write(JSON.stringify(analyze(input), null, 2) + '\n');
 }
 if (require.main === module) {
