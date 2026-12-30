@@ -95,7 +95,7 @@ function bsc_workshops_render_admin(): void {
 		'no_availability' => 'Abre un horario con cupos antes de avisar a la lista.',
 		'failed' => 'No se pudo completar la operación. Inténtalo nuevamente.',
 	);
-	$notice = sanitize_key( $_GET['notice'] ?? '' );
+	$notice = sanitize_key( wp_unslash( $_GET['notice'] ?? '' ) );
 	?>
 	<div class="wrap bsc-workshops-admin">
 		<header class="bsc-admin-page-header">
@@ -466,6 +466,7 @@ function bsc_workshops_admin_save(): void {
 	} );
 	if ( is_int( $result ) ) {
 		bsc_workshops_kick_mail();
+		bsc_workshops_availability_changed( 'workshop_saved' );
 		bsc_workshops_admin_redirect( $result, 'saved' );
 	}
 	bsc_workshops_admin_redirect( $id, is_string( $result ) ? $result : 'failed' );
@@ -604,6 +605,7 @@ function bsc_workshops_admin_booking(): void {
 	} );
 	if ( in_array( $result, array( 'updated', 'queued' ), true ) ) {
 		bsc_workshops_kick_mail();
+		bsc_workshops_availability_changed( 'booking_changed' );
 	}
 	bsc_workshops_admin_redirect( $id, is_string( $result ) ? $result : 'failed', 'taller-inscripciones' );
 }

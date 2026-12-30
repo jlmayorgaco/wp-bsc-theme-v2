@@ -19,6 +19,7 @@ $search_page  = isset( $_GET['bsc_search_page'] ) && is_string( $_GET['bsc_searc
 $paged        = max( 1, min( $search_page, 1000000 ) );
 $per_page     = 24;
 $results      = bsc_search_get_product_ids( $search_query, $per_page, $paged );
+$lookup       = bsc_search_lookup( $search_query );
 
 // An older link may point beyond the last page after stock changes.
 if ( $paged > 1 && empty( $results['ids'] ) ) {
@@ -73,6 +74,14 @@ if ( function_exists( 'bsc_metrics_record_search' ) ) {
 						$card->render();
 						?>
 					<?php endforeach; ?>
+				<?php elseif ( '' !== $lookup['constraint'] ) : ?>
+					<p class="bsc__search-count">No encontramos productos disponibles con esa característica confirmada.
+					<?php if ( '' !== $lookup['text'] ) : ?>
+						<a data-bsc-reformulate href="<?php echo esc_url( add_query_arg( 's', rawurlencode( $lookup['text'] ), home_url( '/' ) ) ); ?>">Ver resultados de «<?php echo esc_html( $lookup['text'] ); ?>» sin ese filtro</a>
+					<?php else : ?>
+						Prueba a indicar primero el tipo de producto.
+					<?php endif; ?>
+					</p>
 				<?php elseif ( empty( $results['unavailable'] ) ) : ?>
 					<?php bsc_render_products_empty_state(); ?>
 				<?php endif; ?>

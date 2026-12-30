@@ -67,6 +67,9 @@ add_action(
 // BSC-034: handle bulk export/packing on admin_init
 // Form POSTs back to admin.php?page=bsc-orders (same page).
 // admin_init fires after WooCommerce is ready but before any HTML output.
+if ( ! defined( 'BSC_ORDERS_BULK_MAX' ) ) {
+	define( 'BSC_ORDERS_BULK_MAX', 200 );
+}
 add_action( 'admin_init', 'bsc_handle_bulk_export' );
 function bsc_handle_bulk_export(): void {
 	// Only act on our form POST
@@ -81,7 +84,7 @@ function bsc_handle_bulk_export(): void {
 	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bsc_export_nonce'] ) ), 'bsc_bulk_export' ) ) {
 		wp_die( esc_html__( 'Nonce inválido.', 'bsc-2-0' ) );
 	}
-	if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'edit_orders' ) ) {
+	if ( ! bsc_current_user_has_bsc_page_access( 'bsc-orders' ) || ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'edit_orders' ) ) ) {
 		wp_die( esc_html__( 'Sin permisos.', 'bsc-2-0' ) );
 	}
 
@@ -90,8 +93,12 @@ function bsc_handle_bulk_export(): void {
 		? array_map( 'absint', (array) wp_unslash( $_POST['order_ids'] ) )
 		: array();
 
+	$order_ids = array_values( array_unique( array_filter( $order_ids ) ) );
 	if ( empty( $order_ids ) ) {
 		return; // JS already prevents this, but safety guard
+	}
+	if ( count( $order_ids ) > BSC_ORDERS_BULK_MAX ) {
+		wp_die( esc_html( sprintf( 'Selecciona máximo %d pedidos por acción.', BSC_ORDERS_BULK_MAX ) ), '', array( 'response' => 400 ) );
 	}
 
 	if ( $action === 'export_csv' ) {

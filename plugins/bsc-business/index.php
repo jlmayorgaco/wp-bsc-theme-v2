@@ -88,6 +88,9 @@ function bsc_business_refresh(): void {
 add_action( BSC_BUSINESS_HOOK, 'bsc_business_refresh' );
 
 if ( is_admin() ) {
+	require_once __DIR__ . '/assistance.php';
+	add_action( 'woocommerce_admin_order_data_after_order_details', array( BSC_Business_Assistance::class, 'render' ) );
+	add_action( 'woocommerce_process_shop_order_meta', array( BSC_Business_Assistance::class, 'save' ), 55 );
 	require_once __DIR__ . '/admin.php';
 	require_once __DIR__ . '/finance-admin.php';
 	if ( '1' === getenv( 'BSC_DW_ENABLED' ) ) {

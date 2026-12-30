@@ -90,7 +90,8 @@ get_header();
 				<p>Cu&eacute;ntanos qu&eacute; necesitas y el equipo de BSC te responder&aacute; lo antes posible.</p>
 			</div>
 
-			<form id="bsc-contact-form" class="bsc__contact-form" novalidate>
+			<form id="bsc-contact-form" method="post" class="bsc__contact-form" novalidate>
+				<p>También puedes presentar peticiones, quejas y reclamos. Conserva el radicado que aparece al enviar. Evita datos de tarjetas, claves e información médica.</p>
 				<div class="bsc__contact-form-row">
 					<div class="bsc__contact-field">
 						<label for="bsc-contact-name">Nombre</label>
@@ -112,6 +113,21 @@ get_header();
 
 				<button type="submit" id="bsc-contact-submit" class="bsc__contact-submit">Enviar mensaje</button>
 			</form>
+			<details id="seguimiento">
+				<summary>Consultar el estado de mi solicitud</summary>
+				<form id="bsc-contact-status" method="post" class="bsc__contact-form">
+					<div class="bsc__contact-field">
+						<label for="bsc-status-ref">Radicado</label>
+						<input type="text" id="bsc-status-ref" autocomplete="off" maxlength="36" required>
+					</div>
+					<div class="bsc__contact-field">
+						<label for="bsc-status-email">Correo de la solicitud</label>
+						<input type="email" id="bsc-status-email" autocomplete="email" required>
+					</div>
+					<button type="submit" class="bsc__contact-submit">Consultar</button>
+					<p role="status"></p>
+				</form>
+			</details>
 		</div>
 	</section>
 </main>

@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 					<?php WC_Shortcode_Checkout::output( array() ); ?>
 				</div>
 			<?php else : ?>
-				<?php wc_print_notice( __( 'WooCommerce no esta disponible para completar este pago.', 'bsc-2-0' ), 'error' ); ?>
+				<?php wc_print_notice( __( 'WooCommerce no está disponible para completar este pago.', 'bsc-2-0' ), 'error' ); ?>
 			<?php endif; ?>
 		</div>
 	</div>

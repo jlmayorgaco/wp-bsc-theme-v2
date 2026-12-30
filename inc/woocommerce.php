@@ -1358,7 +1358,7 @@ if ( ! function_exists( 'bsc_2_0_woocommerce_header_cart' ) ) {
 			'billing_address_1'  => 'Dirección (calle, barrio, número…)',
 			'billing_address_2'  => 'Complemento (apto, piso, torre…)',
 			'billing_postcode'   => 'Código postal',
-			'billing_phone'      => 'Teléfono de contacto',
+			'billing_phone'      => 'Celular de contacto',
 			'billing_email'      => 'Correo electrónico',
 			'billing_state'      => 'Selecciona un departamento…',
 			'billing_city'       => 'Selecciona una ciudad…',

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-CO">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Compra sin ayuda · Laboratorio BSC</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;background:#f6f5f1;color:#183934}
+main{max-width:1080px;margin:auto;padding:32px 5%}h1{font:clamp(36px,6vw,62px)/1.07 Georgia;margin:10px 0 22px;letter-spacing:-.03em}
+h2{font-size:20px;margin:0 0 8px}header{border-top:5px solid #174c44;padding:18px 0 0}small{font-weight:700;letter-spacing:.12em}
+section,details{padding:20px;background:white;margin:14px 0;border-radius:15px}summary{cursor:pointer;font-weight:bold}
+li+li{margin-top:8px}ol{padding-left:20px}p{margin:6px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}
+label{display:block;font-weight:600;font-size:15px}select,button{font:inherit;color:inherit;padding:10px;border-radius:8px;border:1px solid #5e7b74;min-height:44px;background:#fff}
+select{display:block;width:100%;margin-top:5px;font-weight:400}button{cursor:pointer;margin:5px 5px 5px 0}button[aria-pressed=true],button.primary{background:#174c44;color:white}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #da670d;outline-offset:3px}
+#metrics{background:#174c44;color:white}#metrics b{font-size:30px;display:block}#metrics div{display:flex;flex-wrap:wrap;gap:16px 34px}#metrics p{margin-top:14px}
+#privacy{font-size:14px}#storage{color:#9f3b00}footer{margin-top:20px}strong{color:#764114}@media print{button{display:none}}
+</style>
+<main>
+<header><small>BSC &nbsp; / &nbsp; PRUEBA MÓVIL</small><h1>Compra sin ayuda</h1>
+<p>Dos rondas de cinco sesiones. Solo para la persona que observa. Utiliza una tienda de ensayo, una bolsa vacía y datos ficticios.</p></header>
+<details open><summary>Preparar la sesión y leer las tareas</summary>
+<p>Obtén permiso verbal. No grabes ni anotes nombres. Abre el enlace en Instagram móvil y usa la misma ciudad y presentación en ambas rondas. Comprueba antes el precio final con envío y descuentos. Para la segunda ronda usa cinco participantes nuevos si es posible.</p>
+<ol>
+<li>«Busca un producto para tu rutina. Elige la presentación que comprarías y muéstrame cómo saber si está disponible».</li>
+<li>«Este enlace de Instagram llevaba a un producto que ya se agotó. Encuentra una alternativa para el mismo uso y dime por qué la elegirías».</li>
+<li>«Añade una sola unidad, continúa como invitado y usa el destino de la ficha de prueba. ¿Cuánto pagarías en total? ¿Cuándo lo recibirías?»</li>
+<li>«Enséñame cómo corregirías el correo y dónde continuarías para pagar». Detén la sesión <strong>antes de pulsar el botón de pago</strong>. No abras Wompi ni introduzcas datos bancarios.</li>
+</ol>
+<p>Si pide ayuda, registra la petición antes de intervenir. Si se bloquea, marca los pasos restantes como no alcanzados. Al terminar pregunta qué le hizo dudar. Registra solo la categoría principal.</p>
+</details>
+<nav aria-label="Elegir ronda" id="round"></nav>
+<section id="metrics" aria-live="polite"></section>
+<nav aria-label="Elegir sesión" id="person"></nav>
+<section><h2 id="heading"></h2><div id="fields" class="grid"></div></section>
+<section><h2>Fricciones de la ronda</h2><div id="issues"></div></section>
+<footer><button class="primary" id="export">Descargar resumen de las dos rondas</button>
+<button id="clear">Vaciar esta sesión</button>
+<p id="privacy">Las respuestas se guardan solo en este navegador. El archivo de resumen contiene recuentos por ronda. No se envía información a la tienda.</p><p role="status" id="storage"></p></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const step=['Sin ayuda','Con ayuda','No se logró','No llegó a este paso'];
+const questions=[
+ ['Dispositivo y contexto','Instagram en Android','Instagram en iPhone','Navegador Android','Safari en iPhone'],
+ ['Presentación y disponibilidad',...step],['Alternativa adecuada',...step],['Bolsa y compra de invitado',...step],
+ ['Total con envío frente al cálculo de control','Correcto','Incorrecto','No lo identificó','No llegó a este paso'],
+ ['Plazo de entrega',...step],['Corregir correo y ubicar el pago',...step],
+ ['¿Pidió ayuda o intervino el moderador?','No','Sí'],
+ ['Tiempo de la sesión','Menos de 2 minutos','2 a 5 minutos','Más de 5 minutos','Abandonó'],
+ ['Principal objeción','Ninguna','Confianza u originalidad','Precio','Stock o presentación','Buscador','Envío o plazo','Formulario','Pago','Error técnico','Otra']
+];
+const key='bsc-observacion-v1';
+let data=Array.from({length:10},()=>questions.map(()=>0)),round=0,person=0;
+function warn(){$('storage').textContent='El navegador bloquea el guardado. Descarga el resumen antes de cerrar.'}
+try{
+ const saved=JSON.parse(localStorage.getItem(key));
+ if(Array.isArray(saved)&&saved.length===10&&saved.every(a=>Array.isArray(a)&&a.length===questions.length&&a.every((n,i)=>Number.isInteger(n)&&n>=0&&n<questions[i].length)))data=saved;
+}catch{warn()}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{warn()}}
+function stats(r){
+ const rows=data.slice(5*r,5*r+5).filter(a=>a.every(Boolean));
+ const solo=rows.filter(a=>a.slice(1,8).every(n=>n===1)&&a[8]!==4).length;
+ const errors=rows.filter(a=>a[4]===2).length;
+ const totals=rows.filter(a=>a[4]===1).length;
+ const counts=Object.fromEntries(questions.map(([q,...values],i)=>[q,Object.fromEntries(values.map((v,j)=>[v,rows.filter(a=>a[i]===j+1).length]))]));
+ return {ronda:r+1,completas:rows.length,autonomas:solo,erroresImporte:errors,totalesCorrectos:totals,
+ resultado:rows.length<5?'Ronda incompleta':solo>=4&&totals===5?'Cumple el objetivo interno':'Revisar antes de escalar',recuentos:counts};
+}
+function buttons(id,labels,current,select){
+ $(id).replaceChildren();
+ labels.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.setAttribute('aria-pressed',String(current===i));
+ b.onclick=()=>{select(i);render();$(id).children[i].focus()};$(id).append(b)});
+}
+function metrics(){
+ const v=stats(round);
+ $('metrics').innerHTML='<div><span>Sesiones completas<b>'+v.completas+' / 5</b></span><span>Autónomas<b>'+v.autonomas+' / 5</b></span><span>Errores de importe<b>'+v.erroresImporte+'</b></span><span>Totales correctos<b>'+v.totalesCorrectos+' / 5</b></span></div><p>'+v.resultado+'. Meta de 4 recorridos autónomos y 5 totales correctos. Esta muestra no estima la conversión de la tienda.</p>';
+ const issues=Object.entries(v.recuentos[questions[9][0]]).filter(([s,n])=>n&&s!=='Ninguna').sort((a,b)=>b[1]-a[1]);
+ $('issues').textContent=issues.map(([s,n])=>s+' ('+n+')').join(' · ')||'Sin objeciones registradas en sesiones completas.';
+ Array.from($('person').children).forEach((b,i)=>b.textContent='Sesión '+(i+1)+(data[round*5+i].every(Boolean)?' ✓':''));
+}
+function render(){
+ buttons('round',['1 · Diagnóstico','2 · Después de corregir'],round,i=>{round=i;person=0});
+ buttons('person',[1,2,3,4,5],person,i=>person=i);
+ const row=data[round*5+person];$('heading').textContent='Ronda '+(round+1)+' · Sesión '+(person+1);$('fields').replaceChildren();
+ questions.forEach(([label,...values],i)=>{const l=document.createElement('label');l.textContent=label;const s=document.createElement('select');
+ ['Por observar',...values].forEach((v,n)=>s.add(new Option(v,String(n))));s.selectedIndex=row[i];
+ s.onchange=()=>{row[i]=s.selectedIndex;save();metrics()};l.append(s);$('fields').append(l)});metrics();
+}
+$('clear').onclick=()=>{if(confirm('¿Vaciar solo esta sesión?')){data[round*5+person].fill(0);save();render()}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify([stats(0),stats(1)],null,2)],{type:'application/json'}));a.download='bsc-prueba-resumen.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+render();
+</script>
+</html>

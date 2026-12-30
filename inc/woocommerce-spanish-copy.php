@@ -434,6 +434,17 @@ function bsc_translate_woocommerce_copy( string $translation, string $text, stri
 }
 add_filter( 'gettext', 'bsc_translate_woocommerce_copy', 25, 3 );
 
+// Woo can save its English defaults during installation, before gettext runs.
+// Match only those defaults and leave merchant-authored disclosures untouched.
+add_filter( 'woocommerce_get_privacy_policy_text', static function ( $text ) {
+	if ( ! is_string( $text ) || ! str_starts_with( $text, 'Your personal data will be used to ' ) ) {
+		return $text;
+	}
+	$key = str_replace( '[privacy_policy]', '%s', $text );
+	$copy = bsc_translate_woocommerce_copy( $key, $key );
+	return $copy === $key ? $text : str_replace( '%s', '[privacy_policy]', $copy );
+}, 15 );
+
 /**
  * Same as above for strings with context (order status names and similar).
  *

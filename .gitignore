@@ -19,6 +19,7 @@ vendor/*
 !vendor/fontawesome/
 vendor/fontawesome/*
 !vendor/fontawesome/all.min.css
+!vendor/fontawesome/bsc-icons.min.css
 !vendor/webfonts/
 vendor/webfonts/*
 !vendor/webfonts/fa-brands-400.woff2

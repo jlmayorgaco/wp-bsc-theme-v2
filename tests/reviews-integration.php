@@ -69,6 +69,8 @@ try {
 		return false;
 	};
 	review_check( $reject( 403 ), 'Direct submission from non-buyer denied' );
+	wp_set_current_user( 0 );
+	review_check( $reject( 403 ) && ! str_contains( review_html( $id ), 'name="rating"' ), 'Guest cannot submit or see the form' );
 	wp_set_current_user( $users['buyer'] );
 	$form = review_html( $id );
 	review_check( str_contains( $form, 'name="rating"' ) && str_contains( $form, 'name="bsc_review_nonce"' ), 'Buyer sees form' );
