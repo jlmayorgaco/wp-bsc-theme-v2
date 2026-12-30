@@ -885,6 +885,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_seo_instagram_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_instagram_url'] ?? '' ) ) );
 		update_option( 'bsc_seo_tiktok_url', esc_url_raw( wp_unslash( $_POST['bsc_seo_tiktok_url'] ?? '' ) ) );
 		update_option( 'bsc_merchant_feed_enabled', isset( $_POST['bsc_merchant_feed_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_meta_catalog_enabled', isset( $_POST['bsc_meta_catalog_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_metrics_retention_days', max( 30, min( 365, intval( wp_unslash( $_POST['bsc_metrics_retention_days'] ?? 120 ) ) ) ) );
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
@@ -1151,6 +1152,22 @@ function bsc_render_settings_page(): void {
 						</p>
 						<p class="description">
 							La marca se toma de la categoría de marca, de Marcas de WooCommerce o del atributo de marca de cada producto. Si falta, revisa la ficha antes de anunciarlo.
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Catálogo para Meta e Instagram</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_meta_catalog_enabled" value="1" <?php checked( (int) get_option( 'bsc_meta_catalog_enabled', 0 ), 1 ); ?>>
+							Publicar el catálogo de productos para Meta (Facebook e Instagram).
+						</label>
+						<p class="description">
+							URL del catálogo:
+							<code><?php echo esc_html( function_exists( 'bsc_meta_catalog_feed_url' ) ? bsc_meta_catalog_feed_url() : home_url( '/?feed=bsc-meta-catalog' ) ); ?></code>
+						</p>
+						<p class="description">
+							Usa los mismos productos, identificadores y reglas que el feed de Google. Desactivado devuelve error 404. No se envía nada a Meta: pega la URL en Commerce Manager.
 						</p>
 					</td>
 				</tr>
