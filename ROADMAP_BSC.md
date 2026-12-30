@@ -695,6 +695,16 @@ La medición del formulario evita duplicar pasos por recarga de la misma bolsa d
 3. Comparar semanas equivalentes en hora de Colombia. Registrar cobertura, conversión por etapa, ventas web pagadas, ticket medio y margen. Mantener separadas las sesiones con consentimiento y los pedidos del servidor.
 4. Activar recuperación solo para contactos elegibles. Probar exclusiones y cancelaciones antes de cualquier envío. Evaluar las mejoras de conversión de forma independiente para poder atribuir los resultados.
 
+#### Simulaciones de recuperación y conversión · MVP2 · 30 de diciembre de 2026
+
+Los tickets BSC-13 a BSC-21 siguen abiertos. Las herramientas se ejecutan localmente, sin activar envíos, cambios de precios ni reglas del checkout. Guardar las entradas y salidas privadas fuera del repositorio y de la raíz pública.
+
+- **Recuperación.** Ejecutar `php tools/recovery-simulate.php --example` para reproducir una baja y un pago entre dos cortes. Con datos anónimos usar `--initial antes.json --latest despues.json`. Cada archivo contiene listas `carts` y `orders` con identificadores ficticios estables. El resumen permite revisar exclusiones sin mostrar contactos. Sigue pendiente validar el consentimiento y el pago en origen antes de un envío.
+- **Fichas y enlaces.** Ejecutar `node tools/bsc-conversion-analysis.cjs prioritize --funnel embudo.json --inventory inventario.json --urls enlaces.json`. Cada entrada paginada acepta una página o una lista ordenada completa. El mapa opcional contiene ID de producto y URL pública. Por defecto se priorizan fichas con stock, al menos 20 vistas y hasta 5 unidades añadidas por cada 100 vistas. Los conteos no identifican sesiones ni acreditan una causa del abandono.
+- **Margen y recompra.** Ejecutar `node tools/bsc-conversion-analysis.cjs tests/fixtures/bsc-conversion-synthetic.json` para ensayar escenarios. Los costes de transporte se descuentan también cuando paga el cliente. Antes de tomar decisiones se necesitan costes y cohortes reales comparables.
+
+El riesgo principal es actuar con cortes incompletos o costes supuestos. Para revertir el ensayo basta con dejar de ejecutar las herramientas y descartar sus resultados locales. No hay cambios de base de datos.
+
 ### Automatización y crecimiento de BSC
 
 **Plan del 22 de diciembre de 2026 · MVP2.** Objetivo de dirección para un mes calendario completo en Colombia **COP 20.000.000 de ventas netas de todo el negocio**, incluidas entradas a talleres. El éxito sostenido requiere tres meses seguidos, contribución positiva tras adquisición y atención, caja para reponer y entregas dentro del plazo. Informar también utilidad operativa después de gastos fijos. El importe es una meta de trabajo, sin fecha garantizada.

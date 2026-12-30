@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "currency": "COP",
+  "coverage": {
+    "period": "2026-11-01/2026-11-30",
+    "source": "fixture sintético para pruebas locales"
+  },
+  "productPage": { "visits": 1200, "addToCart": 96, "paidOrders": 42, "revenueCop": 5040000, "cogsCop": 3024000 },
+  "checkout": { "starts": 84, "paidOrders": 42, "revenueCop": 5040000, "cogsCop": 3024000 },
+  "combos": { "eligibleOrders": 80, "acceptedOrders": 12, "itemRevenueCop": 840000, "itemCogsCop": 420000, "discountCop": 60000, "incrementalShippingCop": 24000 },
+  "complements": { "eligibleOrders": 70, "acceptedOrders": 9, "itemRevenueCop": 405000, "itemCogsCop": 189000, "discountCop": 0, "incrementalShippingCop": 12000 },
+  "shipping": {
+    "freeThresholdCop": 180000,
+    "candidateThresholdsCop": [150000, 210000],
+    "minimumContributionRate": 0.25,
+    "carts": [
+      { "zone": "zona_sintetica_a", "subtotalCop": 160000, "count": 8, "carrierCostCop": 14000, "chargedShippingCop": 8000, "cogsCop": 88000 },
+      { "zone": "zona_sintetica_a", "subtotalCop": 200000, "count": 5, "carrierCostCop": 15000, "chargedShippingCop": 15000, "cogsCop": 110000 },
+      { "zone": "zona_sintetica_b", "subtotalCop": 190000, "count": 4, "carrierCostCop": 26000, "chargedShippingCop": 26000, "cogsCop": 108000 }
+    ]
+  },
+  "instagram": { "sessions": 600, "consentedSessions": 420, "productViews": 390, "addToCart": 39, "paidOrders": 18, "revenueCop": 2160000, "cogsCop": 1296000 },
+  "repurchase": { "eligibleCustomers": 40, "contactedCustomers": 30, "purchases": 6, "revenueCop": 720000, "cogsCop": 432000, "unsubscribes": 1 }
+}
