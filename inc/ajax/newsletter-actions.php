@@ -19,9 +19,10 @@ function bsc_newsletter_subscribe() {
 
 	if ( ! bsc_form_data_lock() ) { wp_send_json_error( array( 'message' => 'Intenta nuevamente en unos segundos.' ), 503 ); }
 	$subscribers = bsc_newsletter_get_subscribers();
-	$existing    = array_column( $subscribers, 'email' );
+	$existing    = array_map( 'strtolower', array_column( $subscribers, 'email' ) );
 
-	if (in_array( $email, $existing, true )) {
+	if (in_array( strtolower( $email ), $existing, true )) {
+		BSC_DB_Lock::release( 'form-data' );
 		wp_send_json_success( array( 'message' => 'Ya eres parte de la comunidad BSC. Pronto tendras novedades.' ) );
 	}
 
@@ -39,12 +40,16 @@ function bsc_newsletter_subscribe() {
 	BSC_DB_Lock::release( 'form-data' );
 
 	$admin_email = get_option( 'admin_email' );
-	wp_mail(
+	$sent = wp_mail(
 		$admin_email,
 		'Nueva suscripcion BSC Newsletter',
 		"Nueva suscripcion recibida desde el sitio web.\n\nCorreo: {$email}\nFecha: " . current_time( 'mysql' ),
 		array( 'Content-Type: text/plain; charset=UTF-8' )
 	);
+
+	if ( ! $sent ) {
+		error_log( 'BSC newsletter: el aviso interno no se pudo enviar; la suscripcion quedo guardada.' );
+	}
 
 	wp_send_json_success( array( 'message' => 'Bienvenido a la comunidad BSC. Pronto tendras novedades exclusivas.' ) );
 }

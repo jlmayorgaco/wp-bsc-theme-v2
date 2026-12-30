@@ -1,0 +1,259 @@
+<?php
+/**
+ * AUT-02: alertas internas por agotados y demanda sin atender.
+ *
+ * Solo para el equipo en el administrador. No escribe a clientes ni crea órdenes de compra.
+ * Reutiliza la lectura de inventario de DW-07 (BSC_Business_Store::warehouse_inventory) y las
+ * métricas agregadas de la tienda. Una alerta por referencia e incidente; se cierra sola al recuperarse.
+ */
+defined( 'ABSPATH' ) || exit;
+
+const BSC_STOCK_ALERTS_OPTION = 'bsc_stock_alerts_v1';
+const BSC_STOCK_FAILED_OPTION = 'bsc_stock_failed_log_v1';
+const BSC_STOCK_ALERTS_HOOK   = 'bsc_stock_alerts_check';
+const BSC_STOCK_ALERTS_SYNC   = '_sync';
+const BSC_STOCK_ALERTS_SEARCH = '_busquedas';
+
+function bsc_stock_alerts_config(): array {
+	$saved = get_option( 'bsc_stock_alerts_config', array() );
+	$saved = is_array( $saved ) ? $saved : array();
+	return array(
+		'enabled'      => ! empty( $saved['enabled'] ),
+		'minimum'      => max( 0, (int) ( $saved['minimum'] ?? get_option( 'bsc_low_stock_threshold', 3 ) ) ),
+		'window_days'  => max( 1, min( 30, (int) ( $saved['window_days'] ?? 7 ) ) ),
+		'views'        => max( 1, (int) ( $saved['views'] ?? 10 ) ),
+		'failed'       => max( 1, (int) ( $saved['failed'] ?? 1 ) ),
+		'searches'     => max( 1, (int) ( $saved['searches'] ?? 5 ) ),
+		'owner'        => sanitize_text_field( (string) ( $saved['owner'] ?? 'Compras' ) ) ?: 'Compras',
+	);
+}
+
+/** Cuenta intentos de compra rechazados por falta de stock. Solo referencia y día, sin datos del cliente. */
+add_action( 'bsc_stock_allocation_failed', 'bsc_stock_alerts_log_failed', 10, 2 );
+function bsc_stock_alerts_log_failed( int $product_id, string $variant_key = '' ): void {
+	if ( ! class_exists( 'BSC_Business_Economics' ) ) {
+		bsc_business_load();
+	}
+	$ref = BSC_Business_Economics::reference( $product_id, sanitize_key( $variant_key ) );
+	$day = wp_date( 'Y-m-d' );
+	$log = get_option( BSC_STOCK_FAILED_OPTION, array() );
+	$log = is_array( $log ) ? $log : array();
+	$log[ $day ][ $ref ] = (int) ( $log[ $day ][ $ref ] ?? 0 ) + 1;
+	krsort( $log );
+	update_option( BSC_STOCK_FAILED_OPTION, array_slice( $log, 0, 30, true ), false );
+}
+
+/**
+ * Lógica pura. $rows: ref => name, stock (null = desconocido), active, views, failed.
+ * $open: alertas abiertas por clave. Devuelve las alertas abiertas y las cerradas en esta corrida.
+ */
+function bsc_stock_alerts_evaluate( array $rows, array $open, array $cfg, string $data_date, array $extra = array() ): array {
+	$now_open = array();
+	$closed   = array();
+	$classify = static function ( array $row ) use ( $cfg ): ?array {
+		if ( empty( $row['active'] ) || null === $row['stock'] ) {
+			return null;
+		}
+		$stock  = (int) $row['stock'];
+		$views  = (int) ( $row['views'] ?? 0 );
+		$failed = (int) ( $row['failed'] ?? 0 );
+		if ( $stock <= 0 ) {
+			if ( $failed >= $cfg['failed'] || $views >= $cfg['views'] ) {
+				$why = array();
+				if ( $failed >= $cfg['failed'] ) {
+					$why[] = $failed . ' intento(s) de compra rechazados por falta de stock';
+				}
+				if ( $views >= $cfg['views'] ) {
+					$why[] = $views . ' vistas de ficha en ' . $cfg['window_days'] . ' días (señal de interés, no personas ni ventas)';
+				}
+				return array( 'kind' => 'demanda_sin_stock', 'severity' => 3, 'reason' => 'Agotado con demanda: ' . implode( '; ', $why ) . '.',
+					'action' => 'Revisar con el proveedor si se puede reponer y definir si se ofrece alternativa o encargo.' );
+			}
+			return array( 'kind' => 'agotado', 'severity' => 2, 'reason' => 'Agotado: sin unidades vendibles en bodega ni tienda.',
+				'action' => 'Confirmar el conteo físico y decidir si se repone.' );
+		}
+		if ( $stock <= $cfg['minimum'] ) {
+			return array( 'kind' => 'bajo_minimo', 'severity' => 1, 'reason' => 'Quedan ' . $stock . ' unidades vendibles, por debajo o igual al mínimo de ' . $cfg['minimum'] . '.',
+				'action' => 'Evaluar reposición antes de que se agote.' );
+		}
+		return null;
+	};
+	foreach ( $rows as $ref => $row ) {
+		$hit = $classify( $row );
+		if ( null === $hit ) {
+			continue;
+		}
+		$was = $open[ $ref ] ?? null;
+		$now_open[ $ref ] = $hit + array(
+			'ref' => $ref, 'name' => (string) $row['name'], 'stock' => (int) $row['stock'], 'views' => (int) ( $row['views'] ?? 0 ),
+			'failed' => (int) ( $row['failed'] ?? 0 ), 'owner' => $cfg['owner'], 'data_date' => $data_date,
+			'opened' => $was['opened'] ?? $data_date,
+		);
+	}
+	// Error de lectura del inventario: una sola alerta que no toca las demás.
+	if ( ! empty( $extra['sync_error'] ) ) {
+		$now_open[ BSC_STOCK_ALERTS_SYNC ] = array(
+			'ref' => BSC_STOCK_ALERTS_SYNC, 'name' => 'Lectura de inventario', 'kind' => 'sync_error', 'severity' => 3,
+			'reason' => 'No se pudo leer el inventario; las demás alertas pueden estar desactualizadas.',
+			'action' => 'Reintentar la revisión y, si persiste, revisar el catálogo y el registro de errores.',
+			'owner' => $cfg['owner'], 'data_date' => $data_date, 'opened' => $open[ BSC_STOCK_ALERTS_SYNC ]['opened'] ?? $data_date,
+			'stock' => 0, 'views' => 0, 'failed' => 0,
+		);
+	}
+	$searches = (int) ( $extra['no_result_searches'] ?? 0 );
+	if ( $searches >= $cfg['searches'] ) {
+		$now_open[ BSC_STOCK_ALERTS_SEARCH ] = array(
+			'ref' => BSC_STOCK_ALERTS_SEARCH, 'name' => 'Búsquedas sin resultado', 'kind' => 'busquedas_sin_resultado', 'severity' => 1,
+			'reason' => $searches . ' búsquedas sin resultado en ' . $cfg['window_days'] . ' días (señal de interés, no personas ni ventas).',
+			'action' => 'Revisar los términos en Conversión y valorar si falta catálogo o sinónimos.',
+			'owner' => $cfg['owner'], 'data_date' => $data_date, 'opened' => $open[ BSC_STOCK_ALERTS_SEARCH ]['opened'] ?? $data_date,
+			'stock' => 0, 'views' => 0, 'failed' => 0,
+		);
+	}
+	foreach ( $open as $key => $alert ) {
+		if ( isset( $now_open[ $key ] ) ) {
+			continue;
+		}
+		// Sin dato fiable no se cierra nada: solo se cierra con evidencia de recuperación.
+		if ( ! empty( $extra['sync_error'] ) && BSC_STOCK_ALERTS_SYNC !== $key ) {
+			$now_open[ $key ] = $alert;
+			continue;
+		}
+		$closed[ $key ] = $alert + array( 'closed' => $data_date );
+	}
+	uasort( $now_open, static fn( $a, $b ) => ( $b['severity'] <=> $a['severity'] ) ?: ( ( $b['views'] + 5 * $b['failed'] ) <=> ( $a['views'] + 5 * $a['failed'] ) ) );
+	return array( 'open' => $now_open, 'closed' => $closed );
+}
+
+function bsc_stock_alerts_collect(): array {
+	$cfg  = bsc_stock_alerts_config();
+	$from = wp_date( 'Y-m-d', strtotime( '-' . ( $cfg['window_days'] - 1 ) . ' days', current_time( 'timestamp' ) ) );
+	bsc_business_load();
+	$stock  = BSC_Business_Store::warehouse_inventory();
+	$store  = bsc_metrics_get_store();
+	$views  = array();
+	foreach ( $store['product_days'] as $day => $products ) {
+		if ( $day < $from ) {
+			continue;
+		}
+		foreach ( (array) $products as $product_id => $metrics ) {
+			$views[ (int) $product_id ] = ( $views[ (int) $product_id ] ?? 0 ) + (int) ( $metrics['views'] ?? 0 );
+		}
+	}
+	$failed_log = get_option( BSC_STOCK_FAILED_OPTION, array() );
+	$failed     = array();
+	foreach ( (array) $failed_log as $day => $refs ) {
+		if ( $day >= $from ) {
+			foreach ( (array) $refs as $ref => $n ) {
+				$failed[ $ref ] = ( $failed[ $ref ] ?? 0 ) + (int) $n;
+			}
+		}
+	}
+	$rows = array();
+	foreach ( $stock as $ref => $item ) {
+		$product_id    = preg_match( '/^P(\d+)/', (string) $ref, $m ) ? (int) $m[1] : 0;
+		$rows[ $ref ]  = array(
+			'name' => $item['name'], 'stock' => $item['stock'], 'active' => $item['active'] ?? true,
+			'views' => $views[ $product_id ] ?? 0, 'failed' => $failed[ $ref ] ?? 0,
+		);
+	}
+	$no_result = 0;
+	foreach ( $store['days'] as $day => $counters ) {
+		if ( $day >= $from ) {
+			$no_result += (int) ( $counters['search_no_results'] ?? 0 );
+		}
+	}
+	return array( 'rows' => $rows, 'no_result_searches' => $no_result );
+}
+
+/** Corre la revisión. $collected permite simularla con datos sintéticos. */
+function bsc_stock_alerts_run( ?array $collected = null, ?string $data_date = null ): array {
+	$cfg   = bsc_stock_alerts_config();
+	$date  = $data_date ?? wp_date( 'Y-m-d H:i' );
+	$state = get_option( BSC_STOCK_ALERTS_OPTION, array() );
+	$state = is_array( $state ) ? $state : array();
+	$open  = (array) ( $state['open'] ?? array() );
+	$extra = array();
+	try {
+		$collected = $collected ?? bsc_stock_alerts_collect();
+		if ( ! $collected['rows'] ) {
+			throw new RuntimeException( 'inventario_vacio' );
+		}
+		$extra['no_result_searches'] = $collected['no_result_searches'] ?? 0;
+		$rows = $collected['rows'];
+	} catch ( Throwable $e ) {
+		$rows  = array();
+		$extra = array( 'sync_error' => true );
+	}
+	$result = bsc_stock_alerts_evaluate( $rows, $open, $cfg, $date, $extra );
+	$closed = array_slice( array_merge( array_values( $result['closed'] ), (array) ( $state['closed'] ?? array() ) ), 0, 50 );
+	update_option( BSC_STOCK_ALERTS_OPTION, array( 'open' => $result['open'], 'closed' => $closed, 'checked' => $date ), false );
+	return $result;
+}
+
+add_action( 'init', static function (): void {
+	if ( bsc_stock_alerts_config()['enabled'] && ! wp_next_scheduled( BSC_STOCK_ALERTS_HOOK ) ) {
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'twicedaily', BSC_STOCK_ALERTS_HOOK );
+	}
+} );
+add_action( BSC_STOCK_ALERTS_HOOK, static function (): void {
+	if ( bsc_stock_alerts_config()['enabled'] ) {
+		bsc_stock_alerts_run();
+	}
+} );
+
+/** Alertas abiertas para quien las consuma (por ejemplo OPS-02). Solo lectura. */
+function bsc_stock_alerts_open(): array {
+	$state = get_option( BSC_STOCK_ALERTS_OPTION, array() );
+	return is_array( $state ) ? (array) ( $state['open'] ?? array() ) : array();
+}
+
+add_action( 'admin_post_bsc_stock_alerts_check', static function (): void {
+	if ( ! bsc_current_user_has_bsc_page_access( 'bsc-reports' ) ) {
+		wp_die( 'Sin permisos.', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'bsc_stock_alerts_check' );
+	bsc_stock_alerts_run();
+	wp_safe_redirect( add_query_arg( array( 'page' => 'bsc-reports', 'tab' => 'alertas' ), admin_url( 'admin.php' ) ) );
+	exit;
+} );
+
+function bsc_reports_tab_alertas(): void {
+	$cfg   = bsc_stock_alerts_config();
+	$state = get_option( BSC_STOCK_ALERTS_OPTION, array() );
+	$open  = (array) ( $state['open'] ?? array() );
+	$kinds = array(
+		'demanda_sin_stock' => 'Agotado con demanda', 'agotado' => 'Agotado', 'bajo_minimo' => 'Bajo el mínimo',
+		'sync_error' => 'Error de lectura', 'busquedas_sin_resultado' => 'Búsquedas sin resultado',
+	);
+	echo '<h2>Alertas de stock y demanda</h2>';
+	echo '<p>Avisos internos para el equipo. No se envía nada a clientes ni se crean órdenes de compra. Las vistas y búsquedas son señales de interés, no personas ni ventas.</p>';
+	if ( ! $cfg['enabled'] ) {
+		echo '<p><strong>La revisión automática está apagada.</strong> Se activa en BSC → Configuración.</p>';
+	}
+	echo '<p>Última revisión: ' . esc_html( (string) ( $state['checked'] ?? 'nunca' ) ) . '</p>';
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	wp_nonce_field( 'bsc_stock_alerts_check' );
+	echo '<input type="hidden" name="action" value="bsc_stock_alerts_check"><button class="button button-primary">Revisar ahora</button></form>';
+	if ( ! $open ) {
+		echo '<p>No hay alertas abiertas.</p>';
+	} else {
+		echo '<table class="widefat striped"><thead><tr><th>Referencia</th><th>Tipo</th><th>Motivo</th><th>Dato del</th><th>Responsable</th><th>Acción sugerida</th></tr></thead><tbody>';
+		foreach ( $open as $alert ) {
+			printf(
+				'<tr><td>%s<br><small>%s</small></td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+				esc_html( $alert['name'] ), esc_html( $alert['ref'] ), esc_html( $kinds[ $alert['kind'] ] ?? $alert['kind'] ),
+				esc_html( $alert['reason'] ), esc_html( $alert['data_date'] ), esc_html( $alert['owner'] ), esc_html( $alert['action'] )
+			);
+		}
+		echo '</tbody></table>';
+	}
+	$closed = (array) ( $state['closed'] ?? array() );
+	if ( $closed ) {
+		echo '<h3>Cerradas recientemente</h3><ul>';
+		foreach ( array_slice( $closed, 0, 10 ) as $alert ) {
+			echo '<li>' . esc_html( $alert['name'] . ' · ' . ( $kinds[ $alert['kind'] ] ?? $alert['kind'] ) . ' · cerrada ' . $alert['closed'] ) . '</li>';
+		}
+		echo '</ul>';
+	}
+}

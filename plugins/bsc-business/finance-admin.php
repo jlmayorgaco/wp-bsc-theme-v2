@@ -25,7 +25,7 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 		fputcsv( $out, bsc_csv_safe_row( $row ), ';', '"', '' );
 	};
 	if ( 'plan' === $kind ) {
-		$write( array( 'referencia', 'producto', 'proveedor', 'estado', 'stock', 'demanda_30_dias', 'origen', 'dias_entrega', 'en_transito', 'fecha_llegada', 'objetivo', 'unidades', 'unitario_cop', 'inversion_cop', 'aporte_potencial_cop', 'escenario_pct', 'bodega', 'tienda', 'valor_stock_cop', 'sin_rotacion' ) );
+		$write( array( 'referencia', 'producto', 'proveedor', 'estado', 'stock', 'demanda_30_dias', 'origen', 'dias_entrega', 'en_transito', 'fecha_llegada', 'objetivo', 'unidades', 'unitario_cop', 'inversion_cop', 'aporte_potencial_cop', 'escenario_pct', 'bodega', 'tienda', 'valor_stock_cop', 'sin_rotacion', 'estado_demanda', 'regla_actual_pide', 'comparacion', 'error_28_dias_pct', 'sesgo_28_dias_pct', 'dias_agotado_28' ) );
 		foreach ( $f['rows'] as $ref => $r ) {
 			$n = $f['plans'][ $scenario ]['buy'][ $ref ] ?? 0;
 			$write( array(
@@ -35,6 +35,18 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 				isset( $r['cost'] ) ? $r['cost'] / 100 : '', $n * ( $r['cost'] ?? 0 ) / 100, $n * ( $r['unit_margin'] ?? 0 ) / 100, $scenario,
 				$f['inventory'][ $ref ]['warehouse'], $f['inventory'][ $ref ]['store'],
 				isset( $r['stock_value'] ) ? $r['stock_value'] / 100 : '', isset( $f['capital']['idle_refs'][ $ref ] ) ? 'Revisar' : '',
+				BSC_Business_Replenishment::STATUS[ $r['status'] ?? 'unknown' ], null === ( $r['rule'] ?? null ) ? '' : ( $r['rule'] ? 'Sí' : 'No' ), $r['compare'] ?? '',
+				isset( $r['backtest']['error'] ) ? $r['backtest']['error'] * 100 : '', isset( $r['backtest']['bias'] ) ? $r['backtest']['bias'] * 100 : '', $r['backtest']['stockout_days'] ?? '',
+			) );
+		}
+	} elseif ( 'service' === $kind ) {
+		$write( array( 'referencia', 'producto', 'dias_ventana', 'dias_observados', 'dias_con_stock', 'dias_agotado', 'unidades_con_stock', 'stock_medio', 'rotacion_periodo', 'rotacion_30_dias', 'demanda_diaria', 'dias_perdidos', 'apto_ranking' ) );
+		foreach ( $f['service']['rows'] ?? array() as $ref => $r ) {
+			$write( array(
+				$ref, $r['name'], $r['window'], $r['observed'], $r['available_days'], $r['out_days'], $r['units'],
+				null === $r['avg_stock'] ? '' : round( $r['avg_stock'], 2 ), null === $r['rotation'] ? '' : round( $r['rotation'], 3 ),
+				null === $r['rotation_30'] ? '' : round( $r['rotation_30'], 3 ), null === $r['rate'] ? '' : round( $r['rate'], 3 ),
+				null === $r['lost_days'] ? '' : $r['lost_days'], $r['ranked'] ? 'si' : 'no',
 			) );
 		}
 	} elseif ( 'profit' === $kind ) {
@@ -81,7 +93,7 @@ function bsc_business_finance_action(): void {
 			throw new InvalidArgumentException( 'El corte cambió o está desactualizado. Actualiza y vuelve a intentarlo.' );
 		}
 		$book = BSC_Business_Ledger::load( $report['previous']['from'] );
-		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan' ), true ) ) ) {
+		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan', 'service' ), true ) ) ) {
 			$scenario = absint( $_POST['scenario'] ?? 100 );
 			if ( ! in_array( $scenario, array( 50, 100, 150 ), true ) ) {
 				throw new InvalidArgumentException( 'Escenario desconocido.' );

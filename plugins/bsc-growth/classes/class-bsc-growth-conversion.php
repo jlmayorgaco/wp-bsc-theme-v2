@@ -111,6 +111,7 @@ class BSC_Growth_Conversion {
 				<?php if ( function_exists( 'bsc_metrics_render_coverage' ) && isset( $sales['ga4_delivery'] ) && current_user_can( 'manage_woocommerce' ) ) : ?>
 					<section class="bsc-growth-admin__card bsc-growth-admin__channels">
 						<?php bsc_metrics_render_coverage( $sales ); ?>
+						<?php if ( function_exists( 'bsc_measurement_gap_render' ) ) { bsc_measurement_gap_render( $range['start_date'], $range['end_date'] ); } ?>
 					</section>
 				<?php endif; ?>
 				<?php if ( isset( $sales['channels'] ) ) : ?>

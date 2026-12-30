@@ -7,6 +7,7 @@ require_once __DIR__ . '/checkout.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/privacy.php';
 require_once __DIR__ . '/analytics.php';
+require_once __DIR__ . '/continuity.php';
 if ( is_admin() ) {
 	require_once __DIR__ . '/admin.php';
 }

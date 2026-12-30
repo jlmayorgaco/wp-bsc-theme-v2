@@ -15,3 +15,13 @@ Este claim no inicia ni reserva un intento de pago, no impide replay dentro de s
 Para BSC-13, `bsc_abandoned_cart_has_open_payment_order()` consulta pedidos `pending`/`on-hold` actuales y falla cerrada si no puede leerlos. El remitente del carrito vuelve a ejecutar la elegibilidad dentro del callback justo antes de invocar la plantilla.
 
 Para BSC-21, la agenda de recompra existente ya relee historial, consentimiento y catálogo y usa la reserva transversal `ReserveContact`; el adaptador ahora resta cantidades reembolsadas por línea del historial pagado y omite líneas totalmente devueltas. El texto y los canales siguen sujetos a la configuración y compuerta existentes.
+
+## Cotización vigente y consulta a Wompi (BSC-14)
+
+`inc/recovery-quote.php` (también aislado, sin ganchos ni envío) aporta tres piezas:
+
+- `bsc_order_recovery_readonly_totals()` recalcula ahora el total del pedido pendiente: líneas al precio actual, cupones revalidados con `WC_Discounts` (vigencia, límites, mínimos), envío por destino con las tarifas de BSC (gratis desde el umbral de 300.000 COP sobre lo que se envía, después de descuentos, o con cupón de envío gratis) e impuestos exclusivos si WooCommerce los tiene activos. Falla cerrado si hay reembolsos, destino ausente, cupón inválido o precios con impuesto incluido. Sin esta cotización la recuperación queda bloqueada (`quote_changed`).
+- `bsc_order_recovery_wompi_status()` consulta a Wompi, con el cliente existente del gateway, todas las transacciones con la referencia del pedido. Solo `none` o `final_failed` (DECLINED/VOIDED/ERROR) permiten seguir; `APPROVED`, `PENDING`, un estado desconocido, una referencia ajena o un fallo de la API bloquean.
+- `bsc_order_recovery_prepare_reminder()` recarga el pedido, evalúa elegibilidad, consulta Wompi y vuelve a recargar y evaluar tras la llamada: un pago que llega mientras se cotiza o se consulta bloquea el recordatorio. No cobra ni envía; el envío sigue desactivado.
+
+Pruebas: `BSC_LOCAL_INTEGRATION=1 php tests/recovery-quote-integration.php` (pedidos desechables, HTTP de Wompi simulado con `pre_http_request`).
