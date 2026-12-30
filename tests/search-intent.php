@@ -34,6 +34,8 @@ class WP_Query {
 			'booster' === $args['s'] => array( 1, 5 ),
 			'345' === $args['s'] => array( 4, 6 ),
 			'melaxin' === $args['s'] => array( 2 ),
+			'serum' === $args['s'] && array( 'post_title' ) === $args['search_columns'] => array( 1, 3 ),
+			'niacinamide' === $args['s'] && array( 'post_title' ) === $args['search_columns'] => array( 4 ),
 			default => array(),
 		};
 	}
@@ -62,3 +64,7 @@ $stock[1] = 0;
 verify_search( 'bloqueadores solares', array( 2, 3 ) );
 verify_search( 'SPF 50+', array( 2, 3 ) );
 verify_search( 'sunscreens', array( 2, 3 ) );
+verify_search( 'suero', array( 3 ) );
+verify_search( 'serun', array( 3 ) );
+verify_search( 'niacimida', array( 4 ) );
+verify_search( 'niacinamida', array( 4 ) );

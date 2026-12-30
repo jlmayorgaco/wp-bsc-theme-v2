@@ -945,7 +945,9 @@ jQuery(function ($) {
     const colorHex = $option.attr('data-hex') || '';
 
     $options.siblings('.bsc__product-cart').find('.bsc-cart-inline-error').remove();
+    const changed = !$option.hasClass('is-selected');
     selectChoice($options.find('[data-bsc-color-option]'), $option);
+    if (changed) window.bscBeginObservation?.()?.('product_option_select', 'color');
 
     $options.find('[data-bsc-selected-color-name]').val(colorName);
     $options.find('[data-bsc-selected-color-hex]').val(colorHex);
@@ -968,7 +970,9 @@ jQuery(function ($) {
     const sizeName = $option.attr('data-name') || '';
 
     $options.siblings('.bsc__product-cart').find('.bsc-cart-inline-error').remove();
+    const changed = !$option.hasClass('is-selected');
     selectChoice($options.find('[data-bsc-size-option]'), $option);
+    if (changed) window.bscBeginObservation?.()?.('product_option_select', 'size');
     $options.find('[data-bsc-selected-size-name]').val(sizeName);
     $options.find('[data-bsc-size-current-label]').text(sizeName);
     syncVariantOptions($options);
@@ -996,6 +1000,7 @@ jQuery(function ($) {
     if ($btn.hasClass('is-selection-required')) {
       if (!$btn.data('bscVariantPrompting')) {
         $btn.data('bscVariantPrompting', true);
+        window.bscBeginObservation?.()?.('product_option_required', 'before_add');
         const keyboardActivation = e.type === 'click' && e.originalEvent?.detail === 0;
         promptVariantSelection(getProductOptions($btn), keyboardActivation);
         window.setTimeout(() => $btn.data('bscVariantPrompting', false), 450);
@@ -1014,6 +1019,7 @@ jQuery(function ($) {
     const quantity = $btn.data('quantity') || 1;
     const $options = getProductOptions($btn);
     const requestedVariant = $options.length ? selectedVariant($options) : null;
+    const report = window.bscBeginObservation?.();
 
     postCartAction({
       action: 'bsc_add_to_cart',
@@ -1024,7 +1030,9 @@ jQuery(function ($) {
       const addedItem = response?.bsc_cart_item;
 
       if (response?.success === false || !addedItem?.key) {
+        window.bscJourney?.failure();
         const errorMessage = cartErrorMessage(response);
+        report?.('cart_add_error', errorMessage.includes('stock suficiente') ? 'stock' : 'rejected');
         if (errorMessage.includes('stock suficiente')) {
           markSelectedVariantOutOfStock($btn, requestedVariant);
         }
@@ -1044,7 +1052,10 @@ jQuery(function ($) {
       const stillSelected = !requestedVariant || requestedVariant === selectedVariant($options);
       announceCartChange(stillSelected ? $btn : $(), response.bsc_confirmation);
     }).fail((err) => {
-      if (cartErrorMessage(err).includes('stock suficiente')) {
+      const stockError = cartErrorMessage(err).includes('stock suficiente');
+      window.bscJourney?.failure();
+      report?.('cart_add_error', stockError ? 'stock' : err?.status ? 'rejected' : 'network');
+      if (stockError) {
         markSelectedVariantOutOfStock($btn, requestedVariant);
       }
       showCartError($btn, err);
@@ -1184,7 +1195,7 @@ jQuery(function ($) {
       }
 
       cartVersion++;
-      $(document.body).trigger('bsc_cart_change', [isPlus ? 'add_to_cart' : 'remove_from_cart', response.data?.bsc_event_item]);
+      $(document.body).trigger('bsc_cart_change', [isPlus ? 'add_to_cart' : 'remove_from_cart', response.data?.bsc_event_item, response.data?.removed ? 'remove' : 'change']);
       const cartCount = response?.data?.cart_count;
       const itemTotal = response?.data?.item_total;
       const serverQty = response?.data?.new_qty;
@@ -1322,7 +1333,7 @@ jQuery(function ($) {
       }
 
       cartVersion++;
-      $(document.body).trigger('bsc_cart_change', ['remove_from_cart', res.bsc_event_item || res.data?.bsc_event_item]);
+      $(document.body).trigger('bsc_cart_change', ['remove_from_cart', res.bsc_event_item || res.data?.bsc_event_item, 'remove']);
       const serverCartCount = res.data?.cart_count ?? res.cart_count;
 
       if (Number(serverCartCount) === 0 && redirectToEmptyCheckoutState()) {

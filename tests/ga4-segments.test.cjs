@@ -33,9 +33,14 @@ test('date range rejects invalid dates and caps report windows', () => {
 test('device, browser, and channel reports keep aggregate counts and suppress unknown text', () => {
   const device = aggregateRows(fixture(['deviceCategory', 'eventName'], [
     row('Mobile', 'page_view', 11), row('Mobile', 'add_to_cart', 3), row('Private Device Name', 'purchase', 4),
+    row('Mobile', 'catalog_load_error', 2),
   ]), 'deviceCategory', []);
   assert.deepEqual(device.segments, [{ segment: 'mobile', counts: { page_view: 11, view_item: 0, add_to_cart: 3,
-    begin_checkout: 0, form_validated: 0, checkout_accepted: 0, wompi_step: 0, checkout_error: 0, purchase: 0 } }]);
+    begin_checkout: 0, form_validated: 0, checkout_accepted: 0, wompi_step: 0, checkout_error: 0, purchase: 0,
+    whatsapp_click: 0, view_promotion: 0, select_promotion: 0, search_no_results: 0, back_in_stock_request: 0,
+    search_result_select: 0, search_suggestions_error: 0, catalog_filter_apply: 0, catalog_sort_change: 0,
+    catalog_no_results: 0, catalog_load_error: 2, product_option_select: 0, product_option_required: 0,
+    cart_add_error: 0, coupon_result: 0 } }]);
   assert.equal(device.excluded_rows, 1);
   assert.doesNotMatch(JSON.stringify(device), /Private Device Name/);
 

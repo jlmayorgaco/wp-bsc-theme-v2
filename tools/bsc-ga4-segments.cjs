@@ -1,9 +1,11 @@
 'use strict';
 // Read-only GA4 aggregate segments. Never request user, transaction, or URL dimensions.
-const events = [
+const { observations } = require('./bsc-ga4-daily.cjs');
+const campaignEvents = [
   'page_view', 'view_item', 'add_to_cart', 'begin_checkout', 'form_validated',
   'checkout_accepted', 'wompi_step', 'checkout_error', 'purchase',
 ];
+const events = [...campaignEvents, 'whatsapp_click', ...observations];
 const campaignVariants = ['compacta', 'habitual'];
 const campaignValues = {
   sessionManualSource: 'instagram',
@@ -84,7 +86,7 @@ function aggregateRows(data, dimension, _days, { eventsAllowed = events, allowed
 }
 
 function aggregateInstagram(data) {
-  const allowedEvents = ['page_view', 'view_item', 'add_to_cart', 'begin_checkout', 'form_validated', 'checkout_accepted', 'wompi_step', 'checkout_error', 'purchase'];
+  const allowedEvents = campaignEvents;
   const dimensions = ['sessionManualAdContent', 'eventName'];
   if (!validRows(data, dimensions)) throw Error('La respuesta agregada de campaña de GA4 tiene columnas inesperadas.');
   if (!data.rows?.length) {
@@ -182,7 +184,7 @@ async function readSegments({ property, token, end, count = 7, request = fetch }
       dimensionFilter: { andGroup: { expressions: [
         ...Object.entries(campaignValues).map(([fieldName, value]) => ({ filter: { fieldName, stringFilter: { value, matchType: 'EXACT', caseSensitive: false } } })),
         { filter: { fieldName: 'sessionManualAdContent', inListFilter: { values: campaignVariants, caseSensitive: true } } },
-        { filter: { fieldName: 'eventName', inListFilter: { values: events, caseSensitive: true } } },
+        { filter: { fieldName: 'eventName', inListFilter: { values: campaignEvents, caseSensitive: true } } },
       ] } },
     }),
     query('item id', {

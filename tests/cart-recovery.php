@@ -91,9 +91,17 @@ final class BSC_DB_Lock {
 	public static function run( $resource, $callback, $timeout ) { return $callback(); }
 }
 final class WC_Order {
+	public function get_meta( $key, $single ) { return ''; }
+	public function get_items() { return array( new class {
+		public function get_product_id() { return 42; }
+		public function get_variation_id() { return 0; }
+		public function get_meta( $key, $single ) { return $GLOBALS['option'] ?? 'small'; }
+	} ); }
 	public function get_customer_id() { return 12; }
 	public function get_billing_email() { return 'different@example.invalid'; }
 }
+function bsc_analytics_is_checkout_order( $order ) { return true; }
+function bsc_analytics_order_is_paid( $order ) { return ! empty( $GLOBALS['verified'] ); }
 final class WC_Product {
 	public function __construct( private bool $stocked = true ) {}
 	public function get_parent_id() { return 0; }
@@ -215,10 +223,10 @@ $pending_orders = array();
 $before_reminder_send = static function (): void { $GLOBALS['pending_orders'] = array( new WC_Order() ); };
 bsc_abandoned_cart_scheduled();
 expect_recovery( ! $mail_attempts && empty( bsc_abandoned_cart_get_rows()[0]['reminded_at'] ), 'A pending order arriving after the initial check blocks the send callback' );
-$before_reminder_send = static function (): void { bsc_abandoned_cart_mark_converted( 9 ); };
+$before_reminder_send = static function (): void { bsc_abandoned_cart_note_order( 9 ); };
 $pending_orders = array();
 bsc_abandoned_cart_scheduled();
-expect_recovery( ! $mail_attempts && ! empty( bsc_abandoned_cart_get_rows()[0]['converted_at'] ), 'A payment completed after the first check cancels the send callback' );
+expect_recovery( ! $mail_attempts && ! empty( bsc_abandoned_cart_get_rows()[0]['stopped_at'] ) && empty( bsc_abandoned_cart_get_rows()[0]['converted_at'] ), 'A pending order suppresses the callback without claiming payment' );
 $before_reminder_send = null;
 $metrics = array();
 bsc_abandoned_cart_save_rows( array( $row ) );
@@ -303,11 +311,29 @@ expect_recovery( ! bsc_abandoned_cart_restore( $token ) && 1 === count( $cart->l
 $cart->lines = array();
 expect_recovery( ! bsc_abandoned_cart_restore( $token ), 'Consumed token cannot be reused with an empty cart' );
 
-bsc_abandoned_cart_save_rows( array( $row ) );
+$metrics = array();
+bsc_abandoned_cart_note_order( 9 );
+bsc_abandoned_cart_note_order( 9 );
+bsc_abandoned_cart_mark_converted( 9 );
+expect_recovery( array( 'abandoned_cart_order' ) === $metrics, 'A repeated checkout and an unverified payment count just one order' );
+$verified = true;
+bsc_abandoned_cart_mark_converted( 10 );
+expect_recovery( empty( bsc_abandoned_cart_get_rows()[0]['converted_at'] ), 'An unrelated payment never claims another order' );
 bsc_abandoned_cart_mark_converted( 9 );
 bsc_abandoned_cart_mark_converted( 9 );
 bsc_abandoned_cart_scheduled();
-expect_recovery( 1 === $mail_attempts && 1 === count( array_keys( $metrics, 'abandoned_cart_converted', true ) ), 'A later payment matches the account even with different billing details and is counted once' );
+expect_recovery( 1 === $mail_attempts && array( 'abandoned_cart_order', 'abandoned_cart_paid', 'abandoned_cart_recovered_paid' ) === $metrics, 'Only a restored and verified cart counts once even after retries' );
+$metrics = array();
+$option = 'different';
+bsc_abandoned_cart_save_rows( array( $row ) );
+bsc_abandoned_cart_note_order( 11 );
+bsc_abandoned_cart_mark_converted( 11 );
+expect_recovery( ! $metrics && ! empty( bsc_abandoned_cart_get_rows()[0]['stopped_at'] ), 'Different items stop contact without attributing the purchase' );
+$option = 'small';
+bsc_abandoned_cart_save_rows( array( $row, $row ) );
+bsc_abandoned_cart_note_order( 12 );
+bsc_abandoned_cart_mark_converted( 12 );
+expect_recovery( array( 'abandoned_cart_order', 'abandoned_cart_paid' ) === $metrics, 'Duplicate records cannot inflate payments or link recoveries' );
 $cart->add_to_cart( 42, 1, 0, array(), array( 'bsc_product_variant_key' => 'small', 'bsc_product_variant_price' => 85 ) );
 expect_recovery( ! capture_test_cart(), 'An old tab cannot rearm a converted cart' );
 unset( $hooks['bsc_cart_reminder_allowed'] );
@@ -316,4 +342,16 @@ expect_recovery( 0 === bsc_process_abandoned_carts() && 1 === $mail_attempts, 'D
 $clock += 15 * DAY_IN_SECONDS;
 bsc_abandoned_cart_scheduled();
 expect_recovery( ! bsc_abandoned_cart_get_rows() && 1 === $mail_attempts, 'Retention cleanup continues without any provider' );
+$date = static fn( $minutes ) => gmdate( 'Y-m-d H:i:s', $GLOBALS['clock'] - 8 * DAY_IN_SECONDS + $minutes * MINUTE_IN_SECONDS );
+$base = array( 'updated_at' => $date( 0 ), 'measure_steps' => true );
+bsc_abandoned_cart_save_rows( array(
+	$base + array( 'checkout_at' => $date( 90 ), 'converted_at' => $date( 2000 ) ),
+	$base + array( 'stopped_at' => $date( 10 ), 'emptied_at' => $date( 10 ) ),
+	array( 'updated_at' => $date( 0 ) ),
+	array( 'updated_at' => current_time( 'mysql' ), 'measure_steps' => true ),
+) );
+$windows = bsc_abandoned_cart_windows( '2000-01-01', '2099-01-01' );
+expect_recovery( 2 === $windows['m30']['eligible'] && 1 === $windows['m30']['unlinked'] && 1 === $windows['m30']['emptied'], 'Immature and legacy snapshots stay out of the 30-minute window' );
+expect_recovery( 1 === $windows['h24']['ordered'] && 1 === $windows['h24']['paid_later'] && ! $windows['h24']['paid'], 'A late payment never changes the 24-hour state' );
+expect_recovery( 1 === $windows['d7']['paid'] && ! $windows['d7']['paid_later'], 'Seven-day window sees the verified late payment' );
 echo "Cart recovery checks passed: $tests\n";

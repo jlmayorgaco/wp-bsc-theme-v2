@@ -187,8 +187,10 @@
 
     $applyBtn.addClass('bsc-loading').prop('disabled', true);
 
+    const report = window.bscBeginObservation?.();
     ajaxPost('apply_coupon', { coupon_code: code }, (res) => {
       $applyBtn.removeClass('bsc-loading').prop('disabled', false);
+      report?.('coupon_result', res?.success ? 'applied' : 'rejected');
 
       if (!res.success) {
         showNotice(res.data?.message || 'No pudimos aplicar este cup\u00f3n.', res.data?.status || 'error');
@@ -201,6 +203,7 @@
       syncCheckoutState(res.data);
       fetchCoupons(couponMutationId);
     }).fail(() => {
+      report?.('coupon_result', 'network');
       $applyBtn.removeClass('bsc-loading').prop('disabled', false);
       showNotice('Hubo un problema al validar el cup\u00f3n. Int\u00e9ntalo de nuevo.', 'error');
     });

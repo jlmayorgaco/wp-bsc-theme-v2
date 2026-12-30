@@ -79,6 +79,10 @@ require dirname( __DIR__ ) . '/plugins/bsc-growth/classes/class-bsc-growth-conve
 foreach ( array(
 	array( 'utm', 'instagram', 'paid_social', 'instagram_paid' ),
 	array( 'utm', 'ig', 'Social', 'instagram_social' ),
+	array( 'utm', 'tiktok', 'social', 'tiktok_social' ),
+	array( 'utm', 'tiktok', 'paid_social', 'tiktok_paid' ),
+	array( 'referral', 'vm.tiktok.com', 'referral', 'tiktok' ),
+	array( 'referral', 'tiktok.com.invalid', 'referral', 'other' ),
 	array( 'referral', 'l.instagram.com', 'referral', 'instagram' ),
 	array( 'referral', 'Instagram.com', 'paid_social', 'instagram' ),
 	array( 'utm', 'creators', 'affiliate', 'creators' ),
@@ -116,6 +120,12 @@ $coverage = $sales['ga4_delivery'];
 check_channel( 1 === $coverage['purchase']['accepted'] && 1 === $coverage['purchase']['unconfirmed'] && 4 === $coverage['purchase']['no_context'], 'Only verified web payments enter coverage' );
 check_channel( 1 === $coverage['refund']['accepted'] && 1 === $coverage['refund']['no_context'], 'Refunds use their own delivery receipts' );
 $sample = clone $orders[2];
+foreach ( array_keys( bsc_metrics_capture_labels() ) as $reason ) {
+	$sample->meta['_bsc_ga4_capture'] = $reason;
+	check_channel( isset( $coverage['purchase'][ $reason ] ) && $reason === bsc_metrics_delivery_state( $sample, $sample ), 'Distinct GA4 capture reason ' . $reason );
+}
+$sample->meta['_bsc_ga4_capture'] = 'unexpected-field';
+check_channel( 'no_context' === bsc_metrics_delivery_state( $sample, $sample ), 'Never expose unexpected metadata in Google coverage' );
 foreach ( array( 'failed', 'cancelled', 'pending', 'on-hold' ) as $status ) {
 	$sample->status = $status;
 	check_channel( ( 'on-hold' === $status ? 'pending' : $status ) === bsc_metrics_wompi_state( $sample ), 'Status ' . $status );

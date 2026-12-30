@@ -25,6 +25,14 @@ function bsc_order_channel( string $type, string $source, string $medium ): arra
 		}
 		return array( 'instagram', 'Instagram · sin clasificar' );
 	}
+	if ( in_array( $source, array( 'tiktok', 'tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'm.tiktok.com' ), true ) ) {
+		if ( $paid ) {
+			return array( 'tiktok_paid', 'TikTok · anuncio' );
+		}
+		return 'utm' === $type && in_array( $medium, array( 'social', 'organic', 'organic_social', 'bio' ), true )
+			? array( 'tiktok_social', 'TikTok · orgánico etiquetado' )
+			: array( 'tiktok', 'TikTok · sin clasificar' );
+	}
 	if ( in_array( $source, array( 'whatsapp', 'whatsapp.com', 'api.whatsapp.com', 'web.whatsapp.com', 'wa.me', 'wa.link' ), true ) ) {
 		return array( 'whatsapp', 'WhatsApp · enlace entrante' );
 	}

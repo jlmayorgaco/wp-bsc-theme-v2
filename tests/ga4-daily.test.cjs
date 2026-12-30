@@ -68,6 +68,14 @@ test('aggregate funnel diagnoses each browser and payment boundary without perso
     page_view: 0, view_item_list: 0, select_item: 0, view_item: 0, add_to_cart: 0, remove_from_cart: 0,
     view_cart: 0, begin_checkout: 8, add_shipping_info: 0, add_payment_info: 0, form_validated: 5,
     checkout_accepted: 4, wompi_step: 3, checkout_error: 0, purchase: 0, refund: 0, whatsapp_click: 0,
+    view_promotion: 0, select_promotion: 0, search_no_results: 0, back_in_stock_request: 0,
+    search_result_select: 0, search_suggestions_error: 0, catalog_filter_apply: 0, catalog_sort_change: 0,
+    catalog_no_results: 0, catalog_load_error: 0, product_option_select: 0, product_option_required: 0,
+    cart_add_error: 0, coupon_result: 0,
+    cta_visible: 0, cta_click: 0, cart_feedback: 0, checkout_section: 0, shipping_quote: 0,
+    action_timing: 0, ui_friction: 0, section_visible: 0, step_duration: 0, web_vital: 0,
+    nav_select: 0, search_submit: 0, search_response: 0, product_details_open: 0, cart_quantity_change: 0,
+    checkout_field_error: 0, checkout_retry: 0, wompi_load: 0, wompi_action: 0, checkout_resume: 0,
   });
   assert.ok(day.checks.some(check => /más inicios de checkout que validaciones/.test(check)));
   assert.ok(day.checks.some(check => /más validaciones que aceptaciones/.test(check)));

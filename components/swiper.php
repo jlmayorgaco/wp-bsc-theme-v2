@@ -29,6 +29,7 @@ if ($slides_query->have_posts()) {
 		list( $button_text, $button_link ) = bsc_workshops_slide_cta( $button_text, $button_link );
 
 		$slides[] = array(
+			'promotion_id'     => 'slide_' . (int) $slide_post_id,
 			'title'            => get_the_title(),
 			'subtitle'         => get_post_meta( $slide_post_id, '_slide_subtitle', true ),
 			'desktop_image_id' => $render_desktop_image_id,
@@ -48,7 +49,7 @@ if (count( $repeated_slides ) > 0) : ?>
 
 		<div class="swiper-wrapper">
 			<?php foreach ($repeated_slides as $i => $slide) : ?>
-			<div class="swiper-slide bsc-swiper__slide">
+			<div class="swiper-slide bsc-swiper__slide" data-bsc-promotion="<?php echo esc_attr( $slide['promotion_id'] ); ?>">
 				<div class="slide__image">
 				<?php
 				// Keep the first image and both swipe neighbors discoverable without loading the entire loop.
@@ -133,7 +134,7 @@ if (count( $repeated_slides ) > 0) : ?>
 	<!-- Fallback hero: shown when no Home Slide CPT posts exist.
 		To replace: WP Admin → Home Slides → Add New → set title, subtitle, featured image, button. -->
 	<div class="bsc bsc__home-swiper bsc__home-swiper--fallback">
-		<div class="swiper-slide bsc-swiper__slide">
+		<div class="swiper-slide bsc-swiper__slide" data-bsc-promotion="fallback">
 		<div class="slide__image">
 			<img
 			src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc__placeholder_product.jpg"

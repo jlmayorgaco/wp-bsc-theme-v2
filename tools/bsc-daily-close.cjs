@@ -176,4 +176,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { closeDay, reconcile, alerts };
+module.exports = { closeDay, reconcile, alerts, shift, fetchReport, checked, sales };

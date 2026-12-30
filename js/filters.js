@@ -265,6 +265,14 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     $form.on('change', 'input, select', function () {
+      const report = window.bscBeginObservation?.();
+      const sort = this.name === 'orderby';
+      const filterType = this.name === 'subcat' ? 'category'
+        : ['min_price', 'max_price'].includes(this.name) ? 'price' : 'attribute';
+      const sortType = new Map([
+        ['price', 'price'], ['price-desc', 'price_desc'], ['date', 'date'],
+        ['popularity', 'popularity'], ['rating', 'rating'], ['menu_order', 'default']
+      ]).get(this.value) || 'other';
       const form = $form[0];
       const publicUrl = buildCatalogPublicUrl(form);
       const ajaxData = $form.serializeArray().filter(({ name, value }) => !isDefaultValue(form, name, value));
@@ -295,10 +303,16 @@ document.addEventListener('DOMContentLoaded', () => {
         success: function (response) {
           const cards = response?.data?.['#bscProductsContainer'];
           if (!response?.success || typeof cards !== 'string' || !cards.trim()) {
+            report?.('catalog_load_error', 'invalid');
             showRetry(publicUrl);
             return;
           }
           $('#bscProductsContainer').html(cards);
+          if (sort) report?.('catalog_sort_change', sortType);
+          else report?.('catalog_filter_apply', filterType);
+          if (document.querySelector('#bscProductsContainer .bsc__products-empty')) {
+            report?.('catalog_no_results', sort ? 'sort' : 'filter');
+          }
           $('#bscPaginationContainer').html(response.data['#bscPaginationContainer'] || '');
           document.dispatchEvent(new CustomEvent('bsc:catalog-updated', { detail: response.data.catalog_list }));
         },
@@ -307,6 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           }
 
+          report?.('catalog_load_error', 'network');
           showRetry(publicUrl);
         },
         complete: function () {
