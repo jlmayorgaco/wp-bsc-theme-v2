@@ -133,6 +133,7 @@
   .brands__title {
     text-align: center;
     width: 100%;
+    height: auto;
     position: absolute;
     top: 0;
     max-width: var(--container-width);
@@ -331,10 +332,12 @@
       top: 0;
       left: 0;
       width: 400px;
+      height: auto;
     }
 
     .home__contact__blog-photo {
       width: 150px;
+      height: auto;
       bottom: -50px;
       right: -65px;
       border-radius: 12px;
@@ -342,6 +345,7 @@
 
     .home__contact__blog-sticker {
       width: 50px;
+      height: auto;
       bottom: 21px;
       right: 60px;
     }
@@ -410,6 +414,7 @@
 
   .home__contact__final-image {
     width: 325px;
+    height: auto;
     align-self: center;
     margin-top: 3rem;
   }
@@ -700,16 +705,14 @@
         top: 0;
         left: 0;
         opacity: 0;
-        visibility: hidden;
         transform: translateX(14px);
-        transition: opacity 0.35s ease, transform 0.35s ease, visibility 0.35s ease;
+        transition: opacity 0.35s ease, transform 0.35s ease;
         pointer-events: none;
       }
 
       .about__col.is-active {
         position: relative;
         opacity: 1;
-        visibility: visible;
         transform: translateX(0);
         pointer-events: auto;
       }

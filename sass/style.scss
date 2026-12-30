@@ -45,8 +45,10 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
 @use "pages/page-product";
 @use "pages/page-bubble-creators";
 @use "pages/page-contact-us";
+@use "pages/guides";
 @use "pages/page-static-info";
 @use "pages/page-skin-quiz";
+@use "pages/page-skin-guide";
 
 @use "components/header/header";
 @use "components/footer/footer";
@@ -88,6 +90,7 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
 @use "components/bubble-points/bubble-points-coupon";
 @use "components/bubble-points/bubble-points-modal";
 @use "components/bubble-points/bubble-points-coupons-list";
+@use "components/bubble-points/bubble-points-benefits";
 
 @use "components/motion/microinteractions";
 @use "generic/storefront-icons";
