@@ -16,6 +16,7 @@ final class Reports {
 
 	/** This is the complete allowlist for both transports. */
 	public const DESCRIPTIONS = array(
+		'reconciliation' => 'Cruce de pedidos web Wompi por creación con transacciones conocidas. Solo lectura. Totales de la página, sumar todas siguiendo next_page. Sin ID no se puede descartar un cobro. No incluye enlaces independientes.',
 		'funnel'    => 'Actividad web agregada, pedidos web por fecha de creación y productos por fecha de pago, sin datos personales. Vistas, acciones y unidades no son usuarios ni sesiones. Fechas inclusivas, máximo 93 días. Sigue next_page para ver todos los productos. Los totales se repiten.',
 		'status'    => 'Fecha local, zona horaria, moneda y disponibilidad de métricas de BSC. Consultar antes de calcular fechas relativas.',
 		'sales'     => 'Cobros verificados por fecha de pago y devoluciones por fecha de devolución. Totales, neto, ticket medio, canales y días. Fechas locales inclusivas, máximo 93 días.',
@@ -36,7 +37,7 @@ final class Reports {
 			'format'      => 'date',
 			'description' => 'AAAA-MM-DD en la zona horaria de la tienda.',
 		);
-		$range = in_array( $name, array( 'sales', 'orders', 'products', 'funnel' ), true );
+		$range = in_array( $name, array( 'sales', 'orders', 'products', 'funnel', 'reconciliation' ), true );
 		$props = $range ? array(
 			'from' => $date,
 			'to'   => $date,
@@ -48,11 +49,11 @@ final class Reports {
 				'maximum' => 50,
 				'default' => 10,
 			);
-		} elseif ( 'inventory' === $name || 'funnel' === $name ) {
+		} elseif ( in_array( $name, array( 'inventory', 'funnel', 'reconciliation' ), true ) ) {
 			$props['page'] = array(
 				'type'    => 'integer',
 				'minimum' => 1,
-				'maximum' => 60,
+				'maximum' => 'reconciliation' === $name ? 750 : 60,
 				'default' => 1,
 			);
 		}
@@ -89,7 +90,7 @@ final class Reports {
 		foreach ( $props as $key => $rule ) {
 			$v = array_key_exists( $key, $input ) ? $input[ $key ] : $rule['default'];
 			if ( 'integer' === $rule['type'] ) {
-				if ( $query && is_string( $v ) && preg_match( '/^[1-9][0-9]?$/D', $v ) ) {
+				if ( $query && is_string( $v ) && preg_match( '/^[1-9][0-9]{0,2}$/D', $v ) ) {
 					$v = (int) $v;
 				}
 				if ( ! is_int( $v ) || $v < $rule['minimum'] || $v > $rule['maximum'] ) {
@@ -145,6 +146,20 @@ final class Reports {
 				'carts'         => function_exists( 'bsc_metrics_get_abandoned_cart_snapshot' ),
 				'payment_rule'  => function_exists( 'bsc_analytics_order_is_paid' ) ? 'theme' : 'plugin',
 			);
+		}
+
+		// The provider is queried for one page only. Never cache its raw responses.
+		if ( 'reconciliation' === $name ) {
+			require_once __DIR__ . '/reconciliation.php';
+			$key = 'bsc_mcp_' . md5( wp_json_encode( array( VERSION, $name, $args, $meta['timezone'], $meta['currency'] ) ) );
+			$data = get_transient( $key );
+			if ( false === $data ) {
+				$rows = self::records( $args['from'] . '...' . $args['to'], 'date_created' );
+				$eligible = static fn( $order ) => self::wompi( $order ) && 'web' === self::channel( $order );
+				$data = $meta + $args + Reconciliation::page( $rows, $args['page'], $eligible, self::paid( ... ) );
+				set_transient( $key, $data, self::CACHE_TTL );
+			}
+			return $data;
 		}
 
 		// Page and limit only affect presentation. Keep a single catalog snapshot.

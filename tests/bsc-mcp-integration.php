@@ -64,7 +64,9 @@ $check( 400 === $request( 'status', array( '_jsonp' => 'test' ) )->get_status(),
 $check( 400 === $request( 'carts', array( 'email' => 'no' ) )->get_status(), 'unknown filters' );
 $rpc = array( 'jsonrpc' => '2.0', 'id' => 0 );
 $list = $request( 'mcp', $rpc + array( 'method' => 'tools/list' ) )->get_data()['result']->tools;
-$check( 7 === count( $list ), 'tool count' );
+$check( 8 === count( $list ), 'tool count' );
+$check( 400 === $request( 'reconciliation', array( 'from' => '2026-01-01', 'to' => '2026-01-01', 'page' => '751' ) )->get_status(), 'provider page bound' );
+$check( 400 === $request( 'reconciliation', array( 'from' => '2026-01-01', 'to' => '2026-01-01', 'id' => 'sample' ) )->get_status(), 'no arbitrary provider lookup' );
 $check( 400 === $request( 'funnel', array( 'from' => '2026-01-01', 'to' => '2026-01-31', 'query' => 'private' ) )->get_status(), 'no raw query filter' );
 $check( 202 === $request( 'mcp', array( 'jsonrpc' => '2.0', 'method' => 'notifications/initialized' ) )->get_status(), 'notification' );
 $check( -32601 === $request( 'mcp', $rpc + array( 'method' => 'orders/update' ) )->get_data()['error']['code'], 'reject unknown method' );

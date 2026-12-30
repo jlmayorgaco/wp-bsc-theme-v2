@@ -39,7 +39,7 @@ $config = @"
 [mcp_servers.bsc_production]
 url = "https://bubblesskincare.com/wp-json/bsc-mcp/v1/mcp"
 http_headers_helper = 'powershell.exe -NoLogo -NonInteractive -NoProfile -File "$helper"'
-enabled_tools = ["bsc_status", "bsc_sales", "bsc_orders", "bsc_products", "bsc_inventory", "bsc_carts", "bsc_funnel"]
+enabled_tools = ["bsc_status", "bsc_sales", "bsc_orders", "bsc_products", "bsc_inventory", "bsc_carts", "bsc_funnel", "bsc_reconciliation"]
 startup_timeout_sec = 20
 tool_timeout_sec = 60
 "@

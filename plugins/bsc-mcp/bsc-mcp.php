@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BSC MCP
  * Description: Informes privados de Bubbles Skin Care para Codex y clientes REST. Solo lectura.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce
@@ -16,7 +16,7 @@ namespace BSC\MCP;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const OPTION  = 'bsc_mcp_report_fingerprint';
 const ROUTE   = 'bsc-mcp/v1';
 
