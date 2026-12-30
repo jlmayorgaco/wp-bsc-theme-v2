@@ -136,6 +136,9 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 	}
 
 	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=300, stale-while-revalidate=30';
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$headers['Cache-Control'] = 'public, max-age=0, s-maxage=300, must-revalidate';
+	}
 	$headers['X-Accel-Expires'] = '300';
 	unset( $headers['Pragma'], $headers['Expires'] );
 
@@ -155,10 +158,26 @@ function bsc_disable_frontend_page_cache(): void {
 		define( 'DONOTCACHEPAGE', true );
 	}
 
-	nocache_headers();
-	header( 'X-Accel-Expires: 0' );
+	if ( ! headers_sent() ) {
+		nocache_headers();
+		header( 'X-Accel-Expires: 0' );
+	}
 }
 add_action( 'template_redirect', 'bsc_disable_frontend_page_cache', -100 );
+
+// The legacy Kitify callback prints CSS during wp, before template_redirect can set cache headers.
+// Product categories use this theme's own templates. Preserve the legacy sidebar decision.
+add_action( 'wp', static function (): void {
+	if ( ! function_exists( 'is_product_category' ) || ! is_product_category() ) {
+		return;
+	}
+	if ( remove_action( 'wp', array( 'WC_BSC_Template', 'remove_sidebar_based_on_url' ), 10 ) ) {
+		$term = get_queried_object();
+		if ( $term instanceof WP_Term && count( get_ancestors( $term->term_id, 'product_cat' ) ) < 2 ) {
+			remove_action( 'woocommerce_sidebar', 'woocommerce_get_sidebar', 9000 );
+		}
+	}
+}, 1 );
 
 remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
 remove_action( 'wp_print_styles', 'print_emoji_styles' );

@@ -159,7 +159,10 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 		$schema['mpn'] = $identifiers['mpn'];
 	}
 
-	$rating_count = (int) $product->get_rating_count();
+	// WooCommerce sums get_rating_counts() internally. Hiding the numeric average alone
+	// would publish a zero-valued aggregate for products with previously approved reviews.
+	$rating_count = function_exists( 'bsc_product_reviews_enabled' ) && ! bsc_product_reviews_enabled()
+		? 0 : (int) $product->get_rating_count();
 	if ( $rating_count > 0 ) {
 		$schema['aggregateRating'] = array(
 			'@type'       => 'AggregateRating',

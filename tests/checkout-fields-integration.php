@@ -27,5 +27,19 @@ $e=new WP_Error(); bsc_validate_checkout_phone(['billing_phone'=>'123'],$e); $c(
 $e=new WP_Error(); bsc_validate_checkout_phone(['billing_phone'=>'3001234567'],$e); $c(!$e->has_errors(),'valid phone no error');
 $e=new WP_Error(); bsc_validate_checkout_phone(['billing_phone'=>''],$e); $c($e->has_errors(),'empty phone error');
 $f=bsc_require_checkout_phone(['billing'=>['billing_phone'=>['required'=>false]]]); $c($f['billing']['billing_phone']['required']===true && $f['billing']['billing_phone']['type']==='tel','field required tel');
+// The same filters run when the JavaScript validation is bypassed.
+foreach ( array( '', '30A01234567', '30012345678', '300123456', '+58 3001234567', '+3001234567', 'xxx' ) as $raw ) {
+	$data = array( 'billing_phone' => apply_filters( 'woocommerce_process_checkout_field_billing_phone', $raw ) );
+	$errors = new WP_Error();
+	do_action( 'woocommerce_after_checkout_validation', $data, $errors );
+	$c( $errors->get_error_message( 'billing_phone_validation' ) || $errors->get_error_message( 'billing_phone_required' ), 'invalid direct request rejected' );
+}
+foreach ( array( '3001234567', '300 123 4567', '+57 300 123 4567' ) as $raw ) {
+	$order = new WC_Order();
+	$order->set_billing_phone( apply_filters( 'woocommerce_process_checkout_field_billing_phone', $raw ) );
+	$c( '3001234567' === $order->get_billing_phone(), 'order receives normalized phone' );
+}
+$old = new WC_Order();
+$c( '' === $old->get_billing_phone(), 'existing order does not require retroactive edits' );
 echo "$ok ok, $bad fail\n";
 exit( $bad ? 1 : 0 );

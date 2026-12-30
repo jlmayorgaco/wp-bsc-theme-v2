@@ -62,7 +62,12 @@ function bsc_product_stock_hint( WC_Product $product ): string {
 		return '';
 	}
 	$threshold = bsc_product_stock_hint_threshold();
-	$stock     = $product->get_stock_quantity();
+	$stock     = class_exists( 'BSC_Stock' ) && BSC_Stock::has_dual_stock( $product->get_id() )
+		? BSC_Stock::get_total_stock( $product->get_id() )
+		: $product->get_stock_quantity();
+	if ( null !== $stock && $stock <= 0 ) {
+		return '';
+	}
 	if ( $threshold > 0 && null !== $stock && $stock > 0 && $stock <= $threshold ) {
 		return 1 === (int) $stock ? 'Queda 1 unidad' : sprintf( 'Quedan %d unidades', (int) $stock );
 	}
@@ -72,8 +77,32 @@ function bsc_product_stock_hint( WC_Product $product ): string {
 
 /** Render stock and delivery below the buy button. */
 function bsc_render_product_availability( WC_Product $product, bool $has_options ): void {
-	$stock     = $has_options ? '' : bsc_product_stock_hint( $product );
-	$estimates = $product->is_in_stock() ? bsc_product_delivery_estimates() : array();
+	$stock = $has_options || $product->is_type( 'variable' ) ? '' : bsc_product_stock_hint( $product );
+	if ( ! $product->needs_shipping() || $product->is_on_backorder( 1 ) || ! $product->is_in_stock() ) {
+		return;
+	}
+	bsc_render_delivery_information( $stock );
+}
+
+/** Never promise standard shipping for a basket containing items on backorder. */
+function bsc_render_cart_delivery_information(): void {
+	$cart = WC()->cart;
+	if ( ! $cart || ! $cart->needs_shipping() ) {
+		return;
+	}
+	foreach ( $cart->get_cart() as $line ) {
+		$product = $line['data'] ?? null;
+		if ( ! $product instanceof WC_Product || ! $product->is_in_stock() || $product->is_on_backorder( (int) $line['quantity'] ) ) {
+			return;
+		}
+	}
+	bsc_render_delivery_information();
+}
+add_action( 'woocommerce_after_cart_totals', 'bsc_render_cart_delivery_information' );
+
+/** Display only configured ranges. The checkout and the product page share one source. */
+function bsc_render_delivery_information( string $stock = '' ): void {
+	$estimates = bsc_product_delivery_estimates();
 	$cutoff    = $estimates ? bsc_product_dispatch_cutoff() : '';
 	if ( '' === $stock && empty( $estimates ) ) {
 		return;
@@ -87,7 +116,7 @@ function bsc_render_product_availability( WC_Product $product, bool $has_options
 		<?php endif; ?>
 		<?php if ( $estimates ) : ?>
 			<div class="bsc-availability__delivery">
-				<p class="bsc-availability__heading"><i class="fas fa-truck" aria-hidden="true"></i> Tiempo de entrega</p>
+				<p class="bsc-availability__heading"><i class="fas fa-truck" aria-hidden="true"></i> Tiempo estimado de entrega</p>
 				<ul>
 					<?php foreach ( $estimates as $line ) : ?>
 						<li><?php echo esc_html( $line['zone'] ); ?>: <strong><?php echo esc_html( $line['days'] . ' días hábiles' ); ?></strong></li>

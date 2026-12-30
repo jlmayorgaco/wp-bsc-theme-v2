@@ -5281,6 +5281,10 @@ textarea:focus-visible {
 }
 .bsc-reviews__rating label {
   cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: #d9cfd3;
   font-size: 1.5rem;
 }

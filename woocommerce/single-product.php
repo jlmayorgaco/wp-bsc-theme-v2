@@ -194,7 +194,7 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 				</div>
 			</section>
 			<?php endif; ?>
-			<p class="bsc-product-options__stock" data-bsc-variant-stock-status aria-live="polite"></p>
+			<p class="bsc-product-options__stock" data-bsc-variant-stock-status data-stock-threshold="<?php echo (int) bsc_product_stock_hint_threshold(); ?>" aria-live="polite"></p>
 		</div>
 		<?php endif; ?>
 

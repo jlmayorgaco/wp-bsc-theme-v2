@@ -27,7 +27,7 @@ function bsc_product_review_author_is_buyer( int $product_id, int $user_id ): bo
 }
 
 // With the switch off, ratings read as zero on the storefront, so cards and schema stay as they were.
-foreach ( array( 'woocommerce_product_get_average_rating', 'woocommerce_product_get_rating_count', 'woocommerce_product_get_review_count' ) as $bsc_rating_hook ) {
+foreach ( array( 'woocommerce_product_get_average_rating', 'woocommerce_product_get_review_count' ) as $bsc_rating_hook ) {
 	add_filter(
 		$bsc_rating_hook,
 		static function ( $value ) {
@@ -57,8 +57,12 @@ function bsc_product_reviews_require_buyer( array $comment ): array {
 	if ( ! bsc_product_review_author_is_buyer( $product_id, get_current_user_id() ) ) {
 		wp_die( esc_html( 'Solo quienes compraron este producto pueden opinar.' ), '', array( 'response' => 403, 'back_link' => true ) );
 	}
-	$rating = isset( $_POST['rating'] ) ? absint( wp_unslash( $_POST['rating'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WordPress checks the comment form.
-	if ( $rating < 1 || $rating > 5 ) {
+	$nonce = is_string( $_POST['bsc_review_nonce'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['bsc_review_nonce'] ) ) : '';
+	if ( ! wp_verify_nonce( $nonce, 'bsc_review_' . $product_id ) ) {
+		wp_die( esc_html( 'Vuelve a cargar la ficha antes de enviar tu opinión.' ), '', array( 'response' => 403, 'back_link' => true ) );
+	}
+	$rating = $_POST['rating'] ?? '';
+	if ( ! is_scalar( $rating ) || ! preg_match( '/^[1-5]$/D', (string) $rating ) ) {
 		wp_die( esc_html( 'Elige de 1 a 5 corazones.' ), '', array( 'response' => 400, 'back_link' => true ) );
 	}
 	$comment['comment_type'] = 'review';
@@ -69,6 +73,9 @@ function bsc_product_reviews_require_buyer( array $comment ): array {
 // Every review waits for a person to approve it.
 add_filter( 'pre_comment_approved', 'bsc_product_reviews_hold_for_moderation', 20, 2 );
 function bsc_product_reviews_hold_for_moderation( $approved, array $comment ) {
+	if ( is_wp_error( $approved ) ) {
+		return $approved;
+	}
 	if ( 'product' === get_post_type( (int) ( $comment['comment_post_ID'] ?? 0 ) ) && 'spam' !== $approved && 'trash' !== $approved ) {
 		return 0;
 	}

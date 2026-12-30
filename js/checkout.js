@@ -81,13 +81,41 @@ jQuery(function ($) {
     setTimeout(() => $notice.fadeOut(400), 5000);
   }
 
+  function validateCheckoutPhone($form) {
+    const $phone = $form.find('[name="billing_phone"]:enabled').first();
+    if (!$phone.length || !$phone.is(':visible')) return false;
+    const raw = String($phone.val() || '').trim();
+    const digits = raw.replace(/\D/g, '');
+    const local = digits.length === 12 && digits.startsWith('57') ? digits.slice(2) : digits;
+    if (/^(?:\+57[ \u00a0.-]*)?[0-9() \u00a0.-]+$/.test(raw) && /^(?:3\d{9}|60\d{8})$/.test(local)) {
+      $phone.val(local);
+      return false;
+    }
+    markError($phone);
+    const errorId = 'bsc-checkout-phone-error';
+    if (!document.getElementById(errorId)) {
+      const previous = $phone.attr('aria-describedby');
+      const $error = $('<span>', { id: errorId, role: 'alert', class: 'woocommerce-error' })
+        .text(raw ? 'Escribe tu celular de 10 dígitos, por ejemplo 300 123 4567.' : 'Escribe tu celular para coordinar la entrega.')
+        .insertAfter($phone);
+      $phone.attr('aria-describedby', [previous, errorId].filter(Boolean).join(' '));
+      $phone.one('input.bscPhone change.bscPhone', () => {
+        $error.remove();
+        if (previous) $phone.attr('aria-describedby', previous);
+        else $phone.removeAttr('aria-describedby');
+      });
+    }
+    return true;
+  }
+
   function validateRequiredFields($form) {
-    let hasError = false;
+    let hasError = validateCheckoutPhone($form);
 
     // WooCommerce determines which fields are required for this order and country.
     $form.find('.bsc__checkout-form .form-row').each(function () {
       const $input = $(this).find('input:not([type=hidden]):enabled,select:enabled,textarea:enabled').first();
       if (!$input.length || !$input.is(':visible')) return;
+      if ($input.attr('name') === 'billing_phone') return;
       if (!$input.is('[required],[aria-required=true]') && !$(this).hasClass('validate-required')) return;
       if (isFieldEmpty($input)) {
         markError($input);

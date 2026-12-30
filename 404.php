@@ -26,6 +26,18 @@ $bsc_category_url = isset( $bsc_category_url ) && is_string( $bsc_category_url )
 					<a href="<?php echo esc_url( $bsc_category_url ); ?>">Volver a la categoría</a>
 				<?php endif; ?>
 				<a href="<?php echo esc_url( $bsc_shop_url ); ?>">Explorar la tienda</a>
+				<?php if ( taxonomy_exists( 'product_cat' ) ) : ?>
+					<?php foreach ( array( 'group-skin-care' => 'Cuidado de la piel', 'group-hair-care' => 'Cuidado del cabello', 'group-make-up' => 'Maquillaje' ) as $slug => $label ) : ?>
+						<?php
+						$category = get_term_by( 'slug', $slug, 'product_cat' );
+						$url = $category instanceof WP_Term ? get_term_link( $category ) : null;
+						if ( ! is_string( $url ) || $bsc_category_url === $url ) {
+							continue;
+						}
+						?>
+						<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+					<?php endforeach; ?>
+				<?php endif; ?>
 			</nav>
 		</section>
 	</div>

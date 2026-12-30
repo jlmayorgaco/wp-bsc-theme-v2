@@ -45,7 +45,7 @@ $pending    = isset( $_GET['bsc_review'] ) && 'pendiente' === $_GET['bsc_review'
 						<p class="bsc-reviews__meta">
 							<span class="bsc-reviews__hearts" role="img" aria-label="<?php echo esc_attr( sprintf( '%d de 5', $rating ) ); ?>"><?php echo bsc_product_reviews_hearts( $rating ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static markup. ?></span>
 							<strong><?php echo esc_html( $review->comment_author ); ?></strong>
-							<?php if ( 'yes' === get_option( 'woocommerce_review_rating_verification_label' ) ) : ?>
+							<?php if ( 'yes' === get_option( 'woocommerce_review_rating_verification_label' ) && wc_review_is_from_verified_owner( $review->comment_ID ) ) : ?>
 								<span class="bsc-reviews__verified">Compra verificada</span>
 							<?php endif; ?>
 							<time datetime="<?php echo esc_attr( get_comment_date( 'c', $review ) ); ?>"><?php echo esc_html( get_comment_date( 'j M Y', $review ) ); ?></time>
@@ -59,7 +59,7 @@ $pending    = isset( $_GET['bsc_review'] ) && 'pendiente' === $_GET['bsc_review'
 		<?php endif; ?>
 
 		<?php if ( $pending ) : ?>
-			<p class="bsc-reviews__notice" role="status">Gracias. Tu opinión quedó en revisión y la publicaremos pronto.</p>
+			<p class="bsc-reviews__notice" role="status">Gracias. Tu opinión quedó pendiente de revisión.</p>
 		<?php elseif ( $can_review ) : ?>
 			<form class="bsc-reviews__form" action="<?php echo esc_url( site_url( '/wp-comments-post.php' ) ); ?>" method="post">
 				<fieldset class="bsc-reviews__rating">
@@ -72,6 +72,7 @@ $pending    = isset( $_GET['bsc_review'] ) && 'pendiente' === $_GET['bsc_review'
 				<label for="bsc-review-comment">Cuéntanos cómo te fue</label>
 				<textarea id="bsc-review-comment" name="comment" rows="4" maxlength="2000" required></textarea>
 				<input type="hidden" name="comment_post_ID" value="<?php echo esc_attr( $product_id ); ?>">
+				<?php wp_nonce_field( 'bsc_review_' . $product_id, 'bsc_review_nonce', false ); ?>
 				<?php wp_comment_form_unfiltered_html_nonce(); ?>
 				<button type="submit" class="bsc__button">Enviar opinión</button>
 				<p class="bsc-reviews__hint">Revisamos cada opinión antes de publicarla.</p>

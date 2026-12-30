@@ -14,6 +14,10 @@ defined( 'ABSPATH' ) || exit;
  * optional +57 prefix.
  */
 function bsc_normalize_checkout_phone( string $phone ): string {
+	$phone = trim( $phone );
+	if ( ! preg_match( '/^(?:\+57[ \x{00a0}.-]*)?[0-9() \x{00a0}.-]+$/uD', $phone ) ) {
+		return '';
+	}
 	$digits = preg_replace( '/\D+/', '', $phone ) ?? '';
 	if ( 12 === strlen( $digits ) && 0 === strpos( $digits, '57' ) ) {
 		$digits = substr( $digits, 2 );

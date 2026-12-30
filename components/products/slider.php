@@ -60,10 +60,11 @@
 			static $slider_instance = 0;
 
 			// Convert saved product tokens (legacy SKUs or product IDs) to eligible IDs.
-			$resolved = array_map( array( $this, 'resolveProductTokenToId' ), $this->skus );
+			// Deduplicate before counting free slots. An ID and its SKU can refer to the same card.
+			$resolved = array_values( array_unique( array_filter( array_map( array( $this, 'resolveProductTokenToId' ), $this->skus ) ) ) );
 			if ( count( $resolved ) > 1 ) {
 				// Eligibility reads product metadata and terms before the slider query runs.
-				_prime_post_caches( array_values( array_unique( array_filter( $resolved ) ) ) );
+				_prime_post_caches( $resolved );
 			}
 			$product_ids = array_values(
 				array_filter(
