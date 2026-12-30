@@ -113,7 +113,15 @@ try {
 	ob_start(); bsc_render_picking_page(); $html = ob_get_clean();
 	$c( str_contains( $html, 'bsc_picking_nonce' ) && str_contains( $html, 'COD-M1-E1' ) && str_contains( $html, '#' . $o3->get_order_number() ), 'la página muestra nonce, ubicación y pedido' );
 } finally {
-	foreach ( $cleanup as $id ) { wp_delete_post( $id, true ); }
+	// Orders live in HPOS tables: wp_delete_post() would leave them behind.
+	foreach ( $cleanup as $id ) {
+		$order = wc_get_order( $id );
+		if ( $order instanceof WC_Order ) {
+			$order->delete( true );
+		} else {
+			wp_delete_post( $id, true );
+		}
+	}
 }
 echo "$ok ok, $bad fail\n";
 exit( $bad ? 1 : 0 );
