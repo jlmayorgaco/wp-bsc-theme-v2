@@ -48,7 +48,7 @@ do_action( 'woocommerce_before_edit_account_address_form' ); ?>
 					'state'                   => 'Selecciona un departamento',
 					'city'                    => 'Selecciona una ciudad',
 					'postcode'                => html_entity_decode( 'C&oacute;digo postal', ENT_QUOTES, 'UTF-8' ),
-					'phone'                   => html_entity_decode( 'N&uacute;mero de tel&eacute;fono', ENT_QUOTES, 'UTF-8' ),
+					'phone'                   => html_entity_decode( 'Celular', ENT_QUOTES, 'UTF-8' ),
 					'email'                   => html_entity_decode( 'Correo electr&oacute;nico', ENT_QUOTES, 'UTF-8' ),
 					$load_address . '_first_name' => 'Nombres',
 					$load_address . '_last_name'  => 'Apellidos',
@@ -58,7 +58,7 @@ do_action( 'woocommerce_before_edit_account_address_form' ); ?>
 					$load_address . '_state'      => 'Selecciona un departamento',
 					$load_address . '_city'       => 'Selecciona una ciudad',
 					$load_address . '_postcode'   => html_entity_decode( 'C&oacute;digo postal', ENT_QUOTES, 'UTF-8' ),
-					$load_address . '_phone'      => html_entity_decode( 'N&uacute;mero de tel&eacute;fono', ENT_QUOTES, 'UTF-8' ),
+					$load_address . '_phone'      => html_entity_decode( 'Celular', ENT_QUOTES, 'UTF-8' ),
 					$load_address . '_email'      => html_entity_decode( 'Correo electr&oacute;nico', ENT_QUOTES, 'UTF-8' ),
 				);
 

@@ -17,7 +17,7 @@ bsc_render_static_page_template(
 				<p>Nuestro horario de atenci&oacute;n es:</p>
 				<ul>
 					<li><strong>Online</strong> de lunes a viernes: 12:00 p.m. &ndash; 6:00 p.m. - S&aacute;bados de 9:00 am a 6:00 pm - domingos y festivos: No tenemos atenci&oacute;n</li>
-					<li><strong>Showroom</strong> de lunes a s&aacute;bado: 9:00 a.m. &ndash; 6:00 p.m. - Domingos y festivos: No tenemos atenci&oacute;n</li>
+					<li><strong>Showroom en Bogotá</strong> de lunes a sábado de 10 a. m. a 6 p. m. Cerramos domingos y festivos. <a href="/contact-us/">Consulta la disponibilidad antes de venir</a>.</li>
 				</ul>
 				<p>En temporadas de alta demanda (Black Friday, lanzamientos, promociones), los tiempos de respuesta pueden aumentar.</p>
 			</section>
@@ -66,7 +66,7 @@ bsc_render_static_page_template(
 			<section class="bsc__pdf-section">
 				<h2>&iquest;MANEJAN PAGOS CONTRA ENTREGA?</h2>
 				<p>No. Actualmente no manejamos pagos contra entrega.</p>
-				<p><strong>Llevamos mLlevamos m&aacute;s de 5 a&ntilde;os importandoaacute;s de 8 aLlevamos m&aacute;s de 5 a&ntilde;os importandontilde;os importando y vendiendo K-beauty en Colombia</strong>, por lo que puedes comprar con total tranquilidad. Todos los pedidos son despachados con transportadora y recibir&aacute;s tu n&uacute;mero de gu&iacute;a para hacer seguimiento de tu pedido.</p>
+				<p><strong>Tenemos +8 años de experiencia importando y vendiendo K-beauty en Colombia.</strong> Cuando despachemos tu pedido, recibirás el número de guía para seguir el envío.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
@@ -123,7 +123,7 @@ bsc_render_static_page_template(
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;OFRECEN ASESOR&Iacute;A PERSONALIZADA?</h2>
-				<p>&iexcl;S&iacute;! Contamos con una asesor&iacute;a personalizada coreana online para ayudarte a elegir los productos correctos seg&uacute;n tu piel. Tiene un costo de $30.000, que es 100% redimible en productos y tiene fecha de vencimiento de 12 meses. La asesor&iacute;a es realizada por una cosmet&oacute;loga&ndash;cosmiatra y una persona con m&aacute;s de 10 a&ntilde;os de experiencia en productos coreanos, por lo que tendr&aacute;s acompa&ntilde;amiento con criterio profesional y pr&aacute;ctico. Escr&iacute;benos en nuestro Instagram: @bubbles.skincare o WhatsApp 315 6922859 para agendarla.</p>
+				<p>&iexcl;S&iacute;! Contamos con una asesor&iacute;a personalizada coreana online para ayudarte a elegir los productos correctos seg&uacute;n tu piel. Tiene un costo de $30.000, que es 100% redimible en productos y tiene fecha de vencimiento de 12 meses. La asesor&iacute;a es realizada por una cosmet&oacute;loga&ndash;cosmiatra y una persona con m&aacute;s de 10 a&ntilde;os de experiencia en productos coreanos, por lo que tendr&aacute;s acompa&ntilde;amiento con criterio profesional y pr&aacute;ctico. Escr&iacute;benos en nuestro Instagram: @bubbles.skincare o WhatsApp <?php echo esc_html( bsc_get_whatsapp_display() ); ?> para agendarla.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
