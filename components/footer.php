@@ -18,6 +18,7 @@ $checkout_aria_label  = sprintf(
 );
 ?><footer class="bsc footer">
 	<div class="footer__container">
+	<?php if ( function_exists( 'bsc_fpo_render_inline' ) ) { bsc_fpo_render_inline(); } ?>
 	<div class="footer__links-section">
 		<div class="footer__column">
 		<h2 class="footer__heading"><a href="<?php echo esc_url( $home_url ); ?>">Bubbles Skin Care</a></h2>
