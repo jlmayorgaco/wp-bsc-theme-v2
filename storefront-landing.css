@@ -4835,6 +4835,15 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
     right: 76px;
   }
 }
+.bsc .footer__legal-links {
+  margin: 0.5rem 0 0;
+  font-size: 0.8em;
+  text-transform: none;
+}
+.bsc .footer__legal-links a {
+  text-decoration: underline;
+}
+
 .bsc .bsc-cookie-preferences-link {
   margin: 0.5rem 0 0;
   padding: 0;
