@@ -701,6 +701,36 @@
       font-size: 1.5rem;
     }
 
+    // BSC-15: the photo must not push the title out of the first screen.
+    // The floor keeps small phones from getting a thumbnail-sized photo.
+    .bsc__product-gallery {
+      max-width: clamp(260px, 42svh, 100%);
+      margin-inline: auto;
+    }
+
+    // Sold-out help goes right after the price, before description and meta.
+    .bsc__product-info {
+      display: flex;
+      flex-direction: column;
+
+      > .bsc__product-shortdesc {
+        order: 2;
+      }
+
+      > .bsc__product-meta {
+        order: 3;
+      }
+
+      > .bsc-availability {
+        order: 1;
+      }
+
+      > .bsc-sold-out {
+        order: 1;
+        margin: 0.5rem 0 1.25rem;
+      }
+    }
+
     .bsc-product-options {
       width: 100%;
       margin-bottom: 1.25rem;
@@ -772,6 +802,13 @@
           font-size: 0.9em;
           letter-spacing: 0;
           white-space: nowrap;
+        }
+
+        // A sold-out product must not look like a purchasable one.
+        &:disabled:not(.is-selection-required) {
+          background-color: #ece7ea;
+          color: #5b5257;
+          cursor: not-allowed;
         }
 
         &.is-selection-required {
