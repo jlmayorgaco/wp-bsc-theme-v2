@@ -22,6 +22,7 @@ class BSC_Products_Card {
 	private $type                = 'simple';
 	private $is_purchasable      = false;
 	private $is_in_stock         = false;
+	private $has_alternatives    = false;
 	private $image_loading       = 'lazy';
 	private $image_fetchpriority = '';
 
@@ -59,6 +60,8 @@ class BSC_Products_Card {
 		$this->type           = $product->get_type();
 		$this->is_purchasable = $product->is_purchasable();
 		$this->is_in_stock    = $product->is_in_stock();
+		// Only reviewed, currently available substitutes count. The product page revalidates on arrival.
+		$this->has_alternatives = ! $this->is_in_stock && function_exists( 'bsc_product_alternatives' ) && (bool) bsc_product_alternatives( $product );
 
 		if ( null === $terms ) {
 			$terms = get_the_terms( $product->get_id(), 'product_cat' );
@@ -248,6 +251,10 @@ class BSC_Products_Card {
                 aria-disabled="true"
                 aria-label="Agotado · ' . esc_attr( $this->title ) . '"
             ><span>Agotado</span></button>';
+			if ( $this->has_alternatives ) {
+				// Link only: nothing is selected or added. The product page lists what is still available.
+				echo '<a class="bsc__card-alternatives" href="' . esc_url( $this->link . '#bsc-sold-out-title' ) . '" aria-label="Ver opciones disponibles en lugar de ' . esc_attr( $this->title ) . '">Ver opciones disponibles</a>';
+			}
 			return;
 		}
 

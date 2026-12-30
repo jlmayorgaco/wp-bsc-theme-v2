@@ -575,3 +575,16 @@ padding-left: 1px;
   color: #82213f;
   text-align: center;
 }
+
+// Sold-out card: link to the product page where reviewed alternatives are listed.
+.bsc__card-alternatives {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.5rem;
+  color: var(--color--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
