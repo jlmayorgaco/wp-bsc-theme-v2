@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-12-01T10:00:00-05:00",
+  "timezone": "-05:00",
+  "currency": "COP",
+  "matched": 5,
+  "page": 1,
+  "next_page": null,
+  "items": [
+    { "id": 101, "name": "Producto sintético prioritario", "quantity": 9, "state": "available" },
+    { "id": 102, "name": "Producto sintético con adiciones", "quantity": 2, "state": "low" },
+    { "id": 103, "name": "Producto sintético agotado", "quantity": 0, "state": "out" },
+    { "id": 104, "name": "Producto sintético con unidades altas", "quantity": 8, "state": "available" },
+    { "id": 105, "name": "Producto sintético sin métrica", "quantity": null, "state": "untracked" }
+  ]
+}

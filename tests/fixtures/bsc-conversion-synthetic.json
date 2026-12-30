@@ -14,7 +14,7 @@
     "candidateThresholdsCop": [150000, 210000],
     "minimumContributionRate": 0.25,
     "carts": [
-      { "zone": "zona_sintetica_a", "subtotalCop": 160000, "count": 8, "carrierCostCop": 14000, "chargedShippingCop": 14000, "cogsCop": 88000 },
+      { "zone": "zona_sintetica_a", "subtotalCop": 160000, "count": 8, "carrierCostCop": 14000, "chargedShippingCop": 8000, "cogsCop": 88000 },
       { "zone": "zona_sintetica_a", "subtotalCop": 200000, "count": 5, "carrierCostCop": 15000, "chargedShippingCop": 15000, "cogsCop": 110000 },
       { "zone": "zona_sintetica_b", "subtotalCop": 190000, "count": 4, "carrierCostCop": 26000, "chargedShippingCop": 26000, "cogsCop": 108000 }
     ]
