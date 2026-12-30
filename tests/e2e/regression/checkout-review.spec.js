@@ -25,7 +25,7 @@ async function chooseCity(page, state, code) {
   return city;
 }
 
-async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence', instagram = false, analytics = false) {
+async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essence', instagram = false, analytics = false, checkEstimate = false) {
   test.skip(new URL(baseURL).hostname !== 'bsc.local', 'Requires the isolated local BSC catalog and checkout');
   await page.context().addCookies(['analytics', 'meta'].map(key => ({
     name: 'bsc_' + key + '_consent', url: origin, value: key === 'analytics' && analytics ? 'granted' : 'denied',
@@ -53,6 +53,12 @@ async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essenc
   });
   await page.goto(origin + '/product/' + slug + '/' + (instagram ? '?utm_source=ig&utm_medium=social' : ''),
     instagram ? { referer: 'https://l.instagram.com/' } : {});
+  if (checkEstimate) {
+    const costs = page.locator('.bsc-shipping-estimate');
+    await costs.locator('summary').click();
+    await expect(costs.locator('li')).toHaveText([/Bogotá.*88\.900/s, /San Andrés.*116\.900/s, /Resto.*96\.900/s]);
+    await costs.locator('summary').click();
+  }
   await page.locator('.bsc__product-cart .bsc__button-add-to-cart:visible:not([disabled])').first().click();
   if (instagram && page.viewportSize().width <= 768) {
     const pay = page.locator('.footer__shopping-cart.has-items .footer__checkout-label');
@@ -165,7 +171,7 @@ for (const analytics of [false, true]) {
 }
 
 test('@webkit a guest sees the same quote in the bag and payment section in all three zones', async ({ page, baseURL }) => {
-  await startCheckout(page, baseURL);
+  await startCheckout(page, baseURL, undefined, false, false, true);
   for (const [state, city, price] of [
     ['Antioquia', '05001000', '96.900'],
     ['San Andres y Providencia', '88001000', '116.900'],
