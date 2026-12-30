@@ -86,6 +86,17 @@ function main(action) {
     }
     return;
   }
+  if (action === 'barra' && !process.argv.includes('--local')) {
+    const update = process.argv.includes('--actualizar-78');
+    return require('./bsc-plan-github.cjs').githubBar(tickets, update).catch(error => {
+      console.error('Sin sincronización con GitHub · '+error.message);
+      process.exitCode = 1;
+      if (!update) {
+        console.error('Referencia local, sin confirmar en GitHub');
+        console.log(summarizeProgress(tickets));
+      }
+    });
+  }
   if (action === 'barra') {
     const {total, done, partial, remaining, percent, bar} = summarizeProgress(tickets);
     console.log(`[${bar}] ${done}/${total} cerrados (${percent} %)`);

@@ -637,6 +637,14 @@ Notas:
 
 ## Backlog operativo consolidado desde tickets historicos
 
+### Seguimiento comercial en GitHub · 30 de diciembre de 2026
+
+La [hoja de ruta #78](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/78) enlaza las 16 épicas y la correspondencia de las 84 fichas. En el proyecto privado están el [Kanban de ejecución](https://github.com/users/jlmayorgaco/projects/5/views/1) y el [avance por épica](https://github.com/users/jlmayorgaco/projects/5/views/2). Los cuatro primeros hitos conservan sus entregas originales.
+
+GitHub Issues registra el estado operativo. Cada ficha conserva aquí el alcance, dependencias y evidencia versionada. En [el mapa de issues](tools/bsc-plan-issues.json) cada código apunta a uno o varios tickets. La barra cuenta una ficha una sola vez cuando se completan todos sus issues. Por ejemplo, WEB-03 reúne #91 y #92. El tablero también incluye entregas complementarias que no suman fichas comerciales. Las dependencias de Chat BSC conservan sus referencias originales.
+
+Al añadir una ficha, enlazar su issue con la épica y el hito, registrar las dependencias, asignar las etiquetas `BSC` y `plan comercial`, incluir el marcador `<!-- bsc-plan CÓDIGO -->` con el código de la ficha y actualizar el mapa. Al cerrar, registrar evidencia revisada y marcar como completado. Un cierre descartado o duplicado no suma. Para comparar la barra sincronizada con la versión del repositorio se usan `node tools/bsc-plan.cjs barra` y `node tools/bsc-plan.cjs barra --local`. El flujo [Progreso comercial de BSC](.github/workflows/bsc-plan.yml) actualiza solo la barra de #78 al publicar cambios del plan y, una vez integrado en la rama predeterminada, al cerrar o reabrir fichas.
+
 ### Recuperación de la compra móvil · 29 de diciembre de 2026
 
 [Hoja de ruta #78](https://github.com/jlmayorgaco/wp-bsc-theme-v2/issues/78) · [Avance por hitos](https://github.com/jlmayorgaco/wp-bsc-theme-v2/milestones) · [Protocolo de despliegue](DEPLOYMENT.md)
