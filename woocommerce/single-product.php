@@ -214,11 +214,15 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<?php $card->render_button( '', true ); ?>
 		</div>
 
+		<?php get_template_part( 'components/trust-strip', null, array( 'modifier' => 'product' ) ); ?>
+
 		<?php if ( ! $product->is_in_stock() ) : ?>
 			<?php get_template_part( 'components/products/sold-out-help', null, array( 'product' => $product ) ); ?>
 		<?php elseif ( function_exists( 'bsc_render_product_availability' ) ) : ?>
 			<?php bsc_render_product_availability( $product, ! empty( $color_variants ) || ! empty( $size_variants ) ); ?>
 		<?php endif; ?>
+
+		<?php if ( $product->is_in_stock() ) { bsc_render_complementary( 'product', array( (int) $product_id ) ); } ?>
 
 		<div class="bsc__product-meta">
 			<?php $meta_renderer->render(); ?>
