@@ -60,24 +60,29 @@ try {
 	bsc_workshops_availability_changed( 'test' );
 	$c( 1 === $fired && get_option( 'bsc_workshops_availability_rev' ) !== $rev, 'a capacity change notifies cache layers' );
 
-	// Home slides: a promotion past its end date leaves the query even if the page was cached.
-	$slides = array();
-	$make   = static function ( string $title, array $meta ) use ( &$slides, $tag ): int {
+	// Home slides: a promotion past its end date (single end date of inc/offer-schedule.php) leaves the
+	// query even with the scheduling switch off and even if the page was cached.
+	$switch_filter = static fn() => 0;
+	add_filter( 'pre_option_bsc_offer_schedule_enabled', $switch_filter );
+	$c( ! bsc_offer_schedule_enabled(), 'scheduling switch is off for the expiry checks' );
+	$fixture_slides = array();
+	$make   = static function ( string $title, array $meta ) use ( &$fixture_slides, $tag ): int {
 		$id = wp_insert_post( array( 'post_type' => 'home_slide', 'post_title' => $title . ' ' . $tag, 'post_status' => 'publish', 'menu_order' => -1000 ) );
 		foreach ( $meta as $k => $v ) {
 			update_post_meta( $id, $k, $v );
 		}
-		$slides[] = $id;
+		$fixture_slides[] = $id;
 		return $id;
 	};
 	$promo   = $make( 'taller cerrado', array( '_slide_button_text' => 'Quiero asistir', '_slide_button_link' => 'https://wa.link/clase', '_slide_subtitle' => 'Sábado 10 de enero' ) );
-	$ended   = $make( 'vencida', array( '_slide_valid_until' => $now - 60 ) );
-	$running = $make( 'vigente', array( '_slide_valid_until' => $now + HOUR_IN_SECONDS ) );
-	$forever = $make( 'sin fecha', array( '_slide_valid_until' => '' ) );
+	$ended   = $make( 'vencida', array( BSC_OFFER_ENDS_META => $now - 60 ) );
+	$running = $make( 'vigente', array( BSC_OFFER_ENDS_META => $now + HOUR_IN_SECONDS ) );
+	$forever = $make( 'sin fecha', array( BSC_OFFER_ENDS_META => '' ) );
 	$ids     = wp_list_pluck( bsc_home_slides_query()->posts, 'ID' );
 	$c( ! in_array( $ended, $ids, true ), 'an ended promotion is not queried' );
 	$c( in_array( $running, $ids, true ) && in_array( $forever, $ids, true ) && in_array( $promo, $ids, true ), 'running and open-ended slides are kept' );
-	$c( bsc_home_slides_next_expiry( $now ) > $now && bsc_home_slides_next_expiry( $now ) <= $now + HOUR_IN_SECONDS, 'the home cache window follows the next ending promotion' );
+	$next = bsc_offer_next_boundary( $now );
+	$c( $next > $now && $next <= $now + HOUR_IN_SECONDS && bsc_offer_cache_ttl( 2 * HOUR_IN_SECONDS, $now ) <= HOUR_IN_SECONDS, 'the home cache window follows the next ending promotion' );
 
 	// Render the real carousel with no bookable date.
 	ob_start();
@@ -86,10 +91,12 @@ try {
 	$c( false === strpos( $html, 'Sábado 10 de enero' ) && false !== strpos( $html, 'Próximas fechas pronto.' ), 'a workshop slide drops its date copy when nothing is bookable' );
 	$c( false !== strpos( $html, 'Avísame de nuevas fechas' ) && false === stripos( $html, 'Quiero asistir' ), 'the slide button asks for a notice' );
 	$c( false === strpos( $html, 'vencida ' . $tag ), 'the ended slide is not rendered' );
+	$c( false !== strpos( $html, 'data-bsc-ends-at="' . ( $now + HOUR_IN_SECONDS ) . '"' ), 'a running promotion carries its end for the browser' );
 	$c( 1 === preg_match( '/loading="eager"/', $html ) && substr_count( $html, 'loading="eager"' ) >= min( 2, substr_count( $html, 'swiper-slide bsc-swiper__slide' ) ), 'the first two slides load eagerly' );
 } finally {
 	remove_filter( 'bsc_workshops_availability_posts', $guard );
-	foreach ( $slides ?? array() as $id ) {
+	remove_filter( 'pre_option_bsc_offer_schedule_enabled', $switch_filter ?? '__return_false' );
+	foreach ( $fixture_slides ?? array() as $id ) {
 		wp_delete_post( $id, true );
 	}
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE email_hash = %s", hash( 'sha256', $tag ) ) );

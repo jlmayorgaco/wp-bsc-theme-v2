@@ -28,7 +28,7 @@ function bsc_submit( string $fn, array $post ): array {
 	return is_array( $json ) ? $json : array( 'success' => null, 'raw' => 'unparseable' );
 }
 function bsc_reset_rl(): void {
-	foreach ( array( 'contact', 'newsletter', 'creator' ) as $scope ) { delete_transient( bsc_rate_limit_key( $scope ) ); }
+	foreach ( array( 'contact', 'contact_status', 'newsletter', 'creator' ) as $scope ) { delete_transient( bsc_rate_limit_key( $scope ) ); }
 }
 function bsc_clean(): void {
 	foreach ( array( 'bsc_contact_messages' => 'email', 'bsc_newsletter_subscribers' => 'email', 'bsc_creator_applications' => 'email' ) as $opt => $col ) {
@@ -54,6 +54,20 @@ try {
 	bsc_chk( false !== stripos( (string) ( $r['data']['message'] ?? '' ), 'guardado' ) && false === stripos( (string) ( $r['data']['message'] ?? '' ), 'error' ), 'Contact failure copy is kind and honest' );
 	$rows = array_values( array_filter( bsc_contact_get_messages(), static fn( $m ) => 'qa-contact@example.invalid' === $m['email'] ) );
 	bsc_chk( 1 === count( $rows ) && false === $rows[0]['mail_sent'] && 'new' === $rows[0]['status'], 'Contact lead stored with mail_sent=false for the admin' );
+	$ref = $r['data']['ref'];
+	bsc_chk( wp_is_uuid( $ref, 4 ) && $ref === $rows[0]['id'] && str_contains( $r['data']['message'], $rows[0]['date'] ), 'Stored receipt with timestamp despite mail failure' );
+	$lookup = array( 'ref' => $ref, 'email' => strtoupper( $rows[0]['email'] ) );
+	$r = bsc_submit( 'bsc_contact_status', $lookup );
+	bsc_chk( $r['success'] && array( 'message' ) === array_keys( $r['data'] ) && str_starts_with( $r['data']['message'], 'Recibido.' ), 'Lookup only returns public status' );
+	$wrong = bsc_submit( 'bsc_contact_status', array( 'email' => 'other@example.invalid' ) + $lookup );
+	$invalid = bsc_submit( 'bsc_contact_status', array( 'ref' => array() ) + $lookup );
+	bsc_chk( ! $wrong['success'] && $wrong === $invalid, 'Same failure for incorrect email and invalid reference' );
+	$all = bsc_contact_get_messages();
+	$index = array_search( $ref, array_column( $all, 'id' ), true );
+	$all[ $index ]['status'] = 'in_progress';
+	bsc_contact_save_messages( $all );
+	$r = bsc_submit( 'bsc_contact_status', $lookup );
+	bsc_chk( $r['success'] && str_starts_with( $r['data']['message'], 'En seguimiento.' ), 'Admin change is visible' );
 	// Contact: success marks mail_sent.
 	bsc_reset_rl();
 	$GLOBALS['bsc_mail_result'] = true;

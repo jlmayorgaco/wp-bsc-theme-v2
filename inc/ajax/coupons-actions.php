@@ -216,6 +216,10 @@ function bsc_coupon_plain_text( string $message ): string {
 function bsc_coupon_error_in_spanish( int $error_code, WC_Coupon $coupon ): string {
 	$code = bsc_coupon_plain_text( $coupon->get_code() );
 
+	if ( function_exists( 'bsc_offer_coupon_error_code' ) && bsc_offer_coupon_error_code() === $error_code ) {
+		return bsc_offer_coupon_start_message( $coupon );
+	}
+
 	switch ( $error_code ) {
 		case WC_Coupon::E_WC_COUPON_NOT_EXIST:
 			return 'Este cupón no existe.';

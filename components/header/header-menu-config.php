@@ -324,7 +324,8 @@ if (!function_exists( 'bsc_get_header_menu_default_configs' )) {
 				'name'    => 'RUTINA COREANA',
 				'slug'    => 'BSC_MENU_NAV_COREAN_RUTINE',
 				'cover'   => array(
-					'image' => content_url( '/uploads/2023/10/Menu-03-F-100.jpg' ),
+					// The 2023 upload no longer exists; an empty image renders no cover instead of a broken one.
+					'image' => '',
 					'link'  => bsc_get_whatsapp_url( 'general' ),
 				),
 				'menus'   => array(
@@ -453,8 +454,8 @@ if (!function_exists( 'bsc_get_header_menu_default_configs' )) {
 				'name'    => 'BLOG',
 				'slug'    => 'BSC_MENU_NAV_BLOG',
 				'cover'   => array(
-					'image' => content_url( '/uploads/2023/10/Menu-04-F-100.jpg' ),
-					'link'  => home_url( '/veja-just-dropped-limited-edition-sneakers-with-mansur-gavriel/' ),
+					'image' => '',
+					'link'  => home_url( '/blog/' ),
 				),
 				'menus'   => array(
 					array(

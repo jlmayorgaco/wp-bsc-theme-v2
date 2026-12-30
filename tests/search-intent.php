@@ -13,6 +13,8 @@ class WC_Product {
 	public function get_stock_quantity(): int { return $GLOBALS['stock'][ $this->id ]; }
 }
 function add_action( ...$args ) {}
+function add_filter( ...$args ) {}
+function get_the_terms( $id, $taxonomy ) { return $GLOBALS['labels'][ $id ] ?? false; }
 function update_meta_cache( ...$args ) {}
 function _prime_post_caches( ...$args ) {}
 function absint( $v ) { return abs( (int) $v ); }
@@ -32,6 +34,7 @@ class WP_Query {
 			isset( $args['meta_query'] ) => '345' === $args['meta_query'][0]['value'] && '=' !== $args['meta_query'][0]['compare'] ? array( 5 ) : array(),
 			'piel grasa' === $args['s'] => array_values( array_intersect( array( 4, 3 ), $args['post__in'] ) ),
 			'booster' === $args['s'] => array( 1, 5 ),
+			'hidratante' === $args['s'] => array( 4, 5, 6 ),
 			'345' === $args['s'] => array( 4, 6 ),
 			'melaxin' === $args['s'] => array( 2 ),
 			'serum' === $args['s'] && array( 'post_title' ) === $args['search_columns'] => array( 1, 3 ),
@@ -68,3 +71,17 @@ verify_search( 'suero', array( 3 ) );
 verify_search( 'serun', array( 3 ) );
 verify_search( 'niacimida', array( 4 ) );
 verify_search( 'niacinamida', array( 4 ) );
+$titles[4] = 'Hidratante fragrance-free';
+$titles[5] = 'Hair Perfume Serum';
+$labels[6] = array( (object) array( 'name' => 'Sin alcohol' ) );
+verify_search( 'hidratante sin perfume', array( 4 ) );
+verify_search( 'hidratante libre de fragancia', array( 4 ) );
+verify_search( 'hidratante sin alcohol', array( 6 ) );
+verify_search( 'hidratante sin siliconas', array() );
+verify_search( 'sin perfume', array() );
+$titles[2] = 'Non-tinted Sunscreen';
+$titles[3] = 'Tinted Sunscreen';
+verify_search( 'protector solar con color', array( 3 ) );
+verify_search( 'protector solar sin color', array( 2 ) );
+$stock[4] = 0;
+verify_search( 'hidratante sin fragancia', array() );

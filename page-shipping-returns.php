@@ -1,13 +1,13 @@
 <?php
 /**
- * Template Name: Envios y Devoluciones
+ * Template Name: Envíos y Devoluciones
  * BSC: Politica de envios, cambios y devoluciones.
  */
 
 bsc_render_static_page_template(
 	array(
 		'page_class'        => 'page-shipping-returns',
-		'title'             => 'Politica de envios',
+		'title'             => 'Política de envíos',
 		'title_html'        => 'Pol&iacute;tica de <strong>env&iacute;os</strong>',
 		'body_class'        => 'bsc__static-body--pdf',
 		'fallback_callback' => static function (): void {
@@ -58,21 +58,20 @@ bsc_render_static_page_template(
 
 			<section class="bsc__pdf-section">
 				<h2>DIRECCI&Oacute;N INCORRECTA O AUSENCIA DEL CLIENTE</h2>
-				<p>Si el pedido no puede ser entregado por: direcci&oacute;n incorrecta, datos incompletos, ausencia del cliente, el paquete podr&aacute; entrar&aacute; en proceso de devoluci&oacute;n a nuestra bodega en Bogot&aacute;.</p>
-				<p>Para reenviar el pedido: Debemos recibirlo nuevamente en bodega y el cliente deber&aacute; asumir el costo del nuevo env&iacute;o, ya que el servicio inicial fue prestado por la transportadora.</p>
+				<p>Si faltan datos, hay un error en la dirección o nadie puede recibir la compra, el paquete puede volver a nuestra bodega. Te informaremos si hay un costo de reenvío a tu cargo antes de programarlo.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>PRODUCTOS POR ENCARGO</h2>
 				<p>Algunos productos se manejan bajo modalidad de pedido por encargo internacional (Marcados visiblemente como &ldquo;Por encargo&rdquo;).</p>
 				<p>El tiempo estimado de llegada a Colombia es de 25 d&iacute;as h&aacute;biles</p>
-				<p>Importante: <strong>Son tiempos aproximados</strong>, pueden variar por procesos de importaci&oacute;n, aduanas o log&iacute;stica internacional. Al realizar la compra de un producto por encargo, el cliente acepta estos tiempos.</p>
+				<p>La estimación de importación no equivale al plazo de entrega a domicilio. Confirma con nosotros la fecha de entrega antes de aceptar el encargo.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>RESPONSABILIDAD DE LA ENTREGA</h2>
-				<p>Una vez el pedido es entregado a la transportadora, <strong>Bubbles Skin Care</strong> no controla los tiempos exactos de entrega. Cualquier retraso log&iacute;stico es responsabilidad de la transportadora</p>
-				<p>En caso de novedades, te ayudamos a hacer seguimiento, pero no podemos acelerar procesos externos</p>
+				<p>Hacemos seguimiento con la transportadora. Si venció el plazo acordado o el producto no está disponible, puedes terminar la compra y solicitar la devolución íntegra del dinero. En esos casos el reintegro se realiza en un máximo de 15 días calendario.</p>
+				<p><a href="<?php echo esc_url( home_url( '/contact-us/#bsc-contact-form' ) ); ?>">Reportar una novedad de entrega</a></p>
 			</section>
 
 			<section class="bsc__pdf-section bsc__pdf-section--title">
@@ -84,59 +83,7 @@ bsc_render_static_page_template(
 				<p>En <strong>Bubbles Skin Care</strong> buscamos brindarte la mejor experiencia. A continuaci&oacute;n, te explicamos nuestras condiciones de cambios, devoluciones y garant&iacute;as:</p>
 			</section>
 
-			<section class="bsc__pdf-section">
-				<h2>REACCIONES A PRODUCTOS</h2>
-				<p>En caso de presentar una reacci&oacute;n adversa, ofrecemos acompa&ntilde;amiento de asesor&iacute;a para evaluar tu caso y ayudarte a ajustar tu rutina de skin care.</p>
-				<p>Es importante tener en cuenta que cada piel es diferente, por lo que los resultados pueden variar seg&uacute;n el tipo de piel, uso y combinaci&oacute;n de productos. Para evaluar el caso, podremos solicitar: Evidencia fotogr&aacute;fica e informaci&oacute;n sobre el uso del producto.</p>
-				<p><strong>Bubbles Skin Care</strong> se reserva el derecho de analizar cada caso de manera individual.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>CAMBIOS O DEVOLUCIONES DE PRODUCTOS EN PERFECTO ESTADO</h2>
-				<p>De acuerdo con la legislaci&oacute;n colombiana, puedes ejercer el derecho de retracto dentro de los cinco (5) d&iacute;as h&aacute;biles posteriores a la entrega del producto.</p>
-				<p>Para aplicar:</p>
-				<ul>
-					<li>El producto debe estar sin uso</li>
-					<li>Debe conservar empaque y sellos originales</li>
-					<li>Debe estar en condiciones aptas para la venta</li>
-				</ul>
-				<p>Proceso:</p>
-				<p>Puedes realizar el cambio en nuestro punto f&iacute;sico en Bogot&aacute;: Carrera 15 #93A -62 Oficina 101</p>
-				<p>Si te encuentras en otra ciudad, deber&aacute;s enviar el producto</p>
-				<p>El cliente debe asumir:</p>
-				<ul>
-					<li>El costo del env&iacute;o de devoluci&oacute;n</li>
-					<li>El costo del nuevo env&iacute;o (en caso de cambio)</li>
-				</ul>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>PRODUCTOS NO APTOS PARA CAMBIOS O DEVOLUCIONES</h2>
-				<p>No se aceptan cambios ni devoluciones en los siguientes casos:</p>
-				<ul>
-					<li>Productos abiertos o usados</li>
-					<li>Productos manipulados o sin empaque original</li>
-				</ul>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>REEMBOLSOS</h2>
-				<p>Los reembolsos aplican &uacute;nicamente cuando se cumplan las condiciones mencionadas.</p>
-				<p>Se realizar&aacute;n por el mismo medio de pago o mediante transferencia bancaria. Tiempo estimado: 5 a 15 d&iacute;as h&aacute;biles despu&eacute;s de recibir y aprobar el producto.</p>
-				<p>Los costos de env&iacute;o no son reembolsables.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>GARANT&Iacute;A</h2>
-				<p>Todos los productos cuentan con garant&iacute;a por defectos de fabricaci&oacute;n.</p>
-				<p>Si tu producto presenta alg&uacute;n defecto, debes reportarlo dentro de las 24 horas posteriores a la entrega con evidencia.</p>
-				<p>La garant&iacute;a no aplica en casos de:</p>
-				<ul>
-					<li>Uso inadecuado</li>
-					<li>Manipulaci&oacute;n incorrecta</li>
-					<li>Reacciones propias del tipo de piel</li>
-				</ul>
-			</section>
+			<?php get_template_part( 'components/returns-policy' ); ?>
 
 			<section class="bsc__pdf-section">
 				<h2>ACLARACI&Oacute;N IMPORTANTE</h2>

@@ -1,0 +1,46 @@
+// Touch targets of at least 44x44 px on touch screens (WCAG 2.5.5 / BSC-RM-035).
+// Layout of the desktop mouse UI is untouched: only coarse pointers and phones get the bigger hit area.
+$touch-target: 44px;
+
+@media (pointer: coarse), (max-width: 1000px) {
+  .header-mobile__icon-btn {
+    min-width: $touch-target;
+    min-height: $touch-target;
+  }
+
+  .sidebar-mobile__social {
+    min-width: $touch-target;
+    min-height: $touch-target;
+  }
+
+  .footer__social-icon,
+  .footer__whatsapp {
+    min-width: $touch-target;
+    min-height: $touch-target;
+  }
+
+  // Quantity steppers in product cards, cart and checkout summary.
+  .bsc__qty-minus,
+  .bsc__qty-plus,
+  .quantity-btn,
+  .delete-btn {
+    min-width: $touch-target;
+    min-height: $touch-target;
+  }
+
+  .bsc__quantity-controls {
+    gap: 0.25rem;
+  }
+
+  // Filters: toggle, close, applied-filter chips and the sort select.
+  .bsc__filters-mobile-toggle,
+  .bsc__filters-mobile-close,
+  .bsc__active-filter-badge,
+  .bsc__filters-sort-select {
+    min-height: $touch-target;
+  }
+
+  .bsc__filters-mobile-close {
+    min-width: $touch-target;
+  }
+}
