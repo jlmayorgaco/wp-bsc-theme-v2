@@ -1,6 +1,6 @@
 # BSC MCP
 
-El servidor está en WordPress y ofrece seis informes de producción. Para consultar la tienda desde este proyecto, usa las herramientas de `bsc_production`. Si una sesión anterior no las muestra, usa el cliente REST de PowerShell. Ambos funcionan sin navegar por el administrador.
+El servidor está en WordPress y ofrece ocho informes de producción. Para consultar la tienda desde este proyecto, usa las herramientas de `bsc_production`. Si una sesión anterior no las muestra, usa el cliente REST de PowerShell. Ambos funcionan sin navegar por el administrador.
 
 ## Consultas
 
@@ -12,6 +12,10 @@ El servidor está en WordPress y ofrece seis informes de producción. Para consu
 | `bsc_products` | `products?from=2026-12-01&to=2026-12-29&limit=10` | Productos publicados por unidades vendidas antes de devoluciones. Admite entre 1 y 50 |
 | `bsc_inventory` | `inventory?state=low&page=1` | Catálogo publicado sin talleres. Incluye SKU, precio y existencias por ubicación cuando están disponibles |
 | `bsc_carts` | `carts` | Conteos actuales de carritos conservados por BSC. Las categorías pueden solaparse |
+| `bsc_funnel` | `funnel?from=2026-12-01&to=2026-12-29&page=1` | Actividad web agregada, pedidos web por origen, dispositivo y envío, unidades por producto y canal |
+| `bsc_reconciliation` | `reconciliation?from=2026-12-01&to=2026-12-29&page=1` | Verificación agregada de transacciones conocidas en pedidos web Wompi por fecha de creación. Suma las páginas hasta que `next_page` sea nulo |
+
+En `bsc_funnel` los eventos de navegación no son sesiones ni usuarios únicos. El inicio de checkout puede incluir una visita con carrito vacío. Los grupos de `web` cuentan pedidos por creación, con su estado de pago actual en la moneda de la tienda. Los importes sin verificar pueden incluir reintentos. No los sumes a la facturación. Las unidades pagadas en `items` siguen la fecha de pago. Las unidades añadidas son cantidades y pueden diferir del número de acciones de añadir. Sigue `next_page` y une los productos por ID con inventario. Los totales son del período completo y se repiten en cada página. El informe omite consultas de búsqueda individuales, identificadores de persona y eventos de compra sin verificación.
 
 Para «hoy» o «ayer», consulta primero `bsc_status`. Usa fechas inclusivas en la zona de la tienda. Cada consulta admite hasta 93 días y 3000 registros por conjunto. Para períodos más largos, usa intervalos sin solapamiento y vuelve a calcular el ticket medio con los totales.
 
@@ -23,7 +27,29 @@ En inventario, `counts` es global y `matched` corresponde al filtro. Sigue `next
 .\tools\bsc-report.ps1 status
 .\tools\bsc-report.ps1 sales -From 2026-12-01 -To 2026-12-29
 .\tools\bsc-report.ps1 inventory -State low -Page 1
+.\tools\bsc-report.ps1 funnel -From 2026-12-01 -To 2026-12-29 -Page 1
+.\tools\bsc-report.ps1 reconciliation -From 2026-12-01 -To 2026-12-29 -Page 1
 ```
+
+## Conciliación de Wompi
+
+El informe utiliza el [seguimiento oficial de transacciones](https://docs.wompi.co/docs/colombia/seguimiento-de-transacciones/) desde el servidor. La credencial permanece en la pasarela. Solo se permite una consulta GET por identificador conocido. El cliente no puede elegir identificadores de transacción ni destinos. La consulta no invoca la conciliación que modifica WooCommerce.
+
+Cada página incluye hasta cuatro pedidos web. Se prueban hasta tres identificadores distintos por pedido a partir de los campos de pago, la aprobación, el intento en espera y los mensajes internos del módulo. Se inspeccionan las últimas 51 notas internas. Una página con consultas fallidas o con historial truncado informa `incomplete`. El presupuesto de consultas al proveedor por página es de 15 segundos más la última petición. La caché temporal conserva solo el resultado agregado.
+
+- `totals` cuenta pedidos una sola vez. `attempts` cuenta las transacciones consultadas y `retries` cuenta pedidos con varios identificadores. Los motivos de rechazo se agrupan en autenticación, rechazo del usuario y motivo sin precisar.
+- `no_id` significa que WooCommerce no conserva un identificador consultable. No acredita que el cliente haya abandonado. `unknown` incluye los casos que requieren nueva consulta. Los enlaces independientes quedan fuera del conjunto. No se suman al canal web.
+- Revisar `approved_not_recorded`, `multiple_approved`, `mismatch` y `voided` en el portal y la tienda antes de actuar. El informe nunca vuelve a cobrar, reembolsa, cambia estados ni envía mensajes.
+
+## Cierre y alertas locales
+
+En Windows, `node tools/bsc-daily-close.cjs` usa el último día completo de Colombia. Se puede pasar la fecha, una meta mensual en pesos y la ruta al JSON anterior del mismo día. Conservar estos archivos fuera del repositorio. Si se dispone del informe de `tools/bsc-ga4-daily.cjs`, indicar su ruta en `BSC_GA4_DAILY_FILE`. Se leen solo contadores conocidos. Sin este archivo, `ga4` queda en nulo.
+
+El resultado separa pedidos creados de cobros web netos, compara el mismo día de la semana anterior e indica si el día está incompleto. Una conciliación ausente, inválida o de más de 40 páginas queda en nulo. No se infiere cero ventas de una consulta fallida.
+
+Los umbrales iniciales sirven para investigar. Al cerrar el día se señalan 10 inicios sin pedido, 100 vistas de ficha sin adiciones o una caída de vistas superior al 70 % frente a una base de al menos 100. Con cinco pedidos de Wompi o más, se revisa un 60 % sin ID o un 50 % de rechazos y errores. Una aprobación sin reflejar justifica revisión por sí sola. Con GA4 se señalan cinco errores a partir de diez inicios o cinco aceptaciones sin señales del módulo. Estos conteos incluyen eventos repetidos y requieren contrastar el consentimiento.
+
+El equipo de operación revisa las discrepancias de pago. El de tienda investiga interrupciones y falta de medición. El JSON agrupa avisos activos, nuevos y resueltos al repetir el corte. La herramienta no programa ejecuciones ni envía avisos externos.
 
 ## Instalación y revocación
 

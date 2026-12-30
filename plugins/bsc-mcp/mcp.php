@@ -30,7 +30,7 @@ final class Mcp {
 					'readOnlyHint'    => true,
 					'destructiveHint' => false,
 					'idempotentHint'  => true,
-					'openWorldHint'   => false,
+					'openWorldHint'   => 'reconciliation' === $key,
 				),
 			);
 		}

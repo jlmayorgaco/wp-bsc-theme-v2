@@ -16,6 +16,8 @@ final class Reports {
 
 	/** This is the complete allowlist for both transports. */
 	public const DESCRIPTIONS = array(
+		'reconciliation' => 'Cruce de pedidos web Wompi por creación con transacciones conocidas. Solo lectura. Totales de la página, sumar todas siguiendo next_page. Sin ID no se puede descartar un cobro. No incluye enlaces independientes.',
+		'funnel'    => 'Actividad web agregada, pedidos web por fecha de creación y productos por fecha de pago, sin datos personales. Vistas, acciones y unidades no son usuarios ni sesiones. Fechas inclusivas, máximo 93 días. Sigue next_page para ver todos los productos. Los totales se repiten.',
 		'status'    => 'Fecha local, zona horaria, moneda y disponibilidad de métricas de BSC. Consultar antes de calcular fechas relativas.',
 		'sales'     => 'Cobros verificados por fecha de pago y devoluciones por fecha de devolución. Totales, neto, ticket medio, canales y días. Fechas locales inclusivas, máximo 93 días.',
 		'orders'    => 'Pedidos por fecha de creación, agrupados por estado actual y canal. Incluye estados de Wompi. Fechas locales inclusivas, máximo 93 días.',
@@ -35,7 +37,7 @@ final class Reports {
 			'format'      => 'date',
 			'description' => 'AAAA-MM-DD en la zona horaria de la tienda.',
 		);
-		$range = in_array( $name, array( 'sales', 'orders', 'products' ), true );
+		$range = in_array( $name, array( 'sales', 'orders', 'products', 'funnel', 'reconciliation' ), true );
 		$props = $range ? array(
 			'from' => $date,
 			'to'   => $date,
@@ -47,13 +49,15 @@ final class Reports {
 				'maximum' => 50,
 				'default' => 10,
 			);
-		} elseif ( 'inventory' === $name ) {
-			$props['page']  = array(
+		} elseif ( in_array( $name, array( 'inventory', 'funnel', 'reconciliation' ), true ) ) {
+			$props['page'] = array(
 				'type'    => 'integer',
 				'minimum' => 1,
-				'maximum' => 60,
+				'maximum' => 'reconciliation' === $name ? 750 : 60,
 				'default' => 1,
 			);
+		}
+		if ( 'inventory' === $name ) {
 			$props['state'] = array(
 				'type'    => 'string',
 				'enum'    => array( 'all', 'out', 'low', 'available', 'untracked' ),
@@ -86,7 +90,7 @@ final class Reports {
 		foreach ( $props as $key => $rule ) {
 			$v = array_key_exists( $key, $input ) ? $input[ $key ] : $rule['default'];
 			if ( 'integer' === $rule['type'] ) {
-				if ( $query && is_string( $v ) && preg_match( '/^[1-9][0-9]?$/D', $v ) ) {
+				if ( $query && is_string( $v ) && preg_match( '/^[1-9][0-9]{0,2}$/D', $v ) ) {
 					$v = (int) $v;
 				}
 				if ( ! is_int( $v ) || $v < $rule['minimum'] || $v > $rule['maximum'] ) {
@@ -144,6 +148,20 @@ final class Reports {
 			);
 		}
 
+		// The provider is queried for one page only. Never cache its raw responses.
+		if ( 'reconciliation' === $name ) {
+			require_once __DIR__ . '/reconciliation.php';
+			$key = 'bsc_mcp_' . md5( wp_json_encode( array( VERSION, $name, $args, $meta['timezone'], $meta['currency'] ) ) );
+			$data = get_transient( $key );
+			if ( false === $data ) {
+				$rows = self::records( $args['from'] . '...' . $args['to'], 'date_created' );
+				$eligible = static fn( $order ) => self::wompi( $order ) && 'web' === self::channel( $order );
+				$data = $meta + $args + Reconciliation::page( $rows, $args['page'], $eligible, self::paid( ... ) );
+				set_transient( $key, $data, self::CACHE_TTL );
+			}
+			return $data;
+		}
+
 		// Page and limit only affect presentation. Keep a single catalog snapshot.
 		$period = array_intersect_key(
 			$args,
@@ -157,6 +175,7 @@ final class Reports {
 		if ( false === $data ) {
 			$range = $period ? $args['from'] . '...' . $args['to'] : '';
 			$data  = $meta + $period + match ( $name ) {
+				'funnel'    => self::funnel( $period['from'], $period['to'] ),
 				'sales'     => self::sales( $range ),
 				'orders'    => self::orders( $range ),
 				'products'  => self::products( $range ),
@@ -165,8 +184,8 @@ final class Reports {
 			};
 			set_transient( $key, $data, self::CACHE_TTL );
 		}
-		if ( 'inventory' === $name ) {
-			$state             = $args['state'];
+		if ( 'inventory' === $name || 'funnel' === $name ) {
+			$state             = $args['state'] ?? 'all';
 			$page              = $args['page'];
 			$rows              = array_filter( $data['items'], static fn( $row ) => 'all' === $state || $row['state'] === $state );
 			$data['matched']   = count( $rows );
@@ -177,6 +196,148 @@ final class Reports {
 			$data['items'] = array_slice( $data['items'], 0, $args['limit'] );
 		}
 		return $data;
+	}
+
+	/**
+	 * Preserve only a coarse category, never URLs, campaign labels or identifiers.
+	 *
+	 * @param \WC_Order $order Web order.
+	 */
+	private static function source( \WC_Order $order ): string {
+		$value = strtolower( (string) $order->get_meta( '_wc_order_attribution_utm_source', true ) );
+		$type  = strtolower( (string) $order->get_meta( '_wc_order_attribution_source_type', true ) );
+		return match ( true ) {
+			in_array( $value, array( 'ig', 'instagram', 'instagram.com', 'l.instagram.com' ), true ) => 'instagram',
+			in_array( $value, array( 'fb', 'facebook', 'facebook.com', 'meta', 'l.facebook.com' ), true ) => 'facebook_meta',
+			in_array( $value, array( 'google', 'google.com', 'google.com.co' ), true ) => 'google',
+			in_array( $value, array( 'wa', 'whatsapp', 'whatsapp.com' ), true ) => 'whatsapp',
+			in_array( $type, array( 'typein', 'organic', 'referral', 'utm' ), true ) => $type,
+			default => 'other_unknown',
+		};
+	}
+
+	/**
+	 * Aggregate only numeric events, fixed order groups and published product IDs.
+	 * Legacy purchase counters may represent an unpaid order. Use verified payments.
+	 *
+	 * @param string $from First store date.
+	 * @param string $to Last store date.
+	 * @throws \RuntimeException When the store does not provide analytics.
+	 * @throws \OverflowException On a catalog larger than the scan limit.
+	 */
+	private static function funnel( string $from, string $to ): array {
+		if ( ! function_exists( 'bsc_metrics_get_store' ) ) {
+			throw new \RuntimeException();
+		}
+		$store  = bsc_metrics_get_store();
+		$range  = $from . '...' . $to;
+		$events = array_fill_keys(
+			array(
+				'view_item_list',
+				'view_item',
+				'add_to_cart',
+				'view_cart',
+				'begin_checkout',
+				'search',
+				'search_no_results',
+				'abandoned_cart_capture',
+				'abandoned_cart_email',
+				'abandoned_cart_recovered',
+				'abandoned_cart_converted',
+			),
+			0
+		);
+		$base   = array(
+			'views'            => 0,
+			'added_units'      => 0,
+			'web_units'        => 0,
+			'web_lines'        => 0.0,
+			'showroom_units'   => 0,
+			'showroom_lines'   => 0.0,
+			'unpaid_web_units' => 0,
+		);
+		$items  = array();
+		$daily  = array();
+		$end    = new \DateTimeImmutable( $to, wp_timezone() );
+		for ( $date = new \DateTimeImmutable( $from, wp_timezone() ); $date <= $end; $date = $date->modify( '+1 day' ) ) {
+			$day = $date->format( 'Y-m-d' );
+			if ( is_array( $store['days'][ $day ] ?? null ) ) {
+				foreach ( array_keys( $events ) as $key ) {
+					$value           = max( 0, (int) ( $store['days'][ $day ][ $key ] ?? 0 ) );
+					$events[ $key ] += $value;
+					if ( in_array( $key, array( 'view_item_list', 'view_item', 'add_to_cart', 'begin_checkout' ), true ) ) {
+						$daily[ $day ][ $key ] = $value;
+					}
+				}
+			}
+			foreach ( (array) ( $store['product_days'][ $day ] ?? array() ) as $id => $row ) {
+				if ( ! is_array( $row ) || ! is_int( $id ) || $id < 1 ) {
+					continue;
+				}
+				$items[ $id ]               ??= array( 'id' => $id ) + $base;
+				$items[ $id ]['views']       += max( 0, (int) ( $row['views'] ?? 0 ) );
+				$items[ $id ]['added_units'] += max( 0, (int) ( $row['add_to_cart'] ?? 0 ) );
+			}
+		}
+		$web = array();
+		foreach ( self::records( $range, 'date_created' ) as $order ) {
+			if ( 'web' !== self::channel( $order ) || $order->get_currency() !== get_woocommerce_currency() ) {
+				continue;
+			}
+			$paid   = self::paid( $order );
+			$device = strtolower( (string) $order->get_meta( '_wc_order_attribution_device_type', true ) );
+			$groups = array(
+				'outcome'  => $paid ? 'paid' : 'not_verified',
+				'shipping' => (float) $order->get_shipping_total() > 0 ? 'charged' : 'zero',
+				'device'   => in_array( $device, array( 'mobile', 'desktop', 'tablet' ), true ) ? $device : 'unknown',
+				'source'   => self::source( $order ),
+			);
+			foreach ( $groups as $axis => $key ) {
+				$web[ $axis ][ $key ] ??= array(
+					'created'        => 0,
+					'paid'           => 0,
+					'order_value'    => 0.0,
+					'shipping_total' => 0.0,
+				);
+				++$web[ $axis ][ $key ]['created'];
+				$web[ $axis ][ $key ]['paid']           += (int) $paid;
+				$web[ $axis ][ $key ]['order_value']    += (float) $order->get_total();
+				$web[ $axis ][ $key ]['shipping_total'] += (float) $order->get_shipping_total();
+			}
+			if ( ! $paid ) {
+				foreach ( $order->get_items() as $line ) {
+					$id                                = (int) $line->get_product_id();
+					$items[ $id ]                    ??= array( 'id' => $id ) + $base;
+					$items[ $id ]['unpaid_web_units'] += (int) $line->get_quantity();
+				}
+			}
+		}
+		foreach ( self::records( $range, 'date_paid' ) as $order ) {
+			$via = self::channel( $order );
+			if ( 'other' === $via || ! self::paid( $order ) || $order->get_currency() !== get_woocommerce_currency() ) {
+				continue;
+			}
+			foreach ( $order->get_items() as $line ) {
+				$id                               = (int) $line->get_product_id();
+				$items[ $id ]                   ??= array( 'id' => $id ) + $base;
+				$items[ $id ][ $via . '_units' ] += (int) $line->get_quantity();
+				$items[ $id ][ $via . '_lines' ] += (float) $line->get_total();
+			}
+		}
+		if ( count( $items ) > self::MAX_ROWS ) {
+			throw new \OverflowException();
+		}
+		foreach ( array_chunk( array_keys( $items ), 100 ) as $ids ) {
+			_prime_post_caches( $ids, false, false );
+		}
+		foreach ( array_keys( $items ) as $id ) {
+			if ( $id < 1 || 'product' !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) ) {
+				unset( $items[ $id ] );
+			}
+		}
+		usort( $items, static fn( $a, $b ) => $a['views'] === $b['views'] ? $a['id'] <=> $b['id'] : $b['views'] <=> $a['views'] );
+		$threshold = (float) get_option( 'bsc_free_shipping_threshold', 300000 );
+		return compact( 'events', 'daily', 'web', 'items', 'threshold' );
 	}
 
 	/**

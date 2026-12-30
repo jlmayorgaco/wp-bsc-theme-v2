@@ -2,7 +2,12 @@
 // Read-only Google Analytics Data API. Reports aggregate event counts, never user or transaction identifiers.
 const events = [
   'page_view', 'view_item_list', 'select_item', 'view_item', 'add_to_cart', 'remove_from_cart', 'view_cart',
-  'begin_checkout', 'add_shipping_info', 'add_payment_info', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
+  'begin_checkout', 'add_shipping_info', 'add_payment_info', 'form_validated', 'checkout_accepted',
+  'wompi_step', 'checkout_error', 'purchase', 'refund', 'whatsapp_click',
+];
+const checkoutErrorStages = [
+  'form_validation', 'gateway_unavailable', 'city_load', 'order_review', 'order_submission',
+  'wompi_timeout', 'wompi_load_error', 'wompi_unavailable', 'wompi_open_error',
 ];
 
 function daysEnding(end, count = 7) {
@@ -15,7 +20,7 @@ function daysEnding(end, count = 7) {
     new Date(day.valueOf() - (count - i - 1) * 86400000).toISOString().slice(0, 10));
 }
 
-function report(data, days) {
+function report(data, days, stageData = null) {
   if (data?.dimensionHeaders?.map(d => d.name).join() !== 'date,eventName'
     || data?.metricHeaders?.map(d => d.name).join() !== 'eventCount'
     || !Array.isArray(data.rows ?? []) || (data.rowCount ?? 0) !== (data.rows?.length ?? 0)) {
@@ -31,7 +36,28 @@ function report(data, days) {
     }
     byDay.get(key)[event] += Number(value);
   }
+  const errorsByDay = new Map(days.map(date => [date, {}]));
+  let hasStageBreakdown = false;
+  if (stageData) {
+    if (stageData?.dimensionHeaders?.map(d => d.name).join() !== 'date,eventName,customEvent:checkout_stage'
+      || stageData?.metricHeaders?.map(d => d.name).join() !== 'eventCount'
+      || !Array.isArray(stageData.rows ?? []) || (stageData.rowCount ?? 0) !== (stageData.rows?.length ?? 0)) {
+      throw Error('La respuesta de etapas de error de Google está incompleta o tiene otras columnas.');
+    }
+    for (const row of stageData.rows ?? []) {
+      const [date, event, stage] = row.dimensionValues.map(d => d.value);
+      const key = date.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+      const value = row.metricValues[0].value;
+      if (!errorsByDay.has(key) || event !== 'checkout_error' || !checkoutErrorStages.includes(stage)
+        || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+        throw Error('Datos de etapa de error inesperados. Revisa la consulta.');
+      }
+      errorsByDay.get(key)[stage] = (errorsByDay.get(key)[stage] || 0) + Number(value);
+      hasStageBreakdown = true;
+    }
+  }
   const notes = [];
+  if (!hasStageBreakdown) notes.push('checkout_error se cuenta de forma agregada; GA4 no entregó un desglose utilizable por checkout_stage.');
   if (data.metadata?.subjectToThresholding || data.metadata?.dataLossFromOtherRow || data.metadata?.samplingMetadatas?.length) {
     notes.push('Google indica umbrales, agrupación o muestreo. La cobertura puede ser parcial.');
   }
@@ -45,8 +71,10 @@ function report(data, days) {
       checks.push('Vistas sin actividad comercial registrada. Comprobar con una visita consentida.');
     }
     if (counts.begin_checkout && !counts.purchase) checks.push('Inicio de pago sin compra observada ese día. Contrastar con WooCommerce.');
+    if (counts.begin_checkout > counts.form_validated) checks.push('Conteo diario: hay más inicios de checkout que validaciones locales. Revisar consentimiento y errores del formulario.');
+    if (counts.form_validated > counts.checkout_accepted) checks.push('Conteo diario: hay más validaciones que aceptaciones de WooCommerce. Contrastar errores y pedidos creados.');
     if (counts.checkout_error) checks.push('Revisar errores al enviar pedidos y estados de Wompi.');
-    return { date, counts, checks };
+    return { date, counts, checkout_errors_by_stage: hasStageBreakdown ? (errorsByDay.get(date) || {}) : null, checks };
   });
   return { notes, daily };
 }
@@ -56,16 +84,17 @@ async function readDaily({ property, token, end, count, request = fetch }) {
   if (!token || /\s/.test(token)) throw Error('Falta un token OAuth de lectura en BSC_GA4_ACCESS_TOKEN.');
   const days = daysEnding(end, count);
   let response;
+  const baseBody = {
+    dateRanges: [{ startDate: days[0], endDate: days.at(-1) }],
+    dimensions: [{ name: 'date' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }],
+    dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: events, caseSensitive: true } } },
+    limit: '2000',
+  };
   try {
     response = await request('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':runReport', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        dateRanges: [{ startDate: days[0], endDate: days.at(-1) }],
-        dimensions: [{ name: 'date' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }],
-        dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: events, caseSensitive: true } } },
-        limit: '2000',
-      }),
+      body: JSON.stringify(baseBody),
     });
   } catch {
     throw Error('Google Analytics no respondió. Verifica la conexión.');
@@ -73,7 +102,27 @@ async function readDaily({ property, token, end, count, request = fetch }) {
   if (!response.ok) throw Error('Google Analytics respondió HTTP ' + response.status + '. Revisa API, acceso y vigencia de OAuth.');
   let data;
   try { data = await response.json(); } catch { throw Error('Respuesta de Google no legible.'); }
-  return report(data, days);
+  let stageData = null;
+  try {
+    const stageResponse = await request('https://analyticsdata.googleapis.com/v1beta/properties/' + property + ':runReport', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...baseBody,
+        dimensions: [{ name: 'date' }, { name: 'eventName' }, { name: 'customEvent:checkout_stage' }],
+        dimensionFilter: { andGroup: { expressions: [
+          { filter: { fieldName: 'eventName', stringFilter: { value: 'checkout_error', matchType: 'EXACT' } } },
+          { filter: { fieldName: 'customEvent:checkout_stage', inListFilter: { values: checkoutErrorStages, caseSensitive: true } } },
+        ] } },
+      }),
+    });
+    if (stageResponse.ok) {
+      const candidate = await stageResponse.json();
+      if (Array.isArray(candidate.rows) && candidate.rows.length) stageData = candidate;
+    }
+    // A missing/unregistered custom dimension is an optional diagnostic gap; keep the aggregate report usable.
+  } catch { /* Optional stage detail must never block the aggregate funnel. */ }
+  return report(data, days, stageData);
 }
 
 if (require.main === module) {

@@ -10,6 +10,14 @@ const fixture = (...entries) => ({
     dimensionValues: [{ value: '20251231' }, { value: name }], metricValues: [{ value: String(total) }],
   })),
 });
+const stageFixture = (...entries) => ({
+  dimensionHeaders: [{ name: 'date' }, { name: 'eventName' }, { name: 'customEvent:checkout_stage' }],
+  metricHeaders: [{ name: 'eventCount' }], rowCount: entries.length,
+  rows: entries.map(([stage, total]) => ({
+    dimensionValues: [{ value: '20251231' }, { value: 'checkout_error' }, { value: stage }],
+    metricValues: [{ value: String(total) }],
+  })),
+});
 
 test('calendar ranges and validation', () => {
   assert.deepEqual(days, ['2025-12-31', '2026-01-01']);
@@ -22,9 +30,17 @@ test('read only allowlisted metrics and dates with redirects disabled', async ()
     assert.equal(options.redirect, 'error');
     const data = JSON.parse(options.body);
     assert.deepEqual(data.dateRanges, [{ startDate: days[0], endDate: days[1] }]);
-    assert.deepEqual(data.dimensions.map(d => d.name), ['date', 'eventName']);
+    if (data.dimensions.length === 2) {
+      assert.deepEqual(data.dimensions.map(d => d.name), ['date', 'eventName']);
+      const requestedEvents = data.dimensionFilter.filter.inListFilter.values;
+      assert.ok(['form_validated', 'checkout_accepted', 'wompi_step'].every(name => requestedEvents.includes(name)));
+    } else {
+      assert.deepEqual(data.dimensions.map(d => d.name), ['date', 'eventName', 'customEvent:checkout_stage']);
+      assert.deepEqual(data.dimensionFilter.andGroup.expressions[1].filter.fieldName, 'customEvent:checkout_stage');
+      assert.ok(data.dimensionFilter.andGroup.expressions[1].filter.inListFilter.values.includes('wompi_timeout'));
+    }
     assert.doesNotMatch(options.body, /fake-token|transactionId|clientId|pageLocation/);
-    return { ok: true, json: async () => fixture(['page_view', 150]) };
+    return { ok: true, json: async () => data.dimensions.length === 2 ? fixture(['page_view', 150]) : stageFixture() };
   } });
   assert.match(output.daily[0].checks.join(), /sin actividad comercial/);
   assert.match(output.daily[1].checks.join(), /Sin vistas/);
@@ -35,12 +51,54 @@ test('distinguish sale, checkout error, thresholds and missing response', () => 
   const data = fixture(['page_view', 33], ['begin_checkout', 2], ['checkout_error', 1]);
   data.metadata = { subjectToThresholding: true };
   const results = report(data, days);
-  assert.equal(results.notes.length, 1);
-  assert.equal(results.daily[0].checks.length, 2);
+  assert.equal(results.notes.length, 2);
+  assert.ok(results.notes.some(note => /no entregó un desglose utilizable/.test(note)));
+  assert.equal(results.daily[0].checks.length, 3);
   assert.deepEqual(report(fixture(['page_view', 5], ['purchase', 1]), days).daily[0].checks, []);
   assert.throws(() => report({ ...data, rowCount: 30 }, days));
   assert.throws(() => report(fixture(['unknown', 5]), days));
   assert.throws(() => report(fixture(['page_view', -1]), days));
+});
+test('aggregate funnel diagnoses each browser and payment boundary without personal dimensions', () => {
+  const results = report(fixture(
+    ['begin_checkout', 8], ['form_validated', 5], ['checkout_accepted', 4], ['wompi_step', 3],
+  ), days);
+  const day = results.daily[0];
+  assert.deepEqual(day.counts, {
+    page_view: 0, view_item_list: 0, select_item: 0, view_item: 0, add_to_cart: 0, remove_from_cart: 0,
+    view_cart: 0, begin_checkout: 8, add_shipping_info: 0, add_payment_info: 0, form_validated: 5,
+    checkout_accepted: 4, wompi_step: 3, checkout_error: 0, purchase: 0, refund: 0, whatsapp_click: 0,
+  });
+  assert.ok(day.checks.some(check => /más inicios de checkout que validaciones/.test(check)));
+  assert.ok(day.checks.some(check => /más validaciones que aceptaciones/.test(check)));
+  assert.doesNotMatch(JSON.stringify(results), /transaction_id|client_id|email|phone/);
+
+  const paymentDrop = report(fixture(['checkout_accepted', 2]), days).daily[0];
+  assert.equal(paymentDrop.counts.checkout_accepted, 2);
+  assert.equal(paymentDrop.counts.wompi_step, 0);
+});
+test('checkout error stage breakdown accepts only allowlisted aggregate codes', () => {
+  const results = report(fixture(['checkout_error', 4]), days, stageFixture(['city_load', 2], ['wompi_timeout', 2]));
+  assert.deepEqual(results.daily[0].checkout_errors_by_stage, { city_load: 2, wompi_timeout: 2 });
+  assert.equal(results.notes.some(note => /no entregó un desglose utilizable/.test(note)), false);
+  assert.throws(() => report(fixture(['checkout_error', 4]), days, stageFixture(['free_text', 4])));
+});
+test('stage detail falls back when the custom dimension is missing or has no data', async () => {
+  const run = async stageResponse => readDaily({ ...base, request: async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.dimensions.length === 2) return { ok: true, json: async () => fixture(['checkout_error', 4]) };
+    return stageResponse;
+  } });
+  const missing = await run({ ok: false, status: 400, json: async () => ({ error: { message: 'internal detail must not be emitted' } }) });
+  assert.equal(missing.daily[0].counts.checkout_error, 4);
+  assert.equal(missing.daily[0].checkout_errors_by_stage, null);
+  assert.ok(missing.notes.some(note => /no entregó un desglose utilizable/.test(note)));
+  assert.doesNotMatch(JSON.stringify(missing), /internal detail/);
+
+  const empty = await run({ ok: true, json: async () => stageFixture() });
+  assert.equal(empty.daily[0].counts.checkout_error, 4);
+  assert.equal(empty.daily[0].checkout_errors_by_stage, null);
+  assert.ok(empty.notes.some(note => /no entregó un desglose utilizable/.test(note)));
 });
 test('no external request with invalid configuration, never print server bodies or tokens', async () => {
   const request = async () => { throw Error('fake-token'); };
