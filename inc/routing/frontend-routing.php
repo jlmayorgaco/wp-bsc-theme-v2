@@ -127,6 +127,22 @@ add_action( 'update_option_bsc_parking_page_enabled', 'bsc_purge_parking_page_ca
 function bsc_send_parking_page_nocache_headers(): void {
 	nocache_headers();
 	header( 'X-Accel-Expires: 0' );
+
+	// A placeholder must not be indexed or cached as the real page: answer 503 so crawlers retry later.
+	if ( function_exists( 'status_header' ) ) {
+		status_header( 503 );
+	}
+	header( 'Retry-After: 3600' );
+	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+}
+
+/**
+ * Check whether the request is a crawler resource that must keep working while parked.
+ *
+ * robots.txt is built after template_redirect, so the parking page would otherwise replace it.
+ */
+function bsc_is_parking_page_crawler_resource_request(): bool {
+	return function_exists( 'is_robots' ) && is_robots();
 }
 
 /**
@@ -229,6 +245,7 @@ function bsc_maybe_render_parking_page(): void {
 		|| bsc_is_local_storefront_request()
 		|| bsc_current_user_can_bypass_parking_page()
 		|| bsc_is_parking_page_auth_request()
+		|| bsc_is_parking_page_crawler_resource_request()
 		|| ! bsc_is_parking_page_enabled()
 	) {
 		return;
