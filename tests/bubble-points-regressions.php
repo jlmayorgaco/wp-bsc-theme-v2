@@ -28,7 +28,7 @@ class WC_Order {
 $pages = array();
 $insertions = array();
 $lookups = array();
-foreach ( array( 'login', 'register', 'mi-cuenta', 'mi-cuenta/bubble-points', 'product-category', 'bubble-creators', 'shipping-returns', 'faq', 'contact-us', 'registro-familia-bubbles' ) as $index => $path ) {
+foreach ( array( 'login', 'register', 'mi-cuenta', 'mi-cuenta/bubble-points', 'product-category', 'bubble-creators', 'shipping-returns', 'faq', 'contact-us', 'cookies', 'registro-familia-bubbles' ) as $index => $path ) {
 	$pages[ $path ] = (object) array( 'ID' => $index + 1 );
 }
 function get_page_by_path( $path ) {

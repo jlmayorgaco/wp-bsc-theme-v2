@@ -57,6 +57,18 @@ function bsc_get_report_tabs(): array {
 			'callback' => 'bsc_reports_tab_devoluciones',
 		),
 	);
+	if ( function_exists( 'bsc_reports_tab_alertas' ) ) {
+		$tabs['alertas'] = array(
+			'label'    => 'Alertas de stock',
+			'callback' => 'bsc_reports_tab_alertas',
+		);
+	}
+	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
+		$tabs['recompra'] = array(
+			'label'    => 'Recompra (simulación)',
+			'callback' => 'bsc_reports_tab_recompra',
+		);
+	}
 	if ( function_exists( 'bsc_business_can_view' ) && bsc_business_can_view() ) {
 		$tabs['negocio'] = array(
 			'label'    => 'Análisis comercial',
