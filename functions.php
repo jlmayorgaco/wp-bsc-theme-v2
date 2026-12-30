@@ -76,6 +76,7 @@ if ( defined( 'JETPACK__VERSION' ) ) {
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/order-status.php';
 	require get_template_directory() . '/inc/woocommerce.php';
+	require_once get_template_directory() . '/inc/woocommerce-spanish-copy.php';
 	require_once get_template_directory() . '/inc/checkout-account.php';
 	require_once get_template_directory() . '/inc/checkout-fields.php';
 	require_once get_template_directory() . '/inc/checkout-translations.php';
