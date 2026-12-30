@@ -706,6 +706,7 @@ textarea:focus-visible {
 .home__brands--section .brands__title {
   text-align: center;
   width: 100%;
+  height: auto;
   position: absolute;
   top: 0;
   max-width: var(--container-width);
@@ -896,15 +897,18 @@ textarea:focus-visible {
   top: 0;
   left: 0;
   width: 400px;
+  height: auto;
 }
 .home__contact--section .home__contact__blog-row .home__contact__blog-photo {
   width: 150px;
+  height: auto;
   bottom: -50px;
   right: -65px;
   border-radius: 12px;
 }
 .home__contact--section .home__contact__blog-row .home__contact__blog-sticker {
   width: 50px;
+  height: auto;
   bottom: 21px;
   right: 60px;
 }
@@ -966,6 +970,7 @@ textarea:focus-visible {
 }
 .home__contact--section .home__contact__final-image {
   width: 325px;
+  height: auto;
   align-self: center;
   margin-top: 3rem;
 }
@@ -1192,15 +1197,13 @@ textarea:focus-visible {
     top: 0;
     left: 0;
     opacity: 0;
-    visibility: hidden;
     transform: translateX(14px);
-    transition: opacity 0.35s ease, transform 0.35s ease, visibility 0.35s ease;
+    transition: opacity 0.35s ease, transform 0.35s ease;
     pointer-events: none;
   }
   .home__about--section .about__cols.is-slider-ready .about__col.is-active {
     position: relative;
     opacity: 1;
-    visibility: visible;
     transform: translateX(0);
     pointer-events: auto;
   }
@@ -11933,6 +11936,7 @@ body.mobile-menu-open .bsc__header--mobile .mobile-toggle__icon--close {
 }
 .bsc__sidebar--mobile .sidebar-mobile__carita img {
   width: 100%;
+  height: auto;
   display: block;
   margin: 0 auto;
 }
@@ -12085,6 +12089,7 @@ body.mobile-menu-open {
 .header__image img {
   opacity: 1;
   width: 100%;
+  height: auto;
 }
 .header__image:hover img {
   opacity: 0.75;

@@ -186,7 +186,7 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				</div>
 
 				<div class="bsc-kb-card__front">
-					<img class="bsc-kb-card__icon" loading="lazy" decoding="async" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25px">
+					<img class="bsc-kb-card__icon" loading="lazy" decoding="async" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/shop/hear_icon.png" alt="" width="25" height="25">
 					<p class="bsc-kb-text">
 						<?php echo wp_kses( $g['text'], array( 'strong' => array() ) ); ?>
 					</p>
@@ -216,7 +216,7 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		</div>
 		<div class="section__front">
 		<div class="section__container">
-		<img class="brands__title" loading="lazy" decoding="async" alt="" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
+		<img class="brands__title" loading="lazy" decoding="async" alt="" width="1024" height="256" src="<?php echo esc_url( $theme_uri . '/images/home_brands/bsc_home_brands_text.png' ); ?>">
 			<ul class="brands__items">
 		<?php
 		$brands = bsc_get_home_brand_items();
@@ -224,13 +224,14 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 		foreach ( $brands as $brand ) {
 			$name      = (string) ( $brand['name'] ?? '' );
 			$slug      = (string) ( $brand['slug'] ?? '' );
-			$image_url = bsc_home_brand_get_image_url( $brand, 'medium' );
 			$brand_url = bsc_home_brand_get_link( $brand );
 
 			?>
 			<li class="brands__item" data-brand-name="<?php echo esc_attr( $name ); ?>" data-brand-slug="<?php echo esc_attr( $slug ); ?>">
 			<a href="<?php echo esc_url( $brand_url ); ?>">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $image_url ); ?>" alt="<?php echo esc_attr( 'Marca ' . $name ); ?>">
+				<?php
+				echo bsc_get_home_brand_image_html( $brand, 'Marca ' . $name ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				?>
 			</a>
 			</li>
 			<?php
@@ -328,6 +329,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_wave.png' ); ?>"
 				alt="Wave"
+				width="101"
+				height="23"
 				>
 			</div>
 
@@ -338,18 +341,24 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image1.png' ); ?>"
 				alt=""
+				width="427"
+				height="236"
 				>
 				<img
 				class="home__contact__blog-photo"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image2.png' ); ?>"
 				alt=""
+				width="163"
+				height="197"
 				>
 				<img
 				class="home__contact__blog-sticker"
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_card_image3.png' ); ?>"
 				alt=""
+				width="64"
+				height="64"
 				>
 				<span class="bsc-guide-button"><?php echo $blog_url ? 'Leer las guías de skincare' : 'Visitar el showroom en Bogotá'; ?></span>
 			</a>
@@ -358,9 +367,9 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 			<!-- Right Column -->
 			<div class="home__contact__col home__contact__col--right">
 			<div class="home__contact__hearts">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
-				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
+				<img loading="lazy" decoding="async" src="<?php echo esc_url( $theme_uri . '/images/bsc_icon_white_heart.png' ); ?>" alt="" width="204" height="52">
 			</div>
 
 			<p class="home__contact__description">
@@ -382,6 +391,8 @@ $render_home_slider = static function ( string $group ) use ( $home_options ): v
 				loading="lazy" decoding="async"
 				src="<?php echo esc_url( $theme_uri . '/images/bsc_contact_final_image.png' ); ?>"
 				alt="BSC Skin Care First"
+				width="364"
+				height="187"
 			>
 			</div>
 
