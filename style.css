@@ -10850,6 +10850,91 @@ body.page-skin-quiz #mobileSidebar {
     width: 72px;
   }
 }
+.bsc-skin-guide {
+  max-width: 44rem;
+  margin: 2rem auto;
+  padding: 1.25rem;
+  border: 1px solid #ebe4e7;
+  border-radius: 16px;
+  background: #fdf8fa;
+}
+.bsc-skin-guide__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+.bsc-skin-guide__intro, .bsc-skin-guide__note {
+  color: #544b50;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.bsc-skin-guide__form {
+  display: grid;
+  gap: 0.75rem;
+}
+.bsc-skin-guide__form label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+.bsc-skin-guide__form select {
+  min-height: 44px;
+  padding: 0.5rem;
+}
+.bsc-skin-guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.bsc-skin-guide__submit, .bsc-skin-guide__browse, .bsc-skin-guide__whatsapp {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid currentcolor;
+  border-radius: 30px;
+  background: transparent;
+  color: var(--color--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.bsc-skin-guide__submit, .bsc-skin-guide__whatsapp {
+  border-color: transparent;
+  background: var(--bsc-color-accent);
+}
+.bsc-skin-guide__clear {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color--text);
+}
+.bsc-skin-guide__results {
+  margin-top: 1.25rem;
+}
+.bsc-skin-guide__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bsc-skin-guide__item {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: #fff;
+}
+.bsc-skin-guide__item a {
+  font-weight: 600;
+}
+.bsc-skin-guide__stock, .bsc-skin-guide__why {
+  color: #544b50;
+  font-size: 0.875rem;
+}
+
 .search-result-item {
   display: flex;
   align-items: center;
