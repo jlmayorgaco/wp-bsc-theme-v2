@@ -133,6 +133,7 @@ function bsc_newsletter_export_csv(): void {
 
 		fputcsv(
 			$out,
+			bsc_csv_safe_row(
 			array(
 				$subscriber['date'] ?? '',
 				$statuses[ $status ],
@@ -142,6 +143,7 @@ function bsc_newsletter_export_csv(): void {
 				! empty( $subscriber['consent'] ) ? 'si' : 'no',
 				$subscriber['ip_hash'] ?? '',
 				$subscriber['retention_days'] ?? '',
+			)
 			)
 		);
 	}

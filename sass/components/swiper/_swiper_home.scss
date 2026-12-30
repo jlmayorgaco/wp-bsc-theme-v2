@@ -43,6 +43,8 @@ $color-title-accent: #333;
     position: relative;
     width: 100%;
     height: auto !important;
+    // Visible placeholder while a slide image is still downloading on a slow connection.
+    background-color: var(--color--surface-soft);
 
     img {
       display: block;

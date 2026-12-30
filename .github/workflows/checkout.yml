@@ -1,0 +1,33 @@
+name: Compra móvil en ensayo
+on:
+  push:
+    branches: [MVP2]
+  pull_request:
+    branches: [main, MVP2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Dependencias y navegadores
+        run: |
+          npm ci --ignore-scripts --no-audit
+          node node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Verificar pagos sin conexión
+        run: |
+          php tests/wompi-reconciliation.php
+          php tests/order-payment-status.php
+          php tests/checkout-payment-availability.php
+          node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs
+      - name: Preparar WooCommerce desechable
+        run: bash tests/ci/checkout.sh
+      - name: Probar invitado, tarifas, reintentos y bolsa
+        run: npm run test:checkout -- --max-failures=2

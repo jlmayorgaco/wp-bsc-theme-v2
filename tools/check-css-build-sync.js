@@ -8,6 +8,7 @@ const sassDir = path.join(rootDir, 'sass');
 const ignoredCssOutputs = new Set([
   'style-rtl.css',
   'vendor/fontawesome/all.min.css',
+  'vendor/fontawesome/bsc-icons.min.css',
   'vendor/swiper/swiper-bundle.min.css',
 ]);
 
