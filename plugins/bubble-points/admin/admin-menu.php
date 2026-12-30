@@ -94,6 +94,7 @@ function bsc_bp_render_admin_screen() {
 		$table = new BSC_BP_List_Table();
 		$table->prepare_items();
 
+		bsc_bp_render_reconciliation_panel();
 		echo '<section class="bsc-admin-panel bsc-bp-admin__section"><h2 class="bsc-admin-panel__title">Clientes y saldos</h2>';
 		echo '<form method="get" class="bsc-bp-admin__search">';
 		// preserve routing params

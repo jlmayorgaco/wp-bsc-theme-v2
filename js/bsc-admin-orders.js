@@ -234,6 +234,39 @@
     saveStatus(false);
   });
 
+  // LOG-03: seguimiento de envío (eventos e incidencias).
+  function shipmentRequest($cell, data) {
+    $cell.find('button').prop('disabled', true);
+    $.post(bscOrders.ajax_url, $.extend({ nonce: bscOrders.nonce, order_id: $cell.data('order-id') }, data))
+      .done(function (response) {
+        if (response && response.success && response.data && response.data.html) {
+          $cell.replaceWith(response.data.html);
+          return;
+        }
+        alert((response && response.data && response.data.message) || 'No se pudo guardar el seguimiento.');
+        $cell.find('button').prop('disabled', false);
+      })
+      .fail(function () {
+        alert((bscOrders.strings && bscOrders.strings.connectionError) || 'Error de conexion. Intenta de nuevo.');
+        $cell.find('button').prop('disabled', false);
+      });
+  }
+
+  $(document).on('click', '.bsc-shipment-add', function () {
+    var $cell = $(this).closest('.bsc-shipment-cell');
+    shipmentRequest($cell, {
+      action: 'bsc_add_shipment_event',
+      state: $cell.find('.bsc-shipment-state').val(),
+      case_type: $cell.find('.bsc-shipment-case-type').val(),
+      note: $cell.find('.bsc-shipment-note').val()
+    });
+  });
+
+  $(document).on('click', '.bsc-shipment-close-case', function () {
+    var $cell = $(this).closest('.bsc-shipment-cell');
+    shipmentRequest($cell, { action: 'bsc_close_shipment_case', case_id: $(this).data('case-id') });
+  });
+
   $(document).on('blur', '.bsc-tracking-code, .bsc-tracking-link', function () {
     var $input = $(this);
     var $cell = $input.closest('td');

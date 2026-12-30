@@ -1,7 +1,7 @@
 <header class="bsc bsc__header bsc__header--desktop">
 	<div class="header__container">
 		<a class="header__image" href="<?php echo esc_url( $header_home_url ); ?>">
-			<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_logo_header.png" alt="Bubbles Skin Care">
+			<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_logo_header.png" alt="Bubbles Skin Care" width="501" height="116">
 		</a>
 		<div class="header__nav">
 			<?php
@@ -14,8 +14,8 @@
 				<li class="menu__icon icon--search">
 					<button class="btn-search-toggle" type="button" aria-label="Buscar productos" aria-expanded="false">
 							<div class="image__icon-hoverable">
-								<img class="image__icon icon--normal" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png" aria-hidden="true">
-								<img class="image__icon icon--hover" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--normal" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--hover" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__search-icon--hover.png" aria-hidden="true">
 							</div>
 					</button>
 
@@ -28,8 +28,8 @@
 					<li class="menu__icon icon--profile">
 						<a id="profile-button" href="<?php echo esc_url( $my_account_url ); ?>" aria-label="Ir a mi perfil" aria-haspopup="true" aria-expanded="false" aria-controls="profile-dropdown">
 							<div class="image__icon-hoverable">
-								<img class="image__icon icon--normal" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
-								<img class="image__icon icon--hover" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--normal" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--hover" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
 							</div>
 						</a>
 						<div id="profile-dropdown" class="bsc__profile-dropdown">
@@ -47,8 +47,8 @@
 					<li class="menu__icon icon--profile">
 						<a id="profile-button" href="<?php echo esc_url( $login_url ); ?>" aria-label="Iniciar sesion" aria-haspopup="true" aria-expanded="false" aria-controls="profile-dropdown">
 							<div class="image__icon-hoverable">
-								<img class="image__icon icon--normal" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
-								<img class="image__icon icon--hover" alt="" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--normal" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
+								<img class="image__icon icon--hover" alt="" width="182" height="179" src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_header__profile-icon--hover.png" aria-hidden="true">
 							</div>
 						</a>
 						<div id="profile-dropdown" class="bsc__profile-dropdown">

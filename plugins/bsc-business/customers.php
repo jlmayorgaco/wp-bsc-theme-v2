@@ -38,15 +38,26 @@ $labels = array( 'repeat' => 'Recurrentes', 'single' => 'Una fecha de compra', '
 	<h3>Recompra por mes de primera compra observada</h3>
 	<p>Se cuenta otra compra en un día posterior. Cada columna incluye solo las cuentas que ya tuvieron todo el plazo para volver. Puede haber compras anteriores fuera de estos 365 días.</p>
 	<div class="bsc-business__scroll">
-		<table class="widefat striped"><thead><tr><th>Mes</th><th>En 30 días</th><th>En 60 días</th><th>En 90 días</th></tr></thead><tbody>
+		<table class="widefat striped"><thead><tr><th>Mes</th><th>Cuentas nuevas en el periodo</th><th>En 30 días</th><th>En 60 días</th><th>En 90 días</th></tr></thead><tbody>
 		<?php foreach ( $customers['cohorts'] as $month => $windows ) : ?>
-			<tr><th scope="row"><?php echo esc_html( $month ); ?></th>
+			<tr><th scope="row"><?php echo esc_html( $month ); ?></th><td><?php echo esc_html( $customers['cohort_sizes'][ $month ] ?? 0 ); ?></td>
 			<?php foreach ( $windows as $cohort ) : ?>
 				<td><?php echo esc_html( $cohort['eligible'] ? $cohort['repeat'] . ' de ' . $cohort['eligible'] . ' · ' . $pct( $cohort['repeat'] / $cohort['eligible'] ) : 'En observación' ); ?></td>
 			<?php endforeach; ?></tr>
 		<?php endforeach; ?>
 		</tbody></table>
 	</div>
+	<?php
+	$sp = $customers['spacing'] ?? array( 'enough' => false, 'accounts' => 0, 'gaps' => 0, 'buckets' => array( 'd30' => 0, 'd60' => 0, 'd90' => 0, 'over' => 0 ) );
+	?>
+	<p class="description">Cobertura: el histórico consultado es de <?php echo esc_html( $customers['history_days'] ?? 365 ); ?> días. Una cuenta cuenta como nueva por su primera compra pagada dentro de ese histórico; puede haber compras previas que no se ven. Quedan fuera de las cuentas <?php echo esc_html( $customers['guest_orders'] ); ?> pedidos pagados sin cuenta (no se enlazan por correo ni teléfono, así que no se asumen nuevos ni recurrentes) y <?php echo esc_html( $customers['refunded_orders'] ?? 0 ); ?> pedidos devueltos por completo. Las cohortes aún sin ventana completa aparecen como en observación y no se comparan.</p>
+	<h3>Días entre compras</h3>
+	<?php if ( $sp['enough'] ) : ?>
+		<p>Mediana de <strong><?php echo esc_html( number_format_i18n( $sp['median'], 0 ) ); ?> días</strong> (típico entre <?php echo esc_html( number_format_i18n( $sp['p25'], 0 ) . ' y ' . number_format_i18n( $sp['p75'], 0 ) ); ?> días). Base: <?php echo esc_html( $sp['gaps'] ); ?> intervalos de <?php echo esc_html( $sp['accounts'] ); ?> cuentas con más de un día de compra.</p>
+	<?php else : ?>
+		<p>Sin muestra suficiente: hay <?php echo esc_html( $sp['accounts'] ); ?> cuentas con más de un día de compra y se necesitan <?php echo esc_html( BSC_Business_Retention::MIN_ACCOUNTS ); ?>. No se muestra un valor típico.</p>
+	<?php endif; ?>
+	<p class="description">Intervalos: hasta 30 días <?php echo esc_html( $sp['buckets']['d30'] ); ?> · 31 a 60 días <?php echo esc_html( $sp['buckets']['d60'] ); ?> · 61 a 90 días <?php echo esc_html( $sp['buckets']['d90'] ); ?> · más de 90 días <?php echo esc_html( $sp['buckets']['over'] ); ?>.</p>
 	<h3>Detalle por cliente</h3>
 <?php endif; ?>
 <?php if ( ! $private ) : ?>

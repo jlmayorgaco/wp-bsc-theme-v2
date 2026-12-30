@@ -16,6 +16,8 @@ $allowed = false;
 $gate = true;
 $pending_orders = array();
 $before_reminder_send = null;
+$notices = array();
+$stock_cap = 3;
 
 function add_action( $name, $fn, ...$rest ) { $GLOBALS['hooks'][ $name ][] = $fn; }
 function add_filter( $name, $fn, ...$rest ) { add_action( $name, $fn ); }
@@ -54,9 +56,12 @@ function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function WC() { return $GLOBALS['wc']; }
 function wc_get_order( $id ) { return new WC_Order(); }
 function wc_get_orders( $args ) { return $GLOBALS['pending_orders']; }
-function wc_get_product( $id ) { return 42 === $id ? new WC_Product() : false; }
+function wc_get_product( $id ) { return 42 === $id ? new WC_Product() : ( 43 === $id ? new WC_Product( false ) : false ); }
+function wc_add_notice( $message, $type = 'success' ) { $GLOBALS['notices'][] = $message; }
+function wc_notice_count( $type ) { return count( $GLOBALS['notices'] ); }
+function bsc_get_free_shipping_progress_payload() { return array( 'message' => 'Te faltan 215 para el envío gratis.' ); }
 function bsc_cart_item_stock_key( $line ) { return $line['bsc_product_variant_key']; }
-function bsc_cart_item_has_enough_stock( $line, $qty ) { return $qty <= 3; }
+function bsc_cart_item_has_enough_stock( $line, $qty ) { return $qty <= $GLOBALS['stock_cap']; }
 function bsc_build_product_variant_cart_item_data( $id, $item ) {
 	if ( 'small' !== $item['bsc_product_variant_key'] ) {
 		return new WP_Error();
@@ -90,8 +95,10 @@ final class WC_Order {
 	public function get_billing_email() { return 'different@example.invalid'; }
 }
 final class WC_Product {
+	public function __construct( private bool $stocked = true ) {}
+	public function get_parent_id() { return 0; }
 	public function is_purchasable() { return true; }
-	public function is_in_stock() { return true; }
+	public function is_in_stock() { return $this->stocked; }
 	public function is_sold_individually() { return false; }
 	public function has_enough_stock( $quantity ) { return true; }
 	public function get_name() { return 'Product'; }
@@ -234,6 +241,62 @@ $cart->fail_at = 2;
 bsc_abandoned_cart_save_rows( array( $test ) );
 expect_recovery( ! bsc_abandoned_cart_restore( $token ) && $cart->is_empty(), 'A partial restore is rolled back' );
 $cart->fail_at = 0;
+$cart->lines = array();
+// Vencimiento del enlace: pasado el plazo (7 días desde el envío) deja de servir y se anula.
+bsc_abandoned_cart_save_rows( array( $sent ) );
+$clock += 8 * DAY_IN_SECONDS;
+expect_recovery( bsc_abandoned_cart_link_expired( $sent ) && ! bsc_abandoned_cart_restore( $token ) && '' === bsc_abandoned_cart_get_rows()[0]['token'], 'An expired link is refused and its token is cleared' );
+$clock -= 8 * DAY_IN_SECONDS;
+bsc_abandoned_cart_save_rows( array( $sent ) );
+expect_recovery( ! bsc_abandoned_cart_link_expired( $sent ) && 7 === bsc_abandoned_cart_link_ttl_days(), 'A fresh link is valid for seven days by default' );
+$no_issue = $sent;
+$no_issue['reminded_at'] = '';
+expect_recovery( bsc_abandoned_cart_link_expired( $no_issue ), 'A link without an issue date is never valid' );
+
+// Consentimiento por canal: el del correo no abre WhatsApp y un canal desconocido se rechaza.
+$wa = array_merge( $sent, array( 'channel' => 'whatsapp' ) );
+expect_recovery( ! bsc_abandoned_cart_has_permission( $wa ), 'Email permission does not cover WhatsApp' );
+add_filter( 'bsc_abandoned_cart_whatsapp_consent', static fn() => $GLOBALS['wa_ok'] );
+$wa_ok = true;
+expect_recovery( bsc_abandoned_cart_has_permission( $wa ) && ! bsc_abandoned_cart_has_permission( array_merge( $sent, array( 'channel' => 'sms' ) ) ), 'WhatsApp needs its own permission; unknown channels fail' );
+$allowed = false;
+expect_recovery( ! bsc_abandoned_cart_has_permission( $sent ) && bsc_abandoned_cart_has_permission( $wa ), 'Withdrawing email permission does not remove WhatsApp permission, nor the reverse' );
+$allowed = true;
+$wa_ok = false;
+bsc_abandoned_cart_save_rows( array( $wa ) );
+expect_recovery( ! bsc_abandoned_cart_restore( $token ) && $cart->is_empty(), 'A link sent by WhatsApp does not restore without WhatsApp permission' );
+bsc_abandoned_cart_save_rows( array( $sent ) );
+
+// Nueva cotización: lo agotado se descarta con aviso amable, el precio vigente manda y la compra no se restringe.
+$mixed = $sent;
+$gone  = $sent['items'][0];
+$gone['product_id'] = 43;
+$gone['name'] = 'Producto agotado';
+$old_price = $sent['items'][0];
+$old_price['unit_price'] = 70.0;
+$old_price['name'] = 'Crema';
+$mixed['items'] = array( $gone, $old_price );
+bsc_abandoned_cart_save_rows( array( $mixed ) );
+$notices = array();
+expect_recovery( bsc_abandoned_cart_restore( $token ) && 1 === count( $cart->lines ), 'A sold-out item is dropped and the rest is restored' );
+expect_recovery( 85 === $cart->lines['item0']['bsc_product_variant_price'], 'The current price replaces the stored one' );
+$text = implode( ' | ', $notices );
+expect_recovery( str_contains( $text, 'Producto agotado' ) && str_contains( $text, 'Lo sentimos' ) && str_contains( $text, 'Actualizamos el precio de: Crema' ) && str_contains( $text, 'envío gratis' ), 'Customer is told, in Spanish, about the sold-out item, the new price and shipping' );
+expect_recovery( ! str_contains( $text, 'teléfono' ) && ! str_contains( $text, 'últim' ), 'Notices carry no pressure or forbidden wording' );
+$cart->lines = array();
+$mixed['items'] = array( $gone );
+bsc_abandoned_cart_save_rows( array( $mixed ) );
+$notices = array();
+expect_recovery( ! bsc_abandoned_cart_restore( $token ) && $cart->is_empty() && '' !== bsc_abandoned_cart_get_rows()[0]['token'] && 1 === count( $notices ), 'If everything is sold out nothing is added, the token survives and one kind notice appears' );
+$qty = $sent;
+$qty['items'] = array( $sent['items'][0] );
+$qty['items'][0]['quantity'] = 3;
+$qty['items'][] = $qty['items'][0] + array();
+$stock_cap = 4;
+$report = bsc_abandoned_cart_requote_items( $qty );
+expect_recovery( 4 === array_sum( array_column( $report['lines'], 'quantity' ) ) && 1 === count( $report['reduced'] ), 'Quantities are trimmed to the shared stock pool and reported' );
+$stock_cap = 3;
+bsc_abandoned_cart_save_rows( array( $sent ) );
 bsc_abandoned_cart_save_rows( array( $sent ) );
 expect_recovery( bsc_abandoned_cart_restore( $token ) && 85 === $cart->lines['item0']['bsc_product_variant_price'], 'Correct account restores exact option and price' );
 expect_recovery( ! bsc_abandoned_cart_restore( $token ) && 1 === count( $cart->lines ), 'Existing session is left intact' );
