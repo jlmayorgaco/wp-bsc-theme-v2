@@ -49,6 +49,14 @@ Write-Output "Despliegue verificado: $published"
 
 Si falla la entrega por una interrupción temporal, abre **Settings → Webhooks → Recent Deliveries** y usa **Redeliver** en la entrega del push a `main`. Después vuelve a ejecutar la comprobación en **Actions** y repite el bloque.
 
+### Si la entrega responde HTTP 500
+
+1. Identifica la entrega más reciente de `main`, el commit esperado y el proceso que atiende el webhook en el servidor. El verificador de Actions solo observa la publicación.
+2. Antes de intervenir, comprueba el estado del directorio de trabajo, la propiedad de las carpetas que cambiarán, la versión publicada y la disponibilidad de una copia recuperable del tema y la base de datos. Detén la actualización si hay cambios sin identificar.
+3. Si el historial remoto cambió y el servidor solo admite avance rápido, compara los árboles de los dos commits de partida. Solo se puede realinear la referencia cuando los árboles son idénticos y la revisión equivalente es antecesora del destino. Mantén la restricción de avance rápido y conserva la revisión anterior para reversión.
+4. Revisa el resultado del webhook y comprueba que el árbol esté limpio, que el marcador público coincida con `main` y que las cuatro páginas respondan. Si Nginx todavía sirve la versión anterior del archivo, contrasta el marcador en disco y espera la revalidación de archivos abiertos antes de repetir una entrega.
+5. Comprueba la caché con una consulta alfabética sin cookies. Un identificador de ejecución con siete o más dígitos consecutivos activa la protección de datos personales y hace privada la respuesta incluso en portada. Mantén esa protección y verifica carrito y checkout con el mismo parámetro neutro.
+
 ## Pagos y reembolsos de GA4
 
 En el flujo web de GA4 de la tienda, crea un secreto en **Administrar → Flujos de datos → Measurement Protocol → Secretos de API**. Guárdalo en el servidor como variable de entorno `BSC_GA4_API_SECRET` o como constante del mismo nombre en `wp-config.php`. El panel de configuración de BSC indica si está disponible, sin mostrar su valor.

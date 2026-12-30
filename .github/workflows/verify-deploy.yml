@@ -63,9 +63,12 @@ jobs:
 
       - name: La tienda responde y respeta cache selectivo
         run: |
+          # A long numeric run ID resembles a phone number to the privacy filter.
+          # Keep the request unique without marking anonymous pages as sensitive.
+          probe=$(printf '%s-%s' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" | tr '0123456789' 'abcdefghij')
           for page in "/" "/shop/"; do
             headers=$(mktemp)
-            status=$(curl -sS -D "$headers" -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$page?cb=$GITHUB_RUN_ID")
+            status=$(curl -sS -D "$headers" -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$page?cb=$probe")
             echo "$page -> $status"
 
             case "$status" in
@@ -75,14 +78,16 @@ jobs:
 
             if ! grep -Eiq '^cache-control:.*public' "$headers"; then
               echo "::error::$page no envio Cache-Control public para cache de visitante anonimo"
-              cat "$headers"
+              grep -i '^cache-control:' "$headers" || true
               exit 1
             fi
           done
 
+          # Use the same neutral probe on private routes so a numeric query
+          # cannot hide a missing cache exclusion for the route itself.
           for page in "/cart/" "/checkout/"; do
             headers=$(mktemp)
-            status=$(curl -sS -D "$headers" -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$page?cb=$GITHUB_RUN_ID")
+            status=$(curl -sS -D "$headers" -o /dev/null -w '%{http_code}' --max-time 20 "$SITE$page?cb=$probe")
             echo "$page -> $status"
             case "$status" in
               2*|3*) ;;
@@ -90,7 +95,7 @@ jobs:
             esac
             if ! grep -Eiq '^cache-control:.*(private|no-store|no-cache)' "$headers"; then
               echo "::error::$page no envio Cache-Control privado/no-cache"
-              cat "$headers"
+              grep -i '^cache-control:' "$headers" || true
               exit 1
             fi
           done
