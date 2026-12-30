@@ -7,7 +7,7 @@ El servidor está en WordPress y ofrece ocho informes de producción. Para consu
 | Herramienta | GET bajo `/wp-json/bsc-mcp/v1/` | Resultado |
 |---|---|---|
 | `bsc_status` | `status` | Hora de la tienda, zona, moneda, versión y funciones disponibles |
-| `bsc_sales` | `sales?from=2026-12-01&to=2026-12-29` | Pagos verificados, devoluciones, neto y ticket promedio por día y canal |
+| `bsc_sales` | `sales?from=2026-12-01&to=2026-12-29` | Pagos verificados, devoluciones, neto y ticket promedio por día y canal. Cobertura de GA4 en pedidos web |
 | `bsc_orders` | `orders?from=2026-12-01&to=2026-12-29` | Pedidos creados agrupados por estado actual, canal y estado de Wompi |
 | `bsc_products` | `products?from=2026-12-01&to=2026-12-29&limit=10` | Productos publicados por unidades vendidas antes de devoluciones. Admite entre 1 y 50 |
 | `bsc_inventory` | `inventory?state=low&page=1` | Catálogo publicado sin talleres. Incluye SKU, precio y existencias por ubicación cuando están disponibles |
@@ -50,6 +50,12 @@ El resultado separa pedidos creados de cobros web netos, compara el mismo día d
 Los umbrales iniciales sirven para investigar. Al cerrar el día se señalan 10 inicios sin pedido, 100 vistas de ficha sin adiciones o una caída de vistas superior al 70 % frente a una base de al menos 100. Con cinco pedidos de Wompi o más, se revisa un 60 % sin ID o un 50 % de rechazos y errores. Una aprobación sin reflejar justifica revisión por sí sola. Con GA4 se señalan cinco errores a partir de diez inicios o cinco aceptaciones sin señales del módulo. Estos conteos incluyen eventos repetidos y requieren contrastar el consentimiento.
 
 El equipo de operación revisa las discrepancias de pago. El de tienda investiga interrupciones y falta de medición. El JSON agrupa avisos activos, nuevos y resueltos al repetir el corte. La herramienta no programa ejecuciones ni envía avisos externos.
+
+Desde la versión 1.3.0, `sales.ga4_delivery` agrupa por separado el estado de los envíos de compras y devoluciones web. Depende de las funciones de cobertura del tema. Un valor nulo indica que el tema aún no proporciona esos totales. Los recuentos excluyen identificadores del navegador, del pedido y de la transacción. Los pedidos sin diagnóstico previo conservan el estado `no_context`. La respuesta HTTP favorable acredita la recepción del envío, sin garantizar su procesamiento en Google.
+
+La versión 1.4.0 añade `reconciliation.no_id_stages` y `age_groups`. La etapa indica la última evidencia del servidor, con permiso. Preparar el módulo no demuestra que haya llegado al teléfono. Los grupos de pedidos con al menos 24 horas o siete días muestran su estado actual y se solapan. Suma las páginas de conciliación una sola vez.
+
+En `funnel`, `cart_days` cuenta días con los nuevos contadores y `cart_windows` describe las capturas conservadas que ya cumplen cada plazo. El dato es global del período y se lee una sola vez, aunque haya varias páginas de productos. Consulta [el método y los límites del tablero](panel-google.md). El complemento se distribuye por separado del tema.
 
 ## Instalación y revocación
 

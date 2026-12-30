@@ -37,7 +37,7 @@ $active = $count >= 3 ? 1 : 0;
 							<?php if ( $slide['poster'] ) : ?>data-poster="<?php echo esc_url( $slide['poster'] ); ?>"<?php endif; ?>
 							preload="none" controls playsinline aria-labelledby="talleres-video-caption-<?php echo esc_attr( $index ); ?>"></video>
 					<?php else : ?>
-						<img src="<?php echo esc_url( $slide['poster'] ); ?>" alt="" width="720" height="1278" loading="lazy">
+						<img src="<?php echo esc_url( $slide['poster'] ); ?>" alt="" width="720" height="1278" loading="lazy" decoding="async" fetchpriority="low">
 					<?php endif; ?>
 					<figcaption id="talleres-video-caption-<?php echo esc_attr( $index ); ?>"><?php echo esc_html( $slide['title'] ); ?></figcaption>
 				</figure>

@@ -117,6 +117,7 @@ function bsc_abandoned_cart_capture(): void {
 			'items'         => $items,
 			'total_html'    => wp_strip_all_tags( WC()->cart->get_total() ),
 			'updated_at'    => $now,
+			'measure_steps' => function_exists( 'bsc_ga4_has_consent' ) && bsc_ga4_has_consent(),
 		);
 		foreach ( $rows as $index => $row ) {
 			if ( ( $row['cart_hash'] ?? '' ) !== $hash ) {
@@ -231,6 +232,7 @@ function bsc_abandoned_cart_cancel_empty(): void {
 		foreach ( $rows as $index => $row ) {
 			if ( $customer === (int) ( $row['customer_id'] ?? 0 ) && empty( $row['converted_at'] ) && empty( $row['stopped_at'] ) ) {
 				$rows[ $index ]['stopped_at'] = current_time( 'mysql' );
+				$rows[ $index ]['emptied_at'] = $rows[ $index ]['stopped_at'];
 				$rows[ $index ]['token']      = '';
 			}
 		}
@@ -239,6 +241,46 @@ function bsc_abandoned_cart_cancel_empty(): void {
 }
 add_action( 'woocommerce_cart_emptied', 'bsc_abandoned_cart_cancel_empty' );
 add_action( 'woocommerce_cart_item_removed', 'bsc_abandoned_cart_cancel_empty' );
+
+/** Retained, consented snapshots only. Do not rebuild guest journeys from account or network identifiers. */
+function bsc_abandoned_cart_windows( string $from, string $to ): array {
+	$now     = current_time( 'timestamp' );
+	$windows = array();
+	$periods = array( 'm30' => 30 * MINUTE_IN_SECONDS, 'h24' => DAY_IN_SECONDS, 'd7' => 7 * DAY_IN_SECONDS );
+	foreach ( $periods as $name => $span ) {
+		$windows[ $name ] = array_fill_keys( array( 'eligible', 'unlinked', 'emptied', 'stopped', 'ordered', 'paid', 'paid_later' ), 0 );
+	}
+	foreach ( bsc_abandoned_cart_prune_rows( bsc_abandoned_cart_get_rows() ) as $row ) {
+		$day = substr( (string) ( $row['updated_at'] ?? '' ), 0, 10 );
+		if ( empty( $row['measure_steps'] ) || $day < $from || $day > $to ) {
+			continue;
+		}
+		$start    = strtotime( $row['updated_at'] );
+		$ordered  = strtotime( $row['checkout_at'] ?? '' );
+		$paid     = strtotime( $row['converted_at'] ?? '' );
+		$emptied  = strtotime( $row['emptied_at'] ?? '' );
+		$stopped  = strtotime( $row['stopped_at'] ?? '' );
+		foreach ( $periods as $name => $span ) {
+			$end = $start + $span;
+			if ( $end > $now ) {
+				continue;
+			}
+			$state = match ( true ) {
+				$ordered && $ordered <= $end && $paid && $paid <= $end => 'paid',
+				$ordered && $ordered <= $end => 'ordered',
+				$emptied && $emptied <= $end => 'emptied',
+				$stopped && $stopped <= $end => 'stopped',
+				default => 'unlinked',
+			};
+			++$windows[ $name ]['eligible'];
+			++$windows[ $name ][ $state ];
+			if ( $ordered && $paid && $paid > $end && $paid <= $now ) {
+				++$windows[ $name ]['paid_later'];
+			}
+		}
+	}
+	return $windows;
+}
 
 function bsc_process_abandoned_carts(): int {
 	if ( ! bsc_abandoned_cart_is_enabled() || ! function_exists( 'wc_get_checkout_url' ) ) {
@@ -410,9 +452,19 @@ function bsc_abandoned_cart_restore_from_token(): void {
 }
 add_action( 'template_redirect', 'bsc_abandoned_cart_restore_from_token', 5 );
 
-function bsc_abandoned_cart_mark_converted( int $order_id ): void {
+/** Stop reminders immediately. Bind at most one current, matching cart to the order. */
+function bsc_abandoned_cart_note_order( int $order_id ): void {
+	try {
+		bsc_abandoned_cart_bind_order( $order_id );
+	} catch ( Throwable $error ) {
+		// Optional cart storage must never prevent checkout.
+	}
+}
+add_action( 'woocommerce_checkout_order_processed', 'bsc_abandoned_cart_note_order', 20 );
+
+function bsc_abandoned_cart_bind_order( int $order_id ): void {
 	$order = wc_get_order( $order_id );
-	if ( ! $order instanceof WC_Order ) {
+	if ( ! $order instanceof WC_Order || ! bsc_analytics_is_checkout_order( $order ) || $order->get_meta( '_bsc_is_showroom_sale', true ) ) {
 		return;
 	}
 
@@ -422,12 +474,25 @@ function bsc_abandoned_cart_mark_converted( int $order_id ): void {
 		return;
 	}
 
-	BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $order_id, $customer, $email ): void {
+	$products = array();
+	foreach ( $order->get_items() as $item ) {
+		$products[] = array( $item->get_product_id(), $item->get_variation_id(), (string) $item->get_meta( '_bsc_product_variant_key', true ) );
+	}
+	BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $order_id, $customer, $email, $products ): void {
 		wp_cache_delete( 'bsc_abandoned_carts', 'options' );
 		$rows    = bsc_abandoned_cart_get_rows();
 		$changed = false;
+		$match   = null;
+		$bound   = false;
 		foreach ( $rows as $index => $row ) {
-			if ( ! is_array( $row ) || ! empty( $row['converted_at'] ) ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			if ( $order_id === (int) ( $row['order_id'] ?? 0 ) ) {
+				$bound = true;
+				continue;
+			}
+			if ( ! empty( $row['converted_at'] ) || ! empty( $row['stopped_at'] ) || ! empty( $row['order_id'] ) ) {
 				continue;
 			}
 			$matches_customer = $customer && $customer === (int) ( $row['customer_id'] ?? 0 );
@@ -435,18 +500,66 @@ function bsc_abandoned_cart_mark_converted( int $order_id ): void {
 			if ( ! $matches_customer && ! $matches_email ) {
 				continue;
 			}
-			$rows[ $index ]['converted_at'] = current_time( 'mysql' );
-			$rows[ $index ]['order_id']     = $order_id;
-			$rows[ $index ]['token']        = '';
-			$changed = true;
-			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
-				bsc_metrics_record_counter( 'abandoned_cart_converted' );
+			$rows[ $index ]['stopped_at'] = current_time( 'mysql' );
+			$rows[ $index ]['token']      = '';
+			$changed                      = true;
+			// An email match alone can suppress outreach but cannot establish a sale.
+			if ( ! $matches_customer || ! bsc_abandoned_cart_prune_rows( array( $row ) ) ) {
+				continue;
 			}
+			foreach ( $row['items'] ?? array() as $line ) {
+				$key = array( (int) ( $line['product_id'] ?? 0 ), (int) ( $line['variation_id'] ?? 0 ), (string) ( $line['bsc_product_variant_key'] ?? '' ) );
+				if ( in_array( $key, $products, true ) && ( null === $match || ( $row['updated_at'] ?? '' ) > ( $rows[ $match ]['updated_at'] ?? '' ) ) ) {
+					$match = $index;
+				}
+			}
+		}
+		if ( ! $bound && null !== $match ) {
+			if ( ! function_exists( 'bsc_ga4_has_consent' ) || ! bsc_ga4_has_consent() ) {
+				$rows[ $match ]['measure_steps'] = false;
+			}
+			$rows[ $match ]['order_id']    = $order_id;
+			$rows[ $match ]['checkout_at'] = current_time( 'mysql' );
 		}
 		if ( $changed ) {
 			bsc_abandoned_cart_save_rows( $rows );
+			if ( ! $bound && null !== $match && function_exists( 'bsc_metrics_record_counter' ) ) {
+				bsc_metrics_record_counter( 'abandoned_cart_order' );
+			}
 		}
 	}, 2 );
 }
-add_action( 'woocommerce_checkout_order_processed', 'bsc_abandoned_cart_mark_converted', 20 );
+
+/** Only a verified payment for the bound order qualifies. Never relabel legacy rows. */
+function bsc_abandoned_cart_mark_converted( int $order_id ): void {
+	try {
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order || ! bsc_analytics_is_checkout_order( $order )
+			|| ! bsc_analytics_order_is_paid( $order ) || $order->get_meta( '_bsc_is_showroom_sale', true ) ) {
+			return;
+		}
+		BSC_DB_Lock::run( 'abandoned-cart-rows', static function () use ( $order_id ): void {
+			wp_cache_delete( 'bsc_abandoned_carts', 'options' );
+			$rows = bsc_abandoned_cart_get_rows();
+			foreach ( $rows as $index => $row ) {
+				if ( empty( $row['checkout_at'] ) || $order_id !== (int) ( $row['order_id'] ?? 0 ) || ! empty( $row['converted_at'] ) ) {
+					continue;
+				}
+				$rows[ $index ]['converted_at'] = current_time( 'mysql' );
+				bsc_abandoned_cart_save_rows( $rows );
+				if ( function_exists( 'bsc_metrics_record_counter' ) ) {
+					bsc_metrics_record_counter( 'abandoned_cart_paid' );
+					if ( ! empty( $row['recovered_at'] ) ) {
+						bsc_metrics_record_counter( 'abandoned_cart_recovered_paid' );
+					}
+				}
+				return;
+			}
+		}, 2 );
+	} catch ( Throwable $error ) {
+		// Cart diagnostics must never interrupt payment or reconciliation.
+	}
+}
 add_action( 'woocommerce_payment_complete', 'bsc_abandoned_cart_mark_converted', 20 );
+add_action( 'bsc_wompi_payment_verified', 'bsc_abandoned_cart_mark_converted', 20 );
+add_action( 'woocommerce_order_status_changed', 'bsc_abandoned_cart_mark_converted', 90 );

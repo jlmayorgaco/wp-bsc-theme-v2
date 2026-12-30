@@ -553,7 +553,6 @@ function bsc_render_dashboard(): void {
 	$abandoned_snapshot  = is_array( $metrics['abandoned_snapshot'] ?? null ) ? $metrics['abandoned_snapshot'] : bsc_dashboard_empty_metrics()['abandoned_snapshot'];
 	$add_to_cart_rate    = function_exists( 'bsc_metrics_rate' ) ? bsc_metrics_rate( (float) $metric_counters['add_to_cart'], (float) $metric_counters['view_item'] ) : 0.0;
 	$checkout_conversion = function_exists( 'bsc_metrics_rate' ) ? bsc_metrics_rate( (float) $metric_counters['purchase'], (float) $metric_counters['begin_checkout'] ) : 0.0;
-	$cart_recovery_rate  = function_exists( 'bsc_metrics_rate' ) ? bsc_metrics_rate( (float) $metric_counters['abandoned_cart_converted'], (float) $metric_counters['abandoned_cart_capture'] ) : 0.0;
 	$low_stock_count     = count( (array) ( $kpis['low_stock_ids'] ?? array() ) );
 	$attention_orders    = (int) $kpis['recibidos'];
 	?>
@@ -681,8 +680,8 @@ function bsc_render_dashboard(): void {
 					<div class="bsc-admin-dashboard__label">Busquedas sin resultado</div>
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
-					<div class="bsc-admin-dashboard__value"><?php echo esc_html( bsc_dashboard_format_percent( $cart_recovery_rate ) ); ?></div>
-					<div class="bsc-admin-dashboard__label">Carritos con pedido / capturas</div>
+					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['abandoned_cart_recovered_paid'] ?? 0 ) ) ); ?></div>
+					<div class="bsc-admin-dashboard__label">Carritos reabiertos con pago verificado</div>
 				</div>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $abandoned_snapshot['active'] ) ); ?></div>

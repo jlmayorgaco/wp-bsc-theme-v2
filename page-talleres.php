@@ -60,18 +60,38 @@ get_header();
 		<?php
 		$hero_alt = 'Mesa del taller Bubbles con espejos, toallas y accesorios de skincare';
 		$hero_id  = bsc_workshops_hero_id();
+		$hero_preview = $hero_id ? wp_get_attachment_image_src( $hero_id, 'medium' ) : false;
 		$hero_img = $hero_id ? wp_get_attachment_image( $hero_id, 'full', false, array(
 			'alt'           => trim( (string) get_post_meta( $hero_id, '_wp_attachment_image_alt', true ) ) ?: $hero_alt,
 			'sizes'         => '100vw',
 			'fetchpriority' => 'high',
 			'loading'       => 'eager',
 			'decoding'      => 'async',
+			'data-workshop-preview' => ! empty( $hero_preview[3] ) ? $hero_preview[0] : '',
 		) ) : '';
 		?>
 		<?php if ( $hero_img ) : ?>
 			<?php echo $hero_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-escaped markup. ?>
 		<?php else : ?>
-			<img src="<?php echo esc_url( $assets . 'mesa.webp' ); ?>" alt="<?php echo esc_attr( $hero_alt ); ?>" width="1104" height="974" fetchpriority="high">
+			<picture>
+				<?php
+				// Allow for the extra width cropped by object-fit: cover at each hero height.
+				$mobile_sizes = '(max-width: 404px) 461px, (max-width: 692px) 114vw, 790px';
+				foreach ( array( 'avif', 'webp' ) as $format ) :
+					$mobile_sources = bsc_get_theme_image_srcset_items( 'images/talleres/portada-movil.webp', $format );
+					?>
+					<source media="(max-width: 760px)" type="image/<?php echo esc_attr( $format ); ?>"
+						srcset="<?php echo esc_attr( implode( ', ', $mobile_sources ) ); ?>" sizes="<?php echo esc_attr( $mobile_sizes ); ?>">
+				<?php endforeach; ?>
+				<source type="image/avif" sizes="104vw"
+					srcset="<?php echo esc_attr( implode( ', ', bsc_get_theme_image_srcset_items( 'images/talleres/portada-escritorio.webp', 'avif' ) ) ); ?>">
+				<img src="<?php echo esc_url( $assets . 'portada-escritorio-2206w.webp' ); ?>"
+					data-workshop-preview="<?php echo esc_url( $assets . 'previa-escritorio.webp' ); ?>"
+					data-workshop-preview-mobile="<?php echo esc_url( $assets . 'previa-movil.webp' ); ?>"
+					srcset="<?php echo esc_attr( implode( ', ', bsc_get_theme_image_srcset_items( 'images/talleres/portada-escritorio.webp', 'webp' ) ) ); ?>"
+					sizes="104vw" alt="<?php echo esc_attr( $hero_alt ); ?>" width="2206" height="713"
+					fetchpriority="high" loading="eager" decoding="async">
+			</picture>
 		<?php endif; ?>
 		<a class="hero__button bsc-workshops__button bsc-workshops__hero-cta" data-bsc-intent="<?php echo $can_book ? 'workshop_dates' : 'workshop_notice'; ?>" href="#talleres-agenda"><?php echo esc_html( $agenda_cta ); ?></a>
 	</section>
@@ -131,7 +151,10 @@ get_header();
 	<?php get_template_part( 'plugins/talleres/gallery', null, compact( 'assets' ) ); ?>
 
 	<div class="bsc-workshops__photo-band">
-		<img src="<?php echo esc_url( $assets . 'rutina.webp' ); ?>" width="1320" height="1100" alt="" loading="lazy" decoding="async" fetchpriority="low">
+		<img src="<?php echo esc_url( $assets . 'rutina.webp' ); ?>"
+			srcset="<?php echo esc_url( $assets . 'rutina-640w.webp' ); ?> 640w, <?php echo esc_url( $assets . 'rutina-960w.webp' ); ?> 960w, <?php echo esc_url( $assets . 'rutina.webp' ); ?> 1320w"
+			sizes="100vw" data-workshop-preview="<?php echo esc_url( $assets . 'previa-rutina.webp' ); ?>"
+			width="1320" height="1100" alt="" loading="lazy" decoding="async" fetchpriority="low">
 		<p class="bsc-workshops__bubble bsc-workshops__bubble--question">¿Cuál es el verdadero <em>secreto</em><br> de los <em>coreanos</em>?</p>
 		<p class="bsc-workshops__bubble bsc-workshops__bubble--answer">¡Descúbrelo en nuestros <em>talleres K-Beauty</em>!<br> <em>¡Cada uno es diferente y único!</em></p>
 	</div>

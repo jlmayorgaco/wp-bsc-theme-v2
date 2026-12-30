@@ -222,7 +222,10 @@ function bsc_workshops_render_admin(): void {
 				<p>Lo que ven los clientes en /talleres. Cada bloque se guarda por separado.</p>
 			</div>
 			<div class="bsc-workshops-admin__public">
-				<?php $hero = bsc_workshops_hero_id(); ?>
+				<?php
+				$hero         = bsc_workshops_hero_id();
+				$default_hero = get_template_directory_uri() . '/images/talleres/portada-escritorio-1040w.webp';
+				?>
 				<section class="bsc-admin-panel bsc-workshops-admin__hero" id="taller-hero" aria-labelledby="taller-hero-title">
 					<div class="bsc-admin-panel__header">
 						<div>
@@ -235,8 +238,8 @@ function bsc_workshops_render_admin(): void {
 						<input type="hidden" name="workshop" value="<?php echo esc_attr( $id ); ?>">
 						<input type="hidden" name="hero_image" value="<?php echo esc_attr( $hero ?: '' ); ?>">
 						<?php wp_nonce_field( 'bsc_workshop_save_hero' ); ?>
-						<div class="bsc-workshops-admin__hero-preview" data-hero-preview data-default-src="<?php echo esc_url( get_template_directory_uri() . '/images/talleres/mesa.webp' ); ?>">
-							<img src="<?php echo esc_url( $hero ? wp_get_attachment_image_url( $hero, 'large' ) : get_template_directory_uri() . '/images/talleres/mesa.webp' ); ?>" alt="">
+						<div class="bsc-workshops-admin__hero-preview" data-hero-preview data-default-src="<?php echo esc_url( $default_hero ); ?>">
+							<img src="<?php echo esc_url( $hero ? wp_get_attachment_image_url( $hero, 'large' ) : $default_hero ); ?>" alt="">
 						</div>
 						<p class="bsc-workshops-admin__hero-status" data-hero-status><?php echo $hero ? esc_html( 'Imagen personalizada: ' . get_the_title( $hero ) ) : 'Imagen original del tema.'; ?></p>
 						<p class="description">La vista previa recorta la imagen igual que la página: franja horizontal, centrada a lo ancho y un poco por debajo del centro a lo alto.</p>

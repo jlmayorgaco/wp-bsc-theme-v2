@@ -2,16 +2,23 @@
 /** Blog, individual guides and online consultations. */
 defined( 'ABSPATH' ) || exit;
 
-$kind = bsc_guide_kind();
+$kind       = bsc_guide_kind();
 $guide_page = get_queried_object();
-$blog = bsc_guide_url( 'blog' );
-$service = bsc_guide_url( 'asesoria-skincare' );
-$index = 'index' === $kind;
-$article = 'article' === $kind;
+$blog       = bsc_guide_url( 'blog' );
+$service    = bsc_guide_url( 'asesoria-skincare' );
+$index      = 'index' === $kind;
+$article    = 'article' === $kind;
+$items      = $article ? bsc_guide_products( $guide_page->post_name ) : array();
+$guides     = array();
+if ( $index ) {
+	$guides = bsc_guide_siblings( $guide_page->ID );
+} elseif ( $article && $blog ) {
+	$guides = bsc_guide_siblings( $guide_page->post_parent, $guide_page->ID );
+}
 get_header();
 the_post();
 ?>
-<main id="primary" class="bsc bsc-guides">
+<main id="primary" class="bsc bsc-guides bsc-guides--<?php echo esc_attr( $kind ); ?>">
 	<nav aria-label="Ruta de navegación">
 		<a href="<?php echo esc_url( home_url( '/' ) ); ?>">Inicio</a>
 		<?php if ( $article && $blog ) : ?>
@@ -20,74 +27,60 @@ the_post();
 		<span aria-hidden="true"> / </span><span aria-current="page"><?php the_title(); ?></span>
 	</nav>
 	<article>
-		<div class="bsc-guides__intro">
-			<div>
-				<h1><?php the_title(); ?></h1>
-				<?php if ( $article ) : ?>
-					<p>Por <?php echo esc_html( get_bloginfo( 'name' ) ); ?> · Actualizado el <time datetime="<?php echo esc_attr( get_the_modified_date( DATE_W3C ) ); ?>"><?php echo esc_html( get_the_modified_date( 'j M Y' ) ); ?></time></p>
-				<?php endif; ?>
-				<?php if ( ! $article ) : ?>
-					<?php the_content(); ?>
-				<?php else : ?>
-					<p><?php echo esc_html( get_the_excerpt() ); ?></p>
-				<?php endif; ?>
-				<?php if ( 'service' === $kind ) : ?>
-					<a data-bsc-intent="consultation" class="bsc-guide-button" href="<?php echo esc_url( bsc_get_whatsapp_url( 'asesoria' ) ); ?>">Agendar por WhatsApp</a>
-				<?php endif; ?>
+		<div class="bsc-guides__cover">
+			<div class="bsc-guides__strip">
+				<span><?php echo 'service' === $kind ? 'Bubbles Skin Care' : 'Bubble blog'; ?></span>
+				<span class="bsc-guides__dots" aria-hidden="true"></span>
 			</div>
-			<img src="<?php echo esc_url( bsc_guide_image( $guide_page ) ); ?>" alt="" width="680" height="510" fetchpriority="high">
-		</div>
-		<?php if ( $index ) : ?>
-			<div class="bsc-guides__list">
-			<?php
-			$guides = get_pages( array(
-				'parent' => $guide_page->ID, 'hierarchical' => false, 'post_status' => 'publish',
-				'sort_column' => 'post_date,ID', 'sort_order' => 'DESC',
-			) );
-			foreach ( $guides as $guide ) :
-				if ( '' !== $guide->post_password ) {
-					continue;
-				}
-				?>
-				<a href="<?php echo esc_url( get_permalink( $guide ) ); ?>">
-					<img loading="lazy" width="440" height="330" src="<?php echo esc_url( bsc_guide_image( $guide ) ); ?>" alt="">
-					<h2><?php echo esc_html( $guide->post_title ); ?></h2>
-					<p><?php echo esc_html( wp_trim_words( get_the_excerpt( $guide ), 23 ) ); ?></p>
-					<span>Leer guía →</span>
-				</a>
-			<?php endforeach; ?>
-			</div>
-		<?php elseif ( $article ) : ?>
-			<div class="bsc-guides__body">
-				<?php the_content(); ?>
-			</div>
-			<?php
-			$items = bsc_guide_products( $guide_page->post_name );
-			if ( $items ) :
-				?>
-				<section class="bsc-guides__body" aria-label="Productos disponibles">
-					<h2>En la tienda</h2>
-					<?php foreach ( $items as $entry ) : ?>
-						<?php $item = $entry['product']; ?>
-						<div class="bsc-guides__item">
-							<?php echo wp_kses_post( $item->get_image( 'woocommerce_thumbnail', array( 'alt' => '', 'loading' => 'lazy' ) ) ); ?>
-							<div>
-								<a data-bsc-intent="guide_product" href="<?php echo esc_url( get_permalink( $item->get_id() ) ); ?>"><?php echo esc_html( $item->get_name() ); ?></a>
-								<?php if ( $entry['options'] ) : ?>
-									<?php foreach ( $entry['options'] as $choice ) : ?>
-										<a data-bsc-intent="guide_product" href="<?php echo esc_url( $choice['url'] ); ?>"><?php echo esc_html( $choice['label'] ); ?> · <?php echo wp_kses_post( wc_price( $choice['price'] ) ); ?></a>
-									<?php endforeach; ?>
-								<?php else : ?>
-									<?php echo wp_kses_post( bsc_get_product_available_price_html( $item ) ); ?>
-								<?php endif; ?>
-							</div>
-						</div>
-					<?php endforeach; ?>
-					<?php if ( 'rutina-skincare-presupuesto' === $guide_page->post_name && 3 === count( $items ) ) : ?>
-						<p><strong>Total desde <?php echo wp_kses_post( wc_price( array_sum( array_column( $items, 'price' ) ) ) ); ?> COP</strong> por las tres opciones de menor precio, sin envío. Revisa el tamaño de cada presentación.</p>
+			<div class="bsc-guides__intro">
+				<div class="bsc-guides__lead">
+					<h1><?php the_title(); ?></h1>
+					<?php if ( $article ) : ?>
+						<p><?php echo esc_html( get_the_excerpt() ); ?></p>
+						<p class="bsc-guides__credit">Por Bubbles Skin Care <span aria-hidden="true">·</span> <time datetime="<?php echo esc_attr( get_the_modified_date( DATE_W3C ) ); ?>">Actualizado el <?php echo esc_html( get_the_modified_date( 'd/m/Y' ) ); ?></time></p>
+						<a class="bsc-guides__jump" href="<?php echo $items ? '#productos-guia' : '#leer-guia'; ?>"><?php echo $items ? 'Ver productos y precios' : 'Leer la guía'; ?> <span aria-hidden="true">↓</span></a>
+					<?php else : ?>
+						<?php the_content(); ?>
+						<?php if ( 'service' === $kind ) : ?>
+							<a data-bsc-intent="consultation" class="bsc-guides__jump" href="<?php echo esc_url( bsc_get_whatsapp_url( 'asesoria' ) ); ?>">Agendar por WhatsApp</a>
+						<?php elseif ( $guides ) : ?>
+							<a class="bsc-guides__jump" href="#guias">Explorar las guías <span aria-hidden="true">↓</span></a>
+						<?php endif; ?>
 					<?php endif; ?>
-				</section>
-			<?php endif; ?>
+				</div>
+				<div class="bsc-guides__photo">
+					<img src="<?php echo esc_url( bsc_guide_image( $guide_page ) ); ?>" alt="" width="680" height="510" fetchpriority="high">
+				</div>
+			</div>
+		</div>
+		<?php if ( $article ) : ?>
+			<div class="bsc-guides__columns" id="leer-guia">
+				<div class="bsc-guides__body"><?php the_content(); ?></div>
+				<?php if ( $items ) : ?>
+					<?php get_template_part( 'template-parts/guide-products', null, array( 'items' => $items, 'slug' => $guide_page->post_name ) ); ?>
+				<?php else : ?>
+					<aside class="bsc-guides__help">
+						<h2>¿Te ayudamos a elegir?</h2>
+						<p>Cuéntanos qué usas y cuánto quieres invertir en tu rutina.</p>
+						<a class="bsc-guide-button" href="<?php echo esc_url( $service ?: home_url( '/contact-us/' ) ); ?>"><?php echo $service ? 'Ver la asesoría online' : 'Hablar con Bubbles'; ?></a>
+					</aside>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+		<?php if ( $guides ) : ?>
+			<section id="guias" aria-labelledby="titulo-guias">
+				<h2 class="bsc-guides__heading" id="titulo-guias"><?php echo $article ? 'Sigue leyendo' : 'Últimas guías'; ?></h2>
+				<div class="bsc-guides__list">
+					<?php foreach ( $guides as $guide ) : ?>
+						<a href="<?php echo esc_url( get_permalink( $guide ) ); ?>">
+							<img loading="lazy" width="440" height="330" src="<?php echo esc_url( bsc_guide_image( $guide ) ); ?>" alt="">
+							<h3><?php echo esc_html( $guide->post_title ); ?></h3>
+							<p><?php echo esc_html( wp_trim_words( get_the_excerpt( $guide ), 23 ) ); ?></p>
+							<span>Leer guía <span aria-hidden="true">→</span></span>
+						</a>
+					<?php endforeach; ?>
+				</div>
+			</section>
 		<?php endif; ?>
 	</article>
 	<div class="bsc-guide-actions">

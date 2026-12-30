@@ -111,6 +111,8 @@ foreach ( $list as $tool ) {
 	$check( ! preg_match( '/"(email|billing|shipping|address|phone|customer_id|order_id|transaction_id|meta_data|token|notes)"\s*:/i', wp_json_encode( $privacy_sample ) ), "$name no customer fields" );
 	if ( 'sales' === $name ) {
 		$check( abs( $data['total']['gross'] - $data['total']['refunds'] - $data['total']['net'] ) < 0.01, 'sales net' );
+		$check( isset( $data['ga4_delivery']['purchase']['no_client'] ) && array_sum( $data['ga4_delivery']['purchase'] ) === ( $data['channels']['web']['paid_orders'] ?? 0 ), 'GA4 coverage matches paid web orders' );
+		$check( ! preg_match( '/client_id|session_id|consent_key|measurement_id/i', wp_json_encode( $data ) ), 'No Google identifiers exposed' );
 		$check( array_sum( array_column( $data['channels'], 'paid_orders' ) ) === $data['total']['paid_orders'], 'channel totals' );
 	} elseif ( 'funnel' === $name ) {
 		$check( ! isset( $data['events']['purchase'] ) && ! isset( $data['search_days'] ), 'no raw searches or unverified purchases' );

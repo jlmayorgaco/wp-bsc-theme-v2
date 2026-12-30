@@ -35,10 +35,35 @@
   position: relative;
 }
 
-.bsc-workshops__hero > img {
+.bsc-workshops__hero img {
   height: clamp(220px, 33.5vw, 620px);
   object-fit: cover;
   object-position: 50% 59%;
+}
+
+.bsc-workshops__hero picture img,
+.bsc-workshops__hero .bsc-workshops__preview[data-art-directed] {
+  object-position: 50% 87%;
+}
+
+.bsc-workshops__hero picture {
+  display: block;
+  background: #dfcfcc url("data:image/webp;base64,UklGRvQCAABXRUJQVlA4IOgCAAAQEwCdASqAACkAPzGQvFauqiYjqBgLidAmCUAZBLgWPbuqJ7D2eBLbmHuhBMsf9WajHPAtnUUtcviiCHtI25f1DrpuQrjsprhMFdLhzYGSU8EzlhsoaMldxI2gUcOM8lMyeSsRWwVAAtC3M+Ojh+HhQkQr9XV1Mm4DsAYOt2tRcUBE+wH573w1dMHOaKy2+k/JrnIsthxqyklx0nml40GHgAD2ImtsDrd1MnidFNUeWsKRLPixqgkfs3Q6XVYuYHJOCFuxU6AGrnZ5c79ORsjdhf73nAq38arQUr7mFVfO39oV7MHrZ6DYoCzSKRXibLhXEMVBmGmKp20+Bc/9jDKkzL/uJAXhwgR5B04iqn/vS9vrgOjz9TGNJOAO1t+v8Nl3R4Pf8/cbY89x9ZKjRl9FYtLrZYe5iNfXpIw3tu2Wo3zZMW15MDQFizmp6rcaJb3CbwBQIER0LYXYtY0BLNZogJ4ZjdBK7MMwbFg6pecmujtfBJgR4y/xlnjuWkRAx7Lyajzn0ByrWMYgYPypN3XJeKU/6D9FF2U8noN5dyQ13wTIeLylHVHNpQjJvNMhP9eXvo+BHZ9oSsV9fUIE2IJRwSm3dXJWZ3E7779F07sSM+dJylwWo1dcDc2lQ0H2YqKhliURaSW7b9pJcBJ/BNuimaS4CREuj1kOf+mlrKY7LSeJyQpjSM9bsPL9im5q482hPjahBiLrMbcBivBuuFn7Mc0qERFOoJ0H+VCee793VnKFoOyT4X4HTvmJ+HedgeyJt+Dzd45DndwWCbzA/PvJ1+Xx2g2J+ftC9mkNVVln0sj8nxEsj0t+YSh9kITx5NONrKsWNokCPpiZj9kqhrUBLjao2wgwi51085KSYGdBxeSWtCOdIQCfy6choaaWj0YXDhcXmTKLH0ez4rOuChJGtzjwNCBsLj31pxP+XsjdlmSogw2qu+GRVp69F95HDDo/vVIfc6fGmEGjImDPPMFbMO4XBqaAAAA=") 50% 87%/cover;
+}
+
+.bsc-workshops__card > img[data-workshop-preview] {
+  background: #ead9d6 url("data:image/webp;base64,UklGRnYBAABXRUJQVlA4IGoBAABwCACdASowACoAPwFysVKrJqSipytpYCAJQBkMAYW6PvgrHzz8UL/jI6n2vK8N81h8PQUB+VELruzRypcn3J1FpFrXe6cC1dKEszAAANSvoZnA+yhemqv3RRp+CljRYmLC+gGYpsmKO9C3N1tiFh/I7CG7D1SVkCs5fMpIHdjhYo/lTJ2EVHli15x9O8LLyqmWSjtKN5ITEUKQejn8lZO2cO4yV1KGs4gthgMWN52ZC24H/zi0qUnbdBXiNlckBgB+j7KTzP7msEfbSDUcq6CJsoMCl7spjilpVM0xS1/yqMAGZSClOPNXC7KzpUKhGUp1XCRajTBN6vreo5TLPdCOGYdQ02wfx4LOc4OrADX7XAQdlJZOwmeGxDW1PWdZHGPBapF0lVPSjl7IcfUAmhwK1mKTsDJpIWVLAN4JCl6VT/kzXA9jV1lVF/vmwuciFm2wrDKgTMc7ws0YO8KLp4PhZWHakvF/rsAAAA==") 50% 17%/cover;
+}
+
+.bsc-workshops__photo-band img[data-workshop-preview] {
+  background: #ead9d6 url("data:image/webp;base64,UklGRrABAABXRUJQVlA4IKQBAAAQCgCdASowACgAPwF8sVSrJ6QjJzgKSWAgCUAY1efUYEZ5uLlvVWulfNbIUc9Lpy+oMLv7xPLZ+CMtq+yxwfrlWPOIfPB5y+dBJH9YwH/yO9J2eDcmTjkwAAD+83/C/95TWhf4jUgwqXXeIV292JWGcCe5ekiLLBygOYVVvKMDcrm1FJEMCcYTttpCY0w+bCjDWuHtY9cLwkfLxAqCyaglkFBn2At7UUsEXhf8AWk7toaCrMzgg+uZOv+O977qqikGSkmjbHnjoMT8VK5C1nrFu5Pm3krkIzWPmJ/cAxbZR782z/X611r3NJCXoNqOhiGqirw5ipvSF4u0Y8L1LuikcF3E8HCr16fSbsqLFrjQang0aJTwoPOnSnjK/KSiqHcb9lok0hBNpp6FnOkpnbbUvaviry7J24l2GeBOOrFyjBqnskzW696W4zAAuS6o898EjKpQWHCMjkCyW6NywakcMYqSs8epP2ckFhRGfTUFjAsysnZOfk+jKH8wfdm77GJvsIdEhKjwwtwFGjJdSVn+D01yDvlg+lLtlSyFo8hUZWB/gAA=") 76% 4.1%/cover;
+}
+
+.bsc-workshops__preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 .bsc-workshops__hero-cta {
@@ -49,6 +74,11 @@
   white-space: nowrap;
 }
 
+@media (min-width: 761px) {
+  .bsc-workshops__hero picture + .bsc-workshops__hero-cta {
+    bottom: 24%;
+  }
+}
 .bsc-workshops .bsc-workshops__button:where(:not(.hero__button)) {
   display: inline-flex;
   align-items: center;
@@ -867,8 +897,11 @@
   .bsc-workshops__agenda-layout, .bsc-workshops__help {
     grid-template-columns: minmax(0, 1fr);
   }
-  .bsc-workshops__hero > img {
+  .bsc-workshops__hero img {
     height: clamp(210px, 52vw, 360px);
+  }
+  .bsc-workshops__hero picture {
+    background-image: url("data:image/webp;base64,UklGRlICAABXRUJQVlA4IEYCAABQDwCdASpgACwAPzGCulQuqCWjLjgLMdAmCWMAyuiZflehnbrM/if6TbLc8EojCDnCD/hj6JA5R0+r6607gKoEpNOlraHhHyEbM1iD8Xv6s+OcVigE6Oer0IWGmyc0ourmmjEZWsYv2R9p/eHuOSvekbduLg1YOtwsInz1M5RY/KoAAADR7SaG3fJTn/oOPS3y/FzLj4K4F5cG5OpMEO0UYxpQ+7IzefI7Gbp2Vb6u4pXUzEAgQZJOXVTgT/D9rl94piUHD1xckRftAkCgGOa31gkp2MvMTmXZ1oOV0OSYxTn1Fm6Wmfh7bgk73Nxitraxg4IxR1XQRhmmMz3UTXrbtue9PC972YeB2Mm385Qo0wp1Gl1m8zOOrn5TG/zZSFT5DCYmbJ5DnAav4+RIRAKf5dBLsYu3baYzPFN0EQDRAmMIPpniazMDsh+6RrjKlr4XmIwPQd8VAlUjWyCV0MF8mOSObqTMuDML1o/KD+x32LJP3myLCzjmhPlwjNtj7/HNgKY5uqnfwfInAvLxEQLqsvzYHiQK7WN+nsoJd8BmYjgxkXBqtBxQf8L7P+k9lChhMDO1K0C6BTUFxUkS6OA9tXhSFYNrQG6TOQbkVtZRf20O8a5Youiih2GQ9tdiiUupmIC2wAQfmNvsrqNpNBleLCPuosj5NvoM6qM3pzSCqbO1wJw/wu0jZvr38x0O2pBm6fAfloQbMwzNJcafWESZcPCDebUdW6zeeSs3FyYGH84bgqcJ4sCI+PtAZZeYERh9XqMAAAA=");
   }
   .bsc-workshops__agenda {
     scroll-margin-top: 64px;

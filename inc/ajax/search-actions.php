@@ -233,6 +233,13 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 		$aliases = array(
 			'crema' => 'cream', 'cremas' => 'cream', 'tonico' => 'toner', 'tonicos' => 'toner',
 			'limpiador' => 'cleanser', 'limpiadores' => 'cleanser', 'ampolla' => 'ampoule', 'ampollas' => 'ampoule',
+			'suero' => 'serum', 'sueros' => 'serum', 'esencia' => 'essence', 'esencias' => 'essence',
+			'mascarilla' => 'mask', 'mascarillas' => 'mask', 'limpiador en aceite' => 'cleansing oil',
+			'aceite limpiador' => 'cleansing oil', 'balsamo limpiador' => 'cleansing balm',
+			'contorno de ojos' => 'eye cream', 'crema de ojos' => 'eye cream', 'agua micelar' => 'micellar',
+			'acido hialuronico' => 'hyaluronic acid', 'acido kojico' => 'kojic acid', 'niacinamida' => 'niacinamide',
+			'celimacs' => 'celimax', 'sungbon editor' => 'sungboon editor', 'niacimida' => 'niacinamide',
+			'serun' => 'serum', 'ampoulle' => 'ampoule', 'tonner' => 'toner',
 		);
 		$translated = isset( $aliases[ $term ] )
 			? $fetch( array( 's' => $aliases[ $term ], 'search_columns' => array( 'post_title' ) ) )
