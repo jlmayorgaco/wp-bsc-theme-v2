@@ -1095,11 +1095,11 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-05 · Unificar los textos de confianza con «+8 años de experiencia»
 
-- [ ] P0 · Contenidos · 0–1 d · Depende de -
+- [x] P0 · Contenidos · 0–1 d · Depende de -
 - Reemplazar «Más de 5 años» del checkout (`components/checkout/class-bsc-checkout-main-view.php`), la descripción SEO `bsc_seo_default_description` («+15 años») y cualquier otra mención en tema, páginas, correos, datos estructurados y chat. Revisar con Dirección la frase de la fundadora en `components/product-category.php` («Hace más de 15 años probé…»), que habla de su historia personal. Conservar el umbral de envío gratis en COP 300.000 en todos los textos.
 - **Aceptación.** Búsqueda en código y en la base sin otra antigüedad que «+8 años», salvo la frase personal si Dirección la aprueba. Portada, ficha, checkout, FAQ y metadatos coinciden en antigüedad, envío y medios de pago.
 - Avance · 2026-12-29 · El primer diagnóstico situó el cambio de la descripción SEO en VEN-12. La frase personal de la fundadora espera decisión de Dirección. 30 dic · La revisión de los archivos encontró la FAQ dañada y la banda de checkout con cinco años. Ambas plantillas se corrigieron y pasaron la prueba de renderizado. La antigüedad de la portada está en blogdescription, no en bsc_seo_default_description.
-- Bloqueo · Decisión y publicación · Validar el relato personal de la fundadora con Dirección, actualizar la descripción general de WordPress y comprobar los textos después de publicar.
+- Evidencia · 2026-12-30 · Dirección confirmó que solo la historia personal de la fundadora conserva los 15 años. FAQ, checkout y las dos fuentes de la descripción comercial usan «+8 años de experiencia» en MVP2. El filtro de presentación conserva el texto original en administración. Se comprobó el umbral de COP 300.000, se revisaron páginas, fichas y metadatos locales y se ensayó la descripción pública en WordPress local sin escribir opciones. El dato guardado en producción se corrige en VEN-12.
 
 ###### VEN-06 · Mostrar existencias y plazo de entrega en la ficha
 
@@ -1151,6 +1151,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - **Aceptación.** Antes y después del lote: portada, categoría, ficha, bolsa y checkout responden en móvil, Wompi abre y no se crea ningún pedido real. Primera visita móvil muestra el aviso y, al aceptar, GA4 recibe la visita en Tiempo real. Reversión ensayada. Sin `git push` ni cambios fuera del lote aprobado.
 
 - Control de VEN-02 · Comparar los conteos del XML, el mapa y los listados antes y después del release. Verificar la ficha directa del agotado, las variantes parciales y la recuperación del mismo ID en la próxima reposición natural, sin editar stock. Registrar la lectura de Merchant Center en CAP-07.
+- Control de VEN-05 · Guardar la descripción original de WordPress para reversión. En `blogdescription` sustituir únicamente la afirmación comercial «+15 años de experiencia» por «+8 años de experiencia». Revisar también `bsc_seo_default_description` si existe. Purgar la caché y comprobar descripción, Open Graph, Twitter, FAQ y checkout. Conservar los 15 años del testimonio personal.
 
 ##### Fase 1 · Data warehouse y conciliación
 

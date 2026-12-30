@@ -28,7 +28,7 @@ class BSC_Checkout_Main_View {
 		),
 		array(
 			'icon' => '6ICONOS_CHECKOUT.png',
-			'copy' => 'Más de <strong>8 años de experiencia</strong> en K-beauty',
+			'copy' => '<strong>+8 años de experiencia</strong> en K-beauty',
 		),
 		array(
 			'icon' => '7ICONOS_CHECKOUT.png',
