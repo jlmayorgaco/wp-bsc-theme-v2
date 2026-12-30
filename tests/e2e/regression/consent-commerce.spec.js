@@ -100,6 +100,9 @@ for (const [analytics, ads] of [[false, false], [true, false], [false, true], [t
     await page.locator('form [data-bsc-cookie-reject]').click();
     await expect.poll(async () => (await page.context().cookies(origin))
       .filter(cookie => [ga, meta].includes(cookie.name) && cookie.value === 'denied').length).toBe(2);
+    // Revoking Meta already navigates out of the private view. Wait for it
+    // before revisiting the public page so the two navigations cannot race.
+    if (ads) await page.waitForURL(origin + path);
     await page.goto(origin + path);
     expect(await preferences(page)).toEqual({ tracker: false, items: 0, meta: false });
   });

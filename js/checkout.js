@@ -325,7 +325,7 @@ jQuery(function ($) {
     if (!form) return;
     Object.entries(fields).forEach(([name, hint]) => {
       const field = form.elements.namedItem(name);
-      if (field && !field.getAttribute('autocomplete')) field.setAttribute('autocomplete', hint);
+      if (field instanceof Element && !field.getAttribute('autocomplete')) field.setAttribute('autocomplete', hint);
     });
   }
 

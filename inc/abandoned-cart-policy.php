@@ -67,8 +67,8 @@ function bsc_abandoned_cart_has_open_payment_order( array $row ): bool {
 			array(
 				'customer_id' => $customer_id,
 				'status'      => array( 'pending', 'on-hold' ),
-				'limit'       => 20,
-				'return'      => 'objects',
+				'limit'       => 1,
+				'return'      => 'ids',
 			)
 		);
 		if ( ! is_array( $orders ) ) {
