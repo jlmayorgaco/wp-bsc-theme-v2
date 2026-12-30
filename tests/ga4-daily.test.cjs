@@ -83,6 +83,16 @@ test('checkout error stage breakdown accepts only allowlisted aggregate codes', 
   assert.equal(results.notes.some(note => /no entregó un desglose utilizable/.test(note)), false);
   assert.throws(() => report(fixture(['checkout_error', 4]), days, stageFixture(['free_text', 4])));
 });
+test('daily stage coverage keeps missing, partial and contradictory data distinct', () => {
+  const aggregate = fixture(['checkout_error', 4]);
+  const [partial, missing] = report(aggregate, days, stageFixture(['shipping', 2], ['order_review', 1])).daily;
+  assert.deepEqual(partial.checkout_error_coverage, { classified: 3, unclassified: 1 });
+  assert.equal(missing.checkout_errors_by_stage, null);
+  assert.deepEqual(missing.checkout_error_coverage, { classified: null, unclassified: null });
+  const mismatch = report(aggregate, days, stageFixture(['shipping', 5])).daily[0];
+  assert.equal(mismatch.checkout_error_coverage.unclassified, null);
+  assert.match(mismatch.checks.join(), /supera/);
+});
 test('stage detail falls back when the custom dimension is missing or has no data', async () => {
   const run = async stageResponse => readDaily({ ...base, request: async (_url, options) => {
     const body = JSON.parse(options.body);

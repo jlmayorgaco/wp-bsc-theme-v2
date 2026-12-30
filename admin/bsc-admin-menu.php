@@ -831,9 +831,13 @@ function bsc_render_settings_page(): void {
 			wp_die( esc_html__( 'Solicitud no válida.', 'bsc-2-0' ) );
 		}
 
-		$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ?? '573156922859' ) );
-
-		update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		if ( isset( $_POST['bsc_whatsapp_number'] ) && is_string( $_POST['bsc_whatsapp_number'] ) ) {
+			$bsc_whatsapp_number = sanitize_text_field( wp_unslash( $_POST['bsc_whatsapp_number'] ) );
+			update_option( 'bsc_whatsapp_number', preg_replace( '/[^0-9]/', '', $bsc_whatsapp_number ) );
+		}
+		if ( isset( $_POST['bsc_whatsapp_messages'] ) && is_array( $_POST['bsc_whatsapp_messages'] ) ) {
+			update_option( 'bsc_whatsapp_messages', bsc_clean_whatsapp_messages( wp_unslash( $_POST['bsc_whatsapp_messages'] ) ) );
+		}
 		update_option( 'bsc_contact_email', sanitize_email( wp_unslash( $_POST['bsc_contact_email'] ?? '' ) ) );
 		update_option( 'bsc_creator_email', sanitize_email( wp_unslash( $_POST['bsc_creator_email'] ?? '' ) ) );
 		update_option( 'bsc_free_shipping_threshold', max( 0, intval( wp_unslash( $_POST['bsc_free_shipping_threshold'] ?? 300000 ) ) ) );
@@ -915,11 +919,28 @@ function bsc_render_settings_page(): void {
 					<th><label for="bsc_whatsapp_number">Número de WhatsApp</label></th>
 					<td>
 						<input type="text" id="bsc_whatsapp_number" name="bsc_whatsapp_number"
-							value="<?php echo esc_attr( get_option( 'bsc_whatsapp_number', '573156922859' ) ); ?>"
-							class="regular-text" placeholder="573156922859">
-						<p class="description">Solo números, con código de país. Ej: 573156922859</p>
+							value="<?php echo esc_attr( bsc_get_whatsapp_number() ); ?>"
+							class="regular-text" inputmode="numeric">
+						<p class="description">Escribe solo números, con el código de país.</p>
 					</td>
 				</tr>
+				<?php
+				$whatsapp_labels = array(
+					'general' => 'WhatsApp de portada y páginas generales',
+					'product' => 'WhatsApp de la ficha de producto',
+					'support' => 'WhatsApp de soporte y contacto',
+				);
+				$whatsapp_messages = bsc_get_whatsapp_messages();
+				foreach ( $whatsapp_labels as $context => $label ) :
+					?>
+					<tr>
+						<th><label for="bsc_whatsapp_<?php echo esc_attr( $context ); ?>"><?php echo esc_html( $label ); ?></label></th>
+						<td>
+							<textarea id="bsc_whatsapp_<?php echo esc_attr( $context ); ?>" name="bsc_whatsapp_messages[<?php echo esc_attr( $context ); ?>]" rows="2" class="large-text"><?php echo esc_textarea( $whatsapp_messages[ $context ] ); ?></textarea>
+							<p class="description">Deja el campo vacío y guarda para recuperar el mensaje original.</p>
+						</td>
+					</tr>
+				<?php endforeach; ?>
 				<tr>
 					<th><label for="bsc_contact_email">Email de contacto</label></th>
 					<td>

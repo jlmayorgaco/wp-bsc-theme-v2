@@ -188,6 +188,26 @@ test('@webkit checkout errors are counted without text or customer data, only wi
   }
 });
 
+test('@webkit checkout uses the current shipping notice without reading its contents', async ({ page, context }) => {
+  await storefront(context);
+  for (const allowed of [true, false]) {
+    if (!allowed) await context.addCookies([{ url: origin, name: ga, value: 'denied' }]);
+    await page.goto(origin + '/radio/');
+    const signals = await page.evaluate(() => {
+      const group = document.createElement('div');
+      group.className = 'woocommerce-NoticeGroup-checkout';
+      document.querySelector('form[name="checkout"]').prepend(group);
+      for (const code of ['shipping', 'shipping', 'unexpected']) {
+        group.innerHTML = '<li data-bsc-checkout-stage="' + code + '">shipping sample@example.test</li>';
+        window.jQuery(document.body).trigger('checkout_error', [group.innerHTML]);
+      }
+      return window.measurements.filter(args => args[1] === 'checkout_error');
+    });
+    expect(signals).toEqual(allowed ? ['shipping', 'order_submission']
+      .map(stage => ['event', 'checkout_error', { send_to: 'G-TEST', checkout_stage: stage }]) : []);
+  }
+});
+
 test('@webkit stages are allowlisted and deduplicated independently with consent', async ({ page, context }) => {
   await storefront(context);
   for (const allowed of [true, false]) {
@@ -213,13 +233,15 @@ test('@webkit Wompi signals never carry a payment URL or imply a confirmed trans
       const send = state => document.dispatchEvent(new CustomEvent('bsc:wompi', { detail: { state, id: 'secret', url: location.href } }));
       send('closed');
       document.body.insertAdjacentHTML('beforeend', '<button data-bsc-wompi-open></button>');
-      ['load_error', 'load_error', 'web_checkout', 'opening', 'waiting', 'return', 'APPROVED', 'secret'].forEach(send);
+      ['load_error', 'load_error', 'unavailable', 'open_error', 'timeout', 'timeout', 'web_checkout',
+        'opening', 'waiting', 'return', 'APPROVED', 'DECLINED', 'secret'].forEach(send);
       return window.measurements;
     });
-    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED/);
+    expect(JSON.stringify(calls)).not.toMatch(/789|secret|sample|order-pay|APPROVED|DECLINED/);
     const signals = calls.filter(args => args[0] === 'event' && args[1] !== 'begin_checkout');
-    expect(signals).toEqual(allowed ? ['load_error', 'web_checkout', 'opening', 'waiting', 'return']
-      .map(state => ['event', state === 'load_error' ? 'checkout_error' : 'wompi_step',
+    const failures = ['load_error', 'unavailable', 'open_error', 'timeout'];
+    expect(signals).toEqual(allowed ? [...failures, 'web_checkout', 'opening', 'waiting', 'return']
+      .map(state => ['event', failures.includes(state) ? 'checkout_error' : 'wompi_step',
         { send_to: 'G-TEST', checkout_stage: 'wompi_' + state }]) : []);
   }
 });

@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const { readClient } = require('../tools/bsc-ga4-connect.cjs');
 const { clientOf, exchange, loginUrl, authorize, scope, protect } = require('../tools/bsc-ga4-connect.cjs');
 const { runDaily } = require('../tools/bsc-ga4-daily.cjs');
 const client = { client_id: 'test.apps.googleusercontent.com', client_secret: 'fake-desktop-value' };
@@ -74,4 +75,24 @@ test('Windows protects data for the current user without plaintext files', { ski
   const encrypted = protect(secret, true);
   assert.equal(encrypted.includes(secret), false);
   assert.equal(protect(encrypted, false).toString('utf8'), secret);
+});
+
+test('renew uses the protected desktop client for the same property only', { skip: process.platform !== 'win32' }, () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const before = process.env.LOCALAPPDATA;
+  const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'ga4-renew-'));
+  const dir = path.join(temp, 'BSC', 'ga4');
+  const file = path.join(dir, 'reports.dpapi');
+  try {
+    process.env.LOCALAPPDATA = temp;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, protect(JSON.stringify({ installed: client, property: '12345', refresh_token: 'stub' }), true));
+    assert.deepEqual(readClient('--renew', '12345'), client);
+    assert.throws(() => readClient('--renew', '11111'), /perfil local/);
+  } finally {
+    process.env.LOCALAPPDATA = before;
+    fs.rmSync(file, { force: true });
+    for (const d of [dir, path.dirname(dir), temp]) fs.rmdirSync(d);
+  }
 });
