@@ -1,6 +1,6 @@
 # BSC MCP
 
-El servidor está en WordPress y ofrece seis informes de producción. Para consultar la tienda desde este proyecto, usa las herramientas de `bsc_production`. Si una sesión anterior no las muestra, usa el cliente REST de PowerShell. Ambos funcionan sin navegar por el administrador.
+El servidor está en WordPress y ofrece siete informes de producción. Para consultar la tienda desde este proyecto, usa las herramientas de `bsc_production`. Si una sesión anterior no las muestra, usa el cliente REST de PowerShell. Ambos funcionan sin navegar por el administrador.
 
 ## Consultas
 
@@ -12,6 +12,9 @@ El servidor está en WordPress y ofrece seis informes de producción. Para consu
 | `bsc_products` | `products?from=2026-12-01&to=2026-12-29&limit=10` | Productos publicados por unidades vendidas antes de devoluciones. Admite entre 1 y 50 |
 | `bsc_inventory` | `inventory?state=low&page=1` | Catálogo publicado sin talleres. Incluye SKU, precio y existencias por ubicación cuando están disponibles |
 | `bsc_carts` | `carts` | Conteos actuales de carritos conservados por BSC. Las categorías pueden solaparse |
+| `bsc_funnel` | `funnel?from=2026-12-01&to=2026-12-29&page=1` | Actividad web agregada, pedidos web por origen, dispositivo y envío, unidades por producto y canal |
+
+En `bsc_funnel` los eventos de navegación no son sesiones ni usuarios únicos. El inicio de checkout puede incluir una visita con carrito vacío. Los grupos de `web` cuentan pedidos por creación, con su estado de pago actual en la moneda de la tienda. Los importes sin verificar pueden incluir reintentos. No los sumes a la facturación. Las unidades pagadas en `items` siguen la fecha de pago. Las unidades añadidas son cantidades y pueden diferir del número de acciones de añadir. Sigue `next_page` y une los productos por ID con inventario. Los totales son del período completo y se repiten en cada página. El informe omite consultas de búsqueda individuales, identificadores de persona y eventos de compra sin verificación.
 
 Para «hoy» o «ayer», consulta primero `bsc_status`. Usa fechas inclusivas en la zona de la tienda. Cada consulta admite hasta 93 días y 3000 registros por conjunto. Para períodos más largos, usa intervalos sin solapamiento y vuelve a calcular el ticket medio con los totales.
 
@@ -23,6 +26,7 @@ En inventario, `counts` es global y `matched` corresponde al filtro. Sigue `next
 .\tools\bsc-report.ps1 status
 .\tools\bsc-report.ps1 sales -From 2026-12-01 -To 2026-12-29
 .\tools\bsc-report.ps1 inventory -State low -Page 1
+.\tools\bsc-report.ps1 funnel -From 2026-12-01 -To 2026-12-29 -Page 1
 ```
 
 ## Instalación y revocación

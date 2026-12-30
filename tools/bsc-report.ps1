@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory,Position=0)]
-    [ValidateSet('status','sales','orders','products','inventory','carts')]
+    [ValidateSet('status','sales','orders','products','inventory','carts','funnel')]
     [string] $Report,
     [ValidatePattern('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')] [string] $From,
     [ValidatePattern('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$')] [string] $To,
@@ -13,10 +13,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Report = $Report.ToLowerInvariant()
-$dated = $Report -in 'sales','orders','products'
+$dated = $Report -in 'sales','orders','products','funnel'
 if ($dated -and (-not $From -or -not $To)) { throw 'Provide -From and -To in YYYY-MM-DD.' }
 if (-not $dated -and ($From -or $To)) { throw 'This report uses a current snapshot.' }
-if ($Report -ne 'inventory' -and ($State -or $Page)) { throw 'State and Page only apply to inventory.' }
+if ($Report -ne 'inventory' -and $State) { throw 'State only applies to inventory.' }
+if ($Report -notin 'inventory','funnel' -and $Page) { throw 'Page only applies to inventory or funnel.' }
 if ($Report -ne 'products' -and $Limit) { throw 'Limit only applies to products.' }
 $filters = @()
 foreach ($name in 'From','To','State','Page','Limit') {

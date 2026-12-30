@@ -64,7 +64,8 @@ $check( 400 === $request( 'status', array( '_jsonp' => 'test' ) )->get_status(),
 $check( 400 === $request( 'carts', array( 'email' => 'no' ) )->get_status(), 'unknown filters' );
 $rpc = array( 'jsonrpc' => '2.0', 'id' => 0 );
 $list = $request( 'mcp', $rpc + array( 'method' => 'tools/list' ) )->get_data()['result']->tools;
-$check( 6 === count( $list ), 'tool count' );
+$check( 7 === count( $list ), 'tool count' );
+$check( 400 === $request( 'funnel', array( 'from' => '2026-01-01', 'to' => '2026-01-31', 'query' => 'private' ) )->get_status(), 'no raw query filter' );
 $check( 202 === $request( 'mcp', array( 'jsonrpc' => '2.0', 'method' => 'notifications/initialized' ) )->get_status(), 'notification' );
 $check( -32601 === $request( 'mcp', $rpc + array( 'method' => 'orders/update' ) )->get_data()['error']['code'], 'reject unknown method' );
 $call = $rpc + array( 'method' => 'tools/call' );
@@ -98,6 +99,10 @@ foreach ( $list as $tool ) {
 	if ( 'sales' === $name ) {
 		$check( abs( $data['total']['gross'] - $data['total']['refunds'] - $data['total']['net'] ) < 0.01, 'sales net' );
 		$check( array_sum( array_column( $data['channels'], 'paid_orders' ) ) === $data['total']['paid_orders'], 'channel totals' );
+	} elseif ( 'funnel' === $name ) {
+		$check( ! isset( $data['events']['purchase'] ) && ! isset( $data['search_days'] ), 'no raw searches or unverified purchases' );
+		$check( array_sum( array_column( $data['daily'], 'view_item' ) ) === $data['events']['view_item'], 'consistent daily events' );
+		$check( count( $data['items'] ) <= 50 && ! str_contains( wp_json_encode( $data ), '_wc_order_attribution' ), 'bounded and redacted' );
 	} elseif ( 'inventory' === $name ) {
 		$check( count( $data['items'] ) <= 50 && array_sum( $data['counts'] ) === $data['matched'], 'inventory cap' );
 		$low = $request( 'inventory', array( 'state' => 'low', 'page' => '1' ) )->get_data();
