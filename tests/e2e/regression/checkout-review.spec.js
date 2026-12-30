@@ -35,6 +35,10 @@ async function startCheckout(page, baseURL, slug = 'prep-cicaronic-toning-essenc
     const url = new URL(req.url());
     const action = url.searchParams.get('wc-ajax') || new URLSearchParams(req.postData()).get('action');
     if (url.origin !== origin || action === 'checkout' || /order-pay|store\/v1\/checkout/.test(url.pathname)) return route.abort();
+    // A slower device can reach the optional chat timer. Do not contact a live assistant.
+    if (url.pathname === '/wp-json/bsc-chat/v1/web/nudge') {
+      return route.fulfill({ json: { nudge: { show: false } } });
+    }
     if (analytics && url.pathname.endsWith('/js/analytics.js')) {
       // Only the GA adapter is simulated. Keep the real theme, cart, shipping and payment form.
       const script = require('node:fs').readFileSync('js/analytics.js', 'utf8');
