@@ -1,0 +1,37 @@
+.bsc-admin-campaigns__form {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin-bottom: 12px;
+}
+
+.bsc-admin-campaigns__form input[type=text],
+.bsc-admin-campaigns__form input[type=search],
+.bsc-admin-campaigns__form select {
+  width: 100%;
+}
+
+.bsc-admin-campaigns__table {
+  min-width: 960px;
+}
+
+.bsc-admin-campaigns__url {
+  width: 100%;
+}
+
+.bsc-admin-campaigns__inline {
+  display: inline-block;
+  margin-left: 8px;
+}
+
+.bsc-admin-campaigns__results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bsc-admin-campaigns [hidden] {
+  display: none !important;
+}
+
+/*# sourceMappingURL=bsc-campaign-links.css.map */
