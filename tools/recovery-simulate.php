@@ -51,7 +51,12 @@ for ( $index = 0, $count = count( $args ); $index < $count; ++$index ) {
 
 if ( isset( $options['example'] ) && ! array_intersect( array_keys( $options ), array( 'initial', 'latest', 'input' ) ) ) {
 	$initial = array(
-		'carts' => array( array( 'id' => 'synthetic-cart-a', 'customer_id' => 101, 'consent' => true, 'email_valid' => true, 'valid' => true, 'idle_hours' => 12 ) ),
+		'carts' => array(
+			array( 'id' => 'synthetic-cart-a', 'customer_id' => 101, 'consent' => true, 'email_valid' => true, 'valid' => true, 'idle_hours' => 12 ),
+			// La misma persona por WhatsApp y quien ya tiene un pedido pendiente: ninguno suma otro contacto.
+			array( 'id' => 'synthetic-cart-a-wa', 'customer_id' => 101, 'channel' => 'whatsapp', 'phone' => '3000000101', 'consent' => array( 'whatsapp' => true ), 'phone_valid' => true, 'valid' => true, 'idle_hours' => 12 ),
+			array( 'id' => 'synthetic-cart-b-wa', 'customer_id' => 202, 'channel' => 'whatsapp', 'phone' => '3000000202', 'consent' => array( 'whatsapp' => true ), 'phone_valid' => true, 'valid' => true, 'idle_hours' => 12 ),
+		),
 		'orders' => array( array( 'id' => 'synthetic-order-a', 'customer_id' => 202, 'status' => 'pending', 'needs_payment' => true, 'consent' => true, 'email_valid' => true, 'valid' => true, 'fingerprint' => 'synthetic-items-a' ) ),
 	);
 	$latest = array(
