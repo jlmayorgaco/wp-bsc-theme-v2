@@ -92,8 +92,13 @@ WC()->customer = new WC_Customer( 0, true );
 $cart          = WC()->cart;
 $zones         = array(
 	array( 'Cundinamarca', '11001000', 10000 ),
+	array( 'Cundinamarca', 'CARTAGENA, ZIPACON (C/MARCA) (25898006)', 10000 ),
+	array( 'Bolivar', 'CARTAGENA (BOL) (13001000)', 18000 ),
+	array( 'Caqueta', 'CARTAGENA DEL CHAIRA (CAQ) (18150000)', 18000 ),
 	array( 'Antioquia', '05001000', 18000 ),
 	array( 'San Andres y Providencia', '88001000', 38000 ),
+	array( 'San Andres y Providencia', '88564000', 38000 ),
+	array( 'San Andres y Providencia', 'SANTA CATALINA, PROVIDENCIA (S/ANDRES) (88564006)', 38000 ),
 );
 
 $cart->set_cart_contents( array( 'unit' => bsc_test_shipping_item( 310000 ) ) );

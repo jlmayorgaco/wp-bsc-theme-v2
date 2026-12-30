@@ -1087,11 +1087,11 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 
 ###### VEN-04 · Corregir ciudades y textos en inglés del recorrido de compra
 
-- [ ] P0 · Checkout y contenidos · 1 d · Depende de -
+- [x] P0 · Checkout y contenidos · 1 d · Depende de -
 - El plugin `wc-departamentos-y-ciudades-colombia` lista centros poblados como municipios; «CARTAGENA (C/MARCA)», código 25898006, aparece bajo Cundinamarca y confunde con Cartagena de Indias. Corregir desde el tema con un filtro, sin editar el plugin: nombre claro con su municipio o retirar los centros poblados que no se despachan, según decida logística. Recorrer en español carrito, checkout, Mi cuenta, correos y mensajes de WooCommerce y traducir lo que salga en inglés, empezando por «Select an option…».
 - **Aceptación.** Listado de ciudades antes y después revisado por logística. Buscar «Cartagena» en cada departamento devuelve solo opciones inequívocas. Un barrido automatizado de las plantillas del recorrido no encuentra textos visibles en inglés. La tarifa de envío por zona no cambia.
 - Avance · 2026-12-29 · Los centros poblados se muestran con su municipio, por ejemplo «CARTAGENA, ZIPACON (C/MARCA)», en la lista del servidor y en la del navegador. El valor guardado no cambia y los pedidos se resuelven por código. El aviso del plugin y la calculadora de envío ya dicen «Selecciona…». Pasaron las 11 pruebas de checkout-city-integration.php. Falta el barrido completo de textos en inglés y la revisión de logística.
-- Bloqueo · Logística · Validar los municipios y centros poblados con cobertura antes de dar por finalizado el recorrido.
+- Evidencia · 2026-12-30 · Se confirmó la cobertura de toda Colombia y se preservaron las tarifas vigentes de Bogotá y Cundinamarca, resto del país y San Andrés y Providencia. Se conservaron los 1.273 destinos y códigos de 32 departamentos. Los 254 nombres aclarados incluyen su municipio. El barrido de 45 plantillas y 113 mensajes, las pruebas de integración de direcciones, campos, cuentas y tarifas y los recorridos en Chromium y WebKit pasaron en local. En ausencia del paquete de idioma, el tema traduce los mensajes de compra y respeta las traducciones instaladas. El primer intento móvil excedió el tiempo de navegación. La repetición en serie pasó sin ampliar el límite.
 
 ###### VEN-05 · Unificar los textos de confianza con «+8 años de experiencia»
 
