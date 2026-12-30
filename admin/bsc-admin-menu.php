@@ -870,6 +870,7 @@ function bsc_render_settings_page(): void {
 			'owner'       => sanitize_text_field( wp_unslash( $_POST['bsc_stock_alerts_owner'] ?? 'Compras' ) ),
 		) );
 		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_complementary_enabled', isset( $_POST['bsc_complementary_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
 		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
 			// Accept a number or a range such as 1-3; store the range with an en dash.
@@ -1072,6 +1073,16 @@ function bsc_render_settings_page(): void {
 						Activar el shortcode [bsc_guia_piel].
 						</label>
 						<p class="description">Recorrido opcional por tipo de piel, necesidad y presupuesto. No guarda respuestas. Apagado, el shortcode no muestra nada. Pega [bsc_guia_piel] en una página para publicarlo.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Complétalo con</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_complementary_enabled" value="1" <?php checked( (bool) get_option( 'bsc_complementary_enabled', 0 ) ); ?>>
+							Sugerir 2 a 4 productos complementarios en la ficha y en la bolsa.
+						</label>
+						<p class="description">Solo muestra productos disponibles que elegiste en el archivo inc/product/complement-rules.php. Cada uno se añade con un toque y se puede quitar. Apagado, la tienda no muestra el bloque.</p>
 					</td>
 				</tr>
 				<tr>

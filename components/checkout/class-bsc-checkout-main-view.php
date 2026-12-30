@@ -77,6 +77,10 @@ class BSC_Checkout_Main_View {
 							$cart_renderer = new BSC_Checkout_Cart();
 							$cart_renderer->render();
 
+							if ( function_exists( 'bsc_render_complementary' ) ) {
+								bsc_render_complementary( 'bag' );
+							}
+
 							$coupons_renderer = new BSC_Checkout_Coupon();
 							$coupons_renderer->render();
 

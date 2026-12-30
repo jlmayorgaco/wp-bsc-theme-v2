@@ -220,6 +220,8 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<?php bsc_render_product_availability( $product, ! empty( $color_variants ) || ! empty( $size_variants ) ); ?>
 		<?php endif; ?>
 
+		<?php if ( $product->is_in_stock() ) { bsc_render_complementary( 'product', array( (int) $product_id ) ); } ?>
+
 		<div class="bsc__product-meta">
 			<?php $meta_renderer->render(); ?>
 		</div>
