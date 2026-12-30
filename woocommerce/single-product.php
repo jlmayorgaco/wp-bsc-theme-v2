@@ -41,6 +41,18 @@ $shopping_choice = bsc_shopping_selected( $product );
 $variant_matrix = function_exists( 'bsc_get_product_variant_matrix_public_data' )
 	? bsc_get_product_variant_matrix_public_data( (int) $product_id )
 	: array();
+// Match storefront tax settings, including options inheriting the product price.
+foreach ( $variant_matrix as $index => $row ) {
+	foreach ( array( 'price', 'regular_price', 'sale_price' ) as $field ) {
+		$amount = $row[ $field ] ?? '';
+		if ( 'price' === $field && '' === $amount ) {
+			$amount = $product->get_price();
+		}
+		$variant_matrix[ $index ][ 'display_' . $field ] = is_numeric( $amount )
+			? wc_get_price_to_display( $product, array( 'price' => (float) $amount ) )
+			: '';
+	}
+}
 $color_variants = function_exists( 'bsc_get_product_color_variants' )
 	? bsc_get_product_color_variants( (int) $product_id )
 	: array();
@@ -123,11 +135,6 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<?php endif; ?>
 		</div>
 
-		<div class="bsc__product-shortdesc">
-			<h2 class="screen-reader-text">Descripción de <?php echo esc_html( $product->get_name() ); ?></h2>
-			<?php the_excerpt(); ?>
-		</div>
-
 		<?php if ( ! empty( $color_variants ) || ! empty( $size_variants ) ) : ?>
 		<div class="bsc-product-options" data-bsc-product-options data-base-price-html="<?php echo esc_attr( $base_price_html ); ?>">
 			<h2 class="screen-reader-text">Opciones del producto</h2>
@@ -197,6 +204,11 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<p class="bsc-product-options__stock" data-bsc-variant-stock-status data-stock-threshold="<?php echo (int) bsc_product_stock_hint_threshold(); ?>" aria-live="polite"></p>
 		</div>
 		<?php endif; ?>
+
+		<div class="bsc__product-shortdesc">
+			<h2 class="screen-reader-text">Descripción de <?php echo esc_html( $product->get_name() ); ?></h2>
+			<?php the_excerpt(); ?>
+		</div>
 
 		<div class="bsc__product-cart bsc__product-cart--add-to-cart-button">
 			<?php $card->render_button( '', true ); ?>

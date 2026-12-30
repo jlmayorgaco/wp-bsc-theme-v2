@@ -4,6 +4,16 @@
  */
 
 
+// Keep the cached page identical for every visitor. Only this explicit campaign
+// opts into the compact mobile layout. No tracking or persistent state here.
+(() => {
+  const query = new URLSearchParams(window.location.search);
+  const campaign = { utm_source: 'instagram', utm_medium: 'social', utm_campaign: 'bsc_ficha', utm_content: 'compacta' };
+  if (Object.entries(campaign).every(([key, value]) => query.getAll(key).length === 1 && query.get(key) === value)) {
+    document.documentElement.classList.add('bsc-instagram-product');
+  }
+})();
+
 jQuery(function ($) {
   // Handle both cached failures before DOM ready and later lazy-loaded cards.
   function replaceBrokenCardImage(image) {
@@ -432,13 +442,23 @@ jQuery(function ($) {
     $status.text(remainingStock <= threshold ? low : 'Disponible para envío');
   }
 
-  function updateAddToCartAvailability($options, variant, message = '') {
+  function optionPriceRange(rows) {
+    // Never imply a complete price range when a combination inherits an unknown price.
+    const prices = rows.map(row => Number(row.display_price ?? row.price));
+    if (!prices.length || prices.some(price => !Number.isFinite(price) || price <= 0)) return '';
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
+    return low === high ? formatCopPrice(low) : formatCopPrice(low) + ' – ' + formatCopPrice(high);
+  }
+
+  function updateAddToCartAvailability($options, variant, message = '', range = '') {
     const $button = $options.closest('.bsc__product-info').find(SELECTORS.addToCart).first();
     const $status = $options.find('[data-bsc-variant-stock-status]').first();
     const available = variantAvailable(variant);
 
     if (!$button.length) return;
 
+    $button.removeAttr('data-option-range');
     const $quantityControls = $button.siblings(SELECTORS.quantityControls).first();
     const displayedVariantKey = String($quantityControls.attr('data-variant-key') || '');
     const selectedVariantKey = available ? String(variant.key || '') : '';
@@ -477,7 +497,8 @@ jQuery(function ($) {
         .removeAttr('aria-disabled')
         .addClass('is-selection-required')
         .empty().append($('<span>').text(message))
-        .attr('aria-label', message);
+        .attr('aria-label', range ? message + ', ' + range : message);
+      if (range) $button.attr('data-option-range', range);
       $status.removeClass('is-out-of-stock').empty();
       return;
     }
@@ -552,7 +573,8 @@ jQuery(function ($) {
       updateAddToCartAvailability(
         $options,
         null,
-        variantSelectionMessage(hasColors, hasSizes, colorName, sizeName)
+        variantSelectionMessage(hasColors, hasSizes, colorName, sizeName),
+        optionPriceRange(matchingRows.filter(row => !sizeName || row.size_name === sizeName))
       );
       return;
     }
@@ -564,7 +586,7 @@ jQuery(function ($) {
 
   function selectedVariantPrice($options) {
     const variant = selectedVariant($options);
-    if (variant) return variant.price || '';
+    if (variant) return variant.display_price ?? (variant.price || '');
 
     if (getVariantMatrix($options).length) return '';
 
@@ -590,8 +612,8 @@ jQuery(function ($) {
 
   function formatVariantPrice(variant, fallbackPrice) {
     const formattedPrice = formatCopPrice(fallbackPrice);
-    const regularPrice = Number(variant?.regular_price);
-    const salePrice = Number(variant?.sale_price);
+    const regularPrice = Number(variant?.display_regular_price ?? variant?.regular_price);
+    const salePrice = Number(variant?.display_sale_price ?? variant?.sale_price);
 
     if (
       Number.isFinite(regularPrice)
