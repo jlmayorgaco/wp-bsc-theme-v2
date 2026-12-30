@@ -54,6 +54,7 @@ function bsc_contact_form_submit() {
 		'Reply-To: ' . $name . ' <' . $email . '>',
 	);
 
+	$stored     = false;
 	$message_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'contact_', true );
 
 	if ( function_exists( 'bsc_contact_get_messages' ) && function_exists( 'bsc_contact_save_messages' ) ) {
@@ -74,6 +75,7 @@ function bsc_contact_form_submit() {
 		);
 		bsc_contact_save_messages( $messages );
 		BSC_DB_Lock::release( 'form-data' );
+		$stored = true;
 	}
 
 	$sent = wp_mail( $to, $subject, $body, $headers );
@@ -91,6 +93,15 @@ function bsc_contact_form_submit() {
 			break;
 		}
 		BSC_DB_Lock::release( 'form-data' );
+	}
+
+	if ( ! $stored && ! $sent ) {
+		wp_send_json_error( array( 'message' => 'No pudimos recibir tu mensaje en este momento. Escríbenos por WhatsApp o inténtalo de nuevo en unos minutos.' ), 503 );
+	}
+
+	if ( ! $sent ) {
+		error_log( 'BSC contacto: el aviso por correo fallo; el mensaje quedo guardado en BSC Admin.' );
+		wp_send_json_success( array( 'message' => 'Recibimos tu mensaje y lo tenemos guardado. Te respondemos pronto; si es urgente, escríbenos por WhatsApp.' ) );
 	}
 
 	wp_send_json_success( array( 'message' => 'Gracias por escribirnos. Te respondemos pronto.' ) );
