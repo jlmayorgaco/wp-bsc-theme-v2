@@ -2,12 +2,12 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests/e2e/regression',
-  testMatch: ['checkout-review.spec.js', 'inline-cart.spec.js'],
+  testMatch: ['checkout-review.spec.js', 'inline-cart.spec.js', 'checkout-analytics.spec.js', 'consent-commerce.spec.js'],
   workers: 1,
   retries: 0,
   timeout: 60000,
   expect: { timeout: 10000 },
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['./tests/ci/checkout-reporter.cjs']] : 'list',
   forbidOnly: true,
   use: {
     baseURL: 'https://bsc.local',

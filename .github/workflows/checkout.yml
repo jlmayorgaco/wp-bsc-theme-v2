@@ -26,7 +26,12 @@ jobs:
           php tests/wompi-reconciliation.php
           php tests/order-payment-status.php
           php tests/checkout-payment-availability.php
+          php tests/bsc-mcp-reconciliation.php
+          php tests/warehouse/orders.php
           node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs
+      - name: Verificar el cierre, la cobertura de GA4 y los controles del ensayo
+        run: |
+          node --test tests/ci/checkout-reporter.test.cjs tests/bsc-daily-close.test.cjs tests/checkout-coverage.test.cjs tests/ga4-daily.test.cjs tests/ga4-segments.test.cjs
       - name: Verificar búsquedas, clasificación comercial y registro de pruebas
         run: |
           php tests/search-intent.php
@@ -36,5 +41,5 @@ jobs:
           node --test tests/ux/compra-sin-ayuda.test.cjs
       - name: Preparar WooCommerce desechable
         run: bash tests/ci/checkout.sh
-      - name: Probar invitado, tarifas, reintentos y bolsa
+      - name: Probar invitado, tarifas, reintentos, bolsa y consentimiento
         run: npm run test:checkout -- --max-failures=2

@@ -32,6 +32,15 @@ wp eval-file "$GITHUB_WORKSPACE/tests/ci/seed.php"
 wp rewrite structure '/%postname%/'
 wp rewrite flush
 wp eval 'WP_CLI::log( get_stylesheet_directory_uri() );'
+echo "BSC_TEST_JQUERY=$site/wp-includes/js/jquery/jquery.min.js" >> "$GITHUB_ENV"
+test -s "$site/wp-includes/js/jquery/jquery.min.js"
+
+# Run the real order, inventory, consent and email hooks with synthetic inputs.
+wp eval 'bsc_bp_maybe_install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
+for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration; do
+  echo "WooCommerce / $suite"
+  BSC_LOCAL_INTEGRATION=1 php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php"
+done
 
 # Terminate TLS on loopback so browser cookies behave like the local test site.
 sudo apt-get install -y nginx
