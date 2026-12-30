@@ -33,9 +33,9 @@ function bsc_seo_shipping_returns_config(): array {
 		'return_methods'        => array( 'https://schema.org/ReturnInStore', 'https://schema.org/ReturnByMail' ),
 		// «El cliente debe asumir el costo del envío de devolución».
 		'return_fees'           => 'https://schema.org/ReturnShippingFees',
-		// Mostrar tarifa única: la nacional (resto del país). Bogotá/Cundinamarca es menor
-		// y San Andrés y Providencia mayor; schema.org no permite expresar la tarifa por departamento aquí.
-		'shipping_rate_source'  => 'other',
+		// Search does not support addressRegion for Colombia. Publish the actual
+		// range as MonetaryAmount, with a single value only when the rate is flat.
+		'shipping_rate_source'  => 'range',
 	);
 	return (array) apply_filters( 'bsc_seo_shipping_returns_config', $config );
 }
@@ -60,7 +60,14 @@ function bsc_seo_base_shipping_rate( array $config ): int {
 function bsc_seo_offer_shipping_details( float $price ): array {
 	$config    = bsc_seo_shipping_returns_config();
 	$threshold = max( 0, (int) get_option( 'bsc_free_shipping_threshold', 300000 ) );
-	$rate      = ( 0 === $threshold || $price >= $threshold ) ? 0 : bsc_seo_base_shipping_rate( $config );
+	$rates     = array( 0 );
+	if ( $price < $threshold ) {
+		$sources = 'range' === $config['shipping_rate_source'] ? array( 'bogota', 'other', 'san_andres' ) : array( $config['shipping_rate_source'] );
+		$rates = array_map( static fn( $source ) => bsc_seo_base_shipping_rate( array( 'shipping_rate_source' => $source ) ), $sources );
+	}
+	$amount = min( $rates ) === max( $rates )
+		? array( 'value' => min( $rates ) )
+		: array( 'minValue' => min( $rates ), 'maxValue' => max( $rates ) );
 	$days      = static fn( int $min, int $max ): array => array(
 		'@type'    => 'QuantitativeValue',
 		'minValue' => $min,
@@ -70,9 +77,8 @@ function bsc_seo_offer_shipping_details( float $price ): array {
 
 	return array(
 		'@type'               => 'OfferShippingDetails',
-		'shippingRate'        => array(
+		'shippingRate'        => $amount + array(
 			'@type'    => 'MonetaryAmount',
-			'value'    => $rate,
 			'currency' => get_woocommerce_currency(),
 		),
 		'shippingDestination' => array(

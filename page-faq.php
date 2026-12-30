@@ -26,7 +26,7 @@ bsc_render_static_page_template(
 				<h2>&iquest;C&Oacute;MO PUEDO COMPRAR EN BUBBLES?</h2>
 				<p>Puedes comprar directamente en nuestra <strong>p&aacute;gina web</strong>: a&ntilde;ades los productos al carrito, ingresas tus datos, realizas el pago y recibes la confirmaci&oacute;n de tu pedido.</p>
 				<p>Tambi&eacute;n puedes escribirnos si necesitas ayuda antes de comprar.</p>
-				<p>Adicionalmente, contamos con <strong>showroom en Bogot&aacute;</strong> Cra15#93A 62 Oficina 101, donde puedes comprar algunos productos disponibles seg&uacute;n el stock en tienda.</p>
+				<p>También puedes comprar en el <a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">showroom de Bogotá con cita previa</a>. Confirma el producto y la presentación al agendar.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
@@ -98,7 +98,7 @@ bsc_render_static_page_template(
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;TIENEN TIENDA F&Iacute;SICA?</h2>
-				<p>&iexcl;S&iacute;! Tenemos nuestro showroom en Bogot&aacute; en la Cra 15#93A 62 Oficina 101, en donde podr&aacute;s vivir toda la experiencia del K-Beauty</p>
+				<p>Sí. Estamos en la carrera 15 #93A-62, oficina 101, Bogotá. Para comprar, <a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">agenda tu visita</a>. Para recoger un pedido pagado en la web, espera nuestra confirmación.</p>
 			</section>
 			<?php
 		},

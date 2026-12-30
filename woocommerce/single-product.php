@@ -123,6 +123,7 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		<h1 class="bsc__title bsc__title--product">
 			<strong><?php the_title(); ?></strong>
 		</h1>
+		<?php bsc_catalog_product_paths( $product ); ?>
 
 		<?php if ( ! $shopping_choice && is_string( $_GET['bsc_option'] ?? null ) && preg_match( '/^[a-f0-9]{16}$/D', $_GET['bsc_option'] ) ) : ?>
 			<p role="status">La presentación de este enlace ya no está disponible. Revisa las otras opciones antes de agregar el producto a tu bolsa.</p>
@@ -230,6 +231,8 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 
 		<?php if ( $product->is_in_stock() ) { bsc_render_complementary( 'product', array( (int) $product_id ) ); } ?>
 
+		<button type="button" hidden class="bsc-product-share" data-bsc-share="<?php echo esc_url( $product->get_permalink() ); ?>">Compartir producto</button>
+		<span class="bsc-share-result" role="status"></span>
 		<div class="bsc__product-meta">
 			<?php $meta_renderer->render(); ?>
 		</div>

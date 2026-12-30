@@ -19744,5 +19744,49 @@ i.fas {
     min-width: 44px;
   }
 }
+.bsc-catalog-paths {
+  width: min(92%, 1100px);
+  margin: 2rem auto;
+  padding-block: 1.5rem;
+  border-top: 1px solid #e7dfe4;
+}
+.bsc-catalog-paths h2 {
+  font-size: 1.35rem;
+  margin: 0 0 1rem;
+}
+.bsc-catalog-paths h3 {
+  font-size: 1.1rem;
+  margin: 1.25rem 0 0.25rem;
+}
+
+.bsc-catalog-paths__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bsc-catalog-paths__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #643149;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.bsc-catalog-paths__links a:hover, .bsc-catalog-paths__links a:focus-visible {
+  color: #221e25;
+}
+
+.bsc-product-share {
+  border: 0;
+  background-color: transparent;
+  text-decoration: underline;
+  color: #643149;
+  min-height: 44px;
+  cursor: pointer;
+}
 
 /*# sourceMappingURL=style.css.map */

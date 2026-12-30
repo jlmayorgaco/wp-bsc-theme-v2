@@ -67,7 +67,7 @@ try {
 	shopping_check( ! isset( $schema['gtin'] ) && '4006381333931' === $schema['hasVariant'][0]['gtin'] && ! isset( $schema['hasVariant'][1]['gtin'] ), 'No parent or sibling code leakage' );
 	foreach ( $schema["hasVariant"] as $v ) {
 		$o = $v["offers"];
-		shopping_check( "OfferShippingDetails" === $o["shippingDetails"]["@type"] && "CO" === $o["shippingDetails"]["shippingDestination"]["addressCountry"] && "COP" === $o["shippingDetails"]["shippingRate"]["currency"] && $o["shippingDetails"]["shippingRate"]["value"] === ( (float) $o["price"] >= 300000 ? 0 : 18000 ), "Each variant offer carries shippingDetails priced for that variant" );
+		shopping_check( "OfferShippingDetails" === $o["shippingDetails"]["@type"] && "CO" === $o["shippingDetails"]["shippingDestination"]["addressCountry"] && "COP" === $o["shippingDetails"]["shippingRate"]["currency"] && ( $o["shippingDetails"]["shippingRate"]["value"] ?? $o["shippingDetails"]["shippingRate"]["maxValue"] ) === ( (float) $o["price"] >= 300000 ? 0 : bsc_get_san_andres_shipping_price() ), "Each variant offer carries shippingDetails priced for that variant" );
 		shopping_check( 1 === $o["shippingDetails"]["deliveryTime"]["transitTime"]["minValue"] && 8 === $o["shippingDetails"]["deliveryTime"]["transitTime"]["maxValue"] && "DAY" === $o["shippingDetails"]["deliveryTime"]["handlingTime"]["unitCode"], "Variant delivery time in days" );
 		shopping_check( "MerchantReturnPolicy" === $o["hasMerchantReturnPolicy"]["@type"] && 5 === $o["hasMerchantReturnPolicy"]["merchantReturnDays"] && "https://schema.org/MerchantReturnFiniteReturnWindow" === $o["hasMerchantReturnPolicy"]["returnPolicyCategory"] && "https://schema.org/ReturnShippingFees" === $o["hasMerchantReturnPolicy"]["returnFees"], "Variant offer carries the published return policy" );
 	}
@@ -181,7 +181,7 @@ try {
 		$expected = $available ? array( $id ) : array();
 		$state    = $available ? 'restocked' : 'sold out';
 		shopping_check( $expected === get_posts( $catalog ), "Shortcode catalog when $state" );
-		shopping_check( $expected === get_posts( $sitemap ), "Sitemap query when $state" );
+		shopping_check( array( $id ) === get_posts( $sitemap ), "Public product stays in sitemap when $state" );
 		shopping_check( $expected === bsc_search_filter_eligible_product_ids( array( $id ) ), "Search suggestions when $state" );
 		shopping_check( $expected === bsc_catalog_filter_sellable_ids( array( $id ) ), "Related products when $state" );
 		shopping_check( $available === (bool) bsc_product_alternatives( $sold_out ), "Reviewed alternative when $state" );
@@ -212,7 +212,7 @@ try {
 		$state    = $available ? 'restocked' : 'sold out';
 		$catalog['post__in'] = array( $plain_id );
 		$sitemap['post__in'] = array( $plain_id );
-		shopping_check( $expected === get_posts( $catalog ) && $expected === get_posts( $sitemap ), "Simple SKU in lists and sitemap when $state" );
+		shopping_check( $expected === get_posts( $catalog ) && array( $plain_id ) === get_posts( $sitemap ), "Simple SKU in lists and sitemap when $state" );
 		shopping_check( $expected === bsc_search_filter_eligible_product_ids( array( $plain_id ) ), "Simple SKU search when $state" );
 		ob_start();
 		$included = bsc_merchant_center_write_item( $sold_out );

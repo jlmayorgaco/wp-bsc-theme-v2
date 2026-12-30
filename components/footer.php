@@ -32,6 +32,10 @@ $checkout_aria_label  = sprintf(
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $faq_url ); ?>" class="footer__link">Preguntas frecuentes</a>
 			</li>
+			<?php $story = get_page_by_path( 'product-category' ); ?>
+			<?php if ( $story && 'publish' === $story->post_status && ! $story->post_password ) : ?>
+				<li class="footer__list-item"><a class="footer__link" href="<?php echo esc_url( get_permalink( $story ) ); ?>">La historia de Bubbles</a></li>
+			<?php endif; ?>
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto y showroom en Bogotá</a>
 			<a href="<?php echo esc_url( $contact_url . '#bsc-contact-form' ); ?>" class="footer__link">Peticiones, quejas, reclamos y seguimiento</a>
@@ -77,6 +81,9 @@ $checkout_aria_label  = sprintf(
 		<div class="footer__divider footer__divider--short"></div>
 		<ul class="footer__list">
 			<li class="footer__list-item"><a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>" class="footer__link">Talleres coreanos</a></li>
+			<?php if ( function_exists( 'wc_get_page_permalink' ) && wc_get_page_permalink( 'shop' ) ) : ?>
+				<li class="footer__list-item"><a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) . '#explorar-catalogo' ); ?>" class="footer__link">Marcas y categorías</a></li>
+			<?php endif; ?>
 			<?php foreach ( array( 'blog' => 'Blog de skincare', 'asesoria-skincare' => 'Asesoría online' ) as $slug => $label ) : ?>
 				<?php if ( bsc_guide_url( $slug ) ) : ?>
 					<li class="footer__list-item"><a href="<?php echo esc_url( bsc_guide_url( $slug ) ); ?>" class="footer__link"><?php echo esc_html( $label ); ?></a></li>

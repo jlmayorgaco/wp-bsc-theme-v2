@@ -1,11 +1,11 @@
 <?php
 /**
- * Keep sold-out products out of public listings, search and the sitemap.
+ * Keep sold-out products out of public listings and search.
  *
  * BSC writes `_stock_status` from its warehouse and store stock without updating the
  * `outofstock` term of `product_visibility`, so WooCommerce's own "hide out of stock"
  * setting cannot be trusted. These filters read the meta, which is the source of truth.
- * A sold-out product page stays reachable from old links, out of the index until restocked.
+ * A sold-out product page stays reachable from old links, with its availability and alternatives.
  *
  * @package BSC2
  */
@@ -93,39 +93,9 @@ add_filter( 'woocommerce_related_products', 'bsc_catalog_filter_sellable_ids', 2
 add_filter( 'woocommerce_product_get_upsell_ids', 'bsc_catalog_filter_sellable_ids', 20 );
 add_filter( 'woocommerce_product_get_cross_sell_ids', 'bsc_catalog_filter_sellable_ids', 20 );
 
-// The sitemap lists only products a visitor can buy; restocking adds them back.
-add_filter( 'wp_sitemaps_posts_query_args', 'bsc_catalog_hide_out_of_stock_from_sitemap', 20, 2 );
-function bsc_catalog_hide_out_of_stock_from_sitemap( array $args, string $post_type ): array {
-	if ( 'product' !== $post_type || ! bsc_catalog_hides_out_of_stock() ) {
-		return $args;
-	}
-	$args['meta_query'] = bsc_catalog_add_sellable_clause( (array) ( $args['meta_query'] ?? array() ) );
-
-	return $args;
-}
-
-/** Whether the current request is a sold-out product page. */
-function bsc_catalog_is_sold_out_product_page(): bool {
-	if ( ! function_exists( 'is_product' ) || ! is_product() || ! bsc_catalog_hides_out_of_stock() ) {
-		return false;
-	}
-	$product = wc_get_product( get_queried_object_id() );
-
-	return $product instanceof WC_Product && 'outofstock' === $product->get_stock_status();
-}
-
-// Keep links followed so alternatives on the page are still discovered.
-add_filter( 'wp_robots', 'bsc_catalog_noindex_sold_out_product', 1000 );
-function bsc_catalog_noindex_sold_out_product( array $robots ): array {
-	if ( ! bsc_catalog_is_sold_out_product_page() ) {
-		return $robots;
-	}
-	$robots['noindex'] = true;
-	$robots['follow']  = true;
-	unset( $robots['index'], $robots['nofollow'] );
-
-	return $robots;
-}
+// A temporary stock change affects buyable listings only. The canonical product,
+// robots and sitemap keep the same visibility rules as other public products.
+// Hidden, protected and archived products are excluded in inc/seo/meta.php.
 
 /**
  * Whether a product (object or ID) cannot be bought or ordered right now.
@@ -186,11 +156,11 @@ function bsc_catalog_landing_priority( string $slug ): int {
 }
 
 /**
- * Where a visitor lands from a sold-out product link: the most relevant category that still has
+ * Suggested link on a sold-out product page: the most relevant category that still has
  * sellable products, otherwise the shop. Null when the page should load normally.
  */
-function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage ): ?string {
-	if ( $can_manage || ! bsc_catalog_hides_out_of_stock() || ! bsc_catalog_product_is_sold_out( $product_id ) ) {
+function bsc_catalog_sold_out_browse_url( int $product_id ): ?string {
+	if ( ! bsc_catalog_product_is_sold_out( $product_id ) ) {
 		return null;
 	}
 
@@ -226,21 +196,6 @@ function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage
 	}
 
 	return function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/' );
-}
-
-// Old Instagram or Google links keep working: a temporary redirect, undone when stock returns.
-add_action( 'template_redirect', 'bsc_catalog_redirect_sold_out_product', 5 );
-function bsc_catalog_redirect_sold_out_product(): void {
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-		|| ( defined( 'WP_CLI' ) && WP_CLI ) || ! function_exists( 'is_product' ) || ! is_product() ) {
-		return;
-	}
-	$target = bsc_catalog_sold_out_redirect_target( (int) get_queried_object_id(), current_user_can( 'edit_products' ) );
-	if ( null === $target || '' === $target ) {
-		return;
-	}
-	wp_safe_redirect( $target, 302 );
-	exit;
 }
 
 /**

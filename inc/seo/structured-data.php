@@ -86,14 +86,8 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 	if ( $current_product instanceof WC_Product && $product->get_id() === $current_product->get_id() ) {
 		$description = bsc_seo_get_current_description();
 	} else {
-		$description_source = bsc_seo_get_post_meta_value( $product->get_id(), '_bsc_seo_description' );
-		if ( '' === $description_source ) {
-			$description_source = $product->get_short_description();
-		}
-		if ( '' === $description_source ) {
-			$description_source = $product->get_description();
-		}
-		$description = bsc_seo_trim_text( $description_source );
+		$custom = bsc_seo_get_post_meta_value( $product->get_id(), '_bsc_seo_description' );
+		$description = '' !== $custom ? bsc_seo_trim_text( $custom ) : bsc_seo_product_summary( $product );
 	}
 
 	$identifiers = array(
@@ -106,7 +100,7 @@ function bsc_seo_get_product_schema( WC_Product $product ): array {
 
 	$sku = $product->get_sku();
 	if ( '' === $sku ) {
-		$sku = (string) $product->get_id();
+		$sku = 'BSC-' . $product->get_id();
 	}
 
 	$schema = array(

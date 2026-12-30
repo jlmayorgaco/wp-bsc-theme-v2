@@ -84,11 +84,13 @@ return array(
 		<p>Compara <a href="{cat:sk-rutina-s9-hidratantes}">otras presentaciones de hidratante</a> y <a href="{cat:sk-rutina-s10-protectores-solares-crema}">otros protectores</a>. La mini puede caber en tu presupuesto de hoy y costar más por mililitro. Si ya tienes un producto para ese paso, puedes reponerlo después.</p>',
 	),
 	'donde-comprar-skincare-bogota' => array(
-		'Dónde comprar skincare coreano en Bogotá',
-		'Puedes comprar online desde cualquier ciudad de Colombia o visitar el showroom de Bubbles en Bogotá, de lunes a sábado de 10 a. m. a 6 p. m.',
+		'Comprar skincare en línea o visitar el showroom de Bogotá',
+		'Puedes comprar online desde cualquier ciudad de Colombia o visitar con cita el showroom de Bubbles en Bogotá, de lunes a sábado de 10 a. m. a 6 p. m.',
 		'<h2>Cómo llegar al showroom de Bubbles Skin Care</h2>
-		<p>Estamos en la <strong>carrera 15 #93A-62, oficina 101, Bogotá</strong>. Antes de salir, confirma por WhatsApp o Instagram el nombre del producto y el tamaño o tono que quieres. Las existencias del showroom pueden ser distintas de las de la tienda online.</p>
-		<p><a href="/contact-us/">Ver el mapa y consultar disponibilidad</a></p>
+		<p>Estamos en la <strong>carrera 15 #93A-62, oficina 101, Bogotá</strong>. Para comprar aquí, agenda tu visita. Confirma por WhatsApp o Instagram el nombre del producto y el tamaño o tono que quieres. Las existencias del showroom pueden ser distintas de las de la tienda online.</p>
+		<p><a href="/contact-us/">Agendar una visita y ver el mapa</a></p>
+		<h2>Si ya elegiste qué comprar</h2>
+		<p>Puedes pagar tu pedido en la web y solicitar el retiro en la oficina 101. Espera la confirmación de Bubbles antes de desplazarte. Si prefieres recibirlo en casa, revisa la tarifa de envío para tu ciudad.</p>
 		<h2>Si vienes a comparar dos referencias</h2>
 		<p>Guarda los enlaces de las dos fichas y una foto de la referencia que utilizas. Así podemos identificar el tamaño, la versión con o sin color y el acabado que buscas. Si vienes por un taller, consulta la ubicación que recibiste con la reserva.</p>
 		<h2>Comprar desde otra ciudad</h2>

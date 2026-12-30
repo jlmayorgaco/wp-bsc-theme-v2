@@ -7,10 +7,10 @@
 get_header();
 ?>
 
-<div class="bsc bsc__shop">
+<main class="bsc bsc__shop">
 	<div class="bsc__container">
 
-	<nav class="bsc__shop-nav" aria-label="<?php esc_attr_e( 'Categoria actual', 'bsc-2-0' ); ?>">
+	<nav class="bsc__shop-nav" aria-label="<?php esc_attr_e( 'Categoría actual', 'bsc-2-0' ); ?>">
 		<a class="active">K-Beauty</a>
 	</nav>
 
@@ -19,15 +19,15 @@ get_header();
 		<img src="<?php echo esc_url( get_template_directory_uri() ); ?>/images/bsc_rainbow.png"
 			alt="" loading="lazy" aria-hidden="true">
 		</div>
-		<h1 class="bsc-hero__title">Paraiso de <strong>K-Beauty</strong></h1>
+		<h1 class="bsc-hero__title">Paraíso de <strong>K-Beauty</strong></h1>
 
 		<p class="bsc-hero__quote">
-		&ldquo;Hace mas de 15 anos probe mi primer producto coreano y desde entonces quede completamente enamorada del K-Beauty.
-		Con los anos segui explorando este universo: probando nuevas formulas, aprendiendo de las tendencias y viajando a Corea
-		para conocer de cerca su increible tecnologia. Asi nacio BSC: escuchando a nuestra comunidad,
-		sonando con un espacio donde el K-Beauty se sintiera cercano, real y confiable. <strong>Bubbles es literalmente un paraiso K-Beauty:
-		aqui no solo encuentras marcas cuidadosamente seleccionadas con los mas altos estandares coreanos,
-		tambien te ayudamos a crear una rutina efectiva, personalizada y pensada para tu piel :)</strong>&rdquo;
+		&ldquo;Hace más de 15 años probé mi primer producto coreano y desde entonces quedé completamente enamorada del K-Beauty.
+		Con los años seguí explorando este universo: probando nuevas fórmulas, aprendiendo de las tendencias y viajando a Corea
+		para conocer de cerca su increíble tecnología. Así nació BSC, escuchando a nuestra comunidad,
+		soñando con un espacio donde el K-Beauty se sintiera cercano, real y confiable. <strong>Bubbles es literalmente un paraíso K-Beauty.
+		Aquí encuentras marcas cuidadosamente seleccionadas con los más altos estándares coreanos.
+		También te ayudamos a crear una rutina efectiva, personalizada y pensada para tu piel :)</strong>&rdquo;
 		</p>
 		<p class="bsc-hero__author">
 		Male
@@ -107,6 +107,6 @@ get_header();
 	</section>
 
 	</div>
-</div>
+</main>
 
 <?php get_footer(); ?>

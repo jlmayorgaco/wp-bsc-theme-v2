@@ -755,12 +755,29 @@
   }
 
   // Count navigation intents separately from bookings, payments and WhatsApp clicks.
+  // WhatsApp starts a conversation. Only a confirmed reservation can be a Schedule.
+  function trackShowroomContact(link) {
+    const pixel = analyticsConfig.showroom_pixel;
+    if (!link || !analyticsConfig.meta_tracking || !/^[0-9]+$/.test(pixel)
+      || !hasMetaConsent() || analyticsConfig.sensitive_page || privateLink(new URL(location.href))
+      || !safeAttributionUrl(location.href) || isPaymentPage() || typeof window.fbq !== 'function') return;
+    const intent = link.dataset.bscIntent;
+    if (!['showroom_stock', 'showroom_pickup'].includes(intent)) return;
+    const target = new URL(link.href, location.href);
+    if (target.origin !== 'https://api.whatsapp.com' || target.pathname !== '/send') return;
+    try {
+      window.fbq('trackSingle', pixel, 'Contact', {
+        content_name: intent === 'showroom_stock' ? 'showroom_visit' : 'showroom_pickup',
+      });
+    } catch (_error) { /* Navigation and analytics remain independent. */ }
+  }
+
   function trackStorefrontIntent(link) {
     if (!link || analyticsConfig.sensitive_page || consentState(analyticsCookie) !== 'granted'
       || !/^G-[A-Z0-9]+$/.test(measurementId) || privateLink(new URL(location.href))
       || !safeAttributionUrl(location.href) || isPaymentPage()) return;
     var intent = link.dataset.bscIntent;
-    if (!['directions', 'showroom_stock', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
+    if (!['directions', 'showroom_stock', 'showroom_pickup', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
     pushEcommerceEvent('bsc_' + intent + '_click', {
       page_location: location.origin + location.pathname,
       page_referrer: '',
@@ -797,6 +814,7 @@
     if (event.target.matches?.('.bsc__search-results-form')) observe('search_reformulate', 'form');
   });
   document.addEventListener('click', function (event) {
+    trackShowroomContact(event.target.closest?.('main a[data-bsc-intent][href]'));
     if (!hasAnalyticsConsent()) return;
     if (event.target.closest?.('a[data-bsc-reformulate]')) observe('search_reformulate', 'link');
     trackWhatsAppLink(event.target.closest?.('a[href]'));

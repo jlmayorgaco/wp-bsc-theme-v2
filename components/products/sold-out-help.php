@@ -16,19 +16,8 @@ if ( ! $product instanceof WC_Product ) {
 $name  = html_entity_decode( wp_strip_all_tags( $product->get_name() ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 $phone = function_exists( 'bsc_get_whatsapp_number' ) ? (string) bsc_get_whatsapp_number() : '';
 
-// The deepest category is the closest set of alternatives.
-$category = null;
-$terms = get_the_terms( $product->get_id(), 'product_cat' );
-foreach ( is_array( $terms ) ? $terms : array() as $term ) {
-	if ( 'uncategorized' === $term->slug || str_contains( $term->slug, '-marca' ) ) {
-		continue;
-	}
-	if ( null === $category || count( get_ancestors( $term->term_id, 'product_cat' ) ) > count( get_ancestors( $category->term_id, 'product_cat' ) ) ) {
-		$category = $term;
-	}
-}
-$category_link = $category ? get_term_link( $category ) : '';
-$browse_url    = is_string( $category_link ) && '' !== $category_link ? $category_link : wc_get_page_permalink( 'shop' );
+// Prefer the product step or need to an incidental ingredient.
+$browse_url = bsc_catalog_sold_out_browse_url( $product->get_id() ) ?: wc_get_page_permalink( 'shop' );
 
 $alternatives = bsc_product_alternatives( $product );
 $message = sprintf( 'Hola, me interesa %s (ref. %d), que aparece agotado. ¿Me ayudan a consultar disponibilidad?', $name, $product->get_id() );
@@ -65,7 +54,7 @@ $link    = 'https://api.whatsapp.com/send?phone=' . rawurlencode( $phone ) . '&t
 			</a>
 		<?php endif; ?>
 		<a class="bsc-sold-out__browse" href="<?php echo esc_url( $browse_url ); ?>">
-			<?php echo $category ? esc_html( 'Ver ' . $category->name . ' disponibles' ) : 'Ver productos disponibles'; ?>
+			Ver productos disponibles
 		</a>
 	</div>
 </section>

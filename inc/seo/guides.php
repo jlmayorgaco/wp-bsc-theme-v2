@@ -107,6 +107,8 @@ add_action( 'wp_head', static function (): void {
 		);
 		$data['telephone'] = '+' . bsc_get_whatsapp_number();
 		$data['hasMap'] = bsc_showroom_map_url();
+		$data['image'] = bsc_social_preview( null, null ) ?: bsc_seo_get_primary_image_url();
+		$data['description'] = 'Visitas para comprar con cita previa. Retiro de pedidos pagados en la web con confirmación previa.';
 		$data['openingHoursSpecification'] = array(
 			'@type' => 'OpeningHoursSpecification',
 			'dayOfWeek' => array( 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday' ),
@@ -155,6 +157,9 @@ function bsc_guide_related_link( string $slug ): void {
 	$category = array(
 		'group-skin-care' => 'rutina-coreana-principiantes',
 		'sk-marca-medicube' => 'medicube-cremas',
+		'sk-marca-round-lab' => 'rutina-coreana-principiantes',
+		'sk-marca-abib' => 'skincare-coreano-original',
+		'sk-marca-dr-althea' => 'rutina-coreana-principiantes',
 		'sk-marca-beauty-of-joseon' => 'skin1004-o-beauty-of-joseon',
 		'sk-marca-skin-1004' => 'skin1004-o-beauty-of-joseon',
 		'sk-tipo-piel-grasa' => 'protectores-solares-piel-grasa',

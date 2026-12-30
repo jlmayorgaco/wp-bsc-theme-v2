@@ -94,6 +94,7 @@ function bsc_2_0_scripts() {
 			'consent_required'  => function_exists( 'bsc_ga4_consent_required' ) ? bsc_ga4_consent_required() : true,
 			'measurement_id'    => function_exists( 'bsc_ga4_get_measurement_id' ) ? bsc_ga4_get_measurement_id() : '',
 			'meta_tracking'     => bsc_meta_tracking_allowed() ? '1' : '',
+			'showroom_pixel'    => is_page( 'contact-us' ) && bsc_meta_tracking_allowed() && function_exists( 'bsc_meta_purchase_pixel' ) ? bsc_meta_purchase_pixel() : '',
 			'sensitive_page'    => bsc_analytics_sensitive_request() ? '1' : '',
 			'vitals_url'        => get_template_directory_uri() . '/js/vendor/web-vitals/web-vitals.iife.js?v=6.2.3',
 		)

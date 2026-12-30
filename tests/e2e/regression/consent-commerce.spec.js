@@ -38,7 +38,7 @@ test.beforeEach(async ({ context }) => {
       ${payment ? '<button data-bsc-wompi-open>Pagar ahora</button>' : ''}
       ${panel}
       <script id="bsc-ga4-page" type="application/json">{"event":"view_item","ecommerce":{"currency":"COP","items":[{"item_id":"fake"}]}}</script>
-      <script>window.bsc_analytics={consent_required:true,measurement_id:'G-TEST',meta_tracking:${privateView}};
+      <script>window.bsc_analytics={consent_required:true,measurement_id:'G-TEST',showroom_pixel:'123456',meta_tracking:${privateView}};
       window.dataLayer=[]; window.metaCalls=[]; window.fbq=(...args)=>metaCalls.push(args);
       ${script}</script></body></html>` });
   });
@@ -252,4 +252,29 @@ test('@webkit WooCommerce cannot re-enable attribution on denied or private paym
   await page.goto(payment);
   expect(await check(true)).toEqual({ initial: false, changes: [] });
   expect(page.url()).toBe(payment);
+});
+
+test('El contacto del showroom requiere permiso de Meta y no comunica la URL ni una reserva', async ({ page, context }) => {
+  await context.addCookies([
+    { url: origin, name: ga, value: 'denied' },
+    { url: origin, name: meta, value: 'granted' },
+  ]);
+  await page.goto(origin + '/contact-us/?bsc_meta_view=1');
+  const result = await page.evaluate(() => {
+    const main = document.createElement('main');
+    document.body.appendChild(main);
+    main.innerHTML = '<a href="https://api.whatsapp.com/send?phone=000&text=private" data-bsc-intent="showroom_stock">Agendar visita</a>';
+    const link = main.querySelector('a');
+    link.addEventListener('click', e => e.preventDefault());
+    link.click();
+    link.dataset.bscIntent = 'showroom_pickup';
+    link.click();
+    document.cookie = 'bsc_meta_consent=denied; path=/';
+    link.click();
+    return window.metaCalls.filter(args => args[2] === 'Contact' || args[2] === 'Schedule');
+  });
+  expect(result).toEqual([
+    ['trackSingle', '123456', 'Contact', { content_name: 'showroom_visit' }],
+    ['trackSingle', '123456', 'Contact', { content_name: 'showroom_pickup' }],
+  ]);
 });

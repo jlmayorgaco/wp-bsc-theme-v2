@@ -98,19 +98,19 @@ function bsc_uses_landing_assets(): bool {
 }
 
 add_action( 'wp_enqueue_scripts', static function () {
-	if ( ! bsc_uses_landing_assets() ) {
+	if ( ! bsc_uses_landing_assets() && ( ! is_page( 'contact-us' ) || is_customize_preview() || is_admin() ) ) {
 		return;
 	}
 
 	// These are the legacy plugin's widgets. Keep WooCommerce and the theme's cart and tabs.
 	// Product hearts on the home page still rely on spacing from this stylesheet.
-	if ( ! is_front_page() ) {
+	if ( ! is_front_page() && ! is_page( 'contact-us' ) ) {
 		wp_dequeue_style( 'bsc-plugin-styles' );
 	}
 	foreach ( array( 'bsc-filter-multicheck-style', 'bsc-fixed-carousel', 'bsc-tabs-carousel', 'wc-bsc-shortcode-styles' ) as $handle ) {
 		wp_dequeue_style( $handle );
 	}
-	foreach ( array( 'bsc-ajax-script', 'bsc_wc_shop_product_filters_script', 'bsc-filter-multicheck-script', 'bsc-tabs-carousel-js' ) as $handle ) {
+	foreach ( array( 'bsc-ajax-script', 'bsc_wc_shop_product_filters_script', 'bsc-filter-multicheck-script', 'bsc-tabs-carousel-js', 'bsc-filter-slider-script' ) as $handle ) {
 		wp_dequeue_script( $handle );
 	}
 }, 110 );
@@ -137,7 +137,7 @@ function bsc_should_bypass_page_cache(): bool {
 		return true;
 	}
 
-	foreach ( array( 'wc-ajax', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
+	foreach ( array( 'wc-ajax', 'bsc_option', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
 		if ( isset( $_GET[ $query_arg ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cache routing only; no state is changed.
 			return true;
 		}

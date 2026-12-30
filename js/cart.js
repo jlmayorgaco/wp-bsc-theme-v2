@@ -15,6 +15,31 @@
 })();
 
 jQuery(function ($) {
+  const share = document.querySelector('button[data-bsc-share]');
+  if (share && (navigator.share || navigator.clipboard?.writeText)) {
+    share.hidden = false;
+    share.addEventListener('click', async () => {
+      const info = share.closest('.bsc__product-info');
+      const message = info.querySelector('.bsc-share-result');
+      const key = info.querySelector('[data-bsc-selected-variant-key]')?.value || '';
+      const url = new URL(share.dataset.bscShare, location.origin);
+      if (url.origin !== location.origin) return;
+      // Start at the server-provided permalink. Never forward campaign, preview or recovery parameters.
+      if (/^[a-f0-9]{16}$/.test(key)) url.searchParams.set('bsc_option', key);
+      message.textContent = '';
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: info.querySelector('h1').textContent.trim(), url: url.href });
+        } else {
+          await navigator.clipboard.writeText(url.href);
+          message.textContent = 'Enlace copiado.';
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') message.textContent = 'Copia este enlace para compartirlo: ' + url.href;
+      }
+    });
+  }
+
   // Handle both cached failures before DOM ready and later lazy-loaded cards.
   function replaceBrokenCardImage(image) {
     if (!image.matches?.('img.card__image') || image.dataset.fallback || !window.bsc_ajax?.theme_uri) return;

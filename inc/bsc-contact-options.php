@@ -58,7 +58,8 @@ function bsc_get_whatsapp_url( $context = 'general' ) {
 		'order'   => '¡Hola Bubble Skin Care! Tuve un problema con mi pedido y necesito ayuda.',
 		'encargo' => '¡Hola Bubble Skin Care! 🌈✨💗 Quiero hacer un encargo.',
 		'talleres' => '¡Hola Bubble Skin Care! Quiero más información sobre sus talleres coreanos.',
-		'showroom' => '¡Hola Bubbles! Quiero visitar el showroom de Bogotá. ¿Me confirman el horario y la disponibilidad de un producto?',
+		'showroom' => '¡Hola Bubbles! Quiero agendar una visita al showroom de Bogotá y consultar la disponibilidad de un producto.',
+		'pickup' => '¡Hola Bubbles! Ya pagué mi pedido en la web. ¿Me confirman cuándo puedo recogerlo en la oficina 101?',
 		'asesoria' => '¡Hola Bubbles! Me gustaría agendar una asesoría de skincare online. ¿Qué horarios tienen disponibles?',
 	);
 

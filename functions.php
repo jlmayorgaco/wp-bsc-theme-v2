@@ -67,6 +67,8 @@ require_once get_template_directory() . '/inc/seo/shipping-returns-schema.php';
 require_once get_template_directory() . '/inc/seo/shopping.php';
 require_once get_template_directory() . '/inc/seo/structured-data.php';
 require_once get_template_directory() . '/inc/seo/guides.php';
+require_once get_template_directory() . '/inc/seo/catalog-paths.php';
+require_once get_template_directory() . '/inc/seo/social-cards.php';
 require_once get_template_directory() . '/inc/analytics/orders.php';
 require_once get_template_directory() . '/inc/analytics/ga4.php';
 require_once get_template_directory() . '/inc/analytics/consent.php';
