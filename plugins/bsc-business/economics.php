@@ -90,6 +90,7 @@ final class BSC_Business_Economics {
 			'paid' => self::money( $order->get_total() ), 'tax' => self::money( $order->get_total_tax() ),
 			'returned' => self::money( $refund ), 'shipping' => self::money( $order->get_shipping_total() ),
 			'discount' => self::money( $order->get_discount_total() ),
+			'wompi' => bsc_is_wompi_gateway_id( $order->get_payment_method() ),
 		), $rows );
 	}
 
