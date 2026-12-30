@@ -71,6 +71,7 @@ require_once get_template_directory() . '/inc/analytics/ga4.php';
 require_once get_template_directory() . '/inc/analytics/consent.php';
 require_once get_template_directory() . '/inc/analytics/ga4-delivery.php';
 require_once get_template_directory() . '/inc/analytics/metrics.php';
+require_once get_template_directory() . '/inc/analytics/funnel.php';
 require_once get_template_directory() . '/inc/analytics/measurement-gap.php';
 require_once get_template_directory() . '/inc/merchant-center-feed.php';
 require_once get_template_directory() . '/inc/meta-catalog-feed.php';
