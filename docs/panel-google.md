@@ -20,7 +20,7 @@ El instalador copia una versión fija del código en `%LOCALAPPDATA%\BSC\panel\r
 
 ## Conciliación de compras
 
-En **Observabilidad → Del pago a Google Analytics** compara los pagos web verificados por fecha de cobro con el estado del envío y con `purchase`. Para recibir los motivos automáticamente se necesitan el tema actualizado y el complemento independiente BSC MCP 1.3.0. Si falta el desglose, los importes y los recuentos reales siguen visibles. Los pedidos anteriores al cambio pueden carecer de motivo.
+En **Observabilidad → Del pago a Google Analytics** compara los pagos web verificados por fecha de cobro con el estado del envío y con `purchase`. BSC MCP ofrece el informe de entrega desde la versión 1.3.0. Para todos los desgloses de esta guía instala el complemento independiente BSC MCP 1.4.0 y actualiza el tema. Los pedidos anteriores al cambio pueden carecer de motivo.
 
 1. En una visita con permiso de analítica comprueba la secuencia de ficha, carrito, inicio del pago y envío. Al aceptar el formulario, `checkout_accepted` y `add_payment_info` describen el paso hacia Wompi. Una apertura del widget no acredita un cobro.
 2. WooCommerce conserva los identificadores permitidos. Si falta el del navegador, la página de pago o la confirmación de Wompi pueden recuperarlo durante 30 minutos con el mismo comprobante de permiso y la clave del pedido. Un cambio de permiso cancela la recuperación.
@@ -30,7 +30,15 @@ En **Observabilidad → Del pago a Google Analytics** compara los pagos web veri
 
 ## Dónde se detiene una compra
 
-En **Conversión** compara los usuarios de GA4 en secuencia, las acciones de la bolsa y los pedidos de Wompi por separado. Para los desgloses nuevos usa BSC MCP 1.4.0 y el tema del mismo cambio. Sin cobertura, el panel omite el desglose o muestra un guion. El historial marcado como convertido antes de la corrección queda fuera de los pagos verificados.
+En **Embudo** compara los usuarios de GA4 en secuencia, las acciones de la bolsa y los pedidos de Wompi por separado. Sin cobertura, el panel omite el desglose o muestra un guion. El historial marcado como convertido antes de la corrección queda fuera de los pagos verificados.
+
+| Si observas este patrón | Qué comprobar primero |
+| --- | --- |
+| El producto entra a la bolsa y aparece `quantity_only` | Reproduce la ficha en el mismo ancho de pantalla. Verifica si se ve el botón de pago o queda cubierto. |
+| Hay clics en pagar y pocas aperturas del formulario | Compara los usuarios que avanzan en el embudo y comprueba si se perdió la sesión al cambiar de navegador. Los clics repetidos no equivalen a compradores distintos. |
+| Se repiten errores de destino o de tarifa | Reproduce la selección de departamento y ciudad y comprueba el tiempo de cotización. Una salida posterior a ver el coste no demuestra que el precio fuera la causa. |
+| Wompi aparece preparado y falta la referencia | Contrasta carga, cierre y retorno en el mismo período. Si falta evidencia del proveedor, conserva la causa como desconocida. |
+| Hay cobro confirmado y falta `purchase` | Revisa permiso, captura de identificadores, cola y entrega. Confirma la transacción en Google antes de considerar un reenvío. |
 
 Las ventanas de 30 minutos, 24 horas y 7 días empiezan en la última actualización de una captura con permiso. Solo incluyen registros conservados que ya cumplieron el plazo. Las capturas pertenecen a cuentas con autorización de recordatorio. Los visitantes sin captura quedan fuera. Los pagos posteriores se muestran también en su propia columna. El total puede cambiar por caducidad o actualización de la bolsa. Las ventanas describen el estado registrado y no equivalen a tiempo exacto de inactividad.
 
