@@ -65,6 +65,9 @@ $groups = array();
 foreach ( $doc->channel->item as $entry ) {
 	$g = $entry->children( 'http://base.google.com/ns/1.0' );
 	$id = (string) $g->id;
+	if ( ! in_array( (string) $g->availability, array( 'in_stock', 'backorder' ), true ) ) {
+		throw new RuntimeException( 'Only available or orderable products belong in Shopping' );
+	}
 	if ( '' === $id || isset( $feed[ $id ] ) || ! trim( (string) $g->description ) || ! trim( (string) $g->image_link ) ) {
 		throw new RuntimeException( 'Missing or duplicated required Merchant attributes' );
 	}
@@ -109,7 +112,7 @@ foreach ( array_chunk( $ids, 50 ) as $batch ) {
 				$offer = $feed[ $choice['id'] ] ?? null;
 				if ( ! $offer || ! in_array( $choice['id'], $members, true )
 					|| abs( $offer['price'] - $choice['price'] ) > 0.005 || $offer['link'] !== $choice['url']
-					|| 'in_stock' !== $offer['stock'] || $offer['brand'] !== bsc_seo_get_product_brand( $product ) ) {
+					|| bsc_merchant_center_get_availability( $product ) !== $offer['stock'] || $offer['brand'] !== bsc_seo_get_product_brand( $product ) ) {
 					throw new RuntimeException( 'Presentation mismatch for ' . $id );
 				}
 				++$presentations;

@@ -19,6 +19,8 @@ function shopping_check( $ok, $label ): void {
 
 $fixture = new WC_Product_Simple();
 $sold_out = new WC_Product_Simple();
+$variable = new WC_Product_Variable();
+$variants = array();
 $image = 0;
 try {
 	$fixture->set_name( 'QA catálogo con opciones' );
@@ -178,24 +180,74 @@ try {
 	bsc_merchant_center_write_item( $fixture );
 	$restored = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
 	shopping_check( 1 === count( $restored->item ) && $choices[ $large ]['url'] === (string) $restored->item[0]->link, 'Only restocked size returns with its original link' );
-	// A plain SKU remains identifiable in the current RSS even while temporarily unavailable.
+	// VEN-02: remove a sold-out SKU and restore the same identifier on replenishment.
 	$plain_id = $sold_out->get_id();
+	$plain_key = bsc_merchant_center_get_item_id( $sold_out );
 	foreach ( array( false, true ) as $available ) {
 		if ( $available ) {
-			$sold_out->set_stock_status( 'instock' );
-			$sold_out->save();
+			// BSC dual inventory can write the status directly, without a product save.
+			$cache_key = bsc_merchant_center_feed_cache_key();
+			update_post_meta( $plain_id, '_stock_status', 'instock' );
+			shopping_check( $cache_key !== bsc_merchant_center_feed_cache_key(), 'Direct stock update invalidates the feed' );
+			$sold_out = wc_get_product( $plain_id );
 		}
 		$expected = $available ? array( $plain_id ) : array();
 		$state    = $available ? 'restocked' : 'sold out';
-		$catalog['post__in'] = $sitemap['post__in'] = array( $plain_id );
+		$catalog['post__in'] = array( $plain_id );
+		$sitemap['post__in'] = array( $plain_id );
 		shopping_check( $expected === get_posts( $catalog ) && $expected === get_posts( $sitemap ), "Simple SKU in lists and sitemap when $state" );
 		shopping_check( $expected === bsc_search_filter_eligible_product_ids( array( $plain_id ) ), "Simple SKU search when $state" );
 		ob_start();
-		bsc_merchant_center_write_item( $sold_out );
+		$included = bsc_merchant_center_write_item( $sold_out );
 		$xml = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+		$preview = iterator_to_array( bsc_shopping_report_rows( $sold_out ) );
+		shopping_check( $included === $available && count( $xml->item ) === (int) $available, "Simple SKU inclusion when $state" );
+		if ( ! $available ) {
+			shopping_check( 'out_of_stock' === $preview[0]['reason'], 'Shopping explains why the item was excluded' );
+			continue;
+		}
 		$item = $xml->item[0]->children( 'http://base.google.com/ns/1.0' );
-		shopping_check( (string) $item->availability === ( $available ? 'in_stock' : 'out_of_stock' )
-			&& (string) $item->id === bsc_merchant_center_get_item_id( $sold_out ), "Simple SKU status in RSS when $state" );
+		shopping_check( 'in_stock' === (string) $item->availability && (string) $item->id === $plain_key
+			&& $preview[0]['id'] === $plain_key, 'Restocked SKU retains the identifier in the feed and preview' );
+	}
+	$sold_out->set_stock_status( 'onbackorder' );
+	shopping_check( '' === bsc_merchant_center_exclusion_reason( $sold_out )
+		&& 'backorder' === bsc_merchant_center_get_availability( $sold_out ), 'Backorders are distinct from unavailable items' );
+	// Native WooCommerce variations are exported separately from the BSC option matrix.
+	$variable->set_name( 'QA opciones WooCommerce' );
+	$variable->set_status( 'publish' );
+	$variable->set_image_id( $image );
+	$variable->set_short_description( 'Producto de prueba con dos tamaños.' );
+	$variable->save();
+	foreach ( array( '50ml' => 'instock', '75ml' => 'outofstock' ) as $size => $status ) {
+		$variant = new WC_Product_Variation();
+		$variants[] = $variant;
+		$variant->set_parent_id( $variable->get_id() );
+		$variant->set_attributes( array( 'size' => $size ) );
+		$variant->set_regular_price( '80000' );
+		$variant->set_stock_status( $status );
+		$variant->set_status( 'publish' );
+		$variant->save();
+	}
+	$ids = array_map( 'bsc_merchant_center_get_item_id', $variants );
+	foreach ( array( false, true ) as $restocked ) {
+		if ( $restocked ) {
+			$variants[1]->set_stock_status( 'instock' );
+			$variants[1]->save();
+		}
+		// Reload like the feed builder. A newly saved empty parent starts out of stock.
+		WC_Product_Variable::sync( $variable->get_id() );
+		$variable = wc_get_product( $variable->get_id() );
+		ob_start();
+		foreach ( $variants as $variant ) {
+			bsc_merchant_center_write_item( $variant, $variable );
+		}
+		$xml = simplexml_load_string( '<rss xmlns:g="http://base.google.com/ns/1.0">' . ob_get_clean() . '</rss>' );
+		$seen = array();
+		foreach ( $xml->item as $entry ) {
+			$seen[] = (string) $entry->children( 'http://base.google.com/ns/1.0' )->id;
+		}
+		shopping_check( $seen === ( $restocked ? $ids : array( $ids[0] ) ), $restocked ? 'Both variations after restocking' : 'Only the stocked native variation' );
 	}
 	// Repeat two public discrepancies with synthetic stock. No customer or production records.
 	foreach ( array(
@@ -230,6 +282,14 @@ try {
 	}
 } finally {
 	unset( $_GET['bsc_option'] );
+	foreach ( $variants as $variant ) {
+		if ( $variant->get_id() ) {
+			$variant->delete( true );
+		}
+	}
+	if ( $variable->get_id() ) {
+		$variable->delete( true );
+	}
 	if ( $image ) {
 		wp_delete_attachment( $image, true );
 	}
