@@ -38,6 +38,7 @@ jobs:
           php tests/search-intent.php
           php tests/business-assistance.php
           php tests/business-finance.php
+          php tests/business-replenishment.php
           php tests/business-analytics.php
           php tests/free-shipping-simulation.php
           php tests/repurchase-segments-offline.php
