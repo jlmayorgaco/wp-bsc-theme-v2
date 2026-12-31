@@ -176,7 +176,11 @@ function bsc_workshops_render_admin(): void {
 							<div class="bsc-workshops-admin__fields">
 								<label>Precio por persona (COP) <input name="price" type="number" min="0" max="4000000" step="1" value="<?php echo esc_attr( $settings['price'] ); ?>" required></label>
 								<label>Estado <select name="visibility"><option value="draft">Borrador</option><option value="publish" <?php selected( $post->post_status ?? '', 'publish' ); ?>>Publicado</option></select></label>
+								<?php $costs = bsc_workshops_costs( $post ? $id : 0 ); ?>
+								<label>Costo del kit por persona (COP) <input name="kit_cost" type="number" min="0" max="4000000" step="1" value="<?php echo esc_attr( $costs['kit_cost'] ); ?>"></label>
+								<label>Costo fijo por fecha (COP) <input name="fixed_cost" type="number" min="0" max="40000000" step="1" value="<?php echo esc_attr( $costs['fixed_cost'] ); ?>"></label>
 							</div>
+							<p class="description">Los costos solo alimentan el informe de plazas y contribución; no cambian el precio.</p>
 						</div>
 						<div>
 							<h3>Foto del taller</h3>
@@ -390,6 +394,13 @@ function bsc_workshops_admin_save(): void {
 	$visibility  = 'publish' === bsc_workshops_input( 'visibility' ) ? 'publish' : 'draft';
 	$image       = absint( bsc_workshops_input( 'image' ) );
 	$raw_slots   = isset( $_POST['slots'] ) && is_array( $_POST['slots'] ) ? wp_unslash( $_POST['slots'] ) : array();
+	$costs       = array(
+		'kit_cost'   => filter_var( '' === bsc_workshops_input( 'kit_cost' ) ? '0' : bsc_workshops_input( 'kit_cost' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => 4000000 ) ) ),
+		'fixed_cost' => filter_var( '' === bsc_workshops_input( 'fixed_cost' ) ? '0' : bsc_workshops_input( 'fixed_cost' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => 40000000 ) ) ),
+	);
+	if ( in_array( false, $costs, true ) ) {
+		bsc_workshops_admin_redirect( $id, 'invalid' );
+	}
 	if ( '' === $title || mb_strlen( $title ) > 160 || false === $price || mb_strlen( $description ) > 1600 || mb_strlen( $venue ) > 500 || count( $raw_slots ) > 80 ) {
 		bsc_workshops_admin_redirect( $id, 'invalid' );
 	}
@@ -410,7 +421,7 @@ function bsc_workshops_admin_save(): void {
 		$slots[ $key ] = array( 'label' => $label, 'capacity' => $capacity, 'start' => $date ? $date->getTimestamp() : 0, 'open' => $open );
 	}
 	$image = wp_attachment_is_image( $image ) ? $image : 0;
-	$result = BSC_DB_Lock::run( 'workshop:' . $id, static function () use ( $id, $title, $description, $visibility, $price, $venue, $image, $slots ) {
+	$result = BSC_DB_Lock::run( 'workshop:' . $id, static function () use ( $id, $title, $description, $visibility, $price, $venue, $image, $slots, $costs ) {
 		global $wpdb;
 		$table = bsc_workshops_table();
 		wp_cache_delete( $id, 'posts' );
@@ -434,13 +445,17 @@ function bsc_workshops_admin_save(): void {
 				return 'slot_history';
 			}
 		}
-		return BSC_DB_Lock::transaction( static function () use ( $wpdb, $table, $id, $title, $description, $visibility, $price, $venue, $image, $slots, $before, $old ) {
+		return BSC_DB_Lock::transaction( static function () use ( $wpdb, $table, $id, $title, $description, $visibility, $price, $venue, $image, $slots, $before, $old, $costs ) {
 			$saved = wp_insert_post( wp_slash( array( 'ID' => $id, 'post_type' => 'bsc_workshop', 'post_status' => $visibility, 'post_title' => $title, 'post_excerpt' => $description ) ), true );
 			if ( is_wp_error( $saved ) || ! $saved ) {
 				return new WP_Error( 'workshop_write_failed' );
 			}
 			$settings = compact( 'price', 'venue', 'image', 'slots' );
 			if ( $settings !== $before && false === update_post_meta( $saved, '_bsc_workshop_settings', wp_slash( $settings ) ) ) {
+				clean_post_cache( $saved );
+				return new WP_Error( 'workshop_write_failed' );
+			}
+			if ( bsc_workshops_costs( (int) $saved ) !== $costs && false === update_post_meta( $saved, '_bsc_workshop_costs', $costs ) ) {
 				clean_post_cache( $saved );
 				return new WP_Error( 'workshop_write_failed' );
 			}
