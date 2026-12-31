@@ -44,10 +44,15 @@
         intervalId = null;
       }
 
+      // ACC01 (WCAG 2.2.2): no automatic rotation with reduced motion, and it pauses
+      // while the pointer or the keyboard focus is inside the strip.
+      var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      var paused = false;
+
       function startTimer() {
         stopTimer();
 
-        if (document.hidden) return;
+        if (document.hidden || paused || (reduceMotion && reduceMotion.matches)) return;
 
         intervalId = window.setInterval(function () {
           setSlide(activeIndex + 1);
@@ -80,6 +85,21 @@
       }
 
       sync();
+
+      function pause() {
+        paused = true;
+        stopTimer();
+      }
+
+      function resume() {
+        paused = false;
+        if (isMobile()) startTimer();
+      }
+
+      container.addEventListener('pointerenter', pause);
+      container.addEventListener('pointerleave', resume);
+      container.addEventListener('focusin', pause);
+      container.addEventListener('focusout', resume);
 
       if (media) {
         if (typeof media.addEventListener === 'function') {

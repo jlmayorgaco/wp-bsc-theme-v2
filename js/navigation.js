@@ -41,13 +41,24 @@ document.querySelectorAll('.bsc__menu-nav--button').forEach((btn) => {
   btn.addEventListener('mouseleave', delayedHideMenu);
   targetMenu.addEventListener('mouseleave', delayedHideMenu);
 
-  btn.addEventListener('focus', showMenu);
+  // ACC01 (WCAG 2.4.11): the panel no longer opens just because the button takes focus. Tabbing across
+  // the header used to leave every panel open on top of the page; now Enter or Space opens it and moves
+  // focus to its first link, and the panel closes once focus leaves both the button and the panel.
+  btn.addEventListener('blur', delayedHideMenu);
   btn.addEventListener('click', (event) => {
     event.preventDefault();
     if (targetMenu.classList.contains('visible')) {
       hideMenu();
     } else {
       showMenu();
+      // detail is 0 for a click produced by the keyboard. Inner transitions keep the links
+      // hidden for a few frames, so retry until focus lands (about a third of a second at most).
+      const first = event.detail === 0 && targetMenu.querySelector('a[href], button:not([disabled])');
+      const focusFirst = (tries) => {
+        first.focus();
+        if (document.activeElement !== first && tries > 0) window.requestAnimationFrame(() => focusFirst(tries - 1));
+      };
+      if (first) focusFirst(20);
     }
   });
 

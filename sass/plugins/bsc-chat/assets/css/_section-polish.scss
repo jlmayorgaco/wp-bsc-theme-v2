@@ -29,12 +29,13 @@
 			text-align: left;
 		}
 
+		// ACC01: botones de solo icono con zona táctil de 44 px.
 		[data-results],
 		[data-cancel] {
-			flex: 0 0 40px;
+			flex: 0 0 44px;
 			justify-content: center;
-			width: 40px;
-			min-height: 40px;
+			width: 44px;
+			min-height: 44px;
 			padding: 0;
 		}
 

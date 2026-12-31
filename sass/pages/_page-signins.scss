@@ -219,6 +219,9 @@ $font-stack: "Helvetica", sans-serif;
       margin-top: 10px;
 
       .form__link {
+        // ACC01: 24 px de alto mínimo (WCAG 2.5.8); antes medía 16 px.
+        display: inline-block;
+        padding-block: 4px;
         color: #616161;
         text-decoration: underline;
         font-style: italic;
@@ -386,16 +389,17 @@ $bsc-error-border: #f5c2c7;
 .login .login__form .bsc-password-field .form__input,
 .bsc__auth .bsc__form-container .bsc-password-field .bsc__input {
   width: 100%;
-  padding-right: 40px;
+  padding-right: 48px;
   margin: 0;
 }
 
 .bsc-password-toggle {
   position: absolute;
   top: 50%;
-  right: 10px;
-  width: 24px;
-  height: 24px;
+  right: 2px;
+  // ACC01: zona táctil de 44 px; el icono conserva su tamaño.
+  width: 44px;
+  height: 44px;
   border: 0;
   background: transparent;
   color: #666;

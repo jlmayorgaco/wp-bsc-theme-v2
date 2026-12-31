@@ -30,7 +30,7 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
   --color--surface-soft: #fdf4f8;
   --color--surface-muted: #f9f9f9;
   --color--border: #d1d1d6;
-  --color--muted: #888888;
+  --color--muted: #6f6f6f;
   --color--accent-warning: #fdf4c6;
   --color--accent-success: #48bb78;
   --color--accent-danger: #fc8181;
@@ -616,7 +616,7 @@ textarea:focus-visible {
   --section-height: 850px;
   --container-width: 1200px;
   --color-text: #333;
-  --color-gray: #777;
+  --color-gray: #6f6f6f;
   --color-bg-light: #EFF1F0;
   --color-bg-contact: #C1DFE9;
 }
@@ -1502,6 +1502,8 @@ textarea:focus-visible {
   margin-top: 10px;
 }
 .login .login__form .form__links .form__link {
+  display: inline-block;
+  padding-block: 4px;
   color: #616161;
   text-decoration: underline;
   font-style: italic;
@@ -1633,16 +1635,16 @@ textarea:focus-visible {
 .login .login__form .bsc-password-field .form__input,
 .bsc__auth .bsc__form-container .bsc-password-field .bsc__input {
   width: 100%;
-  padding-right: 40px;
+  padding-right: 48px;
   margin: 0;
 }
 
 .bsc-password-toggle {
   position: absolute;
   top: 50%;
-  right: 10px;
-  width: 24px;
-  height: 24px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: transparent;
   color: #666;
@@ -2302,7 +2304,7 @@ textarea:focus-visible {
 }
 .bsc__shop.bsc__search-page .bsc__missing-page p {
   margin-block: 0.5rem 1.5rem;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
 }
 .bsc__shop.bsc__search-page .bsc__missing-page nav {
   display: flex;
@@ -2339,7 +2341,7 @@ textarea:focus-visible {
 }
 .bsc__shop.bsc__search-page .bsc__search-count {
   margin: 0;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -3064,7 +3066,7 @@ textarea:focus-visible {
 }
 
 .custom-shop-empty {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
 }
 
 .bsc__category-seo-content {
@@ -3105,7 +3107,7 @@ textarea:focus-visible {
 
 .bsc__category-seo-faq-item p {
   margin: 0.75rem 0 0;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   line-height: 1.65;
 }
 
@@ -5796,7 +5798,7 @@ textarea:focus-visible {
 }
 .page-bubble-creators .bc__form-field input::placeholder,
 .page-bubble-creators .bc__form-field textarea::placeholder {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   opacity: 1;
 }
 .page-bubble-creators .bc__form-field input:focus,
@@ -6103,6 +6105,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   min-width: 200px;
+  min-height: 44px;
   padding: 10px 22px;
   border-radius: 999px;
   background: var(--color--text, #333333);
@@ -6186,7 +6189,7 @@ textarea:focus-visible {
 .page-contact-us .bsc__contact-field input::placeholder,
 .page-contact-us .bsc__contact-field select::placeholder,
 .page-contact-us .bsc__contact-field textarea::placeholder {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   opacity: 1;
 }
 .page-contact-us .bsc__contact-field input:focus,
@@ -6227,9 +6230,16 @@ textarea:focus-visible {
   background: #ffe7e7;
   color: #9c2e2e;
 }
+.page-contact-us #seguimiento > summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+}
 .page-contact-us .bsc__contact-submit {
   width: fit-content;
   min-width: 220px;
+  min-height: 44px;
   margin: 30px auto 0;
   padding: 12px 28px;
   border: 0;
@@ -7392,7 +7402,7 @@ body.page-skin-quiz #mobileSidebar {
 
 .bsc-skin-quiz__eyebrow {
   margin: 0 0 0.5rem;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -7446,7 +7456,7 @@ body.page-skin-quiz #mobileSidebar {
 
 .bsc-skin-quiz__hero-signals em {
   margin-top: 4px;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.7rem;
   font-style: normal;
   font-weight: 800;
@@ -7898,7 +7908,7 @@ body.page-skin-quiz #mobileSidebar {
 .bsc-skin-quiz__row::before {
   grid-column: 1/-1;
   content: "Preferencias y hábitos";
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -7948,7 +7958,7 @@ body.page-skin-quiz #mobileSidebar {
   border-bottom: 2px solid var(--color--main, #F7C0CD);
   border-radius: 0;
   background: transparent;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 0.8px;
@@ -8047,7 +8057,7 @@ body.page-skin-quiz #mobileSidebar {
 
 .bsc-skin-quiz__photo-signals em {
   margin-left: 7px;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.64rem;
   font-style: normal;
   letter-spacing: 0.3px;
@@ -8836,7 +8846,7 @@ body.page-skin-quiz #mobileSidebar {
   border: 1px solid #e0e0e0;
   border-radius: 30px;
   background: rgba(255, 255, 255, 0.82);
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-weight: 900;
   line-height: 1;
@@ -8877,7 +8887,7 @@ body.page-skin-quiz #mobileSidebar {
   border: 1px solid rgba(31, 31, 31, 0.08);
   border-radius: 30px;
   background: rgba(255, 255, 255, 0.72);
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.64rem;
   font-weight: 900;
   line-height: 1;
@@ -8965,7 +8975,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__saved span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.74rem;
   font-weight: 900;
   letter-spacing: 1px;
@@ -9142,7 +9152,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__compare-placeholder span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 1.8px;
@@ -9340,7 +9350,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__analysis-panel > span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -9519,7 +9529,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__diagnosis-header span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.76rem;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -9570,7 +9580,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__diagnosis-summary span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.8px;
@@ -9606,7 +9616,7 @@ body.page-skin-quiz #mobileSidebar {
 
 .bsc-skin-quiz__review-header span,
 .bsc-skin-quiz__review-grid dt {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.8px;
@@ -9689,7 +9699,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__diagnosis-bars-title em {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.74rem;
   font-style: normal;
   font-weight: 800;
@@ -9769,7 +9779,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__diagnosis-bar em {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-style: normal;
   font-weight: 800;
@@ -9986,7 +9996,7 @@ body.page-skin-quiz #mobileSidebar {
 
 .bsc-skin-quiz__makeup-intensity span,
 .bsc-skin-quiz__makeup-intensity em {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.7rem;
   font-style: normal;
   font-weight: 900;
@@ -10035,7 +10045,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__makeup-avatar > span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.66rem;
   font-weight: 900;
   letter-spacing: 0.6px;
@@ -10051,7 +10061,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__makeup-avatar em {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-style: normal;
   font-weight: 800;
@@ -10164,7 +10174,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__makeup-product-media i {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
 }
 
 .bsc-skin-quiz__makeup-product-body {
@@ -10183,7 +10193,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__makeup-product-meta {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.58rem;
   font-weight: 900;
   letter-spacing: 0.7px;
@@ -10205,7 +10215,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__makeup-product-body small {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   display: none;
   font-size: 0.7rem;
   font-weight: 700;
@@ -10466,7 +10476,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__step > span:first-child {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.6px;
@@ -10489,7 +10499,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__step small {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.76rem;
 }
 
@@ -10593,7 +10603,7 @@ body.page-skin-quiz #mobileSidebar {
 .bsc-skin-quiz__products small,
 .bsc-skin-quiz__product-meta {
   display: block;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.72rem;
   font-style: normal;
   font-weight: 700;
@@ -10631,7 +10641,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__product-reason small {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.68rem;
   text-transform: uppercase;
 }
@@ -10655,7 +10665,7 @@ body.page-skin-quiz #mobileSidebar {
   display: grid;
   place-items: center;
   min-height: 86px;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 1.15rem;
 }
 
@@ -10687,7 +10697,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__bundle-actions span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.84rem;
   font-weight: 800;
 }
@@ -10999,7 +11009,7 @@ body.page-skin-quiz #mobileSidebar {
 }
 
 .bsc-skin-quiz__colorimetry-header span {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -12123,7 +12133,8 @@ body.page-skin-quiz #mobileSidebar {
   opacity: 0;
   transform: translateY(0px);
   pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  visibility: hidden;
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s;
   max-height: 0;
   overflow: hidden;
   display: block;
@@ -12140,6 +12151,11 @@ body.admin-bar .bsc__menu-nav--content {
   body.admin-bar .bsc__menu-nav--content {
     top: 110px;
   }
+}
+
+.bsc__menu-nav--content.visible {
+  visibility: visible;
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
 .visible {
@@ -12285,9 +12301,9 @@ body.admin-bar .bsc__menu-nav--content {
   gap: 0;
 }
 .bsc__header--mobile .header-mobile__icon-btn {
-  width: 42px;
+  width: 44px;
   height: 46px;
-  min-width: 42px;
+  min-width: 44px;
   min-height: 46px;
   display: inline-flex;
   align-items: center;
@@ -12349,9 +12365,9 @@ body.admin-bar .bsc__menu-nav--content {
 }
 .bsc__header--mobile .header-mobile__search-btn,
 .bsc__header--mobile .header-mobile__profile-btn {
-  width: 42px;
+  width: 44px;
   height: 46px;
-  min-width: 42px;
+  min-width: 44px;
   min-height: 46px;
   display: inline-flex;
   align-items: center;
@@ -12362,10 +12378,10 @@ body.admin-bar .bsc__menu-nav--content {
 .bsc__header--mobile .header-mobile__search-btn .image__icon-hoverable,
 .bsc__header--mobile .header-mobile__profile-btn .image__icon-hoverable {
   position: relative;
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  min-height: 42px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -12377,10 +12393,10 @@ body.admin-bar .bsc__menu-nav--content {
   position: absolute;
   inset: 0;
   display: block;
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  min-height: 42px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   object-fit: contain;
   transition: opacity 0.2s ease;
   pointer-events: none;
@@ -13859,8 +13875,8 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 2rem;
-  height: 2rem;
+  width: 44px;
+  height: 44px;
   padding: 0;
   color: inherit;
   background: transparent;
@@ -16465,7 +16481,7 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
 .bsc__field input[readonly] {
   cursor: not-allowed;
   background-color: #e0e0e0;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
 }
 .bsc__field input[type=date] {
   min-height: 42px;
@@ -16589,7 +16605,7 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
 }
 
 .bsc__need-input::placeholder {
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-style: italic;
 }
 
@@ -16598,7 +16614,7 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
   width: 2px;
   height: 100%;
   margin: 0;
-  background-color: var(--color--muted, #888888);
+  background-color: var(--color--muted, #6f6f6f);
   opacity: 0.5;
 }
 
@@ -16875,7 +16891,7 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
 
 .bsc-growth-repurchase__item p {
   margin-top: 4px;
-  color: var(--color--muted, #888888);
+  color: var(--color--muted, #6f6f6f);
   font-size: 0.88rem;
 }
 
@@ -17087,15 +17103,15 @@ body:has(.bsc-mobile-search-panel.visible, .header__search.visible) .bsc-analyti
 }
 
 .bsc__tabs .tab__header:not(.active):not(:hover) .cls-2 {
-  fill: var(--color--muted, #888888);
+  fill: var(--color--muted, #6f6f6f);
 }
 
 .bsc__tabs .tab__header:not(.active):not(:hover) .cls-3 {
-  stroke: var(--color--muted, #888888);
+  stroke: var(--color--muted, #6f6f6f);
 }
 
 .bsc__tabs .tab__header[data-tab-name=hair-care]:not(.active):not(:hover) .tab__icon--hair-care > g > .cls-2 {
-  stroke: var(--color--muted, #888888);
+  stroke: var(--color--muted, #6f6f6f);
 }
 
 .bsc__tabs .tab__header[data-tab-name=piel-normal] .cls-1,
@@ -19976,6 +19992,11 @@ i.fas {
   }
 }
 
+.quantity-btn,
+.delete-btn {
+  min-height: 24px;
+}
+
 @media (pointer: coarse), (max-width: 1000px) {
   .header-mobile__icon-btn {
     min-width: 44px;
@@ -20008,6 +20029,11 @@ i.fas {
   }
   .bsc__filters-mobile-close {
     min-width: 44px;
+  }
+  .bsc__button--capsule,
+  .home__contact__submit,
+  .form__input {
+    min-height: 44px;
   }
 }
 .bsc-catalog-paths {

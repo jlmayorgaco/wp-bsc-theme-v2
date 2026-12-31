@@ -4,7 +4,7 @@
 
 
 	<!-- Navigation -->
-	<nav class="sidebar-mobile__nav">
+	<nav class="sidebar-mobile__nav" aria-label="Secciones de la tienda">
 
 		<details class="mobile-nav mobile-nav--account">
 			<summary class="mobile-nav__title">

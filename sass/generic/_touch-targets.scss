@@ -2,6 +2,12 @@
 // Layout of the desktop mouse UI is untouched: only coarse pointers and phones get the bigger hit area.
 $touch-target: 44px;
 
+// ACC01: con ratón, los pasos de cantidad y el botón de quitar medían 18 px de alto; WCAG 2.5.8 pide 24 px.
+.quantity-btn,
+.delete-btn {
+  min-height: 24px;
+}
+
 @media (pointer: coarse), (max-width: 1000px) {
   .header-mobile__icon-btn {
     min-width: $touch-target;
@@ -42,5 +48,12 @@ $touch-target: 44px;
 
   .bsc__filters-mobile-close {
     min-width: $touch-target;
+  }
+
+  // ACC01: botones y campos de formulario que medían 32-42 px (cupón, boletín, acceso y registro).
+  .bsc__button--capsule,
+  .home__contact__submit,
+  .form__input {
+    min-height: $touch-target;
   }
 }

@@ -8,6 +8,9 @@
 if ( PHP_SAPI !== 'cli' || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
+// No mail and no outbound HTTP while rendering.
+$GLOBALS['wp_filter']['pre_wp_mail'][10][]      = array( 'function' => static fn() => true, 'accepted_args' => 1 );
+$GLOBALS['wp_filter']['pre_http_request'][10][] = array( 'function' => static fn() => new WP_Error( 'bsc_blocked', 'blocked' ), 'accepted_args' => 1 );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) {
 	exit( 2 );
@@ -105,6 +108,21 @@ register_shutdown_function(
 			}
 		}
 		bsc_a11y_assert( array() === $unlabelled, 'Every visible form field has a label' . ( $unlabelled ? ': ' . implode( ', ', array_slice( $unlabelled, 0, 8 ) ) : '' ) );
+
+		// ACC01: ids are unique (labels, aria-controls and the skip link depend on them).
+		$ids = array();
+		foreach ( $xpath->query( '//*[@id]' ) as $node ) {
+			$ids[ $node->getAttribute( 'id' ) ] = ( $ids[ $node->getAttribute( 'id' ) ] ?? 0 ) + 1;
+		}
+		$repeated = array_keys( array_filter( $ids, static fn( int $n ): bool => $n > 1 ) );
+		bsc_a11y_assert( array() === $repeated, 'Every id is unique' . ( $repeated ? ': ' . implode( ', ', array_slice( $repeated, 0, 8 ) ) : '' ) );
+
+		// ACC01: several navigation landmarks need distinct names.
+		$navs = array();
+		foreach ( $xpath->query( '//nav' ) as $nav ) {
+			$navs[] = trim( $nav->getAttribute( 'aria-label' ) . $nav->getAttribute( 'aria-labelledby' ) );
+		}
+		bsc_a11y_assert( count( $navs ) < 2 || ( ! in_array( '', $navs, true ) && count( $navs ) === count( array_unique( $navs ) ) ), 'Every navigation landmark has a distinct name (' . count( $navs ) . ')' );
 	}
 );
 require ABSPATH . WPINC . '/template-loader.php';
