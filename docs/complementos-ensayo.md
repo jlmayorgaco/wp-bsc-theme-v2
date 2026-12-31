@@ -136,6 +136,27 @@ Remove-Item Env:BSC_LOCAL_INTEGRATION
 
 El carrito de cada caso debe restablecerse de forma independiente para que cantidad, cupón y dirección no hereden el estado del caso anterior.
 
+## Bloque «Complétalo con» en ficha y bolsa
+
+El bloque de la tienda (`inc/product/complementary.php`) usa las reglas de `inc/product/complement-rules.php` y la misma vista previa. Está apagado por defecto: BSC Admin → Configuración → Ficha de producto.
+
+- Adición explícita. Cada sugerencia tiene un botón «Añadir» que llama al mismo endpoint de la bolsa que las tarjetas. Mostrar el bloque no añade nada.
+- Retiro. Después de añadir aparece «Quitar», que retira la línea entera aunque la clienta haya subido la cantidad. Los controles − y + siguen funcionando, y al bajar a 0 «Quitar» desaparece.
+- Variante exacta. Para un producto variable de WooCommerce, la regla debe nombrar la variación por SKU o ID. El botón añade esa variación. Si se agota, no se ofrece. Las variaciones con un atributo «cualquiera», el producto variable sin variación y las opciones BSC (`variant_key`) no se ofrecen.
+- Totales. El alta y el retiro pasan por WooCommerce, que recalcula subtotal, envío y total. En la bolsa, el bloque vuelve a pintar la lista y el aviso de envío gratis.
+- Botón de compra. En la ficha, el bloque va después del botón de compra. En móvil ese botón es una barra fija abajo, así que el bloque no lo empuja ni lo tapa. En la bolsa caben como mucho 2 sugerencias, debajo de los productos y fuera del bloque de pago.
+- Carga. `js/complementary.js` (unos 5 KB sin comprimir) solo se encola cuando el bloque se pinta. Apagado, sin reglas o con menos sugerencias que el mínimo, la página no descarga nada extra. Los estilos van en `style.css` y las fotos son diferidas, con una caja fija de 64 px.
+
+Pruebas:
+
+```powershell
+php tests/complementary-layout.php   # sin WordPress: orden, CSS compilado y encolado
+$env:BSC_LOCAL_INTEGRATION = '1'
+php tests/complementary-integration.php        # reglas, exclusiones y envío gratis
+php tests/complementary-cart-integration.php   # bolsa real: añadir, quitar, variante, totales e interruptor
+Remove-Item Env:BSC_LOCAL_INTEGRATION
+```
+
 ## Pendiente antes de activar
 
 - Seleccionar pares y rutinas con evidencia comercial real. La herramienta no crea ni guarda reglas. Solo procesa las que recibe.

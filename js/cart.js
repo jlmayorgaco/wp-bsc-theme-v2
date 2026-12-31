@@ -1329,6 +1329,9 @@ jQuery(function ($) {
 
   $(document).on('click', SELECTORS.plusBtn + ', ' + SELECTORS.minusBtn, handleQtyChange);
 
+  // BSC-18: «Quitar» en complementos reutiliza la misma petición (con renovación de nonce) y los mismos contadores.
+  window.bscCart = { post: postCartAction, syncCount: syncCartCount, refreshTotals: refreshCheckoutTotals, refreshFragments: refreshCartFragments };
+
   /**
    * Handle delete from cart
    */

@@ -5496,6 +5496,29 @@ textarea:focus-visible {
   min-width: 6.5rem;
   min-height: 44px;
 }
+.bsc__product--page .bsc-complements__action {
+  width: auto;
+  margin-bottom: 0;
+}
+.bsc-complements__undo {
+  min-height: 44px;
+  margin-left: 0.5rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: #544b50;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bsc-complements__undo[hidden] {
+  display: none;
+}
+.bsc-complements__undo:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 @media (max-width: 420px) {
   .bsc-complements__item {
     grid-template-columns: 56px minmax(0, 1fr);

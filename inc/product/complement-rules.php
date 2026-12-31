@@ -10,10 +10,14 @@
  *   regla al revés.
  * - Los productos se escriben por SKU (recomendado, por ejemplo 'BSC-0123') o por ID
  *   numérico de WooCommerce.
- * - Nunca se muestra un producto agotado, oculto, ya presente en la bolsa, variable
- *   o con opciones BSC (talla, color, tono): solo productos simples.
- * - Se muestran entre «minimo» y «maximo» sugerencias. Si hay menos que el mínimo,
- *   el bloque no aparece.
+ * - Nunca se muestra un producto agotado, oculto, ya presente en la bolsa o con
+ *   opciones BSC (talla, color, tono).
+ * - Producto variable de WooCommerce: escribe en «complemento» el SKU o ID de la
+ *   variación exacta (por ejemplo el tono 02). El botón añade esa variación y no otra;
+ *   si se agota, desaparece. El producto variable sin variación nunca se ofrece.
+ * - Se muestran entre «minimo» y «maximo» sugerencias (en la bolsa, como mucho 2,
+ *   para no alejar el botón de pago). Si hay menos que el mínimo, el bloque no aparece.
+ * - La clienta añade con «Añadir» y puede retirar con «Quitar»; nada se añade solo.
  * - Si la bolsa está por debajo del envío gratis, las sugerencias que ayudan a
  *   llegar a él pasan primero. Nunca se bloquea ni se limita la compra.
  * - El bloque solo se ve con el interruptor «Complétalo con» activo en

@@ -70,25 +70,78 @@ function bsc_complementary_rules( array $source_ids ): array {
 		if ( ! $source || ! $product || ! in_array( $source, $source_ids, true ) ) {
 			continue;
 		}
-		$rules[] = array(
+		$rule = array(
 			'source_id'  => $source,
 			'product_id' => $product,
 			'approved'   => true,
 			'reason'     => '' !== $reason ? $reason : 'Combina bien con lo que estás viendo',
 			'evidence'   => 'BSC-18',
 		);
+		// Una variación exacta (SKU o ID de la variación) se ofrece tal cual; el padre solo no.
+		if ( 'product_variation' === get_post_type( $product ) ) {
+			$variation = wc_get_product( $product );
+			// Con un atributo «cualquiera» habría que elegir: no es exacta y no ocupa el lugar del producto.
+			if ( ! $variation instanceof WC_Product_Variation || in_array( '', array_map( 'strval', $variation->get_variation_attributes() ), true ) ) {
+				continue;
+			}
+			$rule['product_id']   = (int) wp_get_post_parent_id( $product );
+			$rule['variation_id'] = $product;
+		}
+		$rules[] = $rule;
 	}
 
 	return $rules;
 }
 
 /**
+ * Producto que se ofrece: simple o variación exacta, publicado, con precio y en stock.
+ * Devuelve null si no se puede añadir con un toque sin elegir nada más.
+ */
+function bsc_complementary_sellable( array $suggestion ): ?WC_Product {
+	if ( ! empty( $suggestion['variant_key'] ) ) {
+		return null; // Las opciones BSC (tono, talla) se eligen en la ficha.
+	}
+	$parent_id    = (int) ( $suggestion['product_id'] ?? 0 );
+	$variation_id = (int) ( $suggestion['variation_id'] ?? 0 );
+	$product      = wc_get_product( $variation_id ?: $parent_id );
+	if ( ! $product instanceof WC_Product ) {
+		return null;
+	}
+	if ( $variation_id ) {
+		if ( ! $product instanceof WC_Product_Variation || $product->get_parent_id() !== $parent_id || 'publish' !== $product->get_status() ) {
+			return null;
+		}
+		// Un atributo «cualquiera» obligaría a elegir: no es la variante exacta.
+		if ( in_array( '', array_map( 'strval', $product->get_variation_attributes() ), true ) ) {
+			return null;
+		}
+	} elseif ( ! $product->is_type( 'simple' ) ) {
+		return null;
+	}
+	if ( 'instock' !== $product->get_stock_status() || ! $product->is_purchasable() || (float) $product->get_price() <= 0
+		|| $product->get_meta( '_bsc_workshop_id', true )
+		|| '' !== (string) get_post_field( 'post_password', $parent_id, 'raw' ) ) {
+		return null;
+	}
+
+	return $product;
+}
+
+/** Cuántas sugerencias caben: en la bolsa, como mucho 2, para no alejar el botón de pago. */
+function bsc_complementary_limit( string $context ): int {
+	$max = bsc_complementary_config()['maximo'];
+
+	return 'bag' === $context ? min( 2, $max ) : $max;
+}
+
+/**
  * Sugerencias disponibles para unos productos fuente.
  *
- * @param int[] $source_ids Productos que la clienta mira o lleva.
+ * @param int[]  $source_ids Productos que la clienta mira o lleva.
+ * @param string $context    'product' (ficha) o 'bag' (bolsa).
  * @return array{items:array[],shipping:array}
  */
-function bsc_complementary_suggestions( array $source_ids ): array {
+function bsc_complementary_suggestions( array $source_ids, string $context = 'product' ): array {
 	$empty = array( 'items' => array(), 'shipping' => array() );
 	if ( ! function_exists( 'bsc_build_complement_preview' ) ) {
 		return $empty;
@@ -102,14 +155,8 @@ function bsc_complementary_suggestions( array $source_ids ): array {
 	$preview = bsc_build_complement_preview( $source_ids, $rules, bsc_complementary_cart_ids(), 20 );
 	$items   = array();
 	foreach ( $preview['suggestions'] as $suggestion ) {
-		if ( ! empty( $suggestion['variation_id'] ) || ! empty( $suggestion['variant_key'] ) ) {
-			continue;
-		}
-		$product = wc_get_product( (int) $suggestion['product_id'] );
-		if ( ! $product instanceof WC_Product || ! $product->is_type( 'simple' )
-			|| 'instock' !== $product->get_stock_status() || (float) $product->get_price() <= 0
-			|| $product->get_meta( '_bsc_workshop_id', true )
-			|| '' !== (string) get_post_field( 'post_password', $product->get_id(), 'raw' ) ) {
+		$product = bsc_complementary_sellable( $suggestion );
+		if ( ! $product ) {
 			continue;
 		}
 		$items[] = array(
@@ -147,8 +194,9 @@ function bsc_complementary_suggestions( array $source_ids ): array {
 		}
 	}
 
-	$items = array_slice( $items, 0, $config['maximo'] );
-	if ( count( $items ) < $config['minimo'] ) {
+	$limit = bsc_complementary_limit( $context );
+	$items = array_slice( $items, 0, $limit );
+	if ( count( $items ) < min( $config['minimo'], $limit ) ) {
 		return $empty;
 	}
 
@@ -185,10 +233,13 @@ function bsc_render_complementary( string $context, array $source_ids = array() 
 	} else {
 		$context = 'product';
 	}
-	$result = bsc_complementary_suggestions( $source_ids );
+	$result = bsc_complementary_suggestions( $source_ids, $context );
 	if ( ! $result['items'] ) {
 		return;
 	}
+	// El script viaja solo si el bloque se pinta (va en el pie, así que llega a tiempo).
+	bsc_complementary_register_script();
+	wp_enqueue_script( 'bsc-2-0-complementary' );
 	get_template_part( 'components/products/complementary', null, array( 'context' => $context ) + $result );
 }
 
@@ -219,12 +270,16 @@ function bsc_ajax_complementary_bag(): void {
 add_action( 'wp_ajax_bsc_complementary_bag', 'bsc_ajax_complementary_bag' );
 add_action( 'wp_ajax_nopriv_bsc_complementary_bag', 'bsc_ajax_complementary_bag' );
 
-/** El script solo viaja cuando el bloque puede mostrarse. */
-function bsc_complementary_enqueue(): void {
-	if ( ! bsc_complementary_enabled() || ! function_exists( 'is_product' ) || ! ( is_product() || is_checkout() ) ) {
+/**
+ * Registra el script sin encolarlo. bsc_render_complementary() lo encola solo cuando hay
+ * sugerencias que pintar: apagado o sin reglas, la página no descarga nada extra.
+ * Los estilos van en el CSS general del tema, sin archivo propio.
+ */
+function bsc_complementary_register_script(): void {
+	if ( wp_script_is( 'bsc-2-0-complementary', 'registered' ) ) {
 		return;
 	}
-	wp_enqueue_script(
+	wp_register_script(
 		'bsc-2-0-complementary',
 		get_template_directory_uri() . '/js/complementary.js',
 		array( 'jquery', 'bsc-2-0-add-to-cart' ),
@@ -232,4 +287,4 @@ function bsc_complementary_enqueue(): void {
 		true
 	);
 }
-add_action( 'wp_enqueue_scripts', 'bsc_complementary_enqueue', 30 );
+add_action( 'wp_enqueue_scripts', 'bsc_complementary_register_script', 30 );
