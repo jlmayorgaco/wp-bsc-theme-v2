@@ -10,7 +10,7 @@ En **BSC → Informes → Análisis comercial** se consulta el último cálculo.
 
 | Pregunta | Vista | Decisión que permite preparar |
 | --- | --- | --- |
-| ¿Qué explica el cambio de ingresos? | Resumen | Separar pedidos, ticket y reembolsos. Contrastar con inventario y fallos de pago. |
+| ¿Qué explica el cambio de ingresos? | Resumen | Separar pedidos, ticket y reembolsos. Contrastar con inventario y fallos de pago. Para el desglose por canal fuera de línea, ver el [puente de ventas](puente-ventas.md). |
 | ¿Qué aporta más dinero y qué rota más? | Productos, Categorías, Marcas | Ordenar por importe, unidades o pedidos, luego por caída y aumento en pesos. Abrir el nombre para ver franjas horarias. |
 | ¿Cuándo se compra? | Días y horas | Filtrar por canal. Comparar frecuencia, cobros y ticket. Revisar la zona horaria antes de programar una prueba. |
 | ¿Qué se compra junto? | Combinaciones | Revisar pedidos, afinidad y disponibilidad. Probar venta cruzada antes de conceder descuentos. |
