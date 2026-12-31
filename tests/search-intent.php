@@ -23,6 +23,7 @@ function remove_accents( $v ) { return str_replace( 'ó', 'o', $v ); }
 function is_wp_error( $v ) { return false; }
 function wc_get_product( $id ) { return new WC_Product( $id ); }
 function get_the_title( $id ) { return $GLOBALS['titles'][ $id ]; }
+function get_post_meta( $id, $key, $single ) { return '_sku' === $key ? ( $GLOBALS['skus'][ $id ] ?? '' ) : ''; }
 function get_terms( $args ) {
 	return 'protectores solares' === ( $args['name__like'] ?? '' ) ? array( 10 ) : array();
 }
@@ -31,12 +32,13 @@ class WP_Query {
 	public function __construct( array $args ) {
 		$this->posts = match ( true ) {
 			isset( $args['tax_query'] ) => array( 1, 2, 3 ),
-			isset( $args['meta_query'] ) => '345' === $args['meta_query'][0]['value'] && '=' !== $args['meta_query'][0]['compare'] ? array( 5 ) : array(),
+			isset( $args['meta_query'] ) => 'bsc-12' === $args['meta_query'][0]['value'] ? array( 7, 8 ) : ( '345' === $args['meta_query'][0]['value'] && '=' !== $args['meta_query'][0]['compare'] ? array( 5 ) : array() ),
 			'piel grasa' === $args['s'] => array_values( array_intersect( array( 4, 3 ), $args['post__in'] ) ),
 			'booster' === $args['s'] => array( 1, 5 ),
 			'hidratante' === $args['s'] => array( 4, 5, 6 ),
 			'345' === $args['s'] => array( 4, 6 ),
 			'melaxin' === $args['s'] => array( 2 ),
+			'crema nube' === $args['s'] => array( 9, 10 ),
 			'serum' === $args['s'] && array( 'post_title' ) === $args['search_columns'] => array( 1, 3 ),
 			'niacinamide' === $args['s'] && array( 'post_title' ) === $args['search_columns'] => array( 4 ),
 			default => array(),
@@ -85,3 +87,11 @@ verify_search( 'protector solar con color', array( 3 ) );
 verify_search( 'protector solar sin color', array( 2 ) );
 $stock[4] = 0;
 verify_search( 'hidratante sin fragancia', array() );
+// #367: a whole SKU or name wins over codes and names that only contain it.
+$titles += array( 7 => 'Tónico BSC-120', 8 => 'Tónico', 9 => 'Crema Nube Intensa', 10 => 'Crema Nube' );
+$skus  = array( 7 => 'BSC-120', 8 => 'bsc-12' );
+$stock += array( 7 => 1, 8 => 1, 9 => 1, 10 => 1 );
+verify_search( 'BSC-12', array( 8, 7 ) );
+verify_search( 'Crema  Nube', array( 10, 9 ) );
+$stock[10] = 0;
+verify_search( 'crema nube', array( 9 ) );

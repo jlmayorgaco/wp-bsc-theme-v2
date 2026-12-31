@@ -217,6 +217,13 @@ function bsc_search_matches_constraint( int $id, string $constraint ): bool {
 	return false;
 }
 
+/** Exact SKU (any case) or exact product name after the same normalisation as the query. */
+function bsc_search_is_exact_match( int $id, string $term ): bool {
+	$sku   = strtolower( remove_accents( trim( (string) get_post_meta( $id, '_sku', true ) ) ) );
+	$title = strtolower( remove_accents( html_entity_decode( (string) get_the_title( $id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+	return ( '' !== $sku && $sku === $term ) || preg_replace( '/\s+/u', ' ', trim( $title ) ) === $term;
+}
+
 /** Shared ranking for the suggestions menu and the full, paginated search. */
 function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool $preview = false ): array {
 	$lookup = bsc_search_lookup( $query );
@@ -261,7 +268,7 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 
 	// The intent matched a category even when all of it is sold out; do not fall back to a text guess.
 	$solar_category = ! is_wp_error( $terms ) && ! empty( $terms );
-	$in_title = $by_sku = $translated = array();
+	$in_title = $by_sku = $translated = $exact = array();
 	if ( $lookup['solar'] && $solar_category ) {
 		// A skin type narrows the first choices but never outranks the product type.
 		$preferred = '' !== $lookup['modifier']
@@ -298,7 +305,11 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 		$translated = isset( $aliases[ $term ] )
 			? $fetch( array( 's' => $aliases[ $term ], 'search_columns' => array( 'post_title' ) ) )
 			: array();
-		$candidates = array_merge( $in_title, $by_sku, $by_category, $translated, $by_text );
+		// A whole SKU or product name outranks names and codes that only contain it.
+		$exact = array_values( array_filter( array_unique( array_merge( $by_sku, $in_title ) ), static function ( int $id ) use ( $term ): bool {
+			return bsc_search_is_exact_match( $id, $term );
+		} ) );
+		$candidates = array_merge( $exact, $in_title, $by_sku, $by_category, $translated, $by_text );
 	}
 
 	if ( '' !== $lookup['constraint'] ) {
@@ -316,6 +327,12 @@ function bsc_search_get_product_ids( string $query, int $limit, int $paged, bool
 		// Only offer a request for a known public item, never for text in a description.
 		$matches = $lookup['solar'] && $solar_category ? $by_category : array_merge( $in_title, $by_sku, $by_category, $translated );
 		$result += bsc_search_unavailable_options( array_unique( $matches ), $fetch );
+	} elseif ( '' === $lookup['constraint'] && $offer_unavailable && ! $preview && ! $offset && $exact && function_exists( 'bsc_product_is_publicly_listable' ) ) {
+		// The exact item is sold out but others match part of the text: say so before listing them.
+		$sold_out = bsc_search_unavailable_options( $exact, $fetch );
+		if ( $sold_out['unavailable'] ) {
+			$result += array( 'unavailable' => $sold_out['unavailable'], 'alternatives' => array() );
+		}
 	}
 	return $result;
 }

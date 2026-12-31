@@ -691,6 +691,16 @@ function bsc_render_dashboard(): void {
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $metric_counters['search_no_results'] ) ); ?></div>
 					<div class="bsc-admin-dashboard__label">Busquedas sin resultado</div>
 				</div>
+				<?php if ( function_exists( 'bsc_search_journey_enabled' ) && bsc_search_journey_enabled() ) : ?>
+					<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+						<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['search_reformulation'] ?? 0 ) ) . ' / ' . number_format_i18n( (int) ( $metric_counters['search_journey_search'] ?? 0 ) ) ); ?></div>
+						<div class="bsc-admin-dashboard__label">Busquedas reformuladas / busquedas (con consentimiento)</div>
+					</div>
+					<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+						<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['search_to_cart'] ?? 0 ) ) ); ?></div>
+						<div class="bsc-admin-dashboard__label">Busquedas que terminan en la bolsa (30 min)</div>
+					</div>
+				<?php endif; ?>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['abandoned_cart_recovered_paid'] ?? 0 ) ) ); ?></div>
 					<div class="bsc-admin-dashboard__label">Carritos reabiertos con pago verificado</div>
