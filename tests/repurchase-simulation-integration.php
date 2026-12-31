@@ -3,12 +3,13 @@
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
+define( 'DISABLE_WP_CRON', true );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][]      = array( 'function' => static fn() => true, 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'blocked' ), 'accepted_args' => 0 );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 	exit( 2 );
 }
-add_filter( 'pre_http_request', static fn() => new WP_Error( 'blocked' ), PHP_INT_MAX );
-add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 $ok = 0; $bad = 0;
 $c = function ( $r, $d ) use ( &$ok, &$bad ) { echo ( $r ? 'PASS ' : 'FAIL ' ) . $d . PHP_EOL; $r ? $ok++ : $bad++; };
 require_once get_template_directory() . '/admin/bsc-reports-page.php';
@@ -70,46 +71,115 @@ $r3 = bsc_repurchase_simulate( $P, $ctx, $now );
 $c( 0 === $r3['candidates'] && $r3['excluded']['sin_existencias'] >= 2, 'sin existencias se excluye' );
 $c( false === strpos( wp_json_encode( $r ), '@' ), 'sin correos en la salida' );
 
-// 3. Pedidos reales sinteticos (se borran).
-$created = array();
-$prod = new WC_Product_Simple(); $prod->set_name( 'ZZ BSC21 sintetico' ); $prod->set_regular_price( '1000' ); $prod->set_status( 'publish' ); $prod->set_stock_status( 'instock' ); $prod->save();
-$out = new WC_Product_Simple(); $out->set_name( 'ZZ BSC21 agotado' ); $out->set_regular_price( '1000' ); $out->set_status( 'publish' ); $out->set_stock_status( 'outofstock' ); $out->save();
-$users = array();
-$mk = function ( $email, $product, $days_ago, $status = 'completed' ) use ( &$created, $now ) {
-	$o = wc_create_order( array( 'status' => 'pending' ) );
-	$o->set_billing_email( $email );
-	$o->add_product( $product, 1 );
-	$o->set_date_created( time() - $days_ago * DAY_IN_SECONDS );
-	$o->calculate_totals();
-	$o->set_status( $status );
-	$o->save();
-	$created[] = $o->get_id();
-	return $o;
-};
-foreach ( array( 'u1', 'u2', 'u3' ) as $u ) {
-	foreach ( array( 300, 240, 180, 120 ) as $d ) { $mk( "{$u}@bsc21.invalid", $prod, $d ); }
-	$mk( "{$u}@bsc21.invalid", $out, 120 );
-}
-$unsub = $mk( 'u3@bsc21.invalid', $prod, 70 ); // u3: de baja
-$mk( 'u1@bsc21.invalid', $prod, 70 );
-$mk( 'u2@bsc21.invalid', $prod, 70, 'pending' ); // no pagado: u2 queda con 120 dias (toca)
+// 3. Pedidos reales sinteticos (se borran). La base local tiene pedidos de clientes: las
+// aserciones se limitan a las personas sinteticas (sus claves anonimas) y nada se imprime.
+$created     = array();
+$prod        = null;
+$out         = null;
 $subs_before = get_option( 'bsc_newsletter_subscribers', null );
-update_option( 'bsc_newsletter_subscribers', array( array( 'email' => 'u3@bsc21.invalid', 'status' => 'discarded', 'date' => '' ) ), false );
-$real = bsc_repurchase_run_simulation( time() );
-$pid = $prod->get_id();
-$c( 60 === ( $real['by_product'][ $pid ]['periodo_dias'] ?? 0 ), 'pedidos reales: periodo 60 (' . ( $real['by_product'][ $pid ]['periodo_dias'] ?? 'n/a' ) . ')' );
-$c( 2 === ( $real['by_product'][ $pid ]['personas'] ?? 0 ), 'u1 y u2 candidatas, u3 de baja (' . ( $real['by_product'][ $pid ]['personas'] ?? 0 ) . ')' );
-$c( ! isset( $real['by_product'][ $out->get_id() ] ), 'producto agotado no entra' );
-$c( $real['excluded']['baja'] >= 1, 'baja del boletin excluida' );
-$c( 0 === $real['contacts_sent'] && 0 === $real['contactable_now'], 'sin permiso verificable no hay contactables' );
-ob_start(); bsc_reports_tab_recompra(); $html = ob_get_clean();
-$c( false === strpos( $html, 'bsc21.invalid' ) && false !== strpos( $html, 'Solo lectura' ), 'pestana sin datos personales' );
+$filters     = array();
+$sim         = function () {
+	$keep = array();
+	foreach ( array( 'u1', 'u2', 'u3' ) as $u ) {
+		$keep[ 'e' . hash( 'sha256', "{$u}@bsc21.invalid" ) ] = true;
+	}
+	$now  = time();
+	$data = bsc_repurchase_collect( $now, 24, 5000, (array) apply_filters( 'bsc_repurchase_simulation_options', array() ) );
+	$mine = array_values( array_filter( $data['purchases'], static fn( $l ) => isset( $keep[ $l['person'] ] ) ) );
+	foreach ( array( 'opted_out', 'pending', 'consent', 'last_contact', 'contact_log' ) as $k ) {
+		$data['context'][ $k ] = array_intersect_key( (array) $data['context'][ $k ], $keep );
+	}
+	return bsc_repurchase_simulate( $mine, $data['context'], $now );
+};
+try {
+	$prod = new WC_Product_Simple(); $prod->set_name( 'ZZ BSC21 sintetico' ); $prod->set_regular_price( '1000' ); $prod->set_status( 'publish' ); $prod->set_stock_status( 'instock' ); $prod->save();
+	$out = new WC_Product_Simple(); $out->set_name( 'ZZ BSC21 agotado' ); $out->set_regular_price( '1000' ); $out->set_status( 'publish' ); $out->set_stock_status( 'outofstock' ); $out->save();
+	$mk = function ( $email, $product, $days_ago, $status = 'completed' ) use ( &$created ) {
+		$o = wc_create_order( array( 'status' => 'pending' ) );
+		$created[] = $o->get_id();
+		$o->set_billing_email( $email );
+		$o->add_product( $product, 1 );
+		$o->set_date_created( time() - $days_ago * DAY_IN_SECONDS );
+		$o->calculate_totals();
+		$o->set_status( $status );
+		$o->save();
+		return $o;
+	};
+	foreach ( array( 'u1', 'u2', 'u3' ) as $u ) {
+		foreach ( array( 300, 240, 180, 120 ) as $d ) { $mk( "{$u}@bsc21.invalid", $prod, $d ); }
+		$mk( "{$u}@bsc21.invalid", $out, 120 );
+	}
+	$mk( 'u3@bsc21.invalid', $prod, 70 ); // u3: de baja
+	$mk( 'u1@bsc21.invalid', $prod, 70 );
+	$mk( 'u2@bsc21.invalid', $prod, 70, 'pending' ); // no pagado y viejo: u2 queda con 120 dias (toca)
+	update_option( 'bsc_newsletter_subscribers', array( array( 'email' => 'u3@bsc21.invalid', 'status' => 'discarded', 'date' => '' ) ), false );
+	$pid  = $prod->get_id();
+	$real = $sim();
+	$c( 60 === ( $real['by_product'][ $pid ]['periodo_dias'] ?? 0 ), 'pedidos reales: periodo 60 (' . ( $real['by_product'][ $pid ]['periodo_dias'] ?? 'n/a' ) . ')' );
+	$c( 2 === ( $real['by_product'][ $pid ]['personas'] ?? 0 ), 'u1 y u2 candidatas, u3 de baja (' . ( $real['by_product'][ $pid ]['personas'] ?? 0 ) . ')' );
+	$c( ! isset( $real['by_product'][ $out->get_id() ] ), 'producto agotado no entra' );
+	$c( 1 === $real['excluded']['baja'], 'baja del boletin excluida' );
+	$c( 0 === $real['excluded']['pedido_pendiente'], 'pedido sin pagar viejo no excluye' );
+	$c( 0 === $real['contacts_sent'] && 0 === $real['contactable_now'], 'sin permiso verificable no hay contactables' );
+	$c( 2 === $real['links_checked'], 'enlaces de recompra revisados (' . $real['links_checked'] . ')' );
+	$full = bsc_repurchase_run_simulation( time() );
+	$c( 0 === $full['contacts_sent'] && 'simulation' === $full['mode'], 'simulacion completa: 0 contactos' );
 
-// Limpieza.
-foreach ( $created as $id ) { $o = wc_get_order( $id ); if ( $o ) { $o->delete( true ); } }
-$prod->delete( true ); $out->delete( true );
-null === $subs_before ? delete_option( 'bsc_newsletter_subscribers' ) : update_option( 'bsc_newsletter_subscribers', $subs_before, false );
-$left = wc_get_orders( array( 'billing_email' => 'u1@bsc21.invalid', 'limit' => 1, 'status' => 'any' ) );
+	// 3b. Pedido pendiente reciente y reembolso.
+	$open         = $mk( 'u2@bsc21.invalid', $prod, 2, 'pending' ); // u2 esta comprando ahora
+	$refund_order = $mk( 'u1@bsc21.invalid', $prod, 65 );
+	$item_id      = (int) current( array_keys( $refund_order->get_items() ) );
+	$refund       = wc_create_refund( array( 'order_id' => $refund_order->get_id(), 'amount' => 0, 'line_items' => array( $item_id => array( 'qty' => 1, 'refund_total' => 0 ) ) ) );
+	$c( ! is_wp_error( $refund ), 'reembolso sintetico creado' );
+	$real2 = $sim();
+	$c( 1 === $real2['excluded']['pedido_pendiente'], 'pedido sin pagar reciente excluye (' . $real2['excluded']['pedido_pendiente'] . ')' );
+	$c( 1 === $real2['excluded']['devolucion'], 'producto reembolsado excluye (' . $real2['excluded']['devolucion'] . ')' );
+	$c( 0 === $real2['candidates'], 'sin candidatas tras pendiente y reembolso' );
+	foreach ( wc_get_order( $refund_order->get_id() )->get_refunds() as $rf ) { $rf->delete( true ); }
+	$refund_order->delete( true );
+	$open->delete( true );
+
+	// 3c. Precio que sube mas del 10 %.
+	$prod->set_regular_price( '1500' ); $prod->save();
+	$real3 = $sim();
+	$c( 0 === $real3['candidates'] && $real3['excluded']['precio_cambiado'] >= 2, 'precio 50 % mas alto excluye (' . $real3['excluded']['precio_cambiado'] . ')' );
+	$prod->set_regular_price( '1000' ); $prod->save();
+
+	// 3d. Tope compartido: un correo de inactividad de hace 3 dias cuenta.
+	$last_u1 = wc_get_orders( array( 'billing_email' => 'u1@bsc21.invalid', 'limit' => 1, 'orderby' => 'date', 'order' => 'DESC', 'status' => array( 'completed' ) ) );
+	$last_u1[0]->update_meta_data( '_bsc_inactivity_5_month_email_sent_at', wp_date( 'Y-m-d H:i:s', time() - 3 * DAY_IN_SECONDS ) );
+	$last_u1[0]->save();
+	$real4 = $sim();
+	$c( 1 === $real4['excluded']['limite_de_frecuencia'] && 1 === $real4['candidates'], 'correo de otra campana cuenta para el tope compartido' );
+
+	// 3e. Permiso por canal.
+	$filters['consent'] = static fn( $ok, $uid, $email, $channel = '' ) => 'whatsapp' === $channel && str_ends_with( (string) $email, '@bsc21.invalid' );
+	add_filter( 'bsc_repurchase_contact_consent', $filters['consent'], 10, 4 );
+	$c( 0 === $sim()['contactable_now'], 'permiso de otro canal no habilita correo' );
+	$filters['wa'] = static fn() => array( 'channel' => 'whatsapp' );
+	add_filter( 'bsc_repurchase_simulation_options', $filters['wa'] );
+	$real5 = $sim();
+	$c( 1 === $real5['contactable_now'] && 0 === $real5['contacts_sent'] && 'whatsapp' === $real5['channel'], 'canal whatsapp con permiso: contactable, 0 enviados' );
+	remove_filter( 'bsc_repurchase_simulation_options', $filters['wa'] );
+	remove_filter( 'bsc_repurchase_contact_consent', $filters['consent'], 10 );
+
+	ob_start(); bsc_reports_tab_recompra(); $html = ob_get_clean();
+	$c( false === strpos( $html, 'bsc21.invalid' ) && false !== strpos( $html, 'Solo lectura' ) && false !== strpos( $html, 'pedido sin pagar' ) && false !== strpos( $html, 'Canal simulado' ), 'pestana sin datos personales y con las nuevas exclusiones' );
+} finally {
+	if ( isset( $filters['wa'] ) ) { remove_filter( 'bsc_repurchase_simulation_options', $filters['wa'] ); }
+	if ( isset( $filters['consent'] ) ) { remove_filter( 'bsc_repurchase_contact_consent', $filters['consent'], 10 ); }
+	foreach ( $created as $id ) {
+		$o = wc_get_order( $id );
+		if ( $o ) {
+			foreach ( $o->get_refunds() as $rf ) { $rf->delete( true ); }
+			$o->delete( true );
+		}
+	}
+	if ( $prod ) { $prod->delete( true ); }
+	if ( $out ) { $out->delete( true ); }
+	null === $subs_before ? delete_option( 'bsc_newsletter_subscribers' ) : update_option( 'bsc_newsletter_subscribers', $subs_before, false );
+}
+$left = wc_get_orders( array( 'billing_email' => array( 'u1@bsc21.invalid', 'u2@bsc21.invalid', 'u3@bsc21.invalid' ), 'limit' => 1, 'status' => 'any' ) );
 $c( ! $left, 'pedidos sinteticos borrados' );
 echo "$ok pass, $bad fail" . PHP_EOL;
 exit( $bad ? 1 : 0 );
