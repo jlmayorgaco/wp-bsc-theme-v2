@@ -3,12 +3,13 @@
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
+// Correo y red bloqueados antes de cargar WordPress.
+$GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array( 'function' => static fn() => new WP_Error( 'blocked' ), 'accepted_args' => 0 );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 	exit( 2 );
 }
-add_filter( 'pre_http_request', static fn() => new WP_Error( 'blocked' ), PHP_INT_MAX );
-add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 $ok = 0; $bad = 0;
 $c = function ( $r, $d ) use ( &$ok, &$bad ) { echo ( $r ? 'PASS ' : 'FAIL ' ) . $d . PHP_EOL; $r ? $ok++ : $bad++; };
 $keys  = array( BSC_STOCK_ALERTS_OPTION, BSC_STOCK_FAILED_OPTION, 'bsc_stock_alerts_config' );
