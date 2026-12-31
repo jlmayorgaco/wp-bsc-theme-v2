@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Application\Sales;
 
+use BSC\Chat\Application\Loyalty\ChatRedemption;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
@@ -70,8 +71,9 @@ final class WhatsAppCheckout {
 	 * @param list<Message> $history Mensajes en orden ascendente.
 	 * @param Closure $price fn(array):array. Devuelve el resumen y su huella privada.
 	 * @param Closure $place fn(array,array):int. Reserva y vincula el pedido.
+	 * @param ChatRedemption|null $points VT11: canje de Bubble Points en la revisión. Sin él, «usar N puntos» no hace nada nuevo.
 	 */
-	public static function advance( Conversation $thread, Cart $cart, array $history, int $now, string $buyer, bool $needs_email, Closure $price, Closure $place, #[SensitiveParameter] array $saved = array() ): array {
+	public static function advance( Conversation $thread, Cart $cart, array $history, int $now, string $buyer, bool $needs_email, Closure $price, Closure $place, #[SensitiveParameter] array $saved = array(), ?ChatRedemption $points = null ): array {
 		[ $state, $prompt, $inputs ] = self::pending( $history ) ?? throw new RuntimeException( 'missing_checkout' );
 		if ( ! hash_equals( $state['buyer'], $buyer ) || $thread->id !== $cart->thread_id || $thread->generation !== $state['g'] || $cart->id !== $state['id'] ||
 			$cart->version !== $state['v'] || $now < $state['at'] || $now - $state['at'] > 1800 ||
@@ -93,6 +95,11 @@ final class WhatsAppCheckout {
 			$lines = self::lines( $by_id[ $ref ] ?? '' );
 			$fields[ $field ] = self::value( $field, $lines[ $line ] ?? '' ) ?? throw new RuntimeException( 'missing_checkout_data' );
 		}
+		// El cupón del canje sale del sistema de puntos, nunca de un texto: un cupón escrito lo reemplaza.
+		if ( null !== $points && isset( $state['bp']['code'] ) && ! isset( $fields['coupon'] ) ) {
+			$fields['coupon'] = (string) $state['bp']['code'];
+		}
+		$notice = '';
 		$step = $state['step'];
 		$confirmed = false;
 		$single = 1 === count( $inputs );
@@ -146,12 +153,46 @@ final class WhatsAppCheckout {
 				if ( ! $single ) {
 					return array( 'review' => true );
 				}
-				if ( 'quitar cupon' === $plain || 'sin cupon' === $plain ) {
-					unset( $state['refs']['coupon'], $fields['coupon'], $state['digest'] );
+				$wanted = null !== $points ? ChatRedemption::intent( $text ) : null;
+				if ( null !== $wanted ) {
+					// Un solo canje por pedido. Tras un intento sin respuesta clara se conserva su identificador.
+					if ( isset( $state['bp']['code'] ) || ! empty( $state['bp']['tried'] ) ) {
+						return self::retry( $state, ChatRedemption::ONE );
+					}
+					$offer = $points->propose( $wanted, $now );
+					if ( ! isset( $offer['offer'] ) ) {
+						return self::retry( $state, $offer['text'] );
+					}
+					$state['bp'] = $offer['offer'];
+					$state['tries'] = 0;
+					unset( $state['digest'] );
+					return array( 'event' => self::marker( $state ), 'text' => $offer['text'] );
+				}
+				if ( null !== $points && ChatRedemption::accepted( $text ) ) {
+					if ( ! isset( $state['bp']['rid'] ) ) {
+						return self::retry( $state, 'No hay un canje pendiente. Escribe por ejemplo «usar 1.000 puntos» para ver la propuesta.' );
+					}
+					$done = $points->accept( $state['bp'], $now );
+					if ( 'redeemed' !== $done['status'] ) {
+						if ( 'failed' === $done['status'] ) {
+							// Sin certeza de que el débito no ocurrió: el mismo identificador se reutiliza o lo revisa una asesora.
+							$state['bp']['tried'] = 1;
+						} else {
+							unset( $state['bp'] );
+						}
+						return self::retry( $state, $done['text'] );
+					}
+					$state['bp']['code'] = $done['code'];
+					unset( $state['bp']['tried'], $state['refs']['coupon'], $state['digest'] );
+					$fields['coupon'] = $done['code'];
+					$notice = $done['text'] . "\n";
+				} elseif ( 'quitar cupon' === $plain || 'sin cupon' === $plain ) {
+					// El cupón canjeado sigue en la cuenta de la clienta según las reglas del programa.
+					unset( $state['refs']['coupon'], $fields['coupon'], $state['digest'], $state['bp']['code'] );
 				} elseif ( null !== self::value( 'coupon', $text ) ) {
 					$fields['coupon'] = self::value( 'coupon', $text );
 					$state['refs']['coupon'] = array( $message->sequence_no, 0 );
-					unset( $state['digest'] );
+					unset( $state['digest'], $state['bp']['code'] );
 				} elseif ( ! preg_match( '/^(?:si,? )?confirmo (?:(?:el|mi) )?pedido$/D', $plain ) ) {
 					return self::retry( $state, 'Si todo está bien, escribe «confirmo el pedido». Para corregir algo, escribe por ejemplo «cambiar dirección». También puedes pedir una asesora.' );
 				} else {
@@ -181,6 +222,9 @@ final class WhatsAppCheckout {
 		if ( isset( $summary['invalid'] ) ) {
 			$error = $summary['invalid'];
 			unset( $state['digest'], $state['refs'][ $error ] );
+			if ( 'coupon' === $error ) {
+				unset( $state['bp']['code'] );
+			}
 			self::forget_profile_field( $state, $error );
 			$state['step'] = 'city' === $error ? 'city' : 'review';
 			return self::retry( $state, 'city' === $error ? 'No pude identificar el destino. Escríbeme ciudad y departamento, por ejemplo «Medellín, Antioquia».' : 'No pude aplicar ese cupón. Escribe «cupón» y el código, o «sin cupón» para revisar el total.' );
@@ -191,7 +235,7 @@ final class WhatsAppCheckout {
 		$warning = isset( $state['digest'] ) ? "Algo cambió. Revisa el nuevo resumen antes de confirmar.\n" : '';
 		$state['digest'] = $summary['digest'];
 		$invoice = ! empty( $state['accepted_consumer'] ) ? "Factura · consumidor final\n" : '';
-		return array( 'event' => self::marker( $state ), 'text' => $warning . $invoice . $summary['text'] . "\n\n¿Todo bien? Escribe «confirmo el pedido» para recibir el enlace de Wompi. También puedes escribir «cambiar dirección» o «cupón» y el código." );
+		return array( 'event' => self::marker( $state ), 'text' => $notice . $warning . $invoice . $summary['text'] . "\n\n¿Todo bien? Escribe «confirmo el pedido» para recibir el enlace de Wompi. También puedes escribir «cambiar dirección» o «cupón» y el código." );
 	}
 
 	private static function forget_profile_field( array &$state, string $field ): void {
