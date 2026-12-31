@@ -117,6 +117,7 @@ use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
 use BSC\Chat\Application\Operations\NotifyTeam;
 use BSC\Chat\Application\Operations\PauseChannel;
+use BSC\Chat\Application\Operations\ProviderIncident;
 use BSC\Chat\Application\Operations\ProviderKeys;
 use BSC\Chat\Application\Operations\Reconcile;
 use BSC\Chat\Application\Operations\Retention;
@@ -3093,7 +3094,25 @@ final class Module {
 			$budget ?? new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
 			new HistoryContext(),
 			$model,
-			$version
+			$version,
+			incidents: self::provider_incidents()
+		);
+	}
+
+	/**
+	 * Registro de caídas del modelo y de la tienda (SIM06). Apagado salvo `BSC_CHAT_PROVIDER_INCIDENTS` en verdadero.
+	 * Cada línea lleva proveedor, código, huella del hilo y hora; nunca texto, contacto ni importes.
+	 */
+	private static function provider_incidents(): ?ProviderIncident {
+		if ( ! defined( 'BSC_CHAT_PROVIDER_INCIDENTS' ) || true !== constant( 'BSC_CHAT_PROVIDER_INCIDENTS' ) ) {
+			return null;
+		}
+		return new ProviderIncident(
+			static function ( array $incident ): void {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Alerta operativa sin datos personales.
+				error_log( 'bsc-chat incident: ' . (string) json_encode( $incident ) );
+			},
+			self::clock()
 		);
 	}
 
