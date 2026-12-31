@@ -15,6 +15,7 @@ $c = function ( $r, $d ) use ( &$ok, &$bad ) { echo ( $r ? 'PASS ' : 'FAIL ' ) .
 $keys  = array( BSC_STOCK_ALERTS_OPTION, BSC_STOCK_FAILED_OPTION, 'bsc_stock_alerts_config' );
 $saved = array();
 foreach ( $keys as $k ) { $saved[ $k ] = get_option( $k, '__none__' ); }
+try {
 update_option( 'bsc_stock_alerts_config', array( 'enabled' => true, 'minimum' => 3, 'window_days' => 7, 'views' => 10, 'failed' => 1, 'searches' => 5, 'owner' => 'Compras' ) );
 delete_option( BSC_STOCK_ALERTS_OPTION );
 $row = static fn( $stock, $views = 0, $failed = 0, $active = true ) => array( 'name' => 'Producto de prueba', 'stock' => $stock, 'active' => $active, 'views' => $views, 'failed' => $failed );
@@ -49,6 +50,24 @@ delete_option( BSC_STOCK_FAILED_OPTION );
 do_action( 'bsc_stock_allocation_failed', 900001, '' );
 $log = get_option( BSC_STOCK_FAILED_OPTION );
 $c( 1 === ( $log[ wp_date( 'Y-m-d' ) ]['P900001'] ?? 0 ), 'intento rechazado se cuenta por referencia y día' );
+// DW-07: el almacén recibe peticiones de agotados agregadas; antes del primer registro son desconocidas.
+$slots = array( 'P900001' => array(), 'P900002' => array( 'views' => 4 ) );
+$s = bsc_stock_alerts_dw_signals( $slots, '2030-01-05', array() );
+$c( $s === $slots, 'DW-07 sin registro de intentos: peticiones desconocidas, no cero' );
+$hist = array( '2030-01-04' => array( 'P900001' => 2 ), '2030-01-05' => array( 'P900001' => 3, 'P900003-Bmini' => 1, 'bad ref' => 9, 'P900004' => -2 ) );
+$s = bsc_stock_alerts_dw_signals( $slots, '2030-01-03', $hist );
+$c( $s === $slots, 'DW-07 día anterior al primer registro sigue desconocido' );
+$s = bsc_stock_alerts_dw_signals( $slots, '2030-01-05', $hist );
+$c( 3 === $s['P900001']['unavailable_requests'] && 0 === $s['P900002']['unavailable_requests'] && 4 === $s['P900002']['views']
+	&& 1 === $s['P900003-Bmini']['unavailable_requests'] && 0 === $s['P900004']['unavailable_requests'] && ! isset( $s['bad ref'] ),
+	'DW-07 conteo del día por referencia, cero conocido y vistas intactas' );
+$s = bsc_stock_alerts_dw_signals( $slots, '2030-01-06', $hist );
+$c( 0 === $s['P900001']['unavailable_requests'], 'DW-07 día sin intentos tras el primer registro: cero' );
+$keys_out = array();
+foreach ( bsc_stock_alerts_dw_signals( $slots, '2030-01-05', $hist ) as $info ) { $keys_out = array_merge( $keys_out, array_keys( $info ) ); }
+$c( ! array_diff( array_unique( $keys_out ), array( 'views', 'unavailable_requests' ) ), 'DW-07 señal sin textos ni datos de clientes' );
+$hooked = apply_filters( 'bsc_dw_inventory_signals', array( 'P900001' => array() ), wp_date( 'Y-m-d' ) );
+$c( 1 === ( $hooked['P900001']['unavailable_requests'] ?? null ), 'DW-07 filtro del almacén conectado al registro real de intentos' );
 // La lectura real del inventario no falla (solo lectura).
 $real = bsc_stock_alerts_collect();
 $c( is_array( $real['rows'] ) && $real['rows'], 'lectura real del inventario (DW-07) devuelve referencias' );
@@ -74,6 +93,8 @@ if ( $admin_ids ) {
 	$c( str_contains( $page, 'name="bsc_stock_alerts_enabled"' ) && ! str_contains( $page, 'name="bsc_stock_alerts_enabled" value="1" checked' ), 'Configuración dibuja las alertas, apagadas por defecto' );
 	wp_set_current_user( 0 );
 }
-foreach ( $keys as $k ) { '__none__' === $saved[ $k ] ? delete_option( $k ) : update_option( $k, $saved[ $k ], false ); }
+} finally {
+	foreach ( $keys as $k ) { '__none__' === $saved[ $k ] ? delete_option( $k ) : update_option( $k, $saved[ $k ], false ); }
+}
 echo "$ok pass, $bad fail" . PHP_EOL;
 exit( $bad ? 1 : 0 );

@@ -44,6 +44,29 @@ function bsc_stock_alerts_log_failed( int $product_id, string $variant_key = '' 
 }
 
 /**
+ * DW-07: entrega al almacén las peticiones de agotados del día como conteo por referencia.
+ * Antes del primer día registrado la cifra es desconocida (null), nunca cero.
+ */
+add_filter( 'bsc_dw_inventory_signals', 'bsc_stock_alerts_dw_signals', 10, 2 );
+function bsc_stock_alerts_dw_signals( $signals, $day, ?array $log = null ): array {
+	$signals = is_array( $signals ) ? $signals : array();
+	$log     = $log ?? get_option( BSC_STOCK_FAILED_OPTION, array() );
+	$days    = array_filter( array_keys( is_array( $log ) ? $log : array() ), static fn( $d ) => is_string( $d ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $d ) );
+	if ( ! is_string( $day ) || ! $days || min( $days ) > $day ) {
+		return $signals;
+	}
+	foreach ( array_keys( $signals ) as $ref ) {
+		$signals[ $ref ]['unavailable_requests'] = 0;
+	}
+	foreach ( (array) ( $log[ $day ] ?? array() ) as $ref => $n ) {
+		if ( is_string( $ref ) && preg_match( '/^P\d+(-[BV][a-z0-9_-]+)?$/D', $ref ) ) {
+			$signals[ $ref ]['unavailable_requests'] = max( 0, (int) $n );
+		}
+	}
+	return $signals;
+}
+
+/**
  * Lógica pura. $rows: ref => name, stock (null = desconocido), active, views, failed, people, sales.
  * Señales separadas: views = interés (vistas de ficha), people = personas con permiso esperando aviso
  * (solo el conteo), sales = unidades en pedidos pagados. failed = intentos de compra rechazados por stock.

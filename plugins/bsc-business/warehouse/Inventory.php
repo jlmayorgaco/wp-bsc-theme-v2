@@ -36,7 +36,8 @@ final class Inventory {
 		if ( !$stock || $wpdb->last_error || Contract::day( time() ) !== $day ) {
 			throw new \RuntimeException( 'inventario_incompleto' );
 		}
-		$signals = [];
+		// Every captured SKU gets a slot so sources can tell a known zero from an unknown value.
+		$signals = array_fill_keys( array_map( 'strval', array_keys( $stock ) ), [] );
 		foreach ( bsc_metrics_get_store()['product_days'][ $day ] ?? [] as $product => $metrics ) {
 			$signals[ 'P' . (int) $product ] = [ 'views' => $metrics['views'] ?? null ];
 		}
