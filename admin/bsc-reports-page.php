@@ -86,6 +86,12 @@ function bsc_get_report_tabs(): array {
 				'callback' => 'bsc_reports_tab_continuidad_talleres',
 			);
 		}
+		if ( function_exists( 'bsc_reports_tab_plazas_talleres' ) ) {
+			$tabs['plazas-talleres'] = array(
+				'label'    => 'Plazas por fecha',
+				'callback' => 'bsc_reports_tab_plazas_talleres',
+			);
+		}
 	}
 	return $tabs;
 }

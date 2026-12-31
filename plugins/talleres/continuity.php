@@ -450,7 +450,7 @@ function bsc_reports_tab_continuidad_talleres(): void {
 	echo '<li>Reservas pagadas sin correo ni cuenta (sin vínculo): ' . (int) $report['unlinked']['bookings'] . ' reservas, ' . (int) $report['unlinked']['seats'] . ' cupos. No entran en las tasas.</li>';
 	echo '<li>Reservas de talleres futuros o sin fecha: ' . (int) $report['upcoming'] . ' (excluidas).</li>';
 	echo '<li>Muestra mínima por grupo: ' . (int) $report['min_sample'] . ' personas. Por debajo se indica «muestra insuficiente».</li>';
-	echo '<li>Todavía no hay registro de asistencia real (QR): se mide a quienes pagaron la reserva. El costo de cada fecha se registra a mano en la tabla por fecha; sin costo, el costo por asistente y el margen dicen «sin registrar».</li>';
+	echo '<li>Todavía no hay registro de asistencia real (QR): se mide a quienes pagaron la reserva. El costo de cada fecha se registra a mano en la tabla por fecha; sin costo, el costo por asistente y el margen dicen «sin registrar». La ocupación y la contribución por fecha están en la pestaña «Plazas por fecha».</li>';
 	echo '<li>La comparación con y sin recordatorio autorizado queda pendiente hasta que exista el permiso por finalidad.</li>';
 	echo '<li>El grupo de comparación son compradores de producto sin taller, medidos desde su primera compra del periodo; no es un experimento aleatorio.</li></ul>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
