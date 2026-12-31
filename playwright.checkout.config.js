@@ -2,7 +2,10 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests/e2e/regression',
-  testMatch: ['checkout-review.spec.js', 'inline-cart.spec.js', 'checkout-analytics.spec.js', 'consent-commerce.spec.js'],
+  testMatch: [
+    'checkout-review.spec.js', 'inline-cart.spec.js', 'checkout-analytics.spec.js',
+    'consent-commerce.spec.js', 'checkout-autofill.spec.js', 'checkout-phone.spec.js',
+  ],
   workers: 1,
   retries: 0,
   timeout: 60000,

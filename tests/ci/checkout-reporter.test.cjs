@@ -10,14 +10,18 @@ function verify(cases) {
 
 test('CI rejects a removed checkout case, a skipped test or a missing browser', () => {
   const cases = ['chromium', 'webkit'].flatMap(browserName =>
-    [['checkout-review', 8], ['inline-cart', 1], ['checkout-analytics', 13], ['consent-commerce', 11]]
+    [['checkout-review', 8], ['inline-cart', 1], ['checkout-analytics', 13], ['consent-commerce', 12],
+      ['checkout-autofill', 2], ['checkout-phone', 1]]
       .flatMap(([name, count]) => Array.from({ length: count }, () => ({
         parent: { project: () => ({ use: { browserName } }) },
         location: { file: name + '.spec.js' }, results: [{ status: 'passed' }],
       }))));
   assert.equal(verify(cases), 'passed');
-  assert.equal(verify(cases.slice(1)), 'failed');
-  assert.equal(verify(cases.slice(33)), 'failed');
+  for (const file of new Set(cases.map(entry => entry.location.file))) {
+    const removed = cases.find(entry => entry.location.file === file);
+    assert.equal(verify(cases.filter(entry => entry !== removed)), 'failed', file);
+  }
+  assert.equal(verify(cases.filter(entry => entry.parent.project().use.browserName === 'webkit')), 'failed');
   cases.at(-1).results[0].status = 'skipped';
   assert.equal(verify(cases), 'failed');
 });

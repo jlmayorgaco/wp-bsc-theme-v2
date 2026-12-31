@@ -151,8 +151,16 @@ test('compare accepted HTTP deliveries only after processing, independently of c
   assert.equal(closeDay({ day, query, analytics }).ga4_comparison.delivery_status, 'no_server_delivery');
   assert.deepEqual(closeDay({ day, query, analytics }).alerts.new, []);
   purchase.revoked = 0;
-  purchase.no_context = 1;
-  assert.deepEqual(closeDay({ day, query, analytics }).alerts.new, ['delivery_unverified']);
+  for (const reason of ['no_context', 'no_receipt', 'no_client', 'no_stream', 'storage_error', 'unconfirmed', 'unverified']) {
+    purchase[reason] = 1;
+    const gap = closeDay({ day, query, analytics });
+    assert.deepEqual(gap.alerts.new, ['delivery_unverified'], reason);
+    assert.deepEqual(closeDay({ day, query, analytics, previous: gap }).alerts.new, []);
+    assert.equal(gap.wompi.totals.matched_paid, 2);
+    purchase[reason] = 0;
+  }
+  purchase.no_consent = 2;
+  assert.deepEqual(closeDay({ day, query, analytics }).alerts.new, []);
 });
 
 test('known attempts, payment links and unique orders are distinct across reconciliation pages', () => {

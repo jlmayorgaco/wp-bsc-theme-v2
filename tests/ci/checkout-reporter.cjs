@@ -15,7 +15,9 @@ module.exports = class CheckoutReporter {
       'checkout-review.spec.js': 8,
       'inline-cart.spec.js': 1,
       'checkout-analytics.spec.js': 13,
-      'consent-commerce.spec.js': 11,
+      'consent-commerce.spec.js': 12,
+      'checkout-autofill.spec.js': 2,
+      'checkout-phone.spec.js': 1,
     };
     for (const engine of ['chromium', 'webkit']) {
       const tests = this.tests.filter(test => test.parent.project().use.browserName === engine);

@@ -129,7 +129,10 @@ function alerts(today, prior, check, previous = null, ga = null, partial = false
     if (comparison?.delivery_status === 'different') active.add('purchase_delivery_gap');
   }
   const sent = today.ga4_delivery?.purchase;
-  if (!partial && sent && (sent.no_context || sent.unverified || sent.unconfirmed || sent.no_stream || sent.storage_error)) {
+  // A missing receipt or client blocks server delivery even with consent. Neither
+  // implies a failed payment, and explicit opt-outs should never trigger this alert.
+  if (!partial && sent && (sent.no_context || sent.no_receipt || sent.no_client
+      || sent.unverified || sent.unconfirmed || sent.no_stream || sent.storage_error)) {
     active.add('delivery_unverified');
   }
   if (!check || check.incomplete || check.totals.unknown) active.add('provider_incomplete');
