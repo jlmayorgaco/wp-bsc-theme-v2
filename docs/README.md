@@ -29,6 +29,7 @@ La aplicación vive en el tema, dentro de WordPress. El trabajo vigente se ejecu
 | Tema | Guía |
 |---|---|
 | Ventas | [Respaldos y recuperación](sale-recovery.md) |
+| Recompra | [Segmentos de reposición y exclusiones (simulación)](recompra-simulacion.md) |
 | Análisis comercial | [Panel diario, previsión y exportación histórica](analisis-comercial.md) |
 | Almacén comercial | [Infraestructura, pruebas, conciliación y recuperación](data-warehouse.md) |
 | Tienda física y fidelización | [Showroom y Bubble Points](showroom-bubble-points-work-plan.md) |
