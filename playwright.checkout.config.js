@@ -5,6 +5,7 @@ module.exports = defineConfig({
   testMatch: [
     'checkout-review.spec.js', 'inline-cart.spec.js', 'checkout-analytics.spec.js',
     'consent-commerce.spec.js', 'checkout-autofill.spec.js', 'checkout-phone.spec.js',
+    'wompi-mobile-open.spec.js',
   ],
   workers: 1,
   retries: 0,

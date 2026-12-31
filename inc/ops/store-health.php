@@ -15,6 +15,7 @@ const BSC_STORE_HEALTH_SNAPSHOT = 'bsc_store_health_snapshot';
 const BSC_STORE_HEALTH_BUCKETS  = 'bsc_checkout_error_buckets';
 const BSC_STORE_HEALTH_HOOK     = 'bsc_store_health_refresh';
 const BSC_STORE_HEALTH_LOCK     = 'bsc_store_health_running';
+const BSC_WOMPI_OPEN_BUCKETS     = 'bsc_wompi_open_failure_buckets';
 
 add_filter( 'cron_schedules', 'bsc_store_health_cron_schedules' );
 add_action( BSC_STORE_HEALTH_HOOK, 'bsc_store_health_cron_run' );
@@ -79,11 +80,13 @@ function bsc_store_health_components(): array {
 		'shipping_guide' => 'Guía de envío incierta',
 		'checkout_errors' => 'Errores de checkout',
 		'measurement_gap' => 'Compras sin medir o duplicadas en GA4 y Meta',
+		'wompi_open'     => 'Wompi no abrió en el pago',
 	);
 }
 
 function bsc_store_health_component_enabled( string $id ): bool {
-	return 1 === (int) get_option( 'bsc_ops_check_' . sanitize_key( $id ) . '_enabled', 1 );
+	// WEB-04: el conteo de fallos al abrir Wompi empieza apagado hasta que el negocio lo active.
+	return 1 === (int) get_option( 'bsc_ops_check_' . sanitize_key( $id ) . '_enabled', 'wompi_open' === $id ? 0 : 1 );
 }
 
 /* ---------- Conteo agregado de errores de checkout (sin datos personales) ---------- */
@@ -98,6 +101,38 @@ function bsc_store_health_record_checkout_error( $data, $errors ): void {
 	$buckets[ $key ] = (int) ( $buckets[ $key ] ?? 0 ) + 1;
 	krsort( $buckets );
 	update_option( BSC_STORE_HEALTH_BUCKETS, array_slice( $buckets, 0, 48, true ), false );
+}
+
+/* ---------- WEB-04: conteo agregado de fallos al abrir Wompi (sin datos personales) ---------- */
+
+function bsc_wompi_open_failure_labels(): array {
+	return array(
+		'timeout'        => 'Wompi tardó demasiado en cargar',
+		'load_error'     => 'El script de Wompi no cargó (bloqueado o sin conexión)',
+		'unavailable'    => 'Wompi cargó sin el widget de pago',
+		'open_error'     => 'El widget no abrió (error o ventana bloqueada)',
+		'check_status'   => 'Wompi no respondió y se ofreció consultar el estado',
+		'return_unknown' => 'La vuelta de Wompi llegó sin estado verificable',
+	);
+}
+
+/** Guarda solo motivo, tipo de dispositivo y hora. Nunca pedido, cliente, IP ni respuesta del proveedor. */
+function bsc_store_health_record_wompi_open( string $reason, string $device ): void {
+	if ( ! isset( bsc_wompi_open_failure_labels()[ $reason ] ) || ! bsc_store_health_component_enabled( 'wompi_open' ) ) {
+		return;
+	}
+	$key = $reason . '|' . ( 'mobile' === $device ? 'mobile' : 'desktop' );
+	$write = static function () use ( $key ) {
+		$buckets = get_option( BSC_WOMPI_OPEN_BUCKETS, array() );
+		$buckets = is_array( $buckets ) ? $buckets : array();
+		$hour    = gmdate( 'YmdH' );
+		$row     = is_array( $buckets[ $hour ] ?? null ) ? $buckets[ $hour ] : array();
+		$row[ $key ] = (int) ( $row[ $key ] ?? 0 ) + 1;
+		$buckets[ $hour ] = $row;
+		krsort( $buckets );
+		update_option( BSC_WOMPI_OPEN_BUCKETS, array_slice( $buckets, 0, 48, true ), false );
+	};
+	class_exists( 'BSC_DB_Lock' ) ? BSC_DB_Lock::run( 'wompi-open-count', $write, 1 ) : $write();
 }
 
 /* ---------- Utilidades ---------- */
@@ -430,6 +465,40 @@ function bsc_store_health_check_checkout_errors( array $cfg ): array {
 
 /* ---------- Ejecución y estado ---------- */
 
+function bsc_store_health_check_wompi_open( array $cfg ): array {
+	$hours    = min( 48, bsc_store_health_cfg( $cfg, 'wompi_open_window_h', 24 ) );
+	$buckets  = get_option( BSC_WOMPI_OPEN_BUCKETS, array() );
+	$buckets  = is_array( $buckets ) ? $buckets : array();
+	$labels   = bsc_wompi_open_failure_labels();
+	$reasons  = array();
+	$total    = 0;
+	$mobile   = 0;
+	for ( $i = 0; $i < $hours; $i++ ) {
+		$row = $buckets[ gmdate( 'YmdH', time() - $i * HOUR_IN_SECONDS ) ] ?? array();
+		foreach ( is_array( $row ) ? $row : array() as $key => $count ) {
+			list( $reason, $device ) = array_pad( explode( '|', (string) $key, 2 ), 2, '' );
+			if ( ! isset( $labels[ $reason ] ) ) {
+				continue;
+			}
+			$reasons[ $reason ] = ( $reasons[ $reason ] ?? 0 ) + (int) $count;
+			$total  += (int) $count;
+			$mobile += 'mobile' === $device ? (int) $count : 0;
+		}
+	}
+	$warning  = bsc_store_health_cfg( $cfg, 'wompi_open_warning', 3 );
+	$critical = bsc_store_health_cfg( $cfg, 'wompi_open_critical', 10 );
+	$status   = $total >= $critical ? 'critical' : ( $total >= $warning ? 'warning' : 'ok' );
+	arsort( $reasons );
+	$items = array();
+	foreach ( $reasons as $reason => $count ) {
+		$items[] = sprintf( '%s: %d', $labels[ $reason ], $count );
+	}
+	$text = 0 === $total
+		? sprintf( 'Sin fallos al abrir Wompi en %d h.', $hours )
+		: sprintf( '%d fallos al abrir Wompi en %d h (%d en móvil).', $total, $hours, $mobile );
+	return bsc_store_health_result( 'wompi_open', $status, $text, array( 'count' => $total, 'items' => $items, 'url' => admin_url( 'admin.php?page=bsc-orders' ), 'action' => 'Ver pedidos' ) );
+}
+
 function bsc_store_health_status_severity( string $status ): int {
 	return array( 'critical' => 3, 'warning' => 2, 'ok' => 1 )[ $status ] ?? 0;
 }
@@ -455,6 +524,7 @@ function bsc_store_health_run( string $source = 'manual' ): array {
 			'shipping_guide'  => 'bsc_store_health_check_shipping',
 			'checkout_errors' => 'bsc_store_health_check_checkout_errors',
 			'measurement_gap' => 'bsc_measurement_gap_health_check',
+			'wompi_open'      => 'bsc_store_health_check_wompi_open',
 		);
 			$runners  = (array) apply_filters( 'bsc_store_health_checks', $runners );
 		$checks   = array();

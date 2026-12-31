@@ -175,6 +175,7 @@ function bsc_render_wompi_receipt( int $order_id ): void {
 			'page' => time(),
 			'measure' => 'granted' === ( $_COOKIE['bsc_analytics_consent'] ?? '' ),
 			'retry' => 'failed' === $order->get_status() || (bool) $order->get_meta( '_bsc_wompi_launch_at', true ),
+			'count' => function_exists( 'bsc_wompi_counts_open_failures' ) && bsc_wompi_counts_open_failures(),
 		);
 	}
 	wp_register_script( 'bsc-wompi-widget', false, array(), null, true );
@@ -182,21 +183,32 @@ function bsc_render_wompi_receipt( int $order_id ): void {
 	wp_add_inline_script( 'bsc-wompi-widget', 'window.bscWompiData = ' . wp_json_encode( $wompi_data ) . ';', 'before' );
 	wp_add_inline_script( 'bsc-wompi-widget', bsc_get_wompi_widget_inline_script() );
 
+	$help_url = function_exists( 'bsc_get_whatsapp_url' )
+		? bsc_get_whatsapp_url( 'payment' ) . rawurlencode( ' Pedido #' . $order->get_order_number() )
+		: '';
+	echo bsc_wompi_receipt_markup( $wompi_data['statusUrl'], $help_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside.
+}
+
+/** Payment controls. The WhatsApp exit asks for a link to this same order, never a new checkout. */
+function bsc_wompi_receipt_markup( string $status_url, string $help_url ): string {
+	ob_start();
 	?>
 	<div id="wompi-button" class="wompi-button-holder bsc-wompi-receipt">
 		<p id="bsc-wompi-status" role="status" aria-live="polite" aria-atomic="true">Estamos preparando el pago con Wompi.</p>
-		<p id="bsc-wompi-review" hidden><a href="<?php echo esc_url( $wompi_data['statusUrl'] ); ?>">Consultar estado del pedido</a></p>
-		<button type="button" class="button alt bsc-wompi-receipt__button" data-bsc-wompi-open aria-describedby="bsc-wompi-status">
-			<?php esc_html_e( 'Pagar ahora', 'bsc-2-0' ); ?>
-		</button>
+		<p id="bsc-wompi-review" hidden><a href="<?php echo esc_url( $status_url ); ?>">Consultar estado del pedido</a></p>
+		<button type="button" class="button alt bsc-wompi-receipt__button" data-bsc-wompi-open aria-describedby="bsc-wompi-status">Pagar ahora</button>
 		<div id="bsc-wompi-web" hidden>
 			<p>También puedes continuar con este pedido en la página de Wompi.</p>
 			<button type="button" class="button alt">Abrir Wompi en esta pestaña</button>
 		</div>
+		<?php if ( '' !== $help_url ) : ?>
+			<p id="bsc-wompi-help" hidden>¿Sigue sin abrir? <a href="<?php echo esc_url( $help_url ); ?>" target="_blank" rel="noopener">Pide por WhatsApp un enlace de pago para este pedido</a>. No hagas un pedido nuevo.</p>
+		<?php endif; ?>
 		<p>Si el pago no abre desde Instagram, usa el menú para abrir esta página en Safari o Chrome. Si ya autorizaste un pago, verifica el cargo antes de volver a intentarlo.</p>
 		<noscript>Activa JavaScript y vuelve a cargar esta página para pagar el mismo pedido.</noscript>
 	</div>
 	<?php
+	return (string) ob_get_clean();
 }
 
 /**
@@ -337,10 +349,14 @@ function bsc_get_wompi_widget_inline_script(): string {
 		} catch (error) { stop(); }
 	}
 
+	var FAILURES = ['timeout', 'load_error', 'unavailable', 'open_error', 'check_status'];
+
 	function report(state, message, locked) {
 		busy = locked;
 		var review = document.getElementById('bsc-wompi-review');
 		if (review) review.hidden = state !== 'closed' && state !== 'open_error';
+		var help = document.getElementById('bsc-wompi-help');
+		if (help) help.hidden = state !== 'closed' && FAILURES.indexOf(state) === -1;
 		offerStatus = state === 'check_status';
 		if (webCheckout) {
 			// Only offer a handoff if the initial script failed before any widget opened.
@@ -354,7 +370,8 @@ function bsc_get_wompi_widget_inline_script(): string {
 			status.textContent = message;
 			status.dataset.state = state;
 		}
-		if (data.control && data.control.measure) {
+		// Without analytics consent, only a fixed failure state is sent, for an aggregate count.
+		if (data.control && (data.control.measure || (data.control.count && FAILURES.indexOf(state) > -1))) {
 			try { control(state).catch(function () {}); } catch (ignore) {}
 		}
 		// The public event contains only the state, never an order key or provider payload.
@@ -565,6 +582,7 @@ function bsc_maybe_complete_wompi_return(): void {
 		$transaction = bsc_get_wompi_transaction_for_return( $transaction_id );
 		if ( ! $transaction ) {
 			bsc_wompi_schedule_reconciliation( $transaction_id, $order_id );
+			bsc_wompi_count_unknown_return();
 			bsc_wompi_log(
 				'warning',
 				'return_api_unavailable',
@@ -607,6 +625,7 @@ function bsc_maybe_complete_wompi_return(): void {
 		}
 	} catch ( Throwable $error ) {
 		bsc_wompi_schedule_reconciliation( $transaction_id, $order_id );
+		bsc_wompi_count_unknown_return();
 		bsc_wompi_log(
 			'error',
 			'return_processing_failed',
@@ -615,6 +634,13 @@ function bsc_maybe_complete_wompi_return(): void {
 				'transaction_id' => $transaction_id,
 			)
 		);
+	}
+}
+
+/** WEB-04: the customer came back, but the payment could not be verified yet. Aggregate count only. */
+function bsc_wompi_count_unknown_return(): void {
+	if ( function_exists( 'bsc_wompi_counts_open_failures' ) && bsc_wompi_counts_open_failures() ) {
+		bsc_store_health_record_wompi_open( 'return_unknown', function_exists( 'wp_is_mobile' ) && wp_is_mobile() ? 'mobile' : 'desktop' );
 	}
 }
 

@@ -34,7 +34,7 @@ $c   = function ( $r, $d ) use ( &$ok, &$bad ) {
 };
 
 // Opciones que se restauran al final.
-$option_keys = array( BSC_STORE_HEALTH_SNAPSHOT, BSC_STORE_HEALTH_BUCKETS, 'bsc_ops_check_master_enabled' );
+$option_keys = array( BSC_STORE_HEALTH_SNAPSHOT, BSC_STORE_HEALTH_BUCKETS, BSC_WOMPI_OPEN_BUCKETS, 'bsc_ops_check_master_enabled' );
 foreach ( array_keys( bsc_store_health_components() ) as $id ) {
 	$option_keys[] = 'bsc_ops_check_' . $id . '_enabled';
 }
@@ -189,6 +189,27 @@ try {
 	update_option( BSC_STORE_HEALTH_BUCKETS, array( gmdate( 'YmdH', time() - 5 * HOUR_IN_SECONDS ) => 90 ), false );
 	$c( 90 > bsc_store_health_check_checkout_errors( $cfg )['count'], 'errores fuera de la ventana no cuentan' );
 	delete_option( BSC_STORE_HEALTH_BUCKETS );
+
+	// ---- WEB-04: fallos al abrir Wompi (conteo agregado) ----
+	delete_option( BSC_WOMPI_OPEN_BUCKETS );
+	delete_option( 'bsc_ops_check_wompi_open_enabled' );
+	bsc_store_health_record_wompi_open( 'load_error', 'mobile' );
+	$c( false === get_option( BSC_WOMPI_OPEN_BUCKETS ), 'el conteo de Wompi empieza apagado y no guarda nada' );
+	update_option( 'bsc_ops_check_wompi_open_enabled', 1, false );
+	foreach ( array( 'load_error', 'load_error', 'timeout', 'check_status' ) as $reason ) {
+		bsc_store_health_record_wompi_open( $reason, 'mobile' );
+	}
+	bsc_store_health_record_wompi_open( 'open_error', 'desktop' );
+	bsc_store_health_record_wompi_open( 'cliente@example.invalid', 'mobile' );
+	$res = bsc_store_health_check_wompi_open( $cfg );
+	$c( 5 === $res['count'] && 'warning' === $res['status'] && str_contains( $res['summary'], '4 en móvil' ), 'cinco fallos en 24 h encienden atención y separan los de móvil' );
+	$c( ! str_contains( wp_json_encode( get_option( BSC_WOMPI_OPEN_BUCKETS ) ), 'example' ), 'un motivo desconocido no se guarda' );
+	$c( str_starts_with( $res['items'][0], 'El script de Wompi no cargó' ), 'el motivo más frecuente aparece primero' );
+	update_option( BSC_WOMPI_OPEN_BUCKETS, array( gmdate( 'YmdH' ) => array( 'timeout|mobile' => 10 ), gmdate( 'YmdH', time() - 30 * HOUR_IN_SECONDS ) => array( 'timeout|mobile' => 50 ) ), false );
+	$res = bsc_store_health_check_wompi_open( $cfg );
+	$c( 'critical' === $res['status'] && 10 === $res['count'], 'diez fallos son críticos y los de fuera de la ventana no cuentan' );
+	delete_option( BSC_WOMPI_OPEN_BUCKETS );
+	$c( 'ok' === bsc_store_health_check_wompi_open( $cfg )['status'], 'sin fallos la alerta queda en orden' );
 
 	// ---- Ejecución completa, aviso y sin envíos ----
 	$raised = array();

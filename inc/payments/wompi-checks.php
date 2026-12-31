@@ -115,6 +115,13 @@ function bsc_wompi_issue_launch( WC_Order $order ): string {
 	return is_string( $result ) ? $result : 'hold';
 }
 
+/** Browser states that mean the customer could not reach Wompi. A plain close is not a failure. */
+const BSC_WOMPI_OPEN_FAILURES = array( 'timeout', 'load_error', 'unavailable', 'open_error', 'check_status' );
+
+function bsc_wompi_counts_open_failures(): bool {
+	return function_exists( 'bsc_store_health_record_wompi_open' ) && bsc_store_health_component_enabled( 'master' ) && bsc_store_health_component_enabled( 'wompi_open' );
+}
+
 const BSC_WOMPI_STEPS = array( 'loading', 'timeout', 'load_error', 'unavailable', 'opening', 'open_error', 'waiting', 'closed', 'return', 'web_checkout', 'check_status' );
 
 function bsc_wompi_control(): void {
@@ -133,14 +140,21 @@ function bsc_wompi_control(): void {
 		wp_send_json_success( array( 'state' => $result ) );
 	}
 	// Optional device signals cannot approve, decline, release a hold or create a retry.
-	if ( ! in_array( $step, BSC_WOMPI_STEPS, true ) || 'granted' !== ( $_COOKIE['bsc_analytics_consent'] ?? '' ) ) {
+	$consent = 'granted' === ( $_COOKIE['bsc_analytics_consent'] ?? '' );
+	// WEB-04: a failure to open is also counted in aggregate, without consent, only when the owner enables it.
+	$count = bsc_wompi_counts_open_failures() && in_array( $step, BSC_WOMPI_OPEN_FAILURES, true );
+	if ( ! in_array( $step, BSC_WOMPI_STEPS, true ) || ( ! $consent && ! $count ) ) {
 		wp_send_json_error( null, 403 );
 	}
 	bsc_rate_limit( 'wompi_signal', 90, MINUTE_IN_SECONDS );
 	$device = wp_is_mobile() ? 'mobile' : 'desktop';
 	$seq = is_string( $_POST['seq'] ?? null ) ? absint( $_POST['seq'] ) : 0;
 	$page = is_string( $_POST['page'] ?? null ) ? absint( $_POST['page'] ) : 0;
-	if ( $seq > 0 && $seq <= 99 && abs( $page - time() ) <= HOUR_IN_SECONDS ) {
+	$valid = $seq > 0 && $seq <= 99 && abs( $page - time() ) <= HOUR_IN_SECONDS;
+	if ( $valid && $count ) {
+		bsc_store_health_record_wompi_open( $step, $device );
+	}
+	if ( $valid && $consent ) {
 		BSC_DB_Lock::run( 'wompi-stage:' . $id, static function () use ( $order, $page, $seq, $step, $device ) {
 			$order->read_meta_data( true );
 			$old = $order->get_meta( '_bsc_wompi_browser_stage', true );

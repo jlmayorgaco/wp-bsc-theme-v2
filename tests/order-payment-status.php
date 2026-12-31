@@ -11,6 +11,7 @@ define( 'ABSPATH', __DIR__ );
 
 function esc_html( $value ): string { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $value ): string { return esc_html( $value ); }
+function esc_url( $value ): string { return esc_html( $value ); }
 function selected( $value, $option, $echo = true ): string { return $value === $option ? ' selected="selected"' : ''; }
 function get_template_directory(): string { return dirname( __DIR__ ); }
 function add_action( ...$args ): void {}
@@ -94,6 +95,14 @@ require_once get_template_directory() . '/emails/bsc-emails.php';
 
 if ( in_array( '--widget-script', $argv, true ) ) {
 	echo bsc_get_wompi_widget_inline_script();
+	exit;
+}
+// Synthetic URLs only: the browser suite renders the real payment controls without WordPress.
+if ( in_array( '--receipt-markup', $argv, true ) ) {
+	echo bsc_wompi_receipt_markup(
+		'https://shop.example.test/checkout/order-received/69087/?key=test&bsc_wompi_check=1',
+		'https://api.whatsapp.com/send?phone=570000000000&text=' . rawurlencode( 'Hola. Pedido #69087' )
+	);
 	exit;
 }
 

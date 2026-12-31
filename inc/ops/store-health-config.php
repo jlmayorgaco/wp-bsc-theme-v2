@@ -32,6 +32,11 @@ return array(
 	'checkout_error_spike'     => 20,   // Errores de validación en la ventana que cuentan como pico.
 	'checkout_failed_orders'   => 5,    // Pedidos «fallidos» en la ventana que cuentan como pico.
 
+	// Fallos al abrir Wompi en el pago (WEB-04; conteo agregado, sin datos de clientes).
+	'wompi_open_window_h'      => 24,   // Ventana de revisión en horas (máximo 48).
+	'wompi_open_warning'       => 3,    // Fallos en la ventana que encienden «Atención».
+	'wompi_open_critical'      => 10,   // Fallos en la ventana que encienden «Crítico».
+
 	// Alcance de las lecturas.
 	'scan_limit'               => 2000, // Máximo de productos o pedidos que revisa cada alerta.
 	'sample_limit'             => 10,   // Máximo de referencias que se muestran por alerta.
