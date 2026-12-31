@@ -114,6 +114,7 @@ Lectura: con estos supuestos, las automatizaciones suben la recompra y el ingres
 php -l (LifecycleScenario.php, SIM07.php, bsc-lifecycle-simulation.php)   -> sin errores
 bash tools/chat-test.sh SIM07 SIM08 SIM01 SIM02 CON04                      -> Pasaron 5 de 5
 bash tools/chat-test.sh F03 ADM20 CAN02 CON01 OPS03 OPS12 SEC02 TAL05 MKT10 OPS05 -> Pasaron 10 de 10
+bash tools/chat-test.sh  (suite completa)                                  -> Pasaron 239 de 243; BI09 F01 MKT02 NEG03 fallan igual en origin/MVP2 (f289cc1)
 node docs/chat-bsc/plan/tablero.cjs check                                  -> Validación correcta
 node tools/check-mojibake.js ; git diff --check                            -> sin hallazgos
 ```
