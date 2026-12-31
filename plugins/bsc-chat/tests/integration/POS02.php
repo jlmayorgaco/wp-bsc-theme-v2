@@ -698,6 +698,7 @@ function p2_issue( array $env ): void {
 	$note = $notes[0]->body;
 	p2_check( str_contains( $note, 'Motivo: Novedad de entrega' ) && str_contains( $note, 'Responsable: equipo (Por revisar)' ) && str_contains( $note, 'Origen: clienta por el chat' ) && str_contains( $note, 'sin confirmar' ), 'Motivo, responsable, origen y estado: ' . $note );
 	p2_check( str_contains( $note, 'Pedido: https://example.test/wp-admin/post.php?post=' . $w['id'] . '&action=edit' ), 'Vínculo privado al pedido.' );
+	p2_check( 1 === preg_match( '/^Plazo de revisión: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\.$/mu', $note ) && ! str_contains( $note, 'reembolso' ), 'VT14: plazo interno visible y sin mención de reembolso en una novedad simple.' );
 	p2_check( 1 === p2_rows( $env, $w, 'order.delivery.case' ) && 'issue' === p2_state( $env, $w ) && 1 === p2_audits( $env, $w ), 'Un caso, la fila en `issue` y una referencia de auditoría.' );
 	p2_check( 'incident' === ( $w['order']->meta[ Tracking::CASE_META ] ?? '' ), 'El pedido queda marcado con el motivo.' );
 	p2_check( $e['on']->promotions_suspended( $w['id'] ) && $env['on']->promotions_suspended( $w['id'] ), 'Las promociones quedan en pausa, con el aviso de guía apagado o encendido.' );
@@ -737,6 +738,7 @@ function p2_issue( array $env ): void {
 	$hn = p2_internal( $env, $h );
 	p2_check( 2 === count( $hn ) || 1 === count( $hn ), 'Nota del caso.' );
 	p2_check( str_contains( $hn[0]->body, 'Motivo: Producto dañado' ) && str_contains( $hn[0]->body, 'Responsable: asesora #7' ) && str_contains( $hn[0]->body, 'Origen: asesora #7' ), 'Responsable y origen de la asesora: ' . $hn[0]->body );
+	p2_check( str_contains( $hn[0]->body, 'Plazo de revisión: ' ) && str_contains( $hn[0]->body, 'no se le prometió reembolso' ), 'VT14: producto dañado con plazo y sin promesa de reembolso.' );
 	p2_check( 0 === count( p2_bot( $env, $h ) ) && 'damaged' === $h['order']->meta[ Tracking::CASE_META ], 'El bot calla y el pedido queda marcado.' );
 	p2_check( 7 === (int) p2_val( $env, 'SELECT actor_id FROM ' . p2_t( $env, 'events' ) . " WHERE thread_id='{$h['thread']}' AND kind='order.delivery.case'" ), 'El responsable queda en el caso.' );
 	// Un hilo resuelto se reabre para revisar.
