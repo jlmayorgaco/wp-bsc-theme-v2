@@ -142,6 +142,6 @@ El carrito de cada caso debe restablecerse de forma independiente para que canti
 - Confirmar compatibilidad de uso y textos con quien revisa catálogo. El código no infiere compatibilidad desde categoría, marca o historial.
 - Ingresar COGS, descuento propuesto, envío incremental y piso de margen reales por combo. Sin ellos no se presenta margen aprobado.
 - Validar impuestos y devoluciones en pedidos de prueba y medir adopción, margen, venta de unidades sueltas y conversión final por zona.
-- Revisar el estado del umbral con tarifas y carritos agregados actuales antes de proponer cualquier ajuste. Este trabajo no modifica tarifas ni la configuración del umbral.
+- Revisar el estado del umbral con tarifas y carritos agregados actuales antes de proponer cualquier ajuste, con la [simulación de umbrales](envio-gratis-simulacion.md) y su registro de aprobación. Este trabajo no modifica tarifas ni la configuración del umbral.
 
 No usar datos o identificadores sintéticos como evidencia comercial. Mantener los tickets #95–#97 abiertos hasta completar revisión y medición local con datos aprobados.
