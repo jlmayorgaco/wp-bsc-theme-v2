@@ -106,6 +106,15 @@ get_header();
 				</div>
 
 				<div class="bsc__contact-field bsc__contact-field--full">
+					<label for="bsc-contact-type">Tipo de solicitud</label>
+					<select id="bsc-contact-type" name="bsc_type">
+						<?php foreach ( bsc_contact_request_types() as $type_key => $type_label ) : ?>
+							<option value="<?php echo esc_attr( $type_key ); ?>"><?php echo esc_html( $type_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div class="bsc__contact-field bsc__contact-field--full">
 					<label for="bsc-contact-message">Mensaje</label>
 					<textarea id="bsc-contact-message" name="bsc_message" required placeholder="&iquest;En qu&eacute; podemos ayudarte?" rows="4"></textarea>
 				</div>

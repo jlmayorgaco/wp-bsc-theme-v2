@@ -57,10 +57,13 @@ function bsc_contact_handle_admin_actions(): void {
 			$notes    = isset( $_POST['message_notes'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message_notes'] ) ) : '';
 			$messages = bsc_contact_get_messages();
 
-			if ( isset( $messages[ $index ] ) ) {
+			if ( isset( $messages[ $index ] ) && '' !== $messages[ $index ]['id'] ) {
+				bsc_contact_update_status( $messages[ $index ]['id'], $status, $notes );
+			} elseif ( isset( $messages[ $index ] ) ) {
+				// Mensajes antiguos sin radicado: se actualizan por posición, como antes.
 				$messages[ $index ]['status']     = bsc_contact_normalize_status( $status );
 				$messages[ $index ]['notes']      = $notes;
-				$messages[ $index ]['updated_at'] = current_time( 'mysql' );
+				$messages[ $index ]['updated_at'] = bsc_contact_now();
 				$messages[ $index ]['updated_by'] = get_current_user_id();
 				bsc_contact_save_messages( $messages );
 			}
@@ -269,8 +272,12 @@ function bsc_render_contact_page(): void {
 				++$visible_rows;
 				?>
 				<tr>
-					<td><?php echo esc_html( $message['date'] ?? '' ); ?><br>Radicado <code><?php echo esc_html( $message['id'] ); ?></code></td>
-					<td><?php echo esc_html( $statuses[ $status ] ); ?></td>
+					<td><?php echo esc_html( $message['date'] ?? '' ); ?><br>Radicado <code><?php echo esc_html( $message['id'] ); ?></code><br><?php echo esc_html( bsc_contact_request_types()[ $message['type'] ] ); ?></td>
+					<td><?php echo esc_html( $statuses[ $status ] ); ?>
+						<?php foreach ( $message['history'] as $step ) : ?>
+							<br><small><?php echo esc_html( $step['at'] . ': ' . $statuses[ $step['from'] ] . ' → ' . $statuses[ $step['to'] ] ); ?></small>
+						<?php endforeach; ?>
+					</td>
 					<td><?php echo esc_html( $name ); ?></td>
 					<td><a href="mailto:<?php echo esc_attr( $email ); ?>"><?php echo esc_html( $email ); ?></a></td>
 					<td><?php echo esc_html( $message['source'] ?? 'contact-form' ); ?></td>

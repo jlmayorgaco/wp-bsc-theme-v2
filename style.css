@@ -6151,6 +6151,7 @@ textarea:focus-visible {
   letter-spacing: 0.5px;
 }
 .page-contact-us .bsc__contact-field input,
+.page-contact-us .bsc__contact-field select,
 .page-contact-us .bsc__contact-field textarea {
   width: 100%;
   border: 1px solid #d1d1d6;
@@ -6166,16 +6167,19 @@ textarea:focus-visible {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .page-contact-us .bsc__contact-field input::placeholder,
+.page-contact-us .bsc__contact-field select::placeholder,
 .page-contact-us .bsc__contact-field textarea::placeholder {
   color: var(--color--muted, #888888);
   opacity: 1;
 }
 .page-contact-us .bsc__contact-field input:focus,
+.page-contact-us .bsc__contact-field select:focus,
 .page-contact-us .bsc__contact-field textarea:focus {
   border-color: var(--color--text, #333333);
   box-shadow: 0 0 0 2px rgba(51, 51, 51, 0.08);
 }
-.page-contact-us .bsc__contact-field input {
+.page-contact-us .bsc__contact-field input,
+.page-contact-us .bsc__contact-field select {
   min-height: 54px;
   padding: 14px 17px;
 }

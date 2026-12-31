@@ -12,7 +12,8 @@ bsc_render_static_page_template(
 			?>
 			<div class="bsc__info-block">
 				<h2>Cómo radicar una solicitud</h2>
-				<p>Si necesitas registrar una petición, queja o reclamo, escribe a nuestro canal de soporte con el número de pedido, tus datos de contacto y una descripción clara de lo ocurrido.</p>
+				<p>Registra tu petición, queja, reclamo, retracto o garantía en el <a href="<?php echo esc_url( bsc_get_static_page_url( 'contact-us' ) . '#bsc-contact-form' ); ?>">formulario de contacto</a> y elige el tipo de solicitud. Incluye el número de pedido y una descripción clara de lo ocurrido.</p>
+				<p>Al enviarla recibes un radicado con fecha y hora de Colombia. Con ese radicado y el mismo correo puedes <a href="<?php echo esc_url( bsc_get_static_page_url( 'contact-us' ) . '#seguimiento' ); ?>">consultar el estado</a>.</p>
 			</div>
 
 			<div class="bsc__info-block">

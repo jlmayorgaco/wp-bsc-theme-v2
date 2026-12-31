@@ -251,6 +251,7 @@ $contact-placeholder: bsc.$text-muted;
     }
 
     input,
+    select,
     textarea {
       width: 100%;
       border: 1px solid #d1d1d6;
@@ -276,7 +277,8 @@ $contact-placeholder: bsc.$text-muted;
       }
     }
 
-    input {
+    input,
+    select {
       min-height: 54px;
       padding: 14px 17px;
     }
