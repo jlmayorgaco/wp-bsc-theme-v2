@@ -179,9 +179,12 @@ function bsc_normalize_complement_preview_input( array $input ): array {
 		'cross_sell'        => 'Complemento comercial aprobado',
 	);
 	$allowed_rule_keys = array( 'source_id', 'product_id', 'variation_id', 'variant_key', 'approved', 'reason_code', 'evidence_ref', 'gross_item_revenue_cop', 'discount_cop', 'cogs_cop', 'incremental_shipping_cop', 'minimum_contribution_rate' );
-	$normalize_rule = static function ( $rule ) use ( $allowed_rule_keys, $reason_codes, $source_ids ): array {
-		if ( ! is_array( $rule ) || array_diff( array_keys( $rule ), $allowed_rule_keys ) ) {
+	$normalize_rule = static function ( $rule, bool $in_combo = false ) use ( $allowed_rule_keys, $reason_codes, $source_ids ): array {
+		if ( ! is_array( $rule ) || array_diff( array_keys( $rule ), array_merge( $allowed_rule_keys, $in_combo ? array( 'quantity' ) : array() ) ) ) {
 			throw new InvalidArgumentException( 'invalid_rule_shape' );
+		}
+		if ( $in_combo && array_key_exists( 'quantity', $rule ) && ( ! is_int( $rule['quantity'] ) || $rule['quantity'] < 1 || $rule['quantity'] > 10 ) ) {
+			throw new InvalidArgumentException( 'invalid_component_quantity' );
 		}
 		foreach ( array( 'source_id', 'product_id', 'approved', 'reason_code', 'evidence_ref' ) as $required ) {
 			if ( ! array_key_exists( $required, $rule ) ) {
@@ -215,6 +218,9 @@ function bsc_normalize_complement_preview_input( array $input ): array {
 		if ( $has_custom ) {
 			$normalized['variant_key'] = $rule['variant_key'];
 		}
+		if ( $in_combo ) {
+			$normalized['quantity'] = $rule['quantity'] ?? 1;
+		}
 		$economics = array( 'gross_item_revenue_cop', 'discount_cop', 'cogs_cop', 'incremental_shipping_cop', 'minimum_contribution_rate' );
 		foreach ( $economics as $field ) {
 			if ( array_key_exists( $field, $rule ) ) {
@@ -243,7 +249,7 @@ function bsc_normalize_complement_preview_input( array $input ): array {
 			if ( empty( $combo_sources ) || array_diff( $combo_sources, $source_ids ) ) {
 				throw new InvalidArgumentException( 'combo_source_out_of_scope' );
 			}
-			$components = array_map( $normalize_rule, $combo['components'] );
+			$components = array_map( static fn( $component ): array => $normalize_rule( $component, true ), $combo['components'] );
 			foreach ( $components as $component ) {
 				if ( ! in_array( $component['source_id'], $combo_sources, true ) ) {
 					throw new InvalidArgumentException( 'component_source_out_of_combo_scope' );
@@ -302,6 +308,14 @@ function bsc_build_combo_preview( array $combos, array $existing_ids = array(), 
 			$excluded[] = array( 'reason' => 'component_unavailable_or_not_approved', 'component_exclusions' => $component_preview['excluded'] );
 			continue;
 		}
+		$short = bsc_combo_components_short_on_stock( array_values( $combo['components'] ) );
+		if ( $short ) {
+			$excluded[] = array( 'reason' => 'component_stock_below_combo_quantity', 'component_exclusions' => $short );
+			continue;
+		}
+		foreach ( $component_preview['suggestions'] as $index => $suggestion ) {
+			$component_preview['suggestions'][ $index ]['quantity'] = (int) ( array_values( $combo['components'] )[ $index ]['quantity'] ?? 1 );
+		}
 		$economics = bsc_calculate_complement_margin_preview( is_array( $combo['economics'] ?? null ) ? $combo['economics'] : array() );
 		if ( empty( $economics['available'] ) || empty( $economics['passes_floor'] ) ) {
 			$excluded[] = array( 'reason' => 'complete_cost_and_margin_floor_required', 'margin_preview' => $economics );
@@ -319,4 +333,185 @@ function bsc_build_combo_preview( array $combos, array $existing_ids = array(), 
 		);
 	}
 	return array( 'combos' => $previews, 'excluded' => $excluded, 'activation_allowed' => false );
+}
+
+/**
+ * List combo components whose current stock cannot cover the units the combo needs.
+ * Uses the same stock source as the bag (BSC variant matrix, bodega/tienda or Woo managed stock).
+ * A product without a managed quantity only passes for one unit; its stock status was checked before.
+ */
+function bsc_combo_components_short_on_stock( array $components ): array {
+	$short = array();
+	foreach ( $components as $component ) {
+		$quantity = $component['quantity'] ?? 1;
+		$product_id = absint( $component['product_id'] ?? 0 );
+		if ( ! is_int( $quantity ) || $quantity < 1 || $quantity > 10 ) {
+			$short[] = array( 'product_id' => $product_id, 'reason' => 'invalid_component_quantity' );
+			continue;
+		}
+		$variation_id = absint( $component['variation_id'] ?? 0 );
+		$variant_key  = is_string( $component['variant_key'] ?? null ) ? $component['variant_key'] : '';
+		$available    = null;
+		if ( function_exists( 'bsc_cart_item_stock_total' ) ) {
+			$available = bsc_cart_item_stock_total( array(
+				'product_id'              => $product_id,
+				'variation_id'            => $variation_id,
+				'bsc_product_variant_key' => $variant_key,
+				'data'                    => wc_get_product( $variation_id ?: $product_id ),
+			) );
+		} elseif ( $quantity > 1 ) {
+			$short[] = array( 'product_id' => $product_id, 'reason' => 'stock_quantity_unverifiable' );
+			continue;
+		}
+		if ( ( null === $available && $quantity > 1 ) || ( null !== $available && $available < $quantity ) ) {
+			$short[] = array( 'product_id' => $product_id, 'variation_id' => $variation_id ?: null, 'variant_key' => '' !== $variant_key ? $variant_key : null, 'needed' => $quantity, 'available' => $available, 'reason' => 'component_stock_below_combo_quantity' );
+		}
+	}
+	return $short;
+}
+
+/**
+ * Contribution of a combo inside one order after discounts, incentives, shipping and refunds.
+ * Amounts are COP. Tax is reported apart and never counted as revenue. Returned units only
+ * recover their cost when they were restocked; damaged returns keep their cost.
+ *
+ * @param array[] $lines Per component: quantity, per_combo, subtotal_ex_tax_cop, total_ex_tax_cop, tax_cop,
+ *                       unit_cogs_cop, refunded_qty, refunded_ex_tax_cop, refunded_tax_cop, restocked_qty.
+ * @param array   $costs incentive_cost_cop, shipping_charged_ex_tax_cop, shipping_cost_cop,
+ *                       return_shipping_cost_cop, minimum_contribution_rate.
+ */
+function bsc_calculate_combo_order_economics( array $lines, array $costs ): array {
+	$blocked = static fn( string $reason ): array => array( 'available' => false, 'passes_floor' => false, 'activation_allowed' => false, 'reason' => $reason );
+	$amount  = static fn( $value ): bool => ( is_int( $value ) || is_float( $value ) ) && is_finite( (float) $value ) && $value >= 0;
+	$count   = static fn( $value ): bool => is_int( $value ) && $value >= 0;
+	if ( ! array_is_list( $lines ) || count( $lines ) < 2 || count( $lines ) > 10 ) {
+		return $blocked( 'invalid_combo_lines' );
+	}
+	foreach ( array( 'incentive_cost_cop', 'shipping_charged_ex_tax_cop', 'shipping_cost_cop', 'return_shipping_cost_cop', 'minimum_contribution_rate' ) as $field ) {
+		if ( ! array_key_exists( $field, $costs ) || ! $amount( $costs[ $field ] ) ) {
+			return $blocked( 'missing_or_invalid_cost_input' );
+		}
+	}
+	if ( $costs['minimum_contribution_rate'] > 1 ) {
+		return $blocked( 'invalid_margin_floor' );
+	}
+	$gross = $discount = $sales = $tax = $refunded = $refunded_tax = $cogs = 0.0;
+	$sets_ordered = $sets_kept = PHP_INT_MAX;
+	$refunded_units = 0;
+	$out_lines      = array();
+	foreach ( $lines as $line ) {
+		$line += array( 'per_combo' => 1, 'refunded_qty' => 0, 'refunded_ex_tax_cop' => 0, 'refunded_tax_cop' => 0, 'restocked_qty' => 0 );
+		foreach ( array( 'subtotal_ex_tax_cop', 'total_ex_tax_cop', 'tax_cop', 'unit_cogs_cop', 'refunded_ex_tax_cop', 'refunded_tax_cop' ) as $field ) {
+			if ( ! array_key_exists( $field, $line ) || ! $amount( $line[ $field ] ) ) {
+				return $blocked( 'missing_or_invalid_line_input' );
+			}
+		}
+		foreach ( array( 'quantity', 'per_combo', 'refunded_qty', 'restocked_qty' ) as $field ) {
+			if ( ! array_key_exists( $field, $line ) || ! $count( $line[ $field ] ) ) {
+				return $blocked( 'missing_or_invalid_line_input' );
+			}
+		}
+		if ( $line['per_combo'] < 1 || $line['quantity'] < $line['per_combo'] || $line['refunded_qty'] > $line['quantity'] || $line['restocked_qty'] > $line['refunded_qty']
+			|| $line['total_ex_tax_cop'] > $line['subtotal_ex_tax_cop'] || $line['refunded_ex_tax_cop'] > $line['total_ex_tax_cop'] || $line['refunded_tax_cop'] > $line['tax_cop'] ) {
+			return $blocked( 'inconsistent_line_input' );
+		}
+		$line_cogs      = $line['unit_cogs_cop'] * ( $line['quantity'] - $line['restocked_qty'] );
+		$gross         += $line['subtotal_ex_tax_cop'];
+		$discount      += $line['subtotal_ex_tax_cop'] - $line['total_ex_tax_cop'];
+		$sales         += $line['total_ex_tax_cop'];
+		$tax           += $line['tax_cop'];
+		$refunded      += $line['refunded_ex_tax_cop'];
+		$refunded_tax  += $line['refunded_tax_cop'];
+		$cogs          += $line_cogs;
+		$refunded_units += $line['refunded_qty'];
+		$sets_ordered   = min( $sets_ordered, intdiv( $line['quantity'], $line['per_combo'] ) );
+		$sets_kept      = min( $sets_kept, intdiv( $line['quantity'] - $line['refunded_qty'], $line['per_combo'] ) );
+		$out_lines[]    = array(
+			'quantity'      => $line['quantity'],
+			'kept_quantity' => $line['quantity'] - $line['refunded_qty'],
+			'cogs_cop'      => round( $line_cogs, 2 ),
+		);
+	}
+	$net_sales    = $sales - $refunded;
+	$revenue      = $net_sales + $costs['shipping_charged_ex_tax_cop'] - $costs['incentive_cost_cop'];
+	$contribution = $revenue - $cogs - $costs['shipping_cost_cop'] - $costs['return_shipping_cost_cop'];
+	$rate         = $net_sales > 0 ? $contribution / $net_sales : null;
+	$status       = 0 === $refunded_units ? 'intact' : ( 0 === $sets_kept ? 'dissolved' : 'partially_returned' );
+
+	return array(
+		'available'                   => null !== $rate,
+		'combo_status'                => $status,
+		'sets_ordered'                => $sets_ordered,
+		'sets_kept'                   => $sets_kept,
+		'refunded_units'              => $refunded_units,
+		'lines'                       => $out_lines,
+		'gross_item_revenue_cop'      => round( $gross, 2 ),
+		'discount_cop'                => round( $discount, 2 ),
+		'refunded_ex_tax_cop'         => round( $refunded, 2 ),
+		'net_item_revenue_ex_tax_cop' => round( $net_sales, 2 ),
+		'tax_collected_cop'           => round( $tax - $refunded_tax, 2 ),
+		'incentive_cost_cop'          => round( (float) $costs['incentive_cost_cop'], 2 ),
+		'shipping_charged_ex_tax_cop' => round( (float) $costs['shipping_charged_ex_tax_cop'], 2 ),
+		'shipping_cost_cop'           => round( (float) $costs['shipping_cost_cop'] + $costs['return_shipping_cost_cop'], 2 ),
+		'cogs_cop'                    => round( $cogs, 2 ),
+		'contribution_cop'            => round( $contribution, 2 ),
+		'contribution_per_kept_set_cop' => $sets_kept > 0 ? round( $contribution / $sets_kept, 2 ) : null,
+		'contribution_rate'           => null !== $rate ? round( $rate, 4 ) : null,
+		'minimum_contribution_rate'   => (float) $costs['minimum_contribution_rate'],
+		'passes_floor'                => null !== $rate && 'dissolved' !== $status && $rate >= $costs['minimum_contribution_rate'],
+		'activation_allowed'          => false,
+	);
+}
+
+/**
+ * Read combo component lines from a WooCommerce order, refunds included, for the margin preview.
+ * Read-only. Components: product_id, optional variation_id or variant_key, per_combo and unit_cogs_cop.
+ *
+ * @param int[] $restocked_qty Optional restocked units per component index; otherwise read from item meta.
+ * @return array{lines:array,missing:int[]}
+ */
+function bsc_combo_order_lines( WC_Order $order, array $components, array $restocked_qty = array() ): array {
+	$refunds = array();
+	foreach ( $order->get_refunds() as $refund ) {
+		foreach ( $refund->get_items() as $refund_item ) {
+			$item_id = (int) $refund_item->get_meta( '_refunded_item_id' );
+			$refunds[ $item_id ] = array(
+				'qty' => ( $refunds[ $item_id ]['qty'] ?? 0 ) + abs( (int) $refund_item->get_quantity() ),
+				'ex'  => ( $refunds[ $item_id ]['ex'] ?? 0 ) + abs( (float) $refund_item->get_total() ),
+				'tax' => ( $refunds[ $item_id ]['tax'] ?? 0 ) + abs( (float) $refund_item->get_total_tax() ),
+			);
+		}
+	}
+	$lines   = array();
+	$missing = array();
+	foreach ( array_values( $components ) as $index => $component ) {
+		$line = array( 'quantity' => 0, 'per_combo' => (int) ( $component['per_combo'] ?? 1 ), 'subtotal_ex_tax_cop' => 0.0, 'total_ex_tax_cop' => 0.0, 'tax_cop' => 0.0, 'unit_cogs_cop' => $component['unit_cogs_cop'] ?? null, 'refunded_qty' => 0, 'refunded_ex_tax_cop' => 0.0, 'refunded_tax_cop' => 0.0, 'restocked_qty' => 0 );
+		$found = false;
+		foreach ( $order->get_items() as $item_id => $item ) {
+			if ( ! ( $item instanceof WC_Order_Item_Product ) || $item->get_product_id() !== absint( $component['product_id'] ?? 0 ) || $item->get_variation_id() !== absint( $component['variation_id'] ?? 0 )
+				|| (string) $item->get_meta( '_bsc_product_variant_key' ) !== (string) ( $component['variant_key'] ?? '' ) ) {
+				continue;
+			}
+			$found    = true;
+			$refunded = $refunds[ (int) $item_id ] ?? array( 'qty' => 0, 'ex' => 0, 'tax' => 0 );
+			$line['quantity']            += (int) $item->get_quantity();
+			$line['subtotal_ex_tax_cop'] += (float) $item->get_subtotal();
+			$line['total_ex_tax_cop']    += (float) $item->get_total();
+			$line['tax_cop']             += (float) $item->get_total_tax();
+			$line['refunded_qty']        += $refunded['qty'];
+			$line['refunded_ex_tax_cop'] += $refunded['ex'];
+			$line['refunded_tax_cop']    += $refunded['tax'];
+			$line['restocked_qty']       += max( (int) $item->get_meta( '_restock_refunded_items' ), (int) $item->get_meta( '_bsc_stock_restored_bodega' ) + (int) $item->get_meta( '_bsc_stock_restored_tienda' ) );
+		}
+		if ( ! $found ) {
+			$missing[] = $index;
+			continue;
+		}
+		if ( array_key_exists( $index, $restocked_qty ) ) {
+			$line['restocked_qty'] = (int) $restocked_qty[ $index ];
+		}
+		$line['restocked_qty'] = min( $line['restocked_qty'], $line['refunded_qty'] );
+		$lines[] = $line;
+	}
+	return array( 'lines' => $lines, 'missing' => $missing );
 }

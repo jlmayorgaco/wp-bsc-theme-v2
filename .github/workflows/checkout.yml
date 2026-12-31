@@ -38,6 +38,8 @@ jobs:
           php tests/business-assistance.php
           php tests/business-finance.php
           php tests/business-analytics.php
+          php tests/complement-preview.php
+          php tests/combo-economics.php
           node --test tests/ux/compra-sin-ayuda.test.cjs
       - name: Preparar WooCommerce desechable
         run: bash tests/ci/checkout.sh
