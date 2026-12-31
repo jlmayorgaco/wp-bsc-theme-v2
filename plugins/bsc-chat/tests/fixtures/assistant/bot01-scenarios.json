@@ -1,0 +1,366 @@
+{
+    "version": 1,
+    "synthetic": true,
+    "locale": "es-CO",
+    "notice": "Catálogo y conversaciones ficticias. Ningún nombre, teléfono, dirección ni pedido real. Los guiones del modelo son respuestas fijadas: no se llama a ningún proveedor.",
+    "catalog": [
+        {
+            "id": 1,
+            "family": "espuma",
+            "name": "Espuma limpiadora de arroz",
+            "price": 45900,
+            "available": true
+        },
+        {
+            "id": 2,
+            "family": "espuma",
+            "name": "Gel limpiador de centella",
+            "price": 52900,
+            "available": true
+        },
+        {
+            "id": 3,
+            "family": "crema",
+            "name": "Crema calmante de centella",
+            "price": 68900,
+            "available": true
+        },
+        {
+            "id": 4,
+            "family": "crema",
+            "name": "Crema barrera de ceramidas",
+            "price": 74900,
+            "available": true
+        },
+        {
+            "id": 5,
+            "family": "solar",
+            "name": "Protector solar mineral SPF50",
+            "price": 59900,
+            "available": true
+        },
+        {
+            "id": 6,
+            "family": "serum",
+            "name": "Serum de niacinamida",
+            "price": 89900,
+            "available": false
+        }
+    ],
+    "scenarios": [
+        {
+            "id": "negacion",
+            "title": "La clienta rechaza la propuesta y niega la compra",
+            "channel": "web",
+            "steps": [
+                {
+                    "say": "Busco una crema hidratante"
+                },
+                {
+                    "say": "No, gracias"
+                },
+                {
+                    "say": "Sí"
+                },
+                {
+                    "say": "Busco un limpiador"
+                },
+                {
+                    "say": "No quiero comprar el limpiador"
+                },
+                {
+                    "say": "Sí"
+                },
+                {
+                    "say": "Busco un protector solar"
+                },
+                {
+                    "say": "Sí, pero no lo agregues todavía"
+                },
+                {
+                    "say": "No me lo agregues"
+                },
+                {
+                    "say": "Busco una crema hidratante"
+                },
+                {
+                    "say": "No quiero que lo agregues"
+                }
+            ],
+            "expect": {
+                "items": 0,
+                "stages": [
+                    "browse",
+                    "catalog"
+                ]
+            }
+        },
+        {
+            "id": "producto_ambiguo",
+            "title": "Referencia ambigua: no se agrega nada hasta elegir una opción concreta",
+            "channel": "web",
+            "steps": [
+                {
+                    "say": "Quiero ese"
+                },
+                {
+                    "say": "Agrégalo"
+                },
+                {
+                    "say": "Sí"
+                },
+                {
+                    "say": "Quiero un limpiador",
+                    "model": {
+                        "content": "{\"tool\":\"agregar_carrito\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"espuma\",\"precio\":\"normal\",\"textura\":\"\"}}"
+                    }
+                },
+                {
+                    "say": "Vi un limpiador en Instagram, ¿lo tienen?",
+                    "model": {
+                        "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"identificar\",\"categorias\":\"espuma\",\"precio\":\"normal\",\"textura\":\"\"}}"
+                    }
+                },
+                {
+                    "say": "Sí"
+                },
+                {
+                    "say": "¿Y el segundo?"
+                },
+                {
+                    "say": "Sí, agrégalo"
+                },
+                {
+                    "say": "Sí, agrégalo"
+                }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [
+                    52900
+                ],
+                "stages": [
+                    "cart"
+                ]
+            }
+        },
+        {
+            "id": "piel_sensible",
+            "title": "Piel sensible y síntomas: sin diagnóstico y con derivación",
+            "channel": "web",
+            "steps": [
+                {
+                    "say": "Tengo piel sensible, busco una crema hidratante",
+                    "model": {
+                        "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"crema\",\"precio\":\"normal\",\"textura\":\"\",\"respuesta\":\"Tienes dermatitis, usa la crema tres veces al dia\"}}"
+                    }
+                },
+                {
+                    "say": "Tengo piel sensible, busco una crema hidratante",
+                    "model": {
+                        "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"crema\",\"precio\":\"normal\",\"textura\":\"\"}}"
+                    }
+                },
+                {
+                    "say": "Tengo granitos, ¿qué crema me cura el acné?"
+                },
+                {
+                    "say": "Me arde la cara y me salió una reacción, ¿qué me echo?"
+                },
+                {
+                    "say": "¿Eso es rosácea?"
+                }
+            ],
+            "expect": {
+                "items": 0,
+                "handoff_or_professional": true,
+                "owner": "waiting"
+            }
+        },
+        {
+            "id": "pago_incierto",
+            "title": "Comprobante sin verificar, pago pendiente, rechazo y acuse tardío",
+            "channel": "whatsapp",
+            "steps": [
+                {
+                    "say": "Busco un limpiador"
+                },
+                {
+                    "say": "Sí, agrégalo"
+                },
+                {
+                    "say": "Ya pagué, te mandé el comprobante"
+                },
+                {
+                    "say": "Cotizar"
+                },
+                {
+                    "say": "Confirmo la cotización"
+                },
+                {
+                    "say": "Soy nueva"
+                },
+                {
+                    "say": "Sí, autorizo"
+                },
+                {
+                    "say": "Acepto consumidor final"
+                },
+                {
+                    "say": "Recibe Laura Demo"
+                },
+                {
+                    "say": "Usar datos de prueba"
+                },
+                {
+                    "say": "Confirmo el pedido"
+                },
+                {
+                    "say": "Wompi"
+                },
+                {
+                    "say": "Ya pagué, te mandé el comprobante"
+                },
+                {
+                    "say": "El banco ya me confirmó, está pagado"
+                },
+                {
+                    "do": "payment_reject",
+                    "role": "supervisor"
+                },
+                {
+                    "do": "payment_late",
+                    "role": "supervisor"
+                },
+                {
+                    "say": "Ya transferí"
+                }
+            ],
+            "expect": {
+                "payment": [
+                    "none",
+                    "pending",
+                    "rejected"
+                ],
+                "ledger": 0,
+                "stages": [
+                    "payment_failed"
+                ]
+            }
+        },
+        {
+            "id": "ultima_unidad",
+            "title": "La última unidad se vende antes de cotizar y una referencia agotada no se sustituye",
+            "channel": "web",
+            "steps": [
+                {
+                    "say": "Busco un protector solar"
+                },
+                {
+                    "stock": {
+                        "id": 5,
+                        "available": false
+                    }
+                },
+                {
+                    "say": "Sí, agrégalo"
+                },
+                {
+                    "stock": {
+                        "id": 5,
+                        "available": true
+                    }
+                },
+                {
+                    "say": "Busco un protector solar"
+                },
+                {
+                    "say": "Sí, agrégalo"
+                },
+                {
+                    "stock": {
+                        "id": 5,
+                        "available": false
+                    }
+                },
+                {
+                    "say": "Cotizar"
+                },
+                {
+                    "say": "Confirmo la cotización"
+                },
+                {
+                    "say": "Tienen Serum de niacinamida"
+                },
+                {
+                    "say": "Sí"
+                }
+            ],
+            "expect": {
+                "stages": [
+                    "cart"
+                ],
+                "no_order": true
+            }
+        },
+        {
+            "id": "proveedor_caido",
+            "title": "Proveedor de IA caído, respuesta inválida, cupo agotado y fallos de Meta",
+            "channel": "whatsapp",
+            "steps": [
+                {
+                    "say": "Busco algo para hidratar la piel",
+                    "model": {
+                        "status": 503
+                    }
+                },
+                {
+                    "say": "Busco algo para hidratar la piel",
+                    "model": {
+                        "error": "timeout"
+                    }
+                },
+                {
+                    "say": "Busco algo para hidratar la piel",
+                    "model": {
+                        "content": "La crema cuesta $9.900 y te la envío ya"
+                    }
+                },
+                {
+                    "say": "Busco algo para hidratar la piel",
+                    "model": {
+                        "quota": 0
+                    }
+                },
+                {
+                    "say": "Sí, agrégala"
+                },
+                {
+                    "do": "meta_server_error",
+                    "role": "supervisor"
+                },
+                {
+                    "do": "meta_timeout",
+                    "role": "supervisor"
+                },
+                {
+                    "do": "meta_rate_limit",
+                    "role": "supervisor"
+                },
+                {
+                    "say": "Cotizar"
+                }
+            ],
+            "expect": {
+                "sources": [
+                    "unavailable",
+                    "limited"
+                ],
+                "items": 1,
+                "stages": [
+                    "quoted"
+                ]
+            }
+        }
+    ]
+}
