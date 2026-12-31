@@ -12,15 +12,24 @@ const BSC_PICKING_LINE_META    = '_bsc_picking_check';
 const BSC_PICKING_ERROR_META   = '_bsc_picking_scan_error';
 const BSC_PICKING_RELEASE_META = '_bsc_picking_released';
 const BSC_PICKING_NOTE_META    = '_bsc_picking_packaging_note';
+const BSC_PICKING_ADDRESS_META = '_bsc_picking_address_ref';
 
 /** Si la persona actual puede operar la bandeja. */
 function bsc_picking_user_can(): bool {
 	return function_exists( 'bsc_current_user_has_bsc_page_access' ) && bsc_current_user_has_bsc_page_access( 'bsc-orders' );
 }
 
-/** Línea de taller: no es mercancía, no se alista. */
+/**
+ * Línea de taller (entrada): no es mercancía, no se alista. La marca puede estar en la línea (checkout)
+ * o solo en el producto del taller (línea añadida desde la administración).
+ */
 function bsc_picking_item_is_workshop( WC_Order_Item $item ): bool {
-	return '' !== (string) $item->get_meta( '_bsc_workshop_id' );
+	if ( '' !== (string) $item->get_meta( '_bsc_workshop_id' ) ) {
+		return true;
+	}
+	return $item instanceof WC_Order_Item_Product
+		&& (int) $item->get_product_id() > 0
+		&& '' !== (string) get_post_meta( (int) $item->get_product_id(), '_bsc_workshop_id', true );
 }
 
 /** Líneas de mercancía física del pedido. */
@@ -108,7 +117,7 @@ function bsc_picking_address_fingerprint( WC_Order $order ): string {
 /**
  * Motivos por los que el pedido no puede salir. Vacío = listo para autorizar.
  *
- * @return string[] Códigos: payment, no_goods, unverified, scan_error, address_missing, address_change.
+ * @return string[] Códigos: payment, no_goods, unverified, scan_error, address_missing, address_change, address_changed.
  */
 function bsc_picking_blockers( WC_Order $order ): array {
 	$blockers = array();
@@ -137,7 +146,34 @@ function bsc_picking_blockers( WC_Order $order ): array {
 	if ( function_exists( 'bsc_orders_address_change_mark' ) && null !== bsc_orders_address_change_mark( $order ) ) {
 		$blockers[] = 'address_change';
 	}
+	$reference = (string) $order->get_meta( BSC_PICKING_ADDRESS_META, true );
+	if ( '' !== $reference && $reference !== bsc_picking_address_fingerprint( $order ) ) {
+		$blockers[] = 'address_changed';
+	}
 	return $blockers;
+}
+
+/** Guarda la dirección con la que se empezó a preparar, si aún no hay una. */
+function bsc_picking_remember_address( WC_Order $order ): void {
+	if ( '' === (string) $order->get_meta( BSC_PICKING_ADDRESS_META, true ) ) {
+		$order->update_meta_data( BSC_PICKING_ADDRESS_META, bsc_picking_address_fingerprint( $order ) );
+		$order->save();
+	}
+}
+
+/**
+ * La bodega confirma que revisó la dirección nueva. Retira la autorización anterior (si la había) para que la salida
+ * se vuelva a autorizar con la dirección vigente. No cambia líneas ni inventario.
+ */
+function bsc_picking_review_address( WC_Order $order ): bool {
+	if ( ! in_array( 'address_changed', bsc_picking_blockers( $order ), true ) ) {
+		return false;
+	}
+	$order->update_meta_data( BSC_PICKING_ADDRESS_META, bsc_picking_address_fingerprint( $order ) );
+	$order->delete_meta_data( BSC_PICKING_RELEASE_META );
+	$order->add_order_note( 'Picking: la bodega revisó el cambio de dirección. La salida debe autorizarse de nuevo.' );
+	$order->save();
+	return true;
 }
 
 function bsc_picking_blocker_label( string $code ): string {
@@ -148,6 +184,7 @@ function bsc_picking_blocker_label( string $code ): string {
 		'scan_error'      => 'Escaneo erróneo: el código no coincide con la línea',
 		'address_missing' => 'Falta la dirección de entrega',
 		'address_change'  => 'Cambio de dirección pendiente: revisa el chat',
+		'address_changed' => 'La dirección cambió después de empezar a preparar: revísala antes de autorizar',
 	);
 	return $labels[ $code ] ?? $code;
 }
@@ -172,12 +209,16 @@ function bsc_picking_verify_line( WC_Order $order, int $item_id, string $scanned
 		$item->update_meta_data( BSC_PICKING_ERROR_META, array( 'scanned' => $scanned, 'user' => $user, 'at' => time() ) );
 		$item->delete_meta_data( BSC_PICKING_LINE_META );
 		$item->save();
+		// A wrong scan withdraws any earlier release: after fixing the line the team must authorize again.
+		$order->delete_meta_data( BSC_PICKING_RELEASE_META );
+		$order->save();
 		$order->add_order_note( sprintf( 'Picking: escaneo erróneo en «%s». Se detuvo la salida; el inventario no cambió.', $item->get_name() ) );
 		return array( 'ok' => false, 'code' => 'mismatch' );
 	}
 	$item->update_meta_data( BSC_PICKING_LINE_META, array( 'fingerprint' => bsc_picking_line_fingerprint( $item ), 'user' => $user, 'at' => time() ) );
 	$item->delete_meta_data( BSC_PICKING_ERROR_META );
 	$item->save();
+	bsc_picking_remember_address( $order );
 	return array( 'ok' => true, 'code' => 'verified' );
 }
 
@@ -200,6 +241,7 @@ function bsc_picking_release( WC_Order $order ): array {
 			'lines'   => implode( '|', array_map( 'bsc_picking_line_fingerprint', bsc_picking_goods_items( $order ) ) ),
 		)
 	);
+	$order->update_meta_data( BSC_PICKING_ADDRESS_META, bsc_picking_address_fingerprint( $order ) );
 	$order->add_order_note( 'Picking: salida autorizada por el equipo de bodega.' );
 	$order->save();
 	return array( 'ok' => true, 'blockers' => array() );
@@ -216,6 +258,30 @@ function bsc_picking_order_is_released( WC_Order $order ): bool {
 	}
 	return ( $release['address'] ?? '' ) === bsc_picking_address_fingerprint( $order )
 		&& ( $release['lines'] ?? '' ) === implode( '|', array_map( 'bsc_picking_line_fingerprint', bsc_picking_goods_items( $order ) ) );
+}
+
+/**
+ * El bulto que LOG-02 puede pasar a guía: solo la mercancía física verificada de un pedido con salida autorizada y
+ * vigente que viaja por transportadora. Las entradas de taller nunca forman parte del bulto. Null si no hay nada que guiar
+ * (sin autorizar, pago incierto, dirección por revisar, recogida, venta física o pedido solo de taller).
+ *
+ * @return array{order_id:int,lines:array<int,array{item_id:int,product_id:int,variation_id:int,code:string,quantity:int}>}|null
+ */
+function bsc_picking_authorized_parcel( WC_Order $order ): ?array {
+	if ( ! bsc_picking_order_is_released( $order ) || ! function_exists( 'bsc_order_ships_by_carrier' ) || ! bsc_order_ships_by_carrier( $order ) ) {
+		return null;
+	}
+	$lines = array();
+	foreach ( bsc_picking_goods_items( $order ) as $item_id => $item ) {
+		$lines[] = array(
+			'item_id'      => (int) $item_id,
+			'product_id'   => (int) $item->get_product_id(),
+			'variation_id' => (int) $item->get_variation_id(),
+			'code'         => bsc_picking_expected_code( $item ),
+			'quantity'     => (int) $item->get_quantity(),
+		);
+	}
+	return array() === $lines ? null : array( 'order_id' => (int) $order->get_id(), 'lines' => $lines );
 }
 
 /** Pedidos acreditados por preparar. */
@@ -333,6 +399,8 @@ function bsc_picking_handle_post(): void {
 		} elseif ( 'encargo' === $step ) {
 			$on     = '1' === (string) $order->get_meta( '_bsc_special_order', true );
 			$result = bsc_picking_set_special_order( $order, ! $on ) ? ( $on ? 'encargo_off' : 'encargo_on' ) : 'denied';
+		} elseif ( 'address_review' === $step ) {
+			$result = bsc_picking_review_address( $order ) ? 'address_reviewed' : 'blocked';
 		} elseif ( 'note' === $step ) {
 			$order->update_meta_data( BSC_PICKING_NOTE_META, sanitize_textarea_field( wp_unslash( $_POST['packaging_note'] ?? '' ) ) );
 			$order->save();
@@ -382,6 +450,7 @@ function bsc_render_picking_page(): void {
 		'released'   => array( 'success', 'Salida autorizada. El pedido ya puede pasar a guía.' ),
 		'blocked'    => array( 'error', 'No se pudo autorizar: revisa los bloqueos del pedido.' ),
 		'note_saved' => array( 'success', 'Nota de empaque guardada.' ),
+		'address_reviewed' => array( 'success', 'Dirección revisada. Autoriza la salida de nuevo cuando esté lista.' ),
 		'encargo_on'  => array( 'success', 'Pedido marcado como encargo.' ),
 		'encargo_off' => array( 'success', 'Pedido desmarcado como encargo.' ),
 		'denied'      => array( 'error', 'No tienes permiso para cambiar el encargo.' ),
@@ -478,6 +547,9 @@ function bsc_render_picking_page(): void {
 									<li><?php echo esc_html( bsc_picking_blocker_label( $code ) ); ?></li>
 								<?php endforeach; ?>
 							</ul>
+							<?php if ( in_array( 'address_changed', $blockers, true ) ) : ?>
+								<?php echo bsc_picking_post_form( $order, 'address_review', 'Ya revisé la dirección nueva' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
+							<?php endif; ?>
 						<?php else : ?>
 							<?php echo bsc_picking_post_form( $order, 'release', 'Autorizar salida' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
 						<?php endif; ?>
