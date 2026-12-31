@@ -191,6 +191,11 @@ namespace {
 	$browser = array();
 	bsc_meta_resume_wompi_purchase();
 	expect_purchase( ! $browser, 'A further navigation cannot repeat the resumed event' );
+	$_GET['key'] = 'local-order-key';
+	bsc_meta_render_wompi_purchase( 2 );
+	unset( $_GET['key'] );
+	bsc_meta_resume_wompi_purchase();
+	expect_purchase( ! $browser && $order->get_meta( '_meta_purchase_tracked_browser' ), 'Reloading the confirmation cannot hand the browser a second Purchase' );
 	$plugin = $meta;
 	$meta = null;
 	bsc_meta_render_wompi_purchase( 2 );
