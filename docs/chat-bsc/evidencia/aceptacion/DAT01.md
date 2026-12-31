@@ -47,7 +47,16 @@ El retiro de vínculos deja `customer_id` y `verified_at` en NULL en las identid
 
 - `php -l` de cada PHP tocado: sin errores. `git diff --check`: limpio. `node docs/chat-bsc/plan/tablero.cjs check`: validación correcta.
 - `bash tools/chat-test.sh DAT01`: 12 de 12 casos (4 en memoria y 8 en MySQL), «DAT01 MySQL OK».
-- `bash tools/chat-test.sh OPS02 OPS05 F01 WEB05 OPS07 ADM13 ADM19 CAN04`: 7 de 8. `F01` ya fallaba en MVP2 antes de este cambio, por los ganchos `wp_ajax_bsc_routine_upload` y `admin_post_bsc_routine` de `ConsultationPdf`, que esta ficha no toca.
+- `bash tools/chat-test.sh OPS02 OPS05 WEB05 OPS07 ADM13 ADM19 CAN04`: 7 de 7.
+- Suite completa `bash tools/chat-test.sh`: 224 de 234. Las diez que fallan ya fallaban en un worktree limpio de `origin/MVP2` (`babc0a9`):
+  - `APP01`–`APP05`: falta `esbuild` en el worktree.
+  - `F01`: ganchos `bsc_routine_upload` de `ConsultationPdf`.
+  - `BI09`: Pixel.
+  - `MKT02`: agenda al comprar.
+  - `NEG03`: falta `bsc_current_user_has_bsc_page_access`.
+  - `QA03`: firma de pago.
+
+  Ninguna toca los archivos de esta ficha.
 
 ## Límites sin verificar
 
