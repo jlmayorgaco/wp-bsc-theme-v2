@@ -25,6 +25,9 @@ $link    = 'https://api.whatsapp.com/send?phone=' . rawurlencode( $phone ) . '&t
 ?>
 <section class="bsc-sold-out" aria-labelledby="bsc-sold-out-title">
 	<h2 class="bsc-sold-out__title" id="bsc-sold-out-title">Agotado por ahora</h2>
+	<?php if ( bsc_product_alternative_origin( $product ) ) : ?>
+		<p class="bsc-sold-out__text" role="status" data-bsc-alternative-gone>Esta opción se agotó hace poco. No agregamos nada a tu carrito.</p>
+	<?php endif; ?>
 	<?php if ( $alternatives ) : ?>
 		<p class="bsc-sold-out__text">Otras opciones disponibles</p>
 		<ul>
@@ -34,7 +37,7 @@ $link    = 'https://api.whatsapp.com/send?phone=' . rawurlencode( $phone ) . '&t
 			$item['price'] = (float) bsc_storefront_price_amount( $alternative );
 			$items[] = $item;
 			?>
-			<li><a data-bsc-alternative="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( $alternative->get_permalink() ); ?>"><?php echo esc_html( $alternative->get_name() ); ?></a> · <?php echo wp_kses_post( bsc_get_product_available_price_html( $alternative ) ); ?></li>
+			<li><a data-bsc-alternative="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( add_query_arg( 'bsc_alt', $product->get_id(), $alternative->get_permalink() ) ); ?>"><?php echo esc_html( $alternative->get_name() ); ?></a> · <?php echo wp_kses_post( bsc_get_product_available_price_html( $alternative ) ); ?></li>
 		<?php endforeach; ?>
 		</ul>
 		<?php
