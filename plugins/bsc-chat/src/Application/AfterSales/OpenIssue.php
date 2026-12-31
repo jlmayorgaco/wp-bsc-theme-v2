@@ -21,6 +21,8 @@ use BSC\Chat\Ports\ConversationStore;
 use BSC\Chat\Ports\DeliveryLedger;
 use BSC\Chat\Ports\UnitOfWork;
 use Closure;
+use DateTimeImmutable;
+use DateTimeZone;
 use DomainException;
 use RuntimeException;
 use Throwable;
@@ -43,6 +45,9 @@ use Throwable;
  * - Si la transportadora dice «entregado» y la clienta lo niega, el caso sigue abierto y se anota la discrepancia: prevalece la
  *   revisión.
  * - No escribe a la clienta; si hay que contestarle lo hace quien llama (`RecordDeliveryReply`).
+ * - VT14: cancelación, garantía, devolución, pago en disputa y cambio de destino con guía son motivos propios. Cada nota lleva el
+ *   plazo interno de revisión ({@see self::deadline()}) y, en los motivos de dinero o reposición, la constancia de que no se le
+ *   prometió reembolso a la clienta.
  */
 final class OpenIssue {
 	public const OFF       = 'off';
@@ -60,6 +65,13 @@ final class OpenIssue {
 	public const MISMATCH    = 'carrier_mismatch';
 	public const ADDRESS     = 'address_change';
 
+	/** Motivos de VT14: posventa y cambio de destino que ya no se puede aplicar desde el chat. */
+	public const CANCELLATION  = 'cancellation';
+	public const WARRANTY      = 'warranty';
+	public const RETURN_ITEM   = 'return_request';
+	public const DISPUTE       = 'payment_dispute';
+	public const ADDRESS_GUIDE = 'address_after_guide';
+
 	/** Orígenes admitidos. */
 	public const ORIGIN_CUSTOMER = 'customer_chat';
 	public const ORIGIN_ADVISOR  = 'advisor';
@@ -75,7 +87,31 @@ final class OpenIssue {
 		self::INCIDENT    => 'Novedad de entrega',
 		self::MISMATCH    => 'La clienta y la transportadora no coinciden',
 		self::ADDRESS     => 'Solicitud de cambio de dirección',
+		self::CANCELLATION  => 'Solicitud de cancelación',
+		self::WARRANTY      => 'Garantía',
+		self::RETURN_ITEM   => 'Solicitud de devolución',
+		self::DISPUTE       => 'Pago en disputa',
+		self::ADDRESS_GUIDE => 'Cambio de destino con guía ya generada',
 	);
+
+	/**
+	 * Plazo de revisión por motivo, en horas desde que se abre el caso. Un motivo sin plazo propio usa {@see self::DEFAULT_HOURS}.
+	 * Son plazos internos para el equipo: nunca se dicen a la clienta.
+	 */
+	private const DEADLINE_HOURS = array(
+		self::ADDRESS_GUIDE => 4,
+		self::DISPUTE       => 8,
+		self::CANCELLATION  => 8,
+		self::DAMAGED       => 24,
+		self::WARRANTY      => 48,
+		self::RETURN_ITEM   => 48,
+	);
+
+	/** Plazo de los demás motivos, en horas. */
+	private const DEFAULT_HOURS = 24;
+
+	/** Motivos en los que el equipo decide si hay reembolso, cambio o reposición: la nota recuerda que no se prometió nada. */
+	private const NO_PROMISE = array( self::DAMAGED, self::CANCELLATION, self::WARRANTY, self::RETURN_ITEM, self::DISPUTE );
 
 	private const ORIGINS = array(
 		self::ORIGIN_CUSTOMER => 'clienta por el chat',
@@ -116,6 +152,16 @@ final class OpenIssue {
 	 */
 	public static function reasons(): array {
 		return array_keys( self::LABELS );
+	}
+
+	/**
+	 * Plazo interno de revisión de un caso abierto ahora (VT14). Un motivo desconocido usa el plazo general.
+	 *
+	 * @param string            $reason Motivo.
+	 * @param DateTimeImmutable $opened Instante en que se abre.
+	 */
+	public static function deadline( string $reason, DateTimeImmutable $opened ): DateTimeImmutable {
+		return $opened->modify( '+' . ( self::DEADLINE_HOURS[ $reason ] ?? self::DEFAULT_HOURS ) . ' hours' );
 	}
 
 	/**
@@ -316,7 +362,14 @@ final class OpenIssue {
 			'Responsable: ' . self::responsible( $reason, $read ),
 			'Origen: ' . self::ORIGINS[ $origin ] . ( $actor_id > 0 ? ' #' . $actor_id : '' ),
 			'Entrega: ' . $this->delivery_text( $order_id ) . '. Promociones y solicitudes de reseña en pausa mientras el caso siga abierto.',
+			'Plazo de revisión: ' . self::deadline( $reason, $this->clock->now() )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i' ) . ' UTC.',
 		);
+		if ( in_array( $reason, self::NO_PROMISE, true ) ) {
+			$lines[] = 'A la clienta no se le prometió reembolso, cambio ni reposición: lo decide el equipo al revisar el caso.';
+		}
+		if ( self::ADDRESS_GUIDE === $reason ) {
+			$lines[] = 'El pedido ya tiene guía: la dirección no se cambió desde el chat. Revisar con la transportadora antes de responder.';
+		}
 		if ( self::ADDRESS === $reason ) {
 			$lines[] = 'La dirección del pedido no se cambió. Bodega debe validarla antes de aplicar cualquier cambio.';
 		}
