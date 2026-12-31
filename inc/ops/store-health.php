@@ -78,6 +78,7 @@ function bsc_store_health_components(): array {
 		'scheduler'      => 'Tareas programadas vencidas o fallidas',
 		'shipping_guide' => 'Guía de envío incierta',
 		'checkout_errors' => 'Errores de checkout',
+		'measurement_gap' => 'Compras sin medir o duplicadas en GA4 y Meta',
 	);
 }
 
@@ -453,6 +454,7 @@ function bsc_store_health_run( string $source = 'manual' ): array {
 			'scheduler'       => 'bsc_store_health_check_scheduler',
 			'shipping_guide'  => 'bsc_store_health_check_shipping',
 			'checkout_errors' => 'bsc_store_health_check_checkout_errors',
+			'measurement_gap' => 'bsc_measurement_gap_health_check',
 		);
 			$runners  = (array) apply_filters( 'bsc_store_health_checks', $runners );
 		$checks   = array();
@@ -537,7 +539,7 @@ function bsc_store_health_kill_switches(): array {
 		array( 'bsc_skin_guide_enabled', 0, 'Guía de piel', 'El shortcode [bsc_guia_piel] deja de mostrar contenido.' ),
 		array( 'bsc_repurchase_simulation_enabled', 0, 'Simulación de recompra', 'Apaga la simulación interna de recompra.' ),
 		array( 'bsc_wompi_merchant_cache_enabled', 1, 'Caché de monedas de Wompi en el checkout', 'El checkout vuelve a consultar a Wompi en cada carga (más lento si Wompi tarda). Se cambia por opción, no desde Configuración.' ),
-		array( 'bsc_measurement_gap_enabled', 0, 'Medición de brechas de analítica', 'Apaga el contraste interno de analítica.' ),
+		array( 'bsc_measurement_gap_enabled', 0, 'Medición de brechas de analítica', 'Apaga la conciliación de compras con GA4 y Meta y su aviso en Salud de la tienda.' ),
 	);
 	$rows = array();
 	foreach ( $switches as list( $option, $default, $label, $effect ) ) {

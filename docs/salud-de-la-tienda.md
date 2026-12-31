@@ -13,6 +13,7 @@ Se recalcula con WP-Cron cada 15 minutos y a demanda con «Recalcular ahora».
 | Tareas programadas | Eventos de WP-Cron con más de 15 min de retraso, acciones pendientes vencidas y acciones fallidas de Action Scheduler. |
 | Guía de envío incierta | Guía creada sin movimiento tras el plazo, o caso de novedad con plazo vencido (`inc/shipment-tracking.php`). |
 | Errores de checkout | Conteo agregado por hora de validaciones con error y pedidos fallidos recientes. No guarda textos ni datos de clientes. |
+| Compras sin medir o duplicadas en GA4 y Meta (MED-07) | Solo con `bsc_measurement_gap_enabled` (apagado por defecto). Una vez al día concilia, por proveedor y sin sumarlos, los pedidos pagados de los siete días cerrados tras la ventana de espera contra los recibos locales: GA4 servidor (`_bsc_ga4_delivered`) y Meta CAPI o Pixel (`_meta_purchase_tracked_server` / `_browser`, que comparten `event_id`). Avisa cuando las compras con permiso que debieron enviarse y no se enviaron, o las duplicadas (mismo pago enviado en dos pedidos, o más compras reportadas por el proveedor que enviadas), superan la tolerancia (`bsc_measurement_gap_tolerance`, % de compras con permiso). «Sin permiso» no cuenta como pérdida. `no_receipt`, `no_client`, `no_stream` y `storage_error` sí, porque había permiso. Pasa a crítica si se perdió todo un día con al menos la muestra mínima. El aviso lleva días y conteos, sin pedidos ni datos de clientes. Se guarda una foto diaria en `bsc_measurement_gap_health`, así que los recálculos cada 15 min no lo cambian ni lo repiten. Registrar lo recibido o una resolución en Conversión invalida la foto y retira ese día del aviso. No llama a GA4 ni a Meta. |
 
 ## Umbrales
 Se editan en `inc/ops/store-health-config.php`. Se pueden sobrescribir desde código con el filtro `bsc_store_health_config`.
@@ -33,5 +34,6 @@ La pasarela de Wompi consultaba `GET /v1/merchants/{llave}` en cada carga del ch
 ```
 BSC_LOCAL_INTEGRATION=1 php tests/store-health-integration.php
 BSC_LOCAL_INTEGRATION=1 php tests/checkout-render-no-external-http.php
+BSC_LOCAL_INTEGRATION=1 php tests/measurement-gap-integration.php
 ```
 Crean y borran sus propios pedidos y productos, y restauran las opciones que tocan.
