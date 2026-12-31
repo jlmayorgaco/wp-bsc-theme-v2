@@ -42,11 +42,19 @@ $labels = array( 'repeat' => 'Recurrentes', 'single' => 'Una fecha de compra', '
 		<?php foreach ( $customers['cohorts'] as $month => $windows ) : ?>
 			<tr><th scope="row"><?php echo esc_html( $month ); ?></th><td><?php echo esc_html( $customers['cohort_sizes'][ $month ] ?? 0 ); ?></td>
 			<?php foreach ( $windows as $cohort ) : ?>
-				<td><?php echo esc_html( $cohort['eligible'] ? $cohort['repeat'] . ' de ' . $cohort['eligible'] . ' · ' . $pct( $cohort['repeat'] / $cohort['eligible'] ) : 'En observación' ); ?></td>
+				<td><?php echo esc_html( ! $cohort['eligible'] ? 'En observación' : $cohort['repeat'] . ' de ' . $cohort['eligible'] . ' · ' . ( $cohort['eligible'] < BSC_Business_Retention::MIN_COHORT ? 'Muestra insuficiente' : $pct( $cohort['repeat'] / $cohort['eligible'] ) ) ); ?></td>
 			<?php endforeach; ?></tr>
 		<?php endforeach; ?>
 		</tbody></table>
 	</div>
+	<p class="description">La tasa solo se muestra con al menos <?php echo esc_html( BSC_Business_Retention::MIN_COHORT ); ?> cuentas que ya cumplieron el plazo. Con menos se indica «Muestra insuficiente» y no se compara la cohorte.</p>
+	<?php if ( ! empty( $customers['windows'] ) ) :
+		$w = $customers['windows']['current'];
+		$ok = $customers['bridge_check']['current']['matches'] ?? null;
+		?>
+		<p class="description">Últimos 28 días: <?php echo esc_html( $w['orders'] . ' pedidos pagados = ' . $w['accounts'] . ' de cuentas + ' . $w['guests'] . ' sin cuenta + ' . $w['refunded'] . ' devueltos por completo' ); ?>.
+		<?php echo esc_html( null === $ok ? '' : ( $ok ? 'Cuadra con los pedidos y cobros del puente de ventas de la misma ventana.' : 'No cuadra con el puente de ventas: revisar el corte.' ) ); ?></p>
+	<?php endif; ?>
 	<?php
 	$sp = $customers['spacing'] ?? array( 'enough' => false, 'accounts' => 0, 'gaps' => 0, 'buckets' => array( 'd30' => 0, 'd60' => 0, 'd90' => 0, 'over' => 0 ) );
 	?>

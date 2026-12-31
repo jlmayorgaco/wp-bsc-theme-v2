@@ -204,6 +204,13 @@ final class BSC_Business_Economics {
 		return $out;
 	}
 
+	/** DW-07 log of purchase attempts rejected for lack of stock. Days before the first entry are unknown. */
+	public static function stock_signals(): array {
+		$log = defined( 'BSC_STOCK_FAILED_OPTION' ) && function_exists( 'get_option' ) ? get_option( BSC_STOCK_FAILED_OPTION, array() ) : array();
+		$days = array_filter( array_keys( is_array( $log ) ? $log : array() ), static fn( $d ) => is_string( $d ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $d ) );
+		return $days ? array( 'from' => min( $days ), 'log' => array_intersect_key( $log, array_flip( $days ) ) ) : array();
+	}
+
 	public function finish( array $history, int $budget ): array {
 		$current = array_filter( $this->orders, fn( $o ) => $o['date'] >= $this->current );
 		$previous = array_diff_key( $this->orders, $current );
@@ -241,6 +248,13 @@ final class BSC_Business_Economics {
 			}
 		}
 		arsort( $capital['idle_refs'], SORT_NUMERIC );
+		// Average paid COP per unit over the last 28 days values the lost-sales estimate; no price, no money.
+		$prices = array();
+		foreach ( $this->merchandise as $ref => $m ) {
+			if ( $m['qty'] > 0 && $m['sales'] > 0 ) {
+				$prices[ $ref ] = $m['sales'] / $m['qty'] / 100;
+			}
+		}
 		$plans = array();
 		if ( $budget > 0 ) {
 			foreach ( array( 50, 100, 150 ) as $pct ) {
@@ -252,7 +266,10 @@ final class BSC_Business_Economics {
 			'assistance' => BSC_Business_Assistance::summary( $current ),
 			'channels' => $channels, 'excluded' => $this->excluded, 'orders' => $this->orders,
 			'items' => $this->merchandise, 'inventory' => $this->inventory, 'methods' => array_keys( $this->methods ),
-			'service' => BSC_Business_Retention::summary( $history, $this->units, array_map( static fn( $i ) => $i['name'], $this->inventory ), BSC_Business_Purchasing::HISTORY ),
+			'service' => BSC_Business_Retention::summary(
+				$history, $this->units, array_map( static fn( $i ) => $i['name'], $this->inventory ), BSC_Business_Purchasing::HISTORY,
+				array_map( static fn( $i ) => $i['stock'], $this->inventory ), $prices, self::stock_signals()
+			),
 			'rows' => $rows, 'plans' => $plans, 'budget' => $budget, 'capital' => $capital,
 		);
 	}

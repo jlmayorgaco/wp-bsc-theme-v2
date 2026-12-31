@@ -19,8 +19,11 @@ final class BSC_Business_Insights {
 	private int $refunded = 0;
 	private float $guest_net = 0.0;
 	private array $ages = array();
+	private array $windows = array();
 
 	public function __construct( private DateTimeImmutable $until ) {
+		$empty = array( 'orders' => 0, 'paid' => 0.0, 'accounts' => 0, 'guests' => 0, 'refunded' => 0, 'channels' => array() );
+		$this->windows = array( 'current' => $empty, 'prior' => $empty );
 		for ( $i = self::HISTORY; $i > 0; --$i ) {
 			$date = $until->modify( "-$i days" )->format( 'Y-m-d' );
 			$this->ages[ $date ] = $i - 1;
@@ -47,6 +50,18 @@ final class BSC_Business_Insights {
 		$this->months[ $month ]['paid'] += $paid;
 		if ( $net <= 0 ) {
 			++$this->refunded;
+		}
+		if ( $age < 56 ) {
+			// Same 28-day windows as the sales bridge, so the buyer split can be reconciled with it.
+			$channel ??= BSC_Business_Store::channel( $order );
+			$w = &$this->windows[ $age < 28 ? 'current' : 'prior' ];
+			++$w['orders'];
+			$w['paid'] += $paid;
+			++$w[ $net <= 0 ? 'refunded' : ( $order->get_customer_id() > 0 ? 'accounts' : 'guests' ) ];
+			$w['channels'][ $channel ] ??= array( 'orders' => 0, 'paid' => 0.0 );
+			++$w['channels'][ $channel ]['orders'];
+			$w['channels'][ $channel ]['paid'] += $paid;
+			unset( $w );
 		}
 		if ( $net > 0 ) {
 			$customer = $order->get_customer_id();
@@ -243,6 +258,8 @@ final class BSC_Business_Insights {
 			'accounts' => count( $this->accounts ), 'repeat' => count( $intervals ), 'cycle' => $cycle,
 			'fallback_days' => max( 30, $fallback ), 'guest_orders' => $this->guests, 'guest_net' => $this->guest_net,
 			'segments' => $segments, 'cohorts' => $cohorts, 'cohort_sizes' => $sizes,
+			'cohort_rates' => BSC_Business_Retention::cohort_rates( $cohorts, $sizes ), 'min_cohort' => BSC_Business_Retention::MIN_COHORT,
+			'windows' => $this->windows,
 			'spacing' => BSC_Business_Retention::spacing( $spacing ), 'refunded_orders' => $this->refunded,
 			'history_days' => self::HISTORY,
 		);
