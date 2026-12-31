@@ -45,6 +45,7 @@
         nonce: bsc_ajax.nonce,
         bsc_name: $('#bsc-contact-name').val(),
         bsc_email: $('#bsc-contact-email').val(),
+        bsc_type: $('#bsc-contact-type').val(),
         bsc_message: $('#bsc-contact-message').val(),
       })
         .done(function (response) {

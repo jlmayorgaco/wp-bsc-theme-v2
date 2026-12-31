@@ -26,8 +26,10 @@ function bsc_contact_status(): void {
 	if ( wp_is_uuid( $id, 4 ) && is_email( $email ) ) {
 		foreach ( bsc_contact_get_messages() as $row ) {
 			if ( hash_equals( $row['id'], $id ) && hash_equals( strtolower( $row['email'] ), $email ) ) {
+				$last = end( $row['history'] );
 				wp_send_json_success( array(
-					'message' => $labels[ $row['status'] ] . '. Registro del ' . $row['date'] . ' (hora de la tienda).',
+					'message' => $labels[ $row['status'] ] . '. ' . bsc_contact_receipt( $row )
+						. ( $last ? ' Último cambio de estado: ' . $last['at'] . ' (hora de Colombia).' : '' ),
 				) );
 			}
 		}
@@ -54,6 +56,7 @@ function bsc_contact_form_submit() {
 	$name    = isset( $_POST['bsc_name'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_name'] ) ) : '';
 	$email   = isset( $_POST['bsc_email'] ) ? sanitize_email( wp_unslash( $_POST['bsc_email'] ) ) : '';
 	$message = isset( $_POST['bsc_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['bsc_message'] ) ) : '';
+	$type    = bsc_contact_normalize_type( is_string( $_POST['bsc_type'] ?? null ) ? wp_unslash( $_POST['bsc_type'] ) : '' );
 
 	if (empty( $name ) || strlen( $name ) < 2) {
 		wp_send_json_error( array( 'message' => 'Por favor ingresa tu nombre.' ) );
@@ -73,17 +76,18 @@ function bsc_contact_form_submit() {
 		wp_send_json_error( array( 'message' => 'Por favor espera un momento antes de enviar otro mensaje.' ) );
 	}
 
-	$to      = bsc_get_contact_email_recipient();
-	$subject = 'Nuevo mensaje de contacto - ' . esc_html( $name );
-	$body    = "Nombre: {$name}\nCorreo: {$email}\n\nMensaje:\n{$message}";
-	$headers = array(
+	$to         = bsc_get_contact_email_recipient();
+	$type_label = bsc_contact_request_types()[ $type ];
+	$body       = "Nombre: {$name}\nCorreo: {$email}\nTipo: {$type_label}\n\nMensaje:\n{$message}";
+	$headers    = array(
 		'Content-Type: text/plain; charset=UTF-8',
 		'Reply-To: ' . $name . ' <' . $email . '>',
 	);
 
 	$stored     = false;
 	$message_id = wp_generate_uuid4();
-	$filed_at   = current_time( 'mysql' );
+	$filed_at   = bsc_contact_now();
+	$subject    = "Nueva solicitud ({$type_label}) - Radicado {$message_id}";
 
 	if ( function_exists( 'bsc_contact_get_messages' ) && function_exists( 'bsc_contact_save_messages' ) ) {
 		if ( ! bsc_form_data_lock() ) { wp_send_json_error( array( 'message' => 'Intenta nuevamente en unos segundos.' ), 503 ); }
@@ -95,6 +99,7 @@ function bsc_contact_form_submit() {
 				'email'     => $email,
 				'message'   => $message,
 				'status'    => 'new',
+				'type'      => $type,
 				'source'    => 'contact-form',
 				'date'      => $filed_at,
 				'mail_sent' => false,
@@ -112,7 +117,7 @@ function bsc_contact_form_submit() {
 	if ( ! $stored ) {
 		wp_send_json_error( array( 'message' => 'No pudimos registrar la solicitud. Intenta nuevamente en unos minutos o escríbenos por WhatsApp.' ), 503 );
 	}
-	$receipt = "Radicado {$message_id}. Registro del {$filed_at} (hora de la tienda).";
+	$receipt = bsc_contact_receipt( array( 'id' => $message_id, 'type' => $type, 'date' => $filed_at ) );
 	$body = $receipt . "\n\n" . $body;
 	$sent = wp_mail( $to, $subject, $body, $headers );
 
