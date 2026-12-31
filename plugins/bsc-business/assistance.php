@@ -4,6 +4,8 @@ defined( 'ABSPATH' ) || exit;
 
 final class BSC_Business_Assistance {
 	const META = '_bsc_purchase_assistance_v1';
+	const LOG = '_bsc_purchase_assistance_log_v1';
+	const LOG_SIZE = 20;
 	const LABELS = array(
 		'unknown'    => 'Sin evidencia suficiente',
 		'autonomous' => 'El comprador confirmó que compró sin ayuda',
@@ -100,6 +102,19 @@ final class BSC_Business_Assistance {
 		if ( ! $order instanceof WC_Order || ! self::eligible( $order ) ) {
 			return;
 		}
+		$before = self::normalize( $order->get_meta( self::META, true ) );
+		if ( $before === $value ) {
+			return;
+		}
+		// Who changed the review, when and from what. Only the operator's account number: no names or contact data.
+		$log = $order->get_meta( self::LOG, true );
+		$log = is_array( $log ) ? array_slice( $log, -( self::LOG_SIZE - 1 ) ) : array();
+		$log[] = array(
+			'by' => (int) get_current_user_id(), 'at' => time(),
+			'from' => $before['type'], 'from_minutes' => $before['minutes'],
+			'to' => $value['type'], 'minutes' => $value['minutes'],
+		);
+		$order->update_meta_data( self::LOG, $log );
 		if ( 'unknown' === $type ) {
 			$order->delete_meta_data( self::META );
 		} else {
