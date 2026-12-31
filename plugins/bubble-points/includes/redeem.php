@@ -276,3 +276,142 @@ add_action( 'bsc_bp_reconcile_order_points', 'bsc_bp_reconcile_order_points' );
 add_action( 'woocommerce_order_status_changed', 'bsc_bp_reconcile_order_points', 30, 1 );
 add_action( 'woocommerce_payment_complete', 'bsc_bp_reconcile_order_points', 30, 1 );
 add_action( 'woocommerce_order_refunded', 'bsc_bp_reconcile_order_points', 30, 1 );
+
+if ( ! function_exists( 'bsc_bp_redeem_for_request' ) ) {
+	/**
+	 * VT11: redeem one configured tier for a verified customer, keyed by a request ID.
+	 *
+	 * Same coupon rules as the account page (fixed cart, single use, restricted to the
+	 * account email, 60 days). Repeating a request ID returns the same coupon without a
+	 * second debit; a request ID from another customer or tier is refused. When
+	 * $expected_balance is given and the balance changed since the customer saw it,
+	 * nothing is redeemed.
+	 *
+	 * @param int      $user_id          Verified customer.
+	 * @param int      $points           Points of a tier in config/coupons.php.
+	 * @param string   $request_id       UUID created by the server for this proposal.
+	 * @param int|null $expected_balance Balance shown to the customer.
+	 * @param string   $context          Ledger context.
+	 * @return array{ok:bool,error?:string,coupon_id?:int,coupon_code?:string,coupon_value?:int,points_used?:int,balance?:int,replay?:bool}
+	 */
+	function bsc_bp_redeem_for_request( int $user_id, int $points, string $request_id, ?int $expected_balance = null, string $context = 'chat_redeem' ): array {
+		$user = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( ! $user || ! is_email( $user->user_email ) || ! class_exists( 'WC_Coupon' ) ) {
+			return array( 'ok' => false, 'error' => 'invalid_user' );
+		}
+		$tiers  = require dirname( __DIR__ ) . '/config/coupons.php';
+		$values = array_column( $tiers, 'price', 'points' );
+		if ( ! isset( $values[ $points ] ) ) {
+			return array( 'ok' => false, 'error' => 'invalid_tier' );
+		}
+		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $request_id ) ) {
+			return array( 'ok' => false, 'error' => 'invalid_request' );
+		}
+		$context = sanitize_key( $context );
+		$result  = bsc_bp_with_user_lock( $user_id, static function () use ( $user, $user_id, $points, $values, $request_id, $expected_balance, $context ) {
+			$existing = get_posts( array(
+				'post_type'        => 'shop_coupon',
+				'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ),
+				'numberposts'      => 2,
+				'fields'           => 'ids',
+				'meta_key'         => '_bsc_bp_request_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Idempotency lookup.
+				'meta_value'       => $request_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Idempotency lookup.
+				'suppress_filters' => true,
+				'no_found_rows'    => true,
+			) );
+			if ( $existing ) {
+				$coupon_id = (int) $existing[0];
+				if ( 1 !== count( $existing ) || 'publish' !== get_post_status( $coupon_id ) || $user_id !== (int) get_post_meta( $coupon_id, '_bsc_bp_user_id', true )
+					|| $points !== (int) get_post_meta( $coupon_id, '_bsc_bp_points_used', true ) ) {
+					return new WP_Error( 'request_conflict', 'La solicitud no corresponde a este canje.' );
+				}
+				$coupon = new WC_Coupon( $coupon_id );
+				return array(
+					'ok'           => true,
+					'coupon_id'    => $coupon_id,
+					// Same spelling as the first answer; WooCommerce codes are case-insensitive.
+					'coupon_code'  => (string) get_post_field( 'post_title', $coupon_id, 'raw' ),
+					'coupon_value' => (int) $coupon->get_amount(),
+					'points_used'  => $points,
+					'balance'      => bsc_bp_get_balance( $user_id ),
+					'replay'       => true,
+				);
+			}
+			$balance = bsc_bp_get_balance( $user_id );
+			if ( null !== $expected_balance && $balance !== $expected_balance ) {
+				return new WP_Error( 'balance_changed', 'El saldo cambió.' );
+			}
+			if ( $balance < $points ) {
+				return new WP_Error( 'insufficient_points', 'No tienes puntos suficientes.' );
+			}
+			$coupon_value = (int) $values[ $points ];
+			$coupon_code  = 'BSC_' . strtoupper( wp_generate_password( 8, false, false ) );
+			$ledger       = BSC_DB_Lock::transaction( static function () use ( $user, $user_id, $points, $coupon_code, $coupon_value, $request_id, $context ) {
+				$coupon_id = wp_insert_post( array(
+					'post_title'   => $coupon_code,
+					'post_content' => 'Cupón generado por redención de Bubble Points',
+					'post_status'  => 'draft',
+					'post_type'    => 'shop_coupon',
+					'post_author'  => $user_id,
+				) );
+				if ( ! $coupon_id || is_wp_error( $coupon_id ) ) {
+					return new WP_Error( 'coupon_create_failed', 'No se pudo crear el cupón.' );
+				}
+				$metadata = array(
+					'discount_type'       => 'fixed_cart',
+					'coupon_amount'       => $coupon_value,
+					'individual_use'      => 'yes',
+					'usage_limit'         => 1,
+					'customer_email'      => array( sanitize_email( $user->user_email ) ),
+					'date_expires'        => strtotime( '+60 days' ),
+					'_bsc_bp_user_id'     => $user_id,
+					'_bsc_bp_points_used' => $points,
+					'_bsc_bp_request_id'  => $request_id,
+					'_bsc_bp_context'     => $context,
+				);
+				foreach ( $metadata as $key => $value ) {
+					if ( false === update_post_meta( $coupon_id, $key, $value ) ) {
+						return new WP_Error( 'coupon_metadata_failed', 'No se pudo configurar el cupón.' );
+					}
+				}
+				$entry = bsc_bp_add_ledger_entry( $user_id, -$points, 'redeem', null, array(
+					'event_key'    => 'redeem:coupon:' . $coupon_id,
+					'context'      => $context,
+					'coupon_id'    => (int) $coupon_id,
+					'coupon_code'  => $coupon_code,
+					'points_used'  => $points,
+					'coupon_value' => $coupon_value,
+					'timestamp'    => current_time( 'mysql' ),
+				) );
+				if ( empty( $entry['ok'] ) ) {
+					return new WP_Error( 'insufficient_points' === ( $entry['error'] ?? '' ) ? 'insufficient_points' : 'coupon_debit_failed', 'No se pudo descontar el saldo.' );
+				}
+				if ( false === update_post_meta( $coupon_id, '_bsc_bp_ledger_id', (int) $entry['insert_id'] ) ) {
+					return new WP_Error( 'coupon_ledger_link_failed', 'No se pudo activar el cupón.' );
+				}
+				$published = wp_update_post( array( 'ID' => $coupon_id, 'post_status' => 'publish' ), true );
+				if ( is_wp_error( $published ) || ! $published ) {
+					return new WP_Error( 'coupon_publish_failed', 'No se pudo activar el cupón.' );
+				}
+				return array(
+					'ok'           => true,
+					'coupon_id'    => (int) $coupon_id,
+					'coupon_code'  => $coupon_code,
+					'coupon_value' => $coupon_value,
+					'points_used'  => $points,
+					'balance'      => (int) $entry['balance'],
+					'replay'       => false,
+				);
+			} );
+			if ( is_wp_error( $ledger ) ) {
+				// The transaction rolled back: user meta written inside it is stale in the object cache.
+				wp_cache_delete( $user_id, 'user_meta' );
+			}
+			return $ledger;
+		} );
+		if ( is_wp_error( $result ) ) {
+			return array( 'ok' => false, 'error' => $result->get_error_code() );
+		}
+		return is_array( $result ) ? $result : array( 'ok' => false, 'error' => 'redeem_failed' );
+	}
+}
