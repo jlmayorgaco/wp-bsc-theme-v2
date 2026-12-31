@@ -98,6 +98,7 @@ if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/product/product-reviews.php';
 	require_once get_template_directory() . '/inc/review-request.php';
 	require_once get_template_directory() . '/inc/product/product-availability.php';
+	require_once get_template_directory() . '/inc/shipping-quote.php';
 	require_once get_template_directory() . '/inc/product/alternatives.php';
 	require_once get_template_directory() . '/inc/product-price.php';
 	require_once get_template_directory() . '/inc/payments/wompi-compat.php';

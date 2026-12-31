@@ -28,7 +28,8 @@ jobs:
           php tests/checkout-payment-availability.php
           php tests/bsc-mcp-reconciliation.php
           php tests/warehouse/orders.php
-          node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs
+          php tests/shipping-delivery-window.php
+          node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs tests/shipping-quote-js.test.cjs
       - name: Verificar el cierre, la cobertura de GA4 y los controles del ensayo
         run: |
           node --test tests/ci/checkout-reporter.test.cjs tests/bsc-daily-close.test.cjs tests/checkout-coverage.test.cjs tests/ga4-daily.test.cjs tests/ga4-segments.test.cjs

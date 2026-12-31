@@ -1,5 +1,5 @@
 <?php
-/** Anonymous product-page quote. No cart, address, geolocation or customer session. */
+/** Product-page quote. The list needs no cart or address; the calculator reads the bag only when asked, with a department. */
 defined( 'ABSPATH' ) || exit;
 $item = $args['product'] ?? null;
 if ( ! $item instanceof WC_Product || ! $item->needs_shipping() || ! $item->is_in_stock() || ! $item->is_purchasable() ) {
@@ -30,6 +30,24 @@ $free = 0 === $limit || ( $fixed && wc_get_price_excluding_tax( $item ) >= $limi
 			</li>
 		<?php endforeach; ?>
 	</ul>
+	<?php if ( $fixed && function_exists( 'bsc_shipping_quote' ) ) : ?>
+		<?php $quote_id = 'bsc-quote-state-' . $item->get_id(); ?>
+		<form class="bsc-shipping-quote" data-bsc-shipping-quote novalidate>
+			<label for="<?php echo esc_attr( $quote_id ); ?>">Calcula con tu bolsa y tu departamento</label>
+			<div class="bsc-shipping-quote__row">
+				<select id="<?php echo esc_attr( $quote_id ); ?>" name="bsc_quote_state" required>
+					<option value="">Selecciona tu departamento</option>
+					<?php foreach ( (array) WC()->countries->get_states( 'CO' ) as $state_key => $state_name ) : ?>
+						<option value="<?php echo esc_attr( (string) $state_key ); ?>"><?php echo esc_html( (string) $state_name ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<input type="hidden" name="product_id" value="<?php echo esc_attr( (string) $item->get_id() ); ?>">
+				<button type="submit" class="bsc-shipping-quote__submit">Calcular</button>
+			</div>
+			<p class="bsc-shipping-quote__hint">Suma una unidad de este producto a tu bolsa, con tus cupones. No pedimos dirección.</p>
+			<div class="bsc-shipping-quote__result" role="status" aria-live="polite" hidden></div>
+		</form>
+	<?php endif; ?>
 	<?php if ( $limit > 0 ) : ?>
 		<p>Envío gratis desde <?php echo esc_html( bsc_format_cop_shipping_price( $limit ) ); ?> en artículos para envío después de descuentos. Confirma el valor de tu bolsa al elegir ciudad.</p>
 	<?php endif; ?>

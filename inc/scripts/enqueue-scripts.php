@@ -119,6 +119,17 @@ function bsc_2_0_scripts() {
 		);
 	}
 
+	// WEB-11: shipping quote by department on the product page. Uses bsc_ajax.
+	if ( is_product() ) {
+		wp_enqueue_script(
+			'bsc-2-0-shipping-quote',
+			get_template_directory_uri() . '/js/shipping-quote.js',
+			array( 'bsc-2-0-navigation' ),
+			bsc_get_asset_version( 'js/shipping-quote.js' ),
+			true
+		);
+	}
+
 	// Only enqueue this handle when a product slider actually renders.
 	wp_register_script(
 		'bsc-2-0-product-slider-progress',

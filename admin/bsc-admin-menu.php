@@ -895,6 +895,8 @@ function bsc_render_settings_page(): void {
 		}
 		$bsc_dispatch_cutoff = sanitize_text_field( wp_unslash( $_POST['bsc_dispatch_cutoff'] ?? '' ) );
 		update_option( 'bsc_dispatch_cutoff', preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $bsc_dispatch_cutoff ) ? $bsc_dispatch_cutoff : '' );
+		// Dispatch calendar: dates without dispatch, one per line as AAAA-MM-DD. Empty by default.
+		update_option( 'bsc_dispatch_holidays', function_exists( 'bsc_dispatch_holidays_from_text' ) ? implode( "\n", bsc_dispatch_holidays_from_text( sanitize_textarea_field( wp_unslash( $_POST['bsc_dispatch_holidays'] ?? '' ) ) ) ) : '' );
 		update_option( 'bsc_offer_schedule_enabled', isset( $_POST['bsc_offer_schedule_enabled'] ) ? 1 : 0 );
 		$parking_page_enabled = isset( $_POST['bsc_parking_page_enabled'] ) ? 1 : 0;
 		update_option( 'bsc_parking_page_enabled', $parking_page_enabled );
@@ -1161,6 +1163,13 @@ function bsc_render_settings_page(): void {
 					<td>
 						<input type="time" id="bsc_dispatch_cutoff" name="bsc_dispatch_cutoff" value="<?php echo esc_attr( get_option( 'bsc_dispatch_cutoff', '' ) ); ?>">
 						<p class="description">Pagos antes de esta hora en día hábil salen el mismo día. Vacío no muestra el aviso.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="bsc_dispatch_holidays">Días sin despacho</label></th>
+					<td>
+						<textarea id="bsc_dispatch_holidays" name="bsc_dispatch_holidays" rows="3" class="regular-text" placeholder="2027-01-11"><?php echo esc_textarea( (string) get_option( 'bsc_dispatch_holidays', '' ) ); ?></textarea>
+						<p class="description">Festivos o cierres, una fecha por línea (AAAA-MM-DD). Sábados y domingos nunca cuentan. El cotizador de la ficha cuenta los días hábiles desde el despacho: el mismo día si se paga antes de la hora de corte y, sin hora de corte, el siguiente día hábil. Sin plazo para la zona no muestra fecha.</p>
 					</td>
 				</tr>
 

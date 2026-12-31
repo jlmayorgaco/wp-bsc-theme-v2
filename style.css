@@ -5315,6 +5315,57 @@ textarea:focus-visible {
   font-size: 0.875rem;
 }
 
+.bsc-shipping-quote {
+  margin: 0.75rem 0;
+  letter-spacing: normal;
+}
+.bsc-shipping-quote label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+}
+.bsc-shipping-quote__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bsc-shipping-quote__row select {
+  flex: 1 1 12rem;
+  min-height: 44px;
+}
+.bsc-shipping-quote__submit {
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: #1a1a1a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bsc-shipping-quote__submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.bsc-shipping-quote__hint {
+  margin: 0.375rem 0 0;
+  color: #544b50;
+  font-size: 0.875rem;
+}
+.bsc-shipping-quote__result {
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #fdf8fa;
+}
+.bsc-shipping-quote__result p {
+  margin: 0;
+}
+.bsc-shipping-quote__result.is-error {
+  background: #fdecef;
+  color: #a02943;
+}
+
 .bsc-reviews {
   padding: 2rem 0;
   letter-spacing: normal;
