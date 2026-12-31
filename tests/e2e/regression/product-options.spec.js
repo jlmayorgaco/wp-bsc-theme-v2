@@ -53,7 +53,8 @@ test('@webkit Instagram compact page keeps the gallery and lets buyers choose be
   await expect(page.locator('html')).toHaveClass(/bsc-instagram-product/);
   await expect(page.locator('.bsc__product-gallery')).toBeVisible();
   await expect(page.locator('.bsc__product-price')).toBeVisible();
-  await expect(page.locator('[data-bsc-product-options] + .bsc__product-shortdesc')).toHaveCount(1);
+  // BSC-15: options, then the main action, then the description.
+  await expect(page.locator('[data-bsc-product-options] + .bsc__product-cart ~ .bsc__product-shortdesc')).toHaveCount(1);
   await expect(page.locator(sizes).first()).toHaveAttribute('aria-pressed', 'false');
   if (page.viewportSize().width <= 768) {
     await expect(page.locator('.bsc__product-price')).toBeInViewport();
