@@ -96,6 +96,11 @@ try {
 	$expected = array(
 		array( 'after_setup_theme', array( Module::class, 'boot' ), 30, 0 ),
 		array( 'admin_menu', array( \BSC\Chat\Admin\Menu::class, 'add_menu' ), 30, 1 ),
+		// QA12: en supervisión, la entrega privada de rutinas (ConsultationPdf, cff99c0) cuelga su subida y su descarga. Son
+		// cierres: se comparan por nombre, prioridad y argumentos. La descarga sin sesión exige la clave del enlace.
+		array( 'wp_ajax_bsc_routine_upload', 'closure', 10, 1 ),
+		array( 'admin_post_bsc_routine', 'closure', 10, 1 ),
+		array( 'admin_post_nopriv_bsc_routine', 'closure', 10, 1 ),
 		array( 'admin_enqueue_scripts', array( \BSC\Chat\Admin\Assets::class, 'enqueue' ), 10, 1 ),
 		array( 'admin_body_class', array( \BSC\Chat\Admin\Assets::class, 'body_class' ), 10, 1 ),
 		array( 'wp_privacy_personal_data_exporters', array( Module::class, 'privacy_exporters' ), 10, 1 ),
@@ -106,7 +111,9 @@ try {
 		array( 'bsc_chat_watchdog', array( Module::class, 'watchdog' ), 10, 0 ),
 		array( 'shutdown', array( Module::class, 'flush' ), 10, 0 ),
 	);
-	bsc_test_check( $expected === $GLOBALS['bsc_test_hooks'], 'Los ganchos registrados no son exactamente los autorizados: ' . json_encode( array_map( static fn( array $h ): string => $h[0], $GLOBALS['bsc_test_hooks'] ) ) );
+	// Las banderas de QA12 (canje, vigilancia del envío, registro de recuperación) vienen apagadas: no añaden ningún gancho aquí.
+	$seen = array_map( static fn( array $h ): array => array( $h[0], $h[1] instanceof Closure ? 'closure' : $h[1], $h[2], $h[3] ), $GLOBALS['bsc_test_hooks'] );
+	bsc_test_check( $expected === $seen, 'Los ganchos registrados no son exactamente los autorizados: ' . json_encode( array_map( static fn( array $h ): string => $h[0], $GLOBALS['bsc_test_hooks'] ) ) );
 	echo "F01 OK\n";
 } catch ( Throwable $error ) {
 	fwrite( STDERR, $error->getMessage() . "\n" );
