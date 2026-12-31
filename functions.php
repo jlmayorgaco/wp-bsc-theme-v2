@@ -42,6 +42,7 @@ require_once get_template_directory() . '/inc/bsc-contact-options.php';
 require_once get_template_directory() . '/inc/legal-entity.php';
 require_once get_template_directory() . '/inc/privacy-policy.php';
 require_once get_template_directory() . '/inc/privacy-data.php';
+require_once get_template_directory() . '/inc/contact-permission.php';
 require_once get_template_directory() . '/inc/privacy-skin-quiz.php';
 require_once get_template_directory() . '/inc/skin-guide.php';
 
