@@ -300,6 +300,9 @@ function bsc_meta_output_wompi_purchase( int $order_id ): void {
 		),
 		array( 'type' => 'application/json', 'id' => 'bsc-meta-purchase' )
 	);
+	// A reloaded or bookmarked confirmation must not hand the same Purchase to the browser again.
+	$order->update_meta_data( '_meta_purchase_tracked_browser', time() );
+	$order->save_meta_data();
 	delete_transient( 'bsc_return_' . $key );
 }
 add_action( 'woocommerce_thankyou', 'bsc_meta_render_wompi_purchase', 40 );
