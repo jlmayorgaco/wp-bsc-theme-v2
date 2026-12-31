@@ -51,6 +51,15 @@ function bsc_business_build( DateTimeImmutable $now, array &$private = array() )
 	}
 	$current = BSC_Business_Analysis::period( array_slice( $data['days'], -28, 28, true ) );
 	$previous = BSC_Business_Analysis::period( array_slice( $data['days'], -56, 28, true ) );
+	// BI-05: the buyer split (accounts, guests, refunded) must add up to the sales bridge of the same window.
+	$check = array();
+	foreach ( array( 'current' => $current, 'prior' => $previous ) as $side => $period ) {
+		$check[ $side ] = BSC_Business_Retention::bridge_check( $data['insights']['customers']['windows'][ $side ], $period['channels'] );
+		if ( ! $check[ $side ]['matches'] ) {
+			throw new RuntimeException( 'business_repurchase_bridge' );
+		}
+	}
+	$data['insights']['customers']['bridge_check'] = $check;
 	return array(
 		'version'       => 3,
 		'snapshot'      => $token,

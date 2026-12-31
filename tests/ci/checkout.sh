@@ -36,9 +36,9 @@ echo "BSC_TEST_JQUERY=$site/wp-includes/js/jquery/jquery.min.js" >> "$GITHUB_ENV
 test -s "$site/wp-includes/js/jquery/jquery.min.js"
 
 # Run the real order, inventory, consent and email hooks with synthetic inputs.
-wp eval 'bsc_bp_maybe_install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
+wp eval 'bsc_bp_maybe_install(); bsc_business_load(); BSC_Business_Ledger::install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
 failed=0
-for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration checkout-journeys-integration bi03-net-purchase-integration; do
+for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration checkout-journeys-integration bi03-net-purchase-integration business-repurchase-bridge-integration; do
   echo "WooCommerce / $suite"
   if ! BSC_LOCAL_INTEGRATION=1 HTTP_HOST=bsc.local HTTPS=on php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php" | tee "$root/$suite.log"; then
     failed=1

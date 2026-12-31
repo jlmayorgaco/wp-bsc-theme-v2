@@ -42,14 +42,33 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 			) );
 		}
 	} elseif ( 'service' === $kind ) {
-		$write( array( 'referencia', 'producto', 'dias_ventana', 'dias_observados', 'dias_con_stock', 'dias_agotado', 'unidades_con_stock', 'stock_medio', 'rotacion_periodo', 'rotacion_30_dias', 'demanda_diaria', 'dias_perdidos', 'apto_ranking' ) );
+		$write( array( 'referencia', 'producto', 'dias_ventana', 'dias_observados', 'dias_con_stock', 'dias_agotado', 'unidades_con_stock', 'stock_medio', 'rotacion_periodo', 'rotacion_30_dias', 'demanda_diaria', 'dias_perdidos', 'apto_ranking', 'stock_actual', 'dias_inventario', 'estado_demanda', 'dias_agotado_con_intentos', 'intentos_rechazados', 'unidades_perdidas_estimadas', 'ventas_perdidas_estimadas_cop', 'tipo_cifra_perdida' ) );
+		$blank = static fn( $v, int $d = 3 ) => null === $v ? '' : ( is_float( $v ) ? round( $v, $d ) : $v );
 		foreach ( $f['service']['rows'] ?? array() as $ref => $r ) {
+			$r += array( 'stock' => null, 'days_inventory' => null, 'demand_status' => null, 'request_days' => null, 'requests' => null, 'lost_units' => null, 'lost_sales' => null );
 			$write( array(
 				$ref, $r['name'], $r['window'], $r['observed'], $r['available_days'], $r['out_days'], $r['units'],
 				null === $r['avg_stock'] ? '' : round( $r['avg_stock'], 2 ), null === $r['rotation'] ? '' : round( $r['rotation'], 3 ),
 				null === $r['rotation_30'] ? '' : round( $r['rotation_30'], 3 ), null === $r['rate'] ? '' : round( $r['rate'], 3 ),
 				null === $r['lost_days'] ? '' : $r['lost_days'], $r['ranked'] ? 'si' : 'no',
+				null === $r['stock'] ? 'desconocido' : $r['stock'], $blank( $r['days_inventory'], 1 ),
+				BSC_Business_Replenishment::STATUS[ $r['demand_status'] ?? 'unknown' ], $blank( $r['request_days'] ), $blank( $r['requests'] ),
+				$blank( $r['lost_units'], 2 ), $blank( $r['lost_sales'] ), ! $r['ranked'] ? 'muestra_insuficiente' : ( null === $r['lost_units'] ? 'sin_estimacion' : 'estimacion' ),
 			) );
+		}
+	} elseif ( 'repurchase' === $kind ) {
+		$c = $f['repurchase'];
+		$write( array( 'cohorte', 'cuentas_nuevas', 'ventana_dias', 'cuentas_con_ventana_completa', 'recompraron', 'tasa_recompra_pct', 'estado', 'muestra_minima' ) );
+		$states = array( 'ok' => 'medida', 'insufficient' => 'muestra_insuficiente', 'open' => 'en_observacion' );
+		$rates = $c['cohort_rates'] ?? BSC_Business_Retention::cohort_rates( $c['cohorts'] ?? array(), $c['cohort_sizes'] ?? array() );
+		foreach ( $rates as $r ) {
+			$write( array( $r['cohort'], $r['size'], $r['window'], $r['eligible'], $r['repeat'], null === $r['rate'] ? '' : round( 100 * $r['rate'], 1 ), $states[ $r['status'] ], BSC_Business_Retention::MIN_COHORT ) );
+		}
+		// Same 28-day windows as the sales bridge: the buyer split adds up to its orders and paid amount.
+		$write( array( 'ventana', 'pedidos_pagados', 'pedidos_de_cuentas', 'pedidos_sin_cuenta', 'pedidos_devueltos_completos', 'cobrado_cop', 'cuadra_con_puente' ) );
+		foreach ( $c['windows'] ?? array() as $side => $w ) {
+			$ok = $c['bridge_check'][ $side ]['matches'] ?? null;
+			$write( array( 'current' === $side ? 'ultimos_28_dias' : '28_dias_previos', $w['orders'], $w['accounts'], $w['guests'], $w['refunded'], round( $w['paid'], 2 ), null === $ok ? '' : ( $ok ? 'si' : 'no' ) ) );
 		}
 	} elseif ( 'profit' === $kind ) {
 		$write( array( 'pedido', 'fecha_pago', 'canal', 'medio', 'estado', 'cobro', 'reembolso', 'impuesto', 'impuesto_devuelto', 'ingreso_neto', 'costo_mercancia', 'costo_recuperado', 'guia', 'empaque', 'comision', 'otros', 'contribucion', 'diferencia_conciliacion', 'pendientes' ) );
@@ -95,7 +114,9 @@ function bsc_business_finance_action(): void {
 			throw new InvalidArgumentException( 'El corte cambió o está desactualizado. Actualiza y vuelve a intentarlo.' );
 		}
 		$book = BSC_Business_Ledger::load( $report['previous']['from'] );
-		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan', 'service' ), true ) ) ) {
+		if ( 'download' === $op && ( isset( BSC_Business_Inputs::TYPES[ $kind ] ) || in_array( $kind, array( 'profit', 'plan', 'service', 'repurchase' ), true ) ) ) {
+			// Cohort counts only: the aggregate report never carries account identifiers.
+			$f['repurchase'] = $report['insights']['customers'] ?? array();
 			$scenario = absint( $_POST['scenario'] ?? 100 );
 			if ( ! in_array( $scenario, array( 50, 100, 150 ), true ) ) {
 				throw new InvalidArgumentException( 'Escenario desconocido.' );
