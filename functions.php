@@ -88,6 +88,7 @@ if ( defined( 'JETPACK__VERSION' ) ) {
 if ( class_exists( 'WooCommerce' ) ) {
 	require_once get_template_directory() . '/inc/order-status.php';
 	require_once get_template_directory() . '/inc/shipment-tracking.php';
+	require_once get_template_directory() . '/inc/carrier-labels.php';
 	require get_template_directory() . '/inc/woocommerce.php';
 	require_once get_template_directory() . '/inc/woocommerce-spanish-copy.php';
 	require_once get_template_directory() . '/inc/checkout-account.php';
