@@ -9,6 +9,7 @@ if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 	exit( 2 );
 }
 add_filter( 'pre_http_request', static fn() => new WP_Error( 'blocked' ), PHP_INT_MAX );
+add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 $ok = 0;
 $bad = 0;
 $c = function ( $r, $d ) use ( &$ok, &$bad ) {
@@ -16,7 +17,7 @@ $c = function ( $r, $d ) use ( &$ok, &$bad ) {
 	$r ? $ok++ : $bad++;
 };
 
-$fake = array( 'bsc_growth_routes_enabled' => 0, 'bsc_growth_route_protectores_solares_terms' => 'cap03-test-cat' );
+$fake = array( 'bsc_growth_routes_enabled' => 0, 'bsc_growth_routes_notify_enabled' => 1, 'bsc_growth_route_protectores_solares_terms' => 'cap03-test-cat' );
 foreach ( array_keys( $fake ) as $name ) {
 	add_filter( 'pre_option_' . $name, static function () use ( &$fake, $name ) { return $fake[ $name ]; } );
 }

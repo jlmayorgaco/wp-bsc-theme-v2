@@ -920,6 +920,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		$bsc_routes_were_on = (int) get_option( 'bsc_growth_routes_enabled', 0 );
 		update_option( 'bsc_growth_routes_enabled', isset( $_POST['bsc_growth_routes_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_growth_routes_notify_enabled', isset( $_POST['bsc_growth_routes_notify_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_growth_routes_kit_max_price', max( 0, intval( wp_unslash( $_POST['bsc_growth_routes_kit_max_price'] ?? 150000 ) ) ) );
 		update_option( 'bsc_growth_routes_product_limit', max( 1, min( 24, intval( wp_unslash( $_POST['bsc_growth_routes_product_limit'] ?? 12 ) ) ) ) );
 		foreach ( array( 'bsc_growth_route_protectores_solares_terms', 'bsc_growth_route_piel_grasa_terms' ) as $bsc_route_option ) {
@@ -1351,6 +1352,16 @@ function bsc_render_settings_page(): void {
 						<input type="number" id="bsc_growth_routes_kit_max_price" name="bsc_growth_routes_kit_max_price" class="regular-text" min="0" step="1000"
 							value="<?php echo esc_attr( (string) BSC_Growth_Intent_Routes::kit_max_price() ); ?>">
 						<p class="description">Los kits salen de Rutinas BSC con la necesidad "protector-solar" o "piel-grasa". Se muestran si todos sus productos tienen stock y suman menos que este valor.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Aviso de reposición en rutas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_growth_routes_notify_enabled" value="1" <?php checked( (int) get_option( 'bsc_growth_routes_notify_enabled', 0 ), 1 ); ?>>
+							Ofrecer "Avísame cuando vuelva" por WhatsApp en los agotados.
+						</label>
+						<p class="description">Actívalo solo si alguien del equipo responde esos avisos. Apagado, la ruta dice que no hay aviso automático y ofrece preguntar por WhatsApp.</p>
 					</td>
 				</tr>
 				<tr>
