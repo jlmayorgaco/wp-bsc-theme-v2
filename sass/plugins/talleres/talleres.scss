@@ -116,6 +116,8 @@
 .bsc-workshops__fields label { display: grid; gap: 4px; padding-left: 10px; font-size: 10px; font-weight: 700; }
 .bsc-workshops__fields input { box-sizing: border-box; width: calc(100% + 10px); min-height: 29px; margin-left: -10px; padding: 4px 11px; border: 1px solid #c9c9c9; border-radius: 999px; background: #fff; color: var(--workshop-ink); font: inherit; font-size: 12px; }
 .bsc-workshops__booking .bsc-workshops__form-note { margin: 8px auto 0; font-size: 10px; line-height: 1.2; max-width: 247px; }
+.bsc-workshops__booking .bsc-workshops__consent { display: flex; gap: 6px; align-items: flex-start; text-align: left; cursor: pointer; }
+.bsc-workshops__consent input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #844369; }
 .bsc-workshops__booking > .bsc-workshops__button,
 .bsc-workshops__checkout > .bsc-workshops__button { margin-top: 10px; }
 /* Cards in a row share one height: the slot area takes the spare space and centers its pills,
@@ -301,4 +303,6 @@
   .bsc-workshops__stepper { grid-template-columns: 36px 36px 36px; }
   .bsc-workshops__stepper :is(button,input) { height: 34px; }
   .bsc-workshops__fields input { min-height: 38px; font-size: 16px; }
+  .bsc-workshops__consent { font-size: 12px; }
+  .bsc-workshops__consent input { width: 22px; height: 22px; }
 }
