@@ -1268,6 +1268,35 @@
     }
   }
 
+  // La regla general .bsc__product-cart de la ficha (ancho ajustado y 2rem abajo) no aplica aquí.
+  .bsc__product--page &__action {
+    width: auto;
+    margin-bottom: 0;
+  }
+
+  // Deshacer: texto claro junto a la cantidad, con área táctil de 44px.
+  &__undo {
+    min-height: 44px;
+    margin-left: 0.5rem;
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
+    color: #544b50;
+    font: inherit;
+    font-size: 0.875rem;
+    text-decoration: underline;
+    cursor: pointer;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+  }
+
   @media (max-width: 420px) {
     &__item {
       grid-template-columns: 56px minmax(0, 1fr);

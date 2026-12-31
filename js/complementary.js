@@ -1,6 +1,7 @@
 /**
  * «Complétalo con»: medición y actualización de la bolsa.
- * La adición y el retiro los hace js/cart.js con el mismo botón de las tarjetas.
+ * La adición y la cantidad las hace js/cart.js con el mismo botón de las tarjetas.
+ * «Quitar» retira de una vez la línea añadida desde el bloque (deshacer).
  * Los eventos de GA4 pasan por analytics.js, que respeta el consentimiento.
  */
 (function ($) {
@@ -67,13 +68,60 @@
     }).always(function () { refreshing = null; });
   }
 
+  function isBag($el) {
+    return $el.closest(BLOCK).attr('data-bsc-complements') === 'bag';
+  }
+
+  // «Quitar» solo existe mientras la línea que añadió este botón sigue en la bolsa.
+  function syncUndo() {
+    $(BLOCK).find('[data-bsc-complement-undo]').each(function () {
+      var $add = $(this).siblings('.bsc__button-add-to-cart');
+      this.hidden = !$add.hasClass('bsc__button-add-to-cart--hidden') || !$add.data('bscCartItemKey');
+    });
+  }
+
+  function restoreAdd($undo) {
+    var $add = $undo.siblings('.bsc__button-add-to-cart');
+    $undo.siblings('.bsc__quantity-controls').remove();
+    $add.removeClass('bsc__button-add-to-cart--hidden added')
+      .removeData('bscCartItemKey bscCartItemQuantity bscCartVariantKey');
+    $undo.prop('hidden', true);
+    $add.trigger('focus');
+  }
+
+  $(document).on('click', BLOCK + ' [data-bsc-complement-undo]', function () {
+    var $undo = $(this);
+    var key = $undo.siblings('.bsc__button-add-to-cart').data('bscCartItemKey');
+    var cart = window.bscCart;
+    if (!key || !cart || $undo.prop('disabled')) return;
+    $undo.prop('disabled', true);
+    cart.post({ action: 'bsc_remove_cart_item', cart_item_key: key }).done(function (res) {
+      var data = res && res.data ? res.data : {};
+      if (!res || res.success === false || (!data.removed && !res.fragments)) return;
+      var count = data.cart_count !== undefined ? data.cart_count : res.cart_count;
+      restoreAdd($undo);
+      cart.syncCount(count);
+      $(document.body).trigger('bsc_cart_change', ['remove_from_cart', res.bsc_event_item || data.bsc_event_item, 'remove']);
+      if (Number(count) === 0 && isBag($undo)) { window.location.reload(); return; }
+      cart.refreshFragments();
+      cart.refreshTotals();
+      if (isBag($undo)) refresh(true);
+    }).always(function () { $undo.prop('disabled', false); });
+  });
+
   $(document.body).on('added_to_cart', function (_event, _fragments, _hash, $button) {
     if (!$button || !$button.closest(BLOCK).length) return;
-    refresh($button.closest(BLOCK).attr('data-bsc-complements') === 'bag');
+    // cart.js muestra los controles de cantidad en su propio manejador de este evento.
+    window.setTimeout(syncUndo, 0);
+    refresh(isBag($button));
   });
 
   // Cualquier cambio de cantidad o retiro actualiza el mensaje de envío gratis.
-  $(document.body).on('bsc_cart_change', function () { refresh(false); });
+  $(document.body).on('bsc_cart_change', function () {
+    // cart.js retira los controles al bajar a 0; el «Quitar» se va con ellos.
+    window.setTimeout(syncUndo, 0);
+    refresh(false);
+  });
 
   observeBlocks();
 }(window.jQuery));

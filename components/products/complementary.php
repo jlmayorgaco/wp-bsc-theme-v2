@@ -1,7 +1,9 @@
 <?php
 /**
- * «Complétalo con»: 2 a 4 complementos disponibles, con adición explícita de un toque.
+ * «Complétalo con»: 2 a 4 complementos disponibles (2 en la bolsa), con adición explícita de un toque.
  * El botón y la cantidad los maneja js/cart.js; nada se agrega sin que la clienta lo pida.
+ * «Quitar» (js/complementary.js) retira la línea entera que añadió ese botón.
+ * Una variación se ofrece por su ID exacto, así que el botón añade esa variante y no otra.
  *
  * @package BSC2
  */
@@ -48,6 +50,8 @@ $ga_items = array();
 						data-product_price="<?php echo esc_attr( wc_format_decimal( $item['price'], wc_get_price_decimals() ) ); ?>"
 						data-product_brand="<?php echo esc_attr( $item['item_brand'] ?? '' ); ?>"
 						aria-label="<?php echo esc_attr( 'Añadir a tu bolsa · ' . $name ); ?>"><span>Añadir</span></button>
+					<button type="button" class="bsc-complements__undo" data-bsc-complement-undo hidden
+						aria-label="<?php echo esc_attr( 'Quitar de tu bolsa · ' . $name ); ?>">Quitar</button>
 				</div>
 			</li>
 		<?php endforeach; ?>
