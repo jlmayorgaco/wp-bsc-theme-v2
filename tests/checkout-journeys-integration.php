@@ -10,7 +10,7 @@
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 define( 'WOOCOMMERCE_CHECKOUT', true );
 $GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][]  = array( 'function' => '__return_true', 'accepted_args' => 0 );
 $GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array( 'function' => static fn() => new WP_Error( 'blocked', 'Local test only' ), 'accepted_args' => 0 );
