@@ -38,6 +38,7 @@ bsc_render_static_page_template(
 						array( '_ga, _ga_*', 'Google Analytics 4 (Google)', 'Contar visitas y compras sin identificarte por tu nombre.', '2 años' ),
 						array( 'sbjs_*', 'Bubbles Skin Care (atribución de pedidos de WooCommerce)', 'Registrar de qué campaña o enlace llegó tu pedido.', 'Sesión del navegador; sbjs_session, 30 minutos' ),
 						array( 'bsc_ep', 'Bubbles Skin Care', 'Contar los pasos de compra de una misma visita sin guardar quién eres.', '30 minutos sin actividad' ),
+						array( 'bsc_search_journey', 'Bubbles Skin Care', 'Saber si una búsqueda terminó en un producto o en la bolsa, sin guardar lo que escribiste ni quién eres.', '30 minutos sin actividad' ),
 					),
 				),
 				'Publicidad de Meta (opcional)' => array(

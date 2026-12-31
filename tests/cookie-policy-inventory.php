@@ -134,6 +134,7 @@ $declared = array(
 	'bsc_meta_purchase_consent' => array( $need, 'meta', 'tema', 'tras aceptar Meta' ),
 	'bsc_skin_quiz_variant'     => array( $func, 'none', 'tema', 'primera visita al Skin Quiz, sin pedir permiso' ),
 	'bsc_ep'                    => array( $anal, 'analytics', 'tema', 'tras aceptar la analítica' ),
+	'bsc_search_journey'        => array( $anal, 'analytics', 'tema', 'tras aceptar la analítica' ),
 	'wordpress_logged_in_*'     => array( $need, 'none', 'tema+WordPress', 'al iniciar sesión o crear cuenta' ),
 	'wordpress_sec_*'           => array( $need, 'none', 'tema+WordPress', 'al iniciar sesión o crear cuenta' ),
 	'wp_woocommerce_session_*'  => array( $need, 'none', 'WooCommerce', 'al usar la bolsa' ),
@@ -281,6 +282,13 @@ foreach ( $hits as list( $rel, $line_no, $line ) ) {
 			}
 		}
 		cpi_check( isset( $written[ $name[1] ] ), "Resuelto el escritor de cookies de $where ({$name[1]})" );
+	} elseif ( 'inc/analytics/search-journey.php' === $rel && preg_match( '/\bsetcookie\(/', $line ) ) {
+		// Nombre y TTL salen de las constantes del módulo (TTL en minutos).
+		$sj = cpi_read( $root . '/inc/analytics/search-journey.php' );
+		if ( preg_match( "/const BSC_SEARCH_JOURNEY_COOKIE\s*=\s*'([^']+)'/", $sj, $name ) && false !== strpos( $sj, "setcookie(\n\t\tBSC_SEARCH_JOURNEY_COOKIE," ) && preg_match( '/const BSC_SEARCH_JOURNEY_TTL\s*=\s*(\d+)\s*\*\s*MINUTE_IN_SECONDS\s*;/', $sj, $ttl ) ) {
+			$written[ $name[1] ][] = array( $where, 60 * (int) $ttl[1] );
+		}
+		cpi_check( isset( $name[1], $written[ $name[1] ] ), "Resuelto el escritor de cookies de $where (bsc_search_journey)" );
 	} elseif ( preg_match( '/\bwp_set_auth_cookie\(\s*[^,]+,\s*(true|false)/', $line, $c ) ) {
 		foreach ( array( 'wordpress_logged_in_*', 'wordpress_sec_*' ) as $n ) {
 			$written[ $n ][] = array( $where, 'true' === $c[1] ? 14 * 86400 : null );
@@ -453,6 +461,10 @@ foreach ( $rows as $token => $row ) {
 		cpi_check( false !== strpos( $analytics_js, 'if (tracker.params.allowTracking !== enabled) setTracking(enabled);' ), 'Tras rechazar: el tema apaga la atribución y WooCommerce borra sbjs_*' );
 	} elseif ( 'bsc_ep' === $token ) {
 		cpi_warn( 'Tras rechazar: bsc_ep es HttpOnly, no se borra desde el navegador; el servidor deja de usarla y vence a los 30 minutos sin actividad.' );
+	} elseif ( 'bsc_search_journey' === $token ) {
+		$sj_allowed = cpi_body( cpi_read( $root . '/inc/analytics/search-journey.php' ), 'function bsc_search_journey_allowed(): bool {' );
+		cpi_check( false !== strpos( $sj_allowed, 'bsc_metrics_activity_allowed()' ), 'bsc_search_journey exige el permiso de analítica' );
+		cpi_warn( 'Tras rechazar: bsc_search_journey es HttpOnly, no se borra desde el navegador; el servidor deja de usarla y vence a los 30 minutos sin actividad.' );
 	} else {
 		cpi_check( false, "Tras rechazar: nadie borra $token" );
 	}
