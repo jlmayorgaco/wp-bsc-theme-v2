@@ -4,7 +4,9 @@
  *
  * - Historial append-only en el meta `_bsc_shipment_events`. Un evento duplicado se ignora y uno más
  *   antiguo que el estado vigente se guarda como histórico sin mover el estado.
- * - Demora, daño y faltante abren un caso interno con responsable y plazo (`_bsc_shipment_cases`).
+ * - Demora, daño y faltante abren un caso interno con responsable y plazo (`_bsc_shipment_cases`), también
+ *   si llegan después de la entrega o con fecha antigua. Un evento sin actor (automático) toma el responsable
+ *   por defecto, así el caso nunca queda sin dueño y se atiende a mano desde Pedidos BSC aunque falle el bot.
  * - Solo el comprador verificado (dueño con sesión iniciada, o llave del pedido) ve la guía.
  * - No llama a ninguna transportadora ni envía mensajes: la captura es manual (LOG-02 la alimentará).
  *
@@ -129,11 +131,58 @@ function bsc_shipment_add_event( WC_Order $order, string $state, int $occurred_a
 	}
 	$order->save_meta_data();
 
+	// Demora, daño y faltante abren caso aunque el evento no mueva el estado: el daño o el faltante suelen
+	// reportarse después de la entrega, o llegar con una fecha anterior al evento vigente.
 	$case_id = '';
-	if ( '' !== $case_type && $applied ) {
+	if ( '' !== $case_type && ( $applied || 'other' !== $case_type ) ) {
 		$case_id = bsc_shipment_open_case( $order, $case_type, $args );
 	}
 	return array( 'result' => 'appended', 'applied' => $applied, 'state' => bsc_shipment_current_state( $order ), 'case_id' => $case_id );
+}
+
+/** Usuario que puede atender pedidos desde el admin. */
+function bsc_shipment_can_own_case( int $user_id ): bool {
+	return $user_id > 0 && get_userdata( $user_id ) && ( user_can( $user_id, 'manage_woocommerce' ) || user_can( $user_id, 'edit_shop_orders' ) || user_can( $user_id, 'manage_options' ) );
+}
+
+/**
+ * Responsable del caso: el indicado, si no quien registró el evento, si no el responsable por defecto
+ * (opción `bsc_shipment_case_default_owner` o filtro) y, como último recurso, el primer gestor de la tienda.
+ * Así un evento automático (sin actor, p. ej. del bot o de la transportadora) nunca deja el caso sin dueño.
+ */
+function bsc_shipment_case_owner( array $args ): int {
+	$candidates = array(
+		(int) ( $args['owner'] ?? 0 ),
+		(int) ( $args['actor'] ?? 0 ),
+		(int) apply_filters( 'bsc_shipment_case_default_owner', (int) get_option( 'bsc_shipment_case_default_owner', 0 ) ),
+	);
+	foreach ( $candidates as $candidate ) {
+		if ( bsc_shipment_can_own_case( $candidate ) ) {
+			return $candidate;
+		}
+	}
+	$fallback = get_users( array( 'role__in' => array( 'shop_manager', 'administrator' ), 'orderby' => 'ID', 'order' => 'ASC', 'number' => 1, 'fields' => 'ID' ) );
+	return $fallback ? (int) $fallback[0] : 0;
+}
+
+/** Lee un meta del pedido; si está vacío, prueba el postmeta (Pedidos BSC guarda la guía con update_post_meta). */
+function bsc_shipment_order_meta( WC_Order $order, string $key ): string {
+	$value = (string) $order->get_meta( $key, true );
+	if ( '' === $value ) {
+		$value = (string) get_post_meta( $order->get_id(), $key, true );
+	}
+	return $value;
+}
+
+/** Enlace de seguimiento http(s) con host, o vacío. En la tienda no se carga admin/bsc-orders-page.php. */
+function bsc_shipment_safe_link( string $link ): string {
+	$link   = trim( $link );
+	$scheme = wp_parse_url( $link, PHP_URL_SCHEME );
+	$host   = wp_parse_url( $link, PHP_URL_HOST );
+	if ( '' === $link || ! is_string( $scheme ) || ! is_string( $host ) || '' === $host || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
+		return '';
+	}
+	return esc_url_raw( $link );
 }
 
 /** Abre un caso interno con responsable y plazo. No duplica un caso abierto del mismo tipo. */
@@ -144,11 +193,8 @@ function bsc_shipment_open_case( WC_Order $order, string $type, array $args = ar
 			return (string) $case['id'];
 		}
 	}
-	$owner = (int) ( $args['owner'] ?? 0 );
-	if ( $owner <= 0 ) {
-		$owner = (int) ( $args['actor'] ?? 0 );
-	}
-	$due = (int) ( $args['due'] ?? 0 );
+	$owner = bsc_shipment_case_owner( $args );
+	$due   = (int) ( $args['due'] ?? 0 );
 	if ( $due <= 0 ) {
 		$due = time() + bsc_shipment_case_due_hours() * HOUR_IN_SECONDS;
 	}
@@ -217,8 +263,8 @@ function bsc_shipment_render_customer_panel( WC_Order $order, int $user_id, stri
 	if ( ! bsc_shipment_user_can_view_tracking( $order, $user_id, $order_key ) ) {
 		return '';
 	}
-	$code  = (string) $order->get_meta( '_bsc_tracking_code', true );
-	$link  = function_exists( 'bsc_resolve_tracking_link' ) ? bsc_resolve_tracking_link( $code, (string) $order->get_meta( '_bsc_tracking_link', true ) ) : '';
+	$code  = bsc_shipment_order_meta( $order, '_bsc_tracking_code' );
+	$link  = bsc_shipment_safe_link( bsc_shipment_order_meta( $order, '_bsc_tracking_link' ) );
 	$state = bsc_shipment_current_state( $order );
 	if ( '' === $code && '' === $state ) {
 		return '';
