@@ -175,7 +175,7 @@ function bsc_influencer_code_report( string $code, int $from_ts, int $to_ts ): a
 				'post__in'     => $chunk,
 				'status'       => $status,
 				'limit'        => -1,
-				'date_created' => $from_ts . '...' . $to_ts,
+				'date_paid'    => $from_ts . '...' . $to_ts,
 			)
 		);
 		foreach ( $orders as $order ) {
@@ -444,7 +444,7 @@ function bsc_influencer_render_panel(): void {
 			<button type="submit" class="button">Ver informe</button>
 			<a class="button" href="<?php echo esc_url( $export ); ?>">Exportar CSV</a>
 		</form>
-		<p class="description">Cuenta solo pedidos con pago aprobado por Wompi. Ventas = total pagado menos devoluciones. Los puntos de invitados sin cuenta aparecen como pendientes de reclamar.</p>
+		<p class="description">El rango corresponde a la fecha de pago en la zona horaria de la tienda. Solo se cuentan pagos aprobados por Wompi. Las ventas descuentan las devoluciones. Los puntos de invitados sin cuenta aparecen como pendientes de reclamar.</p>
 
 		<?php if ( ! $rows ) : ?>
 			<p class="bsc-admin-coupons__empty">Todavía no hay códigos de influencer.</p>

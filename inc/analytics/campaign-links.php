@@ -37,7 +37,7 @@ function bsc_campaign_normalize( string $value, int $max = 60 ): string {
 	$value = strtolower( remove_accents( trim( $value ) ) );
 	$value = preg_replace( '/[^a-z0-9]+/', '-', $value );
 	$value = trim( (string) $value, '-' );
-	return substr( $value, 0, $max );
+	return rtrim( substr( $value, 0, $max ), '-' );
 }
 
 /**
@@ -144,12 +144,20 @@ function bsc_campaign_make_link( array $input ) {
 	if ( ! isset( $presets[ $channel ] ) ) {
 		return 'Elige un canal.';
 	}
-	$campaign = bsc_campaign_normalize( (string) ( $input['campaign'] ?? '' ) );
+	// Check the original strings before a slug can disguise an email or truncate a phone.
+	foreach ( array( 'campaign', 'content' ) as $field ) {
+		$value = $input[ $field ] ?? '';
+		if ( ! is_string( $value ) || bsc_campaign_sensitive_value( 'utm_' . $field, $value ) ) {
+			return 'Usa un nombre y un contenido de campaña sin correos ni teléfonos.';
+		}
+		$input[ $field ] = sanitize_text_field( $value );
+	}
+	$campaign = bsc_campaign_normalize( $input['campaign'] );
 	$error    = bsc_campaign_name_error( $campaign );
 	if ( '' !== $error ) {
 		return $error;
 	}
-	$content = bsc_campaign_normalize( (string) ( $input['content'] ?? '' ), 40 );
+	$content = bsc_campaign_normalize( $input['content'], 40 );
 	if ( '' !== $content && function_exists( 'bsc_campaign_sensitive_value' ) && bsc_campaign_sensitive_value( 'utm_content', $content ) ) {
 		return 'El contenido parece contener un celular o un correo. Quítalo.';
 	}
@@ -242,7 +250,7 @@ function bsc_campaign_results( array $links ): array {
 		),
 	);
 	foreach ( wc_get_orders( $args ) as $order ) {
-		if ( ! $order instanceof WC_Order || ! bsc_analytics_order_is_paid( $order ) ) {
+		if ( ! $order instanceof WC_Order || ! bsc_is_wompi_gateway_id( $order->get_payment_method() ) || ! bsc_analytics_order_is_paid( $order ) ) {
 			continue;
 		}
 		$key = strtolower( (string) $order->get_meta( '_wc_order_attribution_utm_source', true ) )

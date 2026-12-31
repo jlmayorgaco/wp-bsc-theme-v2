@@ -47,6 +47,11 @@ function bsc_fpo_config(): array {
 /* Elegibilidad: solo quien no ha pagado ningun pedido                        */
 /* ------------------------------------------------------------------------- */
 
+/** Los pedidos pagados siguen contando al pasar a preparación o despacho. */
+function bsc_fpo_paid_statuses(): array {
+	return array_unique( array_merge( wc_get_is_paid_statuses(), array( 'preparing', 'shipped' ) ) );
+}
+
 /** ¿Este correo o esta cuenta ya tiene al menos un pedido pagado? */
 function bsc_fpo_has_paid_orders( string $email = '', int $user_id = 0 ): bool {
 	$email = strtolower( trim( $email ) );
@@ -59,10 +64,7 @@ function bsc_fpo_has_paid_orders( string $email = '', int $user_id = 0 ): bool {
 		return false;
 	}
 
-	$statuses = array_map(
-		static fn( string $status ): string => 'wc-' . preg_replace( '/^wc-/', '', $status ),
-		wc_get_is_paid_statuses()
-	);
+	$statuses = bsc_fpo_paid_statuses();
 	$found    = false;
 
 	if ( '' !== $email && is_email( $email ) ) {
@@ -138,7 +140,7 @@ function bsc_fpo_issue_coupon( string $email ): array {
 	if ( ! bsc_first_purchase_offer_enabled() || ! class_exists( 'WC_Coupon' ) || ! is_email( $email ) ) {
 		return array( 'status' => 'error' );
 	}
-	if ( bsc_fpo_has_paid_orders( $email ) ) {
+	if ( bsc_fpo_has_paid_orders( $email, get_current_user_id() ) ) {
 		return array( 'status' => 'ineligible' );
 	}
 	if ( bsc_fpo_find_coupon_id( $email ) ) {
@@ -253,7 +255,7 @@ function bsc_fpo_request_wants_offer(): bool {
 
 function bsc_fpo_request_has_consent(): bool {
 	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Ver arriba.
-	return ! empty( $_POST['bsc_fpo_consent'] );
+	return in_array( $_POST['bsc_fpo_consent'] ?? null, array( '1', 1 ), true );
 }
 
 /**
@@ -408,7 +410,7 @@ function bsc_fpo_metrics(): array {
 		return $out;
 	}
 
-	$statuses = array_map( static fn( string $s ): string => 'wc-' . preg_replace( '/^wc-/', '', $s ), wc_get_is_paid_statuses() );
+	$statuses = bsc_fpo_paid_statuses();
 	foreach ( $ids as $id ) {
 		$coupon = new WC_Coupon( (int) $id );
 		$emails = $coupon->get_email_restrictions();
@@ -420,7 +422,7 @@ function bsc_fpo_metrics(): array {
 			array(
 				'billing_email' => (string) $emails[0],
 				'status'        => $statuses,
-				'date_created'  => '>=' . $since,
+				'date_paid'     => '>=' . $since,
 				'limit'         => 20,
 			)
 		);

@@ -19,6 +19,7 @@ module.exports = class CheckoutReporter {
       'checkout-autofill.spec.js': 2,
       'checkout-phone.spec.js': 1,
       'wompi-mobile-open.spec.js': 6,
+      'offer-window.spec.js': 3,
     };
     for (const engine of ['chromium', 'webkit']) {
       const tests = this.tests.filter(test => test.parent.project().use.browserName === engine);

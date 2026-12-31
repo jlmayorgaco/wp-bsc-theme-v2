@@ -97,7 +97,9 @@ function bsc_campaign_links_handle_post(): void {
 	}
 	$input = array();
 	foreach ( array( 'channel', 'campaign', 'content', 'destination', 'destination_value' ) as $field ) {
-		$input[ $field ] = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
+		$value = isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ? wp_unslash( $_POST[ $field ] ) : '';
+		// Let bsc_campaign_make_link reject encoded email addresses before sanitize_text_field strips %40.
+		$input[ $field ] = in_array( $field, array( 'campaign', 'content' ), true ) ? $value : sanitize_text_field( $value );
 	}
 	// The destination value depends on the destination type chosen.
 	$type = sanitize_key( $input['destination'] );
@@ -159,12 +161,12 @@ function bsc_render_campaign_links_page(): void {
 			</div>
 			<div class="bsc-admin-field">
 				<label for="bsc-campaign-name">Nombre de campaña</label>
-				<input type="text" id="bsc-campaign-name" name="campaign" maxlength="80" required aria-describedby="bsc-campaign-name-help">
+				<input type="text" id="bsc-campaign-name" name="campaign" maxlength="60" required aria-describedby="bsc-campaign-name-help">
 				<p id="bsc-campaign-name-help" class="description">Se guarda en minúsculas, sin tildes y con guiones. Ejemplo: Día de la Madre 2026 → dia-de-la-madre-2026.</p>
 			</div>
 			<div class="bsc-admin-field">
 				<label for="bsc-campaign-content">Contenido (opcional)</label>
-				<input type="text" id="bsc-campaign-content" name="content" maxlength="60">
+				<input type="text" id="bsc-campaign-content" name="content" maxlength="40">
 			</div>
 			<div class="bsc-admin-field">
 				<label for="bsc-campaign-destination">Destino</label>

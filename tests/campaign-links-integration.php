@@ -3,7 +3,7 @@
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 $GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_false', 'accepted_args' => 0 );
 $GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'blocked' ), 'accepted_args' => 0 );
 $GLOBALS['wp_filter']['action_scheduler_allow_async_request_runner'][PHP_INT_MAX][] = array( 'function' => '__return_false', 'accepted_args' => 0 );
@@ -23,6 +23,13 @@ check_campaign( 'dia-de-la-madre-2026' === bsc_campaign_normalize( '  Día de la
 check_campaign( '' !== bsc_campaign_name_error( '' ) && '' !== bsc_campaign_name_error( 'ab' ), 'validation: empty and short names rejected' );
 check_campaign( '' !== bsc_campaign_name_error( bsc_campaign_normalize( 'promo 300 123 4567' ) ), 'validation: phone-shaped name rejected (order filter would drop it)' );
 check_campaign( '' === bsc_campaign_name_error( 'catalogo-dic' ), 'validation: ordinary name accepted' );
+foreach ( array( 'campaign', 'content' ) as $field ) {
+	foreach ( array( 'prueba@example.invalid', 'oferta 300-111-2222', 'qa%40example.invalid' ) as $private ) {
+		$input = array( 'channel' => 'instagram', 'campaign' => 'prueba', 'destination' => 'home' );
+		$input[ $field ] = $private;
+		check_campaign( is_string( bsc_campaign_make_link( $input ) ), "reject private $field before normalization" );
+	}
+}
 
 // URL: only this site, tracking tags replaced.
 $utm = array( 'source' => 'instagram', 'medium' => 'social', 'campaign' => 'catalogo-dic', 'content' => '' );
@@ -78,26 +85,42 @@ try {
 	update_option( BSC_CAMPAIGN_LINKS_OPTION, array( $link ), false );
 
 	// Results: only Wompi-approved paid orders with matching attribution.
-	$make = static function ( string $campaign, bool $approved, int $total ) use ( &$orders ): WC_Order {
-		$order = wc_create_order();
-		$order->set_payment_method( 'wompi' );
+	$make = static function ( string $campaign, bool $approved, int $total, string $method = 'wompi', bool $consent = true ) use ( &$orders, $link ): WC_Order {
+		$order = wc_create_order( array( 'created_via' => 'checkout' ) );
+		$orders[] = $order->get_id();
+		$order->set_payment_method( $method );
 		$order->set_total( $total );
-		$order->update_meta_data( '_wc_order_attribution_utm_source', 'instagram' );
-		$order->update_meta_data( '_wc_order_attribution_utm_medium', 'social' );
-		$order->update_meta_data( '_wc_order_attribution_utm_campaign', $campaign );
+		parse_str( wp_parse_url( $link['url'], PHP_URL_QUERY ), $params );
+		$params['utm_campaign'] = $campaign;
+		$_COOKIE['bsc_analytics_consent'] = $consent ? 'granted' : 'denied';
+		foreach ( $params + array( 'source_type' => 'utm' ) as $key => $value ) {
+			$_POST[ 'wc_order_attribution_' . $key ] = $value;
+		}
+		do_action( 'woocommerce_checkout_order_created', $order );
+		unset( $_COOKIE['bsc_analytics_consent'] );
+		$_POST = array();
 		if ( $approved ) {
-			$order->update_meta_data( '_bsc_wompi_approved_id', 'DEM03-TX' );
-			$order->set_transaction_id( 'DEM03-TX' );
+			$transaction = 'DEM03-TX-' . $order->get_id();
+			if ( 'wompi' === $method ) {
+				$order->update_meta_data( '_bsc_wompi_approved_id', $transaction );
+			}
+			$order->set_transaction_id( $transaction );
 			$order->set_date_paid( time() );
 			$order->set_status( 'processing' );
 		} else {
 			$order->set_status( 'pending' );
 		}
 		$order->save();
-		$orders[] = $order->get_id();
-		return $order;
+		return wc_get_order( $order->get_id() );
 	};
-	$make( 'prueba-dem03', true, 50000 );
+	$paid = $make( $link['campaign'], true, 50000 );
+	check_campaign( $link['campaign'] === $paid->get_meta( '_wc_order_attribution_utm_campaign' ) && $link['content'] === $paid->get_meta( '_wc_order_attribution_utm_content' ), 'WooCommerce persists the generated campaign and content through the checkout hook' );
+	$sales = array( 'payments_with_source' => 0 );
+	bsc_count_web_channel( $sales, $paid, 'payment', (float) $paid->get_total() );
+	check_campaign( 1 === $sales['payments_with_source'] && 50000.0 === ( $sales['channels']['instagram_social/unknown']['gross'] ?? null ), 'channel report includes the paid generated link' );
+	$denied = $make( $link['campaign'], true, 80000, 'wompi', false );
+	check_campaign( ! $denied->get_meta( '_wc_order_attribution_utm_campaign' ), 'denied consent leaves no campaign on the order' );
+	$make( $link['campaign'], true, 60000, 'bacs' );
 	$make( 'prueba-dem03', false, 70000 );
 	$make( 'otra-campana', true, 90000 );
 	$results = bsc_campaign_results( bsc_campaign_links() );

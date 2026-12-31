@@ -12,7 +12,7 @@ wp() { php "$root/wp.phar" --path="$site" --url=https://bsc.local "$@"; }
 wp core download --version=7.1.2
 wp config create --dbname=bsc_checkout_ci --dbuser=root --dbpass=root --extra-php <<'PHP'
 define( 'WP_ENVIRONMENT_TYPE', 'local' );
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 define( 'BSC_CHECKOUT_CI', true );
 define( 'WP_HOME', 'https://bsc.local' );
 define( 'WP_SITEURL', 'https://bsc.local' );
@@ -38,7 +38,10 @@ test -s "$site/wp-includes/js/jquery/jquery.min.js"
 # Run the real order, inventory, consent and email hooks with synthetic inputs.
 wp eval 'bsc_bp_maybe_install(); bsc_business_load(); BSC_Business_Ledger::install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
 failed=0
-for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration checkout-journeys-integration bi03-net-purchase-integration business-repurchase-bridge-integration; do
+for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi-woocommerce-integration \
+  checkout-journeys-integration bi03-net-purchase-integration business-repurchase-bridge-integration \
+  campaign-links-integration influencer-codes-integration first-purchase-offer-integration \
+  offer-schedule-integration review-request-integration reviews-integration; do
   echo "WooCommerce / $suite"
   if ! BSC_LOCAL_INTEGRATION=1 HTTP_HOST=bsc.local HTTPS=on php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php" | tee "$root/$suite.log"; then
     failed=1

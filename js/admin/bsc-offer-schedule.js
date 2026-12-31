@@ -3,6 +3,12 @@
   'use strict';
   document.addEventListener('change', function (event) {
     var select = event.target;
+    if (select.id === 'bsc_offer_campaign') {
+      var link = document.getElementById('bsc_offer_url');
+      link.value = select.value;
+      link.hidden = !select.value;
+      return;
+    }
     if (!select.matches || !select.matches('[data-bsc-offer-suggestion]')) return;
     var option = select.options[select.selectedIndex];
     var starts = document.getElementById('bsc_offer_starts_at');

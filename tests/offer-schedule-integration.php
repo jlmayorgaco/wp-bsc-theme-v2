@@ -3,14 +3,15 @@
 if ( PHP_SAPI !== 'cli' || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'local_only' ), 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['action_scheduler_allow_async_request_runner'][PHP_INT_MAX][] = array( 'function' => '__return_false', 'accepted_args' => 0 );
 ob_start();
 require dirname( __DIR__, 4 ) . '/wp-load.php';
-if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || wp_using_ext_object_cache() ) {
+if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) || wp_using_ext_object_cache() ) {
 	exit( 2 );
 }
-add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
-add_filter( 'pre_http_request', static fn() => new WP_Error( 'local_only' ), PHP_INT_MAX );
 
 function offer_check( bool $ok, string $label ): void {
 	if ( ! $ok ) {
@@ -21,6 +22,7 @@ function offer_check( bool $ok, string $label ): void {
 
 $slides = array();
 $switch_before = get_option( 'bsc_offer_schedule_enabled', null );
+$version_before = get_option( 'bsc_offer_schedule_version', null );
 update_option( 'bsc_offer_schedule_enabled', 1 );
 $coupon_ids = array();
 try {
@@ -63,7 +65,6 @@ try {
 	bsc_offer_run_boundary( $future );
 	offer_check( 1 === $purged, 'boundary purges page cache' );
 	wp_clear_scheduled_hook( BSC_OFFER_BOUNDARY_EVENT, array( $future ) );
-	delete_option( 'bsc_offer_schedule_version' );
 
 	// Calendar.
 	$calendar = bsc_offer_calendar();
@@ -78,12 +79,23 @@ try {
 
 	// Admin save: end before start is dropped.
 	wp_set_current_user( 1 );
+	$campaign = bsc_campaign_make_link( array( 'channel' => 'instagram', 'campaign' => 'oferta-dem06', 'destination' => 'home' ) );
+	add_filter( 'pre_option_bsc_campaign_links', static fn() => array( $campaign ) );
+	ob_start();
+	bsc_offer_render_slide_box( get_post( $always ) );
+	$box = ob_get_clean();
+	offer_check( str_contains( $box, 'name="bsc_offer_campaign"' ) && str_contains( $box, 'utm_campaign=oferta-dem06' ), 'editor offers a measured link from DEM-03' );
 	$_POST = array(
 		'bsc_offer_nonce'     => wp_create_nonce( 'bsc_offer_schedule_save' ),
+		'bsc_offer_campaign'  => $campaign['url'],
 		'bsc_offer_starts_at' => '2030-05-02T08:00',
 		'bsc_offer_ends_at'   => '2030-05-01T08:00',
 	);
 	bsc_offer_save_slide( $always );
+	offer_check( $campaign['url'] === get_post_meta( $always, BSC_OFFER_LINK_META, true ), 'slide keeps the chosen campaign URL' );
+	$_POST['bsc_offer_campaign'] = 'https://example.invalid/unknown';
+	bsc_offer_save_slide( $always );
+	offer_check( $campaign['url'] === get_post_meta( $always, BSC_OFFER_LINK_META, true ), 'an unknown destination cannot replace the registered link' );
 	offer_check( (int) get_post_meta( $always, BSC_OFFER_STARTS_META, true ) === bsc_offer_parse_local( '2030-05-02T08:00' ) && '' === (string) get_post_meta( $always, BSC_OFFER_ENDS_META, true ), 'save keeps start and drops invalid end' );
 	$_POST['bsc_offer_nonce'] = 'bad';
 	$_POST['bsc_offer_starts_at'] = '';
@@ -112,6 +124,12 @@ try {
 		$coupon->set_amount( 10 );
 		$coupon->update_meta_data( BSC_OFFER_STARTS_META, time() + 3600 );
 		$coupon_ids[] = $coupon->save();
+		wp_set_current_user( 1 );
+		$_POST = array( 'bsc_offer_nonce' => wp_create_nonce( 'bsc_offer_schedule_save' ), 'bsc_offer_campaign' => $campaign['url'], 'bsc_offer_starts_at' => bsc_offer_format_local( time() + 3600 ) );
+		bsc_offer_save_coupon( $coupon->get_id(), $coupon );
+		offer_check( $campaign['url'] === ( new WC_Coupon( $coupon->get_id() ) )->get_meta( BSC_OFFER_LINK_META ), 'coupon can share the same measured campaign' );
+		$_POST = array();
+		wp_set_current_user( 0 );
 		$thrown = null;
 		try {
 			bsc_offer_validate_coupon( true, $coupon );
@@ -166,6 +184,9 @@ try {
 		offer_check( true === bsc_offer_validate_coupon( true, $off_coupon ), 'off: future coupon is not blocked' );
 	}
 	wp_set_current_user( 1 );
+	ob_start();
+	bsc_offer_render_slide_box( get_post( $running ) );
+	offer_check( ! str_contains( ob_get_clean(), 'bsc_offer_campaign' ), 'off: no campaign selector even for a manager' );
 	$_POST = array( 'bsc_offer_nonce' => wp_create_nonce( 'bsc_offer_schedule_save' ), 'bsc_offer_starts_at' => '2031-01-01T00:00', 'bsc_offer_ends_at' => '2031-02-01T00:00' );
 	bsc_offer_save_slide( $zero );
 	offer_check( '' === (string) get_post_meta( $zero, BSC_OFFER_STARTS_META, true ) && bsc_offer_parse_local( '2031-02-01T00:00' ) === (int) get_post_meta( $zero, BSC_OFFER_ENDS_META, true ), 'off: save ignores the start and keeps the end date' );
@@ -178,6 +199,7 @@ try {
 	echo "OK\n";
 } finally {
 	if ( null === $switch_before ) { delete_option( 'bsc_offer_schedule_enabled' ); } else { update_option( 'bsc_offer_schedule_enabled', $switch_before ); }
+	if ( null === $version_before ) { delete_option( 'bsc_offer_schedule_version' ); } else { update_option( 'bsc_offer_schedule_version', $version_before, false ); }
 	foreach ( $slides as $id ) {
 		wp_clear_scheduled_hook( BSC_OFFER_BOUNDARY_EVENT, array( $id ) );
 		wp_delete_post( $id, true );
