@@ -69,6 +69,12 @@ function bsc_get_report_tabs(): array {
 			'callback' => 'bsc_reports_tab_embudo',
 		);
 	}
+	if ( function_exists( 'bsc_reports_tab_captacion' ) ) {
+		$tabs['captacion'] = array(
+			'label'    => 'Captación por pieza',
+			'callback' => 'bsc_reports_tab_captacion',
+		);
+	}
 	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
 		$tabs['recompra'] = array(
 			'label'    => 'Recompra (simulación)',
