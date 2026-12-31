@@ -27,6 +27,7 @@ Wompi_Portal_Pagos_Main::$settings['test_event_secret_key'] = $qa_secret;
 $qa_inbox_key = bsc_wompi_inbox_key();
 if ( 'bsc_wompi_inbox_v1_test' !== $qa_inbox_key ) { throw new RuntimeException( 'Sandbox required.' ); }
 $qa_prior_inbox = get_option( $qa_inbox_key, null );
+$qa_prior_count = array( get_option( 'bsc_ops_check_wompi_open_enabled', null ), get_option( BSC_WOMPI_OPEN_BUCKETS, null ) );
 
 function bsc_qa_check( bool $passed, string $message ): void {
 	++$GLOBALS['qa_checks'];
@@ -135,6 +136,21 @@ try {
 	bsc_qa_control( $order, $nonce, 'opening', 4 );
 	bsc_qa_check( 'closed' === wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' )['step'] && ! bsc_qa_control( $order, $nonce, 'APPROVED', 7 )['success'], 'Late signals cannot overwrite a closure or set payment status' );
 	unset( $_COOKIE['bsc_analytics_consent'] );
+	// WEB-04: without consent a failure is counted only in aggregate, and only when the owner enables it.
+	$qa_count_before = get_option( BSC_WOMPI_OPEN_BUCKETS, array() );
+	$qa_stage = wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' );
+	delete_option( 'bsc_ops_check_wompi_open_enabled' );
+	bsc_qa_check( ! bsc_store_health_component_enabled( 'wompi_open' ) && ! bsc_qa_control( $order, $nonce, 'load_error', 8 )['success'] && $qa_count_before === get_option( BSC_WOMPI_OPEN_BUCKETS, array() ), 'The open-failure count starts off and then rejects signals without consent' );
+	update_option( 'bsc_ops_check_wompi_open_enabled', 1, false );
+	bsc_qa_check( ! bsc_qa_control( $order, $nonce, 'opening', 9 )['success'] && ! bsc_qa_control( $order, $nonce, 'closed', 10 )['success'], 'Only failures are accepted without consent' );
+	bsc_qa_check( bsc_qa_control( $order, $nonce, 'load_error', 11 )['success'] && bsc_qa_control( $order, $nonce, 'open_error', 12 )['success'], 'Failure signals are accepted for the count' );
+	$qa_row = get_option( BSC_WOMPI_OPEN_BUCKETS, array() )[ gmdate( 'YmdH' ) ] ?? array();
+	$qa_old = $qa_count_before[ gmdate( 'YmdH' ) ] ?? array();
+	bsc_qa_check( 1 === ( $qa_row['load_error|desktop'] ?? 0 ) - ( $qa_old['load_error|desktop'] ?? 0 ) && 1 === ( $qa_row['open_error|desktop'] ?? 0 ) - ( $qa_old['open_error|desktop'] ?? 0 ), 'Each failure adds one to its hourly aggregate' );
+	bsc_qa_check( ! preg_match( '/' . $id . '|example\.invalid|local-qa/', wp_json_encode( get_option( BSC_WOMPI_OPEN_BUCKETS ) ) ) && $qa_stage === wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' ), 'The count keeps no order, customer or browser history' );
+	bsc_qa_check( 'warning' === bsc_store_health_check_wompi_open( array( 'wompi_open_warning' => 2, 'wompi_open_critical' => 100000 ) )['status'], 'Store health raises the alert from the aggregate' );
+	delete_transient( bsc_rate_limit_key( 'wompi_signal' ) );
+	delete_transient( bsc_rate_limit_key( 'wompi_launch' ) );
 	wp_set_current_user( 0 );
 	$tx = bsc_qa_transaction( $order );
 	bsc_wompi_check_order( $id, 'test', 600 );
@@ -299,6 +315,9 @@ try {
 		delete_option( $qa_inbox_key );
 	} else {
 		update_option( $qa_inbox_key, $qa_prior_inbox, false );
+	}
+	foreach ( array( 'bsc_ops_check_wompi_open_enabled', BSC_WOMPI_OPEN_BUCKETS ) as $qa_index => $qa_option ) {
+		null === $qa_prior_count[ $qa_index ] ? delete_option( $qa_option ) : update_option( $qa_option, $qa_prior_count[ $qa_index ], false );
 	}
 	remove_filter( 'pre_http_request', 'bsc_qa_fake_api', PHP_INT_MAX );
 	Wompi_Portal_Pagos_Main::$settings = $qa_settings;

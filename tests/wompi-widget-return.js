@@ -10,7 +10,7 @@ const script = execFileSync(process.env.PHP_BIN || 'php', [
   '-n', path.join(__dirname, 'order-payment-status.php'), '--widget-script',
 ], { encoding: 'utf8' });
 
-function openWidget({ failFirstOpen = false, missing = false, failConstructor = false, blocked = false, control, respond } = {}) {
+function openWidget({ popupBlocked = false, failFirstOpen = false, missing = false, failConstructor = false, blocked = false, control, respond } = {}) {
   const callbacks = [];
   let openAttempts = 0;
   const buttonEvents = {};
@@ -20,6 +20,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const button = { addEventListener: (name, callback) => { buttonEvents[name] = callback; } };
   const status = { dataset: {} };
   const review = { hidden: true };
+  const help = { hidden: true };
   const states = [];
   const scripts = [];
   let timeout;
@@ -46,6 +47,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
       this.open = callback => {
         openAttempts += 1;
         if (failFirstOpen && openAttempts === 1) throw new Error('Temporary widget error');
+        if (popupBlocked && openAttempts === 1) throw Object.assign(new Error('Popup blocked'), { name: 'NotAllowedError' });
         callbacks.push(callback);
       };
     },
@@ -53,7 +55,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const document = {
     readyState: 'complete',
     querySelectorAll: () => [button],
-    getElementById: id => id === 'bsc-wompi-web' ? web : id === 'bsc-wompi-review' ? review : status,
+    getElementById: id => id === 'bsc-wompi-web' ? web : id === 'bsc-wompi-review' ? review : id === 'bsc-wompi-help' ? help : status,
     createElement: () => ({ remove() { this.removed = true; } }),
     head: { appendChild: tag => {
       if (blocked) throw new Error('Script injection blocked');
@@ -64,7 +66,7 @@ function openWidget({ failFirstOpen = false, missing = false, failConstructor = 
   const widget = window.WidgetCheckout;
   if (missing) delete window.WidgetCheckout;
   vm.runInNewContext(script, { window, document, URL, URLSearchParams, CustomEvent });
-  return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, review, button, scripts, states, widget, expire: () => timeout() };
+  return { window, callbacks, buttonEvents, web, webEvents, pageEvents, paymentUrl, status, review, help, button, scripts, states, widget, expire: () => timeout() };
 }
 
 const guard = { url: '/admin-ajax.php', page: 1000, nonce: 'one-order', retry: true, measure: false };
@@ -288,4 +290,66 @@ test('a widget error releases the button for another attempt', () => {
   assert.equal(ui.callbacks.length, 0);
   ui.buttonEvents.click({ preventDefault() {} });
   assert.equal(ui.callbacks.length, 1);
+});
+
+test('every failure to open offers the WhatsApp payment link, hidden again while retrying', () => {
+  for (const reason of ['timeout', 'load_error', 'unavailable']) {
+    const ui = openWidget({ missing: true });
+    assert.equal(ui.help.hidden, true);
+    if (reason === 'timeout') ui.expire();
+    if (reason === 'load_error') ui.scripts[0].onerror();
+    if (reason === 'unavailable') ui.scripts[0].onload();
+    assert.equal(ui.help.hidden, false);
+    clickPay(ui);
+    assert.equal(ui.help.hidden, true);
+  }
+  const silent = openWidget();
+  assert.equal(silent.help.hidden, true);
+  silent.expire();
+  assert.equal(silent.help.hidden, false);
+  const closed = openWidget();
+  closed.callbacks[0](null);
+  assert.equal(closed.help.hidden, false);
+  const paid = openWidget();
+  paid.callbacks[0]({ transaction: { id: 'ok' } });
+  assert.equal(paid.help.hidden, true);
+});
+
+test('a blocked payment window shows a retry on the same order and the WhatsApp exit', async () => {
+  const calls = [];
+  const ui = openWidget({ popupBlocked: true, control: { ...guard, retry: false }, respond: async (url, opts) => {
+    calls.push(Object.fromEntries(opts.body));
+    return reply('ok');
+  } });
+  await flush();
+  assert.equal(ui.status.dataset.state, 'open_error');
+  assert.equal(ui.button.disabled, false);
+  assert.match(ui.button.textContent, /Reintentar pago/);
+  assert.equal(ui.help.hidden, false);
+  clickPay(ui);
+  clickPay(ui);
+  await flush();
+  assert.equal(ui.callbacks.length, 1);
+  assert.deepEqual(calls.map(x => [x.step, x.order]), [['launch', '69087'], ['launch', '69087']]);
+});
+
+test('without analytics consent only fixed failure states are sent, and only when counting is enabled', async () => {
+  for (const count of [false, true]) {
+    const calls = [];
+    const ui = openWidget({ missing: true, control: { ...guard, retry: false, count }, respond: async (url, opts) => {
+      calls.push(Object.fromEntries(opts.body));
+      return reply('ok');
+    } });
+    ui.scripts[0].onerror();
+    ui.window.WidgetCheckout = ui.widget;
+    clickPay(ui);
+    await flush();
+    ui.callbacks[0](null);
+    await flush();
+    assert.deepEqual(calls.map(x => x.step), count ? ['load_error', 'launch'] : ['launch']);
+    for (const call of calls) {
+      assert.deepEqual(Object.keys(call).sort(), ['action', 'nonce', 'order', 'page', 'seq', 'step']);
+    }
+    assert.doesNotMatch(JSON.stringify(calls), /key=|signature|8890000|pub_test/);
+  }
 });

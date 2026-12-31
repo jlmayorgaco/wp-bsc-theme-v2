@@ -18,6 +18,7 @@ module.exports = class CheckoutReporter {
       'consent-commerce.spec.js': 12,
       'checkout-autofill.spec.js': 2,
       'checkout-phone.spec.js': 1,
+      'wompi-mobile-open.spec.js': 6,
     };
     for (const engine of ['chromium', 'webkit']) {
       const tests = this.tests.filter(test => test.parent.project().use.browserName === engine);

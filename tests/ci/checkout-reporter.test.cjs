@@ -11,7 +11,7 @@ function verify(cases) {
 test('CI rejects a removed checkout case, a skipped test or a missing browser', () => {
   const cases = ['chromium', 'webkit'].flatMap(browserName =>
     [['checkout-review', 8], ['inline-cart', 1], ['checkout-analytics', 13], ['consent-commerce', 12],
-      ['checkout-autofill', 2], ['checkout-phone', 1]]
+      ['checkout-autofill', 2], ['checkout-phone', 1], ['wompi-mobile-open', 6]]
       .flatMap(([name, count]) => Array.from({ length: count }, () => ({
         parent: { project: () => ({ use: { browserName } }) },
         location: { file: name + '.spec.js' }, results: [{ status: 'passed' }],
