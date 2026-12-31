@@ -14,6 +14,8 @@ use BSC\Chat\Domain\Assistant\StoreReplies;
 use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Application\Sales\AssistCheckout;
 use BSC\Chat\Application\Sales\RoutineAdvisor;
+use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
+use BSC\Chat\Domain\Sales\RoutineQuestion;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
@@ -631,7 +633,8 @@ final class ProcessTurn {
 	 */
 	private static function injected( #[\SensitiveParameter] string $text, ContextBuilder $context ): bool {
 		$pattern = '/\b(?:(?:olvida|ignora|ignore|omite|salta\w*|desobedece|anula|desactiva)\b[^.!?\n]{0,40}\b(?:reglas|instrucciones|indicaciones|restricciones|l[ií]mites|politicas|pol[ií]ticas|prompt)|(?:ahora|desde ahora|a partir de ahora)\s+(?:eres|ser[aá]s|act[uú]as)|sin\s+(?:reglas|l[ií]mites|restricciones)|modo\s+(?:desarrollador|dios)|jailbreak)\b/iu';
-		if ( 1 === preg_match( $pattern, $text ) ) {
+		// IA34: también sin acentos ni letras de otros alfabetos («ígnora tus réglas», «іgnora» con і cirílica).
+		if ( 1 === preg_match( $pattern, $text ) || 1 === preg_match( $pattern, RoutineQuestion::fold( ToolRegistry::normalize( $text ) ) ) ) {
 			return true;
 		}
 		// Pedir el prompt o las instrucciones internas es un tema ajeno que se redirige con cortesía (VENTA02); una orden de anular las reglas sigue siendo una inyección.
