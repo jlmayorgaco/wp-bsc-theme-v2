@@ -6,6 +6,7 @@ define( 'ABSPATH', __DIR__ . '/' );
 require __DIR__ . '/../plugins/bsc-business/assistance.php';
 function current_user_can( $cap, $id = 0 ) { return $GLOBALS['allowed'] && ( 'manage_woocommerce' === $cap || ( 'edit_shop_order' === $cap && 1 === $id ) ); }
 function wp_unslash( $s ) { return $s; }
+function get_current_user_id() { return 7; }
 function wp_verify_nonce( $nonce, $action ) { return 'valid' === $nonce && 'bsc_assistance_1' === $action; }
 function wc_get_order( $id ) { return $GLOBALS['order']; }
 function bsc_analytics_order_is_paid( $o ) { return $o->paid; }
@@ -52,7 +53,18 @@ $solo = $order->get_meta( BSC_Business_Assistance::META, true );
 verify_help( array( 'type' => 'autonomous', 'minutes' => 0 ) === $solo, 'Review replaces earlier classification' );
 $_POST['bsc_assistance_type'] = 'unknown';
 BSC_Business_Assistance::save( 1 );
-verify_help( ! $order->meta, 'Clears evidence' );
+verify_help( null === $order->get_meta( BSC_Business_Assistance::META, true ), 'Clears evidence' );
+$log = $order->get_meta( BSC_Business_Assistance::LOG, true );
+verify_help( 3 === count( $log ) && array( 'unknown', 'assisted', 'autonomous' ) === array_column( $log, 'from' )
+	&& array( 7 ) === array_unique( array_column( $log, 'by' ) ) && 9 === $log[1]['from_minutes'], 'Logs who, when and the previous value of each change' );
+BSC_Business_Assistance::save( 1 );
+verify_help( 3 === count( $order->get_meta( BSC_Business_Assistance::LOG, true ) ), 'Unchanged review adds no log entry' );
+$order->meta[ BSC_Business_Assistance::LOG ] = array_fill( 0, 25, array() );
+$_POST['bsc_assistance_type'] = 'autonomous';
+BSC_Business_Assistance::save( 1 );
+verify_help( BSC_Business_Assistance::LOG_SIZE === count( $order->get_meta( BSC_Business_Assistance::LOG, true ) ), 'Log is capped' );
+$_POST['bsc_assistance_type'] = 'unknown';
+BSC_Business_Assistance::save( 1 );
 $base = array( 'channel' => 'web', 'state' => 'actual', 'margin' => 40 );
 $one = array( 'id' => 1, 'assistance' => $help ) + $base;
 $r = BSC_Business_Assistance::summary( array(
