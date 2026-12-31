@@ -12,7 +12,10 @@ $open = $args['open'];
 $id = $workshop->ID;
 $is_demo = bsc_workshops_is_demo( $id );
 $preferred = $is_demo ? ( $settings['preferred_slot'] ?? '' ) : '';
-$selected = isset( $open[ $preferred ] ) ? $preferred : array_key_first( $open );
+// Preselect the next confirmed date, not the first one entered in the admin (undated sessions go last).
+$by_date = $open;
+uasort( $by_date, static fn( $a, $b ) => ( (int) $a['start'] ?: PHP_INT_MAX ) <=> ( (int) $b['start'] ?: PHP_INT_MAX ) );
+$selected = isset( $open[ $preferred ] ) ? $preferred : array_key_first( $by_date );
 $seats = $selected ? bsc_workshops_available( $open[ $selected ], $args['counts'][ $selected ] ?? 0 ) : 0;
 $sizes = '(max-width: 530px) calc(100vw - 38px), (max-width: 760px) calc(50vw - 27px), (max-width: 980px) calc(50vw - 185px), 305px';
 $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'large', false, array(
@@ -83,8 +86,12 @@ $photo = $settings['image'] ? wp_get_attachment_image( $settings['image'], 'larg
 					<label>Nombre completo: <input name="name" autocomplete="name" maxlength="120" required></label>
 					<label>Correo electrónico: <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
 				</div>
-				<input type="hidden" name="consent" value="yes">
-				<p class="bsc-workshops__form-note">Al enviar, aceptas recibir correos sobre los cupos de este taller.<?php if ( $args['privacy_url'] ) : ?> <a href="<?php echo esc_url( $args['privacy_url'] ); ?>">Privacidad</a><?php endif; ?></p>
+				<?php // A notice needs an explicit, unticked opt-in: nobody is signed up by default (CAP-12). ?>
+				<label class="bsc-workshops__form-note bsc-workshops__consent">
+					<input type="checkbox" name="consent" value="yes" required>
+					<span>Acepto recibir un correo cuando haya cupos en este taller.</span>
+				</label>
+				<?php if ( $args['privacy_url'] ) : ?><p class="bsc-workshops__form-note"><a href="<?php echo esc_url( $args['privacy_url'] ); ?>">Privacidad</a></p><?php endif; ?>
 				<button type="submit" class="bsc-workshops__button bsc-workshops__button--outline">¡ Avísame !</button>
 			<?php endif; ?>
 		</form>

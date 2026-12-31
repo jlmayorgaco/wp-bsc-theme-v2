@@ -519,6 +519,22 @@
   max-width: 247px;
 }
 
+.bsc-workshops__booking .bsc-workshops__consent {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bsc-workshops__consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #844369;
+}
+
 .bsc-workshops__booking > .bsc-workshops__button,
 .bsc-workshops__checkout > .bsc-workshops__button {
   margin-top: 10px;
@@ -973,6 +989,13 @@
   .bsc-workshops__fields input {
     min-height: 38px;
     font-size: 16px;
+  }
+  .bsc-workshops__consent {
+    font-size: 12px;
+  }
+  .bsc-workshops__consent input {
+    width: 22px;
+    height: 22px;
   }
 }
 
