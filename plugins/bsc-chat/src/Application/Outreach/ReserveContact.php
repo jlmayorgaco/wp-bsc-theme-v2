@@ -47,6 +47,11 @@ final class ReserveContact {
 	public const WEEKLY_LIMIT = 'weekly_limit';
 	/** Referencia o canal mal formados. */
 	public const INVALID = 'invalid';
+	/** Recompra o reactivación mientras la persona tiene una recuperación abierta en la tienda o el chat (SEG01). */
+	public const RECOVERY_OPEN = 'recovery_open';
+
+	/** Evidencia opcional del registro compartido de recuperaciones (SEG01): ausente, no cambia nada. */
+	private const OPTIONAL_FACTS = array( 'object_sent', 'object_busy', 'recovery_open' );
 
 	/** Motivos comerciales que reservan contacto. */
 	private const PURPOSES = array( 'cart', 'repurchase', 'inactive' );
@@ -220,11 +225,20 @@ final class ReserveContact {
 				return self::ERROR;
 			}
 		}
+		foreach ( self::OPTIONAL_FACTS as $key ) {
+			if ( array_key_exists( $key, $facts ) && ! is_bool( $facts[ $key ] ) ) {
+				return self::ERROR;
+			}
+		}
 		return match ( true ) {
 			true === $facts['withdrawn']  => self::WITHDRAWN,
 			true === $facts['purchased']  => self::PURCHASED,
 			true === $facts['issue_open'] => self::ISSUE_OPEN,
 			true !== $facts['authorized'] => self::NO_AUTHORIZATION,
+			// El mismo pedido ya se recuperó (o se está recuperando) por otro canal: nunca dos avisos por el mismo objeto.
+			true === ( $facts['object_sent'] ?? false ) => self::ALREADY_SENT,
+			true === ( $facts['object_busy'] ?? false ) => self::TAKEN,
+			true === ( $facts['recovery_open'] ?? false ) => self::RECOVERY_OPEN,
 			default                       => null,
 		};
 	}

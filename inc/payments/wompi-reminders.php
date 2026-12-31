@@ -82,6 +82,9 @@ function bsc_wompi_remind( WC_Order $order, array $attempts ): void {
 		}
 		$email = strtolower( trim( $order->get_billing_email() ) );
 		$subject = bsc_marketing_reminder_context( $email, $order->get_date_created()->getTimestamp(), $order->get_customer_id(), $id );
+		if ( function_exists( 'bsc_recovery_tag' ) ) {
+			$subject = bsc_recovery_tag( $subject, bsc_recovery_object( 'order', $id ) );
+		}
 		$outcome = bsc_marketing_reminder_send( 'cart', $subject, static function () use ( $id, $email ) {
 			$latest = wc_get_order( $id );
 			if ( ! $latest instanceof WC_Order ) {

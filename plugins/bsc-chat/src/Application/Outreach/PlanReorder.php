@@ -654,6 +654,12 @@ final class PlanReorder {
 				'reason' => 'reconcile',
 				'cancel' => null,
 			),
+			// SEG01: la recuperación abierta tiene prioridad; la recompra espera sin cancelarse.
+			ReserveContact::RECOVERY_OPEN    => array(
+				'status' => 'blocked',
+				'reason' => 'recovery_open',
+				'cancel' => null,
+			),
 			default                          => array(
 				'status' => 'error',
 				'reason' => 'unavailable',
