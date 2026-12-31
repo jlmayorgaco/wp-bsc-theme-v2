@@ -3,7 +3,8 @@
  * BSC: Cookies policy page.
  *
  * Keep the table in step with what the store really sets: inc/analytics/consent.php,
- * js/analytics.js, WooCommerce and the payment widget.
+ * js/analytics.js, WooCommerce and the payment widget. tests/cookie-policy-inventory.php
+ * fails when a cookie is written without a row here, or a row has no cookie behind it.
  */
 
 bsc_render_static_page_template(
@@ -17,9 +18,9 @@ bsc_render_static_page_template(
 				'Necesarias' => array(
 					'intro' => 'Sin ellas no funcionan la bolsa, el inicio de sesión ni el pago. No piden permiso porque son imprescindibles para el servicio que solicitas.',
 					'rows'  => array(
-						array( 'wp_woocommerce_session_*', 'Bubbles Skin Care (WooCommerce)', 'Recordar tu bolsa y tus datos de envío mientras compras.', '2 días' ),
+						array( 'wp_woocommerce_session_*', 'Bubbles Skin Care (WooCommerce)', 'Recordar tu bolsa y tus datos de envío mientras compras.', '2 días, o 7 días con la cuenta abierta' ),
 						array( 'woocommerce_cart_hash, woocommerce_items_in_cart', 'Bubbles Skin Care (WooCommerce)', 'Saber si la bolsa cambió para mostrar la cantidad correcta.', 'Sesión' ),
-						array( 'wordpress_logged_in_*, wordpress_sec_*', 'Bubbles Skin Care (WordPress)', 'Mantener abierta tu cuenta y proteger el acceso.', 'Sesión o 14 días si eliges recordarte' ),
+						array( 'wordpress_logged_in_*, wordpress_sec_*', 'Bubbles Skin Care (WordPress)', 'Mantener abierta tu cuenta y proteger el acceso.', 'Sesión, o 14 días si eliges recordarte o acabas de crear tu cuenta' ),
 						array( 'bsc_analytics_consent, bsc_meta_consent', 'Bubbles Skin Care', 'Guardar tu elección sobre analítica y publicidad.', '180 días' ),
 						array( 'bsc_ga4_order_consent, bsc_meta_purchase_consent', 'Bubbles Skin Care', 'Respetar tu elección cuando el pago se confirma después de cerrar la tienda.', '180 días' ),
 						array( 'Cookies del widget de pago', 'Wompi (Bancolombia)', 'Procesar el pago y prevenir fraude. Se instalan solo al abrir el pago y las rige la política de Wompi.', 'Según Wompi' ),
@@ -35,7 +36,8 @@ bsc_render_static_page_template(
 					'intro' => 'Solo se activan si aceptas la analítica. Nos dicen cómo llegas a la tienda, qué buscas y en qué paso de la compra hay problemas.',
 					'rows'  => array(
 						array( '_ga, _ga_*', 'Google Analytics 4 (Google)', 'Contar visitas y compras sin identificarte por tu nombre.', '2 años' ),
-						array( 'sbjs_*', 'Bubbles Skin Care (atribución de pedidos de WooCommerce)', 'Registrar de qué campaña o enlace llegó tu pedido.', 'Sesión' ),
+						array( 'sbjs_*', 'Bubbles Skin Care (atribución de pedidos de WooCommerce)', 'Registrar de qué campaña o enlace llegó tu pedido.', 'Sesión del navegador; sbjs_session, 30 minutos' ),
+						array( 'bsc_ep', 'Bubbles Skin Care', 'Contar los pasos de compra de una misma visita sin guardar quién eres.', '30 minutos sin actividad' ),
 					),
 				),
 				'Publicidad de Meta (opcional)' => array(
@@ -100,7 +102,7 @@ bsc_render_static_page_template(
 
 			<div class="bsc__info-block">
 				<h2>Cambios en esta política</h2>
-				<p>Actualizaremos esta página cuando cambien las cookies que usamos. Última actualización: 29 de diciembre de 2026.</p>
+				<p>Actualizaremos esta página cuando cambien las cookies que usamos. Última actualización: 31 de diciembre de 2026.</p>
 			</div>
 			<?php
 		},
