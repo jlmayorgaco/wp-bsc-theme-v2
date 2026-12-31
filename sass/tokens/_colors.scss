@@ -35,6 +35,8 @@ $color__gray-200: #e0e0e0;
 $color__gray-300: #d1d1d6;
 $color__gray-400: #999999;
 $color__gray-500: #888888;
+// ACC01: texto secundario sobre blanco con contraste AA (5,0:1); #888 daba 3,5:1.
+$color__gray-text-muted: #6f6f6f;
 $color__gray-600: #555555;
 $color__success: #48bb78;
 $color__danger: #fc8181;

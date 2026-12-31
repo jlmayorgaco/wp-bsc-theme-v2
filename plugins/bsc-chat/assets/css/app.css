@@ -362,6 +362,12 @@
   flex-basis: 100%;
   color: var(--bsc-app-muted);
 }
+#bsc-chat-app .bsc-app__channel summary {
+  min-block-size: var(--bsc-app-touch);
+  box-sizing: border-box;
+  padding-block: 10px;
+  cursor: pointer;
+}
 #bsc-chat-app .bsc-app__channel-state {
   margin-left: auto;
   font-weight: 600;
@@ -4925,7 +4931,7 @@
   margin-inline-start: auto;
   padding: 5px 6px;
   color: inherit;
-  min-height: 32px;
+  min-height: 44px;
   border: none;
   background: transparent;
   text-decoration: underline;
@@ -4982,10 +4988,10 @@
 }
 #bsc-chat-app .bsc-cmp td[data-label=Acciones] .bsc-cmp__actions [data-results],
 #bsc-chat-app .bsc-cmp td[data-label=Acciones] .bsc-cmp__actions [data-cancel] {
-  flex: 0 0 40px;
+  flex: 0 0 44px;
   justify-content: center;
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
 }
 #bsc-chat-app .bsc-cmp td[data-label=Acciones] .bsc-cmp__actions [data-schedule] {

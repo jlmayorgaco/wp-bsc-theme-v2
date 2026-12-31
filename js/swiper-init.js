@@ -80,5 +80,16 @@
     }
     swiper.on('realIndexChange', prepareSlides);
     prepareSlides();
+
+    // ACC01: only the visible slide can take keyboard focus or be read; the others stay inert
+    // until the arrows bring them in, so Tab never lands on an off-screen banner button.
+    function syncInert() {
+      swiper.slides.forEach(function (slide, index) {
+        slide.inert = index !== swiper.activeIndex;
+      });
+    }
+    swiper.on('slideChange', syncInert);
+    swiper.on('transitionEnd', syncInert);
+    syncInert();
   });
 }());

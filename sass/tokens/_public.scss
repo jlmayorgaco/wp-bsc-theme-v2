@@ -9,7 +9,7 @@ $surface-soft: var(--color--surface-soft, #{colors.$color__pink-soft}) !default;
 $surface-muted: var(--color--surface-muted, #{colors.$color__gray-050}) !default;
 $surface-subtle: #eef1f0 !default;
 $text: var(--color--text, #{colors.$color__black}) !default;
-$text-muted: var(--color--muted, #{colors.$color__gray-500}) !default;
+$text-muted: var(--color--muted, #{colors.$color__gray-text-muted}) !default;
 $text-soft: #{colors.$color__gray-600} !default;
 $border: var(--color--text, #{colors.$color__black}) !default;
 $border-soft: #{colors.$color__gray-300} !default;
