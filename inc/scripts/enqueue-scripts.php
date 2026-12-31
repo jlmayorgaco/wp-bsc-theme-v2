@@ -107,7 +107,8 @@ function bsc_2_0_scripts() {
 		|| is_product_tag()
 		|| is_cart()
 		|| is_checkout()
-		|| is_post_type_archive( 'product' );
+		|| is_post_type_archive( 'product' )
+		|| ( function_exists( 'bsc_campaign_landing_is_current' ) && bsc_campaign_landing_is_current() );
 
 	if ( $needs_cart_script ) {
 		wp_enqueue_script(

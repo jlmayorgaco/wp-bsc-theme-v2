@@ -1,0 +1,142 @@
+// BSC-20: entrada de campaña (page-campaign-landing.php). Móvil primero, sin scripts propios.
+// La lista lleva también .shop__products para reutilizar las tarjetas estrechas del catálogo.
+@use "../tokens/public" as public;
+
+.bsc-campaign {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: public.$space-md public.$space-md public.$space-xl;
+  color: public.$text;
+  overflow-wrap: anywhere;
+}
+
+.bsc-campaign__preview {
+  margin: 0 0 public.$space-md;
+  padding: public.$space-sm public.$space-md;
+  border-radius: public.$radius-sm;
+  background: public.$brand-yellow;
+  font-size: 14px;
+}
+
+.bsc-campaign__hero {
+  text-align: center;
+}
+
+.bsc-campaign__hero-image {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin: 0 auto public.$space-md;
+  border-radius: public.$radius-md;
+}
+
+.bsc-campaign__title {
+  margin: 0 0 public.$space-sm;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bsc-campaign__intro {
+  max-width: 640px;
+  margin: 0 auto public.$space-md;
+  font-size: 16px;
+  line-height: 1.5;
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+.bsc-campaign__offer {
+  margin: 0 0 public.$space-md;
+  padding: public.$space-md;
+  border: 1px dashed public.$border-soft;
+  border-radius: public.$radius-md;
+  background: public.$surface-soft;
+  text-align: center;
+}
+
+.bsc-campaign__offer-code {
+  margin: 0;
+  font-size: 16px;
+
+  strong {
+    letter-spacing: 2px;
+  }
+}
+
+.bsc-campaign__offer-value {
+  margin: public.$space-xs 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.bsc-campaign__offer-terms {
+  margin: public.$space-sm 0 0;
+  padding: 0;
+  color: public.$text-soft;
+  font-size: 14px;
+  list-style: none;
+}
+
+.bsc-campaign__state {
+  margin: 0 0 public.$space-md;
+  text-align: center;
+}
+
+.bsc-campaign__notice {
+  margin: 0 0 public.$space-md;
+  padding: public.$space-sm public.$space-md;
+  border-radius: public.$radius-sm;
+  background: public.$surface-muted;
+  font-size: 14px;
+}
+
+.bsc-campaign__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 4vw, 18px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bsc-campaign__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bsc-campaign__replaces {
+  margin: 0 0 public.$space-xs;
+  color: public.$text-soft;
+  font-size: 12px;
+}
+
+.bsc-campaign__more {
+  margin: public.$space-lg 0 0;
+  text-align: center;
+}
+
+.bsc-campaign__more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 public.$space-md;
+  color: public.$text;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .bsc-campaign__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .bsc-campaign__title {
+    font-size: 30px;
+  }
+}

@@ -452,7 +452,7 @@ function bsc_seo_should_noindex(): bool {
 		}
 	}
 
-	if ( isset( $_GET['taller_resultado'] ) || isset( $_GET['bsc_recover_cart'] ) || is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) ) || is_page_template( 'page-bubble-points.php' ) ) {
+	if ( isset( $_GET['taller_resultado'] ) || isset( $_GET['bsc_recover_cart'] ) || is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) ) || is_page_template( array( 'page-bubble-points.php', 'page-campaign-landing.php' ) ) ) {
 		return true;
 	}
 

@@ -113,6 +113,15 @@ function bsc_campaign_resolve_destination( string $type, string $value ) {
 			}
 			$link = get_term_link( $term );
 			return is_string( $link ) ? array( 'url' => $link, 'label' => 'Categoría: ' . $term->name ) : 'No se pudo generar el enlace de la categoría.';
+		case 'landing':
+			$id = absint( $value );
+			if ( ! function_exists( 'bsc_campaign_landing_is_page' ) || ! bsc_campaign_landing_is_page( $id ) || 'publish' !== get_post_status( $id ) || '' !== (string) get_post_field( 'post_password', $id, 'raw' ) ) {
+				return 'Elige una entrada de campaña publicada.';
+			}
+			if ( 'ended' === bsc_campaign_landing_state( bsc_campaign_landing_config( $id ) ) ) {
+				return 'Esa entrada de campaña ya terminó. Cambia sus fechas o elige otra.';
+			}
+			return array( 'url' => (string) get_permalink( $id ), 'label' => 'Entrada de campaña: ' . get_the_title( $id ) );
 		case 'product':
 			$id = absint( $value );
 			if ( ! bsc_campaign_product_is_available( $id ) ) {

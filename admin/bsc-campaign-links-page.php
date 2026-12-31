@@ -101,7 +101,7 @@ function bsc_campaign_links_handle_post(): void {
 	}
 	// The destination value depends on the destination type chosen.
 	$type = sanitize_key( $input['destination'] );
-	if ( 'product' === $type || 'category' === $type || 'route' === $type ) {
+	if ( in_array( $type, array( 'product', 'category', 'route', 'landing' ), true ) ) {
 		$input['destination_value'] = isset( $_POST[ 'destination_' . $type ] ) ? sanitize_text_field( wp_unslash( $_POST[ 'destination_' . $type ] ) ) : '';
 	}
 	$link = bsc_campaign_make_link( $input );
@@ -124,6 +124,7 @@ function bsc_render_campaign_links_page(): void {
 	$results    = bsc_campaign_results( $links );
 	$presets    = bsc_campaign_channel_presets();
 	$routes     = bsc_campaign_route_choices();
+	$landings   = function_exists( 'bsc_campaign_landing_page_ids' ) ? bsc_campaign_landing_page_ids() : array();
 	$categories = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true, 'orderby' => 'name' ) );
 	$categories = is_array( $categories ) ? $categories : array();
 	if ( function_exists( 'bsc_catalog_filter_sellable_terms' ) ) {
@@ -172,6 +173,9 @@ function bsc_render_campaign_links_page(): void {
 					<option value="product">Producto disponible</option>
 					<option value="category">Categoría</option>
 					<option value="route">Página de entrada</option>
+					<?php if ( $landings ) : ?>
+						<option value="landing">Entrada de campaña</option>
+					<?php endif; ?>
 				</select>
 			</div>
 			<div class="bsc-admin-field" data-bsc-destination-panel="product" hidden>
@@ -199,6 +203,16 @@ function bsc_render_campaign_links_page(): void {
 					<?php endforeach; ?>
 				</select>
 			</div>
+			<?php if ( $landings ) : ?>
+				<div class="bsc-admin-field" data-bsc-destination-panel="landing" hidden>
+					<label for="bsc-campaign-landing">Entrada de campaña</label>
+					<select id="bsc-campaign-landing" name="destination_landing">
+						<?php foreach ( $landings as $landing_id ) : ?>
+							<option value="<?php echo esc_attr( (string) $landing_id ); ?>"><?php echo esc_html( get_the_title( $landing_id ) ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+			<?php endif; ?>
 			<div class="bsc-admin-filter-panel__actions">
 				<button type="submit" class="button button-primary">Generar enlace</button>
 			</div>

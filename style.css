@@ -11674,6 +11674,141 @@ body.page-skin-quiz #mobileSidebar {
   font-size: 0.875rem;
 }
 
+.bsc-campaign {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem 1rem 2rem;
+  color: var(--color--text, #333333);
+  overflow-wrap: anywhere;
+}
+
+.bsc-campaign__preview {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--color--accent-warning, #fdf4c6);
+  font-size: 14px;
+}
+
+.bsc-campaign__hero {
+  text-align: center;
+}
+
+.bsc-campaign__hero-image {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 8px;
+}
+
+.bsc-campaign__title {
+  margin: 0 0 0.75rem;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bsc-campaign__intro {
+  max-width: 640px;
+  margin: 0 auto 1rem;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.bsc-campaign__intro img {
+  max-width: 100%;
+  height: auto;
+}
+
+.bsc-campaign__offer {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px dashed #d1d1d6;
+  border-radius: 8px;
+  background: var(--color--surface-soft, #fdf4f8);
+  text-align: center;
+}
+
+.bsc-campaign__offer-code {
+  margin: 0;
+  font-size: 16px;
+}
+.bsc-campaign__offer-code strong {
+  letter-spacing: 2px;
+}
+
+.bsc-campaign__offer-value {
+  margin: 0.5rem 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.bsc-campaign__offer-terms {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  color: #555555;
+  font-size: 14px;
+  list-style: none;
+}
+
+.bsc-campaign__state {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+.bsc-campaign__notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--color--surface-muted, #f9f9f9);
+  font-size: 14px;
+}
+
+.bsc-campaign__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 4vw, 18px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bsc-campaign__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bsc-campaign__replaces {
+  margin: 0 0 0.5rem;
+  color: #555555;
+  font-size: 12px;
+}
+
+.bsc-campaign__more {
+  margin: 1.5rem 0 0;
+  text-align: center;
+}
+
+.bsc-campaign__more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--color--text, #333333);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .bsc-campaign__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .bsc-campaign__title {
+    font-size: 30px;
+  }
+}
 .search-result-item {
   display: flex;
   align-items: center;

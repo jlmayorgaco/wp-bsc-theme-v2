@@ -98,13 +98,14 @@ function bsc_uses_landing_assets(): bool {
 }
 
 add_action( 'wp_enqueue_scripts', static function () {
-	if ( ! bsc_uses_landing_assets() && ( ! is_page( 'contact-us' ) || is_customize_preview() || is_admin() ) ) {
+	$campaign = function_exists( 'bsc_campaign_landing_is_current' ) && bsc_campaign_landing_is_current();
+	if ( ! bsc_uses_landing_assets() && ! $campaign && ( ! is_page( 'contact-us' ) || is_customize_preview() || is_admin() ) ) {
 		return;
 	}
 
 	// These are the legacy plugin's widgets. Keep WooCommerce and the theme's cart and tabs.
-	// Product hearts on the home page still rely on spacing from this stylesheet.
-	if ( ! is_front_page() && ! is_page( 'contact-us' ) ) {
+	// Product hearts on the home page and campaign entry cards still rely on spacing from this stylesheet.
+	if ( ! is_front_page() && ! is_page( 'contact-us' ) && ! $campaign ) {
 		wp_dequeue_style( 'bsc-plugin-styles' );
 	}
 	foreach ( array( 'bsc-filter-multicheck-style', 'bsc-fixed-carousel', 'bsc-tabs-carousel', 'wc-bsc-shortcode-styles' ) as $handle ) {
@@ -204,6 +205,10 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 	if ( function_exists( 'bsc_workshops_cache_ttl' ) && ! is_admin()
 		&& ( is_front_page() || ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) ) ) {
 		$ttl = bsc_workshops_cache_ttl( $ttl );
+	}
+	// Campaign entry pages expire at their next start or end (inc/campaign-landing.php).
+	if ( function_exists( 'bsc_campaign_landing_cache_ttl' ) ) {
+		$ttl = bsc_campaign_landing_cache_ttl( $ttl );
 	}
 	$headers['Cache-Control']   = "public, max-age=0, s-maxage={$ttl}, stale-while-revalidate=" . ( $ttl < 300 ? 0 : 30 );
 	if ( function_exists( 'is_product' ) && is_product() ) {
