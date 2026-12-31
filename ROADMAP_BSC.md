@@ -1472,6 +1472,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Ampliar a la ficha y tarjetas agotadas el comportamiento de búsqueda de WEB-06. Proponer opciones revisadas por finalidad, presentación y precio. Separar sustituto de aviso de reposición. Reutilizar NEG01 si corresponde. No condicionar la consulta a dejar datos.
 - **Aceptación.** En móvil, probar producto totalmente agotado, una opción disponible y ausencia de sustituto. No seleccionar ni agregar automáticamente. Revalidar al tocar. Medir selección y compra del sustituto. El aviso queda apagado hasta verificar permisos y atención con AUT-01 y RET-01.
 - Avance · 2026-12-29 · Productos vinculados admite hasta tres referencias revisadas. La ficha agotada descarta las que pierdan stock. Se probaron selección consentida y ausencia de sustituto. Falta configurar referencias reales y comprobar compra atribuida. El contacto por WhatsApp no activa suscripciones.
+- Avance · 2026-12-31 · Al tocar un sustituto, su ficha se pide sin caché de página y lee el stock actual. Si se agotó entre tanto, lo informa y no agrega nada. `tests/sold-out-alternatives-integration.php` cubre en local los tres casos: agotado con sustitutos, opción disponible y ausencia de sustituto (36 comprobaciones). Falta probar en móvil real y medir selección y compra con tráfico real.
 
 ###### OPS-04 · Comprobar correo transaccional y tareas de tienda
 
