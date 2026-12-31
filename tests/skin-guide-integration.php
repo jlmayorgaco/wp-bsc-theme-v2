@@ -55,7 +55,7 @@ $c( 0 === bsc_skin_guide_answers( array( 'bsc_piel' => 'grasa' ) )['tope'] && ! 
 $html = bsc_skin_guide_render( array( 'bsc_piel' => 'grasa', 'bsc_necesidad' => 'acne' ) );
 $c( str_contains( $html, '<option value="0" selected' ) || str_contains( $html, '<option value="0" >' ) || str_contains( $html, 'Sin tope' ), 'form offers Sin tope' );
 $c( str_contains( $html, '<details class="bsc-skin-guide__budget">' ) && ! str_contains( $html, 'estirarte' ), 'budget collapsed by default, no stretch section' );
-$sorted = true; $prev = null;
+$sorted = true;
 foreach ( $free['products'] as $p ) { $sorted = $sorted && 'instock' === get_post_meta( $p->get_id(), '_stock_status', true ); }
 $c( $sorted && count( $free['products'] ) > 1, 'ordered result is all in stock' );
 $sales = array_map( static fn( $p ) => $p->get_total_sales(), $free['products'] );

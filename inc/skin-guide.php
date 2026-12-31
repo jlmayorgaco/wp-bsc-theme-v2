@@ -247,6 +247,40 @@ function bsc_skin_guide_list_html( array $products, array $reasons, array &$item
 	return (string) ob_get_clean();
 }
 
+/** Guide URL with exactly these answers; empty answers leave no parameter behind. */
+function bsc_skin_guide_url( array $answers, string $base ): string {
+	$args = array_filter( array(
+		'bsc_piel'      => $answers['piel'],
+		'bsc_necesidad' => $answers['necesidad'],
+		'bsc_tope'      => $answers['tope'] > 0 ? (string) (int) $answers['tope'] : '',
+	), 'strlen' );
+	return $args ? add_query_arg( $args, $base ) : $base;
+}
+
+/** Current answers, each with a link that removes only that answer. */
+function bsc_skin_guide_answers_html( array $answers, string $base ): string {
+	$rules = bsc_skin_guide_rules();
+	$chips = array();
+	foreach ( array( 'piel', 'necesidad' ) as $key ) {
+		if ( '' !== $answers[ $key ] ) {
+			$chips[ $key ] = (string) $rules[ $key ][ $answers[ $key ] ]['label'];
+		}
+	}
+	if ( $answers['tope'] > 0 ) {
+		$chips['tope'] = 'Hasta $' . number_format( (float) $answers['tope'], 0, ',', '.' );
+	}
+	if ( ! $chips ) {
+		return '';
+	}
+	$html = '<div class="bsc-skin-guide__answers"><p class="bsc-skin-guide__answers-title" id="bsc-skin-guide-answers">Tus respuestas (puedes cambiarlas arriba o quitarlas):</p><ul class="bsc-skin-guide__chips" aria-labelledby="bsc-skin-guide-answers">';
+	foreach ( $chips as $key => $label ) {
+		$without = array( $key => 'tope' === $key ? 0 : '' ) + $answers;
+		$html   .= '<li class="bsc-skin-guide__chip">' . esc_html( $label )
+			. ' <a class="bsc-skin-guide__remove" data-bsc-guide-remove="' . esc_attr( $key ) . '" href="' . esc_url( bsc_skin_guide_url( $without, $base ) ) . '" aria-label="' . esc_attr( 'Quitar respuesta: ' . $label ) . '">Quitar</a></li>';
+	}
+	return $html . '</ul></div>';
+}
+
 function bsc_skin_guide_render( array $source = array() ): string {
 	if ( ! bsc_skin_guide_enabled() ) {
 		return '';
@@ -300,6 +334,7 @@ function bsc_skin_guide_render( array $source = array() ): string {
 			</div>
 		</form>
 		<?php if ( $ready ) : ?>
+			<?php echo bsc_skin_guide_answers_html( $answers, $base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 			<div class="bsc-skin-guide__results" aria-live="polite">
 			<?php if ( $has_any ) : ?>
 				<?php
