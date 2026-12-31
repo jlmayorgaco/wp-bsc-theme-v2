@@ -124,6 +124,10 @@ function wp_cache_delete( mixed ...$args ): bool {
 function get_option( string $name, mixed $fallback = false ): mixed {
 	return $fallback;
 }
+/** Talleres publica la revisión de disponibilidad al cambiar un cupo. Sin estado, como `get_option`. @param mixed ...$args Argumentos. */
+function update_option( mixed ...$args ): bool {
+	return true;
+}
 /** Entorno. */
 function wp_get_environment_type(): string {
 	return 'local';
