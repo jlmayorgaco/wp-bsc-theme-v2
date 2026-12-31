@@ -14,6 +14,7 @@ use BSC\Chat\Admin\Capabilities;
 use BSC\Chat\Admin\Menu;
 use BSC\Chat\Admin\PrivacyEraser;
 use BSC\Chat\Admin\PrivacyExporter;
+use BSC\Chat\Admin\PrivacyPurposes;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
 use BSC\Chat\Application\Assistant\Admission;
@@ -120,6 +121,7 @@ use BSC\Chat\Application\Operations\PauseChannel;
 use BSC\Chat\Application\Operations\ProviderIncident;
 use BSC\Chat\Application\Operations\ProviderKeys;
 use BSC\Chat\Application\Operations\Reconcile;
+use BSC\Chat\Application\Operations\PrivacyJobs;
 use BSC\Chat\Application\Operations\Retention;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Outreach\WithdrawConsent;
@@ -171,6 +173,7 @@ use BSC\Chat\Infrastructure\Db\PlaybookStore;
 use BSC\Chat\Infrastructure\Db\ScriptStore;
 use BSC\Chat\Http\ScriptController;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
+use BSC\Chat\Infrastructure\Db\PurposeStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\Schema;
 use BSC\Chat\Infrastructure\Db\ShadowStore;
@@ -1696,7 +1699,9 @@ final class Module {
 			return $exporters;
 		}
 		try {
-			return ( new PrivacyExporter( self::retention(), static fn( string $email ): array => self::privacy_web_contacts( $email, false ) ) )->filter( $exporters );
+			$exporters = ( new PrivacyExporter( self::retention(), static fn( string $email ): array => self::privacy_web_contacts( $email, false ) ) )->filter( $exporters );
+			// DAT01: un exportador por finalidad (venta, seguimiento comercial, analítica) además de la atención.
+			return ( new PrivacyPurposes( self::privacy_jobs() ) )->exporters( $exporters );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $exporters;
@@ -1765,6 +1770,8 @@ final class Module {
 			return $erasers;
 		}
 		try {
+			// DAT01: los borradores por finalidad van antes que el completo de atención, que deja la identidad sin cuenta.
+			$erasers = ( new PrivacyPurposes( self::privacy_jobs() ) )->erasers( $erasers );
 			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ), static fn( string $email ): int => count( self::privacy_web_contacts( $email, true ) ) ) )->filter( $erasers );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
@@ -2275,6 +2282,37 @@ final class Module {
 			}
 		);
 		return $reconcile instanceof Reconcile ? $reconcile : throw new RuntimeException( 'reconcile_unavailable' );
+	}
+
+	/**
+	 * Retira los vínculos entre los canales del chat y la cuenta de un correo confirmado (DAT01). Los pedidos no cambian y el
+	 * vínculo solo vuelve con una verificación nueva.
+	 *
+	 * @param string $email Correo confirmado por WordPress.
+	 * @return int Identidades desvinculadas en el lote.
+	 * @throws RuntimeException Si falta el permiso de privacidad.
+	 */
+	public static function privacy_unlink( string $email ): int {
+		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_privacy_options' ) ) {
+			throw new RuntimeException( 'privacy_forbidden' );
+		}
+		return self::privacy_jobs()->unlink( $email );
+	}
+
+	/** Exportación, borrado y retiro de vínculos por finalidad (DAT01). */
+	private static function privacy_jobs(): PrivacyJobs {
+		$jobs = self::once(
+			'privacy_jobs',
+			static fn(): PrivacyJobs => new PrivacyJobs(
+				new PurposeStore(
+					self::db(),
+					self::work(),
+					static fn( string $identity_id ): int => self::campaign_store()->release_identity( $identity_id, self::now() ),
+					static fn( array $threads ): int => (int) array_sum( ( new EraseSubject( new AnalyticsErasureStore( self::db() ), self::analytics_store() ) )->unlink( $threads ) )
+				)
+			)
+		);
+		return $jobs instanceof PrivacyJobs ? $jobs : throw new RuntimeException( 'privacy_unavailable' );
 	}
 
 	/** Exportación y borrado de privacidad. */
