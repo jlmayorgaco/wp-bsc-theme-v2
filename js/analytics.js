@@ -790,8 +790,9 @@
       var target = new URL(link.href);
       if (target.protocol !== 'https:' || target.username || target.password
         || !['api.whatsapp.com', 'wa.me', 'wa.link', 'web.whatsapp.com'].includes(target.host)) return;
-      if (link.matches('.bsc-search-stock__request')) observe('back_in_stock_request', 'whatsapp_intent');
-      var placement = link.matches('.bsc-search-stock__request') ? 'restock'
+      var restock = link.matches('.bsc-search-stock__request, [data-bsc-route-link="notify"]');
+      if (restock) observe('back_in_stock_request', 'whatsapp_intent');
+      var placement = restock ? 'restock'
         : link.closest('.bsc-sold-out') ? 'sold_out'
         : link.closest('header, nav') ? 'menu'
         : link.closest('.whatsapp-float') ? 'floating'
@@ -864,6 +865,11 @@
         // Las adiciones desde «Complétalo con» se miden como su propia lista.
         if ($button.closest('[data-bsc-complements]').length) {
           added = Object.assign({}, added, { item_list_id: 'complementarios', item_list_name: 'complementarios' });
+        }
+        // Las adiciones desde una ruta de intención llevan la lista de la ruta (ruta_*), para compararla con el recorrido habitual.
+        var routeList = $button.closest('main[data-bsc-route]').length ? readEventData('bsc-ga4-page')?.ecommerce : null;
+        if (routeList && /^ruta_[a-z0-9_]+$/.test(routeList.item_list_id || '')) {
+          added = Object.assign({}, added, { item_list_id: routeList.item_list_id, item_list_name: routeList.item_list_name });
         }
         trackCartChange('add_to_cart', added);
       });

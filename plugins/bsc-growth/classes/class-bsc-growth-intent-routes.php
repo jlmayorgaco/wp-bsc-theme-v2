@@ -12,6 +12,7 @@ class BSC_Growth_Intent_Routes {
 	public const OPTION_ON     = 'bsc_growth_routes_enabled';
 	public const OPTION_FLUSH  = 'bsc_growth_routes_rewrite';
 	public const REWRITE_LEVEL = '1';
+	public const OPTION_NOTIFY = 'bsc_growth_routes_notify_enabled';
 
 	public static function register_hooks(): void {
 		add_action( 'init', array( __CLASS__, 'register_rewrite' ), 20 );
@@ -35,7 +36,7 @@ class BSC_Growth_Intent_Routes {
 				'whatsapp'   => 'Hola Bubble Skin Care, quiero que me ayuden a elegir un protector solar.',
 				'faq'        => array(
 					array( '¿Cómo elijo mi protector?', 'Cuéntanos tu tipo de piel y tu presupuesto por WhatsApp y te sugerimos opciones disponibles.' ),
-					array( '¿Qué pasa si mi favorito está agotado?', 'Te mostramos otras referencias disponibles y puedes pedirnos aviso cuando vuelva.' ),
+					array( '¿Qué pasa si mi favorito está agotado?', 'Te mostramos otras referencias disponibles y {notice}.' ),
 					array( '¿Cuánto cuesta el envío?', 'El envío es gratis desde {threshold}. Antes de ese valor ves la tarifa de tu ciudad al pagar.' ),
 				),
 			),
@@ -57,6 +58,11 @@ class BSC_Growth_Intent_Routes {
 
 	public static function enabled(): bool {
 		return (bool) get_option( self::OPTION_ON, 0 );
+	}
+
+	/** Restock requests on the route. Off by default: the route then says plainly that there is no automatic notice. */
+	public static function notify_enabled(): bool {
+		return (bool) get_option( self::OPTION_NOTIFY, 0 );
 	}
 
 	public static function kit_max_price(): int {
@@ -240,7 +246,56 @@ class BSC_Growth_Intent_Routes {
 			'sku'        => (string) $product->get_sku(),
 			'simple'     => $product->is_type( 'simple' ),
 			'sellable'   => 'outofstock' !== $product->get_stock_status() && $product->is_purchasable(),
+			'partial'    => self::has_sold_out_option( $product ),
 		);
+	}
+
+	/** A variable product that is on sale but has at least one sold-out option. Nothing is chosen for the shopper. */
+	private static function has_sold_out_option( WC_Product $product ): bool {
+		if ( ! $product->is_type( 'variable' ) || 'outofstock' === $product->get_stock_status() ) {
+			return false;
+		}
+		foreach ( $product->get_children() as $child_id ) {
+			$child = wc_get_product( (int) $child_id );
+			if ( $child && 'publish' === $child->get_status() && ! $child->is_in_stock() ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * GA4 list for the route, in the same shape as the catalog list, so a session that came through
+	 * a route can be compared with the usual path by item_list_id. Catalog data only: no shopper data.
+	 */
+	public static function ga4_list( string $key, array $products ): array {
+		if ( ! function_exists( 'bsc_ga4_get_product_item' ) || empty( $products ) ) {
+			return array();
+		}
+		$items = array();
+		foreach ( array_values( $products ) as $index => $row ) {
+			$product = wc_get_product( (int) $row['id'] );
+			if ( ! $product ) {
+				continue;
+			}
+			$item = bsc_ga4_get_product_item( $product, 1, $index );
+			if ( function_exists( 'bsc_storefront_price_amount' ) ) {
+				$item['price'] = (float) bsc_storefront_price_amount( $product );
+			}
+			$items[] = $item;
+		}
+
+		return $items ? array(
+			'currency'       => get_woocommerce_currency(),
+			'item_list_id'   => self::list_id( $key ),
+			'item_list_name' => self::list_id( $key ),
+			'items'          => $items,
+		) : array();
+	}
+
+	public static function list_id( string $key ): string {
+		return 'ruta_' . sanitize_key( str_replace( '-', '_', $key ) );
 	}
 
 	/** Custom kits tagged with the route need whose products are all available and fit the budget. */
@@ -297,17 +352,30 @@ class BSC_Growth_Intent_Routes {
 		$limit = self::product_limit();
 
 		$threshold = (int) get_option( 'bsc_free_shipping_threshold', 300000 );
+		$notify    = self::notify_enabled();
 		$faq       = array();
 		foreach ( $route['faq'] as $row ) {
-			$faq[] = array( $row[0], str_replace( '{threshold}', wp_strip_all_tags( BSC_Growth_Plugin::price_html( (float) $threshold ) ), $row[1] ) );
+			$faq[] = array(
+				$row[0],
+				strtr(
+					$row[1],
+					array(
+						'{threshold}' => wp_strip_all_tags( BSC_Growth_Plugin::price_html( (float) $threshold ) ),
+						'{notice}'    => $notify ? 'puedes pedirnos aviso cuando vuelva' : 'puedes preguntarnos por WhatsApp si va a volver',
+					)
+				),
+			);
 		}
+		$products = self::query_products( $slugs, true, $limit );
 
 		return array(
 			'key'          => $key,
 			'title'        => $route['title'],
 			'lead'         => $route['lead'],
 			'kit_title'    => $route['kit_title'],
-			'products'     => self::query_products( $slugs, true, $limit ),
+			'products'     => $products,
+			'list'         => self::ga4_list( $key, $products ),
+			'notify'       => $notify,
 			'sold_out'     => array_slice( self::query_products( $slugs, false, 4 ), 0, 4 ),
 			'kits'         => self::query_kits( $route['need'] ),
 			'kit_max'      => self::kit_max_price(),
@@ -317,7 +385,12 @@ class BSC_Growth_Intent_Routes {
 		);
 	}
 
+	/** Restock request when the notice is on; otherwise an honest availability question, with no promise. */
 	public static function notify_url( array $item ): string {
-		return self::whatsapp_url( 'Hola Bubble Skin Care, ¿me avisan cuando vuelva ' . $item['name'] . '?' );
+		return self::whatsapp_url(
+			self::notify_enabled()
+				? 'Hola Bubble Skin Care, ¿me avisan cuando vuelva ' . $item['name'] . '?'
+				: 'Hola Bubble Skin Care, ' . $item['name'] . ' aparece agotado. ¿Me ayudan a consultar disponibilidad?'
+		);
 	}
 }
