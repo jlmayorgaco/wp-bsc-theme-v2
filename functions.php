@@ -137,6 +137,7 @@ require_once get_template_directory() . '/emails/bsc-email-helpers.php';
 require_once get_template_directory() . '/emails/bsc-email-previews.php';
 require_once get_template_directory() . '/emails/bsc-followup-emails.php';
 require_once get_template_directory() . '/inc/abandoned-cart.php';
+require_once get_template_directory() . '/inc/recovery-coordination.php';
 require_once get_template_directory() . '/inc/repurchase-simulation.php';
 
 if ( class_exists( 'WooCommerce' ) ) {

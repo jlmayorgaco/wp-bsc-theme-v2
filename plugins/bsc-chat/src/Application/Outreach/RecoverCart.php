@@ -427,6 +427,8 @@ final class RecoverCart {
 				return self::result( 'blocked', 'contact_busy', $kind, $job_id );
 			case ReserveContact::RECONCILE:
 				return self::result( 'blocked', 'reconcile', $kind, $job_id );
+			case ReserveContact::RECOVERY_OPEN:
+				return self::result( 'blocked', 'recovery_open', $kind, $job_id );
 			default:
 				return self::result( 'error', 'unavailable', $kind, $job_id );
 		}
