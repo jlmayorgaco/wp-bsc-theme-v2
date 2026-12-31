@@ -44,6 +44,7 @@ jobs:
           php tests/repurchase-segments-offline.php
           php tests/complement-preview.php
           php tests/combo-economics.php
+          php tests/business-incrementality.php
           node --test tests/ux/compra-sin-ayuda.test.cjs
       - name: Verificar que la política de cookies coincide con las cookies del tema
         run: php tests/cookie-policy-inventory.php

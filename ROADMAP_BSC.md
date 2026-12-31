@@ -1553,6 +1553,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P1 · Dirección y analítica · 2–3 d · Depende de BI-03, RET-01, LAN06, CNX05, BI16
 - Definir prueba con muestra y horizonte antes de lanzar, control por persona elegible y métricas de seguridad. Comparar margen neto por elegible, costos de canal y devoluciones maduras. Registrar impacto de desplazamiento entre medios.
 - **Aceptación.** Prueba con ventas atribuidas pero sin incremento devuelve resultado inconcluso o negativo. Sin subir presupuesto por aperturas o ventas brutas. Solo considerar ahorro de caja efectivamente evitado.
+- Avance · 2026-12-31 · Evaluador sin conexión en [incrementalidad](docs/incrementalidad.md): plan con huella antes del lanzamiento, control por persona elegible, margen neto con devoluciones maduras y ahorro de caja evitado. Ventas atribuidas sin incremento dan inconcluso o negativo. Faltan la primera prueba real y los agregados desde BI-03 y RET-01.
 
 ###### AUT-01 · Unificar autorizaciones y bajas de mensajes comerciales
 
