@@ -220,7 +220,7 @@ final class BSC_Business_Economics {
 			$quote = BSC_Business_Ledger::at( $this->book['quote'][ $ref ] ?? array(), $this->today );
 			$rows[ $ref ] = BSC_Business_Replenishment::annotate(
 				BSC_Business_Purchasing::evaluate( $item, $quote, $demand, $this->until ),
-				$demand, $history[ $ref ] ?? array(), $this->units[ $ref ] ?? array(), $threshold
+				$demand, $history[ $ref ] ?? array(), $this->units[ $ref ] ?? array(), $threshold, $quote ?: null
 			);
 			$cost = BSC_Business_Ledger::at( $this->book['cost'][ $ref ] ?? array(), $this->today );
 			$rows[ $ref ]['stock_value'] = null;

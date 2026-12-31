@@ -25,7 +25,7 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 		fputcsv( $out, bsc_csv_safe_row( $row ), ';', '"', '' );
 	};
 	if ( 'plan' === $kind ) {
-		$write( array( 'referencia', 'producto', 'proveedor', 'estado', 'stock', 'demanda_30_dias', 'origen', 'dias_entrega', 'en_transito', 'fecha_llegada', 'objetivo', 'unidades', 'unitario_cop', 'inversion_cop', 'aporte_potencial_cop', 'escenario_pct', 'bodega', 'tienda', 'valor_stock_cop', 'sin_rotacion', 'estado_demanda', 'regla_actual_pide', 'comparacion', 'error_28_dias_pct', 'sesgo_28_dias_pct', 'dias_agotado_28' ) );
+		$write( array( 'referencia', 'producto', 'proveedor', 'estado', 'stock', 'demanda_30_dias', 'origen', 'dias_entrega', 'en_transito', 'fecha_llegada', 'objetivo', 'unidades', 'unitario_cop', 'inversion_cop', 'aporte_potencial_cop', 'escenario_pct', 'bodega', 'tienda', 'valor_stock_cop', 'sin_rotacion', 'estado_demanda', 'regla_actual_pide', 'comparacion', 'error_28_dias_pct', 'sesgo_28_dias_pct', 'dias_agotado_28', 'aprobacion', 'sim_agotado_sugerido_28', 'sim_agotado_regla_28', 'sim_capital_medio_sugerido_cop', 'sim_capital_medio_regla_cop' ) );
 		foreach ( $f['rows'] as $ref => $r ) {
 			$n = $f['plans'][ $scenario ]['buy'][ $ref ] ?? 0;
 			$write( array(
@@ -37,6 +37,8 @@ function bsc_business_finance_csv( string $kind, array $f, array $book, string $
 				isset( $r['stock_value'] ) ? $r['stock_value'] / 100 : '', isset( $f['capital']['idle_refs'][ $ref ] ) ? 'Revisar' : '',
 				BSC_Business_Replenishment::STATUS[ $r['status'] ?? 'unknown' ], null === ( $r['rule'] ?? null ) ? '' : ( $r['rule'] ? 'Sí' : 'No' ), $r['compare'] ?? '',
 				isset( $r['backtest']['error'] ) ? $r['backtest']['error'] * 100 : '', isset( $r['backtest']['bias'] ) ? $r['backtest']['bias'] * 100 : '', $r['backtest']['stockout_days'] ?? '',
+				$r['approval'] ?? '', $r['policy']['model']['stockout_days'] ?? '', $r['policy']['rule']['stockout_days'] ?? '',
+				isset( $r['policy']['model'] ) ? $r['policy']['model']['capital'] / 100 : '', isset( $r['policy']['rule'] ) ? $r['policy']['rule']['capital'] / 100 : '',
 			) );
 		}
 	} elseif ( 'service' === $kind ) {

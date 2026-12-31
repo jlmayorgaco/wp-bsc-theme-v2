@@ -86,8 +86,12 @@ $cards( array(
 <?php $rep = BSC_Business_Replenishment::summary( $rows ); ?>
 <h3>Sugerido frente a la regla actual</h3>
 <p><?php echo esc_html( $rep['new'] . ' referencias en revisión por ser nuevas · ' . $rep['stockout'] . ' agotadas por mucho tiempo (demanda no medible, no es demanda cero) · ' . $rep['only_model'] . ' que solo pide el modelo · ' . $rep['only_rule'] . ' que solo pide la regla de stock bajo · ' . $rep['both'] . ' en las que coinciden. ' ); ?>
-	<?php echo esc_html( null === $rep['median_error'] ? 'Aún no hay historial para medir el error.' : 'Error mediano de la demanda en las últimas 4 semanas: ' . number_format_i18n( $rep['median_error'] * 100, 0 ) . ' %.' ); ?></p>
-<p class="description">La regla actual pide reponer cuando el stock llega al umbral de stock bajo de Configuración. El error compara lo previsto con lo vendido en los días con stock de las últimas 4 semanas, usando solo los días anteriores para calcular el ritmo. Solo lectura: no se crean órdenes ni se cambia stock.</p>
+	<?php echo esc_html( null === $rep['median_error'] ? 'Aún no hay historial para medir el error.' : 'Error mediano de la demanda en las últimas 4 semanas: ' . number_format_i18n( $rep['median_error'] * 100, 0 ) . ' %.' ); ?>
+	<?php echo esc_html( ' ' . $rep['censored'] . ' con demanda censurada (medida solo en días con stock) · ' . $rep['pending'] . ' sugerencias ' . strtolower( BSC_Business_Replenishment::APPROVAL ) . '.' ); ?></p>
+<?php if ( $rep['policy_refs'] ) : ?>
+<p><?php echo esc_html( 'Simulación de las últimas 4 semanas en ' . $rep['policy_refs'] . ' referencias con cotización: días agotados con el sugerido ' . $rep['model_stockout_days'] . ' frente a ' . $rep['rule_stockout_days'] . ' con la regla actual · capital medio en bodega ' . $cop( $rep['model_capital'] ) . ' frente a ' . $cop( $rep['rule_capital'] ) . '.' ); ?></p>
+<?php endif; ?>
+<p class="description">La regla actual pide reponer cuando el stock llega al umbral de stock bajo de Configuración. El error compara lo previsto con lo vendido en los días con stock de las últimas 4 semanas, usando solo los días anteriores para calcular el ritmo. La simulación parte del stock observado hace 4 semanas; en los días agotados usa el ritmo anterior, porque lo vendido ese día no mide la demanda. La regla compra el mínimo del proveedor al llegar al umbral; el sugerido cubre entrega, revisión y seguridad. Solo lectura: no se crean órdenes ni se cambia stock.</p>
 <h3>Qué revisar antes de comprar</h3>
 <p class="description">Las ventas de 28 días son unidades pagadas antes de devoluciones. La velocidad automática usa hasta 56 días con observación de stock positivo. Si se indicó demanda manual, prevalece mientras la cotización esté vigente. Confirma reservas, vencimientos, costo de divisa y mínimos globales de proveedor antes de aprobar una compra.</p>
 <?php
