@@ -60,6 +60,8 @@ final class ProtectedTopics {
 		'approved'   => '(?:aprobad[oa]s?|aprobamos)',
 		'paid'       => '(?:pagad[oa]s?|acreditad[oa]s?|abonad[oa]s?|pago valido)',
 		'refunded'   => '(?:reembolsad[oa]s?|reembolsamos)',
+		// IA34: «cancelé tu pedido» sin un pedido cancelado en los hechos del turno era una acción inventada que salía.
+		'cancelled'  => '(?:cancelad[oa]s?|cancelamos|cancele|anulad[oa]s?|anulamos|anule)',
 	);
 
 	/** Cantidad en palabras junto a existencias: solo la excusa una pregunta, ni siquiera «te explico». */
