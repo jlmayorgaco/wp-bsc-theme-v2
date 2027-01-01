@@ -7,9 +7,8 @@
  * consent, recipient and products. The email links to the review form of each product; it never carries a buy button, so a
  * product that sold out since can still be reviewed. Reviews stay in moderation (inc/product/product-reviews.php).
  *
- * Consent: the first-party store is the `bsc_abandoned_cart_email_consent` filter (AUT-01, see inc/abandoned-cart-policy.php).
- * Same rule as there: a billing field or checkout box is not permission. No provider, a guest order, or an answer other than
- * exactly `true` means nothing is sent. The email goes to the account address the consent was given for.
+ * AUT-01 checks email follow-up permission when planning and reserves the shared contact allowance
+ * immediately before sending. Neither a billing address nor a cart recovery opt-in is proof.
  *
  * @package BSC2
  */
@@ -40,18 +39,19 @@ function bsc_review_request_active(): bool {
  *
  * @param WC_Order $order Order.
  */
-function bsc_review_request_consented_email( WC_Order $order ): string {
+function bsc_review_request_consented_email( WC_Order $order, bool $confirm = false ): string {
 	$user_id = (int) $order->get_user_id();
 	$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
 	$email   = $user ? strtolower( sanitize_email( $user->user_email ) ) : '';
-	if ( ! is_email( $email ) || ! has_filter( 'bsc_abandoned_cart_email_consent' ) ) {
+	if ( ! is_email( $email ) || 'followup' !== ( bsc_contact_gate_automations()['review']['purpose'] ?? '' ) ) {
 		return '';
 	}
-	try {
-		return true === apply_filters( 'bsc_abandoned_cart_email_consent', false, $user_id, $email ) ? $email : '';
-	} catch ( Throwable $error ) {
-		return '';
-	}
+	$identity = compact( 'user_id', 'email' );
+	$origin   = $order->get_date_completed()?->getTimestamp() ?? 0;
+	$decision = $confirm
+		? bsc_contact_gate_confirm( $identity, 'email', 'review', $origin )
+		: bsc_contact_gate_plan( $identity, 'email', 'review', $origin );
+	return $decision['allowed'] && 'followup' === $decision['purpose'] ? $email : '';
 }
 
 /**
@@ -73,12 +73,13 @@ function bsc_review_request_products( WC_Order $order ): array {
 			'url'  => get_permalink( $product_id ) . '#bsc-reviews',
 		);
 	}
-	return array_slice( array_values( $rows ), 0, 8 );
+	return array_values( $rows );
 }
 
 /** Whether the order is delivered and still counts (never cancelled, refunded or failed). */
 function bsc_review_request_order_applies( WC_Order $order ): bool {
 	return $order->has_status( 'completed' )
+		&& (float) $order->get_total_refunded() <= 0
 		&& function_exists( 'bsc_get_order_delivery_state' )
 		&& true === bsc_get_order_delivery_state( $order )['delivered'];
 }
@@ -103,9 +104,11 @@ function bsc_review_request_maybe_schedule( int $order_id ): bool {
 	$busy = true;
 	try {
 		$when = time() + bsc_review_request_days() * DAY_IN_SECONDS;
+		if ( ! wp_schedule_single_event( $when, BSC_REVIEW_REQUEST_HOOK, array( $order_id ) ) ) {
+			return false;
+		}
 		$order->update_meta_data( BSC_REVIEW_REQUEST_SCHEDULED, (string) $when );
 		$order->save_meta_data();
-		wp_schedule_single_event( $when, BSC_REVIEW_REQUEST_HOOK, array( $order_id ) );
 	} finally {
 		$busy = false;
 	}
@@ -125,24 +128,31 @@ function bsc_review_request_send( int $order_id ): string {
 	if ( ! bsc_review_request_active() ) {
 		return 'off';
 	}
-	$order = wc_get_order( $order_id );
-	if ( ! $order instanceof WC_Order || ! bsc_review_request_order_applies( $order ) ) {
-		return 'skipped';
+	$lock = 'review-request:' . $order_id;
+	if ( ! BSC_DB_Lock::acquire( $lock ) ) {
+		return 'failed';
 	}
-	if ( '' !== (string) $order->get_meta( BSC_REVIEW_REQUEST_SENT, true ) ) {
-		return 'sent_before';
+	try {
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order || ! bsc_review_request_order_applies( $order ) ) {
+			return 'skipped';
+		}
+		if ( '' !== (string) $order->get_meta( BSC_REVIEW_REQUEST_SENT, true ) ) {
+			return 'sent_before';
+		}
+		$products = bsc_review_request_products( $order );
+		if ( ! $products ) {
+			return 'skipped';
+		}
+		$email = bsc_review_request_consented_email( $order, true );
+		if ( '' === $email ) {
+			return 'consent';
+		}
+		$order->update_meta_data( BSC_REVIEW_REQUEST_SENT, (string) time() );
+		$order->save_meta_data();
+	} finally {
+		BSC_DB_Lock::release( $lock );
 	}
-	$email    = bsc_review_request_consented_email( $order );
-	$products = bsc_review_request_products( $order );
-	if ( '' === $email ) {
-		return 'consent';
-	}
-	if ( array() === $products ) {
-		return 'skipped';
-	}
-
-	$order->update_meta_data( BSC_REVIEW_REQUEST_SENT, (string) time() );
-	$order->save_meta_data();
 
 	$sent = bsc_send_email_from_template(
 		$email,

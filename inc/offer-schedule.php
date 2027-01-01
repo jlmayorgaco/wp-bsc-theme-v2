@@ -16,6 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 const BSC_OFFER_STARTS_META     = '_bsc_offer_starts_at';
 const BSC_OFFER_ENDS_META       = '_bsc_offer_ends_at';
+const BSC_OFFER_LINK_META       = '_bsc_offer_campaign_url';
 const BSC_OFFER_BOUNDARY_EVENT  = 'bsc_offer_boundary';
 const BSC_OFFER_COUPON_NOT_YET  = 79001;
 
@@ -271,6 +272,47 @@ function bsc_offer_render_window_fields( int $starts, int $ends, bool $with_end 
 function bsc_offer_render_slide_box( WP_Post $post ): void {
 	[ $starts, $ends ] = bsc_offer_post_window( $post->ID );
 	bsc_offer_render_window_fields( $starts, $ends, true, bsc_offer_schedule_enabled() );
+	bsc_offer_render_campaign_link( $post->ID );
+}
+
+/** Pick an existing acquisition link for sharing. Internal navigation must not replace the original UTM. */
+function bsc_offer_render_campaign_link( int $post_id ): void {
+	if ( ! bsc_offer_schedule_enabled() || ! current_user_can( 'manage_woocommerce' ) ) {
+		return;
+	}
+	$current = (string) get_post_meta( $post_id, BSC_OFFER_LINK_META, true );
+	$links   = bsc_campaign_links();
+	?>
+	<p>
+		<label for="bsc_offer_campaign"><strong>Enlace de campaña para compartir</strong></label><br>
+		<select id="bsc_offer_campaign" name="bsc_offer_campaign" class="widefat">
+			<option value="">Sin enlace</option>
+			<?php foreach ( $links as $link ) : ?>
+				<option value="<?php echo esc_attr( $link['url'] ); ?>" <?php selected( $current, $link['url'] ); ?>>
+					<?php echo esc_html( implode( ' · ', array_filter( array( $link['campaign'], $link['source'], $link['content'] ?? '', $link['destination'] ) ) ) ); ?>
+				</option>
+			<?php endforeach; ?>
+			<?php if ( '' !== $current && ! in_array( $current, array_column( $links, 'url' ), true ) ) : ?>
+				<option value="<?php echo esc_attr( $current ); ?>" selected>Enlace anterior fuera de la lista</option>
+			<?php endif; ?>
+		</select>
+		<input class="widefat" readonly id="bsc_offer_url" aria-label="URL de campaña" value="<?php echo esc_attr( $current ); ?>" <?php echo '' === $current ? 'hidden' : ''; ?>>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=bsc-campaign-links' ) ); ?>" target="_blank" rel="noopener">Crear un enlace medido en otra pestaña</a>
+	</p>
+	<?php
+}
+
+/** Called only after checking the schedule nonce and edit_post capability. */
+function bsc_offer_save_campaign_link( int $post_id ): void {
+	if ( ! bsc_offer_schedule_enabled() || ! current_user_can( 'manage_woocommerce' ) || ! isset( $_POST['bsc_offer_campaign'] ) || ! is_string( $_POST['bsc_offer_campaign'] ) ) {
+		return;
+	}
+	$url = wp_unslash( $_POST['bsc_offer_campaign'] );
+	if ( '' === $url ) {
+		delete_post_meta( $post_id, BSC_OFFER_LINK_META );
+	} elseif ( in_array( $url, array_column( bsc_campaign_links(), 'url' ), true ) ) {
+		update_post_meta( $post_id, BSC_OFFER_LINK_META, esc_url_raw( $url ) );
+	}
 }
 
 /** Lee y valida los campos publicados; devuelve null si el nonce no es válido. */
@@ -304,6 +346,7 @@ function bsc_offer_save_slide( int $post_id ): void {
 			delete_post_meta( $post_id, $key );
 		}
 	}
+	bsc_offer_save_campaign_link( $post_id );
 	bsc_offer_schedule_events( $post_id );
 }
 add_action( 'save_post_home_slide', 'bsc_offer_save_slide', 20 );
@@ -322,6 +365,9 @@ function bsc_offer_render_coupon_field(): void {
 	$starts = $coupon ? (int) $coupon->get_meta( BSC_OFFER_STARTS_META ) : 0;
 	echo '<div class="options_group">';
 	bsc_offer_render_window_fields( $starts, 0, false );
+	if ( $post ) {
+		bsc_offer_render_campaign_link( $post->ID );
+	}
 	echo '</div>';
 }
 add_action( 'woocommerce_coupon_options', 'bsc_offer_render_coupon_field' );
@@ -340,6 +386,7 @@ function bsc_offer_save_coupon( int $post_id, $coupon ): void {
 		$coupon->delete_meta_data( BSC_OFFER_STARTS_META );
 	}
 	$coupon->save_meta_data();
+	bsc_offer_save_campaign_link( $post_id );
 }
 add_action( 'woocommerce_coupon_options_save', 'bsc_offer_save_coupon', 10, 2 );
 

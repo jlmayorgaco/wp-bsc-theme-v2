@@ -6,14 +6,16 @@
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'blocked' ), 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['action_scheduler_allow_async_request_runner'][PHP_INT_MAX][] = array( 'function' => '__return_false', 'accepted_args' => 0 );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
-if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) {
 	exit( 2 );
 }
 
 $captured = array();
-add_filter( 'pre_http_request', static fn() => new WP_Error( 'blocked' ), PHP_INT_MAX );
 add_filter(
 	'pre_wp_mail',
 	static function ( $pre, $args ) use ( &$captured ) {
@@ -35,7 +37,7 @@ $c   = static function ( bool $r, string $d ) use ( &$ok, &$bad ): void {
 
 // Options restored at the end.
 $saved = array();
-foreach ( array( 'bsc_review_request_enabled', 'bsc_review_request_days', 'bsc_reviews_enabled' ) as $key ) {
+foreach ( array( 'bsc_review_request_enabled', 'bsc_review_request_days', 'bsc_reviews_enabled', 'bsc_contact_gate_ledger', 'bsc_contact_gate_log', 'bsc_contact_gate_paused', 'bsc_contact_gate_max_per_window' ) as $key ) {
 	$saved[ $key ] = get_option( $key, null );
 }
 
@@ -74,6 +76,7 @@ $make_order = static function ( int $user_id, array $prods, string $status = 'co
 	foreach ( $prods as $p ) {
 		$o->add_product( $p, 1 );
 	}
+	$o->calculate_totals( false );
 	$o->set_status( 'processing' );
 	$o->save();
 	// Pickup-style order: completing it is the hand-over, so delivery is proven without BSC Chat.
@@ -96,11 +99,25 @@ $count_events = static function ( int $order_id ): int {
 $fresh = static fn( int $id ): WC_Order => wc_get_order( $id );
 
 try {
+	delete_option( 'bsc_review_request_days' );
+	update_option( 'bsc_contact_gate_paused', 0 );
+	update_option( 'bsc_contact_gate_max_per_window', 1 );
 	$consent = true;
+	$purpose = 'followup';
+	add_filter( 'bsc_abandoned_cart_email_consent', '__return_true' );
+	add_filter( 'bsc_contact_gate_sources', static fn() => array( 'fixture' ) );
 	add_filter(
-		'bsc_abandoned_cart_email_consent',
-		static function ( $allowed, $uid ) use ( &$consent ) {
-			return $consent;
+		'bsc_contact_gate_facts',
+		static function ( $facts, $identity ) use ( &$consent, &$purpose ) {
+			if ( ! str_ends_with( $identity['email'], '@example.invalid' ) ) {
+				return null;
+			}
+			return array(
+				'consent'           => true === $consent ? array( 'channel' => 'email', 'purpose' => $purpose, 'source' => 'fixture', 'granted_at' => time() - 3600 ) : $consent,
+				'withdrawn_at'      => false === $consent ? time() : 0,
+				'paid_after_origin' => false,
+				'issue_open'        => false,
+			);
 		},
 		10,
 		2
@@ -144,6 +161,9 @@ try {
 
 	// 4. Idempotencia.
 	$c( 'sent_before' === bsc_review_request_send( $o->get_id() ) && 1 === count( $captured ), 'un segundo envío no sale' );
+	$repeat = $make_order( $buyer, array( $live ) );
+	$c( 0 === $count_events( $repeat->get_id() ) && 'consent' === bsc_review_request_send( $repeat->get_id() ) && 1 === count( $captured ), 'otro pedido respeta el tope por persona' );
+	$buyer = $make_user( 'b' );
 
 	// 5. Reverificación del estado al enviar.
 	foreach ( array( 'cancelled', 'refunded', 'failed' ) as $status ) {
@@ -167,6 +187,13 @@ try {
 	update_option( 'bsc_reviews_enabled', 1 );
 
 	// 6. Consentimiento.
+	$purpose = 'commercial';
+	$promo = $make_order( $buyer, array( $live ) );
+	$c( 0 === $count_events( $promo->get_id() ) && 'consent' === bsc_review_request_send( $promo->get_id() ), 'el permiso comercial y el del carrito no autorizan reseñas' );
+	$purpose = 'followup';
+	$partial = $make_order( $buyer, array( $live ) );
+	$refund = wc_create_refund( array( 'order_id' => $partial->get_id(), 'amount' => 1000, 'refund_payment' => false ) );
+	$c( $refund instanceof WC_Order_Refund && 'skipped' === bsc_review_request_send( $partial->get_id() ), 'ni siquiera un reembolso parcial permite el envío' );
 	$consent = false;
 	$n       = $make_order( $buyer, array( $live ) );
 	$c( 0 === $count_events( $n->get_id() ), 'sin autorización: no se programa' );
@@ -177,16 +204,22 @@ try {
 	$consent = true;
 	$guest   = $make_order( 0, array( $live ) );
 	$c( 0 === $count_events( $guest->get_id() ) && 'consent' === bsc_review_request_send( $guest->get_id() ) && count( $captured ) === $before, 'pedido de invitada: sin cuenta no hay autorización' );
-	$consent = false;
-	$consent = true;
 	$q       = $make_order( $buyer, array( $live ) );
+	$c( 1 === $count_events( $q->get_id() ), 'hay una solicitud real en cola antes de retirar el permiso' );
+	update_option( 'bsc_contact_gate_paused', 1 );
+	$c( 'consent' === bsc_review_request_send( $q->get_id() ), 'la pausa general detiene un envío ya programado' );
+	update_option( 'bsc_contact_gate_paused', 0 );
 	$consent = false;
 	$before  = count( $captured );
 	$c( 'consent' === bsc_review_request_send( $q->get_id() ) && count( $captured ) === $before, 'autorización retirada antes del envío: no sale' );
 	$consent = true;
-	remove_all_filters( 'bsc_abandoned_cart_email_consent' );
+	remove_all_filters( 'bsc_contact_gate_facts' );
 	$c( '' === bsc_review_request_consented_email( $q ), 'sin almacén de autorizaciones: no se envía' );
+	$c( 1 === count( $captured ), 'solo salió la solicitud autorizada al capturador local' );
 } finally {
+	if ( isset( $refund ) && $refund instanceof WC_Order_Refund ) {
+		$refund->delete( true );
+	}
 	foreach ( $orders as $id ) {
 		wp_clear_scheduled_hook( BSC_REVIEW_REQUEST_HOOK, array( $id ) );
 		$o = wc_get_order( $id );

@@ -19,7 +19,7 @@ const panel = execFileSync(process.env.PHP_BIN || 'php', ['-n', '-r', `
 const script = fs.readFileSync('js/analytics.js', 'utf8');
 const css = fs.readFileSync('style.css', 'utf8');
 const origin = 'https://store.example.test';
-const path = '/producto/?utm_source=prueba';
+const path = '/producto/?utm_source=instagram&utm_medium=social&utm_campaign=prueba-dem03&utm_content=reel-uno';
 const ga = 'bsc_analytics_consent';
 const meta = 'bsc_meta_consent';
 
@@ -91,7 +91,9 @@ for (const [analytics, ads] of [[false, false], [true, false], [false, true], [t
     const expected = { tracker: analytics, items: Number(analytics), meta: ads };
     await expect.poll(() => preferences(page)).toEqual(expected);
     await expect(notice).toBeHidden();
-    expect(new URL(page.url()).searchParams.get('utm_source')).toBe('prueba');
+    for (const [key, value] of new URL(origin + path).searchParams) {
+      expect(new URL(page.url()).searchParams.get(key)).toBe(value);
+    }
     await page.reload();
     await expect(notice).toBeHidden();
     expect(await preferences(page)).toEqual({ ...expected, items: 0 });

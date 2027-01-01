@@ -1144,7 +1144,7 @@ function bsc_render_settings_page(): void {
 							<input type="number" id="bsc_review_request_days" name="bsc_review_request_days" value="<?php echo esc_attr( (string) ( function_exists( 'bsc_review_request_days' ) ? bsc_review_request_days() : 7 ) ); ?>" class="small-text" min="1" max="60">
 							días después de la entrega
 						</p>
-						<p class="description">Un solo correo por pedido, con el enlace a la opinión de cada producto. Solo sale si las reseñas están activadas, el pedido sigue entregado y la cliente autorizó mensajes; nunca a pedidos cancelados o reembolsados. Apagado, no se programa nada.</p>
+						<p class="description">Un correo por pedido entregado con un enlace por producto. Requiere reseñas activas y permiso de seguimiento por correo. Una baja, una pausa, una cancelación o un reembolso, incluso parcial, impiden el envío.</p>
 					</td>
 				</tr>
 				<tr>

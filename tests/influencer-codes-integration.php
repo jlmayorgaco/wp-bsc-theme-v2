@@ -7,14 +7,15 @@ if ( PHP_SAPI !== 'cli' || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
 	exit( 1 );
 }
 
-define( 'DISABLE_WP_CRON', true );
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'local_only' ), 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['action_scheduler_allow_async_request_runner'][PHP_INT_MAX][] = array( 'function' => '__return_false', 'accepted_args' => 0 );
 ob_start();
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) {
 	exit( 2 );
 }
-add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
-add_filter( 'pre_http_request', static fn() => new WP_Error( 'local_only' ), PHP_INT_MAX );
 require_once get_template_directory() . '/admin/bsc-influencer-codes.php';
 
 function infl_check( bool $ok, string $label ): void {
@@ -41,7 +42,7 @@ $make_order = static function ( string $code, string $status, float $price, int 
 	$order->apply_coupon( $code );
 	$order->set_date_created( $created );
 	if ( ! empty( $opts['paid'] ) ) {
-		$order->set_date_paid( $created );
+		$order->set_date_paid( $opts['paid_at'] ?? $created );
 		$order->set_transaction_id( 'tx-' . $order->get_id() );
 		$order->update_meta_data( '_bsc_wompi_approved_id', 'tx-' . $order->get_id() );
 	}
@@ -126,6 +127,10 @@ try {
 	$wide = bsc_influencer_code_report( $a, $range['from_ts'], $range['to_ts'] + 60 * $day );
 	infl_check( 3 === $wide['orders'] && 700 === $wide['points'], 'un rango más amplio incluye el pedido posterior' );
 	infl_check( 0 === bsc_influencer_code_report( $a, 0, 86400 )['orders'], 'rango sin pedidos devuelve cero' );
+	$late = $make_order( $b, 'completed', 80000, $range['to_ts'], array( 'paid' => true, 'paid_at' => $range['to_ts'] + 1, 'points' => 75 ) );
+	$closing = bsc_influencer_code_report( $b, $range['from_ts'], $range['to_ts'] );
+	$next = bsc_influencer_code_report( $b, $range['to_ts'] + 1, $range['to_ts'] + $day );
+	infl_check( $closing === $rb && 1 === $next['orders'] && 75 === $next['points'] && (float) $late->get_total() === $next['revenue'], 'un pago a medianoche de Bogotá entra una sola vez en la fecha del pago' );
 
 	$rows = bsc_influencer_report_rows( $range['from_ts'], $range['to_ts'] );
 	$mine = array_values( array_filter( $rows, static fn( $r ) => in_array( $r['code'], array( $a, $b ), true ) ) );
@@ -195,8 +200,9 @@ try {
 		wp_delete_post( $fixture_product->get_id(), true );
 	}
 	global $wpdb;
-	foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->users} WHERE user_login LIKE 'dem04\\_%'" ) as $stale_user ) {
-		wp_delete_user( (int) $stale_user );
+	if ( isset( $customer ) && is_int( $customer ) && get_userdata( $customer ) ) {
+		wp_set_current_user( 0 );
+		wp_delete_user( $customer );
 	}
 	$left = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}woocommerce_order_items WHERE order_item_name LIKE %s", 'dem04%' . $wpdb->esc_like( $suffix ) ) );
 	echo "Fixtures eliminados. Ítems de cupón residuales: $left\n";
