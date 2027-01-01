@@ -56,7 +56,8 @@ function bsc_abandoned_cart_has_permission( array $row ): bool {
 }
 
 function bsc_abandoned_cart_can_contact( bool $eligible, array $row ): bool {
-	return $eligible && bsc_abandoned_cart_has_permission( $row ) && ! bsc_abandoned_cart_has_open_payment_order( $row ) && bsc_abandoned_cart_available_items( $row ) !== array();
+	return $eligible && bsc_abandoned_cart_has_permission( $row ) && ! bsc_abandoned_cart_has_open_payment_order( $row )
+		&& ! bsc_abandoned_cart_has_recent_purchase( $row ) && bsc_abandoned_cart_available_items( $row ) !== array();
 }
 add_filter( 'bsc_abandoned_cart_contact_eligible', 'bsc_abandoned_cart_can_contact', PHP_INT_MAX, 2 );
 
@@ -88,6 +89,38 @@ function bsc_abandoned_cart_has_open_payment_order( array $row ): bool {
 		return true;
 	}
 	return false;
+}
+
+/**
+ * Una compra pagada después de guardar la bolsa suprime el recordatorio, también si entró por un canal
+ * que no pasa por el checkout web o como invitado con el mismo correo. Una lectura fallida excluye.
+ */
+function bsc_abandoned_cart_has_recent_purchase( array $row ): bool {
+	if ( ! function_exists( 'wc_get_orders' ) ) {
+		return true;
+	}
+	try {
+		$zone  = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+		$since = ( new DateTimeImmutable( (string) ( $row['updated_at'] ?? '' ), $zone ) )->getTimestamp();
+		$who   = array( 'customer_id' => (int) ( $row['customer_id'] ?? 0 ), 'billing_email' => (string) ( $row['email'] ?? '' ) );
+		foreach ( array_filter( $who ) as $key => $value ) {
+			$orders = wc_get_orders(
+				array(
+					$key           => $value,
+					'status'       => array( 'processing', 'preparing', 'shipped', 'completed' ),
+					'date_created' => '>=' . $since,
+					'limit'        => 1,
+					'return'       => 'ids',
+				)
+			);
+			if ( ! is_array( $orders ) || $orders ) {
+				return true;
+			}
+		}
+		return false;
+	} catch ( Throwable $error ) {
+		return true;
+	}
 }
 
 /**

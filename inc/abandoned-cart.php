@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/abandoned-cart-policy.php';
+require_once __DIR__ . '/abandoned-cart-experiment.php';
 
 function bsc_abandoned_cart_defaults(): array {
 	return array(
@@ -125,7 +126,7 @@ function bsc_abandoned_cart_capture(): void {
 			}
 			// A late tab must not reopen a purchase or rearm a stopped reminder.
 			if ( ! empty( $row['converted_at'] ) || ! empty( $row['reminded_at'] ) || ! empty( $row['stopped_at'] )
-				|| ! empty( $row['suppressed_at'] ) || ! empty( $row['recovered_at'] ) ) {
+				|| ! empty( $row['suppressed_at'] ) || ! empty( $row['recovered_at'] ) || 'control' === ( $row['group'] ?? '' ) ) {
 				return false;
 			}
 			$rows[ $index ] = array_merge( $row, $data );
@@ -242,6 +243,39 @@ function bsc_abandoned_cart_cancel_empty(): void {
 add_action( 'woocommerce_cart_emptied', 'bsc_abandoned_cart_cancel_empty' );
 add_action( 'woocommerce_cart_item_removed', 'bsc_abandoned_cart_cancel_empty' );
 
+/**
+ * Una baja revoca de inmediato los enlaces y pendientes de esa persona, haya o no coordinación entre canales.
+ * Un permiso nuevo no revive lo anterior.
+ *
+ * @param mixed $identity `user_id` y `email`.
+ */
+function bsc_abandoned_cart_revoke_on_withdrawn( $identity ): void {
+	if ( ! is_array( $identity ) ) {
+		return;
+	}
+	$customer = (int) ( $identity['user_id'] ?? 0 );
+	$email    = strtolower( trim( (string) ( $identity['email'] ?? '' ) ) );
+	if ( $customer < 1 && '' === $email ) {
+		return;
+	}
+	bsc_abandoned_cart_update_rows( static function ( array $rows ) use ( $customer, $email ): array {
+		foreach ( $rows as $index => $row ) {
+			$same = ( $customer > 0 && $customer === (int) ( $row['customer_id'] ?? 0 ) )
+				|| ( '' !== $email && strtolower( (string) ( $row['email'] ?? '' ) ) === $email );
+			if ( $same && ( ! empty( $row['token'] ) || empty( $row['stopped_at'] ) ) ) {
+				if ( empty( $row['stopped_at'] ) ) {
+					$rows[ $index ]['stopped_at']  = current_time( 'mysql' );
+					$rows[ $index ]['stop_reason'] = 'withdrawn';
+				}
+				$rows[ $index ]['token'] = '';
+			}
+		}
+		return $rows;
+	} );
+}
+// Después de la coordinación (10): si está encendida, ella cuenta y detiene primero.
+add_action( 'bsc_contact_withdrawn', 'bsc_abandoned_cart_revoke_on_withdrawn', 20, 1 );
+
 /** Retained, consented snapshots only. Do not rebuild guest journeys from account or network identifiers. */
 function bsc_abandoned_cart_windows( string $from, string $to ): array {
 	$now     = current_time( 'timestamp' );
@@ -294,7 +328,7 @@ function bsc_process_abandoned_carts(): int {
 
 	foreach ( $rows as $row ) {
 		if ( ! is_array( $row ) || ! empty( $row['reminded_at'] ) || ! empty( $row['recovered_at'] )
-			|| ! empty( $row['converted_at'] ) || ! empty( $row['stopped_at'] ) ) {
+			|| ! empty( $row['converted_at'] ) || ! empty( $row['stopped_at'] ) || 'control' === ( $row['group'] ?? '' ) ) {
 			continue;
 		}
 
@@ -325,7 +359,20 @@ function bsc_process_abandoned_carts(): int {
 			continue;
 		}
 
-		$origin  = new DateTimeImmutable( (string) ( $row['updated_at'] ?? $row['created_at'] ?? '' ), function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' ) );
+		// BSC-13: el grupo se fija una vez, antes de la compuerta de contacto, para comparar por asignación.
+		$group = empty( $row['group'] ) ? bsc_abandoned_cart_group( (int) ( $row['customer_id'] ?? 0 ) ) : '';
+		if ( '' !== $group ) {
+			bsc_abandoned_cart_patch_row( $cart_hash, array( 'group' => $group, 'group_at' => time() ) );
+			if ( function_exists( 'bsc_metrics_record_counter' ) ) {
+				bsc_metrics_record_counter( 'abandoned_cart_group_' . $group );
+			}
+			$row = bsc_abandoned_cart_find_row( $cart_hash );
+			if ( null === $row || 'control' === $group ) {
+				continue;
+			}
+		}
+
+		$origin = new DateTimeImmutable( (string) ( $row['updated_at'] ?? $row['created_at'] ?? '' ), function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' ) );
 		$subject = bsc_marketing_reminder_context( $email, $origin->getTimestamp() );
 		if ( function_exists( 'bsc_recovery_tag' ) ) {
 			$subject = bsc_recovery_tag( $subject, bsc_recovery_cart_object( $row ) );

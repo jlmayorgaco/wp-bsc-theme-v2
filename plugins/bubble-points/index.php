@@ -43,6 +43,7 @@ require_once __DIR__ . '/includes/store.php';
 require_once __DIR__ . '/includes/redeem.php';
 require_once __DIR__ . '/includes/benefits.php';
 require_once __DIR__ . '/includes/reconciliation-totals.php';
+require_once __DIR__ . '/includes/aggregate-metrics.php';
 require_once __DIR__ . '/includes/guest-orders.php';
 require_once __DIR__ . '/admin/admin-menu.php';
 require_once __DIR__ . '/admin/admin-actions.php';

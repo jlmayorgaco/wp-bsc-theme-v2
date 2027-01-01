@@ -141,6 +141,10 @@ require_once get_template_directory() . '/emails/bsc-email-previews.php';
 require_once get_template_directory() . '/emails/bsc-followup-emails.php';
 require_once get_template_directory() . '/inc/abandoned-cart.php';
 require_once get_template_directory() . '/inc/recovery-coordination.php';
+// Lote 7 (#92, #94, #93): módulos apagados de fábrica.
+require_once get_template_directory() . '/inc/recovery-resume.php';
+require_once get_template_directory() . '/inc/checkout-measurement.php';
+require_once get_template_directory() . '/inc/product/product-page-baseline.php';
 require_once get_template_directory() . '/inc/repurchase-simulation.php';
 
 if ( class_exists( 'WooCommerce' ) ) {

@@ -55,7 +55,11 @@ function bsc_send_email_from_template( ...$args ) { return true; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function WC() { return $GLOBALS['wc']; }
 function wc_get_order( $id ) { return new WC_Order(); }
-function wc_get_orders( $args ) { return $GLOBALS['pending_orders']; }
+function wc_get_orders( $args ) {
+	// La consulta de compras recientes es la única que filtra por fecha.
+	return isset( $args['date_created'] ) ? ( $GLOBALS['recent_orders'] ?? array() ) : $GLOBALS['pending_orders'];
+}
+function wp_salt( $scheme = 'auth' ) { return 'synthetic-salt'; }
 function wc_get_product( $id ) { return 42 === $id ? new WC_Product() : ( 43 === $id ? new WC_Product( false ) : false ); }
 function wc_add_notice( $message, $type = 'success' ) { $GLOBALS['notices'][] = $message; }
 function wc_notice_count( $type ) { return count( $GLOBALS['notices'] ); }
@@ -354,4 +358,34 @@ $windows = bsc_abandoned_cart_windows( '2000-01-01', '2099-01-01' );
 expect_recovery( 2 === $windows['m30']['eligible'] && 1 === $windows['m30']['unlinked'] && 1 === $windows['m30']['emptied'], 'Immature and legacy snapshots stay out of the 30-minute window' );
 expect_recovery( 1 === $windows['h24']['ordered'] && 1 === $windows['h24']['paid_later'] && ! $windows['h24']['paid'], 'A late payment never changes the 24-hour state' );
 expect_recovery( 1 === $windows['d7']['paid'] && ! $windows['d7']['paid_later'], 'Seven-day window sees the verified late payment' );
+// BSC-13: compra reciente, baja explícita y grupo de control.
+add_filter( 'bsc_cart_reminder_allowed', static fn() => $GLOBALS['gate'] );
+$clock    = 1800000000 + 5 * HOUR_IN_SECONDS;
+$customer = 12;
+$allowed  = true;
+$gate     = true;
+$verified = false;
+$recent_orders = array( 99 );
+expect_recovery( bsc_abandoned_cart_has_recent_purchase( $row ) && ! bsc_abandoned_cart_can_contact( true, $row ), 'A purchase after the snapshot suppresses the reminder' );
+$recent_orders = false;
+expect_recovery( bsc_abandoned_cart_has_recent_purchase( $row ), 'Unreadable purchase history fails closed' );
+$recent_orders = array();
+bsc_abandoned_cart_save_rows( array( $sent ) );
+bsc_abandoned_cart_revoke_on_withdrawn( array( 'user_id' => 12 ) );
+$cart->lines = array();
+expect_recovery( '' === bsc_abandoned_cart_get_rows()[0]['token'] && ! bsc_abandoned_cart_restore( $token ), 'An opt-out revokes a delivered link, even if permission returns' );
+bsc_abandoned_cart_save_rows( array( $row ) );
+expect_recovery( '' === bsc_abandoned_cart_group( 12 ), 'Control group is off by default' );
+$settings['bsc_abandoned_cart_control_percent'] = 50;
+$group = bsc_abandoned_cart_group( 12 );
+expect_recovery( in_array( $group, array( 'control', 'treatment' ), true ) && bsc_abandoned_cart_group( 12 ) === $group, 'Assignment is stable per account' );
+$before  = $mail_attempts;
+$metrics = array();
+bsc_abandoned_cart_scheduled();
+bsc_abandoned_cart_scheduled();
+$assigned = bsc_abandoned_cart_get_rows()[0];
+expect_recovery( $group === $assigned['group'] && 1 === count( array_keys( $metrics, 'abandoned_cart_group_' . $group, true ) ), 'Each snapshot is assigned and counted once' );
+expect_recovery( $mail_attempts - $before === ( 'control' === $group ? 0 : 1 ), 'The control group is never contacted; treatment is contacted once' );
+$report = bsc_abandoned_cart_experiment_report();
+expect_recovery( false === $report['comparable'] && null === $report['groups']['control']['people'] && null === $report['margin'], 'Small or immature groups publish no figures' );
 echo "Cart recovery checks passed: $tests\n";
