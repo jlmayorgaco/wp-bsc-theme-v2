@@ -80,6 +80,21 @@ add_filter( 'page_template', static function ( string $template ): string {
 	return bsc_guide_kind() ? get_template_directory() . '/template-parts/page-guides.php' : $template;
 } );
 
+/** Build the same article markup for editorial validation and the public head. */
+function bsc_guide_article_schema( WP_Post $page, array $data, array $org ): array {
+	return array_merge( $data, array(
+		'@type'            => 'BlogPosting',
+		'headline'         => $data['name'],
+		'author'           => $org,
+		'publisher'        => $org,
+		'image'            => bsc_guide_image( $page ),
+		'inLanguage'       => 'es-CO',
+		'datePublished'    => get_the_date( DATE_W3C, $page ),
+		'dateModified'     => get_the_modified_date( DATE_W3C, $page ),
+		'mainEntityOfPage' => $data['url'],
+	) );
+}
+
 add_action( 'wp_head', static function (): void {
 	if ( ! is_page() || bsc_seo_should_noindex() ) {
 		return;
@@ -121,18 +136,13 @@ add_action( 'wp_head', static function (): void {
 		if ( str_contains( get_queried_object()->post_content, '$30.000 COP' ) ) {
 			$data['offers'] = array( '@type' => 'Offer', 'price' => '30000', 'priceCurrency' => 'COP', 'url' => $url );
 		}
+	} elseif ( 'article' === $kind ) {
+		$data = bsc_guide_article_schema( get_queried_object(), $data, $org );
 	} else {
-		$data['@type'] = 'index' === $kind ? 'Blog' : 'BlogPosting';
+		$data['@type'] = 'Blog';
 		$data['image'] = bsc_guide_image( get_queried_object() );
 		$data['inLanguage'] = 'es-CO';
 		$data['publisher'] = $org;
-		if ( 'article' === $kind ) {
-			$data['headline'] = $data['name'];
-			$data['author'] = $org;
-			$data['datePublished'] = get_the_date( DATE_W3C, get_queried_object_id() );
-			$data['dateModified'] = get_the_modified_date( DATE_W3C, get_queried_object_id() );
-			$data['mainEntityOfPage'] = $url;
-		}
 	}
 	bsc_seo_print_json_ld( $data );
 }, 25 );
@@ -149,6 +159,18 @@ function bsc_guide_selections(): array {
 		'skin1004-o-beauty-of-joseon' => array( 'madagascar-centella-poremizing-deep-cleansing-foam-skin1004', 'green-plum-refreshing-cleanser-beauty-of-joseon' ),
 		'rutina-coreana-principiantes' => array( 'green-plum-refreshing-cleanser-beauty-of-joseon', 'd-panthenol-barrier-soothing-cream-jumiso', 'onion-newpair-sunscreen-mini-isntree' ),
 		'medicube-cremas' => array( 'pdrn-pink-collagen-capsule-cream-medicube', 'collagen-gel-cream-medicube' ),
+		'rutina-coreana-piel-grasa' => array( 'green-plum-refreshing-cleanser-beauty-of-joseon', 'd-panthenol-barrier-soothing-cream-jumiso', 'relief-sun-aqua-fresh-beauty-of-joseon' ),
+		'limpiador-gel-o-espuma' => array( 'green-plum-refreshing-cleanser-beauty-of-joseon', 'madagascar-centella-poremizing-deep-cleansing-foam-skin1004', 'rice-water-bright-foaming-cleanser-the-face-shop' ),
+		'hidratante-antes-del-maquillaje' => array( 'collagen-gel-cream-medicube', 'd-panthenol-barrier-soothing-cream-jumiso' ),
+		'protector-solar-con-color-o-sin-color' => array( 'daily-tinted-fluid-sunscreen-beauty-of-joseon', 'relief-sun-aqua-fresh-beauty-of-joseon' ),
+		'neceser-skincare-viaje' => array( 'onion-newpair-sunscreen-mini-isntree', 'green-plum-refreshing-cleanser-beauty-of-joseon' ),
+		'precio-skincare-por-mililitro' => array( 'd-panthenol-barrier-soothing-cream-jumiso', 'collagen-gel-cream-medicube' ),
+		'rutina-coreana-noche-dos-pasos' => array( 'rice-water-bright-foaming-cleanser-the-face-shop', 'd-panthenol-barrier-soothing-cream-jumiso', 'collagen-gel-cream-medicube' ),
+		'skincare-mini-o-tamano-completo' => array( 'onion-newpair-sunscreen-mini-isntree' ),
+		'como-usar-tonico-coreano' => array( 'green-plum-refreshing-cleanser-beauty-of-joseon', 'd-panthenol-barrier-soothing-cream-jumiso' ),
+		'protector-solar-barra-o-crema' => array( 'cotton-soft-sun-stick-tocobo', 'aloe-soothing-sun-cream-cosrx' ),
+		'skincare-para-regalar' => array( 'collagen-gel-cream-medicube', 'pdrn-pink-collagen-capsule-cream-medicube' ),
+		'reponer-skincare-agotado' => array( 'green-plum-refreshing-cleanser-beauty-of-joseon', 'madagascar-centella-poremizing-deep-cleansing-foam-skin1004', 'rice-water-bright-foaming-cleanser-the-face-shop' ),
 	);
 }
 

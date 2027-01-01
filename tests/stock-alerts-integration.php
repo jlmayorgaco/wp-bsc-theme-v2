@@ -21,6 +21,19 @@ delete_option( BSC_STOCK_ALERTS_OPTION );
 $row = static fn( $stock, $views = 0, $failed = 0, $active = true ) => array( 'name' => 'Producto de prueba', 'stock' => $stock, 'active' => $active, 'views' => $views, 'failed' => $failed );
 $run = static fn( array $rows, int $searches = 0 ) => bsc_stock_alerts_run( array( 'rows' => $rows, 'no_result_searches' => $searches ), '2030-01-01 08:00' );
 
+$quote = array( 'price' => 4000000, 'cost' => 2000000, 'variable' => 300, 'logistics' => 400, 'fx' => 1, 'lead' => 4, 'expires' => '2030-01-31', 'supplier' => 'Proveedor privado' );
+$cases = array(
+	'P1' => $row( 0, 12 ), 'P2' => $row( 0, 12 ), 'P3' => $row( 0, 12 ), 'P4' => $row( 0, 12 ),
+	'P5' => $row( 0, 0, 1 ), 'P6' => $row( 0, 0 ) + array( 'people' => 1 ),
+);
+$quotes = array( 'P2' => $quote, 'P3' => array( 'lead' => 12 ) + $quote, 'P4' => array( 'price' => 9999999, 'expires' => '2029-12-31' ) + $quote );
+$ordered = bsc_stock_alerts_evaluate( $cases, array(), bsc_stock_alerts_config(), '2030-01-01 08:00', array( 'quotes' => $quotes ) );
+$c( array( 'P5', 'P6', 'P3', 'P2', 'P1', 'P4' ) === array_keys( $ordered['open'] ), 'intentos y personas antes que vistas, desempate por margen y plazo, sin premiar cotizaciones vencidas' );
+$c( ! str_contains( wp_json_encode( $ordered ), 'Proveedor privado' ) && ! str_contains( wp_json_encode( $ordered ), '4000000' ), 'el informe compartido no almacena datos de compra ni proveedores' );
+$quotes['P1'] = array( 'cost' => 'incompleto' ) + $quote;
+$fallback = bsc_stock_alerts_evaluate( $cases, $ordered['open'], bsc_stock_alerts_config(), '2030-01-01 08:00', array( 'quotes' => $quotes ) );
+$c( $ordered === $fallback, 'un dato de compras inválido no interrumpe ni altera las alertas de stock' );
+
 $r = $run( array( 'P900001' => $row( 20 ) ) );
 $c( ! $r['open'], 'stock sano: sin alertas' );
 $r = $run( array( 'P900001' => $row( 2 ) ) );

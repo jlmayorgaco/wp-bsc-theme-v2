@@ -200,6 +200,25 @@ try {
 	$c( is_array( $data ) && array( 'currency', 'item_list_id', 'item_list_name', 'items' ) === ( static function ( $k ) { sort( $k ); return $k; } )( array_keys( $data ) )
 		&& ! preg_match( '/Piel sensible|Acn\\\\u00e9 y poros|Acné y poros|bsc_piel|bsc_necesidad|bsc_tope|"piel"|"necesidad"/u', $json ), 'analytics payload holds no answers' );
 	$js = (string) file_get_contents( get_theme_file_path( 'js/analytics.js' ) );
+	$c( str_contains( $html, 'bsc_list=skin_guide' ) && str_contains( $html, 'referrerpolicy="no-referrer"' ), 'la ficha recibe solo el identificador de lista sin respuestas en el referente' );
+	$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone)';
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	$_COOKIE[ BSC_FUNNEL_COOKIE ] = bin2hex( random_bytes( 12 ) );
+	$ep = bsc_funnel_current_episode( false );
+	$_GET = array( 'bsc_list' => 'skin_guide' );
+	$choice = wc_get_product( $products['S2'] );
+	bsc_product_list_visit( $choice );
+	$_GET = array();
+	bsc_product_list_cart( 'sample', $choice->get_id() );
+	$event = bsc_cart_event_item( array( 'data' => $choice, 'key' => 'sample', 'product_id' => $choice->get_id() ), 1 );
+	$c( 'skin_guide' === ( $event['item_list_id'] ?? '' ), 'la bolsa conserva la selección de guía' );
+	$_SERVER['HTTP_REFERER'] = get_term_link( $choice->get_category_ids()[0], 'product_cat' );
+	$c( 'catalog' === bsc_product_list_origin( $choice ), 'una categoría propia se reconoce independientemente de la guía' );
+	$_SERVER['HTTP_REFERER'] = 'https://example.invalid/otra/';
+	$c( '' === bsc_product_list_origin( $choice ), 'no se atribuyen páginas externas a la categoría' );
+	delete_transient( 'bsc_pick_' . $ep . '_' . $choice->get_id() );
+	delete_transient( 'bsc_line_' . $ep . '_' . md5( 'sample' ) );
+	unset( $_COOKIE[ BSC_FUNNEL_COOKIE ], $_COOKIE['bsc_analytics_consent'], $_SERVER['HTTP_REFERER'] );
 	$c( (bool) preg_match( '/function pushEcommerceEvent\([^)]*\)\s*\{\s*if \(!hasAnalyticsConsent\(\)\) return;/', $js )
 		&& (bool) preg_match( "/data-bsc-guide-item[\\s\\S]{0,400}pushEcommerceEvent\\('select_item'/", $js ), 'guide select_item goes through the consent gate' );
 } catch ( Throwable $e ) {

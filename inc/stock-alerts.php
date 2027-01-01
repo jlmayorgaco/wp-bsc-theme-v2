@@ -169,7 +169,23 @@ function bsc_stock_alerts_evaluate( array $rows, array $open, array $cfg, string
 		}
 		$closed[ $key ] = $alert + array( 'closed' => $data_date );
 	}
-	uasort( $now_open, static fn( $a, $b ) => ( $b['severity'] <=> $a['severity'] ) ?: ( ( $b['views'] + 5 * $b['failed'] ) <=> ( $a['views'] + 5 * $a['failed'] ) ) );
+	// Never persist the buying ledger, supplier names or financial amounts on the shared alerts panel.
+	$rank = array();
+	foreach ( $now_open as $ref => $alert ) {
+		$quote = $extra['quotes'][ $ref ] ?? array();
+		$priced = isset( $quote['price'], $quote['variable'], $quote['cost'], $quote['fx'], $quote['logistics'], $quote['lead'], $quote['expires'] )
+			&& is_string( $quote['expires'] ) && $quote['expires'] >= substr( $data_date, 0, 10 )
+			&& is_numeric( $quote['price'] ) && is_numeric( $quote['variable'] ) && is_numeric( $quote['logistics'] )
+			&& is_numeric( $quote['cost'] ) && is_numeric( $quote['fx'] ) && is_numeric( $quote['lead'] )
+			&& $quote['cost'] > 0 && $quote['fx'] > 0 && $quote['lead'] >= 0;
+		$margin = $priced ? $quote['price'] - $quote['variable'] - (int) round( $quote['cost'] * $quote['fx'] ) - $quote['logistics'] : 0;
+		$rank[ $ref ] = array(
+			$alert['severity'], $alert['failed'], $alert['signals']['personas'] ?? 0,
+			$alert['signals']['ventas'] ?? 0, $alert['views'],
+			max( 0, $margin ), $margin > 0 ? (int) $quote['lead'] : 0,
+		);
+	}
+	uksort( $now_open, static fn( $a, $b ) => $rank[ $b ] <=> $rank[ $a ] );
 	return array( 'open' => $now_open, 'closed' => $closed );
 }
 
@@ -229,7 +245,20 @@ function bsc_stock_alerts_collect(): array {
 			$no_result += (int) ( $counters['search_no_results'] ?? 0 );
 		}
 	}
-	return array( 'rows' => $rows, 'no_result_searches' => $no_result );
+	$quotes = array();
+	if ( get_option( 'bsc_bi_schema' ) && 'COP' === get_woocommerce_currency() ) {
+		try {
+			$today = wp_date( 'Y-m-d' );
+			$book = BSC_Business_Ledger::load( $today );
+			foreach ( array_intersect_key( $book['quote'] ?? array(), $rows ) as $ref => $history ) {
+				$quotes[ $ref ] = BSC_Business_Ledger::at( $history, $today );
+			}
+		} catch ( Throwable $error ) {
+			// Inventory alerts remain available when purchasing inputs are temporarily unavailable.
+			$quotes = array();
+		}
+	}
+	return array( 'rows' => $rows, 'no_result_searches' => $no_result, 'quotes' => $quotes );
 }
 
 /** Corre la revisión. $collected permite simularla con datos sintéticos. */
@@ -246,6 +275,7 @@ function bsc_stock_alerts_run( ?array $collected = null, ?string $data_date = nu
 			throw new RuntimeException( 'inventario_vacio' );
 		}
 		$extra['no_result_searches'] = $collected['no_result_searches'] ?? 0;
+		$extra['quotes'] = $collected['quotes'] ?? array();
 		$rows = $collected['rows'];
 	} catch ( Throwable $e ) {
 		$rows  = array();
@@ -293,6 +323,7 @@ function bsc_reports_tab_alertas(): void {
 		'sync_error' => 'Error de lectura', 'busquedas_sin_resultado' => 'Búsquedas sin resultado',
 	);
 	echo '<h2>Alertas de stock y demanda</h2>';
+	echo '<p>Dentro de cada nivel se priorizan intentos rechazados, personas en espera, unidades vendidas y vistas, en ese orden. En empate se revisa primero el mayor margen unitario positivo y luego el plazo más largo entre cotizaciones vigentes. Sin cotización se mantiene la alerta.</p>';
 	echo '<p>Avisos internos para el equipo. No se envía nada a clientes ni se crean órdenes de compra. Las vistas y búsquedas son señales de interés; «personas» cuenta contactos con permiso que pidieron aviso; «ventas» son unidades en pedidos pagados. No se guardan datos de clientes.</p>';
 	echo '<p>El stock negativo o inconsistente lo alerta <a href="' . esc_url( admin_url( 'admin.php?page=bsc-store-health' ) ) . '">Salud de la tienda</a>; aquí no se duplica.</p>';
 	if ( ! $cfg['enabled'] ) {

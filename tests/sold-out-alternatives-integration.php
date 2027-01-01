@@ -93,6 +93,37 @@ try {
 	$c( ! str_contains( $html, 'data-bsc-alternative-gone' ), 'agotado: sin aviso de sustituto agotado si no se llegó desde un sustituto' );
 	$c( str_contains( $card( $source ), 'bsc__card-alternatives' ), 'agotado: la tarjeta ofrece ver opciones disponibles' );
 
+	// A list selection is credited only to the chosen cart line in a consented episode.
+	$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone)';
+	$_GET = array( 'bsc_alt' => (string) $source->get_id() );
+	$_COOKIE[ BSC_FUNNEL_COOKIE ] = bin2hex( random_bytes( 12 ) );
+	$ep = bsc_funnel_current_episode( false );
+	$key = 'fixture-alternative';
+	$_COOKIE['bsc_analytics_consent'] = 'denied';
+	bsc_product_list_visit( $alt_a );
+	$c( false === get_transient( 'bsc_pick_' . $ep . '_' . $alt_a->get_id() ), 'sin permiso no queda rastro de la elección' );
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	bsc_product_list_visit( $alt_a );
+	$_GET = array();
+	bsc_product_list_cart( $key, $alt_a->get_id() );
+	$c( '' === bsc_product_list_for_line( $key, $alt_b->get_id() ) && '' === bsc_product_list_for_line( 'otra', $alt_a->get_id() ), 'la elección no se atribuye a otro producto o presentación' );
+	$line = new WC_Order_Item_Product();
+	$line->set_product( $alt_a );
+	$line->set_quantity( 1 );
+	$line->set_total( 59000 );
+	$order = new WC_Order();
+	do_action( 'woocommerce_checkout_create_order_line_item', $line, $key, array(), $order );
+	$order->add_item( $line );
+	$items = bsc_ga4_order_items( $order );
+	$c( 'sold_out_alternatives' === ( $items[0]['item_list_id'] ?? '' ) && 59000.0 === $items[0]['price'], 'la línea de compra conserva la lista de sustitutos y el precio cobrado' );
+	$_COOKIE['bsc_analytics_consent'] = 'denied';
+	$c( '' === bsc_product_list_for_line( $key, $alt_a->get_id() ), 'retirar el permiso antes de pagar impide atribuir la línea' );
+	delete_transient( 'bsc_pick_' . $ep . '_' . $alt_a->get_id() );
+	do_action( 'woocommerce_cart_item_removed', $key, WC()->cart );
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	$c( '' === bsc_product_list_for_line( $key, $alt_a->get_id() ), 'al quitar el producto se descarta la atribución de la línea' );
+	unset( $_COOKIE[ BSC_FUNNEL_COOKIE ], $_COOKIE['bsc_analytics_consent'] );
+
 	// Revalidar al tocar: otra compra se lleva la última unidad entre la vista y el toque.
 	wc_update_product_stock( $alt_a, 0, 'set' );
 	$alt_a = wc_get_product( $alt_a->get_id() );
@@ -100,6 +131,7 @@ try {
 	$c( bsc_should_bypass_page_cache(), 'toque: la ficha del sustituto se pide sin caché de página' );
 	$tapped = wc_get_product( $alt_a->get_id() );
 	$c( ! $tapped->is_in_stock() && $source->get_id() === bsc_product_alternative_origin( $tapped ), 'toque: el servidor lee el inventario actual del sustituto' );
+	$c( '' === bsc_product_list_origin( $tapped ), 'un sustituto recién agotado no se atribuye a una venta' );
 	$landing = $help( $tapped );
 	$c( str_contains( $landing, 'data-bsc-alternative-gone' ) && str_contains( $landing, 'No agregamos nada a tu carrito' ), 'toque: se informa que el sustituto se agotó' );
 	$c( false === WC()->cart->add_to_cart( $tapped->get_id(), 1 ) && $cart_before === WC()->cart->get_cart_contents_count(), 'toque: WooCommerce rechaza agregar el sustituto agotado' );
