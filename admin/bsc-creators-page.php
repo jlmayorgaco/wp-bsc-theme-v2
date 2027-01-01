@@ -34,12 +34,13 @@ function bsc_creators_user_can_manage(): bool {
 }
 
 function bsc_creators_get_applications(): array {
-	$applications = get_option( 'bsc_creator_applications', array() );
-	return is_array( $applications ) ? array_values( $applications ) : array();
+	return array_values( bsc_leads_rows( 'bsc_creator_applications' ) );
 }
 
 function bsc_creators_save_applications( array $applications ): void {
-	update_option( 'bsc_creator_applications', array_values( $applications ), false );
+	if ( ! bsc_leads_save( 'bsc_creator_applications', $applications ) ) {
+		wp_die( esc_html__( 'No se pudo guardar el cambio. Recarga la página e intenta nuevamente.', 'bsc-2-0' ) );
+	}
 }
 
 function bsc_creators_status_options(): array {

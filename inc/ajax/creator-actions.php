@@ -1,6 +1,8 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+require_once dirname( __DIR__ ) . '/form-mail-queue.php';
+
 add_action( 'wp_ajax_bsc_creator_apply', 'bsc_creator_apply' );
 add_action( 'wp_ajax_nopriv_bsc_creator_apply', 'bsc_creator_apply' );
 
@@ -34,6 +36,19 @@ function bsc_get_creator_email_recipient(): string {
 	return (string) get_option( 'admin_email' );
 }
 
+/** Aviso interno de una solicitud guardada; lo usan el envío inicial y los reintentos. */
+function bsc_creator_notification( array $row ): array {
+	return array(
+		'to'      => bsc_get_creator_email_recipient(),
+		'subject' => '[Bubble Creators] Nueva solicitud - ' . $row['nombre'],
+		'body'    => "Nueva solicitud Bubble Creator\n\nNombre: {$row['nombre']}\nEmail: {$row['email']}\nInstagram: {$row['instagram']}\nTikTok: {$row['tiktok']}\nMensaje:\n{$row['mensaje']}\n\nFecha: {$row['date']}",
+		'headers' => array(
+			'Content-Type: text/plain; charset=UTF-8',
+			'Reply-To: ' . $row['nombre'] . ' <' . $row['email'] . '>',
+		),
+	);
+}
+
 function bsc_creator_apply() {
 	check_ajax_referer( 'bsc_ajax_action', 'nonce' );
 
@@ -48,15 +63,15 @@ function bsc_creator_apply() {
 	}
 
 	if (!is_email( $email )) {
-		wp_send_json_error( array( 'message' => 'Por favor ingresa un correo electronico valido.' ) );
+		wp_send_json_error( array( 'message' => 'Por favor ingresa un correo electrónico válido.', 'field' => 'email' ) );
 	}
 
 	if (!bsc_creator_is_platform_url( $instagram, 'instagram.com' )) {
-		wp_send_json_error( array( 'message' => 'Por favor ingresa un link valido de Instagram.' ) );
+		wp_send_json_error( array( 'message' => 'Por favor ingresa un link válido de Instagram.', 'field' => 'instagram' ) );
 	}
 
 	if (!bsc_creator_is_platform_url( $tiktok, 'tiktok.com' )) {
-		wp_send_json_error( array( 'message' => 'Por favor ingresa un link valido de TikTok.' ) );
+		wp_send_json_error( array( 'message' => 'Por favor ingresa un link válido de TikTok.', 'field' => 'tiktok' ) );
 	}
 
 	if ( function_exists( 'bsc_rate_limit' ) ) {
@@ -64,8 +79,7 @@ function bsc_creator_apply() {
 	}
 
 	if ( ! bsc_form_data_lock() ) { wp_send_json_error( array( 'message' => 'Intenta nuevamente en unos segundos.' ), 503 ); }
-	$applications   = get_option( 'bsc_creator_applications', array() );
-	$applications   = is_array( $applications ) ? $applications : array();
+	$applications   = bsc_leads_rows( 'bsc_creator_applications' );
 	foreach ( $applications as $previous ) {
 		if ( is_array( $previous ) && 'new' === ( $previous['status'] ?? 'new' ) && strtolower( (string) ( $previous['email'] ?? '' ) ) === strtolower( $email ) ) {
 			BSC_DB_Lock::release( 'form-data' );
@@ -73,7 +87,7 @@ function bsc_creator_apply() {
 		}
 	}
 	$application_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'creator_', true );
-	$applications[] = array_merge(
+	$row = array_merge(
 		array(
 			'id'        => $application_id,
 			'nombre'    => $nombre,
@@ -88,41 +102,25 @@ function bsc_creator_apply() {
 		),
 		function_exists( 'bsc_privacy_form_metadata' ) ? bsc_privacy_form_metadata() : array()
 	);
+	$applications[] = $row;
+	$cap            = bsc_leads_cap( 'bsc_creator_applications' );
 	$applications   = function_exists( 'bsc_privacy_prune_rows' )
-		? bsc_privacy_prune_rows( $applications, 1000 )
-		: array_slice( array_values( $applications ), -1000 );
+		? bsc_privacy_prune_rows( $applications, $cap )
+		: array_slice( array_values( $applications ), -$cap );
 
-	update_option( 'bsc_creator_applications', $applications, false );
+	$stored = bsc_leads_save( 'bsc_creator_applications', $applications );
 	BSC_DB_Lock::release( 'form-data' );
+	if ( ! $stored ) {
+		wp_send_json_error( array( 'message' => 'No pudimos registrar tu solicitud. Intenta nuevamente en unos minutos.' ), 503 );
+	}
 
-	$creator_email = bsc_get_creator_email_recipient();
-	$body          = "Nueva solicitud Bubble Creator\n\n";
-	$body         .= "Nombre: {$nombre}\n";
-	$body         .= "Email: {$email}\n";
-	$body         .= "Instagram: {$instagram}\n";
-	$body         .= "TikTok: {$tiktok}\n";
-	$body         .= "Mensaje:\n{$mensaje}\n\n";
-	$body         .= 'Fecha: ' . current_time( 'mysql' );
-
-	$headers = array(
-		'Content-Type: text/plain; charset=UTF-8',
-		'Reply-To: ' . $nombre . ' <' . $email . '>',
-	);
-
-	$sent = wp_mail( $creator_email, '[Bubble Creators] Nueva solicitud - ' . $nombre, $body, $headers );
-	if ( $sent && bsc_form_data_lock() ) {
-		$current = get_option( 'bsc_creator_applications', array() );
-		foreach ( is_array( $current ) ? $current : array() as $index => $row ) {
-			if ( is_array( $row ) && $application_id === ( $row['id'] ?? '' ) ) {
-				$current[ $index ]['mail_sent'] = true;
-				update_option( 'bsc_creator_applications', $current, false );
-				break;
-			}
-		}
-		BSC_DB_Lock::release( 'form-data' );
-	} elseif ( ! $sent ) {
+	$mail = bsc_creator_notification( $row );
+	if ( wp_mail( $mail['to'], $mail['subject'], $mail['body'], $mail['headers'] ) ) {
+		bsc_form_mail_mark_sent( 'creators', $application_id );
+	} else {
+		bsc_form_mail_schedule( 'creators', $application_id );
 		error_log( 'BSC creators: el aviso por correo fallo; la solicitud quedo guardada.' );
 	}
 
-	wp_send_json_success( array( 'message' => 'Gracias por tu solicitud. El equipo de BSC revisara tu perfil y se pondra en contacto contigo pronto.' ) );
+	wp_send_json_success( array( 'message' => 'Gracias por tu solicitud. El equipo de BSC revisará tu perfil y se pondrá en contacto contigo pronto.' ) );
 }

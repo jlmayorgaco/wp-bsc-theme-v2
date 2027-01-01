@@ -4,6 +4,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/form-lead-store.php';
+
 function bsc_newsletter_status_options(): array {
 	return array(
 		'new'       => 'Nuevo',
@@ -55,11 +57,7 @@ function bsc_newsletter_normalize_subscriber( $subscriber ): array {
 }
 
 function bsc_newsletter_get_subscribers(): array {
-	$subscribers = get_option( 'bsc_newsletter_subscribers', array() );
-
-	if ( ! is_array( $subscribers ) ) {
-		return array();
-	}
+	$subscribers = bsc_leads_rows( 'bsc_newsletter_subscribers' );
 
 	$normalized = array_map( 'bsc_newsletter_normalize_subscriber', $subscribers );
 
@@ -71,10 +69,11 @@ function bsc_newsletter_get_subscribers(): array {
 	);
 }
 
-function bsc_newsletter_save_subscribers( array $subscribers ): void {
+function bsc_newsletter_save_subscribers( array $subscribers ): bool {
+	$cap         = bsc_leads_cap( 'bsc_newsletter_subscribers' );
 	$subscribers = function_exists( 'bsc_privacy_prune_rows' )
-		? bsc_privacy_prune_rows( $subscribers, 1000 )
-		: array_slice( array_values( $subscribers ), -1000 );
+		? bsc_privacy_prune_rows( $subscribers, $cap )
+		: array_slice( array_values( $subscribers ), -$cap );
 
-	update_option( 'bsc_newsletter_subscribers', array_values( $subscribers ), false );
+	return bsc_leads_save( 'bsc_newsletter_subscribers', $subscribers );
 }

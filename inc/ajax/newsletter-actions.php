@@ -10,7 +10,7 @@ function bsc_newsletter_subscribe() {
 	$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 
 	if (empty( $email ) || !is_email( $email )) {
-		wp_send_json_error( array( 'message' => 'Por favor ingresa un correo electronico valido.' ) );
+		wp_send_json_error( array( 'message' => 'Por favor ingresa un correo electrónico válido.' ) );
 	}
 
 	// DEM-05: solo con el interruptor encendido y desde el formulario de la oferta.
@@ -30,7 +30,7 @@ function bsc_newsletter_subscribe() {
 	if (in_array( strtolower( $email ), $existing, true )) {
 		$offer = $wants_offer ? bsc_fpo_offer_response( $email ) : array();
 		BSC_DB_Lock::release( 'form-data' );
-		wp_send_json_success( $offer ? $offer : array( 'message' => 'Ya eres parte de la comunidad BSC. Pronto tendras novedades.' ) );
+		wp_send_json_success( $offer ? $offer : array( 'message' => 'Ya eres parte de la comunidad BSC. Pronto tendrás novedades.' ) );
 	}
 
 	$subscribers[] = array_merge(
@@ -43,8 +43,11 @@ function bsc_newsletter_subscribe() {
 		),
 		function_exists( 'bsc_privacy_form_metadata' ) ? bsc_privacy_form_metadata() : array()
 	);
-	bsc_newsletter_save_subscribers( $subscribers );
-	$offer = $wants_offer ? bsc_fpo_offer_response( $email ) : array();
+	if ( ! bsc_newsletter_save_subscribers( $subscribers ) ) {
+		BSC_DB_Lock::release( 'form-data' );
+		wp_send_json_error( array( 'message' => 'No pudimos registrar tu correo. Intenta nuevamente en unos minutos.' ), 503 );
+	}
+	$offer = $wants_offer ?bsc_fpo_offer_response( $email ) : array();
 	BSC_DB_Lock::release( 'form-data' );
 
 	$admin_email = get_option( 'admin_email' );
@@ -59,5 +62,5 @@ function bsc_newsletter_subscribe() {
 		error_log( 'BSC newsletter: el aviso interno no se pudo enviar; la suscripcion quedo guardada.' );
 	}
 
-	wp_send_json_success( $offer ? $offer : array( 'message' => 'Bienvenido a la comunidad BSC. Pronto tendras novedades exclusivas.' ) );
+	wp_send_json_success( $offer ? $offer : array( 'message' => 'Bienvenido a la comunidad BSC. Pronto tendrás novedades exclusivas.' ) );
 }

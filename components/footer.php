@@ -119,6 +119,7 @@ $checkout_aria_label  = sprintf(
 		<a
 			href="https://www.instagram.com/bubbles.skincare/"
 			target="_blank"
+			rel="noopener noreferrer"
 			aria-label="Instagram"
 			class="footer__social-icon footer__social-icon--instagram"
 		>
@@ -127,6 +128,7 @@ $checkout_aria_label  = sprintf(
 		<a
 			href="https://www.tiktok.com/@bubblesskincare"
 			target="_blank"
+			rel="noopener noreferrer"
 			aria-label="TikTok"
 			class="footer__social-icon footer__social-icon--tiktok"
 		>

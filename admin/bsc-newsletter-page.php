@@ -62,7 +62,9 @@ function bsc_newsletter_handle_admin_actions(): void {
 				$subscribers[ $index ]['notes']      = $notes;
 				$subscribers[ $index ]['updated_at'] = current_time( 'mysql' );
 				$subscribers[ $index ]['updated_by'] = get_current_user_id();
-				bsc_newsletter_save_subscribers( $subscribers );
+				if ( ! bsc_newsletter_save_subscribers( $subscribers ) ) {
+					wp_die( esc_html__( 'No se pudo guardar el cambio. Recarga la página e intenta nuevamente.', 'bsc-2-0' ) );
+				}
 			}
 
 			wp_safe_redirect(
@@ -83,7 +85,9 @@ function bsc_newsletter_handle_admin_actions(): void {
 				? bsc_privacy_delete_indexed_row( bsc_newsletter_get_subscribers(), $index )
 				: array_values( array_diff_key( bsc_newsletter_get_subscribers(), array( $index => true ) ) );
 
-			bsc_newsletter_save_subscribers( $subscribers );
+			if ( ! bsc_newsletter_save_subscribers( $subscribers ) ) {
+				wp_die( esc_html__( 'No se pudo eliminar el registro. Recarga la página e intenta nuevamente.', 'bsc-2-0' ) );
+			}
 
 			wp_safe_redirect(
 				add_query_arg(

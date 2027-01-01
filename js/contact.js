@@ -11,12 +11,23 @@
     var $submit = $('#bsc-contact-submit');
     var $notice = $('#bsc-contact-notice');
 
+    // Visible antes de escribir: una región oculta no se anuncia de forma fiable.
     function showNotice(message, isSuccess) {
       $notice
         .removeClass('bsc__contact-notice--success bsc__contact-notice--error')
         .addClass(isSuccess ? 'bsc__contact-notice--success' : 'bsc__contact-notice--error')
-        .text(message)
-        .show();
+        .attr('role', isSuccess ? 'status' : 'alert')
+        .show()
+        .text(message);
+    }
+
+    function markInvalid(field) {
+      if (['name', 'email', 'message'].indexOf(field) === -1) {
+        return;
+      }
+      $('#bsc-contact-' + field)
+        .attr({ 'aria-invalid': 'true', 'aria-describedby': 'bsc-contact-notice' })
+        .trigger('focus');
     }
 
     $('#bsc-contact-status').on('submit', function (event) {
@@ -38,6 +49,7 @@
     $form.on('submit', function (event) {
       event.preventDefault();
       $notice.hide();
+      $form.find('[aria-invalid]').removeAttr('aria-invalid aria-describedby');
       $submit.prop('disabled', true).text('Enviando…');
 
       $.post(bsc_ajax.ajax_url, {
@@ -64,6 +76,7 @@
               : 'Error al enviar. Intenta nuevamente.';
 
           showNotice(message, false);
+          markInvalid(response && response.data && response.data.field);
         })
         .fail(function () {
           showNotice('Error de conexión. Por favor intenta nuevamente.', false);

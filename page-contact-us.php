@@ -14,7 +14,7 @@ get_header();
 
 <main class="bsc bsc__page page-contact-us">
 	<section class="bsc__contact-hero" aria-labelledby="bsc-contact-title">
-		<img class="bsc__contact-hero__mark" src="<?php echo esc_url( $theme_uri ); ?>/images/bsc_profile_logo.png" alt="" aria-hidden="true">
+		<img class="bsc__contact-hero__mark" src="<?php echo esc_url( $theme_uri ); ?>/images/bsc_profile_logo.png" width="370" height="232" alt="" aria-hidden="true">
 		<h1 id="bsc-contact-title" class="bsc__title"><strong>Tienda de skincare coreano</strong> en Bogotá</h1>
 		<p class="bsc__description">
 			Para comprar en el showroom, <strong>agenda tu visita</strong> en la <strong><?php echo esc_html( BSC_SHOWROOM_STREET ); ?></strong>.<br>
