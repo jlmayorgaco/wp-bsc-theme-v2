@@ -14,6 +14,7 @@ const ignoredDirs = new Set([
 const scannedExtensions = new Set(['.php', '.js', '.scss', '.css']);
 const requiredLocalAssets = [
   'vendor/fontawesome/all.min.css',
+  'vendor/fontawesome/bsc-icons.min.css',
   'vendor/swiper/swiper-bundle.min.css',
   'vendor/swiper/swiper-bundle.min.js',
   'vendor/webfonts/fa-brands-400.woff2',

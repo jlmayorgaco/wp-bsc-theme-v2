@@ -34,13 +34,13 @@ add_filter( 'template_include', 'bsc_skip_unused_cart_block_prefetch', 99 );
 function bsc_home_slides_query(): WP_Query {
 	static $query = null;
 	if ( null === $query ) {
-		$query = new WP_Query( array(
+		$query = new WP_Query( bsc_offer_filter_slides_args( array(
 			'post_type'      => 'home_slide',
 			'post_status'    => 'publish',
 			'posts_per_page' => 10,
 			'orderby'        => array( 'menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'ASC' ),
 			'no_found_rows'  => true,
-		) );
+		) ) );
 	}
 	return clone $query;
 }
@@ -98,19 +98,20 @@ function bsc_uses_landing_assets(): bool {
 }
 
 add_action( 'wp_enqueue_scripts', static function () {
-	if ( ! bsc_uses_landing_assets() ) {
+	$campaign = function_exists( 'bsc_campaign_landing_is_current' ) && bsc_campaign_landing_is_current();
+	if ( ! bsc_uses_landing_assets() && ! $campaign && ( ! is_page( 'contact-us' ) || is_customize_preview() || is_admin() ) ) {
 		return;
 	}
 
 	// These are the legacy plugin's widgets. Keep WooCommerce and the theme's cart and tabs.
-	// Product hearts on the home page still rely on spacing from this stylesheet.
-	if ( ! is_front_page() ) {
+	// Product hearts on the home page and campaign entry cards still rely on spacing from this stylesheet.
+	if ( ! is_front_page() && ! is_page( 'contact-us' ) && ! $campaign ) {
 		wp_dequeue_style( 'bsc-plugin-styles' );
 	}
 	foreach ( array( 'bsc-filter-multicheck-style', 'bsc-fixed-carousel', 'bsc-tabs-carousel', 'wc-bsc-shortcode-styles' ) as $handle ) {
 		wp_dequeue_style( $handle );
 	}
-	foreach ( array( 'bsc-ajax-script', 'bsc_wc_shop_product_filters_script', 'bsc-filter-multicheck-script', 'bsc-tabs-carousel-js' ) as $handle ) {
+	foreach ( array( 'bsc-ajax-script', 'bsc_wc_shop_product_filters_script', 'bsc-filter-multicheck-script', 'bsc-tabs-carousel-js', 'bsc-filter-slider-script' ) as $handle ) {
 		wp_dequeue_script( $handle );
 	}
 }, 110 );
@@ -137,7 +138,7 @@ function bsc_should_bypass_page_cache(): bool {
 		return true;
 	}
 
-	foreach ( array( 'wc-ajax', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
+	foreach ( array( 'wc-ajax', 'bsc_option', 'bsc_alt', 'bsc_list', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
 		if ( isset( $_GET[ $query_arg ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cache routing only; no state is changed.
 			return true;
 		}
@@ -195,11 +196,25 @@ function bsc_frontend_page_cache_headers( array $headers ): array {
 		return $headers;
 	}
 
-	$headers['Cache-Control']   = 'public, max-age=0, s-maxage=300, stale-while-revalidate=30';
-	if ( function_exists( 'is_product' ) && is_product() ) {
-		$headers['Cache-Control'] = 'public, max-age=0, s-maxage=300, must-revalidate';
+	$ttl = 300;
+	// The home must expire with the next slide boundary (inc/offer-schedule.php) and pages that
+	// promote workshops with the next date they show.
+	if ( function_exists( 'bsc_offer_cache_ttl' ) && ! is_admin() && is_front_page() ) {
+		$ttl = bsc_offer_cache_ttl( $ttl );
 	}
-	$headers['X-Accel-Expires'] = '300';
+	if ( function_exists( 'bsc_workshops_cache_ttl' ) && ! is_admin()
+		&& ( is_front_page() || ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) ) ) {
+		$ttl = bsc_workshops_cache_ttl( $ttl );
+	}
+	// Campaign entry pages expire at their next start or end (inc/campaign-landing.php).
+	if ( function_exists( 'bsc_campaign_landing_cache_ttl' ) ) {
+		$ttl = bsc_campaign_landing_cache_ttl( $ttl );
+	}
+	$headers['Cache-Control']   = "public, max-age=0, s-maxage={$ttl}, stale-while-revalidate=" . ( $ttl < 300 ? 0 : 30 );
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$headers['Cache-Control'] = "public, max-age=0, s-maxage={$ttl}, must-revalidate";
+	}
+	$headers['X-Accel-Expires'] = (string) $ttl;
 	unset( $headers['Pragma'], $headers['Expires'] );
 
 	return $headers;

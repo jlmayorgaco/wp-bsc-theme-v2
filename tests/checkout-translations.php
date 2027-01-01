@@ -61,6 +61,9 @@ foreach ( array( 'en_US', 'es_ES', 'es_CO' ) as $locale ) {
 	bsc_assert_copy( 'Elegir' === bsc_checkout_spanish_fallback( 'Elegir', 'Select an option…' ), 'Respect installed translations' );
 	bsc_assert_copy( 'Código' === bsc_checkout_spanish_fallback( 'Código', 'Código' ), 'Unrelated message' );
 	bsc_assert_copy( 'El campo Ciudad es obligatorio.' === sprintf( bsc_checkout_spanish_fallback( '%s is a required field.', '%s is a required field.' ), 'Ciudad' ), 'Validation' );
+	bsc_assert_copy( 'El campo Cédula es obligatorio.' === sprintf( bsc_checkout_spanish_fallback( '%s is a required field.', '%s is a required field.' ), sprintf( bsc_checkout_validation_prefix( 'Billing %s', 'Billing %s', 'checkout-validation' ), 'Cédula' ) ), 'Billing prefix in validation' );
+	bsc_assert_copy( 'Ciudad de envío' === sprintf( bsc_checkout_validation_prefix( 'Shipping %s', 'Shipping %s', 'checkout-validation' ), 'Ciudad' ), 'Shipping prefix in validation' );
+	bsc_assert_copy( 'Facturación %s' === bsc_checkout_validation_prefix( 'Facturación %s', 'Billing %s', 'checkout-validation' ) && 'Billing %s' === bsc_checkout_validation_prefix( 'Billing %s', 'Billing %s', 'other' ), 'Prefix respects installed translations and other contexts' );
 	bsc_assert_copy( '%s descarga disponible' === bsc_checkout_spanish_plural( '%s download remaining', '%s download remaining', '%s downloads remaining', 1 ), 'Singular' );
 	bsc_assert_copy( '%1$s por %2$s productos' === bsc_checkout_spanish_plural( '%1$s for %2$s items', '%1$s for %2$s item', '%1$s for %2$s items', 2 ), 'Plural' );
 	echo "PASS $locale preserves existing translations, validation and plurals\n";

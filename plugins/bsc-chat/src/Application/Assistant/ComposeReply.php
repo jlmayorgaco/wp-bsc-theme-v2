@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
+use BSC\Chat\Application\Operations\ProviderIncident;
 use BSC\Chat\Domain\Assistant\AutonomyLevel;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
@@ -85,6 +86,7 @@ final class ComposeReply {
 	 * @param string             $version Versión del contrato, para el registro de uso.
 	 * @param Closure|null       $guidance Punto de entrada de ADM05 y ADM18: devuelve el bloque de estilo y guía publicado.
 	 * @param ApplyPlaybook|null $playbook Guía de ADM18: sus preguntas de seguimiento sustituyen a `[[ask:N]]` y sus frases a evitar filtran la respuesta.
+	 * @param ProviderIncident|null $incidents Registro de caídas del modelo y de la tienda (SIM06), sin datos personales. Sin él no se anota nada.
 	 * @phpstan-param Closure(string, list<array<string,mixed>>, string):array{ok:bool,violations:list<string>} $guard
 	 * @phpstan-param (Closure():string)|null $guidance
 	 */
@@ -100,7 +102,8 @@ final class ComposeReply {
 		private readonly string $model,
 		private readonly string $version,
 		private readonly ?Closure $guidance = null,
-		private readonly ?ApplyPlaybook $playbook = null
+		private readonly ?ApplyPlaybook $playbook = null,
+		private readonly ?ProviderIncident $incidents = null
 	) {}
 
 	/**
@@ -145,7 +148,9 @@ final class ComposeReply {
 			} catch ( Throwable $failure ) {
 				$this->settle( $thread, $id, null, $started, true );
 				$code = $failure->getMessage();
-				return $this->handoff( in_array( $code, self::WRITER_REASONS, true ) ? $code : 'writer_unavailable', $used );
+				$code = in_array( $code, self::WRITER_REASONS, true ) ? $code : 'writer_unavailable';
+				$this->incidents?->record( 'ai', $code, $thread );
+				return $this->handoff( $code, $used );
 			}
 			$cost = null;
 			try {
@@ -183,6 +188,7 @@ final class ComposeReply {
 				return $this->handoff( 'tool_rejected', $used );
 			} catch ( Throwable $error ) {
 				// Una caída de la tienda o de la base no se explica a la clienta ni se registra con su mensaje.
+				$this->incidents?->record( 'store', 'tool_error', $thread );
 				return $this->handoff( 'tool_error', $used );
 			}
 			$used[]         = $next['tool'];

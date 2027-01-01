@@ -88,6 +88,187 @@ final class BSC_Business_Analysis {
 		return $effects;
 	}
 
+	/**
+	 * Sales bridge in whole COP between two homogeneous windows, channel by channel.
+	 * Same convention as drivers(): order change valued at the channel's old ticket, split into
+	 * store-wide volume (old share) and mix (share shift); ticket takes the rest of the sales change.
+	 * Channels missing in a window count as zero (new or gone). Percentages without a base are null.
+	 * Optional sessions split each channel's order change into traffic and conversion.
+	 */
+	public static function bridge( array $prior, array $current ): array {
+		$keys = array_values( array_unique( array_merge( array_keys( $prior ), array_keys( $current ) ) ) );
+		$missing = array();
+		$rows = array( 'prior' => array(), 'current' => array() );
+		foreach ( array( 'prior' => $prior, 'current' => $current ) as $period => $channels ) {
+			foreach ( $keys as $key ) {
+				$rows[ $period ][ $key ] = self::bridge_row( $channels[ $key ] ?? null, $period . '.' . $key, $missing );
+			}
+		}
+		$has_sessions = array_filter( array_merge( $rows['prior'], $rows['current'] ), static fn( $r ) => null !== $r['sessions'] );
+		if ( ! $has_sessions ) {
+			$missing = array_values( array_filter( $missing, static fn( $m ) => ! str_ends_with( $m, '.sessions' ) ) );
+			$missing[] = 'sessions';
+		}
+		$all = array( 'prior' => 0, 'current' => 0 );
+		foreach ( $rows as $period => $list ) {
+			$all[ $period ] = array_sum( array_column( $list, 'orders' ) );
+		}
+		$o0 = $all['prior'];
+		$o1 = $all['current'];
+		$effects = array( 'volume' => 0, 'mix' => 0, 'ticket' => 0, 'refunds' => 0 );
+		$channels = array();
+		$raw = 0.0;
+		foreach ( $keys as $key ) {
+			$p = $rows['prior'][ $key ];
+			$c = $rows['current'][ $key ];
+			$s0 = (int) round( $p['sales'] );
+			$s1 = (int) round( $c['sales'] );
+			$change = $s1 - $s0;
+			if ( $p['orders'] ) {
+				$volmix = (int) round( ( $c['orders'] - $p['orders'] ) * $s0 / $p['orders'] );
+				$volume = (int) round( $s0 * ( $o1 - $o0 ) / $o0 );
+				$fx = array( 'volume' => $volume, 'mix' => $volmix - $volume, 'ticket' => $change - $volmix );
+			} else {
+				$volmix = $change;
+				$fx = array( 'volume' => $o0 ? 0 : $change, 'mix' => $o0 ? $change : 0, 'ticket' => 0 );
+			}
+			$fx['refunds'] = (int) round( $p['returned'] ) - (int) round( $c['returned'] );
+			$net = array( (int) round( $p['sales'] ) - (int) round( $p['returned'] ), $s1 - (int) round( $c['returned'] ) );
+			if ( array_sum( $fx ) !== $net[1] - $net[0] ) {
+				throw new RuntimeException( 'business_bridge_totals' );
+			}
+			$funnel = null;
+			if ( null !== $p['sessions'] && null !== $c['sessions'] ) {
+				if ( $p['orders'] ) {
+					$traffic = (int) round( ( $c['sessions'] - $p['sessions'] ) * $s0 / $p['sessions'] );
+				} else {
+					$traffic = $p['sessions'] > 0 ? 0 : $volmix;
+				}
+				$funnel = array( 'traffic' => $traffic, 'conversion' => $volmix - $traffic, 'ticket' => $fx['ticket'], 'refunds' => $fx['refunds'] );
+			}
+			foreach ( $fx as $name => $value ) {
+				$effects[ $name ] += $value;
+			}
+			$raw += ( $c['sales'] - $c['returned'] ) - ( $p['sales'] - $p['returned'] );
+			$channels[ $key ] = array(
+				'status'     => $p['orders'] ? ( $c['orders'] ? 'continuing' : 'gone' ) : ( $c['orders'] ? 'new' : 'inactive' ),
+				'prior'      => self::bridge_metrics( $p, $o0 ),
+				'current'    => self::bridge_metrics( $c, $o1 ),
+				'change'     => $net[1] - $net[0],
+				'change_pct' => self::bridge_pct( $net[1] - $net[0], $net[0] ),
+				'orders_pct' => self::bridge_pct( $c['orders'] - $p['orders'], $p['orders'] ),
+				'ticket_pct' => $p['orders'] && $c['orders'] ? self::bridge_pct( $s1 / $c['orders'] - $s0 / $p['orders'], $s0 / $p['orders'] ) : null,
+				'effects'    => $fx,
+				'funnel'     => $funnel,
+			);
+		}
+		$net0 = array_sum( array_map( static fn( $ch ) => $ch['prior']['net'], $channels ) );
+		$net1 = array_sum( array_map( static fn( $ch ) => $ch['current']['net'], $channels ) );
+		$observed = round( $raw, 2 );
+		$observed = floor( $observed ) === $observed ? (int) $observed : $observed;
+		$residual = round( $observed - array_sum( $effects ), 2 );
+		$residual = floor( $residual ) === $residual ? (int) $residual : $residual;
+		return array(
+			'currency'        => 'COP',
+			'prior'           => array( 'orders' => $o0, 'net' => $net0 ),
+			'current'         => array( 'orders' => $o1, 'net' => $net1 ),
+			'observed_change' => $observed,
+			'change_pct'      => self::bridge_pct( $net1 - $net0, $net0 ),
+			'effects'         => $effects,
+			'residual'        => $residual,
+			'exact'           => 0 === $residual,
+			'channels'        => $channels,
+			'missing_sources' => $missing,
+		);
+	}
+
+	/** Validate one channel window; accept period() rows ('paid') or explicit sales/ticket input. */
+	private static function bridge_row( $row, string $label, array &$missing ): array {
+		if ( null === $row ) {
+			$missing[] = $label . ' (sin fila)';
+			return array( 'orders' => 0, 'sales' => 0.0, 'returned' => 0.0, 'sessions' => null );
+		}
+		$fail = static function ( string $why ) use ( $label ): void {
+			throw new InvalidArgumentException( $label . ': ' . $why );
+		};
+		$number = static function ( $value, string $field ) use ( $fail ): float {
+			if ( ( ! is_int( $value ) && ! is_float( $value ) ) || ! is_finite( (float) $value ) || $value < 0 ) {
+				$fail( $field . ' debe ser un número >= 0' );
+			}
+			return (float) $value;
+		};
+		if ( ! is_array( $row ) ) {
+			$fail( 'se esperaba un objeto' );
+		}
+		$orders = $row['orders'] ?? null;
+		if ( ! is_int( $orders ) || $orders < 0 ) {
+			$fail( 'orders debe ser un entero >= 0' );
+		}
+		$ticket = isset( $row['ticket'] ) ? $number( $row['ticket'], 'ticket' ) : null;
+		$sales = $row['sales'] ?? $row['paid'] ?? null;
+		if ( null === $sales ) {
+			if ( null === $ticket ) {
+				$fail( 'falta sales o ticket' );
+			}
+			$sales = $orders * $ticket;
+		} else {
+			$sales = $number( $sales, 'sales' );
+			if ( null !== $ticket && $orders && abs( $sales / $orders - $ticket ) > 1 ) {
+				$fail( 'ticket no coincide con sales / orders' );
+			}
+		}
+		if ( ! $orders && $sales > 0 ) {
+			$fail( 'ventas sin pedidos' );
+		}
+		if ( array_key_exists( 'returned', $row ) ) {
+			$returned = $number( $row['returned'], 'returned' );
+		} else {
+			$missing[] = $label . '.returned';
+			$returned = 0.0;
+		}
+		$sessions = isset( $row['sessions'] ) ? $number( $row['sessions'], 'sessions' ) : null;
+		if ( isset( $row['conversion'] ) ) {
+			$rate = $number( $row['conversion'], 'conversion' );
+			if ( $rate > 1 ) {
+				$fail( 'conversion es una proporción entre 0 y 1' );
+			}
+			if ( null === $sessions ) {
+				if ( ! $rate && $orders ) {
+					$fail( 'conversion cero con pedidos' );
+				}
+				$sessions = $rate ? $orders / $rate : null;
+			} elseif ( $sessions && abs( $orders / $sessions - $rate ) > 0.0005 ) {
+				$fail( 'conversion no coincide con orders / sessions' );
+			}
+		}
+		if ( null === $sessions ) {
+			$missing[] = $label . '.sessions';
+		} elseif ( $orders > $sessions + 1e-9 ) {
+			$fail( 'más pedidos que sesiones' );
+		}
+		return array( 'orders' => $orders, 'sales' => $sales, 'returned' => $returned, 'sessions' => $sessions );
+	}
+
+	private static function bridge_metrics( array $row, int $all ): array {
+		$sales = (int) round( $row['sales'] );
+		$returned = (int) round( $row['returned'] );
+		return array(
+			'orders'     => $row['orders'],
+			'sales'      => $sales,
+			'returned'   => $returned,
+			'net'        => $sales - $returned,
+			'ticket'     => $row['orders'] ? $sales / $row['orders'] : null,
+			'share'      => $all ? $row['orders'] / $all : null,
+			'sessions'   => $row['sessions'],
+			'conversion' => $row['sessions'] ? $row['orders'] / $row['sessions'] : null,
+		);
+	}
+
+	/** Relative change only over a positive base; otherwise null ("sin base"). */
+	private static function bridge_pct( float $change, float $base ): ?float {
+		return $base > 0 ? $change / $base : null;
+	}
+
 	/** Compare one-week-ahead estimates on the last four complete weeks without future data. */
 	public static function forecast( array $weeks ): ?array {
 		if ( 12 !== count( $weeks ) || array_sum( array_column( $weeks, 'orders' ) ) < 24 ||

@@ -21,6 +21,7 @@ const ignoredFiles = new Set([
   'composer.lock',
   'package-lock.json',
   'playwright.config.js',
+  'playwright.checkout.config.js',
   'scripts/backup-config.sh.example',
 ]);
 const scannedExtensions = new Set([

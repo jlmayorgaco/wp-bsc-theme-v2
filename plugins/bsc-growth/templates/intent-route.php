@@ -46,7 +46,7 @@ get_header();
 		<?php else : ?>
 			<ul class="bsc-intent-route__grid">
 				<?php foreach ( $ctx['products'] as $item ) : ?>
-					<li class="bsc-intent-route__card">
+					<li class="bsc-intent-route__card" data-bsc-list-item="<?php echo esc_attr( '' !== $item['sku'] ? $item['sku'] : (string) $item['id'] ); ?>">
 						<a href="<?php echo esc_url( $item['permalink'] ); ?>">
 							<?php if ( '' !== $item['image'] ) : ?>
 								<img src="<?php echo esc_url( $item['image'] ); ?>" alt="<?php echo esc_attr( $item['name'] ); ?>" width="300" height="300" loading="lazy">
@@ -73,23 +73,40 @@ get_header();
 								aria-label="<?php echo esc_attr( 'Agregar a la bolsa · ' . $item['name'] ); ?>"
 							><span>Agregar a la bolsa</span></button>
 						<?php else : ?>
+							<?php if ( $item['partial'] ) : ?>
+								<p class="bsc-intent-route__partial">Algunas presentaciones están agotadas. En la ficha eliges otra disponible.</p>
+							<?php endif; ?>
 							<a class="bsc__button bsc__button--product-card" href="<?php echo esc_url( $item['permalink'] ); ?>">Ver opciones</a>
 						<?php endif; ?>
 					</li>
 				<?php endforeach; ?>
 			</ul>
+			<?php
+			if ( ! empty( $ctx['list'] ) ) {
+				// Same list shape as the catalog: view_item_list, select_item and add_to_cart carry item_list_id = ruta_*.
+				echo bsc_ga4_json_tag( 'bsc-ga4-page', array( 'event' => 'view_item_list', 'ecommerce' => $ctx['list'], 'key' => '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON escaped by bsc_ga4_json_tag.
+			}
+			?>
 		<?php endif; ?>
 	</section>
 
 	<?php if ( ! empty( $ctx['sold_out'] ) ) : ?>
 		<section class="bsc-intent-route__section" aria-labelledby="bsc-route-soldout">
 			<h2 id="bsc-route-soldout">Agotados por ahora</h2>
-			<p>Puedes elegir otra opción de arriba o pedirnos aviso cuando vuelvan.</p>
+			<?php if ( $ctx['notify'] ) : ?>
+				<p>Puedes elegir otra opción de arriba o pedirnos aviso cuando vuelvan.</p>
+			<?php else : ?>
+				<p>Por ahora no tenemos aviso automático de reposición. Elige otra opción de arriba o pregúntanos por WhatsApp si va a volver.</p>
+			<?php endif; ?>
 			<ul class="bsc-intent-route__soldout">
 				<?php foreach ( $ctx['sold_out'] as $item ) : ?>
 					<li>
 						<span><?php echo esc_html( $item['name'] ); ?></span>
-						<a href="<?php echo esc_url( BSC_Growth_Intent_Routes::notify_url( $item ) ); ?>" target="_blank" rel="noopener" data-bsc-route-link="notify">Avísame cuando vuelva</a>
+						<?php if ( $ctx['notify'] ) : ?>
+							<a href="<?php echo esc_url( BSC_Growth_Intent_Routes::notify_url( $item ) ); ?>" target="_blank" rel="noopener" data-bsc-route-link="notify">Avísame cuando vuelva</a>
+						<?php else : ?>
+							<a href="<?php echo esc_url( BSC_Growth_Intent_Routes::notify_url( $item ) ); ?>" target="_blank" rel="noopener" data-bsc-route-link="ask">Preguntar por WhatsApp</a>
+						<?php endif; ?>
 					</li>
 				<?php endforeach; ?>
 			</ul>

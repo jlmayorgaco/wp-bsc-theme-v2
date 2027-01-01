@@ -1,11 +1,11 @@
 <?php
 /**
- * Keep sold-out products out of public listings, search and the sitemap.
+ * Keep sold-out products out of public listings and search.
  *
  * BSC writes `_stock_status` from its warehouse and store stock without updating the
  * `outofstock` term of `product_visibility`, so WooCommerce's own "hide out of stock"
  * setting cannot be trusted. These filters read the meta, which is the source of truth.
- * A sold-out product page stays reachable from old links, out of the index until restocked.
+ * A sold-out product page stays reachable from old links, with its availability and alternatives.
  *
  * @package BSC2
  */
@@ -93,39 +93,9 @@ add_filter( 'woocommerce_related_products', 'bsc_catalog_filter_sellable_ids', 2
 add_filter( 'woocommerce_product_get_upsell_ids', 'bsc_catalog_filter_sellable_ids', 20 );
 add_filter( 'woocommerce_product_get_cross_sell_ids', 'bsc_catalog_filter_sellable_ids', 20 );
 
-// The sitemap lists only products a visitor can buy; restocking adds them back.
-add_filter( 'wp_sitemaps_posts_query_args', 'bsc_catalog_hide_out_of_stock_from_sitemap', 20, 2 );
-function bsc_catalog_hide_out_of_stock_from_sitemap( array $args, string $post_type ): array {
-	if ( 'product' !== $post_type || ! bsc_catalog_hides_out_of_stock() ) {
-		return $args;
-	}
-	$args['meta_query'] = bsc_catalog_add_sellable_clause( (array) ( $args['meta_query'] ?? array() ) );
-
-	return $args;
-}
-
-/** Whether the current request is a sold-out product page. */
-function bsc_catalog_is_sold_out_product_page(): bool {
-	if ( ! function_exists( 'is_product' ) || ! is_product() || ! bsc_catalog_hides_out_of_stock() ) {
-		return false;
-	}
-	$product = wc_get_product( get_queried_object_id() );
-
-	return $product instanceof WC_Product && 'outofstock' === $product->get_stock_status();
-}
-
-// Keep links followed so alternatives on the page are still discovered.
-add_filter( 'wp_robots', 'bsc_catalog_noindex_sold_out_product', 1000 );
-function bsc_catalog_noindex_sold_out_product( array $robots ): array {
-	if ( ! bsc_catalog_is_sold_out_product_page() ) {
-		return $robots;
-	}
-	$robots['noindex'] = true;
-	$robots['follow']  = true;
-	unset( $robots['index'], $robots['nofollow'] );
-
-	return $robots;
-}
+// A temporary stock change affects buyable listings only. The canonical product,
+// robots and sitemap keep the same visibility rules as other public products.
+// Hidden, protected and archived products are excluded in inc/seo/meta.php.
 
 /**
  * Whether a product (object or ID) cannot be bought or ordered right now.
@@ -174,12 +144,23 @@ function bsc_catalog_id_is_sellable( int $product_id ): bool {
 	return 'outofstock' !== (string) get_post_meta( $product_id, '_stock_status', true );
 }
 
+/** Keep the shopping task ahead of ingredient, concern and brand facets. */
+function bsc_catalog_landing_priority( string $slug ): int {
+	if ( preg_match( '/-(?:marca|ingredient|ingrediente|necesidad|tipo-de-piel)/', $slug ) ) {
+		return 3;
+	}
+	if ( preg_match( '/-(?:rutina|productos)-.+/', $slug ) ) {
+		return 0;
+	}
+	return str_starts_with( $slug, 'group-' ) ? 2 : 1;
+}
+
 /**
- * Where a visitor lands from a sold-out product link: its deepest category that still has
+ * Suggested link on a sold-out product page: the most relevant category that still has
  * sellable products, otherwise the shop. Null when the page should load normally.
  */
-function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage ): ?string {
-	if ( $can_manage || ! bsc_catalog_hides_out_of_stock() || ! bsc_catalog_product_is_sold_out( $product_id ) ) {
+function bsc_catalog_sold_out_browse_url( int $product_id ): ?string {
+	if ( ! bsc_catalog_product_is_sold_out( $product_id ) ) {
 		return null;
 	}
 
@@ -192,15 +173,17 @@ function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage
 		}
 		$chain = array_merge( array( $term->term_id ), get_ancestors( $term->term_id, 'product_cat', 'taxonomy' ) );
 		foreach ( $chain as $term_id ) {
-			// Brand categories are a poorer landing page than the product-type category.
-			$is_brand = false !== strpos( (string) get_term_field( 'slug', $term_id, 'product_cat' ), '-marca' );
+			$slug = get_term_field( 'slug', $term_id, 'product_cat' );
+			if ( ! is_string( $slug ) || '' === $slug ) {
+				continue;
+			}
 			$depth    = count( get_ancestors( $term_id, 'product_cat', 'taxonomy' ) );
-			$candidates[ $term_id ] = array( 'depth' => $depth, 'brand' => $is_brand );
+			$candidates[ $term_id ] = array( bsc_catalog_landing_priority( $slug ), -$depth, (int) $term_id );
 		}
 	}
 	uasort(
 		$candidates,
-		static fn( array $a, array $b ): int => array( $a['brand'], -$a['depth'] ) <=> array( $b['brand'], -$b['depth'] )
+		static fn( array $a, array $b ): int => $a <=> $b
 	);
 	foreach ( $candidates as $term_id => $unused ) {
 		if ( empty( $sellable[ $term_id ] ) ) {
@@ -215,21 +198,6 @@ function bsc_catalog_sold_out_redirect_target( int $product_id, bool $can_manage
 	return function_exists( 'wc_get_page_permalink' ) ? (string) wc_get_page_permalink( 'shop' ) : home_url( '/' );
 }
 
-// Old Instagram or Google links keep working: a temporary redirect, undone when stock returns.
-add_action( 'template_redirect', 'bsc_catalog_redirect_sold_out_product', 5 );
-function bsc_catalog_redirect_sold_out_product(): void {
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-		|| ( defined( 'WP_CLI' ) && WP_CLI ) || ! function_exists( 'is_product' ) || ! is_product() ) {
-		return;
-	}
-	$target = bsc_catalog_sold_out_redirect_target( (int) get_queried_object_id(), current_user_can( 'edit_products' ) );
-	if ( null === $target || '' === $target ) {
-		return;
-	}
-	wp_safe_redirect( $target, 302 );
-	exit;
-}
-
 /**
  * Product terms that have at least one sellable product (own or in a descendant).
  * One query, cached until stock, category or publication changes.
@@ -237,16 +205,20 @@ function bsc_catalog_redirect_sold_out_product(): void {
  * @return array<int,true> Term IDs.
  */
 function bsc_catalog_sellable_term_ids( string $taxonomy = 'product_cat' ): array {
+	// Every cached map carries the generation it was built from: a restock that lands while another
+	// request is still building the map bumps the generation, so that stale map is never served.
+	$generation = bsc_catalog_sellable_terms_generation();
+	$memo_key   = $taxonomy . ':' . $generation;
 	// Runtime cache: one lookup per request, dropped as soon as stock or categories change.
-	$memo = wp_cache_get( $taxonomy, 'bsc_sellable_terms' );
+	$memo = wp_cache_get( $memo_key, 'bsc_sellable_terms' );
 	if ( is_array( $memo ) ) {
 		return $memo;
 	}
 	$key    = 'bsc_sellable_terms_' . $taxonomy;
 	$cached = get_transient( $key );
-	if ( is_array( $cached ) ) {
-		wp_cache_set( $taxonomy, $cached, 'bsc_sellable_terms' );
-		return $cached;
+	if ( is_array( $cached ) && isset( $cached['generation'], $cached['terms'] ) && $generation === $cached['generation'] && is_array( $cached['terms'] ) ) {
+		wp_cache_set( $memo_key, $cached['terms'], 'bsc_sellable_terms' );
+		return $cached['terms'];
 	}
 
 	global $wpdb;
@@ -272,10 +244,19 @@ function bsc_catalog_sellable_term_ids( string $taxonomy = 'product_cat' ): arra
 			$set[ (int) $ancestor ] = true;
 		}
 	}
-	set_transient( $key, $set, DAY_IN_SECONDS );
-	wp_cache_set( $taxonomy, $set, 'bsc_sellable_terms' );
+	// Stock changed in this request while the map was being built: answer with it, but cache nothing.
+	if ( bsc_catalog_sellable_terms_generation() !== $generation ) {
+		return $set;
+	}
+	set_transient( $key, array( 'generation' => $generation, 'terms' => $set ), DAY_IN_SECONDS );
+	wp_cache_set( $memo_key, $set, 'bsc_sellable_terms' );
 
 	return $set;
+}
+
+/** Current generation of the sellable-term map; changes on every flush. */
+function bsc_catalog_sellable_terms_generation(): string {
+	return (string) get_option( 'bsc_sellable_terms_generation', '' );
 }
 
 /** Whether a category, brand or tag still has something to buy. */
@@ -303,9 +284,10 @@ function bsc_catalog_filter_sellable_terms( $terms, string $taxonomy = 'product_
 
 /** Forget the cached term map. Memoised copies in this request are rebuilt on next use. */
 function bsc_catalog_flush_sellable_terms(): void {
+	// A new generation invalidates maps that other requests are still building from the old stock.
+	update_option( 'bsc_sellable_terms_generation', uniqid( '', true ), false );
 	foreach ( array( 'product_cat', 'product_tag', 'product_brand' ) as $taxonomy ) {
 		delete_transient( 'bsc_sellable_terms_' . $taxonomy );
-		wp_cache_delete( $taxonomy, 'bsc_sellable_terms' );
 	}
 }
 

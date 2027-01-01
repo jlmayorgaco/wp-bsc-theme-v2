@@ -63,3 +63,20 @@ function bsc_product_alternatives( WC_Product $source ): array {
 	}
 	return $items;
 }
+
+/**
+ * Source product when the visitor tapped one of its reviewed alternatives (?bsc_alt=<source id>).
+ * The link bypasses the page cache, so the landing page reflects live stock. Returns 0 when the
+ * parameter is missing, malformed or names a product that never listed this one.
+ */
+function bsc_product_alternative_origin( WC_Product $product ): int {
+	$raw = $_GET['bsc_alt'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only lookup.
+	if ( ! is_string( $raw ) || ! preg_match( '/^[1-9]\d{0,19}$/D', $raw ) ) {
+		return 0;
+	}
+	$source = wc_get_product( (int) $raw );
+	if ( ! $source instanceof WC_Product || $source->get_id() === $product->get_id() ) {
+		return 0;
+	}
+	return in_array( $product->get_id(), array_slice( wp_parse_id_list( $source->get_meta( '_bsc_alternatives', true ) ), 0, 3 ), true ) ? $source->get_id() : 0;
+}

@@ -51,6 +51,12 @@ function bsc_find_product_variant_matrix_row( int $product_id, string $variant_k
 function bsc_product_variant_is_publicly_available( array $variant ): bool { return ! empty( $variant['enabled'] ) && bsc_product_variant_stock_total( $variant ) > 0; }
 function bsc_product_variant_stock_total( array $variant ): int { return max( 0, (int) $variant['stock_bodega'] ) + max( 0, (int) $variant['stock_tienda'] ); }
 function bsc_product_variant_effective_price( array $variant ): string { return (string) $variant['regular_price']; }
+// Units by stock pool, as the bag reads them; null means the product has no managed quantity.
+$GLOBALS['bsc_preview_stock'] = array( '11' => 3, '15' => 1, '18:tone-a' => 3 );
+function bsc_cart_item_stock_total( array $item ): ?int {
+	if ( '' !== $item['bsc_product_variant_key'] ) { return $GLOBALS['bsc_preview_stock'][ $item['product_id'] . ':' . $item['bsc_product_variant_key'] ] ?? 0; }
+	return $GLOBALS['bsc_preview_stock'][ (string) ( $item['variation_id'] ?: $item['product_id'] ) ] ?? null;
+}
 
 require dirname( __DIR__ ) . '/inc/product/complement-preview.php';
 
@@ -162,3 +168,46 @@ $bad_bundle['combos'] = array( array( 'source_ids' => array( 1 ), 'components' =
 $rejected = false;
 try { bsc_normalize_complement_preview_input( $bad_bundle ); } catch ( InvalidArgumentException $exception ) { $rejected = 'complete_combo_economics_required' === $exception->getMessage(); }
 preview_check( $rejected, 'CLI bloquea combos sin todos los datos económicos' );
+
+// BSC-17: cantidades por componente frente al stock vigente.
+$qty_combo = $combo;
+$qty_combo['components'][0]['quantity'] = 3;
+$qty_preview = bsc_build_combo_preview( array( $qty_combo ) );
+preview_check( 1 === count( $qty_preview['combos'] ) && 3 === $qty_preview['combos'][0]['components'][0]['quantity'] && 1 === $qty_preview['combos'][0]['components'][1]['quantity'], 'Combo con 3 unidades de un componente y stock 3 se presenta con su cantidad' );
+$qty_combo['components'][0]['quantity'] = 4;
+$short_preview = bsc_build_combo_preview( array( $qty_combo ) );
+preview_check( array() === $short_preview['combos'] && 'component_stock_below_combo_quantity' === $short_preview['excluded'][0]['reason'] && 3 === $short_preview['excluded'][0]['component_exclusions'][0]['available'], 'Pedir más unidades que el stock bloquea el combo completo' );
+$qty_combo['components'][0]['quantity'] = 1;
+$qty_combo['components'][1]['quantity'] = 2;
+preview_check( 'component_stock_below_combo_quantity' === bsc_build_combo_preview( array( $qty_combo ) )['excluded'][0]['reason'], 'La variante Woo con una unidad no cubre dos por combo' );
+$GLOBALS['bsc_preview_stock']['15'] = 0;
+$qty_combo['components'][1]['quantity'] = 1;
+preview_check( 'component_stock_below_combo_quantity' === bsc_build_combo_preview( array( $qty_combo ) )['excluded'][0]['reason'], 'Variante agotada en el inventario bloquea el combo aunque el estado diga disponible' );
+$GLOBALS['bsc_preview_stock']['15'] = 1;
+$unmanaged = $combo;
+$unmanaged['components'][0] = $approved( 16 );
+$unmanaged['components'][0]['quantity'] = 2;
+preview_check( 'component_stock_below_combo_quantity' === bsc_build_combo_preview( array( $unmanaged ) )['excluded'][0]['reason'], 'Sin cantidad administrada solo se admite una unidad' );
+$variant_combo = $combo;
+$variant_combo['components'][1] = array_merge( $variant_rule, array( 'variant_key' => 'tone-a', 'quantity' => 3 ) );
+preview_check( 1 === count( bsc_build_combo_preview( array( $variant_combo ) )['combos'] ), 'Variante BSC con stock suficiente se admite' );
+$GLOBALS['bsc_preview_variants'][18][0]['stock_bodega'] = 0;
+$GLOBALS['bsc_preview_variants'][18][0]['stock_tienda'] = 0;
+$sold_variant = bsc_build_combo_preview( array( $variant_combo ) );
+preview_check( array() === $sold_variant['combos'] && 'custom_variant_missing_disabled_or_out_of_stock' === $sold_variant['excluded'][0]['component_exclusions'][0]['reason'], 'Agotar la variante BSC de un componente retira el combo' );
+$qty_input = $cli_input;
+$qty_input['rules'] = array();
+$qty_input['combos'] = array( array( 'source_ids' => array( 1 ), 'components' => array( array_merge( $cli_input['rules'][0], array( 'quantity' => 2 ) ), array( 'source_id' => 1, 'product_id' => 15, 'approved' => true, 'reason_code' => 'bundle_component', 'evidence_ref' => 'BSC-95-B' ) ), 'approved' => true, 'reason_code' => 'bundle_component', 'evidence_ref' => 'BSC-95-COMBO', 'economics' => array( 'gross_item_revenue_cop' => 10000, 'discount_cop' => 0, 'cogs_cop' => 5000, 'incremental_shipping_cop' => 0, 'minimum_contribution_rate' => 0.2 ) ) );
+$normalized_qty = bsc_normalize_complement_preview_input( $qty_input );
+preview_check( 2 === $normalized_qty['combos'][0]['components'][0]['quantity'] && 1 === $normalized_qty['combos'][0]['components'][1]['quantity'], 'CLI acepta cantidad por componente y usa 1 por defecto' );
+foreach ( array( 0, 11, '2' ) as $bad_qty ) {
+	$qty_input['combos'][0]['components'][0]['quantity'] = $bad_qty;
+	$rejected = false;
+	try { bsc_normalize_complement_preview_input( $qty_input ); } catch ( InvalidArgumentException $exception ) { $rejected = 'invalid_component_quantity' === $exception->getMessage(); }
+	preview_check( $rejected, 'CLI rechaza cantidad de componente fuera de 1..10' );
+}
+$rule_with_qty = $cli_input;
+$rule_with_qty['rules'][0]['quantity'] = 2;
+$rejected = false;
+try { bsc_normalize_complement_preview_input( $rule_with_qty ); } catch ( InvalidArgumentException ) { $rejected = true; }
+preview_check( $rejected, 'Una regla suelta no admite cantidad' );

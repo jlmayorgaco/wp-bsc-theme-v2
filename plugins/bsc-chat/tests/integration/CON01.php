@@ -329,6 +329,8 @@ function c1_guard(): void {
 				'address_requested' => array( 'registered' ),
 				'confirmed'         => array( 'confirmed' ),
 				'review'            => array( 'confirmed' ),
+				// IA34: «está cancelado» solo sale con el pedido cancelado entre los hechos.
+				'cancelled'         => array( 'cancelled' ),
 			);
 			$results = c1_results();
 			if ( 'messages/es_CO/paid.md' === $file && isset( $server[ $name ] ) ) {

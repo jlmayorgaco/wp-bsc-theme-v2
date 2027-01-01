@@ -149,26 +149,130 @@ function bsc_workshops_agenda_state( array $settings, array $counts, int $now ):
 	return compact( 'open', 'slots', 'next', 'status' );
 }
 
-/** The home carousel can remain cached after the last seat is sold. */
-function bsc_workshops_slide_cta( string $label, string $link ): array {
-	if ( ! preg_match( '/^\s*¡?\s*quiero+\s+asistir\s*!?\s*$/iu', $label ) ) {
-		return array( $label, $link );
+/**
+ * What can be promised today, from the settings and seat counts of each workshop.
+ *
+ * 'open' is true only when some future date still has seats. 'expires' is the
+ * earliest start among those dates: past that instant a stored answer is wrong.
+ *
+ * @param array<int,array{settings:array,counts:array}> $workshops Published workshops.
+ * @return array{open:bool,next:int,expires:int,workshop:int,slot:string}
+ */
+function bsc_workshops_availability_from( array $workshops, int $now ): array {
+	$result = array( 'open' => false, 'next' => 0, 'expires' => 0, 'workshop' => 0, 'slot' => '' );
+	foreach ( $workshops as $id => $workshop ) {
+		$state = bsc_workshops_agenda_state( $workshop['settings'], $workshop['counts'], $now );
+		foreach ( $state['open'] as $key => $slot ) {
+			$result['open'] = true;
+			$start = (int) $slot['start'];
+			// Manually managed sessions have no date: they only close by capacity.
+			if ( $start && ( ! $result['next'] || $start < $result['next'] ) ) {
+				$result['next']     = $start;
+				$result['workshop'] = (int) $id;
+				$result['slot']     = (string) $key;
+			}
+			if ( $start ) {
+				$result['expires'] = $result['expires'] ? min( $result['expires'], $start ) : $start;
+			}
+		}
 	}
+	return $result;
+}
 
+/** Availability of every published workshop, memoized for one request. */
+function bsc_workshops_public_availability( ?int $now = null ): array {
+	static $memo = array();
+	$cache = null === $now;
+	$now   = $now ?? time();
+	if ( $cache && isset( $memo['value'] ) && $memo['at'] === $now ) {
+		return $memo['value'];
+	}
+	$workshops = array();
+	foreach ( (array) apply_filters( 'bsc_workshops_availability_posts', bsc_workshops_posts( array( 'publish' ) ) ) as $post ) {
+		$workshops[ $post->ID ] = array( 'settings' => bsc_workshops_settings( $post->ID ), 'counts' => bsc_workshops_counts( $post->ID ) );
+	}
+	$result = bsc_workshops_availability_from( $workshops, $now );
+	if ( $cache ) {
+		$memo = array( 'at' => $now, 'value' => $result );
+	}
+	return $result;
+}
+
+/** Does a piece of storefront copy invite someone to book a workshop seat? */
+function bsc_workshops_is_booking_label( string $label ): bool {
+	return (bool) preg_match( '/^\s*¡?\s*(?:quiero+\s+asistir|reserva\w*|inscr\w+|cupos?\b)/iu', $label );
+}
+
+/** Does this link lead to our workshop agenda (with or without campaign parameters)? */
+function bsc_workshops_is_agenda_link( string $link ): bool {
 	$agenda = bsc_workshops_public_url();
 	$host   = strtolower( (string) wp_parse_url( $link, PHP_URL_HOST ) );
-	if ( '' === trim( $link ) || in_array( $host, array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true ) ) {
-		return array( 'Ver fechas y cupos', $agenda . '#talleres-agenda' );
-	}
+	$path   = (string) wp_parse_url( $link, PHP_URL_PATH );
+	return ( '' === $host || $host === strtolower( (string) wp_parse_url( $agenda, PHP_URL_HOST ) ) )
+		&& '' !== $path && rtrim( $path, '/' ) === rtrim( (string) wp_parse_url( $agenda, PHP_URL_PATH ), '/' );
+}
 
-	// Preserve campaign parameters on links that already go to our workshops.
-	$path = (string) wp_parse_url( $link, PHP_URL_PATH );
-	if ( ( '' === $host || $host === strtolower( (string) wp_parse_url( $agenda, PHP_URL_HOST ) ) )
-		&& '' !== $path && rtrim( $path, '/' ) === rtrim( (string) wp_parse_url( $agenda, PHP_URL_PATH ), '/' ) ) {
-		return array( 'Ver fechas y cupos', explode( '#', $link, 2 )[0] . '#talleres-agenda' );
-	}
+/**
+ * A home slide that promotes workshops must never offer a seat that does not exist.
+ * The carousel can come from a cache, so the server decides on every render and
+ * the page cache lifetime follows bsc_workshops_public_availability()['expires'].
+ *
+ * @return array{0:string,1:string} Label and link.
+ */
+function bsc_workshops_slide_cta( string $label, string $link, ?array $availability = null ): array {
+	$agenda    = bsc_workshops_public_url();
+	$by_label  = bsc_workshops_is_booking_label( $label );
+	$host      = strtolower( (string) wp_parse_url( $link, PHP_URL_HOST ) );
+	$to_chat   = '' === trim( $link ) || in_array( $host, array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true );
+	$to_agenda = bsc_workshops_is_agenda_link( $link );
 
-	return array( $label, $link );
+	if ( ! ( $to_agenda || ( $by_label && $to_chat ) ) ) {
+		return array( $label, $link );
+	}
+	$availability = $availability ?? bsc_workshops_public_availability();
+	$target       = ( $to_agenda ? explode( '#', $link, 2 )[0] : $agenda ) . '#talleres-agenda';
+	if ( empty( $availability['open'] ) ) {
+		return array( 'Avísame de nuevas fechas', $target );
+	}
+	// An open agenda keeps a neutral label such as "Conoce los talleres" untouched.
+	return $by_label ? array( 'Ver fechas y cupos', $target ) : array( $label, $link );
+}
+
+/** Is this slide a workshop promotion? Used to retire its date-bearing copy when none is bookable. */
+function bsc_workshops_slide_is_promo( string $label, string $link ): bool {
+	$host = strtolower( (string) wp_parse_url( $link, PHP_URL_HOST ) );
+	return bsc_workshops_is_agenda_link( $link )
+		|| ( bsc_workshops_is_booking_label( $label ) && ( '' === trim( $link ) || in_array( $host, array( 'wa.link', 'wa.me', 'api.whatsapp.com' ), true ) ) );
+}
+
+/** Copy for a workshop promotion with no bookable date. Past dates must not linger in titles. */
+function bsc_workshops_slide_closed_copy(): array {
+	return array( 'title' => 'Talleres coreanos', 'subtitle' => 'Próximas fechas pronto.' );
+}
+
+/**
+ * Seconds a public page may stay in a shared cache without showing a stale date.
+ * The home and the agenda page change only when a date starts or a promotion ends.
+ */
+function bsc_workshops_cache_ttl( int $default, ?int $now = null, int $promotion_expires = 0 ): int {
+	$now = $now ?? time();
+	$ttl = $default;
+	$availability = bsc_workshops_public_availability( $now );
+	foreach ( array( (int) $availability['expires'], $promotion_expires ) as $until ) {
+		if ( $until > $now ) {
+			$ttl = min( $ttl, $until - $now );
+		}
+	}
+	return max( 1, $ttl );
+}
+
+/** Tell cache layers that a public availability answer changed (capacity, date, status, order). */
+function bsc_workshops_availability_changed( string $reason = '' ): void {
+	update_option( 'bsc_workshops_availability_rev', (string) microtime( true ), false );
+	if ( function_exists( 'rocket_clean_home' ) ) {
+		rocket_clean_home();
+	}
+	do_action( 'bsc_workshops_availability_changed', $reason );
 }
 
 function bsc_workshops_price( int $price ): string {

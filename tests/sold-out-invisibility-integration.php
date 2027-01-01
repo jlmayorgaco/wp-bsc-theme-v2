@@ -21,6 +21,10 @@ function so_check( $ok, string $label ): void {
 	echo "PASS $label\n";
 }
 
+foreach ( array( 'sk-rutina-s10-protectores-solares', 'sk-rutina-s7-serums' ) as $slug ) {
+	so_check( bsc_catalog_landing_priority( $slug ) < bsc_catalog_landing_priority( 'sk-ingredient-acido-hialuronico' ), "Prioritize $slug over ingredient" );
+}
+
 /** Create a published, priced product in a category. */
 function so_product( string $name, string $status, array $term_ids ): WC_Product_Simple {
 	$product = new WC_Product_Simple();
@@ -173,7 +177,7 @@ try {
 	// 7. Sitemaps: products and categories.
 	$sitemap = apply_filters( 'wp_sitemaps_posts_query_args', array( 'post_type' => 'product', 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => -1, 'post__in' => array( $gone_id, $live_id, $alone->get_id() ) ), 'product' );
 	$listed  = get_posts( $sitemap );
-	so_check( array( $live_id ) === array_map( 'intval', $listed ), 'Product sitemap lists only sellable products' );
+	so_check( 3 === count( $listed ) && ! array_diff( array( $gone_id, $live_id, $alone->get_id() ), $listed ), 'Public products remain in sitemap while awaiting stock' );
 	$term_args = apply_filters( 'wp_sitemaps_taxonomies_query_args', array( 'hide_empty' => true ), 'product_cat' );
 	$term_list = get_terms( $term_args + array( 'taxonomy' => 'product_cat', 'fields' => 'ids' ) );
 	so_check( in_array( $term_ids['live'], array_map( 'intval', $term_list ), true ) && ! in_array( $term_ids['empty'], array_map( 'intval', $term_list ), true ), 'Taxonomy sitemap omits the category with nothing available' );
@@ -198,43 +202,21 @@ try {
 	so_check( is_string( $term_url ) && '' !== $term_url, 'The empty category keeps a valid URL' );
 	$empty_page = so_main_query( array( 'product_cat' => $empty_term->slug, 'post_type' => 'product' ) );
 	so_check( array() === $empty_page, 'The empty category query returns no products (empty state, not an error)' );
-	so_check( null !== bsc_catalog_sold_out_redirect_target( $alone->get_id(), false ), 'Sold-out product alone in its category still redirects somewhere' );
+	so_check( null !== bsc_catalog_sold_out_browse_url( $alone->get_id() ), 'Sold-out product alone in its category has a browse link' );
 
 	// 10. Direct visit to a sold-out product.
-	$redirect_for = static function ( int $product_id, int $user_id ): ?array {
-		wp_set_current_user( $user_id );
-		$query = new WP_Query();
-		$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = $query;
-		$query->query( array( 'p' => $product_id, 'post_type' => 'product' ) );
-		$hit    = null;
-		$filter = static function ( $location, $status ) use ( &$hit ) {
-			$hit = array( $location, $status );
-			throw new RuntimeException( 'redirect' );
-		};
-		add_filter( 'wp_redirect', $filter, 10, 2 );
-		try {
-			bsc_catalog_redirect_sold_out_product();
-		} catch ( RuntimeException $e ) {
-			unset( $e );
-		}
-		remove_filter( 'wp_redirect', $filter, 10 );
-
-		return $hit;
-	};
-	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
-	so_check( ! empty( $admins ), 'An administrator exists for the admin check' );
-	$hit = $redirect_for( $gone_id, 0 );
-	so_check( $hit && 302 === $hit[1] && trailingslashit( (string) get_term_link( $live_term ) ) === trailingslashit( $hit[0] ), 'Visitor on a sold-out product gets 302 to its category' );
-	so_check( null === $redirect_for( $gone_id, (int) $admins[0] ), 'Administrator sees the sold-out product page (no redirect)' );
-	so_check( null === $redirect_for( $live_id, 0 ) && null === $redirect_for( $back->get_id(), 0 ), 'Sellable and back-orderable pages are not redirected' );
 	wp_set_current_user( 0 );
-	add_filter( 'wp_doing_ajax', '__return_true' );
-	so_check( null === $redirect_for( $gone_id, 0 ), 'AJAX requests are never redirected' );
-	remove_filter( 'wp_doing_ajax', '__return_true' );
-	so_check( str_starts_with( (string) bsc_catalog_sold_out_redirect_target( $alone->get_id(), false ), home_url() ), 'A category with nothing available is skipped for the landing page' );
+	$query = new WP_Query();
+	$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'] = $query;
+	$query->query( array( 'p' => $gone_id, 'post_type' => 'product' ) );
+	so_check( is_product() && $gone_id === get_queried_object_id() && ! has_action( 'template_redirect', 'bsc_catalog_redirect_sold_out_product' ), 'Public sold-out URL retains the product instead of a category redirect' );
+	so_check( ! isset( apply_filters( 'wp_robots', array() )['noindex'] ) && ! bsc_seo_should_noindex(), 'Stock alone never sets noindex' );
+	so_check( 'https://schema.org/OutOfStock' === bsc_seo_get_availability_url( wc_get_product( $gone_id ) ), 'Sold-out availability is explicit' );
+	so_check( trailingslashit( (string) get_term_link( $live_term ) ) === trailingslashit( bsc_catalog_sold_out_browse_url( $gone_id ) ), 'Visitor may choose the matching category' );
+	so_check( str_starts_with( (string) bsc_catalog_sold_out_browse_url( $alone->get_id() ), home_url() ), 'A category with nothing available is skipped for the landing page' );
 	$no_cat = so_product( "$stamp sin categoria", 'outofstock', array() );
 	$created[] = $no_cat->get_id();
-	so_check( wc_get_page_permalink( 'shop' ) === bsc_catalog_sold_out_redirect_target( $no_cat->get_id(), false ), 'Product without a category falls back to the shop' );
+	so_check( wc_get_page_permalink( 'shop' ) === bsc_catalog_sold_out_browse_url( $no_cat->get_id() ), 'Product without a category falls back to the shop' );
 	wp_set_current_user( 0 );
 
 	// Variable products: sold out only when no option can be bought.
@@ -279,10 +261,30 @@ try {
 	so_set_stock( $alone, 'instock' );
 	$ids = so_main_query( array( 'product_cat' => $live_term->slug, 'post_type' => 'product' ) );
 	so_check( in_array( $gone_id, $ids, true ), 'Restocked product is listed again' );
-	so_check( null === $redirect_for( $gone_id, 0 ), 'Restocked product page answers 200 again (no redirect)' );
+	so_check( null === bsc_catalog_sold_out_browse_url( $gone_id ), 'Restocked product page answers 200 again (no redirect)' );
 	so_check( bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'Restocking brings the category back without a manual flush' );
 	$term_list = get_terms( apply_filters( 'wp_sitemaps_taxonomies_query_args', array( 'hide_empty' => true ), 'product_cat' ) + array( 'taxonomy' => 'product_cat', 'fields' => 'ids' ) );
 	so_check( in_array( $term_ids['empty'], array_map( 'intval', $term_list ), true ), 'Restocked category returns to the sitemap' );
+
+	// 11b. A restock that lands while another request builds the map never leaves a stale map cached.
+	so_set_stock( $alone, 'outofstock' );
+	so_check( ! bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'Selling out the only product empties the category again' );
+	bsc_catalog_flush_sellable_terms();
+	$restocked_mid_build = false;
+	$mid_build          = static function ( $ancestors ) use ( &$restocked_mid_build, $alone ) {
+		if ( ! $restocked_mid_build ) {
+			$restocked_mid_build = true;
+			so_set_stock( $alone, 'instock' ); // Concurrent restock between the SELECT and the cache write.
+		}
+		return $ancestors;
+	};
+	add_filter( 'get_ancestors', $mid_build );
+	bsc_catalog_sellable_term_ids( 'product_cat' );
+	remove_filter( 'get_ancestors', $mid_build );
+	so_check( $restocked_mid_build, 'The restock landed while the map was being built' );
+	so_check( bsc_catalog_term_has_sellable_products( $term_ids['empty'] ), 'A restock during a map build is not hidden by a stale cached map' );
+	$stored = get_transient( 'bsc_sellable_terms_product_cat' );
+	so_check( is_array( $stored ) && bsc_catalog_sellable_terms_generation() === ( $stored['generation'] ?? null ) && ! empty( $stored['terms'][ $term_ids['empty'] ] ), 'The cached map belongs to the current stock generation' );
 
 	// 12. Selling out again hides it at once.
 	so_set_stock( $gone, 'outofstock' );

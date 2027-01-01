@@ -54,6 +54,9 @@ if ( ! wp_doing_ajax() ) {
 			<?php echo wp_kses_post( apply_filters( 'woocommerce_order_button_html', '<button type="submit" class="button alt' . esc_attr( wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ) . '" name="woocommerce_checkout_place_order" id="place_order" value="' . esc_attr( $order_button_text ) . '" data-value="' . esc_attr( $order_button_text ) . '">' . esc_html( $order_button_text ) . '</button>' ) ); ?>
 		<?php endif; ?>
 
+		<?php if ( $bsc_needs_payment && isset( $available_gateways['wompi'] ) && function_exists( 'bsc_nequi_button' ) ) : ?>
+			<?php bsc_nequi_button(); ?>
+		<?php endif; ?>
 		<?php do_action( 'woocommerce_review_order_after_submit' ); ?>
 
 		<?php wp_nonce_field( 'woocommerce-process_checkout', 'woocommerce-process-checkout-nonce' ); ?>

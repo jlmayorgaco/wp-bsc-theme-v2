@@ -126,3 +126,201 @@ function bsc_privacy_schedule_form_data_prune(): void {
 	}
 }
 add_action( 'init', 'bsc_privacy_schedule_form_data_prune' );
+
+/**
+ * REV02: stores of the theme that keep a person's e-mail outside WooCommerce, for the WordPress privacy tools.
+ *
+ * Each row matches only by its own `email`, compared without case. Orders and the chat have their own tools.
+ */
+function bsc_privacy_form_stores(): array {
+	return array(
+		'bsc-theme-contact'        => array(
+			'label'  => 'Mensajes de contacto BSC',
+			'option' => 'bsc_contact_messages',
+			'lock'   => 'form-data',
+			'fields' => array( 'date' => 'Fecha', 'name' => 'Nombre', 'email' => 'Correo', 'message' => 'Mensaje', 'status' => 'Estado' ),
+		),
+		'bsc-theme-newsletter'     => array(
+			'label'  => 'Suscripción al boletín BSC',
+			'option' => 'bsc_newsletter_subscribers',
+			'lock'   => 'form-data',
+			'fields' => array( 'date' => 'Fecha', 'email' => 'Correo', 'status' => 'Estado' ),
+		),
+		'bsc-theme-creators'       => array(
+			'label'  => 'Solicitudes Bubble Creators',
+			'option' => 'bsc_creator_applications',
+			'lock'   => 'form-data',
+			'fields' => array( 'date' => 'Fecha', 'nombre' => 'Nombre', 'email' => 'Correo', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'mensaje' => 'Mensaje', 'status' => 'Estado' ),
+		),
+		'bsc-theme-abandoned-cart' => array(
+			'label'  => 'Bolsas guardadas para recordatorio',
+			'option' => 'bsc_abandoned_carts',
+			'lock'   => 'abandoned-cart-rows',
+			'fields' => array( 'created_at' => 'Creada', 'updated_at' => 'Actualizada', 'email' => 'Correo', 'total_html' => 'Total' ),
+		),
+	);
+}
+
+function bsc_privacy_form_row_matches( $row, string $email ): bool {
+	$email = strtolower( trim( $email ) );
+	return '' !== $email && is_array( $row ) && is_string( $row['email'] ?? null ) && strtolower( trim( $row['email'] ) ) === $email;
+}
+
+function bsc_privacy_form_export( string $key, string $email ): array {
+	$store = bsc_privacy_form_stores()[ $key ];
+	$rows  = get_option( $store['option'], array() );
+	$data  = array();
+	foreach ( is_array( $rows ) ? $rows : array() as $index => $row ) {
+		if ( ! bsc_privacy_form_row_matches( $row, $email ) ) {
+			continue;
+		}
+		$fields = array();
+		foreach ( $store['fields'] as $field => $label ) {
+			if ( isset( $row[ $field ] ) && is_scalar( $row[ $field ] ) && '' !== (string) $row[ $field ] ) {
+				$fields[] = array( 'name' => $label, 'value' => (string) $row[ $field ] );
+			}
+		}
+		$data[] = array( 'group_id' => $key, 'group_label' => $store['label'], 'item_id' => $key . '-' . $index, 'data' => $fields );
+	}
+	return array( 'data' => $data, 'done' => true );
+}
+
+function bsc_privacy_form_erase( string $key, string $email ): array {
+	$store   = bsc_privacy_form_stores()[ $key ];
+	$removed = 0;
+	$result  = BSC_DB_Lock::run( $store['lock'], static function () use ( $store, $email, &$removed ): bool {
+		// Another process may have written the option after this one cached it.
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( $store['option'], 'options' );
+		$rows = get_option( $store['option'], array() );
+		if ( ! is_array( $rows ) ) {
+			return true;
+		}
+		$keep    = array_values( array_filter( $rows, static fn( $row ): bool => ! bsc_privacy_form_row_matches( $row, $email ) ) );
+		$removed = count( $rows ) - count( $keep );
+		return 0 === $removed || update_option( $store['option'], $keep, false );
+	}, 5 );
+	$retained = true !== $result;
+	return array(
+		'items_removed'  => ! $retained && $removed > 0,
+		'items_retained' => $retained,
+		'messages'       => $retained ? array( $store['label'] . ': no se pudo borrar ahora. Repite el borrado en unos minutos.' ) : array(),
+		'done'           => true,
+	);
+}
+
+/** CRM notes are keyed by account (`user-<id>`) or by the MD5 of the e-mail (`email-<md5>`), never by the plain address. */
+function bsc_privacy_crm_note_keys( string $email ): array {
+	$email = strtolower( trim( $email ) );
+	if ( '' === $email ) {
+		return array();
+	}
+	$user = get_user_by( 'email', $email );
+	return array_values( array_filter( array( 'email-' . md5( $email ), $user ? 'user-' . (int) $user->ID : '' ) ) );
+}
+
+function bsc_privacy_crm_export( string $email ): array {
+	$notes = get_option( 'bsc_growth_customer_notes', array() );
+	$data  = array();
+	foreach ( bsc_privacy_crm_note_keys( $email ) as $key ) {
+		$note = is_array( $notes ) && is_array( $notes[ $key ] ?? null ) ? $notes[ $key ] : null;
+		if ( null !== $note && '' !== (string) ( $note['note'] ?? '' ) ) {
+			$data[] = array(
+				'group_id'    => 'bsc-theme-crm-notes',
+				'group_label' => 'Notas de atención BSC',
+				'item_id'     => 'bsc-theme-crm-notes-' . $key,
+				'data'        => array(
+					array( 'name' => 'Nota', 'value' => (string) $note['note'] ),
+					array( 'name' => 'Actualizada', 'value' => (string) ( $note['updated_at'] ?? '' ) ),
+				),
+			);
+		}
+	}
+	return array( 'data' => $data, 'done' => true );
+}
+
+function bsc_privacy_crm_erase( string $email ): array {
+	$keys    = bsc_privacy_crm_note_keys( $email );
+	$removed = 0;
+	$result  = BSC_DB_Lock::run( 'crm-notes', static function () use ( $keys, &$removed ): bool {
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'bsc_growth_customer_notes', 'options' );
+		$notes = get_option( 'bsc_growth_customer_notes', array() );
+		if ( ! is_array( $notes ) ) {
+			return true;
+		}
+		$keep    = array_diff_key( $notes, array_flip( $keys ) );
+		$removed = count( $notes ) - count( $keep );
+		return 0 === $removed || update_option( 'bsc_growth_customer_notes', $keep, false );
+	}, 5 );
+	$retained = true !== $result;
+	return array(
+		'items_removed'  => ! $retained && $removed > 0,
+		'items_retained' => $retained,
+		'messages'       => $retained ? array( 'Notas de atención BSC: no se pudo borrar ahora. Repite el borrado en unos minutos.' ) : array(),
+		'done'           => true,
+	);
+}
+
+add_filter( 'wp_privacy_personal_data_exporters', static function ( $exporters ) {
+	foreach ( bsc_privacy_form_stores() as $key => $store ) {
+		$exporters[ $key ] = array(
+			'exporter_friendly_name' => $store['label'],
+			'callback'               => static fn( string $email, int $page = 1 ): array => bsc_privacy_form_export( $key, $email ),
+		);
+	}
+	$exporters['bsc-theme-crm-notes'] = array( 'exporter_friendly_name' => 'Notas de atención BSC', 'callback' => static fn( string $email, int $page = 1 ): array => bsc_privacy_crm_export( $email ) );
+	return $exporters;
+} );
+
+add_filter( 'wp_privacy_personal_data_erasers', static function ( $erasers ) {
+	foreach ( bsc_privacy_form_stores() as $key => $store ) {
+		$erasers[ $key ] = array(
+			'eraser_friendly_name' => $store['label'],
+			'callback'             => static fn( string $email, int $page = 1 ): array => bsc_privacy_form_erase( $key, $email ),
+		);
+	}
+	$erasers['bsc-theme-crm-notes'] = array( 'eraser_friendly_name' => 'Notas de atención BSC', 'callback' => static fn( string $email, int $page = 1 ): array => bsc_privacy_crm_erase( $email ) );
+	return $erasers;
+} );
+
+/*
+ * REV02: the ID number asked at checkout (`billing_cedula`) is personal data that WooCommerce does not know.
+ * Without these filters an erasure leaves it on the order and on the account, and an export leaves it out.
+ */
+add_filter( 'woocommerce_privacy_remove_order_personal_data_meta', static function ( $meta ) {
+	return ( is_array( $meta ) ? $meta : array() ) + array( '_billing_cedula' => 'text' );
+} );
+add_filter( 'woocommerce_privacy_export_order_personal_data_meta', static function ( $meta ) {
+	return ( is_array( $meta ) ? $meta : array() ) + array( '_billing_cedula' => 'Cédula' );
+} );
+add_filter( 'woocommerce_privacy_erase_customer_personal_data_props', static function ( $props ) {
+	return ( is_array( $props ) ? $props : array() ) + array( 'billing_cedula' => 'Cédula' );
+} );
+add_filter( 'woocommerce_privacy_erase_customer_personal_data_prop', static function ( $erased, $prop, $customer ) {
+	if ( 'billing_cedula' !== $prop || ! $customer instanceof WC_Customer || $customer->get_id() < 1 ) {
+		return $erased;
+	}
+	foreach ( array( 'billing_cedula', '_billing_cedula' ) as $key ) {
+		if ( '' !== (string) get_user_meta( $customer->get_id(), $key, true ) ) {
+			delete_user_meta( $customer->get_id(), $key );
+			$erased = true;
+		}
+		// WooCommerce saves the customer right after: the loaded copy must not write the value back.
+		$customer->delete_meta_data( $key );
+	}
+	return $erased;
+}, 10, 3 );
+add_filter( 'woocommerce_privacy_export_customer_personal_data', static function ( $data, $customer ) {
+	if ( ! is_array( $data ) || ! $customer instanceof WC_Customer || $customer->get_id() < 1 ) {
+		return $data;
+	}
+	foreach ( array( 'billing_cedula', '_billing_cedula' ) as $key ) {
+		$value = (string) get_user_meta( $customer->get_id(), $key, true );
+		if ( '' !== $value ) {
+			$data[] = array( 'name' => 'Cédula', 'value' => $value );
+			break;
+		}
+	}
+	return $data;
+}, 10, 2 );

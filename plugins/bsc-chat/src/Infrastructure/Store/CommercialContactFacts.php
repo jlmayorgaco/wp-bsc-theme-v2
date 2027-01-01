@@ -112,6 +112,38 @@ final class CommercialContactFacts implements ContactFacts {
 			'withdrawn' => null !== $consent && 'withdrawn' === $consent->state,
 			'purchased' => $commerce['purchased'],
 			'issue_open' => $commerce['issue_open'],
-		);
+		) + self::recovery( $purpose, $person, $subject );
+	}
+
+	/**
+	 * Evidencia del registro de recuperaciones del tema (SEG01): el pedido ya recuperado por otro canal o una recuperación
+	 * abierta que impide la recompra. Sin el tema, o con la coordinación apagada, no añade nada.
+	 *
+	 * @param string              $purpose Motivo.
+	 * @param string              $person Persona.
+	 * @param array<string,mixed> $subject Sujeto.
+	 * @return array<string,bool>
+	 * @throws RuntimeException Si el registro responde algo inválido.
+	 */
+	private static function recovery( string $purpose, string $person, array $subject ): array {
+		if ( ! function_exists( 'bsc_recovery_contact_facts' ) ) {
+			return array();
+		}
+		$aliases = is_array( $subject['aliases'] ?? null ) ? $subject['aliases'] : array();
+		$order   = is_int( $subject['origin_order_id'] ?? null ) ? $subject['origin_order_id'] : 0;
+		$facts   = bsc_recovery_contact_facts( $purpose, array_merge( array( $person ), $aliases ), $order );
+		if ( ! is_array( $facts ) ) {
+			throw new RuntimeException( 'recovery_facts_invalid' );
+		}
+		$out = array();
+		foreach ( array( 'object_sent', 'object_busy', 'recovery_open' ) as $key ) {
+			if ( array_key_exists( $key, $facts ) ) {
+				if ( ! is_bool( $facts[ $key ] ) ) {
+					throw new RuntimeException( 'recovery_facts_invalid' );
+				}
+				$out[ $key ] = $facts[ $key ];
+			}
+		}
+		return $out;
 	}
 }

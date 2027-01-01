@@ -101,8 +101,8 @@ foreach ( array_chunk( $ids, 40 ) as $batch ) {
 			throw new RuntimeException( "Product schema mismatch for $id" );
 		}
 		$o = $schema["offers"];
-		$expected_rate = (float) $o["price"] >= 300000 ? 0 : bsc_get_other_shipping_price();
-		if ( "OfferShippingDetails" !== $o["shippingDetails"]["@type"] || "CO" !== $o["shippingDetails"]["shippingDestination"]["addressCountry"] || (float) $o["shippingDetails"]["shippingRate"]["value"] !== (float) $expected_rate || "MerchantReturnPolicy" !== $o["hasMerchantReturnPolicy"]["@type"] || "CO" !== $o["hasMerchantReturnPolicy"]["applicableCountry"] || isset( $o["priceValidUntil"] ) && ! $product->is_on_sale() ) {
+		$expected_rate = (float) $o["price"] >= 300000 ? 0 : max( bsc_get_other_shipping_price(), bsc_get_san_andres_shipping_price(), bsc_get_bogota_shipping_price() );
+		if ( "OfferShippingDetails" !== $o["shippingDetails"]["@type"] || "CO" !== $o["shippingDetails"]["shippingDestination"]["addressCountry"] || (float) ( $o["shippingDetails"]["shippingRate"]["value"] ?? $o["shippingDetails"]["shippingRate"]["maxValue"] ) !== (float) $expected_rate || "MerchantReturnPolicy" !== $o["hasMerchantReturnPolicy"]["@type"] || "CO" !== $o["hasMerchantReturnPolicy"]["applicableCountry"] || isset( $o["priceValidUntil"] ) && ! $product->is_on_sale() ) {
 			throw new RuntimeException( "Shipping or returns missing in offer for $id" );
 		}
 		if ( $lowest ) {
@@ -140,4 +140,4 @@ bsc_storefront_assert( 'MerchantReturnPolicy' === ( $org['hasMerchantReturnPolic
 bsc_storefront_assert( in_array( 'https://www.instagram.com/bubbles.skincare/', $org['sameAs'] ?? array(), true ) && in_array( 'https://www.tiktok.com/@bubblesskincare', $org['sameAs'] ?? array(), true ), 'Organization sameAs lists Instagram and TikTok' );
 $free = bsc_seo_offer_shipping_details( 300000.0 );
 $paid = bsc_seo_offer_shipping_details( 299999.0 );
-bsc_storefront_assert( 0 === $free['shippingRate']['value'] && bsc_get_other_shipping_price() === $paid['shippingRate']['value'], 'Free shipping applies exactly from the threshold' );
+bsc_storefront_assert( 0 === $free['shippingRate']['value'] && ! isset( $paid['shippingRate']['value'] ) && bsc_get_bogota_shipping_price() === $paid['shippingRate']['minValue'] && bsc_get_san_andres_shipping_price() === $paid['shippingRate']['maxValue'], 'Free shipping applies exactly from the threshold' );

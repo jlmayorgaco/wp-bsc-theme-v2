@@ -1018,7 +1018,10 @@ function n3_template( string $template ): void {
 		}
 		$draft = str_replace( array( '{{order}}', '{{tracking}}', '{{url}}' ), array( '#1234', "transportadora, guía abc\nenlace", 'enlace' ), $body );
 		// «Quedó registrada» es un estado: solo sale con el pedido y su estado entre los hechos del servidor (`order_number` y `order_state`).
-		$facts = 'address_requested' === $name ? array( array( 'items' => array( array( 'ref' => 'o1', 'kind' => 'order', 'label' => 'Pedido', 'text' => 'Pedido #1234', 'order_number' => '1234', 'order_state' => array( 'registered' ) ) ) ) ) : array();
+		// «Está cancelado» también (IA34): `OrderTool` lo acompaña del estado `cancelled` del pedido.
+		$states = array( 'address_requested' => 'registered', 'cancelled' => 'cancelled' );
+		$facts  = isset( $states[ $name ] ) ? array( array( 'items' => array( array( 'ref' => 'o1', 'kind' => 'order', 'label' => 'Pedido', 'text' => 'Pedido #1234', 'order_number' => '1234', 'order_state' => array( $states[ $name ] ) ) ) ) ) : array();
+		n3_check( 'cancelled' !== $name || ! $guard->check( $draft, array() )['ok'], 'cancelled: sin el pedido cancelado en los hechos, el estado no sale.' );
 		n3_check( 'address_requested' !== $name || ! $guard->check( $draft, array() )['ok'], 'address_requested: sin el pedido en los hechos, el estado no sale.' );
 		$check = $guard->check( $draft, $facts );
 		n3_check( $check['ok'], 'GroundingGuard ' . $name . ': ' . implode( ',', $check['violations'] ) );

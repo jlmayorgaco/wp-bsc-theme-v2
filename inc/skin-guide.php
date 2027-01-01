@@ -234,7 +234,7 @@ function bsc_skin_guide_list_html( array $products, array $reasons, array &$item
 		$items[]       = $item;
 		?>
 		<li class="bsc-skin-guide__item">
-			<a data-bsc-guide-item="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( $product->get_permalink() ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+			<a data-bsc-guide-item="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( add_query_arg( 'bsc_list', 'skin_guide', $product->get_permalink() ) ); ?>" referrerpolicy="no-referrer"><?php echo esc_html( $product->get_name() ); ?></a>
 			<span class="bsc-skin-guide__price"><?php echo wp_kses_post( bsc_get_product_available_price_html( $product ) ); ?></span>
 			<span class="bsc-skin-guide__stock"><?php echo esc_html( bsc_skin_guide_stock_text( $product ) ); ?><?php echo $product->is_type( 'variable' ) ? ' · varias presentaciones' : ''; ?></span>
 			<?php if ( ! empty( $reasons[ $product->get_id() ] ) ) : ?>
@@ -245,6 +245,40 @@ function bsc_skin_guide_list_html( array $products, array $reasons, array &$item
 	}
 	echo '</ul>';
 	return (string) ob_get_clean();
+}
+
+/** Guide URL with exactly these answers; empty answers leave no parameter behind. */
+function bsc_skin_guide_url( array $answers, string $base ): string {
+	$args = array_filter( array(
+		'bsc_piel'      => $answers['piel'],
+		'bsc_necesidad' => $answers['necesidad'],
+		'bsc_tope'      => $answers['tope'] > 0 ? (string) (int) $answers['tope'] : '',
+	), 'strlen' );
+	return $args ? add_query_arg( $args, $base ) : $base;
+}
+
+/** Current answers, each with a link that removes only that answer. */
+function bsc_skin_guide_answers_html( array $answers, string $base ): string {
+	$rules = bsc_skin_guide_rules();
+	$chips = array();
+	foreach ( array( 'piel', 'necesidad' ) as $key ) {
+		if ( '' !== $answers[ $key ] ) {
+			$chips[ $key ] = (string) $rules[ $key ][ $answers[ $key ] ]['label'];
+		}
+	}
+	if ( $answers['tope'] > 0 ) {
+		$chips['tope'] = 'Hasta $' . number_format( (float) $answers['tope'], 0, ',', '.' );
+	}
+	if ( ! $chips ) {
+		return '';
+	}
+	$html = '<div class="bsc-skin-guide__answers"><p class="bsc-skin-guide__answers-title" id="bsc-skin-guide-answers">Tus respuestas (puedes cambiarlas arriba o quitarlas):</p><ul class="bsc-skin-guide__chips" aria-labelledby="bsc-skin-guide-answers">';
+	foreach ( $chips as $key => $label ) {
+		$without = array( $key => 'tope' === $key ? 0 : '' ) + $answers;
+		$html   .= '<li class="bsc-skin-guide__chip">' . esc_html( $label )
+			. ' <a class="bsc-skin-guide__remove" data-bsc-guide-remove="' . esc_attr( $key ) . '" href="' . esc_url( bsc_skin_guide_url( $without, $base ) ) . '" aria-label="' . esc_attr( 'Quitar respuesta: ' . $label ) . '">Quitar</a></li>';
+	}
+	return $html . '</ul></div>';
 }
 
 function bsc_skin_guide_render( array $source = array() ): string {
@@ -300,6 +334,7 @@ function bsc_skin_guide_render( array $source = array() ): string {
 			</div>
 		</form>
 		<?php if ( $ready ) : ?>
+			<?php echo bsc_skin_guide_answers_html( $answers, $base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 			<div class="bsc-skin-guide__results" aria-live="polite">
 			<?php if ( $has_any ) : ?>
 				<?php

@@ -263,6 +263,18 @@ function bsc_marketing_reminder_send( string $kind, array $subject, callable $se
 		return $decision['permanent'] ? 'blocked' : 'suppressed';
 	}
 
+	// SEG01: con la coordinación encendida, el objeto (bolsa, pedido u origen de recompra) se reserva una sola vez entre canales.
+	$claim = null;
+	if ( isset( $subject['recovery_object'] ) && function_exists( 'bsc_recovery_claim' ) ) {
+		$claim = bsc_recovery_claim( $subject, (string) $subject['recovery_object'], bsc_recovery_kind_of( $kind ), 'email' );
+		if ( 'off' === $claim['result'] ) {
+			$claim = null;
+		} elseif ( 'won' !== $claim['result'] ) {
+			bsc_marketing_reminder_report( $kind, $subject, 'aborted', 'email', (string) $decision['ref'] );
+			return in_array( $claim['result'], array( 'sent', 'cancelled' ), true ) ? 'blocked' : 'suppressed';
+		}
+	}
+
 	$called = false;
 	$failed = false;
 	$on_run = static function ( $args ) use ( &$called ) {
@@ -294,6 +306,9 @@ function bsc_marketing_reminder_send( string $kind, array $subject, callable $se
 		$outcome = ( ! $called || $failed ) ? 'failed' : 'ambiguous';
 	}
 
+	if ( null !== $claim ) {
+		bsc_recovery_finish( $claim, $outcome );
+	}
 	bsc_marketing_reminder_report( $kind, $subject, $outcome, 'email', (string) $decision['ref'] );
 
 	if ( null !== $thrown ) {
@@ -981,6 +996,9 @@ function bsc_process_inactivity_followup_emails(): int {
 
 		// La compuerta se consulta antes de crear el cupón, para no dejar uno huérfano si el contacto ya está cubierto.
 		$subject  = bsc_marketing_reminder_context( $recipient['email'], bsc_followup_state_origin( $state ), (int) $recipient['user_id'], (int) $order->get_id() );
+		if ( function_exists( 'bsc_recovery_tag' ) ) {
+			$subject = bsc_recovery_tag( $subject, bsc_recovery_object( 'inactive', (int) $order->get_id() ) );
+		}
 		$decision = bsc_marketing_reminder_decision( 'inactive', $subject );
 		if ( true !== $decision['allowed'] ) {
 			// Sin aplazarla, las suprimidas seguirían siendo las más antiguas del lote y taparían a las demás.
@@ -1266,6 +1284,9 @@ function bsc_process_repurchase_followup_emails(): int {
 		}
 
 		$subject = bsc_marketing_reminder_context( $recipient['email'], bsc_followup_state_origin( $state ), (int) $recipient['user_id'], (int) $order->get_id() );
+		if ( function_exists( 'bsc_recovery_tag' ) ) {
+			$subject = bsc_recovery_tag( $subject, bsc_recovery_object( 'repurchase', (int) $order->get_id() ) );
+		}
 		$result  = bsc_marketing_reminder_send(
 			'repurchase',
 			$subject,

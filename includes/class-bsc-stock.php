@@ -222,7 +222,7 @@ class BSC_Stock {
 		}
 
 
-		$matrix = bsc_get_product_saved_variant_matrix( $product_id, true );
+		[ $matrix, $stored ] = self::locked_variant_matrix( $product_id );
 		$index  = self::find_variant_index_by_key( $matrix, $variant_key );
 		if ( $index < 0 || empty( $matrix[ $index ]['enabled'] ) ) {
 			return new WP_Error( 'bsc_variant_stock_missing', 'Variante no encontrada.' );
@@ -243,7 +243,7 @@ class BSC_Stock {
 
 		$matrix[ $index ]['stock_bodega'] = $bodega - $from_bodega;
 		$matrix[ $index ]['stock_tienda'] = $tienda - $from_tienda;
-		if ( false === update_post_meta( $product_id, '_bsc_variant_matrix', array_values( $matrix ) ) ) {
+		if ( false === update_post_meta( $product_id, '_bsc_variant_matrix', array_values( $matrix ), $stored ) ) {
 			return new WP_Error( 'bsc_stock_write_failed', 'No se pudo guardar el inventario.' );
 		}
 
@@ -284,7 +284,7 @@ class BSC_Stock {
 		}
 
 
-		$matrix = bsc_get_product_saved_variant_matrix( $product_id, true );
+		[ $matrix, $stored ] = self::locked_variant_matrix( $product_id );
 		$index  = self::find_variant_index_by_key( $matrix, $variant_key );
 		if ( $index < 0 ) {
 			return new WP_Error( 'bsc_variant_stock_missing', 'Variante no encontrada.' );
@@ -298,7 +298,7 @@ class BSC_Stock {
 
 		$new                         = max( 0, $current + $delta );
 		$matrix[ $index ][ $field ] = $new;
-		if ( false === update_post_meta( $product_id, '_bsc_variant_matrix', array_values( $matrix ) ) ) {
+		if ( false === update_post_meta( $product_id, '_bsc_variant_matrix', array_values( $matrix ), $stored ) ) {
 			return new WP_Error( 'bsc_stock_write_failed', 'No se pudo guardar el inventario.' );
 		}
 
@@ -547,6 +547,29 @@ class BSC_Stock {
 		);
 
 		return empty( $parts ) ? 'Variante' : 'Variante ' . implode( ' / ', $parts );
+	}
+
+	/**
+	 * Read the matrix with a row lock inside the product transaction.
+	 *
+	 * GET_LOCK ends with with_product_lock(), but a caller's outer transaction (the chat order) commits later.
+	 * A plain read can then return a stale REPEATABLE READ snapshot and overwrite another sale or restock.
+	 * FOR UPDATE waits for that commit and always reads the latest committed matrix. The stored value is returned
+	 * as update_post_meta()'s $prev_value, so the write compares against this locked row, not against the snapshot.
+	 *
+	 * @return array{0: array, 1: mixed} Sanitized matrix and stored value.
+	 */
+	private static function locked_variant_matrix( int $product_id ): array {
+		global $wpdb;
+		$raw    = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id ASC LIMIT 1 FOR UPDATE", $product_id, '_bsc_variant_matrix' ) );
+		$stored = maybe_unserialize( (string) $raw );
+		$matrix = $stored;
+		if ( is_string( $matrix ) && '' !== $matrix ) {
+			$decoded = json_decode( $matrix, true );
+			$matrix  = is_array( $decoded ) ? $decoded : $matrix;
+		}
+		$matrix = function_exists( 'bsc_sanitize_product_variant_matrix' ) ? bsc_sanitize_product_variant_matrix( is_array( $matrix ) ? $matrix : array() ) : array();
+		return array( $matrix, $stored );
 	}
 
 	/** The serialized matrix is one product-wide resource, including admin writes. */

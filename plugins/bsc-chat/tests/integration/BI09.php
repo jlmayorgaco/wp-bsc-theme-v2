@@ -323,9 +323,14 @@ function scenarios_bi09(): array {
 			check_bi09( 1 === jobs_bi09( 'bsc_meta_send_wompi_purchase' ), 'normal: dos avisos programan un solo envío a Meta' );
 			check_bi09( 1 === jobs_bi09( 'bsc_ga4_deliver_order_event' ), 'normal: dos avisos programan un solo envío a GA4' );
 
-			$loads = array( bi09_thankyou( $order, $shopper, $both ), bi09_thankyou( $order, $shopper, $both ) );
+			$private = bi09_thankyou( $order, $shopper, $both );
+			check_bi09( array() === $private['meta'] && array() === $private['ga4'], 'normal: una URL con la llave del pedido no entrega la compra al navegador' );
+			$first = bi09_return_to_store();
+			$reload = bi09_thankyou( $order, $shopper, $both );
+			check_bi09( array() === $reload['meta'] && array() === $reload['ga4'], 'normal: la confirmación sigue protegida al recargar' );
+			$loads = array( $first, bi09_return_to_store() );
 			check_bi09( 1 === jobs_bi09( 'bsc_meta_send_wompi_purchase' ) && 1 === jobs_bi09( 'bsc_ga4_deliver_order_event' ), 'normal: recargar la página no programa otro envío' );
-			check_bi09( 1 === count( $loads[0]['meta'] ) && 1 === count( $loads[1]['meta'] ), 'normal: la página lleva una compra para el Pixel' );
+			check_bi09( 1 === count( $loads[0]['meta'] ) && array() === $loads[1]['meta'], 'normal: el pedido emite el evento del Pixel solo en la primera carga' );
 			check_bi09( array() === $loads[0]['ga4'] && array() === $loads[1]['ga4'], 'normal: con envío de servidor, el navegador no repite la compra de GA4' );
 			check_bi09( array() === bi09_sent( 'meta' ) && array() === bi09_sent( 'ga4' ), 'normal: mostrar la página no envía por servidor' );
 
@@ -364,7 +369,7 @@ function scenarios_bi09(): array {
 			check_bi09( $one['fbq'][0]['pixel'] === $fx['pixel_id'], 'normal: Pixel conectado' );
 			check_bi09( $one['fbq'][0]['data']['contents'] === $custom['contents'] && $one['fbq'][0]['data']['content_ids'] === $custom['content_ids'] && num_bi09( $one['fbq'][0]['data']['value'], $custom['value'] ) && $one['fbq'][0]['data']['currency'] === $custom['currency'], 'normal: mismo importe y contenido en navegador y servidor' );
 			$again = browser_bi09( $loads, false );
-			check_bi09( 2 === count( $again['fbq'] ) && count( array_unique( array_column( $again['fbq'], 'event_id' ) ) ) === 1, 'normal: sesiones nuevas repiten la misma clave y Meta la deduplica' );
+			check_bi09( 1 === count( $again['fbq'] ) && $again['fbq'][0]['event_id'] === $meta[0]['event_id'], 'normal: cambiar de sesión no duplica la compra y se conserva la clave de CAPI' );
 
 			// Campos que salen: solo los documentados y ningún dato personal.
 			fields_bi09( $fx, 'meta_server', $meta[0] );

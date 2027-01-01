@@ -4,6 +4,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/bsc-influencer-codes.php'; // DEM-04
+
 add_action( 'admin_enqueue_scripts', 'bsc_enqueue_coupons_admin_assets' );
 function bsc_enqueue_coupons_admin_assets(): void {
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin routing parameter.
@@ -89,6 +91,21 @@ function bsc_coupons_handle_actions(): void {
 			exit;
 		}
 
+		$notice_error = '';
+		if ( '' === $code ) {
+			$notice_error = 'invalid_code';
+		} elseif ( $amount <= 0 ) {
+			$notice_error = 'invalid_amount';
+		} elseif ( $expiry && strtotime( $expiry ) < strtotime( 'today' ) ) {
+			$notice_error = 'past_expiry';
+		} elseif ( wc_get_coupon_id_by_code( $code ) ) {
+			$notice_error = 'duplicate_code';
+		}
+		if ( '' !== $notice_error ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => 'bsc-coupons', 'bsc_notice' => $notice_error ), admin_url( 'admin.php' ) ) );
+			exit;
+		}
+
 		if ( $code ) {
 			$coupon = new WC_Coupon();
 			$coupon->set_code( $code );
@@ -166,6 +183,10 @@ function bsc_render_coupons_page(): void {
 				'deleted'         => array( 'success', 'Cupón eliminado.' ),
 				'invalid_percent' => array( 'error', 'El porcentaje no puede ser mayor a 100%.' ),
 				'invalid_expiry'  => array( 'error', 'La fecha de expiración no es válida.' ),
+				'invalid_code'    => array( 'error', 'Escribe un código para el cupón.' ),
+				'invalid_amount'  => array( 'error', 'El valor del descuento debe ser mayor que cero.' ),
+				'past_expiry'     => array( 'error', 'La fecha de expiración ya pasó.' ),
+				'duplicate_code'  => array( 'error', 'Ya existe un cupón con ese código.' ),
 			);
 			$notice_config   = $notice_messages[ $bsc_notice ] ?? array( 'success', 'Acción completada.' );
 			?>
@@ -225,6 +246,8 @@ function bsc_render_coupons_page(): void {
 				<?php submit_button( 'Crear cupón', 'primary', 'submit', false ); ?>
 			</form>
 		</div>
+
+		<?php bsc_influencer_render_panel(); ?>
 
 		<!-- Coupons list -->
 		<h2 class="bsc-admin-coupons__section-title">Cupones activos</h2>

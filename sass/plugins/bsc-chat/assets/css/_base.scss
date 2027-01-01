@@ -329,6 +329,14 @@ $focus: var(--bsc-app-focus);
 			flex-basis: 100%;
 			color: $muted;
 		}
+
+		// ACC01: el resumen «Salud de …» medía 22 px de alto; queda con la zona táctil común de 44 px.
+		summary {
+			min-block-size: var(--bsc-app-touch);
+			box-sizing: border-box;
+			padding-block: 10px;
+			cursor: pointer;
+		}
 	}
 
 	.bsc-app__channel-state {

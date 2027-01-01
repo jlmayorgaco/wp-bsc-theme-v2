@@ -134,13 +134,41 @@ foreach ( array( 'Hola, quiero hablar con alguien por favor', 'Necesito una ases
 practice_check( 'human' !== \BSC\Chat\Application\Simulation\Practice::interpret( array(), 'No quiero hablar con una asesora' ), 'respetar negación' );
 $handoff = $turn( $message( 'Quiero hablar con una asesora sobre el protector' ) );
 practice_check( 'agent' === $handoff['result']['next_role'], 'traspaso a petición de clienta' );
-expect_denial( static fn() => $turn( $message( $question ) ) );
+// En pausa el texto se guarda una vez para la asesora, sin respuesta ni cambios en la compra.
+$view = static fn( string $role ): array => PracticeSession::read( $run, array( 'channel' => 'whatsapp', 'role' => $role ) )['result'];
+$kept = static function ( string $text, string $owner ) use ( $view, $message, $turn, &$quota, &$requests ): array {
+	$saved = $quota;
+	$quota = 1; // Con saldo disponible, una llamada indebida quedaría registrada.
+	$calls = $requests;
+	$before = array_map( $view, array( 'customer' => 'customer', 'agent' => 'agent', 'supervisor' => 'supervisor' ) );
+	$entry = array( 'from' => 'customer', 'text' => $text );
+	$body = $message( $text );
+	$sent = $turn( $body );
+	$replay = $turn( $body );
+	$after = array_map( $view, array( 'customer' => 'customer', 'agent' => 'agent', 'supervisor' => 'supervisor' ) );
+	practice_check( 'local' === $sent['advice']['source'] && 'replayed' === $replay['advice']['source'] && 1 === $quota && $calls === $requests, 'en pausa no se consulta la IA' );
+	foreach ( $after as $role => $state ) {
+		practice_check( array_merge( $before[ $role ]['messages'], array( $entry ) ) === $state['messages'], 'un solo mensaje nuevo y el bot en silencio: ' . $role );
+	}
+	practice_check( $after['customer']['messages'] === $replay['result']['messages'], 'repetir el evento no duplica' );
+	foreach ( array( 'stage', 'total', 'items', 'order', 'next_role', 'actions' ) as $key ) {
+		practice_check( $before['customer'][ $key ] === $after['customer'][ $key ] && $before['agent'][ $key ] === $after['agent'][ $key ], 'la pausa conserva ' . $key );
+	}
+	foreach ( array( 'owner', 'stage', 'total', 'items', 'transport', 'ledger', 'confirmations', 'refunds', 'payment' ) as $key ) {
+		practice_check( $before['supervisor'][ $key ] === $after['supervisor'][ $key ], 'sin efectos en ' . $key );
+	}
+	practice_check( $owner === $after['supervisor']['owner'] && 'agent' === $after['customer']['next_role'] && array() === $after['customer']['actions'], 'el turno sigue en atención' );
+	$quota = $saved;
+	return $after['customer']['messages'];
+};
+$kept( $question, 'waiting' );
 $step( 'take', 'agent' );
 $step( 'note', 'agent' );
-expect_denial( static fn() => $turn( $message( 'Quiero un protector' ) ) );
+$held = $kept( 'Quiero un protector', 'agent' );
 $step( 'resume', 'agent' );
 $again = $turn( $message( 'Cotizar' ) );
 practice_check( 'quoted' === $again['result']['stage'] && 2 === count( $requests ), 'reanudar sin IA y conservar carrito' );
+practice_check( array_slice( $again['result']['messages'], 0, count( $held ) ) === $held, 'reanudar sin perder mensajes' );
 practice_check( ! in_array( 'note', array_column( $again['result']['messages'], 'from' ), true ), 'nota privada invisible a la clienta' );
 $step( 'reset', 'supervisor' );
 $quota = 2;

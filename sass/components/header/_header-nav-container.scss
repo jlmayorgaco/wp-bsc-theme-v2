@@ -21,7 +21,10 @@ $menu-title-font: 'Helvetica', sans-serif;
   opacity: 0;
   transform: translateY(0px);
   pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  // ACC01: a closed panel was only transparent, so Tab still walked through its ~60 invisible links.
+  // visibility takes it out of the tab order and the accessibility tree once the fade has finished.
+  visibility: hidden;
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s;
   max-height: 0;
   overflow: hidden;
 
@@ -44,6 +47,12 @@ $menu-title-font: 'Helvetica', sans-serif;
 
 }
 
+
+// Opening shows the panel at once (no visibility transition), so focus can move into it right away.
+.bsc__menu-nav--content.visible {
+  visibility: visible;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
 
 .visible {
   opacity: 1;

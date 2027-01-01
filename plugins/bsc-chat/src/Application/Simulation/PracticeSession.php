@@ -172,7 +172,9 @@ final class PracticeSession {
 			$action = '' !== $text ? Practice::interpret( $state, $text ) : $body['action'];
 			$can_act = in_array( $action, array_column( Practice::view( $state, $role )['actions'], 'id' ), true );
 			$fallback = '' !== $text && in_array( $action, array( 'search', 'off_topic', 'clarify', 'greet' ), true );
-			if ( ( ! $can_act && ! $fallback ) || ( '' !== $text && 'bot' !== $state['owner'] ) ) {
+			// En pausa solo se registra el texto: sin asesor de IA, tienda ni respuesta.
+			$held = '' !== $text && 'customer' === $role && in_array( $state['owner'], array( 'waiting', 'agent' ), true );
+			if ( ! $can_act && ! $fallback && ! $held ) {
 				throw new OperationRejected( 'invalid_request' );
 			}
 			$offers = $catalog && in_array( $action, array( 'search', 'add_proposed', 'product' ), true ) ? $catalog( $events ) : array();
@@ -193,7 +195,7 @@ final class PracticeSession {
 			}
 			try {
 				$storeTurn = null;
-				if ( $store ) {
+				if ( $store && ! $held ) {
 					$state['store_catalog'] = true;
 					$storeTurn = $store( $action, $text, $state, $advice['intent'] ?? '', $advice['plan'] ?? array() );
 				}

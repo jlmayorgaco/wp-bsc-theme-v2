@@ -18,6 +18,7 @@ $checkout_aria_label  = sprintf(
 );
 ?><footer class="bsc footer">
 	<div class="footer__container">
+	<?php if ( function_exists( 'bsc_fpo_render_inline' ) ) { bsc_fpo_render_inline(); } ?>
 	<div class="footer__links-section">
 		<div class="footer__column">
 		<h2 class="footer__heading"><a href="<?php echo esc_url( $home_url ); ?>">Bubbles Skin Care</a></h2>
@@ -31,8 +32,14 @@ $checkout_aria_label  = sprintf(
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $faq_url ); ?>" class="footer__link">Preguntas frecuentes</a>
 			</li>
+			<?php $story = get_page_by_path( 'product-category' ); ?>
+			<?php if ( $story && 'publish' === $story->post_status && ! $story->post_password ) : ?>
+				<li class="footer__list-item"><a class="footer__link" href="<?php echo esc_url( get_permalink( $story ) ); ?>">La historia de Bubbles</a></li>
+			<?php endif; ?>
 			<li class="footer__list-item">
 			<a href="<?php echo esc_url( $contact_url ); ?>" class="footer__link">Contacto y showroom en Bogotá</a>
+			<a href="<?php echo esc_url( $contact_url . '#bsc-contact-form' ); ?>" class="footer__link">Peticiones, quejas, reclamos y seguimiento</a>
+			<a href="https://www.sic.gov.co/" class="footer__link">Superintendencia de Industria y Comercio (SIC)</a>
 			</li>
 		</ul>
 		</div>
@@ -74,6 +81,9 @@ $checkout_aria_label  = sprintf(
 		<div class="footer__divider footer__divider--short"></div>
 		<ul class="footer__list">
 			<li class="footer__list-item"><a href="<?php echo esc_url( bsc_workshops_public_url() ); ?>" class="footer__link">Talleres coreanos</a></li>
+			<?php if ( function_exists( 'wc_get_page_permalink' ) && wc_get_page_permalink( 'shop' ) ) : ?>
+				<li class="footer__list-item"><a href="<?php echo esc_url( wc_get_page_permalink( 'shop' ) . '#explorar-catalogo' ); ?>" class="footer__link">Marcas y categorías</a></li>
+			<?php endif; ?>
 			<?php foreach ( array( 'blog' => 'Blog de skincare', 'asesoria-skincare' => 'Asesoría online' ) as $slug => $label ) : ?>
 				<?php if ( bsc_guide_url( $slug ) ) : ?>
 					<li class="footer__list-item"><a href="<?php echo esc_url( bsc_guide_url( $slug ) ); ?>" class="footer__link"><?php echo esc_html( $label ); ?></a></li>
@@ -112,7 +122,7 @@ $checkout_aria_label  = sprintf(
 			aria-label="Instagram"
 			class="footer__social-icon footer__social-icon--instagram"
 		>
-			<i class="fab fa-instagram"></i>
+			<i class="fab fa-instagram" aria-hidden="true"></i>
 		</a>
 		<a
 			href="https://www.tiktok.com/@bubblesskincare"
@@ -120,7 +130,7 @@ $checkout_aria_label  = sprintf(
 			aria-label="TikTok"
 			class="footer__social-icon footer__social-icon--tiktok"
 		>
-			<i class="fab fa-tiktok"></i>
+			<i class="fab fa-tiktok" aria-hidden="true"></i>
 		</a>
 		</div>
 		<div class="footer__copyright">

@@ -1,0 +1,305 @@
+form.checkout #payment.bsc-nequi-ready {
+  padding-top: 20px;
+}
+form.checkout #payment.bsc-nequi-ready .wc_payment_method.payment_method_wompi:only-child {
+  display: none;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-checkout-step {
+  margin: 0 0 14px;
+  font: 700 21px/1.3 Helvetica, sans-serif;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-checkout-total {
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 500 16px/1.35 Helvetica, sans-serif;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-checkout-total strong {
+  font-size: 21px;
+  letter-spacing: -0.4px;
+}
+form.checkout #payment.bsc-nequi-ready .woocommerce-privacy-policy-text {
+  padding: 0;
+  margin: 0 0 18px;
+  font: 400 13px/1.45 Helvetica, sans-serif;
+  color: #45333b;
+}
+form.checkout #payment.bsc-nequi-ready .woocommerce-privacy-policy-text p {
+  font: inherit;
+  margin: 0;
+}
+form.checkout #payment.bsc-nequi-ready .woocommerce-privacy-policy-text a {
+  text-underline-offset: 2px;
+}
+form.checkout #payment.bsc-nequi-ready #place_order,
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 32px;
+  font: 700 16px/1.25 Helvetica, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+form.checkout #payment.bsc-nequi-ready #place_order:hover {
+  border-color: #333;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button {
+  gap: 10px;
+  background: #260b32;
+  color: #fff;
+  border: 0;
+  text-align: center;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button svg {
+  color: #ff98d3;
+  flex: none;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button:enabled:hover {
+  background: #481452;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button[aria-busy=true] {
+  cursor: progress;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button[aria-busy=true] svg {
+  display: none;
+}
+form.checkout #payment.bsc-nequi-ready .bsc-nequi-button[aria-busy=true]::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid rgba(255, 255, 255, 0.3490196078);
+  border-top-color: #ff98d3;
+  border-radius: 50%;
+  animation: bsc-nequi-spin 800ms linear infinite;
+}
+form.checkout #payment.bsc-nequi-ready :focus-visible {
+  outline: 3px solid #8e1c62;
+  outline-offset: 3px;
+}
+
+form.checkout.bsc-nequi-sending > .blockUI.blockOverlay {
+  opacity: 0 !important;
+}
+
+form.checkout.bsc-nequi-sending #payment #place_order {
+  opacity: 0.55;
+}
+
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready {
+  padding: clamp(36px, 9vh, 100px) 0 clamp(50px, 24vh, 240px);
+  border-top: 1px solid rgba(38, 11, 50, 0.1490196078);
+  color: #260b32;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready .bsc-checkout-step {
+  font-size: 15px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready .bsc-checkout-total {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 14px;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready .bsc-checkout-total strong {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #place_order,
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready .woocommerce-terms-and-conditions-wrapper,
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready .wc_payment_methods {
+  display: none;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi {
+  margin-top: 18px;
+  scroll-margin-top: clamp(190px, 45vh, 460px);
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi [data-message] {
+  max-width: 30ch;
+  margin-top: 16px;
+  font-size: 15px;
+  text-wrap: balance;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=failed] .bsc-nequi-button, form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=timeout] .bsc-nequi-button, form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=review] .bsc-nequi-button {
+  min-height: 0;
+  padding: 0;
+  font-size: 18px;
+  background: transparent;
+  color: #29162e;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=failed] .bsc-nequi-button svg, form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=timeout] .bsc-nequi-button svg, form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=review] .bsc-nequi-button svg {
+  display: none;
+}
+form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=failed] [data-receipt], form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=timeout] [data-receipt], form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready #bsc-nequi[data-state=review] [data-receipt] {
+  min-height: 50px;
+  border-radius: 28px;
+  background: #260b32;
+  color: white;
+  margin-top: 14px;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+#bsc-nequi[hidden],
+#bsc-nequi [hidden] {
+  display: none !important;
+}
+
+#bsc-nequi {
+  width: 100%;
+  margin: 12px 0 16px;
+  scroll-margin: 84px 0 24px;
+  color: #29162e;
+  font: 400 14px/1.4 Helvetica, sans-serif;
+  text-align: left;
+}
+#bsc-nequi [data-sub] {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #f7daee;
+  margin-top: 2px;
+}
+#bsc-nequi #bsc-nequi-details {
+  margin-bottom: 12px;
+  padding: 14px 16px 8px;
+  border-radius: 18px;
+  background: #fff8fa;
+}
+#bsc-nequi [data-masked], #bsc-nequi [data-edit] div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#bsc-nequi [data-masked] strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 0.3px;
+}
+#bsc-nequi [data-masked], #bsc-nequi [data-edit] label {
+  font: 400 13px/1.45 Helvetica, sans-serif;
+}
+#bsc-nequi [data-change], #bsc-nequi [data-close], #bsc-nequi [data-receipt] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: #671548;
+  font: 600 14px/1.3 Helvetica, sans-serif;
+  text-transform: none;
+  border: 0;
+  cursor: pointer;
+}
+#bsc-nequi [data-close], #bsc-nequi [data-receipt] {
+  width: 100%;
+}
+#bsc-nequi [data-change], #bsc-nequi a, #bsc-nequi a:visited {
+  color: #77145b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#bsc-nequi [data-edit] div {
+  margin: 5px 0;
+  font-size: 16px;
+}
+#bsc-nequi [data-edit] input {
+  flex: 1;
+  min-width: 100px;
+  width: 100%;
+  margin: 0;
+  padding: 11px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #948398;
+  border-radius: 10px;
+  font: inherit;
+}
+#bsc-nequi small {
+  font-size: 13px;
+}
+#bsc-nequi [data-consent] {
+  margin-top: 12px;
+  padding-top: 6px;
+  border-top: 1px solid #ebdce5;
+}
+#bsc-nequi [data-consent] label {
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-height: 44px;
+  gap: 10px;
+  padding: 7px 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+  cursor: pointer;
+}
+#bsc-nequi [data-consent] label span {
+  text-wrap: pretty;
+}
+#bsc-nequi [data-consent] input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0;
+  accent-color: #74104d;
+}
+#bsc-nequi p {
+  color: inherit;
+  margin: 0;
+  font: inherit;
+}
+#bsc-nequi [role=alert] {
+  color: #801124;
+  margin-bottom: 12px;
+}
+#bsc-nequi [data-message]:not(:empty) {
+  margin: 12px auto 0;
+  max-width: 36ch;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes bsc-nequi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 768px) {
+  form.checkout.bsc-nequi-waiting #payment.bsc-nequi-ready {
+    border: 0;
+    padding-block: max(36px, 45vh - 146px) max(48px, 55vh - 120px);
+  }
+}
+@media (max-width: 359px) {
+  form.checkout #payment.bsc-nequi-ready .bsc-nequi-button {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #payment.bsc-nequi-ready #bsc-nequi [aria-busy=true]::before {
+    animation: none;
+  }
+}
+
+/*# sourceMappingURL=nequi-push.css.map */

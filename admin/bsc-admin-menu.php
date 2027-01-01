@@ -313,6 +313,16 @@ function bsc_add_admin_menu(): void {
 		'bsc_render_creators_page'
 	);
 
+	// Campaign links with measured origin - admin / shop manager
+	add_submenu_page(
+		'bsc-dashboard',
+		__( 'Enlaces de campaña BSC', 'bsc-2-0' ),
+		__( 'Enlaces de campaña', 'bsc-2-0' ),
+		'manage_woocommerce',
+		'bsc-campaign-links',
+		'bsc_render_campaign_links_page'
+	);
+
 	// 10. Contact messages - admin / shop manager
 	add_submenu_page(
 		'bsc-dashboard',
@@ -456,6 +466,7 @@ require_once get_template_directory() . '/admin/bsc-product-edit-page.php';  // 
 require_once get_template_directory() . '/admin/bsc-coupons-page.php';       // BSC-066
 require_once get_template_directory() . '/admin/bsc-header-menus-page.php';
 require_once get_template_directory() . '/admin/bsc-creators-page.php';
+require_once get_template_directory() . '/admin/bsc-campaign-links-page.php';
 require_once get_template_directory() . '/admin/bsc-contact-page.php';
 require_once get_template_directory() . '/admin/bsc-customers-page.php';
 require_once get_template_directory() . '/admin/bsc-newsletter-page.php';
@@ -680,6 +691,16 @@ function bsc_render_dashboard(): void {
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) $metric_counters['search_no_results'] ) ); ?></div>
 					<div class="bsc-admin-dashboard__label">Busquedas sin resultado</div>
 				</div>
+				<?php if ( function_exists( 'bsc_search_journey_enabled' ) && bsc_search_journey_enabled() ) : ?>
+					<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+						<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['search_reformulation'] ?? 0 ) ) . ' / ' . number_format_i18n( (int) ( $metric_counters['search_journey_search'] ?? 0 ) ) ); ?></div>
+						<div class="bsc-admin-dashboard__label">Busquedas reformuladas / busquedas (con consentimiento)</div>
+					</div>
+					<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
+						<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['search_to_cart'] ?? 0 ) ) ); ?></div>
+						<div class="bsc-admin-dashboard__label">Busquedas que terminan en la bolsa (30 min)</div>
+					</div>
+				<?php endif; ?>
 				<div class="bsc-admin-dashboard__card bsc-admin-stat-card">
 					<div class="bsc-admin-dashboard__value"><?php echo esc_html( number_format_i18n( (int) ( $metric_counters['abandoned_cart_recovered_paid'] ?? 0 ) ) ); ?></div>
 					<div class="bsc-admin-dashboard__label">Carritos reabiertos con pago verificado</div>
@@ -870,6 +891,9 @@ function bsc_render_settings_page(): void {
 			'owner'       => sanitize_text_field( wp_unslash( $_POST['bsc_stock_alerts_owner'] ?? 'Compras' ) ),
 		) );
 		update_option( 'bsc_reviews_enabled', isset( $_POST['bsc_reviews_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_review_request_enabled', isset( $_POST['bsc_review_request_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_review_request_days', max( 1, min( 60, intval( wp_unslash( $_POST['bsc_review_request_days'] ?? 7 ) ) ) ) );
+		update_option( 'bsc_complementary_enabled', isset( $_POST['bsc_complementary_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_stock_hint_threshold', max( 0, min( 50, intval( wp_unslash( $_POST['bsc_stock_hint_threshold'] ?? 3 ) ) ) ) );
 		foreach ( array( 'bsc_delivery_days_bogota', 'bsc_delivery_days_national', 'bsc_delivery_days_san_andres' ) as $bsc_delivery_option ) {
 			// Accept a number or a range such as 1-3; store the range with an en dash.
@@ -881,6 +905,9 @@ function bsc_render_settings_page(): void {
 		}
 		$bsc_dispatch_cutoff = sanitize_text_field( wp_unslash( $_POST['bsc_dispatch_cutoff'] ?? '' ) );
 		update_option( 'bsc_dispatch_cutoff', preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $bsc_dispatch_cutoff ) ? $bsc_dispatch_cutoff : '' );
+		// Dispatch calendar: dates without dispatch, one per line as AAAA-MM-DD. Empty by default.
+		update_option( 'bsc_dispatch_holidays', function_exists( 'bsc_dispatch_holidays_from_text' ) ? implode( "\n", bsc_dispatch_holidays_from_text( sanitize_textarea_field( wp_unslash( $_POST['bsc_dispatch_holidays'] ?? '' ) ) ) ) : '' );
+		update_option( 'bsc_offer_schedule_enabled', isset( $_POST['bsc_offer_schedule_enabled'] ) ? 1 : 0 );
 		$parking_page_enabled = isset( $_POST['bsc_parking_page_enabled'] ) ? 1 : 0;
 		update_option( 'bsc_parking_page_enabled', $parking_page_enabled );
 		update_option( 'woocommerce_coming_soon', $parking_page_enabled ? 'yes' : 'no' );
@@ -905,6 +932,7 @@ function bsc_render_settings_page(): void {
 		update_option( 'bsc_abandoned_cart_enabled', isset( $_POST['bsc_abandoned_cart_enabled'] ) ? 1 : 0 );
 		$bsc_routes_were_on = (int) get_option( 'bsc_growth_routes_enabled', 0 );
 		update_option( 'bsc_growth_routes_enabled', isset( $_POST['bsc_growth_routes_enabled'] ) ? 1 : 0 );
+		update_option( 'bsc_growth_routes_notify_enabled', isset( $_POST['bsc_growth_routes_notify_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_growth_routes_kit_max_price', max( 0, intval( wp_unslash( $_POST['bsc_growth_routes_kit_max_price'] ?? 150000 ) ) ) );
 		update_option( 'bsc_growth_routes_product_limit', max( 1, min( 24, intval( wp_unslash( $_POST['bsc_growth_routes_product_limit'] ?? 12 ) ) ) ) );
 		foreach ( array( 'bsc_growth_route_protectores_solares_terms', 'bsc_growth_route_piel_grasa_terms' ) as $bsc_route_option ) {
@@ -914,6 +942,7 @@ function bsc_render_settings_page(): void {
 			delete_option( 'bsc_growth_routes_rewrite' );
 		}
 		update_option( 'bsc_abandoned_cart_delay_hours', max( 1, intval( wp_unslash( $_POST['bsc_abandoned_cart_delay_hours'] ?? 4 ) ) ) );
+		update_option( 'bsc_first_purchase_offer_enabled', isset( $_POST['bsc_first_purchase_offer_enabled'] ) ? 1 : 0 );
 		update_option( 'bsc_repurchase_simulation_enabled', isset( $_POST['bsc_repurchase_simulation_enabled'] ) ? 1 : 0 );
 		$gemini_api_key = isset( $_POST['bsc_gemini_api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bsc_gemini_api_key'] ) ) : '';
 		if ( '' !== $gemini_api_key ) {
@@ -990,6 +1019,16 @@ function bsc_render_settings_page(): void {
 							Mostrar pagina de parqueo a visitantes.
 						</label>
 						<p class="description">Cuando esta desactivada, produccion queda navegable para clientes. Administradores y Shop Managers pueden entrar aunque este activa.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Ofertas programadas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_offer_schedule_enabled" value="1" <?php checked( (bool) get_option( 'bsc_offer_schedule_enabled', 0 ) ); ?>>
+							Ofertas con fecha programada (pendiente de aprobación de la dueña)
+						</label>
+						<p class="description">Permite fijar el inicio (hora de Bogotá) de las diapositivas del home y de los cupones, con sugerencias del calendario comercial. La fecha de fin de una diapositiva se respeta siempre: apagado, una promoción vencida igual sale sola de la portada.</p>
 					</td>
 				</tr>
 				<tr>
@@ -1075,6 +1114,16 @@ function bsc_render_settings_page(): void {
 					</td>
 				</tr>
 				<tr>
+					<th>Complétalo con</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_complementary_enabled" value="1" <?php checked( (bool) get_option( 'bsc_complementary_enabled', 0 ) ); ?>>
+							Sugerir 2 a 4 productos complementarios en la ficha y en la bolsa.
+						</label>
+						<p class="description">Solo muestra productos disponibles que elegiste en el archivo inc/product/complement-rules.php. Cada uno se añade con un toque y se puede quitar. Apagado, la tienda no muestra el bloque.</p>
+					</td>
+				</tr>
+				<tr>
 					<th>Reseñas y estrellas</th>
 					<td>
 						<label>
@@ -1082,6 +1131,20 @@ function bsc_render_settings_page(): void {
 							Mostrar opiniones y corazones de valoración en la tienda.
 						</label>
 						<p class="description">Solo pueden opinar quienes compraron el producto y cada opinión espera tu aprobación en Comentarios. Apagado, la tienda no muestra formularios ni valoraciones.</p>
+					</td>
+				</tr>
+				<tr>
+					<th>Pedir reseña después de la entrega</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_review_request_enabled" value="1" <?php checked( (bool) get_option( 'bsc_review_request_enabled', 0 ) ); ?>>
+							Pedir reseña después de la entrega (pendiente de aprobación de la dueña).
+						</label>
+						<p>
+							<input type="number" id="bsc_review_request_days" name="bsc_review_request_days" value="<?php echo esc_attr( (string) ( function_exists( 'bsc_review_request_days' ) ? bsc_review_request_days() : 7 ) ); ?>" class="small-text" min="1" max="60">
+							días después de la entrega
+						</p>
+						<p class="description">Un correo por pedido entregado con un enlace por producto. Requiere reseñas activas y permiso de seguimiento por correo. Una baja, una pausa, una cancelación o un reembolso, incluso parcial, impiden el envío.</p>
 					</td>
 				</tr>
 				<tr>
@@ -1111,6 +1174,13 @@ function bsc_render_settings_page(): void {
 					<td>
 						<input type="time" id="bsc_dispatch_cutoff" name="bsc_dispatch_cutoff" value="<?php echo esc_attr( get_option( 'bsc_dispatch_cutoff', '' ) ); ?>">
 						<p class="description">Pagos antes de esta hora en día hábil salen el mismo día. Vacío no muestra el aviso.</p>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="bsc_dispatch_holidays">Días sin despacho</label></th>
+					<td>
+						<textarea id="bsc_dispatch_holidays" name="bsc_dispatch_holidays" rows="3" class="regular-text" placeholder="2027-01-11"><?php echo esc_textarea( (string) get_option( 'bsc_dispatch_holidays', '' ) ); ?></textarea>
+						<p class="description">Festivos o cierres, una fecha por línea (AAAA-MM-DD). Sábados y domingos nunca cuentan. El cotizador de la ficha cuenta los días hábiles desde el despacho: el mismo día si se paga antes de la hora de corte y, sin hora de corte, el siguiente día hábil. Sin plazo para la zona no muestra fecha.</p>
 					</td>
 				</tr>
 
@@ -1304,6 +1374,16 @@ function bsc_render_settings_page(): void {
 					</td>
 				</tr>
 				<tr>
+					<th>Aviso de reposición en rutas</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_growth_routes_notify_enabled" value="1" <?php checked( (int) get_option( 'bsc_growth_routes_notify_enabled', 0 ), 1 ); ?>>
+							Ofrecer "Avísame cuando vuelva" por WhatsApp en los agotados.
+						</label>
+						<p class="description">Actívalo solo si alguien del equipo responde esos avisos. Apagado, la ruta dice que no hay aviso automático y ofrece preguntar por WhatsApp.</p>
+					</td>
+				</tr>
+				<tr>
 					<th><label for="bsc_growth_routes_product_limit">Productos por ruta</label></th>
 					<td>
 						<input type="number" id="bsc_growth_routes_product_limit" name="bsc_growth_routes_product_limit" class="small-text" min="1" max="24"
@@ -1319,6 +1399,17 @@ function bsc_render_settings_page(): void {
 							Mostrar en Informes la pestaña «Recompra (simulación)».
 						</label>
 						<p class="description">Solo lectura y con cifras agregadas: no envía mensajes ni programa contactos. Contactar clientes exige permiso verificable y textos aprobados.</p>
+					</td>
+				</tr>
+
+				<tr>
+					<th>Descuento de primera compra (pendiente de aprobación de la dueña)</th>
+					<td>
+						<label>
+							<input type="checkbox" name="bsc_first_purchase_offer_enabled" value="1" <?php checked( (int) get_option( 'bsc_first_purchase_offer_enabled', 0 ), 1 ); ?>>
+							Mostrar la invitación y entregar el cupón al inscribirse en la Newsletter.
+						</label>
+						<p class="description">Apagado por defecto: no se muestra nada ni se crea ningún cupón. Porcentaje, tope y vigencia se editan en inc/first-purchase-offer-config.php.</p>
 					</td>
 				</tr>
 

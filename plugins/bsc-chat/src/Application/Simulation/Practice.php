@@ -138,7 +138,9 @@ final class Practice {
 		}
 		$allowed = array_column( $s['actions'], 'id' );
 		$fallback = in_array( $action, array( 'search', 'off_topic', 'clarify', 'greet' ), true ) && 'bot' === $s['owner'];
-		if ( ! in_array( $action, $allowed, true ) && ! $fallback ) {
+		// Con el bot en pausa, el mensaje de la clienta se conserva para la asesora y nadie responde.
+		$held = 'clarify' === $action && in_array( $s['owner'], array( 'waiting', 'agent' ), true ) && '' !== $text;
+		if ( ! in_array( $action, $allowed, true ) && ! $fallback && ! $held ) {
 			throw new InvalidArgumentException( 'Acción no disponible en esta etapa.' );
 		}
 		if ( '' !== $text && self::interpret( $s, $text ) !== $action ) {
@@ -152,6 +154,12 @@ final class Practice {
 		}
 		$s['events'][ $eventId ] = $action;
 		$s['texts'][ $eventId ] = $text;
+		if ( $held ) {
+			// No toca carrito, ofertas, etapa ni transporte.
+			$s['effects'] = array( 'Bot en pausa. El mensaje quedó guardado para la asesora.' );
+			self::message( $s, 'customer', $text );
+			return self::describe( $s );
+		}
 		$s['effects'] = array();
 		unset( $s['ask_special'], $s['special_quoted'] );
 		if ( 'advice' === ( $s['desk'] ?? '' ) ) {

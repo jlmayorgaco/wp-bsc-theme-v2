@@ -14,6 +14,7 @@ use BSC\Chat\Admin\Capabilities;
 use BSC\Chat\Admin\Menu;
 use BSC\Chat\Admin\PrivacyEraser;
 use BSC\Chat\Admin\PrivacyExporter;
+use BSC\Chat\Admin\PrivacyPurposes;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
 use BSC\Chat\Application\Assistant\Admission;
@@ -54,6 +55,10 @@ use BSC\Chat\Infrastructure\Store\ThreadLinks;
 use BSC\Chat\Infrastructure\Store\WooPaid;
 use BSC\Chat\Infrastructure\Store\WooPaymentReviews;
 use BSC\Chat\Application\AfterSales\AskAboutDelivery;
+use BSC\Chat\Application\AfterSales\DeliveryWatch;
+use BSC\Chat\Application\Loyalty\ChatRedemption;
+use BSC\Chat\Application\Outreach\CancelRecoveryFollowups;
+use BSC\Chat\Infrastructure\Store\ChatPointsRedeemer;
 use BSC\Chat\Application\AfterSales\OpenIssue;
 use BSC\Chat\Application\AfterSales\PrepareShipment;
 use BSC\Chat\Application\AfterSales\RecordDeliveryReply;
@@ -117,8 +122,10 @@ use BSC\Chat\Application\Operations\DailyDigest;
 use BSC\Chat\Application\Operations\HealthQueries;
 use BSC\Chat\Application\Operations\NotifyTeam;
 use BSC\Chat\Application\Operations\PauseChannel;
+use BSC\Chat\Application\Operations\ProviderIncident;
 use BSC\Chat\Application\Operations\ProviderKeys;
 use BSC\Chat\Application\Operations\Reconcile;
+use BSC\Chat\Application\Operations\PrivacyJobs;
 use BSC\Chat\Application\Operations\Retention;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Outreach\WithdrawConsent;
@@ -170,6 +177,7 @@ use BSC\Chat\Infrastructure\Db\PlaybookStore;
 use BSC\Chat\Infrastructure\Db\ScriptStore;
 use BSC\Chat\Http\ScriptController;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
+use BSC\Chat\Infrastructure\Db\PurposeStore;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\Schema;
 use BSC\Chat\Infrastructure\Db\ShadowStore;
@@ -521,6 +529,14 @@ final class Module {
 	private static array $notices = array();
 
 	/**
+	 * Bajas comerciales del chat por anunciar al registro compartido (SEG01) al terminar la petición, fuera de toda transacción.
+	 * Solo el hilo y el canal: la identidad se resuelve al anunciar.
+	 *
+	 * @var array<string,string>
+	 */
+	private static array $withdrawals = array();
+
+	/**
 	 * Hilos con un límite de gasto o de ráfaga superado (IA32): se avisa a supervisión al terminar la petición.
 	 *
 	 * @var list<string>
@@ -639,6 +655,8 @@ final class Module {
 			}
 			self::connect_checkout();
 			self::connect_postsale();
+			// SEG01/QA12: oyente del registro compartido de recuperación, solo con la posventa y el interruptor del tema encendidos.
+			self::connect_recovery();
 			self::connect_workshops();
 			self::connect_workshop_checkout();
 			self::connect_workshop_attendance();
@@ -1651,9 +1669,10 @@ final class Module {
 
 	/** Agenda los trabajos vencidos tras confirmar la escritura. Los fallos se contienen. */
 	public static function flush(): void {
-		if ( 'off' === self::$mode || ( ! self::$dirty && array() === self::$notices && array() === self::$limit_alerts ) ) {
+		if ( 'off' === self::$mode || ( ! self::$dirty && array() === self::$notices && array() === self::$limit_alerts && array() === self::$withdrawals ) ) {
 			return;
 		}
+		self::announce_withdrawals();
 		self::$dirty = false;
 		try {
 			// Las reservas con hilo se recuperan en OperationsRecovery junto con el mensaje.
@@ -1695,7 +1714,9 @@ final class Module {
 			return $exporters;
 		}
 		try {
-			return ( new PrivacyExporter( self::retention(), static fn( string $email ): array => self::privacy_web_contacts( $email, false ) ) )->filter( $exporters );
+			$exporters = ( new PrivacyExporter( self::retention(), static fn( string $email ): array => self::privacy_web_contacts( $email, false ) ) )->filter( $exporters );
+			// DAT01: un exportador por finalidad (venta, seguimiento comercial, analítica) además de la atención.
+			return ( new PrivacyPurposes( self::privacy_jobs() ) )->exporters( $exporters );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
 			return $exporters;
@@ -1764,6 +1785,8 @@ final class Module {
 			return $erasers;
 		}
 		try {
+			// DAT01: los borradores por finalidad van antes que el completo de atención, que deja la identidad sin cuenta.
+			$erasers = ( new PrivacyPurposes( self::privacy_jobs() ) )->erasers( $erasers );
 			return ( new PrivacyEraser( self::retention(), static fn( string $email ): int => \BSC\Chat\Infrastructure\Store\WooProfile::erase( $email ), static fn( string $email ): int => count( self::privacy_web_contacts( $email, true ) ) ) )->filter( $erasers );
 		} catch ( Throwable $error ) {
 			self::contain( 'privacy_unavailable' );
@@ -2274,6 +2297,37 @@ final class Module {
 			}
 		);
 		return $reconcile instanceof Reconcile ? $reconcile : throw new RuntimeException( 'reconcile_unavailable' );
+	}
+
+	/**
+	 * Retira los vínculos entre los canales del chat y la cuenta de un correo confirmado (DAT01). Los pedidos no cambian y el
+	 * vínculo solo vuelve con una verificación nueva.
+	 *
+	 * @param string $email Correo confirmado por WordPress.
+	 * @return int Identidades desvinculadas en el lote.
+	 * @throws RuntimeException Si falta el permiso de privacidad.
+	 */
+	public static function privacy_unlink( string $email ): int {
+		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_privacy_options' ) ) {
+			throw new RuntimeException( 'privacy_forbidden' );
+		}
+		return self::privacy_jobs()->unlink( $email );
+	}
+
+	/** Exportación, borrado y retiro de vínculos por finalidad (DAT01). */
+	private static function privacy_jobs(): PrivacyJobs {
+		$jobs = self::once(
+			'privacy_jobs',
+			static fn(): PrivacyJobs => new PrivacyJobs(
+				new PurposeStore(
+					self::db(),
+					self::work(),
+					static fn( string $identity_id ): int => self::campaign_store()->release_identity( $identity_id, self::now() ),
+					static fn( array $threads ): int => (int) array_sum( ( new EraseSubject( new AnalyticsErasureStore( self::db() ), self::analytics_store() ) )->unlink( $threads ) )
+				)
+			)
+		);
+		return $jobs instanceof PrivacyJobs ? $jobs : throw new RuntimeException( 'privacy_unavailable' );
 	}
 
 	/** Exportación y borrado de privacidad. */
@@ -3093,7 +3147,25 @@ final class Module {
 			$budget ?? new GuardBudget( 5000000, 1000000, 10000, 270000, 1100000, 3, $offset ),
 			new HistoryContext(),
 			$model,
-			$version
+			$version,
+			incidents: self::provider_incidents()
+		);
+	}
+
+	/**
+	 * Registro de caídas del modelo y de la tienda (SIM06). Apagado salvo `BSC_CHAT_PROVIDER_INCIDENTS` en verdadero.
+	 * Cada línea lleva proveedor, código, huella del hilo y hora; nunca texto, contacto ni importes.
+	 */
+	private static function provider_incidents(): ?ProviderIncident {
+		if ( ! defined( 'BSC_CHAT_PROVIDER_INCIDENTS' ) || true !== constant( 'BSC_CHAT_PROVIDER_INCIDENTS' ) ) {
+			return null;
+		}
+		return new ProviderIncident(
+			static function ( array $incident ): void {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Alerta operativa sin datos personales.
+				error_log( 'bsc-chat incident: ' . (string) json_encode( $incident ) );
+			},
+			self::clock()
 		);
 	}
 
@@ -3812,6 +3884,141 @@ final class Module {
 			'team'        => self::TEAM,
 		);
 		$withdraw->handle_scope( $scope, $retire, $thread->version );
+		// SEG01: la baja comercial también detiene la recuperación de la tienda. Se anuncia al terminar, fuera de la transacción.
+		if ( self::recovery_sync_on() ) {
+			self::$withdrawals[ $thread->id ] = $channel;
+		}
+	}
+
+	/**
+	 * Coordinación con el registro compartido de recuperación del tema (SEG01).
+	 *
+	 * Encendida solo con la posventa y el interruptor del tema (`bsc_recovery_coordination_enabled`, `no` de fábrica). Sin el
+	 * tema o apagada, el chat no escucha ni anuncia nada.
+	 */
+	private static function recovery_sync_on(): bool {
+		if ( ! self::postsale_on() || ! function_exists( 'bsc_recovery_coordination_enabled' ) ) {
+			return false;
+		}
+		try {
+			return true === bsc_recovery_coordination_enabled();
+		} catch ( Throwable $error ) {
+			return false;
+		}
+	}
+
+	/** Cuelga el oyente de cancelaciones del registro compartido, una sola vez y solo con la coordinación encendida. */
+	private static function connect_recovery(): void {
+		if ( ! function_exists( 'add_action' ) || ! self::recovery_sync_on() ) {
+			return;
+		}
+		self::once(
+			'recovery_connected',
+			static function (): bool {
+				add_action( 'bsc_recovery_followups_cancelled', array( self::class, 'on_recovery_cancelled' ), 10, 2 );
+				return true;
+			}
+		);
+	}
+
+	/**
+	 * Gancho `bsc_recovery_followups_cancelled`: un pago o una baja en cualquier canal cancela la agenda de recuperación y recompra
+	 * del chat de esa persona. Atrapa todo: el registro del tema ya canceló lo suyo.
+	 *
+	 * @param mixed $aliases Claves seudónimas de la persona.
+	 * @param mixed $reason `paid` o `withdrawn`.
+	 */
+	public static function on_recovery_cancelled( mixed $aliases, mixed $reason = '' ): void {
+		unset( $reason );
+		if ( ! self::recovery_sync_on() ) {
+			return;
+		}
+		try {
+			self::schema_guard();
+			$store  = self::followup_store();
+			$scopes = array();
+			foreach ( array( 'whatsapp', 'instagram' ) as $channel ) {
+				$scopes[] = array(
+					'account' => self::ACCOUNT,
+					'team'    => self::TEAM,
+					'channel' => $channel,
+				);
+			}
+			$cancel = new CancelRecoveryFollowups(
+				static function ( array $scope, string $status, ?string $cursor ) use ( $store ): array {
+					$query = array(
+						'status' => $status,
+						'limit'  => 50,
+					);
+					if ( null !== $cursor ) {
+						$query['cursor'] = $cursor;
+					}
+					return $store->jobs( $scope, $query );
+				},
+				static fn( string $thread ): ?string => self::thread_person( $thread ),
+				static function ( array $scope, array $job ) use ( $store ): void {
+					$store->transaction(
+						static function () use ( $store, $scope, $job ): void {
+							$job['status']  = 'cancelled';
+							$job['reason']  = 'recovery_cancelled';
+							$job['version'] = (int) $job['version'] + 1;
+							$store->save_job( $scope, $job );
+						}
+					);
+				}
+			);
+			$cancel->handle( $scopes, $aliases );
+		} catch ( Throwable $error ) {
+			self::contain( 'recovery_sync_unavailable' );
+		}
+	}
+
+	/**
+	 * Clave seudónima del tema para la clienta verificada del hilo, o null. No se guarda.
+	 *
+	 * @param string $thread Hilo.
+	 */
+	private static function thread_person( string $thread ): ?string {
+		$user = self::thread_account( $thread );
+		return null === $user || ! function_exists( 'bsc_marketing_reminder_person_key' ) ? null : (string) bsc_marketing_reminder_person_key( $user['email'], $user['user_id'] );
+	}
+
+	/**
+	 * Cuenta verificada del hilo con su correo normalizado, o null.
+	 *
+	 * @param string $thread Hilo.
+	 * @return array{user_id:int,email:string}|null
+	 */
+	private static function thread_account( string $thread ): ?array {
+		if ( ! function_exists( 'get_userdata' ) ) {
+			return null;
+		}
+		$id   = self::link_threads()->recognise( $thread );
+		$user = null !== $id ? get_userdata( $id ) : null;
+		$mail = is_object( $user ) ? strtolower( trim( (string) ( $user->user_email ?? '' ) ) ) : '';
+		return '' === $mail ? null : array(
+			'user_id' => (int) $id,
+			'email'   => $mail,
+		);
+	}
+
+	/** Anuncia las bajas del chat con `bsc_contact_withdrawn` (contrato del tema: `user_id`, `email` y canal). */
+	private static function announce_withdrawals(): void {
+		$pending            = self::$withdrawals;
+		self::$withdrawals = array();
+		if ( array() === $pending || ! self::recovery_sync_on() || ! function_exists( 'do_action' ) ) {
+			return;
+		}
+		foreach ( $pending as $thread => $channel ) {
+			try {
+				$account = self::thread_account( (string) $thread );
+				if ( null !== $account ) {
+					do_action( 'bsc_contact_withdrawn', $account, $channel );
+				}
+			} catch ( Throwable $error ) {
+				self::contain( 'recovery_sync_unavailable' );
+			}
+		}
 	}
 
 	/**
@@ -5309,6 +5516,13 @@ final class Module {
 				// Pregunta de entrega de los pedidos cuyo plazo ya venció (POS02).
 				if ( self::postsale_on() ) {
 					self::ask_delivery()->sweep();
+					self::$dirty = true;
+				}
+			},
+			'delivery_watch_unavailable' => static function (): void {
+				// Retrasos y entrega reportada (VT15). Solo con `bsc_chat_delivery_watch_on` en `1`, además de la posventa.
+				if ( self::delivery_watch_on() ) {
+					self::delivery_watch()->sweep( 50 );
 					self::$dirty = true;
 				}
 			},
@@ -6854,7 +7068,9 @@ final class Module {
 							\BSC_DB_Lock::within_existing_transaction(
 								static fn(): int => $buyer->place( $cart, $fields, $summary, self::order_store(), $current->generation )
 							),
-						$buyer->saved_shipping()
+						$buyer->saved_shipping(),
+						// VT11/QA12: el canje de Bubble Points solo se compone con `BSC_CHAT_POINTS_REDEEM` encendida.
+						self::points_redemption( $current->id )
 					);
 					if ( isset( $out['review'] ) ) {
 						return 'review';
@@ -6876,6 +7092,22 @@ final class Module {
 			$result = 'review';
 		}
 		return 'review' === $result ? self::review_order( $thread ) : $result;
+	}
+
+	/**
+	 * Canje de Bubble Points de la revisión del pedido (VT11). Apagado (`BSC_CHAT_POINTS_REDEEM`) o sin el plugin de puntos
+	 * devuelve null y `WhatsAppCheckout::advance()` se comporta como antes. La clienta es la verificada del hilo, nunca un texto.
+	 *
+	 * @param string $thread_id Hilo del turno.
+	 */
+	private static function points_redemption( string $thread_id ): ?ChatRedemption {
+		if ( ! ChatPointsRedeemer::enabled() ) {
+			return null;
+		}
+		return ChatPointsRedeemer::use_case(
+			static fn(): ?int => self::link_threads()->recognise( $thread_id ),
+			static fn(): array => self::points_source()->tiers()
+		);
 	}
 
 	/** Autorización explícita por canal y tema, también al entregar el enlace o una guía. */
@@ -8434,6 +8666,53 @@ final class Module {
 			)
 		);
 		return $ask instanceof AskAboutDelivery ? $ask : throw new RuntimeException( 'delivery_unavailable' );
+	}
+
+	/**
+	 * Vigilancia del envío (VT15): apagada salvo con la posventa y la opción `bsc_chat_delivery_watch_on` en `1`.
+	 */
+	private static function delivery_watch_on(): bool {
+		return self::postsale_on() && function_exists( 'get_option' ) && '1' === (string) get_option( 'bsc_chat_delivery_watch_on', '0' );
+	}
+
+	/**
+	 * Retraso de entrega y confirmación de recepción (VT15).
+	 *
+	 * Sin adaptador real de transportadora el estado es siempre «sin dato» (null): solo funciona la alerta por plazo. La alerta es
+	 * una nota interna en el hilo del pedido y un aviso al equipo, sin datos de la clienta; nunca escribe a la clienta.
+	 *
+	 * @throws RuntimeException Si el servicio no se puede construir.
+	 */
+	private static function delivery_watch(): DeliveryWatch {
+		$watch = self::once(
+			'delivery_watch',
+			static fn(): DeliveryWatch => new DeliveryWatch(
+				self::delivery(),
+				self::work(),
+				self::clock(),
+				static fn(): bool => self::delivery_watch_on(),
+				static fn( string $carrier ): ?int => self::transit_days( $carrier ),
+				static fn( array $order ): ?string => null,
+				static function ( int $order_id, array $order, int $due ): void {
+					$owner  = self::delivery()->owner( $order_id, $order ) ?? throw new RuntimeException( 'late_owner_unavailable' );
+					$thread = self::chat()->get( $owner['thread_id'], $owner['team_id'] ) ?? throw new RuntimeException( 'late_thread_unavailable' );
+					self::chat()->append(
+						$thread->id,
+						$thread->team_id,
+						new Message( $thread->sequence_no + 1, 'system', 'event', 'Retraso de entrega: el pedido #' . (string) $order['number'] . ' superó el plazo estimado (' . gmdate( 'Y-m-d H:i', $due ) . ' UTC) sin acuse de entrega.', Delivery::Internal ),
+						$thread->version
+					);
+					try {
+						$key = AskAboutDelivery::guide_key( $order ) ?? '';
+						self::alert_team()->notify( self::ACCOUNT, $thread->team_id, $owner['channel'], 'late:' . $order_id . ':' . substr( hash( 'sha256', $key ), 0, 16 ), 'late_delivery' );
+					} catch ( Throwable $error ) {
+						self::contain( 'late_notice_unavailable' ); // La nota interna ya basta para que el panel lo muestre.
+					}
+				},
+				static fn( int $order_id ): string => self::ask_delivery()->handle( $order_id, true )
+			)
+		);
+		return $watch instanceof DeliveryWatch ? $watch : throw new RuntimeException( 'delivery_watch_unavailable' );
 	}
 
 	/**

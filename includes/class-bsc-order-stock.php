@@ -552,16 +552,24 @@ final class BSC_Order_Stock {
 		return $saved ?: ( $variation && BSC_Stock::has_dual_stock( $variation ) ? $variation : (int) $item->get_product_id() );
 	}
 
-	/** Each restock and its marker commit together; never restore more than allocated. */
-	private static function restore_item( WC_Order_Item_Product $item, int $quantity, string $event, bool $release ) {
+	/**
+	 * Each restock and its marker commit together; never restore more than allocated.
+	 * Damaged units (LOG-04) are recorded with the same event and never return to sellable stock.
+	 *
+	 * @return true|string|WP_Error 'duplicate' when the event was already applied.
+	 */
+	private static function restore_item( WC_Order_Item_Product $item, int $quantity, string $event, bool $release, int $damaged = 0 ) {
 		if ( 'encargo' === $item->get_meta( '_bsc_stock_source', true ) ) {
 			return true;
 		}
 		$product_id = self::product_id( $item );
-		return BSC_Stock::with_product_lock( $product_id, static function () use ( $item, $quantity, $event, $release, $product_id ) {
+		return BSC_Stock::with_product_lock( $product_id, static function () use ( $item, $quantity, $event, $release, $product_id, $damaged ) {
 			$item->read_meta_data( true );
 			$events = (array) $item->get_meta( '_bsc_stock_restore_events', true );
-			if ( ! $item->get_meta( '_bsc_stock_allocated_at', true ) || $item->get_meta( '_bsc_stock_released', true ) || in_array( $event, $events, true ) ) {
+			if ( in_array( $event, $events, true ) ) {
+				return 'duplicate';
+			}
+			if ( ! $item->get_meta( '_bsc_stock_allocated_at', true ) || $item->get_meta( '_bsc_stock_released', true ) ) {
 				return true;
 			}
 			$variant = sanitize_key( (string) $item->get_meta( '_bsc_product_variant_key', true ) );
@@ -584,6 +592,12 @@ final class BSC_Order_Stock {
 			}
 			$events[] = $event;
 			$item->update_meta_data( '_bsc_stock_restore_events', $events );
+			if ( $damaged > 0 ) {
+				$log           = $item->get_meta( '_bsc_return_damaged', true );
+				$log           = is_array( $log ) ? $log : array();
+				$log[ $event ] = $damaged;
+				$item->update_meta_data( '_bsc_return_damaged', $log );
+			}
 			if ( $release ) {
 				$item->update_meta_data( '_bsc_stock_released', current_time( 'mysql' ) );
 			}
@@ -598,8 +612,21 @@ final class BSC_Order_Stock {
 			if ( ! $order || ( ! $cancelled && ( $order->get_date_paid() || $order->is_paid() ) ) ) {
 				return true;
 			}
-			if ( 'expired' === $reason && (int) $order->get_meta( '_bsc_stock_reservation_expires', true ) > time() ) {
-				return true;
+			if ( 'expired' === $reason ) {
+				$expires = (int) $order->get_meta( '_bsc_stock_reservation_expires', true );
+				if ( ! $expires || $expires > time() ) {
+					return true;
+				}
+				// Recheck under the stock lock. WooCommerce's cancellation filter does
+				// not run when our independent reservation timer fires.
+				$deadline = function_exists( 'bsc_wompi_pending_deadline' ) ? bsc_wompi_pending_deadline( $order ) : 0;
+				if ( $deadline ) {
+					$args = array( $order_id );
+					if ( ! wp_next_scheduled( 'bsc_expire_stock_reservation', $args ) ) {
+						return wp_schedule_single_event( $deadline, 'bsc_expire_stock_reservation', $args, true );
+					}
+					return true;
+				}
 			}
 			$cycle = (string) $order->get_meta( '_bsc_stock_reservation_expires', true );
 			foreach ( $order->get_items() as $item ) {
@@ -636,25 +663,46 @@ final class BSC_Order_Stock {
 		}
 	}
 
+	/**
+	 * Restock refunded lines once per refund. A line may carry `bsc_damaged_qty` (LOG-04):
+	 * those units are refunded but never return to sellable stock. Without `restock_items`
+	 * only lines whose whole quantity is damaged are recorded; the rest stay for review.
+	 */
 	public static function refund( $refund_id, $args ): void {
-		if ( empty( $args['restock_items'] ) ) {
+		$restock = ! empty( $args['restock_items'] );
+		$lines   = (array) ( $args['line_items'] ?? array() );
+		$damaged_lines = array_filter( $lines, static fn( $line ) => is_array( $line ) && absint( $line['bsc_damaged_qty'] ?? 0 ) > 0 );
+		if ( ! $restock && ! $damaged_lines ) {
 			return;
 		}
 		$order_id = (int) ( $args['order_id'] ?? 0 );
-		$result = BSC_DB_Lock::run( 'stock-order:' . $order_id, static function () use ( $order_id, $refund_id, $args ) {
+		$result = BSC_DB_Lock::run( 'stock-order:' . $order_id, static function () use ( $order_id, $refund_id, $lines, $restock ) {
 			$order = wc_get_order( $order_id );
 			if ( ! $order ) {
 				return;
 			}
-			foreach ( (array) ( $args['line_items'] ?? array() ) as $item_id => $line ) {
+			$damaged_total = 0;
+			foreach ( $lines as $item_id => $line ) {
 				$item = $order->get_item( $item_id );
-				if ( $item instanceof WC_Order_Item_Product ) {
-					$result = self::restore_item( $item, absint( $line['qty'] ?? 0 ), 'refund:' . (int) $refund_id, false );
-					if ( is_wp_error( $result ) ) {
-						$order->add_order_note( 'Reembolso registrado; inventario pendiente de revisión: ' . $result->get_error_message() );
-						return $result;
-					}
+				if ( ! $item instanceof WC_Order_Item_Product || ! is_array( $line ) ) {
+					continue;
 				}
+				$qty     = absint( $line['qty'] ?? 0 );
+				$damaged = min( $qty, absint( $line['bsc_damaged_qty'] ?? 0 ) );
+				if ( ! $restock && ( 0 === $qty || $damaged < $qty ) ) {
+					continue;
+				}
+				$result = self::restore_item( $item, $restock ? $qty - $damaged : 0, 'refund:' . (int) $refund_id, false, $damaged );
+				if ( is_wp_error( $result ) ) {
+					$order->add_order_note( 'Reembolso registrado; inventario pendiente de revisión: ' . $result->get_error_message() );
+					return $result;
+				}
+				if ( true === $result ) {
+					$damaged_total += $damaged;
+				}
+			}
+			if ( $damaged_total > 0 ) {
+				$order->add_order_note( sprintf( 'Reembolso #%1$d: %2$d unidad(es) marcadas como dañadas; no vuelven al stock disponible.', (int) $refund_id, $damaged_total ) );
 			}
 		} );
 		if ( is_wp_error( $result ) ) {

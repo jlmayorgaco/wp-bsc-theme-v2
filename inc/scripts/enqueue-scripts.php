@@ -94,6 +94,7 @@ function bsc_2_0_scripts() {
 			'consent_required'  => function_exists( 'bsc_ga4_consent_required' ) ? bsc_ga4_consent_required() : true,
 			'measurement_id'    => function_exists( 'bsc_ga4_get_measurement_id' ) ? bsc_ga4_get_measurement_id() : '',
 			'meta_tracking'     => bsc_meta_tracking_allowed() ? '1' : '',
+			'showroom_pixel'    => is_page( 'contact-us' ) && bsc_meta_tracking_allowed() && function_exists( 'bsc_meta_purchase_pixel' ) ? bsc_meta_purchase_pixel() : '',
 			'sensitive_page'    => bsc_analytics_sensitive_request() ? '1' : '',
 			'vitals_url'        => get_template_directory_uri() . '/js/vendor/web-vitals/web-vitals.iife.js?v=6.2.3',
 		)
@@ -106,7 +107,8 @@ function bsc_2_0_scripts() {
 		|| is_product_tag()
 		|| is_cart()
 		|| is_checkout()
-		|| is_post_type_archive( 'product' );
+		|| is_post_type_archive( 'product' )
+		|| ( function_exists( 'bsc_campaign_landing_is_current' ) && bsc_campaign_landing_is_current() );
 
 	if ( $needs_cart_script ) {
 		wp_enqueue_script(
@@ -114,6 +116,17 @@ function bsc_2_0_scripts() {
 			get_template_directory_uri() . '/js/cart.js',
 			array( 'jquery' ),
 			bsc_get_asset_version( 'js/cart.js' ),
+			true
+		);
+	}
+
+	// WEB-11: shipping quote by department on the product page. Uses bsc_ajax.
+	if ( is_product() ) {
+		wp_enqueue_script(
+			'bsc-2-0-shipping-quote',
+			get_template_directory_uri() . '/js/shipping-quote.js',
+			array( 'bsc-2-0-navigation' ),
+			bsc_get_asset_version( 'js/shipping-quote.js' ),
 			true
 		);
 	}

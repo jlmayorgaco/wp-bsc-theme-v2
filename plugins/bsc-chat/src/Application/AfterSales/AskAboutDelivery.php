@@ -250,11 +250,15 @@ final class AskAboutDelivery {
 	/**
 	 * Pregunta por la entrega de un pedido si corresponde. Se puede repetir sin efecto.
 	 *
-	 * @param int $order_id Pedido.
+	 * Con `$carrier_delivered` (VT15: la transportadora, o su simulador, reporta la guía vigente como entregada) no espera el plazo
+	 * estimado: pregunta ya, con las mismas barreras y la misma fila única por pedido. El reporte no confirma nada: solo la clienta.
+	 *
+	 * @param int  $order_id Pedido.
+	 * @param bool $carrier_delivered Si la transportadora reportó la entrega de la guía vigente.
 	 * @return string OFF, IGNORED, EXCLUDED, INACTIVE, NO_DEADLINE, NOT_DUE, SETTLED, UNOWNED, BLOCKED, HELD, ASKED o DUPLICATE.
 	 * @throws RuntimeException Si falla una lectura o escritura: nada queda a medias y el siguiente barrido lo reintenta.
 	 */
-	public function handle( int $order_id ): string {
+	public function handle( int $order_id, bool $carrier_delivered = false ): string {
 		if ( ! ( $this->enabled )() || $order_id < 1 ) {
 			return self::OFF;
 		}
@@ -269,12 +273,17 @@ final class AskAboutDelivery {
 			return self::INACTIVE;
 		}
 		$key = self::guide_key( $order + array( 'id' => $order_id ) );
-		$due = null === $key ? null : self::deadline( $order + array( 'id' => $order_id ), $this->transit_days );
-		if ( null === $key || null === $due ) {
+		if ( null === $key ) {
 			return self::NO_DEADLINE;
 		}
-		if ( $due > $this->clock->now()->getTimestamp() ) {
-			return self::NOT_DUE;
+		if ( ! $carrier_delivered ) {
+			$due = self::deadline( $order + array( 'id' => $order_id ), $this->transit_days );
+			if ( null === $due ) {
+				return self::NO_DEADLINE;
+			}
+			if ( $due > $this->clock->now()->getTimestamp() ) {
+				return self::NOT_DUE;
+			}
 		}
 		if ( $order['delivery_confirmed'] || $order['case_open'] ) {
 			return self::SETTLED;

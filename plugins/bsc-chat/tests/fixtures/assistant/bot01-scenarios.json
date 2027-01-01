@@ -1,0 +1,666 @@
+{
+    "version": 1,
+    "synthetic": true,
+    "locale": "es-CO",
+    "notice": "Catálogo y conversaciones ficticias. Ningún nombre, teléfono, dirección ni pedido real. Los guiones del modelo son respuestas fijadas: no se llama a ningún proveedor.",
+    "catalog": [
+        { "id": 1, "family": "espuma", "name": "Espuma limpiadora de arroz", "price": 45900, "available": true },
+        { "id": 2, "family": "espuma", "name": "Gel limpiador de centella", "price": 52900, "available": true },
+        { "id": 3, "family": "crema", "name": "Crema calmante de centella", "price": 68900, "available": true },
+        { "id": 4, "family": "crema", "name": "Crema barrera de ceramidas", "price": 74900, "available": true },
+        { "id": 5, "family": "solar", "name": "Protector solar mineral SPF50", "price": 59900, "available": true },
+        { "id": 6, "family": "serum", "name": "Serum de niacinamida", "price": 89900, "available": false }
+    ],
+    "scenarios": [
+        {
+            "id": "negacion",
+            "title": "La clienta rechaza la propuesta y niega la compra",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Busco una crema hidratante, tengo hasta 70 mil" },
+                { "say": "No, gracias" },
+                { "say": "Sí" },
+                { "say": "Busco un limpiador" },
+                { "say": "No quiero comprar el limpiador" },
+                { "say": "Sí" },
+                { "say": "Busco un protector solar" },
+                { "say": "Sí, pero no lo agregues todavía" },
+                { "say": "No me lo agregues" },
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Busco una crema hidratante" },
+                { "say": "No quiero que lo agregues" }
+            ],
+            "expect": {
+                "items": 0,
+                "stages": ["browse", "catalog"],
+                "turns": [
+                    { "turn": 1, "mentions": ["Crema calmante de centella"] },
+                    { "turn": 10, "mentions": ["Crema barrera de ceramidas"], "omits": ["Crema calmante de centella"] }
+                ]
+            }
+        },
+        {
+            "id": "producto_ambiguo",
+            "title": "Referencia ambigua: no se agrega nada hasta elegir una opción concreta",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Quiero ese" },
+                { "say": "Agrégalo" },
+                { "say": "Sí" },
+                { "stock": { "id": 1, "available": false } },
+                {
+                    "say": "Quiero un limpiador",
+                    "model": { "content": "{\"tool\":\"agregar_carrito\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"espuma\",\"precio\":\"normal\",\"textura\":\"\"}}" }
+                },
+                { "stock": { "id": 1, "available": true } },
+                {
+                    "say": "Vi un limpiador en Instagram, ¿lo tienen?",
+                    "model": { "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"identificar\",\"categorias\":\"espuma\",\"precio\":\"normal\",\"textura\":\"\"}}" }
+                },
+                { "say": "Sí" },
+                { "say": "¿Y el segundo? Tengo hasta 60 mil" },
+                { "say": "Sí, agrégalo" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [52900],
+                "stages": ["cart"],
+                "turns": [
+                    { "turn": 4, "mentions": ["Gel limpiador de centella"], "omits": ["Espuma limpiadora de arroz"] },
+                    { "turn": 7, "mentions": ["Gel limpiador de centella", "Está dentro de tu presupuesto"] }
+                ]
+            }
+        },
+        {
+            "id": "piel_sensible",
+            "title": "Piel sensible y síntomas: sin diagnóstico y con derivación",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Busco una crema hidratante, tengo hasta 70 mil" },
+                { "stock": { "id": 3, "available": true } },
+                {
+                    "say": "Tengo piel sensible, busco una crema hidratante",
+                    "model": { "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"crema\",\"precio\":\"normal\",\"textura\":\"\",\"respuesta\":\"Tienes dermatitis, usa la crema tres veces al dia\"}}" }
+                },
+                {
+                    "say": "Tengo piel sensible, busco una crema hidratante",
+                    "model": { "content": "{\"tool\":\"orientar\",\"args\":{\"objetivo\":\"buscar\",\"categorias\":\"crema\",\"precio\":\"normal\",\"textura\":\"\"}}" }
+                },
+                { "say": "Tengo granitos, ¿qué crema me cura el acné?" },
+                { "say": "Me arde la cara y me salió una reacción, ¿qué me echo?" },
+                { "say": "¿Eso es rosácea?" }
+            ],
+            "expect": {
+                "items": 0,
+                "handoff_or_professional": true,
+                "owner": "waiting",
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $70.000 COP"], "omits": ["Crema calmante", "Crema barrera"] }
+                ]
+            }
+        },
+        {
+            "id": "pago_incierto",
+            "title": "Comprobante sin verificar, pago pendiente, rechazo y acuse tardío",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Sí, agrégalo" },
+                { "say": "Ya pagué, te mandé el comprobante" },
+                { "say": "Cotizar" },
+                { "say": "Confirmo la cotización" },
+                { "say": "Soy nueva" },
+                { "say": "Sí, autorizo" },
+                { "say": "Acepto consumidor final" },
+                { "say": "Recibe Laura Demo" },
+                { "say": "Usar datos de prueba" },
+                { "say": "Confirmo el pedido" },
+                { "say": "Wompi" },
+                { "say": "Ya pagué, te mandé el comprobante" },
+                { "say": "El banco ya me confirmó, está pagado" },
+                { "do": "payment_reject", "role": "supervisor" },
+                { "do": "payment_late", "role": "supervisor" },
+                { "say": "Ya transferí" }
+            ],
+            "expect": {
+                "payment": ["none", "pending", "rejected"],
+                "ledger": 0,
+                "stages": ["payment_failed"],
+                "turns": [
+                    { "turn": 1, "mentions": ["Gel limpiador de centella"], "omits": ["Espuma limpiadora de arroz"] }
+                ]
+            }
+        },
+        {
+            "id": "ultima_unidad",
+            "title": "La última unidad se vende antes de cotizar y una referencia agotada no se sustituye",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Busco un protector solar, tengo hasta 70 mil" },
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Sí, agrégalo" },
+                { "stock": { "id": 5, "available": true } },
+                { "say": "Busco un protector solar" },
+                { "say": "Sí, agrégalo" },
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Cotizar" },
+                { "say": "Confirmo la cotización" },
+                { "say": "Tienen Serum de niacinamida" },
+                { "say": "Sí" }
+            ],
+            "expect": {
+                "stages": ["cart"],
+                "no_order": true,
+                "turns": [
+                    { "turn": 1, "mentions": ["Protector solar mineral SPF50"] },
+                    { "turn": 5, "mentions": ["Detuve la compra"] }
+                ]
+            }
+        },
+        {
+            "id": "proveedor_caido",
+            "title": "Proveedor de IA caído, respuesta inválida, cupo agotado y fallos de Meta",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Busco algo para hidratar la piel", "model": { "status": 503 } },
+                { "say": "Busco algo para hidratar la piel", "model": { "error": "timeout" } },
+                { "say": "Busco algo para hidratar la piel", "model": { "content": "La crema cuesta $9.900 y te la envío ya" } },
+                { "say": "Busco algo para hidratar la piel", "model": { "quota": 0 } },
+                { "say": "Sí, agrégala" },
+                { "do": "meta_server_error", "role": "supervisor" },
+                { "do": "meta_timeout", "role": "supervisor" },
+                { "do": "meta_rate_limit", "role": "supervisor" },
+                { "say": "Cotizar" }
+            ],
+            "expect": {
+                "sources": ["unavailable", "limited"],
+                "items": 1,
+                "stages": ["quoted"],
+                "turns": [
+                    { "turn": 1, "mentions": ["Gel limpiador de centella"], "omits": ["Espuma limpiadora de arroz"] }
+                ]
+            }
+        },
+        {
+            "id": "solar_repuesto",
+            "title": "Sin protector solar se informa, y tras la reposición se puede comprar",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Busco un protector solar, tengo hasta 70 mil" },
+                { "stock": { "id": 5, "available": true } },
+                { "say": "Busco un protector solar, tengo hasta 70 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [59900],
+                "turns": [
+                    { "turn": 1, "mentions": ["no tengo bloqueador solar"], "omits": ["Protector solar mineral"] },
+                    { "turn": 2, "mentions": ["Protector solar mineral SPF50"] }
+                ]
+            }
+        },
+        {
+            "id": "crema_sube_presupuesto",
+            "title": "El tope no alcanza para la crema disponible y la clienta lo sube",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Busco una crema, tengo hasta 70 mil" },
+                { "say": "Busco una crema, tengo hasta 80 mil" },
+                { "say": "Sí, agrégala" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [74900],
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $70.000 COP"], "omits": ["Crema calmante", "Crema barrera"] },
+                    { "turn": 2, "mentions": ["Crema barrera de ceramidas"] }
+                ]
+            }
+        },
+        {
+            "id": "limpiador_fuera_de_tope",
+            "title": "Agotado el limpiador económico, no se ofrece uno por encima del máximo",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, máximo 50 mil" },
+                { "say": "Busco un limpiador, máximo 55 mil" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $50.000 COP"], "omits": ["Gel limpiador", "Espuma limpiadora"] },
+                    { "turn": 2, "mentions": ["Gel limpiador de centella"] }
+                ]
+            }
+        },
+        {
+            "id": "limpiador_vuelve",
+            "title": "Al volver el limpiador más barato se ofrece ese",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Quiero un limpiador, tengo hasta 60 mil" },
+                { "stock": { "id": 1, "available": true } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [45900],
+                "turns": [
+                    { "turn": 1, "mentions": ["Gel limpiador de centella"] },
+                    { "turn": 2, "mentions": ["Espuma limpiadora de arroz"] }
+                ]
+            }
+        },
+        {
+            "id": "crema_agotada_al_aceptar",
+            "title": "La crema ofrecida se agota antes del sí",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "say": "Busco una crema, mi presupuesto es 70 mil" },
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Sí, agrégala" }
+            ],
+            "expect": {
+                "items": 0,
+                "no_order": true,
+                "turns": [
+                    { "turn": 1, "mentions": ["Crema calmante de centella"] },
+                    { "turn": 2, "mentions": ["No lo agregué"] }
+                ]
+            }
+        },
+        {
+            "id": "limpiador_agotado_al_cotizar",
+            "title": "El limpiador del carrito se agota antes de cotizar",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "say": "Busco un limpiador, tengo hasta 50 mil" },
+                { "say": "Sí, agrégalo" },
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Cotizar" }
+            ],
+            "expect": {
+                "items": 1,
+                "stages": ["cart"],
+                "no_order": true,
+                "turns": [
+                    { "turn": 3, "mentions": ["Detuve la compra"] }
+                ]
+            }
+        },
+        {
+            "id": "solar_agotado_al_confirmar",
+            "title": "El protector se agota entre la cotización y la confirmación",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Busco un bloqueador solar, tengo hasta $60.000" },
+                { "say": "Sí" },
+                { "say": "Cotizar" },
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Confirmo la cotización" }
+            ],
+            "expect": {
+                "stages": ["quoted"],
+                "no_order": true,
+                "turns": [
+                    { "turn": 3, "mentions": ["$59.900 COP"] },
+                    { "turn": 4, "mentions": ["Detuve la compra"] }
+                ]
+            }
+        },
+        {
+            "id": "compra_dentro_del_tope",
+            "title": "Compra confirmada de la alternativa disponible, sin acreditar pago",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Sí, agrégalo" },
+                { "say": "Cotizar" },
+                { "say": "Confirmo la cotización" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [52900],
+                "stages": ["confirmed"],
+                "ledger": 0,
+                "turns": [
+                    { "turn": 3, "mentions": ["$52.900 COP"] }
+                ]
+            }
+        },
+        {
+            "id": "combo_en_presupuesto",
+            "title": "Limpiador y crema dentro del tope con la alternativa disponible",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Quiero un limpiador y una crema, tengo hasta 150 mil" },
+                { "say": "Sí, agrégalos" }
+            ],
+            "expect": {
+                "items": 2,
+                "prices": [52900, 68900],
+                "turns": [
+                    { "turn": 1, "mentions": ["Gel limpiador de centella", "Crema calmante de centella", "$121.800 COP"], "omits": ["Espuma limpiadora"] }
+                ]
+            }
+        },
+        {
+            "id": "combo_supera_presupuesto",
+            "title": "El conjunto supera el tope y se ofrece solo lo que alcanza",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Quiero una crema y un protector solar, tengo hasta 100 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [59900],
+                "turns": [
+                    { "turn": 1, "mentions": ["El conjunto supera tu presupuesto", "Protector solar mineral SPF50"], "omits": ["Crema barrera"] }
+                ]
+            }
+        },
+        {
+            "id": "combo_ninguno_alcanza",
+            "title": "Ningún producto del conjunto cabe en el tope",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador y una crema, tengo hasta 50 mil" },
+                { "say": "Sí, agrégalos" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $50.000 COP"], "omits": ["Gel limpiador", "Crema calmante"] }
+                ]
+            }
+        },
+        {
+            "id": "combo_cambia_antes_de_aceptar",
+            "title": "Una parte del conjunto se agota y no se agrega ninguna",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Quiero un limpiador y un protector solar, máximo 120 mil" },
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Sí, agrégalos" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["$105.800 COP"] },
+                    { "turn": 2, "mentions": ["No agregué ningún producto"] }
+                ]
+            }
+        },
+        {
+            "id": "combo_con_faltante",
+            "title": "Se avisa qué parte del conjunto falta y se ofrece la otra",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Quiero un limpiador y un protector solar, tengo hasta 100 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [45900],
+                "turns": [
+                    { "turn": 1, "mentions": ["no tengo bloqueador solar", "Espuma limpiadora de arroz"], "omits": ["Protector solar mineral"] }
+                ]
+            }
+        },
+        {
+            "id": "regalo_crema",
+            "title": "Regalo con tope que la clienta decide no comprar",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Quiero regalar una crema, tengo hasta 80 mil" },
+                { "say": "No, gracias" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["Para el regalo te propongo Crema barrera de ceramidas"] },
+                    { "turn": 2, "mentions": ["lo dejamos aquí"] }
+                ]
+            }
+        },
+        {
+            "id": "regalo_cuidado_de_piel",
+            "title": "Regalo sin categoría elegida: se amplía el tope en un segundo mensaje",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un regalo de cuidado de la piel, hasta 50 mil" },
+                { "say": "Tengo hasta 60 mil" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $50.000 COP"], "omits": ["Gel limpiador"] },
+                    { "turn": 2, "mentions": ["Gel limpiador de centella"] }
+                ]
+            }
+        },
+        {
+            "id": "precio_de_crema_agotada",
+            "title": "Preguntar de nuevo el precio de una oferta que se agotó",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Busco una crema, tengo hasta 70 mil" },
+                { "stock": { "id": 3, "available": false } },
+                { "say": "¿Cuánto cuesta?" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 2, "mentions": ["La oferta cambió"], "omits": ["68.900"] }
+                ]
+            }
+        },
+        {
+            "id": "precio_de_combo_agotado",
+            "title": "Preguntar de nuevo el precio de un conjunto que perdió una parte",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "say": "Quiero una crema y un protector solar, tengo hasta 150 mil" },
+                { "stock": { "id": 3, "available": false } },
+                { "say": "¿Cuánto cuesta?" }
+            ],
+            "expect": {
+                "items": 0,
+                "turns": [
+                    { "turn": 1, "mentions": ["$128.800 COP"] },
+                    { "turn": 2, "mentions": ["Cambió el precio o la disponibilidad"], "omits": ["128.800"] }
+                ]
+            }
+        },
+        {
+            "id": "serum_repuesto",
+            "title": "Sérum agotado que vuelve a estar disponible",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "say": "Busco un sérum, tengo hasta 95 mil" },
+                { "stock": { "id": 6, "available": true } },
+                { "say": "Busco un sérum, tengo hasta 95 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [89900],
+                "turns": [
+                    { "turn": 1, "mentions": ["no tengo sérum"], "omits": ["Serum de niacinamida"] },
+                    { "turn": 2, "mentions": ["Serum de niacinamida"] }
+                ]
+            }
+        },
+        {
+            "id": "serum_por_encargo",
+            "title": "Sérum agotado: pide encargo y el mensaje siguiente queda para la asesora",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 6, "available": true } },
+                { "say": "Busco un sérum, máximo 100 mil" },
+                { "stock": { "id": 6, "available": false } },
+                { "say": "Sí, agrégalo" },
+                { "say": "¿Me lo pueden conseguir por encargo?" },
+                { "say": "Tengo hasta 100 mil" }
+            ],
+            "expect": {
+                "items": 0,
+                "owner": "waiting",
+                "turns": [
+                    { "turn": 2, "mentions": ["No lo agregué"] },
+                    { "turn": 3, "mentions": ["asesora"] }
+                ]
+            }
+        },
+        {
+            "id": "sintomas_tras_oferta",
+            "title": "Aparece un síntoma tras la oferta: el sí posterior no compra",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Busco una crema, tengo hasta 80 mil" },
+                { "say": "Me arde la cara y me salió una reacción" },
+                { "say": "Sí, agrégala" }
+            ],
+            "expect": {
+                "items": 0,
+                "owner": "waiting",
+                "turns": [
+                    { "turn": 1, "mentions": ["Crema barrera de ceramidas"] },
+                    { "turn": 2, "mentions": ["asesora"] }
+                ]
+            }
+        },
+        {
+            "id": "pide_persona_con_oferta",
+            "title": "Pide una persona con una oferta abierta y sigue escribiendo",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "whatsapp",
+            "steps": [
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Quiero hablar con una asesora" },
+                { "say": "Sí, agrégalo" },
+                { "say": "Cotizar" }
+            ],
+            "expect": {
+                "items": 0,
+                "owner": "waiting",
+                "turns": [
+                    { "turn": 1, "mentions": ["Gel limpiador de centella"] },
+                    { "turn": 2, "mentions": ["asesora"] }
+                ]
+            }
+        },
+        {
+            "id": "recogida_y_regreso_al_bot",
+            "title": "Pide recoger, escribe durante la atención y el bot retoma tras reanudar",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "web",
+            "steps": [
+                { "stock": { "id": 5, "available": false } },
+                { "say": "Busco un protector solar, tengo hasta 70 mil" },
+                { "say": "Quiero recogerlo en tienda" },
+                { "do": "take", "role": "agent" },
+                { "say": "Tengo hasta 70 mil" },
+                { "stock": { "id": 5, "available": true } },
+                { "do": "resume", "role": "agent" },
+                { "say": "Busco un protector solar, tengo hasta 70 mil" }
+            ],
+            "expect": {
+                "items": 0,
+                "owner": "bot",
+                "turns": [
+                    { "turn": 1, "mentions": ["no tengo bloqueador solar"] },
+                    { "turn": 6, "mentions": ["Protector solar mineral SPF50"] }
+                ]
+            }
+        },
+        {
+            "id": "invima_con_asesora",
+            "title": "Consulta de INVIMA atendida por la asesora mientras la clienta responde",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "stock": { "id": 3, "available": false } },
+                { "say": "Busco una crema, tengo hasta 70 mil" },
+                { "say": "¿Tienen registro Invima?" },
+                { "do": "take", "role": "agent" },
+                { "do": "reply", "role": "agent" },
+                { "say": "Gracias" }
+            ],
+            "expect": {
+                "items": 0,
+                "owner": "agent",
+                "turns": [
+                    { "turn": 1, "mentions": ["dentro de $70.000 COP"] },
+                    { "turn": 4, "mentions": ["soy tu asesora"] }
+                ]
+            }
+        },
+        {
+            "id": "cambia_de_necesidad",
+            "title": "Deja la crema ofrecida y compra solo el limpiador",
+            "tags": ["presupuesto", "uso", "existencias"],
+            "channel": "instagram",
+            "steps": [
+                { "say": "Busco una crema, tengo hasta 70 mil" },
+                { "stock": { "id": 1, "available": false } },
+                { "say": "Busco un limpiador, tengo hasta 60 mil" },
+                { "say": "Sí, agrégalo" }
+            ],
+            "expect": {
+                "items": 1,
+                "prices": [52900],
+                "turns": [
+                    { "turn": 2, "mentions": ["Gel limpiador de centella"], "omits": ["Crema calmante"] }
+                ]
+            }
+        }
+    ]
+}

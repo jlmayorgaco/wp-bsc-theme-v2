@@ -71,11 +71,16 @@ final class UnitOfWork implements UnitOfWorkPort {
 			throw new RuntimeException( 'transaction_start_failed' );
 		}
 		$this->connection_id = $id;
+		$guard               = $this->guard_writes();
+		$errors              = null !== $guard ? self::error_count() : null;
 		try {
 			$this->assert_connection();
 			$result = $operation();
 			if ( $this->rollback_only ) {
 				throw new RuntimeException( 'operation_aborted' );
+			}
+			if ( null !== $errors ) {
+				$this->assert_writes( $errors );
 			}
 			$this->assert_connection();
 			if ( false === $this->db->query( 'COMMIT' ) ) {
@@ -87,6 +92,9 @@ final class UnitOfWork implements UnitOfWorkPort {
 			$this->db->query( 'ROLLBACK' );
 			throw $error;
 		} finally {
+			if ( null !== $guard ) {
+				remove_filter( 'query', $guard, PHP_INT_MAX );
+			}
 			$this->connection_id = null;
 			$this->rollback_only = false;
 			$locks               = $this->locks;
@@ -148,6 +156,55 @@ final class UnitOfWork implements UnitOfWorkPort {
 			throw new RuntimeException( 'transaction_required' );
 		}
 		return $this->connection_id;
+	}
+
+	/**
+	 * VT18: wpdb se reconecta solo cuando MySQL corta la conexión (error 2006) y repite la sentencia en la conexión nueva, en
+	 * autocommit. Sin esta guarda, un corte a mitad del pedido del chat dejaba confirmado lo que seguía (un pedido huérfano de
+	 * WooCommerce o el descuento de bodega sin pedido) aunque la transacción se perdiera. Mientras dure la transacción, cada
+	 * escritura comprueba que sigue en la conexión original y viva; si no, se reemplaza por una sentencia que falla. Las lecturas
+	 * no se tocan: la confirmación final ya detecta la reconexión.
+	 *
+	 * @return \Closure|null Filtro registrado, o null fuera de WordPress o sin mysqli.
+	 */
+	private function guard_writes(): ?\Closure {
+		if ( ! function_exists( 'add_filter' ) || ! function_exists( 'mysqli_thread_id' ) || ! ( $this->db->dbh ?? null ) instanceof \mysqli ) {
+			return null;
+		}
+		$guard = function ( $sql ) {
+			if ( null === $this->connection_id || ! is_string( $sql ) || 1 !== preg_match( '/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i', $sql ) ) {
+				return $sql;
+			}
+			$dbh = $this->db->dbh ?? null;
+			if ( $dbh instanceof \mysqli && (string) mysqli_thread_id( $dbh ) === $this->connection_id && false !== mysqli_query( $dbh, 'DO 1' ) ) {
+				return $sql;
+			}
+			return 'SELECT bsc_chat_transaction_connection_lost()';
+		};
+		add_filter( 'query', $guard, PHP_INT_MAX );
+		return $guard;
+	}
+
+	/** Errores que wpdb lleva anotados en este proceso (`$EZSQL_ERROR`). */
+	private static function error_count(): int {
+		return is_array( $GLOBALS['EZSQL_ERROR'] ?? null ) ? count( $GLOBALS['EZSQL_ERROR'] ) : 0;
+	}
+
+	/**
+	 * VT18: WooCommerce ignora una escritura rechazada (espera de bloqueo agotada, tabla bloqueada, disco lleno) y sigue; la
+	 * transacción del chat confirmaba entonces un pedido sin sus metadatos. Una escritura fallida durante la transacción la
+	 * revierte entera. Una clave duplicada no cuenta: deja la transacción intacta y varios almacenes la tratan como «ya existe».
+	 *
+	 * @param int $from Errores anotados al empezar.
+	 * @throws RuntimeException Si falló una escritura.
+	 */
+	private function assert_writes( int $from ): void {
+		foreach ( array_slice( (array) ( $GLOBALS['EZSQL_ERROR'] ?? array() ), $from ) as $error ) {
+			$sql = (string) ( $error['query'] ?? '' );
+			if ( 1 === preg_match( '/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i', $sql ) && ! str_contains( (string) ( $error['error_str'] ?? '' ), 'Duplicate entry' ) ) {
+				throw new RuntimeException( 'transaction_write_failed' );
+			}
+		}
 	}
 
 	/**

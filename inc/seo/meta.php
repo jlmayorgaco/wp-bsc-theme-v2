@@ -108,6 +108,50 @@ function bsc_seo_category_section( WP_Term $term ): string {
  */
 function bsc_seo_shopping_guide( WP_Term $term ): array {
 	$guides = array(
+		'sk-marca-round-lab' => array(
+			'title' => 'Round Lab en Colombia · Dokdo y Birch Juice',
+			'description' => 'Compara el tónico Dokdo, la crema Mugwort y el protector solar Birch Juice de Round Lab. Consulta tamaños, precios en COP y envío a tu ciudad.',
+			'heading' => '¿Qué producto de Round Lab buscas?',
+			'copy' => 'Si buscas un tónico para después de la limpieza, revisa la línea Dokdo. Para el paso de hidratación, compara la textura de Mugwort con la de tu crema actual. El protector solar Birch Juice ocupa otro lugar en la rutina de día.',
+		),
+		'sk-marca-dr-althea' => array(
+			'title' => 'Dr. Althea en Colombia · 345 Relief y 147 Barrier',
+			'description' => 'Encuentra la crema y el sérum 345 Relief de Dr. Althea. Compara sus presentaciones con la crema 147 Barrier y revisa los precios en Colombia.',
+			'heading' => 'Cómo distinguir los productos 345 Relief',
+			'copy' => 'El número 345 aparece tanto en el sérum como en la crema. Verifica el tipo de producto y el contenido del envase antes de comprar. Si estás eligiendo una crema, compara 345 Relief Cream con 147 Barrier Cream.',
+		),
+		'sk-marca-abib' => array(
+			'title' => 'Abib en Colombia · Mascarillas y contorno de ojos',
+			'description' => 'Explora las mascarillas de Abib y el contorno de ojos Jericho Rose. Compara formatos, cantidades y precios en pesos colombianos.',
+			'heading' => 'Mascarillas de Abib por zona de uso',
+			'copy' => 'Sedum Jelly y Heartleaf Jelly son mascarillas faciales. Para los labios, busca Glazed Jelly Lip Mask. Si vas a reponer tu contorno de ojos, comprueba que la referencia diga Jericho Rose Eye Crème.',
+		),
+		'sk-marca-medicube' => array(
+			'title' => 'Medicube en Colombia · Cremas en cápsulas y sérums',
+			'description' => 'Compara las cremas Deep Vita C y Glutathione Glow de Medicube y las presentaciones de PDRN Pink Peptide Serum. Precios en pesos colombianos.',
+			'heading' => 'Cómo comparar las líneas de Medicube',
+			'copy' => 'Si quieres una crema en cápsulas, compara Deep Vita C y Glutathione Glow por su textura y tamaño. Para reponer el sérum PDRN Pink Peptide, revisa si el envase que usas dice Ultra Light.',
+		),
+		'sk-marca-beauty-of-joseon' => array(
+			'title' => 'Beauty of Joseon en Colombia · Limpieza e hidratación',
+			'description' => 'Descubre Ginseng Cleansing Oil, Revive Eye Serum y Dynasty Cream de Beauty of Joseon. Revisa presentaciones, precios y opciones de envío.',
+			'heading' => 'Tres pasos con Beauty of Joseon',
+			'copy' => 'Ginseng Cleansing Oil es un aceite de limpieza que se enjuaga. Revive Eye Serum se dirige al contorno de ojos. Si buscas hidratación facial en crema, consulta el formato de Dynasty Cream.',
+		),
+		'sk-marca-skin-1004' => array(
+			'title' => 'SKIN1004 en Colombia · Madagascar Centella',
+			'description' => 'Compara los limpiadores, tónicos y ampollas de SKIN1004 Madagascar Centella. Consulta los tamaños disponibles y sus precios en Colombia.',
+			'heading' => 'Cómo reconocer la presentación de SKIN1004',
+			'copy' => 'Madagascar Centella aparece en varias líneas. Busca Cleansing Foam si necesitas una espuma de limpieza, Toning Toner para el tónico y Ampoule para las ampollas. Compara los mililitros de cada presentación.',
+		),
+		'sk-marca-kwailnara' => array(
+			'title' => 'KWAILNARA en Colombia · Línea Strawberry Milk',
+			'description' => 'Compara la loción corporal y la espuma de limpieza Strawberry Milk de KWAILNARA. Revisa formatos y precios en Bubbles Skin Care.',
+		),
+		'sk-marca-kwailnara-sk-marcas' => array(
+			'title' => 'KWAILNARA · Limpieza facial en Colombia',
+			'description' => 'Consulta el formato y el precio de Milk Cleansing Foam Strawberry de KWAILNARA y revisa los pasos de uso de la espuma facial.',
+		),
 		'sk-rutina-s10-protectores-solares-crema' => array(
 			'title'       => 'Protectores solares coreanos en Colombia',
 			'description' => 'Compara protectores solares coreanos en crema, sérum y barra. Revisa el acabado, la cantidad, el precio en pesos colombianos y las unidades disponibles.',
@@ -190,10 +234,41 @@ function bsc_seo_get_current_title(): string {
 	}
 
 	if ( function_exists( 'is_shop' ) && is_shop() ) {
-		return 'Tienda | ' . get_bloginfo( 'name' );
+		return 'Tienda de belleza coreana en Colombia | ' . get_bloginfo( 'name' );
 	}
 
 	return bsc_seo_get_default_title();
+}
+
+/**
+ * Use complete sentences. Never invent a benefit, a size or a stock promise.
+ * Preserve editorial descriptions ahead of these automatic defaults.
+ */
+function bsc_seo_product_summary( WC_Product $product ): string {
+	$name = bsc_seo_trim_text( $product->get_name(), 500 );
+	$text = bsc_seo_trim_text( strip_shortcodes( $product->get_short_description() ?: $product->get_description() ), 2000 );
+	$brand = bsc_seo_get_product_brand( $product );
+	if ( $brand && false === mb_stripos( $name, $brand ) && mb_strlen( $name . $brand ) < 90 ) {
+		$name .= ' de ' . $brand;
+	}
+	$label = rtrim( $name, ' .' ) . '.';
+	$sentences = preg_split( '/(?<=[.!?])\s+/u', $text );
+	$first = trim( $sentences[0] ?? '' );
+	if ( '' !== $first && preg_match( '/(?<!\.)[.!?]$/u', $first ) && mb_strlen( $first ) >= 30 ) {
+		$summary = false !== mb_stripos( $first, $name ) ? $first : $label . ' ' . $first;
+		if ( mb_strlen( $summary ) <= 160 ) {
+			return $summary;
+		}
+	}
+	$tail = $product->is_in_stock()
+		? 'Consulta el precio en pesos colombianos, las presentaciones y el envío a tu ciudad.'
+		: 'Agotado por ahora. Consulta la próxima disponibilidad y otras opciones en Bubbles.';
+	foreach ( array( $tail, 'Consulta disponibilidad y envío en Colombia.', 'Bubbles Skin Care.' ) as $suffix ) {
+		if ( mb_strlen( $label . ' ' . $suffix ) <= 160 ) {
+			return $label . ' ' . $suffix;
+		}
+	}
+	return $label;
 }
 
 /**
@@ -211,12 +286,7 @@ function bsc_seo_get_current_description(): string {
 			return bsc_seo_trim_text( $seo_description );
 		}
 
-		$product_description = $product->get_short_description();
-		if ( '' === $product_description ) {
-			$product_description = $product->get_description();
-		}
-
-		return bsc_seo_trim_text( $product_description ?: $product->get_name() . ' en ' . get_bloginfo( 'name' ) );
+		return bsc_seo_product_summary( $product );
 	}
 
 	if ( is_front_page() || is_home() ) {
@@ -236,7 +306,7 @@ function bsc_seo_get_current_description(): string {
 		}
 
 		if ( is_page( 'contact-us' ) ) {
-			return 'Visita Bubbles Skin Care en Bogotá, carrera 15 #93A-62, oficina 101. Abrimos de lunes a sábado de 10 a. m. a 6 p. m. Consulta existencias por WhatsApp.';
+			return 'Agenda tu visita a la tienda de skincare coreano en Bogotá, carrera 15 #93A-62, oficina 101. Retira pedidos pagados en línea con confirmación previa.';
 		}
 
 		if ( function_exists( 'bsc_workshops_is_page' ) && bsc_workshops_is_page() ) {
@@ -247,6 +317,8 @@ function bsc_seo_get_current_description(): string {
 		$content = '' !== $excerpt ? $excerpt : get_post_field( 'post_content', $post_id );
 		// These pages are composed by theme templates and may have no editor content.
 		$fallbacks = array(
+			'privacy'          => 'Conoce cómo Bubbles Skin Care trata tus datos al comprar, crear una cuenta o comunicarte con la tienda, y cómo ejercer tus derechos.',
+			'cookies'          => 'Consulta las cookies que utiliza Bubbles Skin Care y cómo gestionar tus preferencias de analítica y publicidad.',
 			'product-category' => 'Explora la tienda de belleza coreana por categoría. Encuentra productos para el cuidado de la piel y el cabello, y maquillaje de marcas coreanas.',
 			'bubble-creators'  => 'Conoce el programa Bubble Creators, sus campañas y beneficios. Regístrate para crear contenido con Bubbles Skin Care y marcas de belleza coreana.',
 			'shipping-returns' => 'Consulta tarifas y tiempos de envío en Colombia, condiciones de envío gratis y pasos para solicitar un cambio o una devolución en Bubbles Skin Care.',
@@ -276,14 +348,24 @@ function bsc_seo_get_current_description(): string {
 			$section = bsc_seo_category_section( $term );
 			$name    = bsc_get_product_category_display_name( $term );
 			if ( $section ) {
-				return bsc_seo_trim_text( sprintf( '%s en la sección de %s de Bubbles Skin Care. Consulta presentaciones, precios en pesos colombianos y disponibilidad.', $name, mb_strtolower( $section, 'UTF-8' ) ) );
+				$context = mb_strtolower( $section, 'UTF-8' );
+				if ( str_contains( $term->slug, '-marca-' ) ) {
+					return sprintf( '%s en Colombia. Explora su línea de %s, compara presentaciones y consulta precios y disponibilidad en Bubbles.', $name, $context );
+				}
+				if ( str_contains( $term->slug, '-ingredient-' ) ) {
+					return sprintf( 'Productos con %s para el %s. Compara fórmulas, texturas y precios en Bubbles Skin Care Colombia.', $name, $context );
+				}
+				if ( str_contains( $term->slug, '-necesidad-' ) ) {
+					return sprintf( '%s. Explora opciones de %s para tu rutina y compara ingredientes, formatos y precios en Colombia.', $name, $context );
+				}
+				return sprintf( '%s · %s en Colombia. Compara los productos disponibles, sus tamaños y precios, y consulta el envío a tu ciudad.', $name, $section );
 			}
 			return bsc_seo_trim_text( sprintf( 'Explora %s en Bubbles Skin Care. Compara productos y precios en pesos colombianos y consulta las opciones de envío para tu ciudad.', $name ) );
 		}
 	}
 
 	if ( function_exists( 'is_shop' ) && is_shop() ) {
-		return bsc_seo_trim_text( 'Productos coreanos de skincare, maquillaje, hair care, inner beauty y dispositivos en Bubbles Skin Care.' );
+		return bsc_seo_trim_text( 'Explora skincare coreano, maquillaje y cuidado del cabello en Bubbles. Compra en línea con envío en Colombia o agenda tu visita en Bogotá.' );
 	}
 
 	return bsc_seo_get_default_description();
@@ -370,7 +452,7 @@ function bsc_seo_should_noindex(): bool {
 		}
 	}
 
-	if ( isset( $_GET['taller_resultado'] ) || isset( $_GET['bsc_recover_cart'] ) || is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) ) || is_page_template( 'page-bubble-points.php' ) ) {
+	if ( isset( $_GET['taller_resultado'] ) || isset( $_GET['bsc_recover_cart'] ) || is_page( array( 'login', 'register', 'registro-familia-bubbles', 'forgot-password', 'reset-password', 'mi-cuenta' ) ) || is_page_template( array( 'page-bubble-points.php', 'page-campaign-landing.php' ) ) ) {
 		return true;
 	}
 
@@ -549,15 +631,20 @@ function bsc_seo_output_meta_tags(): void {
 		$description = bsc_seo_trim_text( sprintf( 'Página %d. %s', absint( get_query_var( 'paged' ) ), $description ) );
 	}
 	$canonical   = bsc_seo_get_canonical_url();
-	$image       = bsc_seo_get_primary_image_url();
 	$product     = bsc_seo_get_current_product();
+	$choice      = $product ? bsc_shopping_selected( $product ) : null;
+	$preview     = bsc_social_preview( $product, $choice );
+	$image       = $preview ?: bsc_seo_get_primary_image_url();
+	$social_url  = $choice['url'] ?? $canonical;
+	if ( $choice ) {
+		$title = $product->get_name() . ' · ' . $choice['label'] . ' | ' . get_bloginfo( 'name' );
+	}
 	$type        = $product ? 'product' : 'website';
 	if ( is_page() && function_exists( 'bsc_guide_kind' ) && 'article' === bsc_guide_kind() ) {
 		$type = 'article';
 	}
 
 	if ( $product && '' !== $product->get_price() ) {
-		$choice = bsc_shopping_selected( $product );
 		$price = $choice ? wc_format_decimal( $choice['price'], wc_get_price_decimals() ) : bsc_storefront_price_amount( $product );
 		printf( '<meta property="product:price:amount" content="%s">' . "\n", esc_attr( $price ) );
 		printf( '<meta property="product:price:currency" content="%s">' . "\n", esc_attr( get_woocommerce_currency() ) );
@@ -577,11 +664,19 @@ function bsc_seo_output_meta_tags(): void {
 	if ( '' !== $description ) {
 		printf( '<meta property="og:description" content="%s">' . "\n", esc_attr( $description ) );
 	}
-	if ( '' !== $canonical ) {
-		printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $canonical ) );
+	printf( '<meta property="og:site_name" content="%s">' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
+	echo '<meta property="og:locale" content="es_CO">' . "\n";
+	if ( '' !== $social_url ) {
+		printf( '<meta property="og:url" content="%s">' . "\n", esc_url( $social_url ) );
 	}
 	if ( '' !== $image ) {
 		printf( '<meta property="og:image" content="%s">' . "\n", esc_url( $image ) );
+		printf( '<meta property="og:image:alt" content="%s">' . "\n", esc_attr( $title ) );
+		if ( $preview ) {
+			echo '<meta property="og:image:width" content="1200">' . "\n";
+			echo '<meta property="og:image:height" content="630">' . "\n";
+			echo '<meta property="og:image:type" content="image/jpeg">' . "\n";
+		}
 	}
 
 	echo '<meta name="twitter:card" content="summary_large_image">' . "\n";
@@ -590,6 +685,7 @@ function bsc_seo_output_meta_tags(): void {
 		printf( '<meta name="twitter:description" content="%s">' . "\n", esc_attr( $description ) );
 	}
 	if ( '' !== $image ) {
+		printf( '<meta name="twitter:image:alt" content="%s">' . "\n", esc_attr( $title ) );
 		printf( '<meta name="twitter:image" content="%s">' . "\n", esc_url( $image ) );
 	}
 }
@@ -658,6 +754,11 @@ function bsc_seo_render_product_category_content( WP_Term $term ): void {
 	$bottom_copy = bsc_seo_get_term_meta_value( $term->term_id, 'bsc_seo_bottom_copy' );
 	$faqs        = bsc_seo_get_term_faqs( $term->term_id );
 
+	$guide = bsc_seo_shopping_guide( $term );
+	if ( '' === $bottom_copy && empty( $faqs ) && ! empty( $guide['copy'] ) && ! is_paged() && ! bsc_seo_has_filter_query() ) {
+		printf( '<section class="bsc__category-seo-content"><h2>%s</h2><p>%s</p></section>', esc_html( $guide['heading'] ), esc_html( $guide['copy'] ) );
+		return;
+	}
 	if ( '' === $bottom_copy && empty( $faqs ) ) {
 		return;
 	}
@@ -757,6 +858,17 @@ function bsc_seo_save_product_fields( WC_Product $product ): void {
 			continue;
 		}
 		$value = call_user_func( $callback, wp_unslash( $_POST[ $key ] ) );
+		if ( '_bsc_gtin' === $key && '' !== $value ) {
+			$value = bsc_seo_valid_gtin( $value );
+			if ( '' === $value ) {
+				WC_Admin_Meta_Boxes::add_error( 'Revisa el código de barras del envase. El GTIN anterior se conserva hasta que el nuevo sea válido.' );
+				continue;
+			}
+		}
+		if ( '_bsc_mpn' === $key && mb_strlen( $value ) > 70 ) {
+			WC_Admin_Meta_Boxes::add_error( 'El MPN debe tener como máximo 70 caracteres. Se conserva el anterior.' );
+			continue;
+		}
 		if ( '_bsc_seo_description' === $key && function_exists( 'bsc_clean_product_description' ) ) {
 			$value = bsc_clean_product_description( $value );
 		}
@@ -1022,6 +1134,24 @@ function bsc_seo_filter_sitemap_pages( array $args, string $post_type ): array {
 	return $args;
 }
 add_filter( 'wp_sitemaps_posts_query_args', 'bsc_seo_filter_sitemap_pages', 10, 2 );
+
+/** Only the verified old spelling of this reference. Never redirect deleted products to unrelated pages. */
+function bsc_seo_legacy_product_link(): void {
+	if ( ! is_404() || 'product/madeca-cream-time-reverse-centellian-24' !== trim( (string) ( $GLOBALS['wp']->request ?? '' ), '/' )
+		|| ! in_array( $_SERVER['REQUEST_METHOD'] ?? 'GET', array( 'GET', 'HEAD' ), true ) || ! function_exists( 'wc_get_product' ) ) {
+		return;
+	}
+	$post = get_page_by_path( 'madeca-cream-time-reverse-centellian24', OBJECT, 'product' );
+	if ( ! $post || 'publish' !== $post->post_status || $post->post_password ) {
+		return;
+	}
+	$product = wc_get_product( $post->ID );
+	if ( $product && 'hidden' !== $product->get_catalog_visibility() && '1' !== (string) $product->get_meta( '_bsc_product_archived' ) ) {
+		wp_safe_redirect( get_permalink( $post ), 301 );
+		exit;
+	}
+}
+add_action( 'template_redirect', 'bsc_seo_legacy_product_link', 3 );
 
 /** Consolidate legacy numbered Bubble Points URLs on the canonical account page. */
 function bsc_seo_redirect_duplicate_bubble_points(): void {

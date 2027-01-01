@@ -34,7 +34,7 @@ $shop  = wc_get_page_permalink( 'shop' );
 			</li>
 		<?php endforeach; ?>
 	</ul>
-	<?php if ( ! empty( $args['alternatives'] ) ) : ?>
+	<?php if ( ! empty( $args['alternatives'] ) || ! empty( $args['ids'] ) ) : ?>
 		<h2>Otras opciones disponibles</h2>
 	<?php else : ?>
 		<a href="<?php echo esc_url( $shop ); ?>" class="bsc__button">Volver a la tienda</a>

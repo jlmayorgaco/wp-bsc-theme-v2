@@ -56,7 +56,16 @@ practice_check( 1 === $events_sent && $again['event']['replayed'] && $first['res
 $denied( fn() => $command( 'customer', 'product', 'a' ), 'conflict' );
 $denied( fn() => $command( 'customer', 'quote', 'stale', array( 'expected_version' => 0 ) ), 'conflict' );
 $command( 'customer', 'human', 'b' );
-$denied( fn() => $command( 'customer', 'message', 'c', array( 'text' => 'Precios' ) ) );
+// En pausa el texto se guarda una vez para la asesora, sin entrega ni respuesta.
+$client_view = static fn(): array => PracticeSession::read( $run, array( 'channel' => 'instagram', 'role' => 'customer' ) )['result'];
+$before      = $client_view()['messages'];
+$sent_before = $events_sent;
+$command( 'customer', 'message', 'c', array( 'text' => 'Precios' ) );
+$held     = $client_view();
+$replayed = $command( 'customer', 'message', 'c', array( 'text' => 'Precios', 'expected_version' => 0 ) );
+practice_check( array_merge( $before, array( array( 'from' => 'customer', 'text' => 'Precios' ) ) ) === $held['messages'], 'un solo mensaje nuevo de la clienta' );
+practice_check( $sent_before === $events_sent && 'agent' === $held['next_role'], 'pausa sin entrega y con turno de la asesora' );
+practice_check( $replayed['event']['replayed'] && $held['messages'] === $client_view()['messages'], 'repetir el mensaje en pausa no lo duplica' );
 $command( 'agent', 'take', 'd' );
 $command( 'agent', 'note', 'e' );
 $command( 'agent', 'reply', 'f' );

@@ -123,6 +123,7 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		<h1 class="bsc__title bsc__title--product">
 			<strong><?php the_title(); ?></strong>
 		</h1>
+		<?php bsc_catalog_product_paths( $product ); ?>
 
 		<?php if ( ! $shopping_choice && is_string( $_GET['bsc_option'] ?? null ) && preg_match( '/^[a-f0-9]{16}$/D', $_GET['bsc_option'] ) ) : ?>
 			<p role="status">La presentación de este enlace ya no está disponible. Revisa las otras opciones antes de agregar el producto a tu bolsa.</p>
@@ -134,6 +135,17 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 				<?php $card->render_price(); ?>
 			<?php endif; ?>
 		</div>
+		<?php
+		// BSC-15: approved reviews summarized next to the price, linking to the full list below.
+		$review_count = function_exists( 'bsc_product_reviews_enabled' ) && bsc_product_reviews_enabled() ? (int) $product->get_review_count() : 0;
+		if ( $review_count > 0 ) :
+			$review_average = (float) $product->get_average_rating();
+			?>
+			<a class="bsc-product-rating" href="#bsc-reviews">
+				<span class="bsc-reviews__hearts" aria-hidden="true"><?php echo bsc_product_reviews_hearts( $review_average ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static markup. ?></span>
+				<span><?php echo esc_html( sprintf( '%s de 5 · %d %s', wc_format_decimal( $review_average, 1 ), $review_count, 1 === $review_count ? 'opinión' : 'opiniones' ) ); ?></span>
+			</a>
+		<?php endif; ?>
 
 		<?php if ( ! empty( $color_variants ) || ! empty( $size_variants ) ) : ?>
 		<div class="bsc-product-options" data-bsc-product-options data-base-price-html="<?php echo esc_attr( $base_price_html ); ?>">
@@ -205,14 +217,18 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 		</div>
 		<?php endif; ?>
 
-		<div class="bsc__product-shortdesc">
-			<h2 class="screen-reader-text">Descripción de <?php echo esc_html( $product->get_name() ); ?></h2>
-			<?php the_excerpt(); ?>
-		</div>
-
+		<?php // BSC-15: the main action follows price and options, so a long description never pushes it below the first screen. ?>
 		<div class="bsc__product-cart bsc__product-cart--add-to-cart-button">
 			<?php $card->render_button( '', true ); ?>
 		</div>
+
+		<?php
+		get_template_part( 'components/products/shipping-estimate', null, array(
+			'product' => $product,
+			'options' => ! empty( $variant_matrix ) || ! empty( $color_variants ) || ! empty( $size_variants ),
+		) );
+		get_template_part( 'components/trust-strip', null, array( 'modifier' => 'product' ) );
+		?>
 
 		<?php if ( ! $product->is_in_stock() ) : ?>
 			<?php get_template_part( 'components/products/sold-out-help', null, array( 'product' => $product ) ); ?>
@@ -220,6 +236,15 @@ $base_price_html = function_exists( 'bsc_get_product_available_price_html' )
 			<?php bsc_render_product_availability( $product, ! empty( $color_variants ) || ! empty( $size_variants ) ); ?>
 		<?php endif; ?>
 
+		<div class="bsc__product-shortdesc">
+			<h2 class="screen-reader-text">Descripción de <?php echo esc_html( $product->get_name() ); ?></h2>
+			<?php the_excerpt(); ?>
+		</div>
+
+		<?php if ( $product->is_in_stock() ) { bsc_render_complementary( 'product', array( (int) $product_id ) ); } ?>
+
+		<button type="button" hidden class="bsc-product-share" data-bsc-share="<?php echo esc_url( $product->get_permalink() ); ?>">Compartir producto</button>
+		<span class="bsc-share-result" role="status"></span>
 		<div class="bsc__product-meta">
 			<?php $meta_renderer->render(); ?>
 		</div>

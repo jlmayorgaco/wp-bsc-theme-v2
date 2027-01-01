@@ -50,6 +50,7 @@ function bsc_ga4_capture_order_context( WC_Order $order ): void {
 		$order->delete_meta_data( BSC_GA4_ORDER_CONTEXT );
 		$order->delete_meta_data( BSC_GA4_PENDING );
 		$order->delete_meta_data( '_bsc_wompi_receipt_stage' );
+		$order->delete_meta_data( '_bsc_wompi_browser_stage' );
 		if ( is_string( $previous ) && str_starts_with( $previous, 'bsc_ga4_pending_' ) ) {
 			delete_transient( $previous );
 		}

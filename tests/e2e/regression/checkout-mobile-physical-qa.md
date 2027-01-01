@@ -8,10 +8,16 @@ Completar una fila por equipo. Anotar la versión de la aplicación y la ruta de
 
 | Fecha y hora local | Entorno y commit publicado | Equipo / modelo | Sistema y versión | Aplicación / versión | Ruta y navegador abierto | Resultado / referencia sintética |
 |---|---|---|---|---|---|---|
-| Pendiente |  |  |  | Instagram | Instagram → destino |  |
-| Pendiente |  |  |  | Safari | Safari directo |  |
-| Pendiente |  |  |  | Instagram | Instagram → destino |  |
-| Pendiente |  |  |  | Chrome | Chrome directo |  |
+| Pendiente |  | iPhone | iOS | Instagram | Instagram → navegador integrado |  |
+| Pendiente |  | iPhone | iOS | Safari | Safari directo |  |
+| Pendiente |  | Android | Android | Instagram | Instagram → navegador integrado |  |
+| Pendiente |  | Android | Android | Chrome | Chrome directo |  |
+
+## Preparar el celular
+
+Usar la misma ficha de ensayo por HTTPS en las cuatro rutas. Confirmar la versión de MVP2 y el modo **Sandbox** con quien administra el entorno. Si solo se dispone de la web pública, detenerse antes de crear el pedido. Una dirección local del ordenador no garantiza acceso desde el teléfono.
+
+Para probar Instagram, abrir el enlace de la ficha dentro de la aplicación. Si falla la ventana de pago, anotar la etapa y probar el menú de Instagram para abrir en Safari o Chrome. Si se pierde la sesión, consultar el primer pedido antes de iniciar otro. Anotar el tipo de red y si la prueba se hizo solo con analítica, con ambos permisos o sin ellos. Verificar que el cambio de permisos no vacíe la bolsa ni abra un segundo pago.
 
 ## Recorrido
 
@@ -25,7 +31,30 @@ Usar un producto de ensayo disponible y valores ficticios admitidos por el entor
 6. En sandbox, iniciar Wompi y probar aprobación, rechazo e interrupción por separado. Confirmar retorno al pedido correcto. Tras el retorno, comprobar el estado actualizado por el servidor. Para reintentar, reutilizar el mismo pedido elegible y verificar que no se inicia otro cobro en paralelo.
 7. Repetir desde Instagram y desde el navegador directo. Anotar solo resultado, etapa y referencia sintética del ensayo.
 
+## Casos de pago en Sandbox
+
+| Caso | Acción de prueba | Resultado que verificar |
+|---|---|---|
+| Cierre | Cerrar el módulo antes de confirmar y consultar el estado. | El importe se conserva. Si hay un intento pendiente o incierto, se bloquea el cobro adicional. |
+| Rechazo y reintento | Usar la tarjeta de prueba `4111 1111 1111 1111`. Una vez confirmado el rechazo, reintentar en el mismo pedido cuando se habilite la opción. | Mensaje comprensible y ningún pago reconocido por el intento rechazado. |
+| Aprobación | Usar la tarjeta de prueba `4242 4242 4242 4242`. Regresar y recargar la confirmación. | El pedido y el total coinciden. El servidor confirma una sola aprobación y una sola reserva consumida. |
+| Retorno tardío | En otro ensayo, cambiar de aplicación después de confirmar y volver más tarde. Consultar antes de reintentar. | La notificación del proveedor permite confirmar el pago incluso sin retorno inmediato. |
+
+Solo para las [tarjetas de Sandbox de Wompi](https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/), usar fecha futura y tres dígitos ficticios. Para el botón de Nequi seguir la [prueba específica](../../../docs/nequi-push.md). Las simulaciones de Nequi no prueban la apertura de la aplicación bancaria real.
+
+## Comprobar GA4 por separado
+
+Las aprobaciones de Wompi Sandbox quedan fuera de las ventas y de `purchase` en el tema. El recorrido de ensayo se puede comprobar con las solicitudes interceptadas. Para validar la recepción en Google, usar una propiedad de ensayo y un emisor de pruebas aislado o revisar una compra legítima con permiso en la tienda publicada. No reenviar pedidos antiguos ni cambiar el entorno de la pasarela para forzar un evento.
+
+Verificar ficha, bolsa, inicio de pago, envío y aceptación del pedido. Confirmar una única compra tras la aprobación, con la moneda, los artículos, la sesión y la campaña esperados. Sin permiso o tras retirarlo, la compra debe seguir funcionando sin enviar la conversión a GA4. La [validación de formato](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events) no registra ventas ni verifica la credencial.
+
 ## Cierre y evidencia
+
+Anotar una línea por caso con este formato.
+
+```text
+Fecha y hora Bogotá | modelo y versión del sistema | aplicación y versión | red | invitado o recurrente | permisos | caso | mismo total y pedido | resultado visible | resultado verificado en el servidor
+```
 
 - Guardar fecha, versiones y resultado de cada fila. Distinguir claramente equipo físico de emulación.
 - Registrar fallos por etapa (`form_validation`, `city_load`, `order_review`, `order_submission` o la respuesta visible de pago) sin copiar texto que contenga información personal.

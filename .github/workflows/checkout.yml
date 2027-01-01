@@ -1,0 +1,57 @@
+name: Compra móvil en ensayo
+on:
+  push:
+    branches: [MVP2]
+  pull_request:
+    branches: [main, MVP2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Dependencias y navegadores
+        run: |
+          npm ci --ignore-scripts --no-audit
+          node node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Verificar pagos sin conexión
+        run: |
+          php tests/wompi-reconciliation.php
+          php tests/order-payment-status.php
+          php tests/checkout-payment-availability.php
+          php tests/bsc-mcp-reconciliation.php
+          php tests/warehouse/orders.php
+          php tests/shipping-delivery-window.php
+          node --test tests/wompi-widget-return.js tests/bsc-storefront-probe.test.cjs tests/shipping-quote-js.test.cjs
+      - name: Verificar el cierre, la cobertura de GA4 y los controles del ensayo
+        run: |
+          node --test tests/ci/checkout-reporter.test.cjs tests/bsc-daily-close.test.cjs tests/checkout-coverage.test.cjs tests/ga4-daily.test.cjs tests/ga4-segments.test.cjs
+      - name: Verificar búsquedas, clasificación comercial y registro de pruebas
+        run: |
+          php tests/search-intent.php
+          php tests/business-assistance.php
+          php tests/business-finance.php
+          php tests/business-replenishment.php
+          php tests/business-analytics.php
+          php tests/free-shipping-simulation.php
+          php tests/repurchase-segments-offline.php
+          php tests/complement-preview.php
+          php tests/combo-economics.php
+          php tests/business-incrementality.php
+          php tests/business-bridge.php
+          php tests/business-retention.php
+          php tests/contact-permission.php
+          node --test tests/ux/compra-sin-ayuda.test.cjs
+      - name: Verificar que la política de cookies coincide con las cookies del tema
+        run: php tests/cookie-policy-inventory.php
+      - name: Preparar WooCommerce desechable
+        run: bash tests/ci/checkout.sh
+      - name: Probar invitado, tarifas, reintentos, bolsa y consentimiento
+        run: npm run test:checkout -- --max-failures=2

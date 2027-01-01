@@ -26,7 +26,7 @@ bsc_render_static_page_template(
 				<h2>&iquest;C&Oacute;MO PUEDO COMPRAR EN BUBBLES?</h2>
 				<p>Puedes comprar directamente en nuestra <strong>p&aacute;gina web</strong>: a&ntilde;ades los productos al carrito, ingresas tus datos, realizas el pago y recibes la confirmaci&oacute;n de tu pedido.</p>
 				<p>Tambi&eacute;n puedes escribirnos si necesitas ayuda antes de comprar.</p>
-				<p>Adicionalmente, contamos con <strong>showroom en Bogot&aacute;</strong> Cra15#93A 62 Oficina 101, donde puedes comprar algunos productos disponibles seg&uacute;n el stock en tienda.</p>
+				<p>También puedes comprar en el <a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">showroom de Bogotá con cita previa</a>. Confirma el producto y la presentación al agendar.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
@@ -66,17 +66,17 @@ bsc_render_static_page_template(
 			<section class="bsc__pdf-section">
 				<h2>&iquest;MANEJAN PAGOS CONTRA ENTREGA?</h2>
 				<p>No. Actualmente no manejamos pagos contra entrega.</p>
-				<p><strong>Tenemos +8 años de experiencia importando y vendiendo K-beauty en Colombia.</strong> Cuando despachemos tu pedido, recibirás el número de guía para seguir el envío.</p>
+				<p><strong><?php echo esc_html( bsc_trust_copy( 'experience' ) ); ?></strong> importando y vendiendo K-beauty en Colombia. Cuando despachemos tu pedido, recibirás el número de guía para seguir el envío.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;QU&Eacute; M&Eacute;TODOS DE PAGO MANEJAN?</h2>
-				<p>Puedes pagar a trav&eacute;s de: tarjeta cr&eacute;dito, tarjeta d&eacute;bito, PSE, Nequi, llave o efectivo (aplica solo en el showroom la modalidad de efectivo).</p>
+				<p><strong><?php echo esc_html( bsc_trust_copy( 'payment' ) ); ?>.</strong> Pagas en l&iacute;nea con tarjeta de cr&eacute;dito o d&eacute;bito, PSE o Nequi, seg&uacute;n los medios que veas al pagar.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;LOS PRODUCTOS SON ORIGINALES?</h2>
-				<p>S&iacute;, todos nuestros productos son 100% originales. Importamos directamente desde Corea y trabajamos con proveedores directos.</p>
+				<p>S&iacute;, todos nuestros productos son <?php echo esc_html( bsc_trust_copy( 'originals' ) ); ?>. Importamos directamente desde Corea y trabajamos con proveedores directos.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
@@ -84,41 +84,11 @@ bsc_render_static_page_template(
 				<p>S&iacute;, podemos traerte por encargo los productos coreanos que desees. El tiempo estimado es de 25 d&iacute;as h&aacute;biles aproximadamente (Puede variar por aduanas y log&iacute;stica internacional).</p>
 			</section>
 
-			<section class="bsc__pdf-section">
-				<h2>&iquest;PUEDO CAMBIAR O DEVOLVER UN PRODUCTO?</h2>
-				<p>De acuerdo con la legislaci&oacute;n colombiana, puedes ejercer el derecho de retracto dentro de los cinco (5) d&iacute;as h&aacute;biles posteriores a la entrega del producto.</p>
-				<p>Para aplicar:</p>
-				<ul>
-					<li>El producto debe estar sin uso</li>
-					<li>Debe conservar empaque y sellos originales</li>
-					<li>Debe estar en condiciones aptas para la venta</li>
-				</ul>
-				<p>Proceso:</p>
-				<p>Puedes realizar el cambio en nuestro punto f&iacute;sico en Bogot&aacute;: Carrera 15 #93A -62 Oficina 101</p>
-				<p>Si te encuentras en otra ciudad, deber&aacute;s enviar el producto</p>
-				<p>El cliente debe asumir:</p>
-				<ul>
-					<li>El costo del env&iacute;o de devoluci&oacute;n</li>
-					<li>El costo del nuevo env&iacute;o (en caso de cambio)</li>
-				</ul>
-			</section>
+			<?php get_template_part( 'components/returns-policy' ); ?>
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;QU&Eacute; PASA SI NO ESTOY EN CASA CUANDO LLEGA EL PEDIDO?</h2>
-				<p>Si el pedido no se puede entregar, la transportadora lo devuelve a nuestra bodega en Bogot&aacute; y para reenviarlo, debes pagar un nuevo env&iacute;o.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>&iquest;QU&Eacute; PASA SI ME LLEGA UN PRODUCTO INCORRECTO O DA&Ntilde;ADO?</h2>
-				<p>Debes reportarlo dentro de las 24 horas posteriores a la entrega con evidencia (fotos o video).</p>
-				<p>Te ayudaremos a solucionarlo lo antes posible.</p>
-			</section>
-
-			<section class="bsc__pdf-section">
-				<h2>&iquest;QU&Eacute; PASA SI UN PRODUCTO ME GENERA REACCI&Oacute;N?</h2>
-				<p>En caso de presentar una reacci&oacute;n adversa, ofrecemos acompa&ntilde;amiento de asesor&iacute;a para evaluar tu caso y ayudarte a ajustar tu rutina de skin care.</p>
-				<p>Es importante tener en cuenta que cada piel es diferente, por lo que los resultados pueden variar seg&uacute;n el tipo de piel, uso y combinaci&oacute;n de productos. Para evaluar el caso, podremos solicitar: Evidencia fotogr&aacute;fica e informaci&oacute;n sobre el uso del producto.</p>
-				<p><strong>Bubbles Skin Care</strong> se reserva el derecho de analizar cada caso de manera individual.</p>
+				<p>El paquete puede volver a la bodega. Te informaremos si hay un costo de reenvío a tu cargo antes de programarlo.</p>
 			</section>
 
 			<section class="bsc__pdf-section">
@@ -128,7 +98,7 @@ bsc_render_static_page_template(
 
 			<section class="bsc__pdf-section">
 				<h2>&iquest;TIENEN TIENDA F&Iacute;SICA?</h2>
-				<p>&iexcl;S&iacute;! Tenemos nuestro showroom en Bogot&aacute; en la Cra 15#93A 62 Oficina 101, en donde podr&aacute;s vivir toda la experiencia del K-Beauty</p>
+				<p>Sí. Estamos en la carrera 15 #93A-62, oficina 101, Bogotá. Para comprar, <a href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">agenda tu visita</a>. Para recoger un pedido pagado en la web, espera nuestra confirmación.</p>
 			</section>
 			<?php
 		},

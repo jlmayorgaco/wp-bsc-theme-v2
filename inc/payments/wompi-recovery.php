@@ -25,13 +25,22 @@ function bsc_wompi_guard_pending_expiry( $cancel, $order ): bool {
 	if ( $order->get_date_paid() || $order->get_meta( '_bsc_wompi_approved_id', true ) ) {
 		return false;
 	}
+	return 0 === bsc_wompi_pending_deadline( $order );
+}
+
+/** Shared cutoff for WooCommerce cancellation and the theme's own stock expiry. */
+function bsc_wompi_pending_deadline( WC_Order $order ): int {
+	if ( 'wompi' !== $order->get_payment_method() || 'pending' !== $order->get_status() ) {
+		return 0;
+	}
 	$id = $order->get_meta( '_bsc_wompi_pending_id', true );
 	$at = $order->get_meta( '_bsc_wompi_pending_at', true );
 	if ( ! bsc_wompi_valid_transaction_id( $id ) || ! is_scalar( $at ) || ! ctype_digit( (string) $at ) ) {
-		return true;
+		return 0;
 	}
-	$age = time() - (int) $at;
-	return $age < 0 || $age >= array_sum( BSC_WOMPI_RETRY_DELAYS );
+	$now = time();
+	$ttl = array_sum( BSC_WOMPI_RETRY_DELAYS );
+	return (int) $at <= $now && (int) $at > $now - $ttl ? (int) $at + $ttl : 0;
 }
 
 /**
@@ -107,6 +116,13 @@ function bsc_wompi_retry_transaction( string $transaction_id, int $order_id = 0,
 	try {
 		$transaction = bsc_get_wompi_transaction_for_return( $transaction_id );
 		if ( $transaction ) {
+			$external = $order_id ? null : bsc_wompi_route_external( $transaction );
+			if ( null !== $external ) {
+				if ( ! $external || 'PENDING' === $transaction->status ) {
+					bsc_wompi_schedule_reconciliation( $transaction_id, 0, $attempt + 1, $environment );
+				}
+				return;
+			}
 			// Browser jobs are bound to the order whose key was verified, never to another order.
 			if ( $order_id && (string) ( $transaction->reference ?? '' ) !== (string) $order_id ) {
 				bsc_wompi_log( 'error', 'retry_order_mismatch', $context );

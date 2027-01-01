@@ -23,8 +23,10 @@ use Throwable;
 final readonly class NotifyTeam {
 	/** Motivos permitidos y su texto para el equipo. */
 	private const REASONS = array(
-		'waiting'  => 'Una clienta espera respuesta.',
-		'transfer' => 'Te traspasaron una conversación.',
+		'waiting'       => 'Una clienta espera respuesta.',
+		'transfer'      => 'Te traspasaron una conversación.',
+		// VT15: un envío del chat superó su plazo estimado sin acuse. Sin datos de la clienta ni del pedido.
+		'late_delivery' => 'Un envío superó su plazo estimado.',
 	);
 
 	/** Etiqueta visible de cada canal. */
@@ -60,7 +62,7 @@ final readonly class NotifyTeam {
 	 * @param int    $team Equipo autorizado.
 	 * @param string $channel Canal del hilo.
 	 * @param string $thread Hilo; solo sirve para no repetir y no sale en el aviso.
-	 * @param string $reason Motivo: waiting o transfer.
+	 * @param string $reason Motivo: waiting, transfer o late_delivery.
 	 * @return array{notified:int,push:int,mail:int,muted:int,duplicate:int,failed:int}
 	 * @throws OperationRejected Si el ámbito, el canal o el motivo no son válidos.
 	 */
@@ -88,7 +90,7 @@ final readonly class NotifyTeam {
 		$payload = array(
 			'channel' => $channel,
 			'reason'  => $reason,
-			'title'   => 'Chat en espera',
+			'title'   => 'late_delivery' === $reason ? 'Envío retrasado' : 'Chat en espera',
 			'body'    => self::CHANNELS[ $channel ] . ': ' . self::REASONS[ $reason ],
 			'tag'     => substr( $scope, 0, 32 ),
 		);

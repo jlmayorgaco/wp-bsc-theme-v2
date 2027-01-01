@@ -1,7 +1,7 @@
 @use '../../mixins/mixins' as mixins;
 @use '../../tokens/public' as bsc;
 
-$header-mobile-hit-size: 42px;
+$header-mobile-hit-size: 44px; // ACC01: zona táctil mínima de 44 px.
 $header-mobile-control-height: 46px;
 $header-mobile-logo-width: 150px;
 

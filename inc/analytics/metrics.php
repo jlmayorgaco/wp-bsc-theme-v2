@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/channel-report.php';
 require_once __DIR__ . '/daily-report.php';
+require_once __DIR__ . '/search-journey.php';
 
 function bsc_metrics_default_store(): array {
 	return array(
@@ -68,6 +69,9 @@ function bsc_metrics_empty_counters(): array {
 		'purchase_revenue'         => 0.0,
 		'search'                   => 0,
 		'search_no_results'        => 0,
+		'search_journey_search'    => 0,
+		'search_reformulation'     => 0,
+		'search_to_cart'           => 0,
 		'abandoned_cart_capture'   => 0,
 		'abandoned_cart_email'     => 0,
 		'abandoned_cart_recovered' => 0,

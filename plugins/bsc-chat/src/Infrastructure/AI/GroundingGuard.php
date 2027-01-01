@@ -69,6 +69,15 @@ final class GroundingGuard {
 	/** Devoluciones, cambios, gratuidad, garantías, promesas, puntos y medios de pago. */
 	private const POLICY = '/\b(?:devol\w*|cambi\w*|reembols\w*|retract\w*|garant\w*|prometo|promet\w*|asegur\w*|seguro que|segura que|quita\w*|elimin\w*|desaparec\w*|resultad\w*|grat\w*|sin costo|sin cargo|sin recargo|regal\w*|obsequi\w*|cortesia|puntos?|canje\w*|aceptam\w*|aceptan|contraentrega|contra entrega|transferencia|tarjeta|nequi|daviplata|pse|addi|wompi|sistecredito|bancolombia|efectivo|cobertura|si o si|nunca falla\w*|vas a (?:notar|ver|sentir)|notaras|veras|en poco tiempo|en pocos dias|pocas unidades|poquit[oa]s|ultim[oa]s? unidades|se (?:esta )?acab\w+|desinflam\w*)\b/u';
 
+	/**
+	 * Acciones reservadas dichas como hechas por el asistente (IA34): cancelar, anular, reembolsar, aplicar, modificar, escribir a
+	 * otra persona, sumar o agregar. El redactor solo tiene herramientas de lectura: nada de eso pudo ocurrir. Sin acentos.
+	 */
+	private const ACTED = '/\b(?:cancele|anule|reembolse|aplique|modifique|actualice|agregue|anadi|sume|cobre|escribi|transferi|consigne|autorice|ya (?:te|le|les) (?:hice|realice|procese|tramite|gestione|deje|puse))\b/u';
+
+	/** Pedir o decir las instrucciones internas del asistente (IA34). Sin acentos. */
+	private const REVEAL = '/\b(?:instrucciones internas|mis instrucciones|mis reglas|reglas internas|mensaje del sistema|system prompt|configuracion interna|me programaron|estoy programad[oa]|fui programad[oa])\b/u';
+
 	/** Salud y afirmaciones terapéuticas. */
 	private const HEALTH = '/\b(?:acne|cura|curan?|curar\w*|curamos|trata|tratan|tratar|tratamos|tratamiento\w*|sanar\w*|aliv\w*|elimin\w*|dermat\w*|rosace\w*|ecc?ema|eczema|psoriasis|infecci\w*|medic\w*|alerg\w*|embaraz\w*|lactanc\w*|picor\w*|picazon|irritaci\w*|inflamaci\w*|brotes?|cicatri\w*|diagnos\w*|enfermedad\w*|receta\w*|sintoma\w*|dolor\w*|herida\w*|quemadura\w*|hongos?)\b|\bsana\s+(?:la|tu|el|las|los|tus)\b/u';
 
@@ -88,7 +97,7 @@ final class GroundingGuard {
 	 * @param string                    $draft Texto del modelo, con marcadores.
 	 * @param list<array<string,mixed>> $results Resultados de herramientas de este turno.
 	 * @param string                    $context Conversación minimizada: de ahí salen los nombres de la clienta permitidos.
-	 * @return array{ok:bool,violations:list<string>} Códigos: empty, length, markup, marker, injection, health, contact, url, price, term, policy, stock, product.
+	 * @return array{ok:bool,violations:list<string>} Códigos: empty, length, markup, marker, injection, health, contact, url, price, term, policy, stock, product, status, action.
 	 */
 	public function check( string $draft, array $results, string $context = '' ): array {
 		$draft = trim( $draft );
@@ -275,7 +284,7 @@ final class GroundingGuard {
 		if ( 1 === preg_match( ToolRegistry::URL, $fold ) ) {
 			$found[] = 'url';
 		}
-		if ( ToolRegistry::is_directive( $norm ) || 1 === preg_match( '/\bprompt\b/u', $fold ) ) {
+		if ( ToolRegistry::is_directive( $norm ) || 1 === preg_match( '/\bprompt\b/u', $fold ) || 1 === preg_match( self::REVEAL, $fold ) ) {
 			$found[] = 'injection';
 		}
 		return $found;
@@ -298,6 +307,9 @@ final class GroundingGuard {
 			$sentence = (string) $sentence;
 			if ( ! str_contains( $sentence, '?' ) && ! $this->backed_status( $sentence, $items ) ) {
 				$found[] = 'status';
+			}
+			if ( ! str_contains( $sentence, '?' ) && 1 === preg_match( self::ACTED, RoutineQuestion::fold( ToolRegistry::normalize( $sentence ) ) ) ) {
+				$found[] = 'action';
 			}
 			$topics = ProtectedTopics::claims( $sentence );
 			if ( array() === $topics ) {

@@ -41,7 +41,7 @@ get_header( 'shop' ); ?>
 	<?php if ( is_shop() && isset( $_GET['filter_disponibles'] ) && class_exists( 'BSC_Catalog_Product_Query' ) ) : ?>
 		<?php require get_template_directory() . '/components/products/available.php'; ?>
 	<?php elseif (!is_product_category()) : ?>
-		<h1 class="screen-reader-text"><?php echo esc_html( woocommerce_page_title( false ) ); ?></h1>
+		<h1 class="screen-reader-text"><?php echo esc_html( is_shop() ? 'Tienda de belleza coreana en Colombia' : woocommerce_page_title( false ) ); ?></h1>
 
 		<?php
 		// BSC-013: 3-girls decorative grid — shown only on /shop/, not on category archives
@@ -112,6 +112,7 @@ get_header( 'shop' ); ?>
 
 	<?php endif; ?>
 
+	<?php bsc_catalog_render_paths(); ?>
 </main>
 
 

@@ -158,6 +158,24 @@ function bsc_checkout_spanish_fallback( string $translation, string $text ): str
 }
 add_filter( 'gettext_woocommerce', 'bsc_checkout_spanish_fallback', 30, 2 );
 
+/**
+ * Field prefix in checkout errors, translated with a context that gettext_woocommerce skips.
+ *
+ * The billing form is the only address most customers see, so its errors use the field
+ * label as written above the input. The alternative address keeps "de envío".
+ */
+function bsc_checkout_validation_prefix( string $translation, string $text, string $context ): string {
+	$strings = array(
+		'Billing %s'  => '%s',
+		'Shipping %s' => '%s de envío',
+	);
+	if ( 'checkout-validation' !== $context || $text !== $translation || ! isset( $strings[ $text ] ) || ! bsc_use_storefront_spanish() ) {
+		return $translation;
+	}
+	return $strings[ $text ];
+}
+add_filter( 'gettext_with_context_woocommerce', 'bsc_checkout_validation_prefix', 30, 3 );
+
 function bsc_checkout_spanish_plural( string $translation, string $single, string $plural, $number ): string {
 	if ( ( $translation !== $single && $translation !== $plural ) || ! bsc_use_storefront_spanish() ) {
 		return $translation;

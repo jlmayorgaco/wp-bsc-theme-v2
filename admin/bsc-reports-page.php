@@ -63,6 +63,18 @@ function bsc_get_report_tabs(): array {
 			'callback' => 'bsc_reports_tab_alertas',
 		);
 	}
+	if ( function_exists( 'bsc_reports_tab_embudo' ) ) {
+		$tabs['embudo'] = array(
+			'label'    => 'Embudo de compra',
+			'callback' => 'bsc_reports_tab_embudo',
+		);
+	}
+	if ( function_exists( 'bsc_reports_tab_captacion' ) ) {
+		$tabs['captacion'] = array(
+			'label'    => 'Captación por pieza',
+			'callback' => 'bsc_reports_tab_captacion',
+		);
+	}
 	if ( function_exists( 'bsc_repurchase_simulation_enabled' ) && bsc_repurchase_simulation_enabled() ) {
 		$tabs['recompra'] = array(
 			'label'    => 'Recompra (simulación)',
@@ -80,8 +92,24 @@ function bsc_get_report_tabs(): array {
 				'callback' => 'bsc_reports_tab_continuidad_talleres',
 			);
 		}
+		if ( function_exists( 'bsc_reports_tab_plazas_talleres' ) ) {
+			$tabs['plazas-talleres'] = array(
+				'label'    => 'Plazas por fecha',
+				'callback' => 'bsc_reports_tab_plazas_talleres',
+			);
+		}
 	}
 	return $tabs;
+}
+
+/** Días máximos por exportación directa de ventas. */
+function bsc_reports_export_max_days(): int {
+	return max( 1, (int) apply_filters( 'bsc_reports_export_max_days', 366 ) );
+}
+
+/** Filas (pedidos) máximas por exportación directa de ventas. */
+function bsc_reports_export_max_rows(): int {
+	return max( 1, (int) apply_filters( 'bsc_reports_export_max_rows', 5000 ) );
 }
 
 // CSV export only used by ventas tab
@@ -99,7 +127,7 @@ add_action(
 			wp_die( 'Sin permisos.' );
 		}
     // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Nonce is verified only and is not persisted.
-		if ( ! wp_verify_nonce( sanitize_text_field( $_GET['bsc_export_nonce'] ?? '' ), 'bsc_reports_export' ) ) {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['bsc_export_nonce'] ?? '' ) ), 'bsc_reports_export' ) ) {
 			wp_die( 'Nonce inválido.' );
 		}
 
@@ -107,6 +135,11 @@ add_action(
 		$date_start = bsc_reports_get_date( $_GET['date_start'] ?? '', $now->format( 'Y-m-01' ) );
 		$date_end   = bsc_reports_get_date( $_GET['date_end'] ?? '', $now->format( 'Y-m-d' ) );
 		$statuses   = bsc_reports_get_statuses();
+
+		$span_days = (int) ( new DateTimeImmutable( $date_start ) )->diff( new DateTimeImmutable( $date_end ) )->format( '%r%a' );
+		if ( $span_days < 0 || $span_days + 1 > bsc_reports_export_max_days() ) {
+			wp_die( esc_html( sprintf( 'El rango de la exportación debe ser de 1 a %d días. Divide el informe en periodos más cortos.', bsc_reports_export_max_days() ) ), '', array( 'response' => 400 ) );
+		}
 
 		$orders_args = array(
 			'status'       => $statuses,
@@ -122,7 +155,8 @@ add_action(
 		fputs( $out, "\xEF\xBB\xBF" );
 		fputcsv( $out, array( 'Fecha', 'Pedido #', 'Cliente', 'Email', 'Productos', 'Total', 'Estado', 'Canal', 'Origen', 'Método de pago', 'Inventario' ) );
 
-		bsc_reports_for_each_order(
+		$max_rows = bsc_reports_export_max_rows();
+		$truncated = bsc_reports_for_each_order(
 			$orders_args,
 			function ( $order ) use ( $out ) {
 				$items_str = implode( ' | ', array_map( fn( $i ) => $i->get_name() . ' x' . $i->get_quantity(), $order->get_items() ) );
@@ -147,8 +181,13 @@ add_action(
 						)
 					)
 				);
-			}
+			},
+			100,
+			$max_rows
 		);
+		if ( $truncated ) {
+			fputcsv( $out, array( 'Exportación limitada a ' . $max_rows . ' pedidos; acorta el rango para ver el resto.' ) );
+		}
 		fclose( $out );
 		exit;
 	}
@@ -195,8 +234,10 @@ function bsc_reports_get_statuses(): array {
 	return array_filter( $raw, fn( $s ) => in_array( $s, $all, true ) );
 }
 
-function bsc_reports_for_each_order( array $args, callable $callback, int $limit = 100 ): void {
+/** Return true only when another order actually exists beyond the export cap. */
+function bsc_reports_for_each_order( array $args, callable $callback, int $limit = 100, ?int $max_rows = null ): bool {
 	$page = 1;
+	$rows = 0;
 
 	do {
 		$orders = wc_get_orders(
@@ -209,14 +250,19 @@ function bsc_reports_for_each_order( array $args, callable $callback, int $limit
 			)
 		);
 
-		foreach ($orders as $order) {
-			if ($order instanceof WC_Order) {
+		foreach ( $orders as $order ) {
+			if ( $order instanceof WC_Order ) {
+				if ( null !== $max_rows && $rows >= $max_rows ) {
+					return true;
+				}
 				$callback( $order );
+				++$rows;
 			}
 		}
 
 		++$page;
-	} while (count( $orders ) === $limit);
+	} while ( count( $orders ) === $limit );
+	return false;
 }
 
 function bsc_reports_get_stock_row_class( object $row, int $threshold ): string {
@@ -298,6 +344,14 @@ function bsc_render_reports_page(): void {
 }
 
 // Tab: Ventas
+function bsc_reports_clear_cache_requested(): bool {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! isset( $_POST['bsc_clear_report_cache_nonce'] ) || ! is_string( $_POST['bsc_clear_report_cache_nonce'] ) ) {
+		return false;
+	}
+	return bsc_current_user_has_bsc_page_access( 'bsc-reports' )
+		&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bsc_clear_report_cache_nonce'] ) ), 'bsc_reports_clear_cache' );
+}
+
 function bsc_reports_tab_ventas(): void {
     // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only sales report filters.
 	$now        = current_datetime();
@@ -339,8 +393,7 @@ function bsc_reports_tab_ventas(): void {
 	$cache_key = 'bsc_report_v2_' . md5( wp_json_encode( $orders_args ) . WC_Cache_Helper::get_transient_version( 'orders' ) );
 	$data      = get_transient( $cache_key );
 
-	$clear_cache_nonce = isset( $_GET['bsc_clear_report_cache_nonce'] ) ? sanitize_text_field( wp_unslash( $_GET['bsc_clear_report_cache_nonce'] ) ) : '';
-	if ( isset( $_GET['bsc_clear_report_cache'] ) && wp_verify_nonce( $clear_cache_nonce, 'bsc_reports_clear_cache' ) ) {
+	if ( bsc_reports_clear_cache_requested() ) {
 		delete_transient( $cache_key );
 		$data = false;
 	}
@@ -444,13 +497,6 @@ function bsc_reports_tab_ventas(): void {
 		),
 		admin_url( 'admin.php' )
 	);
-	$clear_cache_url = add_query_arg(
-		array(
-			'tab'                          => 'ventas',
-			'bsc_clear_report_cache'       => '1',
-			'bsc_clear_report_cache_nonce' => wp_create_nonce( 'bsc_reports_clear_cache' ),
-		)
-	);
 	?>
 
 	<!-- Filters -->
@@ -516,10 +562,13 @@ function bsc_reports_tab_ventas(): void {
 	<div class="bsc-admin-reports__summary-bar bsc-admin-toolbar">
 		<span class="bsc-admin-reports__summary-text">
 			<?php echo esc_html( $date_start ); ?> al <?php echo esc_html( $date_end ); ?>
-			&nbsp;|&nbsp;
-			<a href="<?php echo esc_url( $clear_cache_url ); ?>">Limpiar cache</a>
 		</span>
+		<form method="post">
+			<?php wp_nonce_field( 'bsc_reports_clear_cache', 'bsc_clear_report_cache_nonce', false ); ?>
+			<button class="button" type="submit">Limpiar caché del informe</button>
+		</form>
 		<a href="<?php echo esc_url( $export_url ); ?>" class="button">Exportar CSV</a>
+		<span class="description"><?php echo esc_html( sprintf( 'Máximo %d días y %d pedidos por archivo.', bsc_reports_export_max_days(), bsc_reports_export_max_rows() ) ); ?></span>
 	</div>
 
 	<div class="bsc-kpi-grid">

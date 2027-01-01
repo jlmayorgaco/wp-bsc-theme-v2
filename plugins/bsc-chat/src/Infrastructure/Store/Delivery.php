@@ -12,6 +12,7 @@ namespace BSC\Chat\Infrastructure\Store;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Ports\CarrierGateway;
 use BSC\Chat\Ports\DeliveryLedger;
+use BSC\Chat\Ports\LateDeliveryLedger;
 use BSC\Chat\Ports\ShipmentLedger;
 use Closure;
 use InvalidArgumentException;
@@ -24,7 +25,8 @@ use wpdb;
  * Lee el pedido y la titularidad con `Tracking` (la misma lectura de POS01, sin duplicarla) y escribe solo en filas de
  * `bsc_chat_events` de clase `order.delivery` (una por pedido) y `order.delivery.case` (una por pedido y motivo), y en las marcas
  * y notas propias del pedido. La marca de caso abierto es la de `Tracking::open_case()`: la misma que consulta
- * `OnTracking::promotions_suspended()`. No lee correo, no toca el estado del pedido, no envía correo y no llama a ninguna red.
+ * `OnTracking::promotions_suspended()`. VT15 (`LateDeliveryLedger`) añade `order.delivery.late`, una fila por pedido y guía con la
+ * alerta interna de retraso. No lee correo, no toca el estado del pedido, no envía correo y no llama a ninguna red.
  * Ningún procesador de eventos toma estas filas (`state` es `asked`, `received`, `issue`, `open`, `requested`, `issued`, `picked_up`,
  * `in_transit` o `delivered`).
  *
@@ -32,7 +34,7 @@ use wpdb;
  * `order.shipment.review` por pedido y motivo. `ship_facts()` lee la dirección y el teléfono solo para decir si están completos y
  * armar el envío de la transportadora; nunca los devuelve a la evidencia ni a las notas.
  */
-final class Delivery implements DeliveryLedger, ShipmentLedger {
+final class Delivery implements DeliveryLedger, LateDeliveryLedger, ShipmentLedger {
 	/** Clase de la fila del ciclo de pregunta. */
 	public const KIND = 'order.delivery';
 	/** Clase de la fila de cada caso. */
@@ -43,6 +45,8 @@ final class Delivery implements DeliveryLedger, ShipmentLedger {
 	public const SHIP_KIND = 'order.shipment';
 	/** Clase de la fila de cada motivo de revisión del despacho. */
 	public const SHIP_REVIEW_KIND = 'order.shipment.review';
+	/** Clase de la fila de la alerta interna de retraso, una por pedido y guía (VT15). */
+	public const LATE_KIND = 'order.delivery.late';
 
 	/** Días que se conserva una fila antes de que la retención del módulo pueda borrarla. */
 	private const RETENTION_DAYS = 400;
@@ -353,6 +357,98 @@ final class Delivery implements DeliveryLedger, ShipmentLedger {
 			$more = count( $found ) < $limit && count( $ids ) >= self::PAGE;
 		}
 		return $found;
+	}
+
+	/**
+	 * Si ya hay alerta de retraso para el pedido y esa guía (VT15).
+	 *
+	 * @param int    $order_id Pedido.
+	 * @param string $key Huella de la guía.
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function late_seen( int $order_id, string $key ): bool {
+		if ( $order_id < 1 || 1 !== preg_match( '/^[0-9a-f]{64}$/D', $key ) ) {
+			return false;
+		}
+		$found = $this->db->get_var( $this->db->prepare( "SELECT COUNT(*) FROM `{$this->events}` WHERE dedupe_key=UNHEX(%s) AND kind=%s", self::late_key( $order_id, $key ), self::LATE_KIND ) );
+		if ( '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'delivery_read_failed' );
+		}
+		return (int) $found > 0;
+	}
+
+	/**
+	 * Escribe la alerta de retraso del pedido y la guía, una sola vez (VT15). La fila no guarda el número del pedido ni la guía:
+	 * solo la huella de ambos y, en el resumen, la huella del pedido para agruparla.
+	 *
+	 * @param int    $order_id Pedido.
+	 * @param string $key Huella de la guía.
+	 * @return string FIRST o SAME.
+	 * @throws InvalidArgumentException Si los datos no son válidos. Una falla de MySQL sale como RuntimeException.
+	 */
+	public function flag_late( int $order_id, string $key ): string {
+		if ( $order_id < 1 || 1 !== preg_match( '/^[0-9a-f]{64}$/D', $key ) ) {
+			throw new InvalidArgumentException( 'invalid_delivery_late' );
+		}
+		return $this->once_row( self::late_key( $order_id, $key ), self::LATE_KIND, 'open', null, self::order_key( $order_id ) ) ? self::FIRST : self::SAME;
+	}
+
+	/**
+	 * Pedidos del chat sin recepción confirmada ni caso en la fila de la pregunta, para `DeliveryWatch` (VT15).
+	 *
+	 * @param int     $limit Máximo de pedidos.
+	 * @param int     $days Antigüedad máxima de la fila, en días.
+	 * @param Closure $due_of Decide si vale revisarlo.
+	 * @return list<int>
+	 * @throws InvalidArgumentException Si el límite o los días no son válidos.
+	 * @throws RuntimeException Si falla la lectura.
+	 */
+	public function late_candidates( int $limit, int $days, Closure $due_of ): array {
+		if ( $limit < 1 || $limit > 200 || $days < 1 || $days > 60 ) {
+			throw new InvalidArgumentException( 'invalid_sweep_window' );
+		}
+		$found = array();
+		$reads = 0;
+		$more  = true;
+		for ( $page = 0; $page < self::PAGES && $more && $reads < $this->max_reads; ++$page ) {
+			$ids = $this->db->get_col(
+				$this->db->prepare(
+					"SELECT o.order_id FROM `{$this->p}orders` o LEFT JOIN `{$this->events}` e ON e.dedupe_key=UNHEX(SHA2(CONCAT('bsc-chat-delivery-order|',o.order_id),256)) AND e.kind=%s AND e.state IN ('received','issue') WHERE o.verified_payment_key IS NOT NULL AND o.requires_review=0 AND o.updated_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL %d DAY) AND e.id IS NULL ORDER BY o.updated_at DESC,o.order_id DESC LIMIT %d OFFSET %d",
+					self::KIND,
+					$days,
+					self::PAGE,
+					$page * self::PAGE
+				)
+			);
+			if ( '' !== $this->db->last_error ) {
+				throw new RuntimeException( 'delivery_read_failed' );
+			}
+			foreach ( $ids as $id ) {
+				if ( $reads >= $this->max_reads ) {
+					break;
+				}
+				++$reads;
+				$order = $this->order( (int) $id );
+				if ( null !== $order && true === $due_of( $order ) ) {
+					$found[] = (int) $id;
+					if ( count( $found ) >= $limit ) {
+						break;
+					}
+				}
+			}
+			$more = count( $found ) < $limit && count( $ids ) >= self::PAGE;
+		}
+		return $found;
+	}
+
+	/**
+	 * Clave de la alerta de retraso de un pedido y una guía.
+	 *
+	 * @param int    $order_id Pedido.
+	 * @param string $key Huella de la guía.
+	 */
+	private static function late_key( int $order_id, string $key ): string {
+		return hash( 'sha256', 'bsc-chat-delivery-late|' . $order_id . '|' . $key );
 	}
 
 	/**

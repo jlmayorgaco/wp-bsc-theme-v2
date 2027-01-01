@@ -184,3 +184,35 @@ test('ACC01 tienda error de campo asociado al mensaje', async ({ page }) => {
   await expect(input).not.toHaveAttribute('aria-invalid', 'true');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
 });
+
+// Auditoría estructural del panel (sin axe-core): nombres, etiquetas, contraste, ids, zonas táctiles y foco.
+const { audit, tabStops } = require('../helpers/a11y-audit.cjs');
+for (const [width, height] of [[1366,768],[390,844]]) {
+  test('ACC01 panel auditoría de pantallas ' + width, async ({ page, context }) => {
+    test.setTimeout(120000);
+    const state = await serve(context, sim);
+    const phone = width < 500;
+    for (const hash of ['#/conversaciones', '#/inicio', '#/campanas', '#/automatizaciones/seguimiento', '#/asistente/conocimiento', '#/ajustes/privacidad', '#/reportes']) {
+      await open(page, hash, { width, height });
+      if (hash === '#/conversaciones') await enter(page);
+      await expect(page.locator('#bsc-app-main [data-state="loading"]')).toHaveCount(0, { timeout: 15000 });
+      const r = await audit(page, { scope: '#bsc-chat-app' });
+      expect(r.unnamed, hash + ' sin nombre').toEqual([]);
+      expect(r.unlabelled, hash + ' sin etiqueta').toEqual([]);
+      expect(r.contrast, hash + ' contraste').toEqual([]);
+      expect(r.ids, hash + ' ids repetidos').toEqual([]);
+      expect(r.targets, hash + ' por debajo de 24 px').toEqual([]);
+      expect(r.overflow, hash + ' desplazamiento horizontal').toBeLessThanOrEqual(1);
+      if (phone) {
+        // Corregidos en ACC01: salir de la demostración, resúmenes de salud y acciones de campaña.
+        const r44 = await audit(page, { scope: '#bsc-chat-app', minTarget: 44, targets: '[data-demo-exit], .bsc-app__channel summary, .bsc-cmp__actions [data-results], .bsc-cmp__actions [data-cancel]' });
+        expect(r44.targets, hash + ' por debajo de 44 px').toEqual([]);
+      }
+      const stops = await tabStops(page, 25);
+      expect(stops.noRing, hash + ' foco sin indicador').toEqual([]);
+      expect(stops.hidden, hash + ' foco oculto').toEqual([]);
+    }
+    expect(state.external).toEqual([]);
+    expect(state.storeWrites).toEqual([]);
+  });
+}

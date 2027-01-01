@@ -82,10 +82,14 @@ function bsc_ga4_get_cart_items(): array {
 	$items = array();
 	$index = 0;
 
-	foreach ( WC()->cart->get_cart() as $cart_item ) {
+	foreach ( WC()->cart->get_cart() as $cart_key => $cart_item ) {
 		$product = $cart_item['data'] ?? null;
 		if ( $product instanceof WC_Product ) {
 			$item = bsc_ga4_get_product_item( $product, (int) ( $cart_item['quantity'] ?? 1 ), $index++ );
+			$list = function_exists( 'bsc_product_list_for_line' ) ? bsc_product_list_for_line( (string) $cart_key, (int) ( $cart_item['product_id'] ?? 0 ) ) : '';
+			if ( $list ) {
+				$item['item_list_id'] = $list;
+			}
 			if ( ! empty( $cart_item['bsc_workshop_slot'] ) ) {
 				$item['item_variant'] = (string) $cart_item['bsc_workshop_slot'];
 			} elseif ( ! empty( $cart_item['bsc_product_variant_key'] ) ) {
@@ -127,6 +131,10 @@ function bsc_ga4_order_items( WC_Abstract_Order $order, ?WC_Order $parent = null
 		}
 		$slot    = $source->get_meta( '_bsc_workshop_slot' );
 		$variant = $source->get_meta( '_bsc_product_variant_key' );
+		$list    = $source->get_meta( '_bsc_item_list_id' );
+		if ( in_array( $list, array( 'catalog', 'skin_guide', 'sold_out_alternatives' ), true ) ) {
+			$params['item_list_id'] = $list;
+		}
 		if ( $slot ) {
 			$params['item_variant'] = (string) $slot;
 			$params['item_category'] = 'Talleres';

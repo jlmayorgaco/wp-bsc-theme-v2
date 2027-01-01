@@ -148,7 +148,7 @@ if ( ! function_exists( 'bsc_bp_cart_applied_points' ) ) {
 }
 
 if ( ! function_exists( 'bsc_bp_render_cart_benefits_row' ) ) {
-	/** Table row for cart totals and checkout review; empty cart renders nothing. */
+	/** Show the benefit breakdown in the cart, before the payment step. */
 	function bsc_bp_render_cart_benefits_row(): void {
 		if ( ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) {
 			return;
@@ -165,7 +165,6 @@ if ( ! function_exists( 'bsc_bp_render_cart_benefits_row' ) ) {
 	}
 }
 add_action( 'woocommerce_cart_totals_after_order_total', 'bsc_bp_render_cart_benefits_row', 20 );
-add_action( 'woocommerce_review_order_after_order_total', 'bsc_bp_render_cart_benefits_row', 20 );
 
 if ( ! function_exists( 'bsc_bp_order_net_points' ) ) {
 	/** Net points the ledger holds for one order (credit, refund adjustments, reconciliation). */

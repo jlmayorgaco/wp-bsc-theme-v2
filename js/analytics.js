@@ -217,6 +217,8 @@
     search_no_results: ['empty', 'sold_out'],
     back_in_stock_request: ['whatsapp_intent'],
     search_result_select: ['product', 'suggestion', 'all'],
+    search_reformulate: ['link', 'form'],
+    search_add_to_cart: ['results'],
     search_suggestions_error: ['http', 'invalid', 'network'],
     catalog_filter_apply: ['price', 'category', 'attribute'],
     catalog_sort_change: ['price', 'price_desc', 'date', 'popularity', 'rating', 'default', 'other'],
@@ -742,6 +744,9 @@
 
   function trackCartChange(name, item) {
     if (!item?.item_id || !item.quantity || !Number.isFinite(item.price)) return;
+    if (name === 'add_to_cart' && document.querySelector('main.bsc__search-page')) {
+      observe('search_add_to_cart', 'results');
+    }
     pushEcommerceEvent(name, {
       currency: analyticsConfig.currency || 'COP',
       value: item.price * item.quantity,
@@ -750,12 +755,29 @@
   }
 
   // Count navigation intents separately from bookings, payments and WhatsApp clicks.
+  // WhatsApp starts a conversation. Only a confirmed reservation can be a Schedule.
+  function trackShowroomContact(link) {
+    const pixel = analyticsConfig.showroom_pixel;
+    if (!link || !analyticsConfig.meta_tracking || !/^[0-9]+$/.test(pixel)
+      || !hasMetaConsent() || analyticsConfig.sensitive_page || privateLink(new URL(location.href))
+      || !safeAttributionUrl(location.href) || isPaymentPage() || typeof window.fbq !== 'function') return;
+    const intent = link.dataset.bscIntent;
+    if (!['showroom_stock', 'showroom_pickup'].includes(intent)) return;
+    const target = new URL(link.href, location.href);
+    if (target.origin !== 'https://api.whatsapp.com' || target.pathname !== '/send') return;
+    try {
+      window.fbq('trackSingle', pixel, 'Contact', {
+        content_name: intent === 'showroom_stock' ? 'showroom_visit' : 'showroom_pickup',
+      });
+    } catch (_error) { /* Navigation and analytics remain independent. */ }
+  }
+
   function trackStorefrontIntent(link) {
     if (!link || analyticsConfig.sensitive_page || consentState(analyticsCookie) !== 'granted'
       || !/^G-[A-Z0-9]+$/.test(measurementId) || privateLink(new URL(location.href))
       || !safeAttributionUrl(location.href) || isPaymentPage()) return;
     var intent = link.dataset.bscIntent;
-    if (!['directions', 'showroom_stock', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
+    if (!['directions', 'showroom_stock', 'showroom_pickup', 'consultation', 'workshop_dates', 'workshop_notice', 'guide_product'].includes(intent)) return;
     pushEcommerceEvent('bsc_' + intent + '_click', {
       page_location: location.origin + location.pathname,
       page_referrer: '',
@@ -768,8 +790,9 @@
       var target = new URL(link.href);
       if (target.protocol !== 'https:' || target.username || target.password
         || !['api.whatsapp.com', 'wa.me', 'wa.link', 'web.whatsapp.com'].includes(target.host)) return;
-      if (link.matches('.bsc-search-stock__request')) observe('back_in_stock_request', 'whatsapp_intent');
-      var placement = link.matches('.bsc-search-stock__request') ? 'restock'
+      var restock = link.matches('.bsc-search-stock__request, [data-bsc-route-link="notify"]');
+      if (restock) observe('back_in_stock_request', 'whatsapp_intent');
+      var placement = restock ? 'restock'
         : link.closest('.bsc-sold-out') ? 'sold_out'
         : link.closest('header, nav') ? 'menu'
         : link.closest('.whatsapp-float') ? 'floating'
@@ -788,8 +811,13 @@
     } catch (_error) { /* A blocked tag cannot stop the link. */ }
   }
 
+  document.addEventListener('submit', function (event) {
+    if (event.target.matches?.('.bsc__search-results-form')) observe('search_reformulate', 'form');
+  });
   document.addEventListener('click', function (event) {
+    trackShowroomContact(event.target.closest?.('main a[data-bsc-intent][href]'));
     if (!hasAnalyticsConsent()) return;
+    if (event.target.closest?.('a[data-bsc-reformulate]')) observe('search_reformulate', 'link');
     trackWhatsAppLink(event.target.closest?.('a[href]'));
     trackStorefrontIntent(event.target.closest?.('main a[data-bsc-intent][href]'));
     var hero = event.target.closest?.('.bsc__home-swiper [data-bsc-promotion] a.hero__button[href]');
@@ -833,7 +861,17 @@
         var quantity = parseInt($button.data('quantity'), 10);
         if (!Number.isFinite(quantity) || quantity < 1) quantity = 1;
 
-        trackCartChange('add_to_cart', item?.item_id ? item : buttonItem($button, quantity));
+        var added = item?.item_id ? item : buttonItem($button, quantity);
+        // Las adiciones desde «Complétalo con» se miden como su propia lista.
+        if ($button.closest('[data-bsc-complements]').length) {
+          added = Object.assign({}, added, { item_list_id: 'complementarios', item_list_name: 'complementarios' });
+        }
+        // Las adiciones desde una ruta de intención llevan la lista de la ruta (ruta_*), para compararla con el recorrido habitual.
+        var routeList = $button.closest('main[data-bsc-route]').length ? readEventData('bsc-ga4-page')?.ecommerce : null;
+        if (routeList && /^ruta_[a-z0-9_]+$/.test(routeList.item_list_id || '')) {
+          added = Object.assign({}, added, { item_list_id: routeList.item_list_id, item_list_name: routeList.item_list_name });
+        }
+        trackCartChange('add_to_cart', added);
       });
 
       $(document.body).on('updated_checkout', function (_event, response) {

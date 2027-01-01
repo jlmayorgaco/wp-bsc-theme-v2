@@ -227,6 +227,8 @@ function bsc_workshops_update_order( int $id, string $event = 'status' ): void {
 	}
 	$result = bsc_workshops_sync_order( $id, $event );
 	if ( ! is_wp_error( $result ) ) {
+		// Seats were held, confirmed or released: cached promotions may be wrong.
+		bsc_workshops_availability_changed( 'order_' . $event );
 		return;
 	}
 	if ( in_array( $result->get_error_code(), array( 'bsc_lock_timeout', 'bsc_workshop_write', 'bsc_transaction_failed' ), true ) ) {

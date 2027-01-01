@@ -118,6 +118,22 @@ test('stage detail falls back when the custom dimension is missing or has no dat
   assert.equal(empty.daily[0].checkout_errors_by_stage, null);
   assert.ok(empty.notes.some(note => /no entregó un desglose utilizable/.test(note)));
 });
+test('separate widget actions from errors and mark truncated or incompatible days', () => {
+  const data = fixture(['wompi_step', 4], ['checkout_error', 1]);
+  const detail = stageFixture(['wompi_timeout', 1], ['wompi_opening', 3], ['wompi_closed', 1]);
+  for (const row of detail.rows.slice(1)) row.dimensionValues[1].value = 'wompi_step';
+  detail.metadata = { subjectToThresholding: true };
+  const [full, missing] = report(data, days, detail).daily;
+  assert.equal(full.coverage, 'available');
+  assert.equal(full.stages_partial, true);
+  assert.equal(missing.coverage, 'no_data');
+  assert.deepEqual(full.widget_by_stage, { wompi_opening: 3, wompi_closed: 1 });
+  assert.deepEqual(full.checkout_errors_by_stage, { wompi_timeout: 1 });
+  assert.equal(report({ ...data, metadata: { timeZone: 'UTC' } }, days).daily[0].coverage, 'incompatible');
+  assert.equal(report({ ...data, metadata: { dataLossFromOtherRow: true } }, days).daily[0].coverage, 'partial');
+  detail.rows[0].dimensionValues[1].value = 'wompi_step';
+  assert.throws(() => report(data, days, detail));
+});
 test('no external request with invalid configuration, never print server bodies or tokens', async () => {
   const request = async () => { throw Error('fake-token'); };
   await assert.rejects(readDaily({ ...base, request, property: '123/other' }), /numérico/);

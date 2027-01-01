@@ -27,7 +27,7 @@ class BSC_HeaderNav {
 
 	public function renderNavButtons(): string {
 		ob_start();
-		echo '<nav id="' . esc_attr( $this->id ) . '" class="' . esc_attr( $this->class ) . '">';
+		echo '<nav id="' . esc_attr( $this->id ) . '" class="' . esc_attr( $this->class ) . '" aria-label="Categorías">';
 
 		foreach ($this->menus as $menu) {
 			if ($menu instanceof BSC_MenuNav) {
@@ -42,7 +42,8 @@ class BSC_HeaderNav {
 
 	public function renderNavContent(): string {
 		ob_start();
-		echo '<nav id="' . esc_attr( $this->id ) . '" class="' . esc_attr( $this->class ) . '">';
+		// ACC01: los paneles se pintan aparte de los botones; un id propio evita repetir el del menú.
+		echo '<nav id="' . esc_attr( $this->id . '_Content' ) . '" class="' . esc_attr( $this->class ) . '" aria-label="Subcategorías">';
 
 		foreach ($this->menus as $menu) {
 			if ($menu instanceof BSC_MenuNav) {

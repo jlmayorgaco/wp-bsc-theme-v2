@@ -26,6 +26,14 @@ final class Projector {
 		}
 		// Acquisition on Instagram is not evidence that someone assisted the purchase.
 		$declared = $order->get_meta( '_bsc_sale_assisted' );
+		// A web checkout has no automatic signal; an operator review on the order prevails over "unknown".
+		if ( 'web' === $channel ) {
+			require_once dirname( __DIR__ ) . '/assistance.php';
+			$review = \BSC_Business_Assistance::normalize( $order->get_meta( \BSC_Business_Assistance::META ) );
+			if ( 'unknown' !== $review['type'] ) {
+				$declared = 'assisted' === $review['type'] ? 'yes' : 'no';
+			}
+		}
 		$assisted = in_array( $channel, [ 'chat', 'showroom' ], true ) || 'yes' === $declared
 			? 1 : ( 'no' === $declared ? 0 : -1 );
 		return compact( 'origin', 'channel', 'assisted' );

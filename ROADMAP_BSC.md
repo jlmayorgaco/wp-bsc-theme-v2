@@ -1472,6 +1472,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - Ampliar a la ficha y tarjetas agotadas el comportamiento de búsqueda de WEB-06. Proponer opciones revisadas por finalidad, presentación y precio. Separar sustituto de aviso de reposición. Reutilizar NEG01 si corresponde. No condicionar la consulta a dejar datos.
 - **Aceptación.** En móvil, probar producto totalmente agotado, una opción disponible y ausencia de sustituto. No seleccionar ni agregar automáticamente. Revalidar al tocar. Medir selección y compra del sustituto. El aviso queda apagado hasta verificar permisos y atención con AUT-01 y RET-01.
 - Avance · 2026-12-29 · Productos vinculados admite hasta tres referencias revisadas. La ficha agotada descarta las que pierdan stock. Se probaron selección consentida y ausencia de sustituto. Falta configurar referencias reales y comprobar compra atribuida. El contacto por WhatsApp no activa suscripciones.
+- Avance · 2026-12-31 · Al tocar un sustituto, su ficha se pide sin caché de página y lee el stock actual. Si se agotó entre tanto, lo informa y no agrega nada. `tests/sold-out-alternatives-integration.php` cubre en local los tres casos: agotado con sustitutos, opción disponible y ausencia de sustituto (36 comprobaciones). Falta probar en móvil real y medir selección y compra con tráfico real.
 
 ###### OPS-04 · Comprobar correo transaccional y tareas de tienda
 
@@ -1552,6 +1553,7 @@ Origen: revisión de bubblesskincare.com del 29 de diciembre de 2026 y decisione
 - [ ] P1 · Dirección y analítica · 2–3 d · Depende de BI-03, RET-01, LAN06, CNX05, BI16
 - Definir prueba con muestra y horizonte antes de lanzar, control por persona elegible y métricas de seguridad. Comparar margen neto por elegible, costos de canal y devoluciones maduras. Registrar impacto de desplazamiento entre medios.
 - **Aceptación.** Prueba con ventas atribuidas pero sin incremento devuelve resultado inconcluso o negativo. Sin subir presupuesto por aperturas o ventas brutas. Solo considerar ahorro de caja efectivamente evitado.
+- Avance · 2026-12-31 · Evaluador sin conexión en [incrementalidad](docs/incrementalidad.md): plan con huella antes del lanzamiento, control por persona elegible, margen neto con devoluciones maduras y ahorro de caja evitado. Ventas atribuidas sin incremento dan inconcluso o negativo. Faltan la primera prueba real y los agregados desde BI-03 y RET-01.
 
 ###### AUT-01 · Unificar autorizaciones y bajas de mensajes comerciales
 

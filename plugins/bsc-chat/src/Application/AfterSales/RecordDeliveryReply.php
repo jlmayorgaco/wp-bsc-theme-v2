@@ -170,6 +170,10 @@ final class RecordDeliveryReply {
 		if ( 1 === preg_match( '/^(no (me )?(ha )?(llego|llegado)( aun| todavia)?|aun no (me )?(ha )?(llego|llegado)|todavia no (me )?(ha )?(llego|llegado))$/D', $t ) ) {
 			return $pick( AskAboutDelivery::REPLY_MISSING );
 		}
+		// VT15: «no lo recibí», «no he recibido mi pedido», «aún no lo recibo». Va antes de «lo recibí» y nunca lo confirma.
+		if ( 1 === preg_match( '/^(?:(?:aun|todavia) )?no (?:lo |la |me )?(?:he |han )?(?:recibi|recibido|recibo|llega)(?: (?:mi|el) pedido| nada)?(?: aun| todavia)?$/D', $t ) ) {
+			return $pick( AskAboutDelivery::REPLY_MISSING );
+		}
 		if ( 1 === preg_match( '/^(?:todo bien|todo esta bien|ya me llego|ya llego|ya me llego todo bien|me llego todo bien|llego todo bien|ya me llego bien|(?:si )?(?:ya )?(?:lo recibi|recibi (?:mi|el) pedido|confirmo (?:la entrega|el recibido)))(?: gracias)?$/D', $t ) ) {
 			return $pick( AskAboutDelivery::REPLY_OK );
 		}

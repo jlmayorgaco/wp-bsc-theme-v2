@@ -52,6 +52,10 @@ function bsc_get_email_preview_definitions(): array {
 			'label'    => 'Complementa tu rutina coreana',
 			'template' => 'bsc-followup-repurchase.php',
 		),
+		'review-request'      => array(
+			'label'    => 'Pedir reseña tras la entrega',
+			'template' => 'bsc-review-request.php',
+		),
 		'abandoned-cart'      => array(
 			'label'    => 'Carrito abandonado',
 			'template' => 'bsc-abandoned-cart.php',
@@ -323,6 +327,19 @@ function bsc_get_email_preview_context( string $slug ): array {
 				'order'           => $order,
 			);
 
+		case 'review-request':
+			return array(
+				'order'         => $order,
+				'customer_name' => 'Preview Customer',
+				'products'      => array(
+					array(
+						'id'   => $product->get_id(),
+						'name' => $product->get_name(),
+						'url'  => get_permalink( $product->get_id() ) . '#bsc-reviews',
+					),
+				),
+			);
+
 		case 'abandoned-cart':
 			return array(
 				'customer_name' => 'Preview Customer',
@@ -356,10 +373,13 @@ function bsc_render_email_preview_page(): void {
 		wp_die( esc_html__( 'No tienes permisos para previsualizar correos.', 'bsc-2-0' ) );
 	}
 
-	$slug        = sanitize_key( (string) ( $_GET['template'] ?? '' ) );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- El nonce se verifica justo debajo.
+	$slug        = isset( $_GET['template'] ) && is_scalar( $_GET['template'] ) ? sanitize_key( wp_unslash( $_GET['template'] ) ) : '';
 	$definitions = bsc_get_email_preview_definitions();
 
-	if ( isset( $_GET['_wpnonce'] ) && ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'bsc_preview_email_' . $slug ) ) {
+	// El nonce es obligatorio: sin él la URL sería predecible y abrible desde un enlace externo.
+	$nonce = isset( $_GET['_wpnonce'] ) && is_scalar( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+	if ( '' === $nonce || ! wp_verify_nonce( $nonce, 'bsc_preview_email_' . $slug ) ) {
 		wp_die( esc_html__( 'Solicitud no válida.', 'bsc-2-0' ) );
 	}
 

@@ -5,6 +5,8 @@
  * Run only through a local bootstrap with BSC_LOCAL_INTEGRATION=1.
  */
 if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) { exit( 1 ); }
+$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'qa_offline' ), 'accepted_args' => 0 );
+$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
 require_once dirname( __DIR__, 4 ) . '/wp-load.php';
 if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) { exit( 1 ); }
 
@@ -22,6 +24,10 @@ $qa_original_get = $_GET;
 $qa_secret = 'local-only-integration-' . wp_generate_password( 20, false );
 Wompi_Portal_Pagos_Main::$settings['testmode'] = 'yes';
 Wompi_Portal_Pagos_Main::$settings['test_event_secret_key'] = $qa_secret;
+$qa_inbox_key = bsc_wompi_inbox_key();
+if ( 'bsc_wompi_inbox_v1_test' !== $qa_inbox_key ) { throw new RuntimeException( 'Sandbox required.' ); }
+$qa_prior_inbox = get_option( $qa_inbox_key, null );
+$qa_prior_count = array( get_option( 'bsc_ops_check_wompi_open_enabled', null ), get_option( BSC_WOMPI_OPEN_BUCKETS, null ) );
 
 function bsc_qa_check( bool $passed, string $message ): void {
 	++$GLOBALS['qa_checks'];
@@ -63,13 +69,35 @@ function bsc_qa_verify_note_count( int $id ): int {
 	return count( array_filter( $notes, static function ( $note ) { return str_contains( $note->content, 'Pago Wompi verificado.' ); } ) );
 }
 function bsc_qa_fake_api( $pre, $args, $url ) {
-	if ( 'sandbox.wompi.co' !== wp_parse_url( $url, PHP_URL_HOST ) || ! preg_match( '{^/v1/transactions/(local-qa-[a-zA-Z0-9_-]+)$}D', (string) wp_parse_url( $url, PHP_URL_PATH ), $match ) ) { return new WP_Error( 'local_wompi_test_network_blocked' ); }
+	$search = preg_match( '{^https://sandbox\.wompi\.co/v1/transactions\?reference=(\d+)$}D', $url, $query );
+	if ( ! $search && ! preg_match( '{^https://sandbox\.wompi\.co/v1/transactions/(local-qa-[a-zA-Z0-9_-]+)$}D', $url, $match ) ) { return new WP_Error( 'local_wompi_test_network_blocked' ); }
 	++$GLOBALS['qa_api_calls'];
 	if ( 'GET' !== $args['method'] || empty( $args['sslverify'] ) || ! str_starts_with( $args['headers']['Authorization'] ?? '', 'Bearer prv_test_' ) ) { throw new RuntimeException( 'Expected a verified read-only Sandbox request.' ); }
 	if ( $GLOBALS['qa_api_fail'] ) { return new WP_Error( 'qa_api_unavailable' ); }
-	return array( 'headers' => array(), 'body' => wp_json_encode( array( 'data' => $GLOBALS['qa_transactions'][ $match[1] ] ?? null ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() );
+	$data = $search ? array_values( array_filter( $GLOBALS['qa_transactions'], static fn( $tx ) => $tx->reference === $query[1] ) ) : ( $GLOBALS['qa_transactions'][ $match[1] ] ?? null );
+	return array( 'headers' => array(), 'body' => wp_json_encode( array( 'data' => $data ) ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array() );
 }
 add_filter( 'pre_http_request', 'bsc_qa_fake_api', PHP_INT_MAX, 3 );
+
+function bsc_qa_control( WC_Order $order, string $nonce, string $step, int $seq ): array {
+	$original = $_POST;
+	$_POST = array( 'order' => (string) $order->get_id(), 'step' => $step, 'page' => (string) $GLOBALS['qa_page'], 'seq' => (string) $seq, 'nonce' => $nonce );
+	$stop = static fn() => static function () { throw new RuntimeException( 'qa_json_stop' ); };
+	add_filter( 'wp_doing_ajax', '__return_true' );
+	add_filter( 'wp_die_ajax_handler', $stop );
+	ob_start();
+	try {
+		bsc_wompi_control();
+	} catch ( RuntimeException $ex ) {
+		if ( 'qa_json_stop' !== $ex->getMessage() ) { throw $ex; }
+	} finally {
+		$output = ob_get_clean();
+		$_POST = $original;
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		remove_filter( 'wp_die_ajax_handler', $stop );
+	}
+	return json_decode( $output, true, 512, JSON_THROW_ON_ERROR );
+}
 
 $product = new WC_Product_Simple();
 $product->set_name( 'Disposable Wompi integration QA' );
@@ -86,6 +114,67 @@ if ( is_wp_error( $qa_user_id ) ) { wp_delete_post( $qa_product_id, true ); thro
 
 try {
 	$_GET = array(); // No browser return participates in webhook tests.
+	$qa_page = time();
+	$order = bsc_qa_order();
+	$order->set_created_via( 'checkout' );
+	$order->save();
+	$id = $order->get_id();
+	bsc_wompi_plan_checks( $id );
+	foreach ( array( 600, 4 * HOUR_IN_SECONDS, DAY_IN_SECONDS ) as $delay ) {
+		bsc_qa_check( wp_next_scheduled( 'bsc_wompi_check_order', array( $id, 'test', $delay ) ) > time(), 'Scheduled private check for unpaid checkout at ' . $delay . 's' );
+	}
+	$nonce = wp_create_nonce( bsc_wompi_launch_nonce( $order ) );
+	bsc_qa_check( ! bsc_qa_control( $order, $nonce, 'launch', 1 )['success'], 'A different session cannot launch an account order' );
+	wp_set_current_user( $qa_user_id );
+	$nonce = wp_create_nonce( bsc_wompi_launch_nonce( $order ) );
+	bsc_qa_check( ! bsc_qa_control( $order, 'invalid', 'launch', 1 )['success'], 'Invalid nonce blocked' );
+	bsc_qa_check( 'ok' === bsc_qa_control( $order, $nonce, 'launch', 1 )['data']['state'] && 'busy' === bsc_qa_control( $order, $nonce, 'launch', 2 )['data']['state'], 'Real HPOS launch lock stops a second tab' );
+	$_COOKIE['bsc_analytics_consent'] = 'denied';
+	bsc_qa_check( ! bsc_qa_control( $order, $nonce, 'opening', 3 )['success'] && ! wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' ), 'Denial prevents browser history' );
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	bsc_qa_control( $order, $nonce, 'closed', 6 );
+	bsc_qa_control( $order, $nonce, 'opening', 4 );
+	bsc_qa_check( 'closed' === wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' )['step'] && ! bsc_qa_control( $order, $nonce, 'APPROVED', 7 )['success'], 'Late signals cannot overwrite a closure or set payment status' );
+	unset( $_COOKIE['bsc_analytics_consent'] );
+	// WEB-04: without consent a failure is counted only in aggregate, and only when the owner enables it.
+	$qa_count_before = get_option( BSC_WOMPI_OPEN_BUCKETS, array() );
+	$qa_stage = wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' );
+	delete_option( 'bsc_ops_check_wompi_open_enabled' );
+	bsc_qa_check( ! bsc_store_health_component_enabled( 'wompi_open' ) && ! bsc_qa_control( $order, $nonce, 'load_error', 8 )['success'] && $qa_count_before === get_option( BSC_WOMPI_OPEN_BUCKETS, array() ), 'The open-failure count starts off and then rejects signals without consent' );
+	update_option( 'bsc_ops_check_wompi_open_enabled', 1, false );
+	bsc_qa_check( ! bsc_qa_control( $order, $nonce, 'opening', 9 )['success'] && ! bsc_qa_control( $order, $nonce, 'closed', 10 )['success'], 'Only failures are accepted without consent' );
+	bsc_qa_check( bsc_qa_control( $order, $nonce, 'load_error', 11 )['success'] && bsc_qa_control( $order, $nonce, 'open_error', 12 )['success'], 'Failure signals are accepted for the count' );
+	$qa_row = get_option( BSC_WOMPI_OPEN_BUCKETS, array() )[ gmdate( 'YmdH' ) ] ?? array();
+	$qa_old = $qa_count_before[ gmdate( 'YmdH' ) ] ?? array();
+	bsc_qa_check( 1 === ( $qa_row['load_error|desktop'] ?? 0 ) - ( $qa_old['load_error|desktop'] ?? 0 ) && 1 === ( $qa_row['open_error|desktop'] ?? 0 ) - ( $qa_old['open_error|desktop'] ?? 0 ), 'Each failure adds one to its hourly aggregate' );
+	bsc_qa_check( ! preg_match( '/' . $id . '|example\.invalid|local-qa/', wp_json_encode( get_option( BSC_WOMPI_OPEN_BUCKETS ) ) ) && $qa_stage === wc_get_order( $id )->get_meta( '_bsc_wompi_browser_stage' ), 'The count keeps no order, customer or browser history' );
+	bsc_qa_check( 'warning' === bsc_store_health_check_wompi_open( array( 'wompi_open_warning' => 2, 'wompi_open_critical' => 100000 ) )['status'], 'Store health raises the alert from the aggregate' );
+	delete_transient( bsc_rate_limit_key( 'wompi_signal' ) );
+	delete_transient( bsc_rate_limit_key( 'wompi_launch' ) );
+	wp_set_current_user( 0 );
+	$tx = bsc_qa_transaction( $order );
+	bsc_wompi_check_order( $id, 'test', 600 );
+	bsc_qa_check( 'approved' === wc_get_order( $id )->get_meta( '_bsc_wompi_observed_hold' ) && isset( bsc_wompi_inbox_rows()[ $tx->id ] ) && ! wc_get_order( $id )->is_paid(), 'Approval found without a return or webhook raises a cash alert before exact lookup' );
+	bsc_wompi_retry_transaction( $tx->id, $id, 0, 'test' );
+	bsc_qa_check( wc_get_order( $id )->is_paid() && ! bsc_wompi_inbox_rows()[ $tx->id ]['review'], 'Exact lookup settles once and clears cash alert' );
+	$order = bsc_qa_order();
+	$tx = bsc_qa_transaction( $order );
+	$tx->payment_link_id = 'qa-link';
+	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && 'link' === bsc_wompi_inbox_rows()[ $tx->id ]['channel'] && ! wc_get_order( $order->get_id() )->is_paid(), 'Link with an identical order number remains independent in real WooCommerce' );
+	require_once dirname( __DIR__ ) . '/admin/bsc-wompi-page.php';
+	wp_set_current_user( $qa_user_id );
+	bsc_qa_check( ! bsc_wompi_manage(), 'Customer cannot view cash operations' );
+	$qa_operator = static fn( $caps ) => array_merge( $caps, array( 'manage_woocommerce' => true, 'edit_shop_orders' => true ) );
+	add_filter( 'user_has_cap', $qa_operator );
+	ob_start();
+	try {
+		bsc_wompi_page();
+	} finally {
+		$html = ob_get_clean();
+		remove_filter( 'user_has_cap', $qa_operator );
+		wp_set_current_user( 0 );
+	}
+	bsc_qa_check( str_contains( $html, $tx->id ) && str_contains( $html, 'Enlace independiente' ) && ! str_contains( $html, $order->get_billing_email() ) && ! str_contains( $html, $order->get_order_key() ), 'Private cash page displays the link without contact details or payment URL' );
 	$order = bsc_qa_order();
 	$tx = bsc_qa_transaction( $order );
 	$stock = bsc_qa_stock();
@@ -181,6 +270,14 @@ try {
 	$old->set_payment_method( 'bacs' );
 	bsc_qa_check( apply_filters( 'woocommerce_cancel_unpaid_order', true, $old ), 'Other payment gateways are unchanged' );
 	bsc_qa_check( bsc_wompi_waiting_for_bank( $waiting ) && $stock === bsc_qa_stock() && ! $waiting->get_date_paid(), 'A verified pending return prevents repeat checkout without marking as paid or adjusting stock' );
+	$waiting->update_meta_data( '_bsc_stock_reservation_expires', time() - 1 );
+	$waiting->save_meta_data();
+	$args = array( $waiting->get_id() );
+	wp_clear_scheduled_hook( 'bsc_expire_stock_reservation', $args );
+	$deadline = (int) $waiting->get_meta( '_bsc_wompi_pending_at' ) + array_sum( BSC_WOMPI_RETRY_DELAYS );
+	BSC_Order_Stock::expire( $waiting->get_id() );
+	BSC_Order_Stock::expire( $waiting->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock() && $deadline === wp_next_scheduled( 'bsc_expire_stock_reservation', $args ), 'Stock expiry preserves the reservation only until the original bank deadline' );
 	$other = bsc_qa_transaction( $order, 'DECLINED', '-earlier' );
 	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $other ) ) && 'pending' === wc_get_order( $order->get_id() )->get_status() && $stock === bsc_qa_stock(), 'A different failed attempt cannot release the current bank reservation' );
 	ob_start();
@@ -194,7 +291,34 @@ try {
 	$resolved = wc_get_order( $order->get_id() );
 	bsc_qa_check( $resolved->is_paid() && $resolved->get_transaction_id() === $tx->id && '' === $resolved->get_meta( '_bsc_wompi_pending_id' ), 'Status checks reconcile the stored approval' );
 	bsc_qa_check( $stock === $before_reservation - 1 && bsc_qa_stock() === $stock && 1 === bsc_qa_verify_note_count( $order->get_id() ), 'Repeated status checks preserve the original stock reservation and single verification note' );
+	BSC_Order_Stock::expire( $resolved->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock(), 'Stale expiry cannot release a paid order' );
+
+	$order = bsc_qa_order();
+	$tx = bsc_qa_transaction( $order, 'PENDING' );
+	bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock - 1, 'Pending webhook holds a single unit' );
+	$expired = wc_get_order( $order->get_id() );
+	$expired->update_meta_data( '_bsc_stock_reservation_expires', time() - 1 );
+	$expired->update_meta_data( '_bsc_wompi_pending_at', time() - array_sum( BSC_WOMPI_RETRY_DELAYS ) );
+	$expired->save_meta_data();
+	BSC_Order_Stock::expire( $expired->get_id() );
+	BSC_Order_Stock::expire( $expired->get_id() );
+	bsc_qa_check( $stock === bsc_qa_stock() && ! wc_get_order( $expired->get_id() )->get_date_paid(), 'Unresolved transfer releases once at the deadline without recognizing payment' );
+	$tx->status = 'APPROVED';
+	foreach ( array( 1, 2 ) as $pass ) {
+		bsc_qa_check( 200 === bsc_wompi_process_webhook( 'POST', bsc_qa_event( $tx ) ) && bsc_qa_stock() === $stock - 1 && 1 === bsc_qa_verify_note_count( $expired->get_id() ), 'Late approval after expiry allocates exactly once, pass ' . $pass );
+	}
+	require __DIR__ . '/nequi-push-fixture.php';
 } finally {
+	wp_set_current_user( 0 );
+	if ( null === $qa_prior_inbox ) {
+		delete_option( $qa_inbox_key );
+	} else {
+		update_option( $qa_inbox_key, $qa_prior_inbox, false );
+	}
+	foreach ( array( 'bsc_ops_check_wompi_open_enabled', BSC_WOMPI_OPEN_BUCKETS ) as $qa_index => $qa_option ) {
+		null === $qa_prior_count[ $qa_index ] ? delete_option( $qa_option ) : update_option( $qa_option, $qa_prior_count[ $qa_index ], false );
+	}
 	remove_filter( 'pre_http_request', 'bsc_qa_fake_api', PHP_INT_MAX );
 	Wompi_Portal_Pagos_Main::$settings = $qa_settings;
 	$GLOBALS['wp_query'] = $qa_original_query;
@@ -209,6 +333,10 @@ try {
 		}
 	}
 	foreach ( $qa_orders as $id ) {
+		wp_clear_scheduled_hook( 'bsc_nequi_recheck', array( $id, 'test' ) );
+		foreach ( array( 600, 4 * HOUR_IN_SECONDS, DAY_IN_SECONDS ) as $delay ) {
+			wp_clear_scheduled_hook( 'bsc_wompi_check_order', array( $id, 'test', $delay ) );
+		}
 		wp_clear_scheduled_hook( 'bsc_expire_stock_reservation', array( $id ) );
 		$order = wc_get_order( $id );
 		if ( $order && '1' === $order->get_meta( '_bsc_local_payment_qa' ) ) { $order->delete( true ); }
@@ -219,4 +347,4 @@ try {
 	wp_delete_user( $qa_user_id );
 	wp_delete_post( $qa_product_id, true );
 }
-echo wp_json_encode( array( 'checks' => $qa_checks, 'failures' => array(), 'woocommerce' => WC_VERSION, 'api' => 'intercepted Sandbox GETs', 'storage' => 'real local MySQL/HPOS', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;
+echo wp_json_encode( array( 'checks' => $qa_checks, 'failures' => array(), 'woocommerce' => WC_VERSION, 'api' => 'intercepted Sandbox requests', 'storage' => 'real local MySQL/HPOS', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;

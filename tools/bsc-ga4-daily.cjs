@@ -17,6 +17,8 @@ const checkoutErrorStages = [
   'form_validation', 'gateway_unavailable', 'city_load', 'shipping', 'order_review', 'order_submission',
   'wompi_timeout', 'wompi_load_error', 'wompi_unavailable', 'wompi_open_error',
 ];
+const widgetStages = ['wompi_opening', 'wompi_waiting', 'wompi_web_checkout', 'wompi_closed',
+  'wompi_return', 'wompi_check_status'];
 
 function daysEnding(end, count = 7) {
   const day = new Date(end + 'T00:00:00Z');
@@ -45,6 +47,7 @@ function report(data, days, stageData = null) {
     byDay.get(key)[event] += Number(value);
   }
   const errorsByDay = new Map(days.map(date => [date, {}]));
+  const widgetByDay = new Map(days.map(date => [date, {}]));
   let hasStageBreakdown = false;
   if (stageData) {
     if (stageData?.dimensionHeaders?.map(d => d.name).join() !== 'date,eventName,customEvent:checkout_stage'
@@ -56,20 +59,26 @@ function report(data, days, stageData = null) {
       const [date, event, stage] = row.dimensionValues.map(d => d.value);
       const key = date.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
       const value = row.metricValues[0].value;
-      if (!errorsByDay.has(key) || event !== 'checkout_error' || !checkoutErrorStages.includes(stage)
+      const isError = event === 'checkout_error' && checkoutErrorStages.includes(stage);
+      const isWidget = event === 'wompi_step' && widgetStages.includes(stage);
+      if (!errorsByDay.has(key) || !(isError || isWidget)
         || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
         throw Error('Datos de etapa de error inesperados. Revisa la consulta.');
       }
-      errorsByDay.get(key)[stage] = (errorsByDay.get(key)[stage] || 0) + Number(value);
-      hasStageBreakdown = true;
+      const detail = (isError ? errorsByDay : widgetByDay).get(key);
+      detail[stage] = (detail[stage] || 0) + Number(value);
+      if (isError) hasStageBreakdown = true;
     }
   }
   const notes = [];
   if (!hasStageBreakdown) notes.push('checkout_error se cuenta de forma agregada; GA4 no entregó un desglose utilizable por checkout_stage.');
-  if (data.metadata?.subjectToThresholding || data.metadata?.dataLossFromOtherRow || data.metadata?.samplingMetadatas?.length) {
+  const partial = meta => Boolean(meta?.subjectToThresholding || meta?.dataLossFromOtherRow
+    || meta?.samplingMetadatas?.length || meta?.dataTruncationReasons?.length);
+  const wrongZone = meta => Boolean(meta?.timeZone && meta.timeZone !== 'America/Bogota');
+  if (partial(data.metadata) || partial(stageData?.metadata)) {
     notes.push('Google indica umbrales, agrupación o muestreo. La cobertura puede ser parcial.');
   }
-  if (data.metadata?.timeZone && data.metadata.timeZone !== 'America/Bogota') {
+  if (wrongZone(data.metadata) || wrongZone(stageData?.metadata)) {
     notes.push('Revisa la zona horaria de la propiedad antes de comparar con pedidos en Colombia.');
   }
   const daily = Array.from(byDay, ([date, counts]) => {
@@ -88,7 +97,11 @@ function report(data, days, stageData = null) {
     const remaining = classified === null || classified > counts.checkout_error ? null : counts.checkout_error - classified;
     if (classified > counts.checkout_error) checks.push('El desglose supera al total de errores. Repetir ambas lecturas del día.');
     if (remaining > 0) checks.push('Hay errores sin etapa identificada. La cobertura es parcial.');
-    return { date, counts, checkout_errors_by_stage: detail,
+    const coverage = wrongZone(data.metadata) ? 'incompatible' : partial(data.metadata) ? 'partial'
+      : Object.values(counts).some(Boolean) ? 'available' : 'no_data';
+    const steps = widgetByDay.get(date);
+    return { date, counts, coverage, stages_partial: partial(stageData?.metadata) || wrongZone(stageData?.metadata),
+      widget_by_stage: Object.keys(steps).length ? steps : null, checkout_errors_by_stage: detail,
       checkout_error_coverage: { classified, unclassified: remaining }, checks };
   });
   return { notes, daily };
@@ -126,8 +139,8 @@ async function readDaily({ property, token, end, count, request = fetch }) {
         ...baseBody,
         dimensions: [{ name: 'date' }, { name: 'eventName' }, { name: 'customEvent:checkout_stage' }],
         dimensionFilter: { andGroup: { expressions: [
-          { filter: { fieldName: 'eventName', stringFilter: { value: 'checkout_error', matchType: 'EXACT' } } },
-          { filter: { fieldName: 'customEvent:checkout_stage', inListFilter: { values: checkoutErrorStages, caseSensitive: true } } },
+          { filter: { fieldName: 'eventName', inListFilter: { values: ['checkout_error', 'wompi_step'], caseSensitive: true } } },
+          { filter: { fieldName: 'customEvent:checkout_stage', inListFilter: { values: [...checkoutErrorStages, ...widgetStages], caseSensitive: true } } },
         ] } },
       }),
     });
@@ -158,7 +171,7 @@ async function runDaily(args = process.argv.slice(2), env = process.env) {
   return daily;
 }
 
-module.exports = { daysEnding, report, readDaily, runDaily, observations, journey, spec, places };
+module.exports = { daysEnding, report, readDaily, runDaily, observations, journey, spec, places, checkoutErrorStages, widgetStages };
 
 if (require.main === module) {
   runDaily().then(result => console.log(JSON.stringify(result, null, 2))).catch(error => {

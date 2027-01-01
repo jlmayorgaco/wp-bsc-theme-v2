@@ -327,6 +327,9 @@ function bsc_process_abandoned_carts(): int {
 
 		$origin  = new DateTimeImmutable( (string) ( $row['updated_at'] ?? $row['created_at'] ?? '' ), function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' ) );
 		$subject = bsc_marketing_reminder_context( $email, $origin->getTimestamp() );
+		if ( function_exists( 'bsc_recovery_tag' ) ) {
+			$subject = bsc_recovery_tag( $subject, bsc_recovery_cart_object( $row ) );
+		}
 		$result  = bsc_marketing_reminder_send(
 			'cart',
 			$subject,
