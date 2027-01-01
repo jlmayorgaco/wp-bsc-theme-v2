@@ -46,7 +46,7 @@ function bsc_monitoring_queue_checks(): array {
 	);
 	$groups = array(
 		'Reintentos de Wompi' => array( 5, array( 'bsc_wompi_retry_transaction' ) ),
-		'Correos en cola'     => array( 15, array( 'bsc_order_email_job', 'woocommerce_send_queued_transactional_email' ) ),
+		'Correos en cola'     => array( 15, array( 'bsc_order_email_job', 'woocommerce_send_queued_transactional_email', 'bsc_form_mail_retry' ) ),
 		'Envíos a GA4 y Meta' => array( 15, array( 'bsc_ga4_deliver_order_event', 'bsc_meta_send_wompi_purchase' ) ),
 	);
 	$store = null;

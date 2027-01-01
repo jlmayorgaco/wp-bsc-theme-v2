@@ -15,21 +15,30 @@
     var $success = $('#bsc-newsletter-success');
     var $msg     = $('#bsc-newsletter-success-msg');
 
+    $error.attr('role', 'alert');
+
+    // El mensaje se muestra antes de escribirlo para que el lector de pantalla lo anuncie.
+    function showError(message) {
+      $error.show().text(message);
+      $email.attr({ 'aria-invalid': 'true', 'aria-describedby': 'bsc-newsletter-error' }).trigger('focus');
+    }
+
     $form.on('submit', function (e) {
       e.preventDefault();
 
       var email = $email.val().trim();
       $error.hide().text('');
+      $email.removeAttr('aria-invalid aria-describedby');
 
       if (!email) {
-        $error.text('Por favor ingresa tu correo electrónico.').show();
+        showError('Por favor ingresa tu correo electrónico.');
         return;
       }
 
       // Basic email format check before sending
       var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        $error.text('Por favor ingresa un correo electrónico válido.').show();
+        showError('Por favor ingresa un correo electrónico válido.');
         return;
       }
 
@@ -45,17 +54,19 @@
           $form.hide();
           $msg.text(res.data.message || '¡Suscripción exitosa!');
           $success.show();
+          // El formulario desaparece: el foco pasa a la confirmación.
+          $msg.attr('tabindex', '-1').trigger('focus');
         } else {
           var errMsg = (res && res.data && res.data.message)
             ? res.data.message
             : 'Hubo un error. Intenta nuevamente.';
-          $error.text(errMsg).show();
           $submit.prop('disabled', false).val('¡Quiero Ser Parte !');
+          showError(errMsg);
         }
       })
       .fail(function () {
-        $error.text('Error de conexión. Por favor intenta nuevamente.').show();
         $submit.prop('disabled', false).val('¡Quiero Ser Parte !');
+        showError('Error de conexión. Por favor intenta nuevamente.');
       });
     });
   });

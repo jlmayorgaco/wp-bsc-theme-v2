@@ -60,7 +60,7 @@ $theme_uri = get_template_directory_uri();
 			<img class="bc__wave" src="<?php echo esc_url( $theme_uri ); ?>/images/bsc_title_underline.png" alt="" aria-hidden="true">
 			<p>
 				<strong>Nuestro equipo revisar&aacute; cuidadosamente tu perfil.</strong>
-				Ten en cuenta que enviar la solicitud no garantiza la selecci&oacute;n, pero tu informaci&oacute;n si quedar&aacute; en nuestra base de datos de creadores y si tu perfil es seleccionado, nos pondremos en contacto contigo :)
+				Ten en cuenta que enviar la solicitud no garantiza la selecci&oacute;n, pero tu informaci&oacute;n s&iacute; quedar&aacute; en nuestra base de datos de creadores y si tu perfil es seleccionado, nos pondremos en contacto contigo :)
 			</p>
 		</div>
 
@@ -92,7 +92,7 @@ $theme_uri = get_template_directory_uri();
 				<textarea id="bc-message" name="mensaje" rows="4" placeholder="&iquest;Qu&eacute; tipo de contenido creas? &iquest;Por qu&eacute; quieres colaborar con BSC?" required></textarea>
 			</div>
 
-			<p class="bc__form-feedback bc__form-feedback--error" id="bc-form-error"></p>
+			<p class="bc__form-feedback bc__form-feedback--error" id="bc-form-error" role="alert"></p>
 
 			<button type="submit" class="bc__form-submit" id="bc-form-submit">&iexcl; Aplicar a <strong>Bubble Creators</strong> !</button>
 		</form>

@@ -1,0 +1,31 @@
+/*
+ * #316: foco visible y campo con error en los formularios públicos.
+ * Hoja escrita a mano (no se compila desde sass/). El anillo blanco mantiene el
+ * contraste del contorno sobre fondos oscuros o de color.
+ */
+/* #328: el logo de contacto reserva su espacio (370×232) sin deformarse. */
+.page-contact-us .bsc__contact-hero__mark {
+	height: auto;
+}
+
+#bsc-contact-form :is(input, select, textarea):focus-visible,
+#bsc-contact-status input:focus-visible,
+#bc-creator-form :is(input, textarea):focus-visible,
+#bsc-newsletter-form input:focus-visible {
+	outline: 3px solid #1d1d1f;
+	outline-offset: 2px;
+	box-shadow: 0 0 0 7px #fff;
+}
+
+#seguimiento > summary:focus-visible,
+#bsc-newsletter-success-msg:focus-visible,
+#bc-form-success-msg:focus-visible {
+	outline: 3px solid #1d1d1f;
+	outline-offset: 2px;
+}
+
+#bsc-contact-form [aria-invalid="true"],
+#bc-creator-form [aria-invalid="true"],
+#bsc-newsletter-form [aria-invalid="true"] {
+	border: 2px solid #9c2e2e;
+}

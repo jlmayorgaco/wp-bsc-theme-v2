@@ -15,11 +15,11 @@
     var socialLinkRules = {
       instagram: {
         host: 'instagram.com',
-        message: 'Por favor ingresa un link valido de Instagram.',
+        message: 'Por favor ingresa un link válido de Instagram.',
       },
       tiktok: {
         host: 'tiktok.com',
-        message: 'Por favor ingresa un link valido de TikTok.',
+        message: 'Por favor ingresa un link válido de TikTok.',
       },
     };
 
@@ -41,9 +41,18 @@
       );
     }
 
+    // El mensaje se muestra antes de escribirlo para que el lector de pantalla lo anuncie.
+    function showError(message, $field) {
+      $error.show().text(message);
+      if ($field && $field.length) {
+        $field.attr({ 'aria-invalid': 'true', 'aria-describedby': 'bc-form-error' }).trigger('focus');
+      }
+    }
+
     $form.on('submit', function (event) {
       event.preventDefault();
       $error.hide().text('');
+      $form.find('[aria-invalid]').removeAttr('aria-invalid aria-describedby');
 
       var fields = {
         nombre: $('#bc-name').val().trim(),
@@ -60,20 +69,17 @@
         .first();
 
       if ($firstEmptyField.length) {
-        $error.text('Por favor completa todos los campos requeridos.').show();
-        $firstEmptyField.trigger('focus');
+        showError('Por favor completa todos los campos requeridos.', $firstEmptyField);
         return;
       }
 
       if (!isPlatformUrl(fields.instagram, socialLinkRules.instagram.host)) {
-        $error.text(socialLinkRules.instagram.message).show();
-        $('#bc-instagram').trigger('focus');
+        showError(socialLinkRules.instagram.message, $('#bc-instagram'));
         return;
       }
 
       if (!isPlatformUrl(fields.tiktok, socialLinkRules.tiktok.host)) {
-        $error.text(socialLinkRules.tiktok.message).show();
-        $('#bc-tiktok').trigger('focus');
+        showError(socialLinkRules.tiktok.message, $('#bc-tiktok'));
         return;
       }
 
@@ -93,21 +99,21 @@
             $form.hide();
             $successMessage.text(response.data.message);
             $success.show();
+            // El formulario desaparece: el foco pasa a la confirmación.
+            $successMessage.attr('tabindex', '-1').trigger('focus');
             return;
           }
 
-          $error
-            .text(
-              response && response.data && response.data.message
-                ? response.data.message
-                : 'Hubo un error. Intenta nuevamente.'
-            )
-            .show();
+          var data = (response && response.data) || {};
           $button.prop('disabled', false).text('Enviar solicitud');
+          showError(
+            data.message || 'Hubo un error. Intenta nuevamente.',
+            data.field ? $form.find('[name="' + data.field + '"]') : null
+          );
         })
         .fail(function () {
-          $error.text('Error de conexion. Por favor intenta nuevamente.').show();
           $button.prop('disabled', false).text('Enviar solicitud');
+          showError('Error de conexión. Por favor intenta nuevamente.');
         });
     });
   });

@@ -8,7 +8,9 @@ defined( 'ABSPATH' ) || exit;
 function bsc_form_data_lock(): bool {
 	if ( ! BSC_DB_Lock::acquire( 'form-data' ) ) { return false; }
 	wp_cache_delete( 'alloptions', 'options' );
-	foreach ( array( 'bsc_newsletter_subscribers', 'bsc_contact_messages', 'bsc_creator_applications' ) as $key ) {
+	// Una opción creada por otro proceso puede seguir anotada aquí como inexistente.
+	wp_cache_delete( 'notoptions', 'options' );
+	foreach ( array( 'bsc_newsletter_subscribers', 'bsc_contact_messages', 'bsc_creator_applications', 'bsc_form_lead_backends' ) as $key ) {
 		wp_cache_delete( $key, 'options' );
 	}
 	register_shutdown_function( static function () { BSC_DB_Lock::release( 'form-data' ); } );
@@ -16,7 +18,7 @@ function bsc_form_data_lock(): bool {
 }
 
 function bsc_form_data_revision( string $option ): string {
-	return hash( 'sha256', wp_json_encode( get_option( $option, array() ) ) );
+	return hash( 'sha256', wp_json_encode( bsc_leads_rows( $option ) ) );
 }
 
 function bsc_form_data_guard_admin( string $option ): void {
@@ -112,10 +114,7 @@ function bsc_privacy_prune_form_data(): void {
 		bsc_contact_save_messages( bsc_contact_get_messages() );
 	}
 
-	$applications = get_option( 'bsc_creator_applications', array() );
-	if ( is_array( $applications ) ) {
-		update_option( 'bsc_creator_applications', bsc_privacy_prune_rows( $applications, 1000 ), false );
-	}
+	bsc_leads_save( 'bsc_creator_applications', bsc_privacy_prune_rows( bsc_leads_rows( 'bsc_creator_applications' ), bsc_leads_cap( 'bsc_creator_applications' ) ) );
 	BSC_DB_Lock::release( 'form-data' );
 }
 add_action( 'bsc_privacy_prune_form_data', 'bsc_privacy_prune_form_data' );
@@ -166,11 +165,15 @@ function bsc_privacy_form_row_matches( $row, string $email ): bool {
 	return '' !== $email && is_array( $row ) && is_string( $row['email'] ?? null ) && strtolower( trim( $row['email'] ) ) === $email;
 }
 
-function bsc_privacy_form_export( string $key, string $email ): array {
+/** @return array|WP_Error Error si no se pudo leer: una exportación vacía parecería completa. */
+function bsc_privacy_form_export( string $key, string $email ) {
 	$store = bsc_privacy_form_stores()[ $key ];
-	$rows  = get_option( $store['option'], array() );
-	$data  = array();
-	foreach ( is_array( $rows ) ? $rows : array() as $index => $row ) {
+	$rows  = bsc_leads_rows( $store['option'] );
+	if ( bsc_leads_read_failed( $store['option'] ) ) {
+		return new WP_Error( 'bsc_privacy_export', $store['label'] . ': no se pudo leer ahora. Repite la exportación en unos minutos.' );
+	}
+	$data = array();
+	foreach ( $rows as $index => $row ) {
 		if ( ! bsc_privacy_form_row_matches( $row, $email ) ) {
 			continue;
 		}
@@ -191,14 +194,16 @@ function bsc_privacy_form_erase( string $key, string $email ): array {
 	$result  = BSC_DB_Lock::run( $store['lock'], static function () use ( $store, $email, &$removed ): bool {
 		// Another process may have written the option after this one cached it.
 		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
 		wp_cache_delete( $store['option'], 'options' );
-		$rows = get_option( $store['option'], array() );
-		if ( ! is_array( $rows ) ) {
-			return true;
+		wp_cache_delete( 'bsc_form_lead_backends', 'options' );
+		$rows = bsc_leads_rows( $store['option'] );
+		if ( bsc_leads_read_failed( $store['option'] ) ) {
+			return false;
 		}
 		$keep    = array_values( array_filter( $rows, static fn( $row ): bool => ! bsc_privacy_form_row_matches( $row, $email ) ) );
 		$removed = count( $rows ) - count( $keep );
-		return 0 === $removed || update_option( $store['option'], $keep, false );
+		return 0 === $removed || bsc_leads_save( $store['option'], $keep );
 	}, 5 );
 	$retained = true !== $result;
 	return array(
@@ -266,7 +271,7 @@ add_filter( 'wp_privacy_personal_data_exporters', static function ( $exporters )
 	foreach ( bsc_privacy_form_stores() as $key => $store ) {
 		$exporters[ $key ] = array(
 			'exporter_friendly_name' => $store['label'],
-			'callback'               => static fn( string $email, int $page = 1 ): array => bsc_privacy_form_export( $key, $email ),
+			'callback'               => static fn( string $email, int $page = 1 ) => bsc_privacy_form_export( $key, $email ),
 		);
 	}
 	$exporters['bsc-theme-crm-notes'] = array( 'exporter_friendly_name' => 'Notas de atención BSC', 'callback' => static fn( string $email, int $page = 1 ): array => bsc_privacy_crm_export( $email ) );
