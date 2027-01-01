@@ -154,11 +154,18 @@ try {
 
 	// ---------- Two tabs / double submit of the same redeem ----------
 	$req = wp_generate_uuid4();
+	$c( false === $redeem( $uid, -1000, $req )['success'], 'a negative amount cannot be converted to an authorized redemption' );
+	$c( false === $redeem( $uid, 1000, str_repeat( 'a', 36 ) )['success'], 'a malformed request id cannot debit a balance' );
+	$c( 1100 === bsc_bp_get_balance( $uid ) && ! $user_coupons( $uid ), 'invalid requests leave balance and coupons intact' );
 	$r1  = $redeem( $uid, 1000, $req );
 	$c( true === $r1['success'] && 75000 === (int) ( $r1['data']['coupon_value'] ?? 0 ) && 100 === (int) ( $r1['data']['balance_left'] ?? -1 ), 'redeem 1.000 points creates a $75.000 coupon and leaves 100' );
 	$r2 = $redeem( $uid, 1000, $req ); // Same request sent again (double click / resend).
 	$c( true === $r2['success'] && wc_format_coupon_code( (string) ( $r1['data']['coupon_code'] ?? 'a' ) ) === wc_format_coupon_code( (string) ( $r2['data']['coupon_code'] ?? 'b' ) ) && str_contains( (string) $r2['data']['message'], 'ya se completó' ), 'double submit returns the same coupon' );
 	$r3 = $redeem( $uid, 1000, wp_generate_uuid4() ); // Second tab with its own request id.
+	$changed = $redeem( $uid, 1470, $req );
+	$c( false === $changed['success'] && ! isset( $changed['data']['coupon_code'] ), 'the same request id cannot be reused for another tier' );
+	$foreign = $redeem( $empty, 1000, $req );
+	$c( false === $foreign['success'] && ! isset( $foreign['data']['coupon_code'] ), 'another account cannot retrieve a coupon by replay' );
 	$c( false === $r3['success'], 'second tab cannot spend the same points again' );
 	$redeem_rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND reason = 'redeem'", $uid ) );
 	$coupon_ids  = array_merge( $coupon_ids, $user_coupons( $uid ) );

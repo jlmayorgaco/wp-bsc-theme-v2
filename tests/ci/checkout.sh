@@ -35,6 +35,10 @@ wp eval 'WP_CLI::log( get_stylesheet_directory_uri() );'
 echo "BSC_TEST_JQUERY=$site/wp-includes/js/jquery/jquery.min.js" >> "$GITHUB_ENV"
 test -s "$site/wp-includes/js/jquery/jquery.min.js"
 
+# Synthetic images outside the web root. On Linux the suite also checks POSIX permissions.
+BSC_LOCAL_INTEGRATION=1 BSC_TEST_TMP="$root" HTTP_HOST=bsc.local HTTPS=on php "$site/wp-content/themes/wp-bsc-theme-v2/tests/skin-quiz-image-migration.php" | tee "$root/skin-quiz.log"
+grep -Eq '^OK [0-9]+ checks' "$root/skin-quiz.log"
+
 # Run the real order, inventory, consent and email hooks with synthetic inputs.
 wp eval 'bsc_bp_maybe_install(); bsc_business_load(); BSC_Business_Ledger::install(); if ( ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) { WP_CLI::error( "HPOS required" ); }'
 failed=0

@@ -192,7 +192,22 @@ try {
 	$S::migrate_legacy_images();
 	sq_check( ! file_exists( $path ) && ! file_exists( $ghost_new ) && ! get_option( 'bsc_skin_quiz_migration_pending_unlink' ) && (bool) get_option( 'bsc_skin_quiz_private_migration_2_done' ), 'orphaned pending state is cleaned and migration finishes' );
 
-	// 6. Image support actually installed (selfie validation uses getimagesize, no Imagick needed).
+	// 6. A missing source must stop the cursor. Restoring the original must resume the same row.
+	delete_option( 'bsc_skin_quiz_private_migration_2_done' );
+	$path = "{$legacy}/recover.jpg";
+	$recover_id = $insert( $path );
+	$cursor = (int) get_option( 'bsc_skin_quiz_migration_cursor' );
+	$S::migrate_legacy_images();
+	sq_check( ! get_option( 'bsc_skin_quiz_private_migration_2_done' ) && $cursor === (int) get_option( 'bsc_skin_quiz_migration_cursor' ), 'missing source does not skip the affected run' );
+	sq_check( str_contains( (string) get_option( 'bsc_skin_quiz_migration_error' ), 'rutina ' . $recover_id ), 'operator can identify the blocked run' );
+	$original = $img( 6 );
+	file_put_contents( $path, $original );
+	$S::migrate_legacy_images();
+	$restored = $wpdb->get_var( $wpdb->prepare( 'SELECT image_path FROM ' . $S::runs_table() . ' WHERE id = %d', $recover_id ) );
+	sq_check( ! file_exists( $path ) && is_file( $restored ) && $original === file_get_contents( $restored ), 'restoring a missing original resumes migration without loss' );
+	sq_check( get_option( 'bsc_skin_quiz_private_migration_2_done' ) && ! get_option( 'bsc_skin_quiz_migration_error' ), 'successful recovery clears the error' );
+
+	// 7. Image support actually installed (selfie validation uses getimagesize, no Imagick needed).
 	echo 'INFO imagick=' . ( extension_loaded( 'imagick' ) ? 'yes' : 'no' ) . ' gd=' . ( extension_loaded( 'gd' ) ? 'yes' : 'no' ) . PHP_EOL;
 	$gd = function_exists( 'gd_info' ) ? gd_info() : array();
 	sq_check( ! empty( $gd['JPEG Support'] ) && ! empty( $gd['PNG Support'] ) && ! empty( $gd['WebP Support'] ), 'GD handles JPEG, PNG and WebP (the three accepted selfie types)' );
