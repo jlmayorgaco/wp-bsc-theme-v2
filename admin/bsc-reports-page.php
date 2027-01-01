@@ -155,15 +155,10 @@ add_action(
 		fputs( $out, "\xEF\xBB\xBF" );
 		fputcsv( $out, array( 'Fecha', 'Pedido #', 'Cliente', 'Email', 'Productos', 'Total', 'Estado', 'Canal', 'Origen', 'Método de pago', 'Inventario' ) );
 
-		$exported = 0;
 		$max_rows = bsc_reports_export_max_rows();
-		bsc_reports_for_each_order(
+		$truncated = bsc_reports_for_each_order(
 			$orders_args,
-			function ( $order ) use ( $out, &$exported, $max_rows ) {
-				if ( $exported >= $max_rows ) {
-					return;
-				}
-				++$exported;
+			function ( $order ) use ( $out ) {
 				$items_str = implode( ' | ', array_map( fn( $i ) => $i->get_name() . ' x' . $i->get_quantity(), $order->get_items() ) );
 				$is_showroom = (bool) $order->get_meta( '_bsc_is_showroom_sale' );
 				fputcsv(
@@ -186,9 +181,11 @@ add_action(
 						)
 					)
 				);
-			}
+			},
+			100,
+			$max_rows
 		);
-		if ( $exported >= $max_rows ) {
+		if ( $truncated ) {
 			fputcsv( $out, array( 'Exportación limitada a ' . $max_rows . ' pedidos; acorta el rango para ver el resto.' ) );
 		}
 		fclose( $out );
@@ -237,8 +234,10 @@ function bsc_reports_get_statuses(): array {
 	return array_filter( $raw, fn( $s ) => in_array( $s, $all, true ) );
 }
 
-function bsc_reports_for_each_order( array $args, callable $callback, int $limit = 100 ): void {
+/** Return true only when another order actually exists beyond the export cap. */
+function bsc_reports_for_each_order( array $args, callable $callback, int $limit = 100, ?int $max_rows = null ): bool {
 	$page = 1;
+	$rows = 0;
 
 	do {
 		$orders = wc_get_orders(
@@ -251,14 +250,19 @@ function bsc_reports_for_each_order( array $args, callable $callback, int $limit
 			)
 		);
 
-		foreach ($orders as $order) {
-			if ($order instanceof WC_Order) {
+		foreach ( $orders as $order ) {
+			if ( $order instanceof WC_Order ) {
+				if ( null !== $max_rows && $rows >= $max_rows ) {
+					return true;
+				}
 				$callback( $order );
+				++$rows;
 			}
 		}
 
 		++$page;
-	} while (count( $orders ) === $limit);
+	} while ( count( $orders ) === $limit );
+	return false;
 }
 
 function bsc_reports_get_stock_row_class( object $row, int $threshold ): string {

@@ -152,6 +152,37 @@ try {
 	unset( $_POST['bsc_clear_report_cache_nonce'] );
 	$_SERVER['REQUEST_METHOD'] = $method;
 	wp_set_current_user( $admin_id );
+	$_GET = array( 'stock_search' => 'qa-no-stock-' . wp_generate_uuid4() );
+	ob_start();
+	bsc_reports_tab_stock();
+	$stock_html = ob_get_clean();
+	$_GET = array();
+	$c( str_contains( $stock_html, 'No hay productos que coincidan con el filtro.' )
+		&& 1 === substr_count( $stock_html, 'id="bsc-stock-search"' ) && wp_check_invalid_utf8( $stock_html ) === $stock_html,
+		'informe de stock vacío en UTF-8 con un único campo de búsqueda' );
+
+	// Feed synthetic pages to the actual report loop without creating thousands of database rows.
+	$sample = new WC_Order();
+	$simulate = static function ( int $total, ?int $cap ) use ( $sample ): array {
+		$calls = 0;
+		$rows = 0;
+		$pages = static function () use ( $sample, &$total, &$calls ): array {
+			++$calls;
+			$size = min( $total, 100 );
+			$total -= $size;
+			return array_fill( 0, $size, $sample );
+		};
+		add_filter( 'woocommerce_order_query', $pages, 999, 0 );
+		try {
+			$more = bsc_reports_for_each_order( array( 'include' => array( -1 ) ), static function () use ( &$rows ) { ++$rows; }, 100, $cap );
+			return array( $rows, $more, $calls );
+		} finally {
+			remove_filter( 'woocommerce_order_query', $pages, 999 );
+		}
+	};
+	$c( array( 5000, true, 51 ) === $simulate( 5250, 5000 ), 'exportación limitada deja de consultar al detectar el pedido 5001' );
+	$c( array( 5000, false, 51 ) === $simulate( 5000, 5000 ), 'un archivo completo de 5000 filas no muestra aviso de recorte' );
+	$c( array( 250, false, 3 ) === $simulate( 250, null ), 'el informe sin límite procesa todas las páginas' );
 	set_current_screen( 'dashboard' );
 	do_action( 'admin_menu' );
 	global $submenu;
