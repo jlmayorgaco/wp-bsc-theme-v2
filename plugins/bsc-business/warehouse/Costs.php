@@ -35,7 +35,7 @@ final class Costs {
 			}
 			$lines = $event['lines'];
 			ksort( $lines, SORT_NUMERIC );
-			$workshops = count( array_filter( array_column( $lines, 'workshop' ) ) );
+			$workshops = count( array_filter( array_column( $lines, 'workshop' ), static fn( $w ) => $w > 0 ) );
 			$shared = $cost ? $cost['freight'] + $cost['packing'] + $cost['commission'] + $cost['service'] : null;
 			$kit = $cost['workshop_cost'] ?? 0;
 			$credit = $cost['recovered'] ?? 0;
@@ -50,7 +50,7 @@ final class Costs {
 			foreach ( $lines as $id => $line ) {
 				$unit = 0;
 				$batch = null;
-				if ( $sale && !$line['workshop'] ) {
+				if ( $sale && $line['workshop'] <= 0 ) {
 					$sku = $line['sku'];
 					$version = $this->db->query(
 						'SELECT * FROM dw_cost WHERE sku=? AND valid_from<=? ORDER BY valid_from DESC LIMIT 1',
@@ -63,7 +63,7 @@ final class Costs {
 					$cogs += $unit * $line['qty'];
 				}
 				$expense = null === $shared ? null : self::share( $shared, $i, count( $lines ) );
-				if ( $line['workshop'] && null !== $expense ) {
+				if ( $line['workshop'] > 0 && null !== $expense ) {
 					$expense += self::share( $kit, $j++, $workshops );
 				}
 				$events[ $key ]['lines'][ $id ] += [

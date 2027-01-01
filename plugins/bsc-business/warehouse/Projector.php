@@ -81,9 +81,16 @@ final class Projector {
 		$sku = BSC_Business_Economics::reference( (int) $item->get_product_id(),
 			sanitize_key( (string) $item->get_meta( '_bsc_product_variant_key' ) ), (int) $item->get_variation_id() );
 		$net = Contract::cents( $item->get_total() );
+		// Woo lee 0 si el producto se borró definitivamente; la línea conserva el ID guardado.
+		$product = (int) $item->get_product_id() ?: (int) get_metadata( 'order_item', $id, '_product_id', true );
+		$workshop = (int) $item->get_meta( '_bsc_workshop_id' );
+		// -1 = sin clasificar: línea sin ningún ID de producto, o producto de taller sin la marca de entrada en la línea.
+		if ( $workshop <= 0 && ( $product <= 0 || (int) get_post_meta( $product, '_bsc_workshop_id', true ) > 0 ) ) {
+			$workshop = -1;
+		}
 		return [
 			'line_id' => $id, 'original_id' => $id, 'sku' => $sku,
-			'workshop' => (int) $item->get_meta( '_bsc_workshop_id' ),
+			'workshop' => $workshop,
 			'qty' => (int) $item->get_quantity(), 'net' => $net,
 			'discount' => Contract::cents( $item->get_subtotal() ) - $net,
 		];
@@ -118,7 +125,12 @@ final class Projector {
 		$channel = self::channel( $order );
 		$add = static function ( string $key, string $kind, int $at, string $method, int $amount, array $lines, array $charges, int $advance ) use ( &$events, $id, $currency, $channel ): void {
 			$event_key = $id . ':' . $key;
-			$metrics = Contract::movement( $kind, $amount, $lines, $charges[0], $charges[1], $charges[2], $advance );
+			// Lo sin clasificar conserva su línea, pero su importe queda «Por asignar» e impide cerrar.
+			$classified = array_filter( $lines, static fn( $line ) => $line['workshop'] >= 0 );
+			$metrics = Contract::movement( $kind, $amount, $classified, $charges[0], $charges[1], $charges[2], $advance );
+			if ( count( $classified ) !== count( $lines ) ) {
+				$metrics['issues'] = 1;
+			}
 			Contract::verify( $metrics );
 			$events[ $event_key ] = [
 				'row' => compact( 'event_key', 'kind', 'method', 'currency' ) + $channel + [

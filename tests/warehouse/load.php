@@ -89,3 +89,43 @@ try {
 	$busy = $e->getMessage() === 'lote_en_curso';
 }
 dw_check( $busy, 'DW-09 bloqueo entre dos conexiones' );
+
+// DW-03. A modified order in an open month is replaced, never appended. Leave the fixtures as found.
+$rows90 = static fn() => $db->query( 'SELECT event_key,cash FROM dw_money WHERE order_id=90 ORDER BY event_key' )->fetchAll( PDO::FETCH_KEY_PAIR );
+$original = $rows90();
+$orders[90]->refunds[] = refund_fixture( 107 );
+$loader->load( $from, $until, $page, $get, true, 2 );
+$loader->load( $from, $until, $page, $get, true, 2 );
+$modified = $rows90();
+array_pop( $orders[90]->refunds );
+$loader->load( $from, $until, $page, $get, true, 2 );
+dw_check( count( $modified ) === count( $original ) + 1 && isset( $modified['90:refund-107'] ) && $rows90() === $original,
+	'DW-03 pedido modificado reemplaza sus movimientos' );
+
+// DW-08. Neither a changed nor a late movement may enter the closed month.
+$facts = static fn() => $db->query( 'SELECT event_key,cash,shipping FROM dw_money WHERE order_id=88 ORDER BY event_key' )->fetchAll( PDO::FETCH_ASSOC );
+$closed = $facts();
+$rejected = [];
+$late = refund_fixture( 108 );
+$late->date = '2026-01-25T12:00:00Z';
+foreach ( [ 'changed', 'late' ] as $case ) {
+	if ( 'changed' === $case ) {
+		$orders[88]->shipping = '11000';
+	} else {
+		$orders[88]->refunds[] = $late;
+	}
+	try {
+		$loader->load( $from, $until, $page, $get, true, 2 );
+	} catch ( RuntimeException $e ) {
+		$rejected[] = $e->getMessage();
+	}
+	if ( 'changed' === $case ) {
+		$orders[88]->shipping = '10000';
+	} else {
+		array_pop( $orders[88]->refunds );
+	}
+	// Completes the interrupted cursor with the original order.
+	$loader->load( $from, $until, $page, $get, true, 2 );
+}
+dw_check( [ 'movimiento_en_mes_cerrado', 'evento_tardio_requiere_revision' ] === $rejected && $facts() === $closed,
+	'DW-08 mes cerrado sin cambios ni eventos tardíos' );

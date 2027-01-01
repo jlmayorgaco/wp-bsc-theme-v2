@@ -50,7 +50,7 @@ final class Publisher {
 					);
 					$bad = $db->query(
 						"SELECT COUNT(*) FROM dw_money m LEFT JOIN (
-						 SELECT event_key,SUM(net) amount,SUM(IF(workshop>0,net,0)) tickets FROM dw_line GROUP BY event_key
+						 SELECT event_key,SUM(IF(workshop>=0,net,0)) amount,SUM(IF(workshop>0,net,0)) tickets FROM dw_line GROUP BY event_key
 						 ) l ON m.event_key=l.event_key WHERE m.net<>COALESCE(l.amount,0) OR m.workshops<>COALESCE(l.tickets,0)
 						 OR m.net<>m.workshops+m.products OR m.cash<>m.net+m.shipping+m.tax+m.fees+m.advances+m.unassigned"
 					)->fetchColumn();
