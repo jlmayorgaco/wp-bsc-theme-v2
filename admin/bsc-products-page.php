@@ -7,19 +7,8 @@ defined( 'ABSPATH' ) || exit;
 
 if (!function_exists( 'bsc_sanitize_product_price_value' )) {
 	function bsc_sanitize_product_price_value( $raw_value ): ?string {
-		$raw_value = trim( (string) sanitize_text_field( $raw_value ) );
-
-		if ($raw_value === '') {
-			return '';
-		}
-
-		$normalized_value = str_replace( ',', '.', $raw_value );
-
-		if (!is_numeric( $normalized_value ) || (float) $normalized_value < 0) {
-			return null;
-		}
-
-		return wc_format_decimal( $normalized_value, wc_get_price_decimals() );
+		// Regla única de precio, compartida con la matriz de variantes (inc/woocommerce.php).
+		return bsc_product_variants_sanitize_price_value( $raw_value );
 	}
 }
 

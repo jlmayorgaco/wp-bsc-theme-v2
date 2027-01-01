@@ -296,36 +296,12 @@ function bsc_product_edit_normalize_color_hex( string $raw_color ): string {
 	return strtoupper( $color );
 }
 
-function bsc_product_edit_sanitize_variant_price_value( $raw_value ): ?string {
-	$raw_value = trim( (string) sanitize_text_field( $raw_value ) );
-
-	if ($raw_value === '') {
-		return '';
-	}
-
-	$normalized_value = str_replace( ',', '.', $raw_value );
-
-	if (!is_numeric( $normalized_value ) || (float) $normalized_value < 0) {
-		return null;
-	}
-
-	return wc_format_decimal( $normalized_value, wc_get_price_decimals() );
-}
-
-function bsc_product_edit_variant_enabled( $raw_value ): bool {
-	if ($raw_value === null || $raw_value === '') {
-		return true;
-	}
-
-	return in_array( strtolower( (string) $raw_value ), array( '1', 'true', 'yes', 'on', 'enabled' ), true );
-}
-
 function bsc_product_edit_sanitize_variant_row_values( array $raw_variant, string $label, &$errors = null ): ?array {
 	$collect_errors = is_array( $errors );
-	$regular_price  = bsc_product_edit_sanitize_variant_price_value(
+	$regular_price  = bsc_product_variants_sanitize_price_value(
 		$raw_variant['regular_price'] ?? ( $raw_variant['price'] ?? '' )
 	);
-	$sale_price     = bsc_product_edit_sanitize_variant_price_value( $raw_variant['sale_price'] ?? '' );
+	$sale_price     = bsc_product_variants_sanitize_price_value( $raw_variant['sale_price'] ?? '' );
 
 	if ($regular_price === null) {
 		if ($collect_errors) {
@@ -361,7 +337,7 @@ function bsc_product_edit_sanitize_variant_row_values( array $raw_variant, strin
 		'price'         => $sale_price !== '' ? $sale_price : $regular_price,
 		'stock_bodega'  => max( 0, intval( $raw_variant['stock_bodega'] ?? 0 ) ),
 		'stock_tienda'  => max( 0, intval( $raw_variant['stock_tienda'] ?? 0 ) ),
-		'enabled'       => bsc_product_edit_variant_enabled( $raw_variant['enabled'] ?? true ),
+		'enabled'       => bsc_product_variant_bool( $raw_variant['enabled'] ?? true ),
 	);
 }
 
