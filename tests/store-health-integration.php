@@ -135,7 +135,9 @@ try {
 
 	// ---- Tareas programadas ----
 	$sched_base = bsc_store_health_check_scheduler( $cfg );
-	wp_schedule_single_event( time() - HOUR_IN_SECONDS, 'bsc_ops01_fixture_hook' );
+	// El resumen solo enumera los primeros cinco hooks. La base de ensayo puede tener tareas antiguas.
+	$oldest = min( array_merge( array( time() - HOUR_IN_SECONDS ), array_keys( _get_cron_array() ) ) );
+	wp_schedule_single_event( max( 1, $oldest - 1 ), 'bsc_ops01_fixture_hook' );
 	$res = bsc_store_health_check_scheduler( $cfg );
 	$c( $res['count'] === $sched_base['count'] + 1 && in_array( $res['status'], array( 'warning', 'critical' ), true ), 'evento de WP-Cron con más de 15 min de retraso' );
 	$c( (bool) array_filter( $res['items'], static fn( $i ) => str_contains( $i, 'bsc_ops01_fixture_hook' ) ), 'nombra el hook vencido' );
@@ -212,6 +214,8 @@ try {
 	$c( 'ok' === bsc_store_health_check_wompi_open( $cfg )['status'], 'sin fallos la alerta queda en orden' );
 
 	// ---- Ejecución completa, aviso y sin envíos ----
+	// El primer pago huérfano ya se regularizó. Crear otro sin depender de pedidos previos de la tienda.
+	$make_order( 'pending', array( '_bsc_wompi_approved_id' => '99-ops01-snapshot' ) );
 	$raised = array();
 	add_action( 'bsc_store_health_new_alerts', $listener = static function ( $new ) use ( &$raised ) { $raised[] = array_keys( $new ); }, 10, 1 );
 	delete_option( BSC_STORE_HEALTH_SNAPSHOT );

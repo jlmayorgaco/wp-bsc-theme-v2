@@ -234,6 +234,9 @@ namespace {
 		return false;
 	}
 	/** Categoría. */
+	function is_shop() {
+		return false;
+	}
 	function is_product_category() {
 		return false;
 	}
@@ -287,6 +290,10 @@ namespace {
 	/** Guarda un dato temporal. */
 	function set_transient( $key, $value, $ttl = 0 ) {
 		$GLOBALS['bi09']['transients'][ $key ] = $value;
+		return true;
+	}
+	function delete_transient( $key ) {
+		unset( $GLOBALS['bi09']['transients'][ $key ] );
 		return true;
 	}
 	/** ¿Hay una acción pendiente? */
@@ -787,6 +794,11 @@ namespace {
 		$GLOBALS['bi09']['endpoint']                = 'order-received';
 		$GLOBALS['bi09']['tags']                    = array();
 		do_action( 'woocommerce_thankyou', $order->get_id() );
+		return bi09_browser_events();
+	}
+
+	/** Eventos ofrecidos al navegador en la vista actual. */
+	function bi09_browser_events(): array {
 		ob_start();
 		bsc_ga4_output_page_events();
 		$html = (string) ob_get_clean();
@@ -806,6 +818,16 @@ namespace {
 			'meta' => $meta,
 			'ga4'  => $ga4,
 		);
+	}
+
+	/** Simula la siguiente vista sin llave de pedido, fuera de la caché pública. */
+	function bi09_return_to_store(): array {
+		$_GET                       = array( BSC_META_PRIVATE_VIEW => '1' );
+		$GLOBALS['bi09']['query']    = array();
+		$GLOBALS['bi09']['endpoint'] = '';
+		$GLOBALS['bi09']['tags']     = array();
+		bsc_meta_resume_wompi_purchase();
+		return bi09_browser_events();
 	}
 
 	/**

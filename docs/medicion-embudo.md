@@ -2,6 +2,16 @@
 
 Informe en **BSC → Informes → Embudo de compra**, con rango de fechas. Código en `inc/analytics/funnel.php`. Interruptor: opción `bsc_funnel_enabled` (activa por defecto).
 
+## Canal y campaña de entrada
+
+Cada episodio conserva el canal y la campaña de su primera visita con permiso. El informe reconoce las combinaciones de origen y medio de Enlaces de campaña y solo muestra nombres que están en la lista al entrar. Una etiqueta desconocida se agrupa sin guardar el texto de la URL. El canal WhatsApp indica el origen del enlace web y por sí solo no prueba asistencia humana.
+
+El desglose comienza con esta versión. Las etapas anteriores siguen en los totales por dispositivo. El pedido conserva la etiqueta de entrada para atribuir un regreso tardío o una aprobación cuando ya caducó la sesión. Cada etapa figura en el día en que se registra, por lo que una venta puede aparecer en un intervalo posterior a la visita.
+
+## Conciliación con GA4 y Meta
+
+En Conversión, carga la cifra de cada proveedor por separado. Un cero confirmado se distingue de una cifra pendiente. Si hay registros sin pagos web acreditados de Wompi, revisa la fecha local, el tráfico de prueba y los duplicados. Si el proveedor recibe menos compras que las enviadas, revisa sus recibos antes de registrar la resolución. No se reenvían pedidos ni cobros. La comparación por proveedor usa la muestra mínima y solo admite diferencias enteras dentro del porcentaje configurado.
+
 ## Definiciones
 
 - **Sesión con permiso.** Cookie propia `bsc_ep` (24 caracteres aleatorios, HttpOnly, 30 min de inactividad). Solo se crea si la persona aceptó la analítica. Sin permiso no se crea cookie ni se guarda nada. Los pedidos y las ventas siguen en WooCommerce.

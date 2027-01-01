@@ -172,6 +172,26 @@ try {
 	$res = bsc_measurement_gap_health_check( array(), $clock + DAY_IN_SECONDS );
 	$c( ! str_contains( implode( "\n", $res['items'] ), 'GA4 2001-03-07' ) && str_contains( implode( "\n", $res['items'] ), 'GA4 2001-03-05' ), 'el día resuelto deja de avisar; los demás siguen' );
 
+	$c( ! bsc_measurement_gap_record( 'ga4', '2001-02-30', 1, '' ), 'rechaza una fecha imposible' );
+	$other = $make( $at( '04 08:00' ), $ga( 'bsc_med07_a', true ) );
+	$other->set_payment_method( 'bacs' );
+	$other->save();
+	$c( ! bsc_measurement_gap_report( '2001-03-04', '2001-03-04', $clock ), 'el informe de Wompi excluye pagos de otras pasarelas' );
+	$c( 'loss' === bsc_measurement_gap_day_status( $day( array( 'paid' => 5, 'sent' => 5 ) ), 4, 10, 5 ), 'una pérdida de cinco excede el diez por ciento' );
+	$c( 'duplicate' === bsc_measurement_gap_day_status( $day( array( 'paid' => 5, 'sent' => 5 ) ), 6, 0, 5 ), 'la tolerancia cero detecta incluso un duplicado' );
+	bsc_measurement_gap_record( 'meta', '2001-03-04', 3, '' );
+	$empty_day = bsc_measurement_gap_report( '2001-03-04', '2001-03-04', $clock );
+	$c( 'unexpected' === ( $empty_day['meta']['2001-03-04']['status'] ?? '' ) && empty( $empty_day['ga4'] ), 'compras informadas por Meta en día sin pagos' );
+	$gap = bsc_measurement_gap_health_check( array(), $clock );
+	$c( str_contains( implode( ' ', $gap['items'] ), 'Meta 2001-03-04 reporta 3 compras sin pagos' ), 'Salud avisa del exceso sin inventar ventas locales' );
+	bsc_measurement_gap_record( 'meta', '2001-03-04', 0, '' );
+	for ( $i = 0; $i < 5; ++$i ) {
+		$make( $at( '03 09:00' ), $ga( 'bsc_med07_a', true ) );
+	}
+	bsc_measurement_gap_record( 'ga4', '2001-03-03', 0, '' );
+	$gap = bsc_measurement_gap_health_check( array(), $clock );
+	$c( 'critical' === $gap['status'] && str_contains( implode( ' ', $gap['items'] ), 'GA4 2001-03-03 recibió 0 de 5' ), 'distingue caída del proveedor de fallo local' );
+
 	// Tolerancia y apagado.
 	update_option( 'bsc_measurement_gap_tolerance', 100, false );
 	$c( 'ok' === bsc_measurement_gap_health_check( array(), $clock )['status'], 'con tolerancia 100 % no avisa' );

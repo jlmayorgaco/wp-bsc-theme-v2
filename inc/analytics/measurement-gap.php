@@ -72,7 +72,7 @@ function bsc_measurement_gap_day_status( array $c, ?int $received, int $toleranc
 	if ( (int) $c['paid'] - (int) $c['no_consent'] < $min_sample ) {
 		return 'small_sample';
 	}
-	$margin = max( 1, (int) ceil( $expected * $tolerance_pct / 100 ) );
+	$margin = (int) floor( $expected * $tolerance_pct / 100 );
 	if ( $received > $expected + $margin ) {
 		return 'duplicate';
 	}
@@ -127,9 +127,13 @@ function bsc_measurement_gap_order_facts( WC_Order $order, string $provider ): a
 	);
 }
 
+function bsc_measurement_gap_empty_day(): array {
+	return array_fill_keys( array( 'paid', 'no_consent', 'sent', 'delayed', 'missing', 'blocked', 'duplicate', 'refunded' ), 0 );
+}
+
 /** Agrega por día y proveedor. $orders es una lista de WC_Order pagados; testeable con pedidos sintéticos. */
 function bsc_measurement_gap_aggregate( iterable $orders, int $now, int $window_seconds ): array {
-	$blank = array_fill_keys( array( 'paid', 'no_consent', 'sent', 'delayed', 'missing', 'blocked', 'duplicate', 'refunded' ), 0 );
+	$blank = bsc_measurement_gap_empty_day();
 	$days  = array();
 	$seen  = array();
 	foreach ( $orders as $order ) {
@@ -161,7 +165,7 @@ function bsc_measurement_gap_report( string $start, string $end, ?int $now = nul
 	$orders   = array();
 	if ( function_exists( 'bsc_metrics_order_records' ) ) {
 		foreach ( bsc_metrics_order_records( array( 'type' => 'shop_order', 'date_paid' => $start . '...' . $end ) ) as $order ) {
-			if ( $order instanceof WC_Order && bsc_analytics_is_checkout_order( $order ) && bsc_analytics_order_is_paid( $order ) ) {
+			if ( $order instanceof WC_Order && bsc_is_wompi_gateway_id( $order->get_payment_method() ) && bsc_analytics_is_checkout_order( $order ) && bsc_analytics_order_is_paid( $order ) ) {
 				$orders[] = $order;
 			}
 		}
@@ -172,6 +176,12 @@ function bsc_measurement_gap_report( string $start, string $end, ?int $now = nul
 	$report   = array();
 	foreach ( array_keys( BSC_MEASUREMENT_PROVIDERS ) as $provider ) {
 		$rows = $days[ $provider ] ?? array();
+		// Los eventos recibidos sin pagos también requieren conciliación.
+		foreach ( (array) ( $received[ $provider ] ?? array() ) as $day => $value ) {
+			if ( $day >= $start && $day <= $end && is_numeric( $value ) ) {
+				$rows[ $day ] ??= bsc_measurement_gap_empty_day();
+			}
+		}
 		krsort( $rows );
 		foreach ( $rows as $day => $counts ) {
 			$value                        = $received[ $provider ][ $day ] ?? null;
@@ -187,7 +197,8 @@ function bsc_measurement_gap_report( string $start, string $end, ?int $now = nul
 
 /** Guarda lo recibido y la resolución. Solo datos agregados y una nota; no cambia pedidos ni reenvía nada. */
 function bsc_measurement_gap_record( string $provider, string $day, ?int $received, string $note ): bool {
-	if ( ! isset( BSC_MEASUREMENT_PROVIDERS[ $provider ] ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $day ) ) {
+	$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $day, wp_timezone() );
+	if ( ! isset( BSC_MEASUREMENT_PROVIDERS[ $provider ] ) || ! $date || $date->format( 'Y-m-d' ) !== $day ) {
 		return false;
 	}
 	if ( null !== $received ) {
@@ -275,6 +286,9 @@ function bsc_measurement_gap_render( string $start, string $end ): void {
  * Sin permiso o sin compras no es pérdida. La tolerancia es el porcentaje de compras con permiso que puede faltar o duplicarse.
  */
 function bsc_measurement_gap_day_alert( array $row, int $tolerance_pct, int $min_sample ): string {
+	if ( 0 === (int) $row['paid'] && (int) ( $row['received'] ?? 0 ) > 0 ) {
+		return 'unexpected';
+	}
 	$applicable = (int) $row['paid'] - (int) $row['no_consent'];
 	if ( $applicable <= 0 ) {
 		return '';
@@ -324,6 +338,15 @@ function bsc_measurement_gap_health_check( array $cfg = array(), ?int $now = nul
 			}
 			$applicable = (int) $row['paid'] - (int) $row['no_consent'];
 			$lost       = (int) $row['missing'] + (int) $row['blocked'];
+			if ( 'unexpected' === $reason ) {
+				$items[] = sprintf( '%s %s reporta %d compras sin pagos acreditados en la tienda.', $label, $day, (int) $row['received'] );
+				continue;
+			}
+			if ( 'loss' === $reason && null !== $row['received'] && $row['received'] < $row['sent'] && $lost <= floor( $applicable * $settings['tolerance'] / 100 ) ) {
+				$items[] = sprintf( '%s %s recibió %d de %d compras enviadas según el registro local.', $label, $day, (int) $row['received'], (int) $row['sent'] );
+				$critical = $critical || ( 0 === $row['received'] && $row['sent'] >= $settings['min_sample'] );
+				continue;
+			}
 			$critical   = $critical || ( 'loss' === $reason && $lost >= $applicable && $applicable >= $settings['min_sample'] );
 			$items[]    = 'duplicate' === $reason
 				? sprintf( '%1$s %2$s: %3$d de %4$d compras con permiso parecen duplicadas%5$s.', $label, $day, max( (int) $row['duplicate'], (int) $row['received'] - (int) $row['sent'] ), $applicable, null === $row['received'] ? '' : sprintf( ' (el proveedor reporta %d)', (int) $row['received'] ) )
@@ -335,7 +358,7 @@ function bsc_measurement_gap_health_check( array $cfg = array(), ?int $now = nul
 		'measurement_gap',
 		$count ? ( $critical ? 'critical' : 'warning' ) : 'ok',
 		$count
-			? sprintf( '%d días con compras sin medir o duplicadas por encima de la tolerancia del %d %%.', $count, $settings['tolerance'] )
+			? sprintf( '%d diferencias por día y proveedor con una tolerancia del %d %%.', $count, $settings['tolerance'] )
 			: sprintf( 'Compras medidas dentro de la tolerancia del %d %% entre el %s y el %s.', $settings['tolerance'], $first->format( 'Y-m-d' ), $last->format( 'Y-m-d' ) ),
 		array(
 			'count'  => $count,

@@ -10,7 +10,7 @@
  * - event_id: hash(episodio | etapa | referencia). La referencia es el pedido en las etapas de pago.
  *   Es la clave que impide contar dos veces recargas, pestañas o reintentos.
  *
- * Solo se guardan contadores por día y dispositivo, y marcas seudónimas con vencimiento.
+ * Solo se guardan contadores por día, dispositivo y campaña reconocida, y marcas seudónimas con vencimiento.
  * Una venta existe únicamente cuando Wompi aprobó el pago y WooCommerce lo acreditó.
  *
  * @package BSC2
@@ -104,13 +104,37 @@ function bsc_funnel_event_id( string $episode, string $stage, string $ref = '' )
 	return substr( hash( 'sha256', $episode . '|' . $stage . '|' . $ref ), 0, 24 );
 }
 
+/** Entrada del episodio. No almacenar texto libre de la URL, ni siquiera como nombre de campaña. */
+function bsc_funnel_entry(): string {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Match only known campaign links.
+	$source   = isset( $_GET['utm_source'] ) ? sanitize_key( wp_unslash( $_GET['utm_source'] ) ) : '';
+	$medium   = isset( $_GET['utm_medium'] ) ? sanitize_key( wp_unslash( $_GET['utm_medium'] ) ) : '';
+	$campaign = isset( $_GET['utm_campaign'] ) && is_string( $_GET['utm_campaign'] ) ? wp_unslash( $_GET['utm_campaign'] ) : '';
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	foreach ( bsc_campaign_channel_presets() as $preset ) {
+		if ( $source !== $preset['source'] || $medium !== $preset['medium'] ) {
+			continue;
+		}
+		if ( preg_match( '/^[a-z0-9-]{3,60}$/D', $campaign ) && ! bsc_campaign_sensitive_value( 'utm_campaign', $campaign ) ) {
+			foreach ( bsc_campaign_links() as $link ) {
+				if ( $source === ( $link['source'] ?? '' ) && $medium === ( $link['medium'] ?? '' ) && $campaign === ( $link['campaign'] ?? '' ) ) {
+					return $preset['label'] . ' / ' . $campaign;
+				}
+			}
+		}
+		return $preset['label'] . ' / Sin campaña reconocida';
+	}
+	return 'Sin canal reconocido';
+}
+
 /** Suma un contador diario sin identificadores y poda según la retención de métricas. */
-function bsc_funnel_count( string $stage, string $device ): void {
+function bsc_funnel_count( string $stage, string $device, string $entry = 'Sin canal reconocido' ): void {
 	$store  = get_option( BSC_FUNNEL_OPTION, array() );
 	$store  = is_array( $store ) ? $store : array();
 	$date   = current_time( 'Y-m-d' );
 	$device = 'mobile' === $device ? 'mobile' : 'desktop';
 	$store[ $date ][ $device ][ $stage ] = (int) ( $store[ $date ][ $device ][ $stage ] ?? 0 ) + 1;
+	$store[ $date ]['entries'][ $entry ][ $stage ] = (int) ( $store[ $date ]['entries'][ $entry ][ $stage ] ?? 0 ) + 1;
 	$cutoff = gmdate( 'Y-m-d', strtotime( '-' . bsc_metrics_retention_days() . ' days', strtotime( $date . ' 12:00:00 UTC' ) ) );
 	foreach ( array_keys( $store ) as $day ) {
 		if ( (string) $day < $cutoff ) {
@@ -121,7 +145,7 @@ function bsc_funnel_count( string $stage, string $device ): void {
 }
 
 /** Cuenta una etapa una sola vez por event_id. Devuelve si fue nueva. */
-function bsc_funnel_mark( string $episode, string $stage, string $ref, string $device ): bool {
+function bsc_funnel_mark( string $episode, string $stage, string $ref, string $device, string $order_entry = '' ): bool {
 	if ( '' === $episode || ! isset( bsc_funnel_stages()[ $stage ] ) ) {
 		return false;
 	}
@@ -132,9 +156,10 @@ function bsc_funnel_mark( string $episode, string $stage, string $ref, string $d
 	if ( isset( $marks[ $id ] ) ) {
 		return false;
 	}
+	$marks['entry'] ??= 'session' === $stage ? bsc_funnel_entry() : ( $order_entry ?: 'Sin canal reconocido' );
 	$marks[ $id ] = 1;
 	set_transient( $key, $marks, BSC_FUNNEL_MARKS_SECONDS );
-	bsc_funnel_count( $stage, $device );
+	bsc_funnel_count( $stage, $device, $marks['entry'] );
 	return true;
 }
 
@@ -152,7 +177,7 @@ function bsc_funnel_mark_order( WC_Order $order, string $stage, bool $once_per_e
 		return false;
 	}
 	$device = (string) $order->get_meta( '_bsc_funnel_device', true );
-	$new    = bsc_funnel_mark( $episode, $stage, $once_per_episode ? '' : (string) $order->get_id(), $device );
+	$new    = bsc_funnel_mark( $episode, $stage, $once_per_episode ? '' : (string) $order->get_id(), $device, (string) $order->get_meta( '_bsc_funnel_entry', true ) );
 	$done[] = $stage;
 	$order->update_meta_data( '_bsc_funnel_marks', array_values( array_unique( $done ) ) );
 	$order->save_meta_data();
@@ -237,6 +262,8 @@ function bsc_funnel_order_created( $order_or_id ): void {
 	}
 	$order->update_meta_data( '_bsc_funnel_ep', $episode );
 	$order->update_meta_data( '_bsc_funnel_device', bsc_funnel_device() );
+	$marks = get_transient( 'bsc_fn_' . $episode );
+	$order->update_meta_data( '_bsc_funnel_entry', $marks['entry'] ?? 'Sin canal reconocido' );
 	$order->save_meta_data();
 	bsc_funnel_mark_order( $order, 'payment_attempt' );
 }
@@ -269,12 +296,18 @@ add_action( 'bsc_wompi_payment_verified', 'bsc_funnel_payment_verified', 95 );
 function bsc_funnel_report( string $start, string $end, int $paid_web ): array {
 	$store  = get_option( BSC_FUNNEL_OPTION, array() );
 	$totals = array();
+	$entries = array();
 	foreach ( bsc_funnel_stages() as $stage => $meta ) {
 		$totals[ $stage ] = array( 'all' => 0, 'mobile' => 0, 'desktop' => 0 );
 	}
 	foreach ( is_array( $store ) ? $store : array() as $day => $devices ) {
 		if ( (string) $day < $start || (string) $day > $end || ! is_array( $devices ) ) {
 			continue;
+		}
+		foreach ( (array) ( $devices['entries'] ?? array() ) as $entry => $stages ) {
+			foreach ( (array) $stages as $stage => $count ) {
+				$entries[ $entry ][ $stage ] = ( $entries[ $entry ][ $stage ] ?? 0 ) + (int) $count;
+			}
 		}
 		foreach ( array( 'mobile', 'desktop' ) as $device ) {
 			foreach ( (array) ( $devices[ $device ] ?? array() ) as $stage => $count ) {
@@ -303,7 +336,9 @@ function bsc_funnel_report( string $start, string $end, int $paid_web ): array {
 		);
 	}
 	$linked = $totals['approved']['all'];
+	ksort( $entries );
 	return array(
+		'entries'  => $entries,
 		'rows'     => $rows,
 		'linked'   => $linked,
 		'paid_web' => $paid_web,
@@ -355,6 +390,22 @@ function bsc_reports_tab_embudo(): void {
 		);
 	}
 	echo '</tbody></table>';
+	if ( $report['entries'] ) {
+		echo '<h3>Canal y campaña de entrada</h3><p>Se conserva el primer enlace reconocido de cada sesión con permiso. Solo hay desglose desde la incorporación de esta medición. Los pagos se cuentan el día de su aprobación.</p>';
+		echo '<div class="bsc-admin-table-wrap"><table class="widefat striped"><thead><tr><th>Canal / campaña</th>';
+		foreach ( $report['rows'] as $row ) {
+			echo '<th>' . esc_html( $row['label'] ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $report['entries'] as $entry => $counts ) {
+			echo '<tr><th scope="row">' . esc_html( $entry ) . '</th>';
+			foreach ( array_keys( $report['rows'] ) as $stage ) {
+				echo '<td>' . (int) ( $counts[ $stage ] ?? 0 ) . '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table></div>';
+	}
 	printf(
 		'<p>Pagos web acreditados por WooCommerce en el periodo: <strong>%d</strong>. Ligados a una sesión con permiso: <strong>%d</strong>. Cobertura de enlace: <strong>%s %%</strong>. El resto compró sin permiso de analítica, desde otro dispositivo o antes de activar esta medición, y no entra al embudo por etapa.</p>',
 		(int) $report['paid_web'],
