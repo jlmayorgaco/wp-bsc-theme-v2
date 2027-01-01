@@ -102,8 +102,25 @@ try {
 	$c( ! $rated && array_filter( $cu['cohort_rates'], static fn( $r ) => 'insufficient' === $r['status'] ), 'Con menos de ' . BSC_Business_Retention::MIN_COHORT . ' cuentas no hay tasa: muestra insuficiente' );
 	$service = $private['finance']['service'] ?? null;
 	$c( is_array( $service ) && 0 === $service['totals']['refs'] && null === $service['failed_by_stock'], 'Sin observaciones de stock en 2031 no se inventa rotación ni intentos' );
-	$json = wp_json_encode( array( $cu, $bridge ) );
-	$c( ! preg_match( '/@|' . preg_quote( $tag, '/' ) . '|"(' . implode( '|', array_map( 'intval', $users ) ) . ')"\s*:/', $json ), 'El agregado no lleva correos ni identificadores de cuentas' );
+	// User IDs may coincide with the 30/60/90-day windows. Rename only those
+	// known dimensions on a copy. Keep checking keys inside the cells and bridge.
+	$anonymous = static function ( array $customers, array $channels, array $ids ) use ( $tag ): bool {
+		foreach ( $customers['cohorts'] as $month => $windows ) {
+			foreach ( $windows as $days => $cell ) {
+				if ( in_array( $days, BSC_Business_Retention::WINDOWS, true ) ) {
+					unset( $customers['cohorts'][ $month ][ $days ] );
+					$customers['cohorts'][ $month ][ 'days_' . $days ] = $cell;
+				}
+			}
+		}
+		$json = wp_json_encode( array( $customers, $channels ) );
+		return is_string( $json ) && 0 === preg_match( '/@|' . preg_quote( $tag, '/' ) . '|"(' . implode( '|', array_map( 'intval', $ids ) ) . ')"\s*:/', $json );
+	};
+	$c( $anonymous( $cu, $bridge, $users ), 'El agregado no lleva correos ni identificadores de cuentas' );
+	$fixture = array( 'cohorts' => array( '2031-01' => array( 60 => array( 'eligible' => 2, 'repeat' => 1 ) ) ) );
+	$c( $anonymous( $fixture, array(), array( 60 ) ), 'Una ventana de 60 días no se confunde con la cuenta 60' );
+	$fixture['cohorts']['2031-01'][60]['users'] = array( 60 => 1 );
+	$c( ! $anonymous( $fixture, array(), array( 60 ) ) && ! $anonymous( $cu, array( 60 => 1 ), array( 60 ) ), 'Se detecta la cuenta 60 dentro de la celda y del puente' );
 } catch ( Throwable $e ) {
 	$c( false, 'Excepción ' . get_class( $e ) . ': ' . $e->getMessage() );
 } finally {
