@@ -90,6 +90,13 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
   const base = 'simulation/runs/' + demo.run_id;
   const state = data?.result;
   const actions = state?.actions || [];
+  // Con el bot en pausa no se ofrece ni se pide IA; al reanudar hay que activarla de nuevo.
+  const paused = state?.next_role === 'agent';
+  useEffect(() => {
+    if (!paused) return;
+    setAdvisor(false);
+    setSource('');
+  }, [paused]);
   const close = () => {
     request.current?.abort();
     poll.current?.abort();
@@ -138,7 +145,7 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
         const advance = action === 'advance';
         const command = advance ? { ...version, seconds }
           : { ...version, command: 'practice', channel, role: action === 'reset' ? 'supervisor' : role, action, ...(text ? { text } : {}) };
-        const assisted = useAdvisor && remaining > 0 && role === 'customer' && action === 'message';
+        const assisted = !paused && useAdvisor && remaining > 0 && role === 'customer' && action === 'message';
         if (storeCatalog && !advance) {
           const body = { ...version, channel, role: action === 'reset' ? 'supervisor' : role, action,
             catalog: 'bsc', allow_deepseek: assisted, ...(text ? { text } : {}) };
@@ -157,7 +164,7 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
         if (action === 'consult_pdf') setRoutine(service.file ? { id: key, url: URL.createObjectURL(service.file) } : null);
         if (action === 'reset') setRoutine(null);
         const feedback = next?.advice;
-        setSource(feedback?.source || '');
+        setSource(paused ? '' : feedback?.source || '');
         if (Number.isInteger(feedback?.remaining)) setRemaining(feedback.remaining);
         if (feedback?.source === 'limited') setRemaining(0);
         if (feedback?.source === 'unavailable' || feedback?.source === 'limited' || feedback?.remaining === 0 || action === 'reset') setAdvisor(false);
@@ -239,7 +246,8 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
     return () => window.clearTimeout(timer);
   }, [running, role, data?.run.version, busy, channel, base]);
   const differentCatalog = state && (state.messages.length > 0 || state.items.length > 0) && Boolean(state.store_catalog) !== storeCatalog;
-  const showInput = role === 'customer' && actions.length > 0 && !differentCatalog;
+  // En atención la clienta no tiene acciones, pero puede seguir escribiendo a la asesora.
+  const showInput = role === 'customer' && (actions.length > 0 || paused) && !differentCatalog;
   const example = storeCatalog ? 'Busco un limpiador barato' : 'Busco una crema hidratante';
   return (
     <SimulationDialog className="bsc-practice" title="bsc-practice-title" onClose={close}>
@@ -281,17 +289,17 @@ export default function Practice({ client, demo, onClose, onChange, onForbidden,
               {showInput ? <div className="bsc-practice__composer">
                 <div className="bsc-practice__advisor">
                   <div className="bsc-practice__mode">
-                    <strong>{useAdvisor ? 'IA para el catálogo' : 'Bot local activo · Gratis'}</strong>
-                    {Number.isInteger(remaining) ? <label>
+                    <strong>{paused ? 'Bot en pausa · Tu mensaje queda para la asesora' : useAdvisor ? 'IA para el catálogo' : 'Bot local activo · Gratis'}</strong>
+                    {!paused && Number.isInteger(remaining) ? <label>
                       <input type="checkbox" checked={useAdvisor} disabled={busy || remaining < 1} aria-describedby="bsc-practice-cost"
                         onChange={(event) => { setAdvisor(event.target.checked); setSource(''); }} />
                       Usar DeepSeek
                     </label> : null}
                   </div>
-                  {Number.isInteger(remaining) ? <p className="bsc-practice__cost" id="bsc-practice-cost">
+                  {!paused && Number.isInteger(remaining) ? <p className="bsc-practice__cost" id="bsc-practice-cost">
                     {remaining > 0 ? remaining + (remaining === 1 ? ' consulta disponible' : ' consultas disponibles') + ' · DeepSeek consume saldo real' : 'Sin consultas de DeepSeek disponibles'}
                   </p> : null}
-                  <p role="status">{sending ? 'Preparando respuesta…' : storeCatalog && source === 'deepseek' ? 'DeepSeek interpretó tu mensaje. Catálogo de WooCommerce.'
+                  <p role="status">{paused ? (sending ? 'Guardando mensaje…' : '') : sending ? 'Preparando respuesta…' : storeCatalog && source === 'deepseek' ? 'DeepSeek interpretó tu mensaje. Catálogo de WooCommerce.'
                     : storeCatalog && source === 'unavailable' ? 'No se pudo usar la respuesta de DeepSeek. BSC continuó en local.' : feedbackText[source]}</p>
                 </div>
                 <form onSubmit={(event) => {

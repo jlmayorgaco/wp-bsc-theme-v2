@@ -9,8 +9,10 @@
  * - reintento del mismo turno y del mismo cobro: un solo pedido y un solo vínculo pedido-carrito;
  * - importe: lo calcula el servidor; un resumen alterado no crea pedido y el enlace de Wompi cobra lo aprobado.
  *
- * Solo Local (`BSC_LOCAL_INTEGRATION=1`, host bsc.local). Correo y red bloqueados antes de cargar WordPress.
+ * Solo Local (`bot02-local-support.php`): base de loopback, llaves Wompi sintéticas y sin correo ni red.
  * Producto, clienta, carrito y pedidos son sintéticos y se borran en `finally`. No se contacta a Wompi, Meta ni a ningún modelo.
+ *
+ * Pendiente: compra como invitada (aquí solo clienta verificada).
  */
 
 use BSC\Chat\Application\Sales\WhatsAppCheckout as Checkout;
@@ -27,20 +29,9 @@ use BSC\Chat\Infrastructure\Store\WhatsAppOrder;
 use BSC\Chat\Infrastructure\Store\WompiCheckout;
 use BSC\Chat\Infrastructure\Store\WooOrders;
 
-if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
-	exit( "Local test opt-in required.\n" );
-}
-$GLOBALS['wp_filter'] = $GLOBALS['wp_filter'] ?? array();
-$GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][] = array( 'function' => static fn() => true, 'accepted_args' => 1 );
-$GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array( 'function' => static fn() => new WP_Error( 'test_network_disabled', 'blocked' ), 'accepted_args' => 3 );
-$_SERVER['HTTP_HOST'] = $_SERVER['HTTP_HOST'] ?? 'bsc.local';
-require dirname( __DIR__, 4 ) . '/wp-load.php';
-if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-	exit( "Only bsc.local is allowed.\n" );
-}
-require_once ABSPATH . 'wp-admin/includes/user.php';
+require __DIR__ . '/bot02-local-support.php';
 if ( ! class_exists( WhatsAppOrder::class ) || ! class_exists( 'BSC_Order_Stock' ) || ! Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
-	exit( "BSC Chat, inventario o HPOS no disponibles.\n" );
+	bot02_abort( 'BSC Chat, inventario o HPOS no disponibles.' );
 }
 
 global $wpdb;
@@ -60,7 +51,8 @@ $user_id = 0;
 $cart_id = wp_generate_uuid4();
 $thread_id = wp_generate_uuid4();
 $order_ids = array();
-$table = static fn( string $name ): string => $wpdb->prefix . 'bsc_chat_' . $name;
+$cron_before = bot02_cron_keys();
+$table =static fn( string $name ): string => $wpdb->prefix . 'bsc_chat_' . $name;
 $chat_orders = static fn(): int => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table( 'orders' )}` WHERE cart_id=%s", $cart_id ) );
 $marked = static fn(): array => array_map( 'intval', wc_get_orders( array( 'limit' => -1, 'return' => 'ids', 'status' => array_keys( wc_get_order_statuses() ), 'meta_key' => OrderLink::MARK_CART, 'meta_value' => $cart_id ) ) );
 
@@ -72,11 +64,35 @@ try {
 	$bot02_product->set_regular_price( 45000 );
 	$bot02_product->set_status( 'publish' );
 	$bot02_product->set_catalog_visibility( 'catalog' );
-	$bot02_product->set_manage_stock( true );
-	$bot02_product->set_stock_quantity( 10 );
 	$product_id = $bot02_product->save();
+	// Inventario dual, como en la tienda: la reserva del pedido descuenta de bodega (no usa `wc_reserved_stock`).
+	update_post_meta( $product_id, '_stock_bodega', 10 );
+	update_post_meta( $product_id, '_stock_tienda', 0 );
+	BSC_Stock::sync_stock_status( $product_id );
+	$stock = static function () use ( $product_id ): int {
+		wp_cache_delete( $product_id, 'post_meta' );
+		return BSC_Stock::get_total_stock( $product_id );
+	};
+	// Filas de metadatos del pedido tal como quedaron en HPOS: clave => veces.
+	$meta_rows = static function ( int $id ) use ( $wpdb ): array {
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, COUNT(*) AS total FROM `{$wpdb->prefix}wc_orders_meta` WHERE order_id=%d GROUP BY meta_key", $id ), ARRAY_A );
+		return array_map( 'intval', array_column( $rows, 'total', 'meta_key' ) );
+	};
+	$order_meta_check = static function ( int $id, string $step ) use ( $meta_rows ): void {
+		$rows = $meta_rows( $id );
+		$repeated = array_keys( array_filter( $rows, static fn( int $total ): bool => $total > 1 ) );
+		$attribution = array_filter( array_keys( $rows ), static fn( string $key ): bool => str_starts_with( $key, '_wc_order_attribution_' ) );
+		bot02_check( 1 === ( $rows['_bsc_chat_approved_cents'] ?? 0 ), $step . ': un solo importe aprobado en HPOS' );
+		bot02_check( array() === $repeated, $step . ': sin metadatos repetidos ' . implode( ',', $repeated ) );
+		bot02_check( array() === $attribution && 'bsc-whatsapp' === wc_get_order( $id )->get_created_via(), $step . ': el canal es solo created_via, sin atribución web añadida' );
+	};
 
-	$user_id = wp_insert_user( array( 'user_login' => 'bot02-' . wp_generate_uuid4(), 'user_pass' => wp_generate_password( 40 ), 'user_email' => 'bot02-' . wp_generate_uuid4() . '@example.invalid', 'role' => 'customer' ) );
+	$created = wp_insert_user( array( 'user_login' => 'bot02-' . wp_generate_uuid4(), 'user_pass' => wp_generate_password( 40 ), 'user_email' => 'bot02-' . wp_generate_uuid4() . '@example.invalid', 'role' => 'customer' ) );
+	// Un WP_Error convertido a entero sería la cuenta 1.
+	if ( is_wp_error( $created ) ) {
+		throw new RuntimeException( 'user_not_created' );
+	}
+	$user_id = (int) $created;
 	foreach ( array( 'first_name' => 'Ana', 'last_name' => 'Prueba', 'cedula' => '100200300' ) as $key => $value ) {
 		update_user_meta( $user_id, 'billing_' . $key, $value );
 	}
@@ -189,17 +205,40 @@ try {
 	}
 	$state = $wpdb->get_var( $wpdb->prepare( "SELECT state FROM `{$table( 'carts' )}` WHERE id=%s", $cart_id ) );
 	bot02_check( 'order_changed' === $error && array() === $marked() && 0 === $chat_orders() && 'quoted' === $state, 'importe alterado: se rechaza, se revierte el pedido y el carrito sigue cotizado' );
+	bot02_check( 10 === $stock(), 'importe alterado: existencias intactas en 10' );
 	$bot02_calls = 0;
 
-	// Nueva confirmación sobre el total vigente.
+	// Nueva confirmación sobre el total vigente. Restos de atribución de un checkout web no deben llegar al pedido del chat.
 	$before = $bot02_history;
-	$out = $turn( 'confirmo el pedido' );
+	$original_post = $_POST;
+	$original_cookie = $_COOKIE;
+	$_COOKIE['bsc_analytics_consent'] = 'granted';
+	$_POST['wc_order_attribution_source_type'] = 'utm';
+	$_POST['wc_order_attribution_utm_source'] = 'instagram';
+	try {
+		$out = $turn( 'confirmo el pedido' );
+	} finally {
+		$_POST = $original_post;
+		$_COOKIE = $original_cookie;
+	}
 	$order_id = (int) ( $out['order'] ?? 0 );
 	$order = $order_id ? wc_get_order( $order_id ) : null;
 	bot02_check( 1 === $bot02_calls && $order instanceof WC_Order && $marked() === array( $order_id ), 'confirmación vigente: un pedido' );
 	$cents = $order ? (int) round( 100 * (float) $order->get_total() ) : 0;
 	bot02_check( $changed === $cents && $changed === (int) $order->get_meta( '_bsc_chat_approved_cents' ), 'el pedido cobra el total aprobado que calculó el servidor' );
 	bot02_check( $second['place']['city'] === $order->get_shipping_city() && $second['place']['state'] === $order->get_shipping_state() && $first['place']['city'] !== $order->get_shipping_city() && 'bsc-whatsapp' === $order->get_created_via(), 'el pedido conserva el segundo destino y el canal' );
+	// Dos unidades en el carrito: 10 pasa a 8 con una sola reserva.
+	$reserved = static function () use ( $order_id ): array {
+		$out = array();
+		foreach ( wc_get_order( $order_id )->get_items() as $item ) {
+			$item->read_meta_data( true );
+			$out[] = array( (int) $item->get_meta( '_bsc_stock_bodega_qty' ), (string) $item->get_meta( '_bsc_stock_allocation_cycle' ), (string) $item->get_meta( '_bsc_stock_released' ) );
+		}
+		return $out;
+	};
+	$allocation = $reserved();
+	bot02_check( 8 === $stock() && 1 === count( $allocation ) && 2 === $allocation[0][0] && '' !== $allocation[0][1] && '' === $allocation[0][2], 'confirmación: una sola reserva de 2 unidades (10 → 8)' );
+	$order_meta_check( $order_id, 'confirmación' );
 
 	// Reintentos: el mismo «confirmo» repetido, un trabajador con historial atrasado y el mismo cobro otra vez.
 	$turn( 'confirmo el pedido' );
@@ -218,6 +257,8 @@ try {
 	$order = wc_get_order( $order_id );
 	$order->read_meta_data( true );
 	bot02_check( 1 === count( $order->get_meta( OrderLink::MARK_THREAD, false ) ) && $thread_id === $order->get_meta( OrderLink::MARK_THREAD ), 'el pedido lleva una sola marca de hilo' );
+	bot02_check( 8 === $stock() && $allocation === $reserved(), 'reintentos: las existencias siguen en 8 con la misma reserva' );
+	$order_meta_check( $order_id, 'reintentos' );
 
 	// El enlace de pago usa el total del pedido aunque el catálogo cambie después.
 	$bot02_product = wc_get_product( $product_id );
@@ -234,7 +275,9 @@ try {
 	bot02_check( false, 'error inesperado: ' . get_class( $error ) . ' ' . $error->getMessage() );
 } finally {
 	$leftover = 0;
-	foreach ( array_unique( array_merge( $order_ids, $cart_id ? $marked() : array() ) ) as $id ) {
+	// Se reúnen antes de borrar: incluye pedidos marcados que `$place` no llegó a anotar.
+	$order_ids = array_values( array_filter( array_unique( array_merge( $order_ids, $marked() ) ), static fn( int $id ): bool => $id > 0 ) );
+	foreach ( $order_ids as $id ) {
 		$order = wc_get_order( $id );
 		// Solo pedidos de este carrito sintético.
 		if ( $order && $cart_id === $order->get_meta( OrderLink::MARK_CART ) && 'bsc-whatsapp' === $order->get_created_via() ) {
@@ -242,15 +285,7 @@ try {
 			$order->delete( true );
 		}
 	}
-	foreach ( _get_cron_array() ?: array() as $timestamp => $hooks ) {
-		foreach ( $hooks as $hook => $events ) {
-			foreach ( $events as $event ) {
-				if ( array_intersect( array_map( 'intval', (array) $event['args'] ), $order_ids ) ) {
-					wp_unschedule_event( $timestamp, $hook, $event['args'] );
-				}
-			}
-		}
-	}
+	$leftover += bot02_unschedule_own_events( $cron_before, $order_ids );
 	$wpdb->delete( $table( 'orders' ), array( 'cart_id' => $cart_id ) );
 	$wpdb->delete( $table( 'lines' ), array( 'cart_id' => $cart_id ) );
 	$wpdb->delete( $table( 'carts' ), array( 'id' => $cart_id ) );
@@ -260,6 +295,7 @@ try {
 	if ( $user_id ) {
 		wp_delete_user( (int) $user_id );
 	}
+	$bot02_restore_wompi();
 	$leftover += count( $marked() ) + $chat_orders();
 	$leftover += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table( 'carts' )}` WHERE id=%s", $cart_id ) );
 	$leftover += $order_ids ? (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . $wpdb->prefix . 'wc_reserved_stock` WHERE order_id IN (' . implode( ',', array_map( 'intval', $order_ids ) ) . ')' ) : 0;
