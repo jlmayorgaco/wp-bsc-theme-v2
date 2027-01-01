@@ -111,13 +111,19 @@ function bsc_order_recovery_quote_matches( WC_Order $order, $quote ): bool {
 	}
 }
 
+/** Order key plus the revocation epoch: changing the epoch voids every claim issued before. */
+function bsc_order_recovery_claim_secret( WC_Order $order ): string {
+	$epoch = (string) $order->get_meta( '_bsc_resume_epoch', true );
+	return $order->get_order_key() . ( '' === $epoch ? '' : '|' . $epoch );
+}
+
 /** Create a short-lived, order-bound claim after current eligibility passes. */
 function bsc_order_recovery_issue_claim( WC_Order $order, $consent, $quote, int $now, int $ttl = 3600 ): string {
 	if ( '' !== bsc_order_recovery_eligibility( $order, $consent, $quote ) || $now < 1 || $ttl < 60 || $ttl > DAY_IN_SECONDS || ! function_exists( 'wp_salt' ) ) {
 		return '';
 	}
 	$payload = 'v1.' . (int) $order->get_id() . '.' . (int) $order->get_customer_id() . '.' . ( $now + $ttl );
-	$mac     = hash_hmac( 'sha256', $payload . '|' . $order->get_order_key(), wp_salt( 'auth' ) );
+	$mac     = hash_hmac( 'sha256', $payload . '|' . bsc_order_recovery_claim_secret( $order ), wp_salt( 'auth' ) );
 	return $payload . '.' . $mac;
 }
 
@@ -131,7 +137,7 @@ function bsc_order_recovery_verify_claim( string $claim, WC_Order $order, int $v
 	$owner_id  = (int) $matches[2];
 	$expires   = (int) $matches[3];
 	$payload   = 'v1.' . $order_id . '.' . $owner_id . '.' . $expires;
-	$expected  = hash_hmac( 'sha256', $payload . '|' . $order->get_order_key(), wp_salt( 'auth' ) );
+	$expected  = hash_hmac( 'sha256', $payload . '|' . bsc_order_recovery_claim_secret( $order ), wp_salt( 'auth' ) );
 	if ( $now < 1 || $viewer_id < 1 || ! hash_equals( $expected, $matches[4] ) || $order_id !== (int) $order->get_id() || $owner_id !== $viewer_id
 		|| $owner_id !== (int) $order->get_customer_id() || $expires <= $now || $expires - $now > DAY_IN_SECONDS ) {
 		return false;

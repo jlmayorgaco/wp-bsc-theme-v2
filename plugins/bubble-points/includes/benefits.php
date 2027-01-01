@@ -320,6 +320,10 @@ if ( ! function_exists( 'bsc_bp_render_reconciliation_panel' ) ) {
 				echo '</tbody></table>';
 			}
 		}
-		echo '<p><a class="button" href="' . esc_url( $url ) . '">Revisar movimientos</a></p></section>';
+		echo '<p><a class="button" href="' . esc_url( $url ) . '">Revisar movimientos</a></p>';
+		if ( function_exists( 'bsc_bp_render_aggregate_metrics' ) ) {
+			bsc_bp_render_aggregate_metrics();
+		}
+		echo '</section>';
 	}
 }
