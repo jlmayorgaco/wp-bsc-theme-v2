@@ -125,6 +125,12 @@ function bsc_cart_event_item( array $line, int $quantity ): array {
 		return array();
 	}
 	$item = bsc_ga4_get_product_item( $product, $quantity );
+	if ( ! empty( $line['key'] ) && function_exists( 'bsc_product_list_for_line' ) ) {
+		$list = bsc_product_list_for_line( $line['key'], (int) ( $line['product_id'] ?? 0 ) );
+		if ( $list ) {
+			$item['item_list_id'] = $list;
+		}
+	}
 	if ( isset( $line['line_total'] ) && ! empty( $line['quantity'] ) ) {
 		$item['price'] = (float) $line['line_total'] / (int) $line['quantity'];
 	}

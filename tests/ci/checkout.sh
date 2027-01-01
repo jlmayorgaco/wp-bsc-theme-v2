@@ -54,6 +54,13 @@ for suite in order-stock-reuse funnel-integration ga4-commerce-integration wompi
 done
 if ((failed)); then exit 1; fi
 
+# Synthetic catalog, consented selections, private purchasing inputs and editorial drafts.
+for suite in skin-guide-cases-integration sold-out-alternatives-integration stock-alerts-integration stock-alerts-cases-integration seo-demand-drafts-integration; do
+  echo "Catalog / $suite"
+  BSC_LOCAL_INTEGRATION=1 HTTP_HOST=bsc.local HTTPS=on php "$site/wp-content/themes/wp-bsc-theme-v2/tests/$suite.php" | tee "$root/$suite.log"
+  grep -q '^PASS ' "$root/$suite.log"
+done
+
 # Terminate TLS on loopback so browser cookies behave like the local test site.
 sudo apt-get install -y nginx
 echo '127.0.0.1 bsc.local' | sudo tee -a /etc/hosts >/dev/null

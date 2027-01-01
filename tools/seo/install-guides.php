@@ -3,6 +3,7 @@
  * Explicit provisioning only, never triggered by a page view or a deploy.
  * On the local fixture: BSC_LOCAL_INTEGRATION=1 php tools/seo/install-guides.php publish
  * On WordPress: wp eval-file /private/path/install-guides.php draft|publish
+ * Editorial batch #351: draft demanda (no bulk publication).
  */
 if ( PHP_SAPI !== 'cli' ) {
 	exit( 1 );
@@ -22,6 +23,12 @@ if ( 'publish' === $mode && ! function_exists( 'bsc_guide_kind' ) ) {
 	throw new RuntimeException( 'Primero publica y valida la plantilla de guías.' );
 }
 $copy = require __DIR__ . '/guide-copy.php';
+if ( isset( $args[1] ) ) {
+	if ( 'demanda' !== $args[1] || 'draft' !== $mode || count( $args ) !== 2 ) {
+		throw new RuntimeException( 'El lote editorial solo admite draft demanda.' );
+	}
+	$copy = array( 'blog' => $copy['blog'] ) + ( require __DIR__ . '/guide-drafts.php' );
+}
 $planned = array();
 foreach ( $copy as $slug => list( $title, $intro, $body ) ) {
 	$role = array( 'blog' => 'index', 'asesoria-skincare' => 'service' )[ $slug ] ?? 'article';

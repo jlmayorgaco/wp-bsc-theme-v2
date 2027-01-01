@@ -234,7 +234,7 @@ function bsc_skin_guide_list_html( array $products, array $reasons, array &$item
 		$items[]       = $item;
 		?>
 		<li class="bsc-skin-guide__item">
-			<a data-bsc-guide-item="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( $product->get_permalink() ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+			<a data-bsc-guide-item="<?php echo esc_attr( $item['item_id'] ); ?>" href="<?php echo esc_url( add_query_arg( 'bsc_list', 'skin_guide', $product->get_permalink() ) ); ?>" referrerpolicy="no-referrer"><?php echo esc_html( $product->get_name() ); ?></a>
 			<span class="bsc-skin-guide__price"><?php echo wp_kses_post( bsc_get_product_available_price_html( $product ) ); ?></span>
 			<span class="bsc-skin-guide__stock"><?php echo esc_html( bsc_skin_guide_stock_text( $product ) ); ?><?php echo $product->is_type( 'variable' ) ? ' · varias presentaciones' : ''; ?></span>
 			<?php if ( ! empty( $reasons[ $product->get_id() ] ) ) : ?>

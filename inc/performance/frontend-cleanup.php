@@ -138,7 +138,7 @@ function bsc_should_bypass_page_cache(): bool {
 		return true;
 	}
 
-	foreach ( array( 'wc-ajax', 'bsc_option', 'bsc_alt', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
+	foreach ( array( 'wc-ajax', 'bsc_option', 'bsc_alt', 'bsc_list', 'add-to-cart', 'order-pay', 'key', 'routine_run', 'bsc_recover_cart', 'taller_resultado', 'bsc_wompi_transaction_id', 'transaction_id' ) as $query_arg ) {
 		if ( isset( $_GET[ $query_arg ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Cache routing only; no state is changed.
 			return true;
 		}
