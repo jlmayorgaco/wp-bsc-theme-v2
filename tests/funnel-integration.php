@@ -79,7 +79,16 @@ remove_filter( 'bsc_funnel_internal_traffic', '__return_true' );
 
 // Pedido con Wompi: intento, regreso tardío, aprobación.
 $visitor( true );
+$_GET = array( 'utm_source' => 'instagram', 'utm_medium' => 'social', 'utm_campaign' => 'prueba-bi02' );
+$links = static fn() => array( array( 'source' => 'instagram', 'medium' => 'social', 'campaign' => 'prueba-bi02' ) );
+add_filter( 'pre_option_' . BSC_CAMPAIGN_LINKS_OPTION, $links );
 $ep = bsc_funnel_current_episode( true );
+remove_filter( 'pre_option_' . BSC_CAMPAIGN_LINKS_OPTION, $links );
+$_GET['utm_campaign'] = 'direccion-privada';
+$c( 'Instagram / Sin campaña reconocida' === bsc_funnel_entry(), 'no se atribuye texto libre de la URL' );
+$_GET['utm_source'] = array( 'no-es-un-canal' );
+$c( 'Sin canal reconocido' === bsc_funnel_entry(), 'un parámetro no escalar se descarta' );
+$_GET = array( 'utm_source' => 'google', 'utm_medium' => 'cpc' );
 $raw = bsc_funnel_cookie_raw();
 $o = $make();
 bsc_funnel_order_created( $o->get_id() );
@@ -139,12 +148,17 @@ $c( 1 === $total( 'error' ) && 2 === $total( 'payment_attempt' ), 'el pago no ap
 // Informe y cobertura.
 $today = current_time( 'Y-m-d' );
 $r = bsc_funnel_report( $today, $today, 4 );
+$entry = $r['entries']['Instagram / prueba-bi02'] ?? array();
+$c( 1 === ( $entry['session'] ?? 0 ) && 1 === ( $entry['payment_attempt'] ?? 0 ), 'se conserva la campaña inicial aunque cambie la URL y se repita el intento' );
+$c( 1 === ( $entry['wompi_return'] ?? 0 ) && 1 === ( $entry['approved'] ?? 0 ), 'el regreso tardío y el pago siguen en la campaña original' );
+$c( ! str_contains( wp_json_encode( $r ), 'direccion-privada' ) && 1 === array_sum( array_column( $r['entries'], 'approved' ) ), 'sin texto libre ni duplicación de ventas entre campañas' );
 $c( $r['rows']['product']['count'] === $total( 'product' ) && $r['rows']['approved']['count'] === 1, 'el informe suma por etapa' );
 $c( 25.0 === $r['coverage'] && 4 === $r['paid_web'], 'cobertura de enlace = pagos ligados / pagos de WooCommerce' );
 $c( 50.0 === $r['rows']['payment_attempt']['step_pct'] || is_float( $r['rows']['payment_attempt']['step_pct'] ), 'conversión por etapa calculada' );
 $r2 = bsc_funnel_report( gmdate( 'Y-m-d', strtotime( $today . ' -10 days' ) ), gmdate( 'Y-m-d', strtotime( $today . ' -5 days' ) ), 0 );
 $c( 0 === $r2['rows']['session']['count'] && 0.0 === $r2['coverage'], 'el rango de fechas excluye otros días' );
 ob_start(); bsc_reports_tab_embudo(); $html = ob_get_clean();
+$c( str_contains( $html, 'Instagram / prueba-bi02' ), 'el informe muestra el canal y la campaña' );
 $c( false !== strpos( $html, 'Cobertura de enlace' ) && false === strpos( $html, $raw ), 'la pestaña se dibuja sin identificadores' );
 if ( ! function_exists( 'bsc_get_report_tabs' ) ) { require_once get_template_directory() . '/admin/bsc-reports-page.php'; }
 $c( isset( bsc_get_report_tabs()['embudo'] ), 'Informes tiene la pestaña Embudo de compra' );
