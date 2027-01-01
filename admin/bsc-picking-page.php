@@ -8,6 +8,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/bsc-picking-guides.php';
+
 const BSC_PICKING_LINE_META    = '_bsc_picking_check';
 const BSC_PICKING_ERROR_META   = '_bsc_picking_scan_error';
 const BSC_PICKING_RELEASE_META = '_bsc_picking_released';
@@ -181,7 +183,7 @@ function bsc_picking_blocker_label( string $code ): string {
 		'payment'         => 'Pago sin acreditar o pedido fuera de preparación',
 		'no_goods'        => 'No tiene mercancía para alistar',
 		'unverified'      => 'Faltan líneas por verificar',
-		'scan_error'      => 'Escaneo erróneo: el código no coincide con la línea',
+		'scan_error'      => 'Escaneo erróneo: el código o la cantidad no coinciden con la línea',
 		'address_missing' => 'Falta la dirección de entrega',
 		'address_change'  => 'Cambio de dirección pendiente: revisa el chat',
 		'address_changed' => 'La dirección cambió después de empezar a preparar: revísala antes de autorizar',
@@ -191,10 +193,11 @@ function bsc_picking_blocker_label( string $code ): string {
 
 /**
  * Verifica una línea con el código escaneado. Un código distinto marca el error y no cambia inventario.
+ * Con `$counted` (unidades contadas en bodega, como en la pantalla) una cantidad distinta también detiene la salida.
  *
  * @return array{ok:bool,code:string}
  */
-function bsc_picking_verify_line( WC_Order $order, int $item_id, string $scanned ): array {
+function bsc_picking_verify_line( WC_Order $order, int $item_id, string $scanned, ?int $counted = null ): array {
 	$item = $order->get_item( $item_id );
 	if ( ! $item instanceof WC_Order_Item_Product || bsc_picking_item_is_workshop( $item ) ) {
 		return array( 'ok' => false, 'code' => 'not_found' );
@@ -205,15 +208,16 @@ function bsc_picking_verify_line( WC_Order $order, int $item_id, string $scanned
 	$scanned  = strtoupper( trim( sanitize_text_field( $scanned ) ) );
 	$expected = bsc_picking_expected_code( $item );
 	$user     = get_current_user_id();
-	if ( '' === $scanned || '' === $expected || $scanned !== $expected ) {
-		$item->update_meta_data( BSC_PICKING_ERROR_META, array( 'scanned' => $scanned, 'user' => $user, 'at' => time() ) );
+	$wrong_code = '' === $scanned || '' === $expected || $scanned !== $expected;
+	if ( $wrong_code || ( null !== $counted && $counted !== (int) $item->get_quantity() ) ) {
+		$item->update_meta_data( BSC_PICKING_ERROR_META, array( 'scanned' => $scanned, 'counted' => $counted, 'user' => $user, 'at' => time() ) );
 		$item->delete_meta_data( BSC_PICKING_LINE_META );
 		$item->save();
 		// A wrong scan withdraws any earlier release: after fixing the line the team must authorize again.
 		$order->delete_meta_data( BSC_PICKING_RELEASE_META );
 		$order->save();
-		$order->add_order_note( sprintf( 'Picking: escaneo erróneo en «%s». Se detuvo la salida; el inventario no cambió.', $item->get_name() ) );
-		return array( 'ok' => false, 'code' => 'mismatch' );
+		$order->add_order_note( sprintf( 'Picking: %s en «%s». Se detuvo la salida; el inventario no cambió.', $wrong_code ? 'escaneo erróneo' : 'cantidad contada distinta', $item->get_name() ) );
+		return array( 'ok' => false, 'code' => $wrong_code ? 'mismatch' : 'quantity' );
 	}
 	$item->update_meta_data( BSC_PICKING_LINE_META, array( 'fingerprint' => bsc_picking_line_fingerprint( $item ), 'user' => $user, 'at' => time() ) );
 	$item->delete_meta_data( BSC_PICKING_ERROR_META );
@@ -392,7 +396,10 @@ function bsc_picking_handle_post(): void {
 	$result   = 'not_found';
 	if ( $order instanceof WC_Order && 'shop_order' === $order->get_type() ) {
 		if ( 'verify' === $step ) {
-			$result = bsc_picking_verify_line( $order, absint( wp_unslash( $_POST['item_id'] ?? 0 ) ), sanitize_text_field( wp_unslash( $_POST['scan'] ?? '' ) ) )['code'];
+			$counted = isset( $_POST['counted'] ) ? absint( wp_unslash( $_POST['counted'] ) ) : null;
+			$result  = bsc_picking_verify_line( $order, absint( wp_unslash( $_POST['item_id'] ?? 0 ) ), sanitize_text_field( wp_unslash( $_POST['scan'] ?? '' ) ), $counted )['code'];
+		} elseif ( in_array( $step, bsc_picking_guides_steps(), true ) ) {
+			$result = bsc_picking_guides_handle( $order, $step, wp_unslash( $_POST ) ); // Cada campo se valida en el módulo de guías.
 		} elseif ( 'release' === $step ) {
 			$release = bsc_picking_release( $order );
 			$result  = $release['ok'] ? 'released' : 'blocked';
@@ -456,7 +463,8 @@ function bsc_render_picking_page(): void {
 		'denied'      => array( 'error', 'No tienes permiso para cambiar el encargo.' ),
 		'payment'    => array( 'error', 'El pago de este pedido no está acreditado.' ),
 		'not_found'  => array( 'error', 'No se encontró el pedido o la línea.' ),
-	);
+		'quantity'   => array( 'error', 'La cantidad contada no coincide con la línea. Se detuvo la salida y el inventario no cambió.' ),
+	) + bsc_picking_guides_messages();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Solo elige un aviso fijo; no cambia datos.
 	$result = isset( $_GET['bsc_picking_result'] ) ? sanitize_key( wp_unslash( $_GET['bsc_picking_result'] ) ) : '';
 	?>
@@ -521,7 +529,7 @@ function bsc_render_picking_page(): void {
 											$order,
 											'verify',
 											'Verificar',
-											'<input type="hidden" name="item_id" value="' . esc_attr( (string) $item->get_id() ) . '"><input type="text" name="scan" required autocomplete="off" placeholder="SKU">'
+											'<input type="hidden" name="item_id" value="' . esc_attr( (string) $item->get_id() ) . '"><input type="text" name="scan" required autocomplete="off" aria-label="SKU escaneado" placeholder="SKU"><input type="number" name="counted" required min="1" step="1" aria-label="Unidades contadas" placeholder="Unidades">'
 										);
 										?>
 									<?php endif; ?>
@@ -539,7 +547,11 @@ function bsc_render_picking_page(): void {
 					);
 					?>
 					<?php if ( $released ) : ?>
-						<p><strong>Salida autorizada.</strong></p>
+						<?php
+						$release = (array) $order->get_meta( BSC_PICKING_RELEASE_META, true );
+						$actor   = get_userdata( (int) ( $release['user'] ?? 0 ) );
+						?>
+						<p><strong>Salida autorizada.</strong> Por <?php echo esc_html( $actor ? $actor->display_name : 'usuario #' . (int) ( $release['user'] ?? 0 ) ); ?> el <?php echo esc_html( wp_date( 'Y-m-d H:i', (int) ( $release['at'] ?? 0 ) ) ); ?>.</p>
 					<?php else : ?>
 						<?php if ( array() !== $blockers ) : ?>
 							<ul>
@@ -554,6 +566,7 @@ function bsc_render_picking_page(): void {
 							<?php echo bsc_picking_post_form( $order, 'release', 'Autorizar salida' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
 						<?php endif; ?>
 					<?php endif; ?>
+					<?php echo bsc_picking_guides_render( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML armado con esc_*. ?>
 				</div>
 			</div>
 		<?php endforeach; ?>

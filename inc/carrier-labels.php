@@ -6,8 +6,8 @@
  *   `.invalid`, así que hoy únicamente habla con el proveedor simulado (`bsc_carrier_sandbox_enabled`, también apagado).
  *   La integración con una transportadora real queda pendiente de contrato.
  * - Una referencia estable por pedido, paquete e intento (`BSC-{pedido}-P{paquete}-A{intento}`) viaja como `Idempotency-Key`.
- * - Doble clic o dos solicitudes a la vez: un candado por paquete (`BSC_DB_Lock`) y el estado `requested` guardado antes de
- *   llamar al proveedor. La segunda solicitud recibe «en curso» o la guía ya emitida; nunca emite otra.
+ * - Doble clic o dos solicitudes a la vez: candados por pedido y por paquete (`BSC_DB_Lock`) y el estado `requested` guardado
+ *   antes de llamar al proveedor. La segunda solicitud recibe «en curso» o la guía ya emitida; nunca emite otra.
  * - Timeout después de solicitar: se consulta al proveedor por la referencia antes de cualquier reintento. Si existe, se adopta.
  *   Si la consulta no es concluyente, el paquete pasa a revisión y no se reintenta solo.
  * - Solo pasa a guía el bulto autorizado por picking (LOG-01). Las guías no se publican a la clienta ni tocan `_bsc_tracking_code`.
@@ -227,9 +227,11 @@ function bsc_label_adopt( WC_Order $order, int $parcel, array $data, array $guid
 			'issued_at' => time(),
 			'how'       => $how,
 			'reason'    => '',
+			// No hay transportadora real integrada: toda guía registrada aquí es de ensayo.
+			'test'      => true,
 		)
 	);
-	bsc_label_save_parcel( $order, $parcel, $data, sprintf( 'Guía %s del paquete %d registrada (%s). Flete cargado: %d COP.', $guide['guide'], $parcel, $how, $guide['cost'] ) );
+	bsc_label_save_parcel( $order, $parcel, $data, sprintf( 'Guía de PRUEBA %s del paquete %d registrada (%s). Flete cargado: %d COP.', $guide['guide'], $parcel, $how, $guide['cost'] ) );
 	return $data;
 }
 
@@ -254,6 +256,29 @@ function bsc_label_validate( WC_Order $order, int $parcel ) {
 }
 
 /**
+ * Ejecuta `$callback` sin que otra solicitud escriba las guías del pedido. Todos los paquetes viven en un mismo metadato que
+ * se reescribe entero: el candado por pedido evita que un paquete borre el estado de otro. Sin espera.
+ *
+ * @return mixed|WP_Error
+ */
+function bsc_label_locked( int $order_id, int $parcel, callable $callback ) {
+	$held = array();
+	try {
+		foreach ( array( 'carrier-label-order:' . $order_id, 'carrier-label:' . $order_id . ':' . $parcel ) as $lock ) {
+			if ( ! BSC_DB_Lock::acquire( $lock, 0 ) ) {
+				return new WP_Error( 'bsc_label_busy', 'Ya hay una solicitud de guía en curso para este pedido.' );
+			}
+			$held[] = $lock;
+		}
+		return $callback();
+	} finally {
+		foreach ( array_reverse( $held ) as $lock ) {
+			BSC_DB_Lock::release( $lock );
+		}
+	}
+}
+
+/**
  * Cotiza el paquete autorizado. No crea guía ni cambia el estado; guarda la última cotización.
  *
  * @return array{cost:int}|WP_Error
@@ -263,21 +288,29 @@ function bsc_label_quote( WC_Order $order, int $parcel = 1 ) {
 	if ( is_wp_error( $valid ) ) {
 		return $valid;
 	}
-	$lines = bsc_label_parcel_contents( $order );
-	if ( null === $lines ) {
-		return new WP_Error( 'bsc_label_not_authorized', 'El paquete no tiene salida autorizada en picking.' );
-	}
-	$payload = bsc_label_payload( $order, $lines, bsc_label_reference( $order->get_id(), $parcel, 1 ) );
-	unset( $payload['reference'] );
-	$r    = bsc_label_http( 'POST', '/quotes', $payload );
-	$cost = $r['data']['cost'] ?? null;
-	if ( 'response' !== $r['outcome'] || 200 !== $r['code'] || ! is_numeric( $cost ) || (int) $cost < 0 ) {
-		return new WP_Error( 'bsc_label_quote', 'El operador no devolvió una cotización.' );
-	}
-	$data          = bsc_label_get_parcel( $order, $parcel );
-	$data['quote'] = array( 'cost' => (int) $cost, 'at' => time() );
-	bsc_label_save_parcel( $order, $parcel, $data );
-	return array( 'cost' => (int) $cost );
+	$order_id = (int) $order->get_id();
+	return bsc_label_locked( $order_id, $parcel, static function () use ( $order_id, $parcel ) {
+		// La copia recibida puede ser anterior a otra emisión: se guarda siempre sobre el pedido releído.
+		$order = bsc_label_fresh_order( $order_id );
+		if ( null === $order ) {
+			return new WP_Error( 'bsc_label_order', 'Pedido no encontrado.' );
+		}
+		$lines = bsc_label_parcel_contents( $order );
+		if ( null === $lines ) {
+			return new WP_Error( 'bsc_label_not_authorized', 'El paquete no tiene salida autorizada en picking.' );
+		}
+		$payload = bsc_label_payload( $order, $lines, bsc_label_reference( $order_id, $parcel, 1 ) );
+		unset( $payload['reference'] );
+		$r    = bsc_label_http( 'POST', '/quotes', $payload );
+		$cost = $r['data']['cost'] ?? null;
+		if ( 'response' !== $r['outcome'] || 200 !== $r['code'] || ! is_numeric( $cost ) || (int) $cost < 0 ) {
+			return new WP_Error( 'bsc_label_quote', 'El operador no devolvió una cotización.' );
+		}
+		$data          = bsc_label_get_parcel( $order, $parcel );
+		$data['quote'] = array( 'cost' => (int) $cost, 'at' => time() );
+		bsc_label_save_parcel( $order, $parcel, $data );
+		return array( 'cost' => (int) $cost );
+	} );
 }
 
 /**
@@ -295,11 +328,7 @@ function bsc_label_issue( WC_Order $order, int $parcel = 1, int $actor = 0 ) {
 		return $valid;
 	}
 	$order_id = (int) $order->get_id();
-	$lock     = 'carrier-label:' . $order_id . ':' . $parcel;
-	if ( ! BSC_DB_Lock::acquire( $lock, 0 ) ) {
-		return new WP_Error( 'bsc_label_busy', 'Ya hay una solicitud de guía en curso para este paquete.' );
-	}
-	try {
+	return bsc_label_locked( $order_id, $parcel, static function () use ( $order_id, $parcel, $actor ) {
 		$order = bsc_label_fresh_order( $order_id );
 		if ( null === $order ) {
 			return new WP_Error( 'bsc_label_order', 'Pedido no encontrado.' );
@@ -366,9 +395,7 @@ function bsc_label_issue( WC_Order $order, int $parcel = 1, int $actor = 0 ) {
 			return bsc_label_public( $data, 'pending' );
 		}
 		return bsc_label_public( bsc_label_to_review( $order, $parcel, $data, 'timeout sin respuesta concluyente' ), 'review' );
-	} finally {
-		BSC_DB_Lock::release( $lock );
-	}
+	} );
 }
 
 /**
@@ -381,12 +408,9 @@ function bsc_label_resolve_review( WC_Order $order, int $parcel, string $action,
 	if ( $parcel < 1 || $parcel > BSC_LABEL_MAX_PARCELS ) {
 		return new WP_Error( 'bsc_label_parcel', 'Paquete no válido.' );
 	}
-	$lock = 'carrier-label:' . (int) $order->get_id() . ':' . $parcel;
-	if ( ! BSC_DB_Lock::acquire( $lock, 0 ) ) {
-		return new WP_Error( 'bsc_label_busy', 'Ya hay una solicitud de guía en curso para este paquete.' );
-	}
-	try {
-		$order = bsc_label_fresh_order( (int) $order->get_id() );
+	$order_id = (int) $order->get_id();
+	return bsc_label_locked( $order_id, $parcel, static function () use ( $order_id, $parcel, $action, $guide, $cost ) {
+		$order = bsc_label_fresh_order( $order_id );
 		$data  = null === $order ? array() : bsc_label_get_parcel( $order, $parcel );
 		if ( 'review' !== ( $data['state'] ?? '' ) ) {
 			return new WP_Error( 'bsc_label_not_review', 'El paquete no está en revisión.' );
@@ -405,9 +429,7 @@ function bsc_label_resolve_review( WC_Order $order, int $parcel, string $action,
 			return bsc_label_public( $data, 'released' );
 		}
 		return new WP_Error( 'bsc_label_action', 'Acción no válida.' );
-	} finally {
-		BSC_DB_Lock::release( $lock );
-	}
+	} );
 }
 
 /**

@@ -18,6 +18,74 @@ final class BSC_Return_Case {
 	public static function init(): void {
 		add_filter( 'woocommerce_order_actions', array( __CLASS__, 'order_action' ), 20, 2 );
 		add_action( 'woocommerce_order_action_' . self::ACTION, array( __CLASS__, 'run_order_action' ) );
+		add_action( 'woocommerce_create_refund', array( __CLASS__, 'guard_refund_quantities' ), 5, 2 );
+	}
+
+	/**
+	 * Ninguna línea puede devolver más unidades de las vendidas, sumando los reembolsos anteriores.
+	 * WooCommerce solo limita el monto. Cuando corre `woocommerce_create_refund` este reembolso puede estar ya
+	 * guardado, por eso se excluye por ID. Al capturar la excepción, WooCommerce lo elimina y `wc_create_refund()`
+	 * devuelve WP_Error antes de la pasarela, el stock y los puntos.
+	 *
+	 * @param WC_Order_Refund $refund Reembolso en curso, quizá ya persistido.
+	 * @param array           $args   Argumentos de `wc_create_refund()`.
+	 * @throws Exception Si la cantidad excede la vendida.
+	 */
+	public static function guard_refund_quantities( $refund, $args ): void {
+		$order = wc_get_order( absint( $args['order_id'] ?? 0 ) );
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+		$returned = null;
+		foreach ( (array) ( $args['line_items'] ?? array() ) as $item_id => $line ) {
+			$qty  = abs( (float) ( $line['qty'] ?? 0 ) );
+			$item = $qty > 0 ? $order->get_item( (int) $item_id ) : false;
+			if ( ! $item instanceof WC_Order_Item_Product ) {
+				continue;
+			}
+			$returned = $returned ?? self::returned_quantities( $order, (int) $refund->get_id() );
+			if ( $qty + ( $returned[ (int) $item_id ] ?? 0 ) > (float) $item->get_quantity() ) {
+				throw new Exception( 'La cantidad a devolver supera lo despachado en esa línea.' );
+			}
+		}
+	}
+
+	/** Unidades ya devueltas por línea del pedido, sin contar el reembolso `$skip_id`. */
+	private static function returned_quantities( WC_Order $order, int $skip_id ): array {
+		// La lista en caché no debe quedar atrasada ni conservar el reembolso en curso, que puede terminar eliminado.
+		$cache = WC_Cache_Helper::get_cache_prefix( 'orders' ) . 'refunds' . $order->get_id();
+		wp_cache_delete( $cache, 'orders' );
+		$refunds = $order->get_refunds();
+		wp_cache_delete( $cache, 'orders' );
+
+		$totals = array();
+		foreach ( $refunds as $previous ) {
+			if ( (int) $previous->get_id() === $skip_id ) {
+				continue;
+			}
+			foreach ( $previous->get_items() as $line ) {
+				$item_id            = (int) $line->get_meta( '_refunded_item_id', true );
+				$totals[ $item_id ] = ( $totals[ $item_id ] ?? 0 ) + abs( (float) $line->get_quantity() );
+			}
+		}
+		return $totals;
+	}
+
+	/** Lo que impide cerrar: casos de envío abiertos o guías sin respuesta concluyente. */
+	public static function pending( WC_Order $order ): array {
+		$pending = array();
+		if ( function_exists( 'bsc_shipment_order_has_open_claim' ) && bsc_shipment_order_has_open_claim( $order ) ) {
+			$pending[] = 'caso de envío abierto';
+		}
+		if ( function_exists( 'bsc_label_get_parcels' ) ) {
+			foreach ( bsc_label_get_parcels( $order ) as $parcel ) {
+				if ( in_array( $parcel['state'] ?? '', array( 'requested', 'review' ), true ) ) {
+					$pending[] = 'guía sin resolver';
+					break;
+				}
+			}
+		}
+		return $pending;
 	}
 
 	/** @return array|null Foto de auditoría guardada, o null si el caso no está cerrado. */
@@ -46,6 +114,10 @@ final class BSC_Return_Case {
 			$refunds = $order->get_refunds();
 			if ( ! $refunds ) {
 				return new WP_Error( 'return_case_no_refund', 'El pedido no tiene reembolsos: no hay devolución que cerrar.' );
+			}
+			$pending = self::pending( $order );
+			if ( $pending ) {
+				return new WP_Error( 'return_case_pending', 'Hay pendientes antes de cerrar: ' . implode( ', ', $pending ) . '.', $pending );
 			}
 
 			// Revertir el crédito comercial antes de cerrar: el libro de puntos debe reflejar lo reembolsado.
