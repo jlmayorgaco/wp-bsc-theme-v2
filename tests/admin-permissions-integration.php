@@ -135,6 +135,23 @@ try {
 
 	// ---- Registro de menús como administrador ----
 	wp_set_current_user( $admin_id );
+	$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+	$nonce = wp_create_nonce( 'bsc_reports_clear_cache' );
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$_GET = array( 'bsc_clear_report_cache' => 1, 'bsc_clear_report_cache_nonce' => $nonce );
+	$c( ! bsc_reports_clear_cache_requested(), 'un enlace con nonce válido no borra la caché' );
+	$_GET = array();
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+	$_POST['bsc_clear_report_cache_nonce'] = 'invalid';
+	$c( ! bsc_reports_clear_cache_requested(), 'se rechaza la limpieza sin nonce válido' );
+	$_POST['bsc_clear_report_cache_nonce'] = $nonce;
+	$c( bsc_reports_clear_cache_requested(), 'el administrador puede recalcular el informe por POST' );
+	wp_set_current_user( $users['subscriber'] );
+	$_POST['bsc_clear_report_cache_nonce'] = wp_create_nonce( 'bsc_reports_clear_cache' );
+	$c( ! bsc_reports_clear_cache_requested(), 'un suscriptor con nonce propio no puede borrar la caché' );
+	unset( $_POST['bsc_clear_report_cache_nonce'] );
+	$_SERVER['REQUEST_METHOD'] = $method;
+	wp_set_current_user( $admin_id );
 	set_current_screen( 'dashboard' );
 	do_action( 'admin_menu' );
 	global $submenu;

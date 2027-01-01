@@ -26,6 +26,24 @@ bsc_check_r329( str_contains( $routing, 'status_header( 503 )' ) && str_contains
 bsc_check_r329( has_action( 'template_redirect', 'bsc_maybe_render_parking_page' ) === 0, 'Parking guard runs on template_redirect only (no AJAX/REST/cron/admin)' );
 bsc_check_r329( function_exists( 'bsc_is_parking_page_crawler_resource_request' ), 'robots.txt bypass exists' );
 bsc_check_r329( ! bsc_is_parking_page_crawler_resource_request(), 'A normal request is not treated as robots.txt' );
+$uri = $_SERVER['REQUEST_URI'] ?? '/';
+$user_id = get_current_user_id();
+try {
+	wp_set_current_user( 0 );
+	bsc_check_r329( ! bsc_current_user_can_bypass_parking_page(), 'A visitor cannot bypass maintenance' );
+	foreach ( array( '/login/', '/mi-cuenta/lost-password/', '/wp-login.php?action=rp', '/register/' ) as $path ) {
+		$_SERVER['REQUEST_URI'] = $path;
+		bsc_check_r329( bsc_is_parking_page_auth_request(), 'Account route stays available: ' . $path );
+	}
+	$_SERVER['REQUEST_URI'] = '/shop/';
+	bsc_check_r329( ! bsc_is_parking_page_auth_request(), 'Shop is not an account route' );
+	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
+	bsc_check_r329( bsc_current_user_can_bypass_parking_page(), 'An administrator can inspect the shop during maintenance' );
+} finally {
+	$_SERVER['REQUEST_URI'] = $uri;
+	wp_set_current_user( $user_id );
+}
 
 // 2. Search cache version hooks.
 foreach ( array( 'woocommerce_product_set_stock', 'woocommerce_variation_set_stock', 'woocommerce_product_set_stock_status', 'woocommerce_variation_set_stock_status', 'save_post_product', 'trashed_post', 'deleted_post' ) as $hook ) {

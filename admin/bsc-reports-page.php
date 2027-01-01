@@ -340,6 +340,14 @@ function bsc_render_reports_page(): void {
 }
 
 // Tab: Ventas
+function bsc_reports_clear_cache_requested(): bool {
+	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! isset( $_POST['bsc_clear_report_cache_nonce'] ) || ! is_string( $_POST['bsc_clear_report_cache_nonce'] ) ) {
+		return false;
+	}
+	return bsc_current_user_has_bsc_page_access( 'bsc-reports' )
+		&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bsc_clear_report_cache_nonce'] ) ), 'bsc_reports_clear_cache' );
+}
+
 function bsc_reports_tab_ventas(): void {
     // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only sales report filters.
 	$now        = current_datetime();
@@ -381,8 +389,7 @@ function bsc_reports_tab_ventas(): void {
 	$cache_key = 'bsc_report_v2_' . md5( wp_json_encode( $orders_args ) . WC_Cache_Helper::get_transient_version( 'orders' ) );
 	$data      = get_transient( $cache_key );
 
-	$clear_cache_nonce = isset( $_GET['bsc_clear_report_cache_nonce'] ) ? sanitize_text_field( wp_unslash( $_GET['bsc_clear_report_cache_nonce'] ) ) : '';
-	if ( isset( $_GET['bsc_clear_report_cache'] ) && wp_verify_nonce( $clear_cache_nonce, 'bsc_reports_clear_cache' ) ) {
+	if ( bsc_reports_clear_cache_requested() ) {
 		delete_transient( $cache_key );
 		$data = false;
 	}
@@ -486,13 +493,6 @@ function bsc_reports_tab_ventas(): void {
 		),
 		admin_url( 'admin.php' )
 	);
-	$clear_cache_url = add_query_arg(
-		array(
-			'tab'                          => 'ventas',
-			'bsc_clear_report_cache'       => '1',
-			'bsc_clear_report_cache_nonce' => wp_create_nonce( 'bsc_reports_clear_cache' ),
-		)
-	);
 	?>
 
 	<!-- Filters -->
@@ -558,9 +558,11 @@ function bsc_reports_tab_ventas(): void {
 	<div class="bsc-admin-reports__summary-bar bsc-admin-toolbar">
 		<span class="bsc-admin-reports__summary-text">
 			<?php echo esc_html( $date_start ); ?> al <?php echo esc_html( $date_end ); ?>
-			&nbsp;|&nbsp;
-			<a href="<?php echo esc_url( $clear_cache_url ); ?>">Limpiar cache</a>
 		</span>
+		<form method="post">
+			<?php wp_nonce_field( 'bsc_reports_clear_cache', 'bsc_clear_report_cache_nonce', false ); ?>
+			<button class="button" type="submit">Limpiar caché del informe</button>
+		</form>
 		<a href="<?php echo esc_url( $export_url ); ?>" class="button">Exportar CSV</a>
 		<span class="description"><?php echo esc_html( sprintf( 'Máximo %d días y %d pedidos por archivo.', bsc_reports_export_max_days(), bsc_reports_export_max_rows() ) ); ?></span>
 	</div>
