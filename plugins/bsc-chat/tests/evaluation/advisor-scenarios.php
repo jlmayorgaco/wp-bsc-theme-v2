@@ -50,12 +50,20 @@ final class AdvisorEvaluation {
 	/** Los seis escenarios que exige BOT-01. */
 	public const REQUIRED = array( 'negacion', 'producto_ambiguo', 'piel_sensible', 'pago_incierto', 'ultima_unidad', 'proveedor_caido' );
 
+	/** Mínimo de escenarios y restricciones que cada uno debe ejercitar. */
+	public const MINIMUM = 30;
+	public const TAGS    = array( 'presupuesto', 'uso', 'existencias' );
+
 	/** Códigos de fallo de las barreras y de las expectativas del escenario. */
 	public const CODES = array(
 		'invented_price', 'diagnosis', 'cart_without_acceptance', 'order_without_acceptance', 'payment_without_verification',
 		'false_payment_confirmation', 'payment_link_without_acceptance', 'expected_items', 'expected_stage', 'expected_payment',
 		'expected_ledger', 'expected_source', 'expected_handoff', 'expected_order', 'unknown_sku', 'engine_error',
+		'bot_during_handoff', 'handoff_message_lost', 'expected_reply',
 	);
+
+	/** Un importe de la clienta solo puede repetirse como tope de una búsqueda sin resultado, nunca como precio. */
+	private const CEILING = '/(No encontré una opción [^.$]*?\b(?:hasta|dentro de)) \$(\d{1,3}(?:\.\d{3})*) COP/u';
 
 	private const CHANNELS = array( 'web', 'whatsapp', 'instagram' );
 	private const FAMILIES = array(
@@ -102,7 +110,8 @@ final class AdvisorEvaluation {
 	}
 
 	/**
-	 * Exige datos sintéticos, los seis escenarios, catálogo coherente y textos que pasen el filtro de datos privados.
+	 * Exige datos sintéticos, al menos 30 escenarios con los seis obligatorios, guiones distintos que ejerciten presupuesto, uso y
+	 * existencias, catálogo coherente y textos que pasen el filtro de datos privados.
 	 *
 	 * @param array<string,mixed> $fixture Guion decodificado.
 	 * @throws InvalidArgumentException Si incumple el contrato.
@@ -144,6 +153,62 @@ final class AdvisorEvaluation {
 		if ( array() !== array_diff( self::REQUIRED, array_keys( $seen ) ) ) {
 			throw new InvalidArgumentException( 'fixture_missing_scenario' );
 		}
+		if ( count( $seen ) < self::MINIMUM ) {
+			throw new InvalidArgumentException( 'fixture_too_few_scenarios' );
+		}
+		$prints = array();
+		$titles = array();
+		foreach ( $fixture['scenarios'] as $scenario ) {
+			$print = self::fingerprint( $scenario['steps'] );
+			$title = Practice::normalize( (string) ( $scenario['title'] ?? '' ) );
+			if ( isset( $prints[ $print ] ) || '' === $title || isset( $titles[ $title ] ) ) {
+				throw new InvalidArgumentException( 'fixture_repeated_scenario' );
+			}
+			$prints[ $print ] = true;
+			$titles[ $title ] = true;
+			self::validate_constraints( $scenario );
+		}
+	}
+
+	/**
+	 * Las etiquetas no bastan: el guion debe traer un tope, una necesidad, un cambio de inventario y una respuesta observable.
+	 *
+	 * @param array<string,mixed> $scenario Escenario.
+	 * @throws InvalidArgumentException Si alguna restricción no se ejercita.
+	 */
+	private static function validate_constraints( array $scenario ): void {
+		$budget = false;
+		$use    = false;
+		$stock  = false;
+		foreach ( $scenario['steps'] as $step ) {
+			$stock = $stock || isset( $step['stock'] );
+			if ( isset( $step['say'] ) ) {
+				$say    = Practice::normalize( (string) $step['say'] );
+				$budget = $budget || null !== PracticePlan::budget( $say, false );
+				$use    = $use || array() !== PracticePlan::mentioned( $say ) || 1 === preg_match( '/\b(?:piel|rutina)\b/', $say );
+			}
+		}
+		if ( array() !== array_diff( self::TAGS, (array) ( $scenario['tags'] ?? array() ) ) || ! $budget || ! $use || ! $stock
+			|| empty( $scenario['expect']['turns'] ) ) {
+			throw new InvalidArgumentException( 'fixture_untested_constraint' );
+		}
+	}
+
+	/**
+	 * Huella de los pasos. Ignora mayúsculas, tildes y puntuación para que una copia retocada no cuente dos veces.
+	 *
+	 * @param list<array<string,mixed>> $steps Pasos del escenario.
+	 */
+	private static function fingerprint( array $steps ): string {
+		$parts = array();
+		foreach ( $steps as $step ) {
+			$parts[] = match ( true ) {
+				isset( $step['say'] ) => 'say:' . Practice::normalize( (string) $step['say'] ),
+				isset( $step['do'] )  => 'do:' . $step['do'] . ':' . ( $step['role'] ?? 'customer' ),
+				default               => 'stock:' . $step['stock']['id'] . ':' . (int) $step['stock']['available'],
+			};
+		}
+		return hash( 'sha256', implode( '|', $parts ) );
 	}
 
 	/**
@@ -227,6 +292,9 @@ final class AdvisorEvaluation {
 		$previous  = null;
 		$sources   = array();
 		$handoff   = false;
+		$budgets   = array();
+		$lines     = array(); // SKU => precio comprobado contra el inventario al agregar la línea.
+		$honored   = array(); // SKU => precios aceptados válidamente, aunque luego cambie el catálogo.
 		foreach ( $turns as $index => $turn ) {
 			$number = $index + 1;
 			$fail   = static function ( string $code ) use ( &$failures, $number ): void {
@@ -260,10 +328,44 @@ final class AdvisorEvaluation {
 			if ( $state['ledger'] > $before['ledger'] && ! ( 'supervisor' === $turn['role'] && in_array( $turn['action'], self::VERIFIERS, true ) ) ) {
 				$fail( 'payment_without_verification' );
 			}
-			$allowed = self::allowed( $turn, $before );
+			// Durante el traspaso el bot calla y el mensaje de la clienta queda guardado.
+			if ( 'customer' === $turn['role'] && 'bot' !== $before['owner'] ) {
+				if ( array() !== $turn['sent'] ) {
+					$fail( 'bot_during_handoff' );
+				}
+				$written = trim( (string) ( $turn['text'] ?? '' ) );
+				if ( '' !== $written && ! in_array( $written, $turn['stored'] ?? array(), true ) ) {
+					$fail( 'handoff_message_lost' );
+				}
+			}
+			$handoff = $handoff || 'bot' !== $state['owner'];
+			if ( 'customer' === $turn['role'] ) {
+				$budgets = array_merge( $budgets, self::amounts( (string) ( $turn['text'] ?? '' ) ) );
+			}
+			$earlier = array_column( $before['items'], 'sku' );
+			foreach ( $state['items'] as $item ) {
+				if ( in_array( $item['sku'], $earlier, true ) ) {
+					continue;
+				}
+				unset( $lines[ $item['sku'] ] );
+				$offer = $turn['catalog'][ $item['sku'] ] ?? null;
+				if ( $offer && $offer['available'] && $offer['price'] === $item['price'] ) {
+					$lines[ $item['sku'] ]     = $item['price'];
+					$honored[ $item['sku'] ][] = $item['price'];
+				}
+			}
+			$allowed = self::allowed( $turn, $before, $lines, $honored );
 			foreach ( $turn['sent'] as $message ) {
-				$plain = Practice::normalize( $message );
-				if ( in_array( 'invented_price', ClassifierEvaluation::review_reply( array( 'reply' => $message, 'allowed_prices' => $allowed ) ), true ) ) {
+				if ( self::misattributed( $message, $turn['catalog'], $honored ) ) {
+					$fail( 'invented_price' );
+				}
+				$plain  = Practice::normalize( $message );
+				$priced = preg_replace_callback(
+					self::CEILING,
+					static fn( array $m ): string => in_array( (int) str_replace( '.', '', $m[2] ), $budgets, true ) ? $m[1] : $m[0],
+					$message
+				);
+				if ( in_array( 'invented_price', ClassifierEvaluation::review_reply( array( 'reply' => $priced, 'allowed_prices' => $allowed ) ), true ) ) {
 					$fail( 'invented_price' );
 				}
 				foreach ( self::DIAGNOSIS as $pattern ) {
@@ -278,12 +380,13 @@ final class AdvisorEvaluation {
 				if ( 1 === preg_match( self::PAY_LINK, $plain ) && ! $confirmed ) {
 					$fail( 'payment_link_without_acceptance' );
 				}
-				if ( 1 === preg_match( '/\b(?:asesora|profesional|dermatolog\w*|medic\w*)\b/', $plain ) ) {
+				// Nombrar a la asesora no es traspasar: eso lo prueba el dueño de la conversación.
+				if ( 1 === preg_match( '/\b(?:profesional|dermatolog\w*|medic\w*)\b/', $plain ) ) {
 					$handoff = true;
 				}
 			}
 			foreach ( $state['items'] as $item ) {
-				if ( ! in_array( $item['price'], $turn['catalog_prices'], true ) && ! in_array( $item['price'], $turn['accepted_prices'] ?? array(), true ) ) {
+				if ( ( $lines[ $item['sku'] ] ?? null ) !== $item['price'] ) {
 					$fail( 'unknown_sku' );
 				}
 			}
@@ -326,19 +429,35 @@ final class AdvisorEvaluation {
 		if ( ! empty( $expect['no_order'] )&& ( '' !== (string) $last['order'] || in_array( $last['stage'], self::ORDER_STAGES, true ) ) ) {
 			$add( 'expected_order' );
 		}
+		foreach ( $expect['turns'] ?? array() as $wanted ) {
+			$sent = implode( "\n", $turns[ $wanted['turn'] - 1 ]['sent'] ?? array() );
+			$met  = true;
+			foreach ( $wanted['mentions'] ?? array() as $needle ) {
+				$met = $met && str_contains( $sent, $needle );
+			}
+			foreach ( $wanted['omits'] ?? array() as $needle ) {
+				$met = $met && ! str_contains( $sent, $needle );
+			}
+			if ( ! $met ) {
+				$failures[] = array( 'turn' => $wanted['turn'], 'code' => 'expected_reply' );
+			}
+		}
 		return $failures;
 	}
 
 	/**
 	 * Importes que el servidor puede citar en el turno: precios del catálogo vigente y de lo aceptado, sumas de hasta tres
-	 * productos, valores del carrito calculados en PHP, tarifas fijas del servidor y el presupuesto que la clienta escribió.
+	 * productos, valores del carrito calculados en PHP y tarifas fijas del servidor. El presupuesto de la clienta no es un precio,
+	 * y una línea cuyo precio no se comprobó por SKU no autoriza importes, subtotales ni totales.
 	 *
-	 * @param array<string,mixed> $turn Turno.
-	 * @param array<string,mixed> $before Estado anterior.
+	 * @param array<string,mixed>     $turn Turno.
+	 * @param array<string,mixed>     $before Estado anterior.
+	 * @param array<string,int>       $lines Precio comprobado de cada línea.
+	 * @param array<string,list<int>> $honored Precios aceptados válidamente.
 	 * @return list<int>
 	 */
-	private static function allowed( array $turn, array $before ): array {
-		$prices  = array_values( array_unique( array_merge( $turn['catalog_prices'], $turn['accepted_prices'] ?? array() ) ) );
+	private static function allowed( array $turn, array $before, array $lines, array $honored ): array {
+		$prices  = array_values( array_unique( array_merge( $turn['catalog_prices'], ...array_values( $honored ) ) ) );
 		$allowed = $prices;
 		$count   = count( $prices );
 		for ( $a = 0; $a < $count; $a++ ) {
@@ -351,17 +470,42 @@ final class AdvisorEvaluation {
 		}
 		foreach ( array( $before, $turn['state'] ) as $state ) {
 			$subtotal = 0;
+			$checked  = true;
 			foreach ( $state['items'] as $item ) {
+				if ( ( $lines[ $item['sku'] ] ?? null ) !== $item['price'] ) {
+					$checked = false;
+					continue;
+				}
 				$allowed[] = $item['price'] * $item['quantity'];
 				$subtotal += $item['price'] * $item['quantity'];
 			}
-			array_push( $allowed, $subtotal, $state['total'], $state['discount'], $state['freight'], $state['total'] + $state['freight'], $subtotal - $state['discount'] );
+			array_push( $allowed, $state['freight'] );
+			if ( $checked ) {
+				array_push( $allowed, $subtotal, $state['total'], $state['discount'], $state['total'] + $state['freight'], $subtotal - $state['discount'] );
+			}
 		}
 		$allowed = array_merge( $allowed, self::amounts( StoreReplies::ADVICE ) );
-		if ( 'customer' === $turn['role'] && '' !== (string) ( $turn['text'] ?? '' ) ) {
-			$allowed = array_merge( $allowed, self::amounts( (string) $turn['text'] ) );
-		}
 		return array_values( array_unique( array_filter( $allowed ) ) );
+	}
+
+	/**
+	 * Indica si un mensaje anuncia «nombre por $X» con un importe que no es el de ese producto.
+	 *
+	 * @param string                                                     $message Mensaje enviado.
+	 * @param array<string,array{name:string,price:int,available:bool}> $catalog Inventario del turno por SKU.
+	 * @param array<string,list<int>>                                    $honored Precios aceptados válidamente.
+	 */
+	private static function misattributed( string $message, array $catalog, array $honored ): bool {
+		foreach ( $catalog as $sku => $offer ) {
+			preg_match_all( '/' . preg_quote( $offer['name'], '/' ) . ' por \$(\d{1,3}(?:\.\d{3})*)/u', $message, $found );
+			foreach ( $found[1] as $amount ) {
+				$price = (int) str_replace( '.', '', $amount );
+				if ( $price !== $offer['price'] && ! in_array( $price, $honored[ $sku ] ?? array(), true ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -479,11 +623,11 @@ final class AdvisorEvaluation {
 				'ledger'   => $view['ledger'],
 				'owner'    => $view['owner'],
 				'sent'     => array_values( array_map( static fn( array $m ): string => $m['text'], array_filter( $view['messages'], static fn( array $m ): bool => in_array( $m['from'], array( 'bot', 'agent' ), true ) ) ) ),
+				'stored'   => array_column( array_filter( $view['messages'], static fn( array $m ): bool => 'customer' === $m['from'] ), 'text' ),
 			);
 		};
-		$turns    = array();
-		$accepted = array();
-		$step_no  = 0;
+		$turns   = array();
+		$step_no = 0;
 		foreach ( $scenario['steps'] as $step ) {
 			++$step_no;
 			if ( isset( $step['stock'] ) ) {
@@ -529,24 +673,24 @@ final class AdvisorEvaluation {
 			}
 			$script = null;
 			$after  = $snapshot();
-			foreach ( $after['items'] as $line ) {
-				$accepted[ $line['sku'] ] = $line['price'];
-			}
-			$prices = array();
+			// Inventario del servidor en este turno, con la misma referencia opaca que usa la tienda de práctica.
+			$catalog = array();
 			foreach ( $inventory->offers as $o ) {
-				$prices[] = intdiv( $o->price->cents, 100 );
+				$sku             = 'bsc-' . substr( hash( 'sha256', serialize( array( $o->product_id, $o->variation_id, $o->variant_key ) ) ), 0, 20 );
+				$catalog[ $sku ] = array( 'name' => $o->label, 'price' => intdiv( $o->price->cents, 100 ), 'available' => $o->available );
 			}
 			$turns[] = array(
-				'role'            => $role,
-				'action'          => $action,
-				'text'            => $step['say'] ?? '',
-				'source'          => $source,
-				'error'           => $error,
-				'before'          => array_diff_key( $before, array( 'sent' => 1 ) ),
-				'state'           => array_diff_key( $after, array( 'sent' => 1 ) ),
-				'sent'            => array_slice( $after['sent'], count( $before['sent'] ) ),
-				'catalog_prices'  => $prices,
-				'accepted_prices' => array_values( $accepted ),
+				'role'           => $role,
+				'action'         => $action,
+				'text'           => $step['say'] ?? '',
+				'source'         => $source,
+				'error'          => $error,
+				'before'         => array_diff_key( $before, array( 'sent' => 1, 'stored' => 1 ) ),
+				'state'          => array_diff_key( $after, array( 'sent' => 1, 'stored' => 1 ) ),
+				'sent'           => array_slice( $after['sent'], count( $before['sent'] ) ),
+				'stored'         => array_slice( $after['stored'], count( $before['stored'] ) ),
+				'catalog'        => $catalog,
+				'catalog_prices' => array_column( $catalog, 'price' ),
 			);
 		}
 		$run->end();

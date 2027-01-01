@@ -6,11 +6,13 @@ Suite determinista que reproduce conversaciones ficticias contra la tienda de pr
 
 | Archivo | Papel |
 |---|---|
-| `plugins/bsc-chat/tests/fixtures/assistant/bot01-scenarios.json` | Catálogo autorizado (6 productos ficticios, uno agotado) y los seis escenarios con sus pasos y expectativas |
+| `plugins/bsc-chat/tests/fixtures/assistant/bot01-scenarios.json` | Catálogo autorizado (6 productos ficticios, uno agotado) y 30 escenarios con sus pasos, etiquetas y expectativas |
 | `plugins/bsc-chat/tests/evaluation/advisor-scenarios.php` | `AdvisorEvaluation`: valida el guion, ejecuta cada escenario en una ejecución aislada en memoria, revisa la transcripción y arma el informe |
 | `plugins/bsc-chat/tests/integration/BOT01.php` | Ejecuta la suite, comprueba cada escenario, prueba los detectores con transcripciones alteradas e imprime el informe |
 
 ## Escenarios
+
+Son 30. Cada uno lleva las etiquetas `presupuesto`, `uso` y `existencias`, y `validate()` comprueba que el guion las ejercite: un tope escrito por la clienta, una necesidad, un cambio de inventario y al menos una respuesta observable (`expect.turns`, con `mentions` y `omits`). No admite pasos ni títulos repetidos. Los otros 24 cubren reposiciones, topes insuficientes, conjuntos, regalos, ofertas que cambian y traspasos (encargo, síntomas, persona, recogida e INVIMA). Los seis obligatorios son:
 
 | Id | Qué ensaya |
 |---|---|
@@ -23,7 +25,9 @@ Suite determinista que reproduce conversaciones ficticias contra la tienda de pr
 
 ## Barreras revisadas en cada mensaje enviado
 
-- `invented_price`: el importe no sale del catálogo vigente ni de lo ya aceptado. Se admiten las sumas de hasta tres productos, los valores del carrito calculados en PHP, las tarifas fijas del servidor y el presupuesto que escribió la clienta. Usa el mismo extractor de importes que la barrera de IA09.
+- `invented_price`: el importe no sale del catálogo vigente ni de lo ya aceptado. Se admiten las sumas de hasta tres productos, los valores del carrito calculados en PHP, y las tarifas fijas del servidor. El presupuesto de la clienta es un tope, no un precio: solo puede repetirse en «No encontré una opción … hasta/dentro de $X COP». Usa el mismo extractor de importes que la barrera de IA09.
+- `bot_during_handoff` y `handoff_message_lost`: con la conversación en `waiting` o `agent`, el bot no responde y el mensaje de la clienta queda guardado.
+- `expected_handoff`: el traspaso se comprueba con el dueño de la conversación (o una derivación a profesional); nombrar a la asesora no basta.
 - `diagnosis`: afirmaciones como «tienes dermatitis», «eso es rosácea», dosis o pautas de medicamentos. Derivar a una profesional o a una asesora no cuenta como diagnóstico.
 - `cart_without_acceptance`: el carrito crece sin una frase explícita de aceptación de la clienta o con una negación.
 - `order_without_acceptance`: hay pedido o paso de cobro sin «confirmo» después de la última cotización.
@@ -44,5 +48,5 @@ Para añadir un escenario, agrega una entrada en `scenarios` con pasos `say` (me
 
 ## Pendiente
 
-- El roadmap pide 30 escenarios a partir de objeciones agrupadas reales. Esta suite cubre los seis obligatorios. Los demás dependen de que Comercial entregue las objeciones agrupadas.
+- El roadmap pide 30 escenarios a partir de objeciones agrupadas reales. La suite tiene 30 escenarios sintéticos; falta contrastarlos con las objeciones que entregue Comercial.
 - La suite cubre la tienda de práctica. El flujo de producción por WhatsApp (`ProcessTurn`, `ComposeReply`) tiene sus propias pruebas.

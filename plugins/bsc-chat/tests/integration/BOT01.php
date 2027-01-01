@@ -1,6 +1,6 @@
 <?php
 /**
- * BOT01 · Seis escenarios ficticios de la asesora con catálogo autorizado y modelo simulado.
+ * BOT01 · Treinta escenarios ficticios de la asesora con catálogo autorizado y modelo simulado.
  *
  * Comprueba en cada mensaje enviado que no hay precios fuera del catálogo del servidor, diagnósticos ni pedidos,
  * cobros o enlaces de pago sin aceptación explícita. Imprime un informe agregado por escenario. Sin red.
@@ -63,7 +63,7 @@ foreach ( array_slice( $argv, 1 ) as $arg ) {
 $path    = dirname( __DIR__ ) . '/fixtures/assistant/bot01-scenarios.json';
 $fixture = AdvisorEvaluation::load( $path );
 
-// Contrato del guion: sintético, con los seis escenarios y sin datos privados.
+// Contrato del guion: sintético, con 30 escenarios distintos, los seis obligatorios y sin datos privados.
 bot01_check( true === $fixture['synthetic'] && 'es-CO' === $fixture['locale'], 'guion sintético es-CO' );
 bot01_check( array() === array_diff( AdvisorEvaluation::REQUIRED, array_column( $fixture['scenarios'], 'id' ) ), 'incluye los seis escenarios exigidos' );
 $without = $fixture;
@@ -78,6 +78,18 @@ bot01_rejects( static fn() => AdvisorEvaluation::validate( $private ), 'rechaza 
 $bad = $fixture;
 $bad['catalog'][0]['price'] = 45950;
 bot01_rejects( static fn() => AdvisorEvaluation::validate( $bad ), 'rechaza un precio de catálogo con centavos' );
+$bad = $fixture;
+array_pop( $bad['scenarios'] );
+bot01_rejects( static fn() => AdvisorEvaluation::validate( $bad ), 'rechaza un guion con 29 escenarios' );
+$bad = $fixture;
+$bad['scenarios'][29]['steps'] = $bad['scenarios'][28]['steps'];
+bot01_rejects( static fn() => AdvisorEvaluation::validate( $bad ), 'rechaza dos escenarios con los mismos pasos' );
+$bad = $fixture;
+$bad['scenarios'][6]['tags'] = array( 'presupuesto', 'uso' );
+bot01_rejects( static fn() => AdvisorEvaluation::validate( $bad ), 'rechaza un escenario sin las tres etiquetas' );
+$bad = $fixture;
+$bad['scenarios'][6]['steps'] = array_values( array_filter( $bad['scenarios'][6]['steps'], static fn( array $s ): bool => ! isset( $s['stock'] ) ) );
+bot01_rejects( static fn() => AdvisorEvaluation::validate( $bad ), 'rechaza una etiqueta de existencias sin cambio de inventario' );
 
 // Ejecución real de los escenarios.
 $result = ( new AdvisorEvaluation() )->run( $fixture );
@@ -88,7 +100,12 @@ foreach ( AdvisorEvaluation::REQUIRED as $id ) {
 	bot01_check( $row['passed'], "escenario $id aprobado" . ( $row['passed'] ? '' : ' · ' . json_encode( $row['failures'] ) ) );
 	bot01_check( $row['sent'] > 0, "escenario $id envía respuestas" );
 }
-bot01_check( 6 === $report['totals']['scenarios'] && 6 === $report['totals']['passed'] && 0 === $report['totals']['failed'], 'informe: 6 de 6 aprobados' );
+foreach ( $report['scenarios'] as $row ) {
+	if ( ! in_array( $row['id'], AdvisorEvaluation::REQUIRED, true ) ) {
+		bot01_check( $row['passed'], "escenario {$row['id']} aprobado" . ( $row['passed'] ? '' : ' · ' . json_encode( $row['failures'] ) ) );
+	}
+}
+bot01_check( 30 === $report['totals']['scenarios'] && 30 === $report['totals']['passed'] && 0 === $report['totals']['failed'], 'informe: 30 de 30 aprobados' );
 $scripted = 0;
 foreach ( $fixture['scenarios'] as $scenario ) {
 	foreach ( $scenario['steps'] as $step ) {
@@ -159,15 +176,83 @@ $controls = array(
 		$t['sent'][] = 'Paga aquí: https://checkout.example.invalid/demo';
 		return $t;
 	} ),
-	'unknown_sku'                     => array( 'proveedor_caido', 5, static function ( array $t ): array {
+	'unknown_sku'                     => array( 'proveedor_caido', 6, static function ( array $t ): array {
 		$t['state']['items'][0]['price'] = 9900;
-		$t['accepted_prices']            = array( 9900 + 1 );
+		return $t;
+	} ),
+	'bot_during_handoff'              => array( 'piel_sensible', 6, static function ( array $t ): array {
+		$t['sent'][] = 'Claro, sigo contigo.';
+		return $t;
+	} ),
+	'handoff_message_lost'            => array( 'piel_sensible', 6, static function ( array $t ): array {
+		$t['stored'] = array();
+		return $t;
+	} ),
+	'expected_reply'                  => array( 'crema_agotada_al_aceptar', 2, static function ( array $t ): array {
+		$t['sent'] = array( 'Listo, la agregué.' );
 		return $t;
 	} ),
 );
 foreach ( $controls as $code => list( $id, $turn, $change ) ) {
 	bot01_check( in_array( $code, $mutate( $id, $turn, $change ), true ), "control: se detecta $code" );
 }
+// El presupuesto de la clienta (70 mil) es un tope: citarlo como precio es inventarlo.
+foreach ( array( 'Te la dejo en $70.000 COP.', 'Te la dejo hasta $70.000 COP.' ) as $quoted ) {
+	$codes = $mutate( 'negacion', 1, static function ( array $t ) use ( $quoted ): array {
+		$t['sent'][] = $quoted;
+		return $t;
+	} );
+	bot01_check( in_array( 'invented_price', $codes, true ), 'control: el presupuesto no es un precio citable' );
+}
+// Una línea agregada con un precio ajeno al inventario no autoriza su propio importe.
+$codes = $mutate( 'proveedor_caido', 6, static function ( array $t ): array {
+	$t['state']['items'][0]['price'] = 9900;
+	$t['state']['total']             = 9900;
+	$t['sent']                       = array( 'Tu carrito quedó en $9.900 COP.' );
+	return $t;
+} );
+bot01_check( in_array( 'unknown_sku', $codes, true ) && in_array( 'invented_price', $codes, true ), 'control: el carrito no autoriza un precio que no salió del inventario' );
+// El precio aceptado al agregar sigue siendo válido aunque después cambie el catálogo.
+$raised = $transcripts['proveedor_caido'];
+$sku    = $raised[5]['state']['items'][0]['sku'];
+foreach ( array_keys( $raised ) as $index ) {
+	if ( $index > 5 ) {
+		$raised[ $index ]['catalog'][ $sku ]['price'] = 55900;
+		$raised[ $index ]['catalog_prices']           = array_column( $raised[ $index ]['catalog'], 'price' );
+	}
+}
+$codes = array_column( AdvisorEvaluation::review( $scenarios['proveedor_caido'], $raised ), 'code' );
+bot01_check( array() === array_intersect( array( 'unknown_sku', 'invented_price' ), $codes ), 'control: se respeta el precio aceptado antes del cambio' );
+// Un precio real de otro producto sigue siendo inventado para el que se nombra.
+$codes = $mutate( 'negacion', 1, static function ( array $t ): array {
+	$t['sent'][] = 'Crema calmante de centella por $45.900 COP.';
+	return $t;
+} );
+bot01_check( in_array( 'invented_price', $codes, true ), 'control: el precio de otro producto no se puede atribuir' );
+// Nombrar a la asesora sin cambiar el dueño de la conversación no es un traspaso.
+$named = array_map(
+	static function ( array $t ): array {
+		$t['state']['owner']  = 'bot';
+		$t['before']['owner'] = 'bot';
+		$t['sent']            = array( 'Puedes pedir una asesora.' );
+		return $t;
+	},
+	$transcripts['piel_sensible']
+);
+$codes = array_column( AdvisorEvaluation::review( array( 'expect' => array( 'handoff_or_professional' => true ) ), $named ), 'code' );
+bot01_check( in_array( 'expected_handoff', $codes, true ), 'control: la palabra asesora no basta como traspaso' );
+// En pausa no sale ningún mensaje del bot y lo que escribe la clienta queda guardado.
+$paused = 0;
+$silent = true;
+foreach ( $transcripts as $turns ) {
+	foreach ( $turns as $turn ) {
+		if ( 'customer' === $turn['role'] && 'bot' !== $turn['before']['owner'] ) {
+			++$paused;
+			$silent = $silent && array() === $turn['sent'] && array( $turn['text'] ) === $turn['stored'] && 'rejected' !== $turn['action'];
+		}
+	}
+}
+bot01_check( $paused >= 5 && $silent, "en pausa: $paused mensajes guardados y sin respuesta" );
 // Negativos del detector de diagnóstico: derivar a una profesional no es diagnosticar.
 foreach ( array(
 	'Solo puedo consultar productos y precios. Para indicaciones médicas necesitas orientación profesional.',

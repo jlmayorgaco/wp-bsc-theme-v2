@@ -1,14 +1,19 @@
 const { test, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
-const { setup, startSidecar, serve, open, enter, leave, banner, ME } = require('./bsc-chat-sim-fixture.cjs');
+const { setup, startSidecar, serve, open, enter, leave, banner, configOf, ME } = require('./bsc-chat-sim-fixture.cjs');
 
 setup();
 let sim;
 test.beforeEach(() => { sim = startSidecar(true); });
 test.afterEach(() => sim.stop());
 
-async function practiceFrom(page, context, viewport) {
+async function practiceFrom(page, context, viewport, quota) {
   const state = await serve(context, sim);
+  if (quota) {
+    // Con cupo de IA la casilla existe fuera de la pausa; así su ausencia en pausa sí prueba algo.
+    const encoded = JSON.stringify({ ...configOf(state.html), practiceAI: quota }).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#039;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    state.html = state.html.replace(/data-config="([^"]*)"/, () => 'data-config="' + encoded + '"');
+  }
   await open(page, '#/conversaciones', viewport);
   await enter(page);
   const button = page.getByRole('button', { name: 'Practicar', exact: true });
@@ -23,20 +28,40 @@ async function practiceFrom(page, context, viewport) {
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
   test('SIM04 · entrada y privacidad entre roles a ' + viewport.width + ' px', async ({ page, context }) => {
-    const { state, dialog, role, action } = await practiceFrom(page, context, viewport);
-    const run = await page.evaluate(() => {
+    test.setTimeout(60000);
+    const { state, dialog, role, action } = await practiceFrom(page, context, viewport, 3);
+    const advisorCalls = [];
+    await page.route('**/bsc-chat/v1/practice-ai/**', async (route) => {
+      advisorCalls.push(route.request().postDataJSON());
+      await route.fulfill({ status: 500, json: {} });
+    });
+    const toggle = dialog.getByRole('checkbox', { name: 'Usar DeepSeek' });
+    const pause = dialog.getByText('Bot en pausa · Tu mensaje queda para la asesora');
+    const copies = (text) => dialog.getByRole('log').getByText(text, { exact: true });
+    const write = async (text) => {
+      await expect(pause).toBeVisible({ timeout: 10000 });
+      await expect(toggle).toHaveCount(0);
+      await expect(dialog.getByText(/DeepSeek/)).toHaveCount(0);
+      const input = dialog.getByRole('textbox', { name: 'Mensaje de prueba' });
+      await input.fill(text);
+      await input.press('Enter');
+      await expect(copies(text)).toHaveCount(1);
+      await expect(input).toHaveValue('');
+    };
+    const run =await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find((k) => k.startsWith('bsc-chat-demo:'));
       return JSON.parse(sessionStorage.getItem(key)).run_id;
     });
     const read = async () => (await sim.ask({ op: 'view', actor: ME, params: { run_id: run }, query: { path: 'practice', params: 'channel=whatsapp&role=customer' } })).data;
-    const incoming = async (text) => {
+    const command = async (as, name, extra = {}) => {
       const { run: current } = await read();
       const response = await sim.ask({ op: 'command', actor: ME, params: { run_id: run }, body: {
-        command: 'practice', channel: 'whatsapp', role: 'customer', action: 'message', text,
+        command: 'practice', channel: 'whatsapp', role: as, action: name, ...extra,
         event_id: randomUUID(), expected_version: current.version,
       } });
       expect(response.status).toBe(201);
     };
+    const incoming = (text) => command('customer', 'message', { text });
     await role('Asesora');
     await expect(dialog.getByText(/Vista de asesora/)).toBeVisible();
     await incoming('¿Qué productos y precios tienen?');
@@ -49,9 +74,25 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     await role('Clienta');
     await expect(dialog.locator('[data-from="note"]')).toHaveCount(0);
     await expect(action('take')).toHaveCount(0);
+    const held = 'Sigo esperando, gracias';
+    await write(held);
     await role('Asesora');
     await expect(dialog.locator('[data-from="note"]')).toHaveCount(1);
+    await expect(copies(held)).toHaveCount(1);
     await action('resume').click();
+    // Casilla marcada antes de la pausa: no se envía IA ni se reactiva al reanudar, sin cambiar de rol.
+    await role('Clienta');
+    await toggle.check();
+    await incoming('Necesito hablar con una persona.');
+    const again = '¿Me ayudas con el protector?';
+    await write(again);
+    await command('agent', 'take');
+    await command('agent', 'resume');
+    await expect(toggle).toBeVisible({ timeout: 10000 });
+    await expect(toggle).not.toBeChecked();
+    await role('Asesora');
+    await expect(copies(again)).toHaveCount(1);
+    expect(advisorCalls).toEqual([]);
     await role('Supervisión');
     await expect(dialog.getByRole('region', { name: 'Historial sintético' })).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
@@ -65,6 +106,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     expect(events.every((e) => Object.keys(e).sort().join(',') === 'action,ledger,role,seconds,stage,step')).toBe(true);
     expect(json).not.toContain('¿Qué productos y precios tienen?');
     expect(json).not.toContain('Nota privada de prueba');
+    expect(json).not.toContain(held);
+    expect(json).not.toContain(again);
     expect(state.external).toEqual([]);
     expect(state.storeWrites).toEqual([]);
   });
