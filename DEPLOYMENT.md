@@ -23,6 +23,87 @@ wp --skip-plugins --skip-themes --skip-packages --no-color eval-file /ruta/priva
 
 El informe describe las versiones instaladas, los plugins activos de la tienda, HPOS, las opciones de caché y el número de tareas de WP-Cron atrasadas más de 15 minutos. No ejecuta tareas ni incluye pedidos, claves, nombres de clientes o argumentos de tareas. La versión de PHP de consola puede diferir de la versión web. Contrasta esta última en Salud del sitio junto con la caché del servidor, la programación externa de cron y la última restauración de respaldo verificada.
 
+## Prevalidación de un lote antes de publicar (VEN-12)
+
+[bsc-deploy-precheck.php](tools/bsc-deploy-precheck.php) revisa un lote sin cargar WordPress, sin ejecutar procesos, sin escribir y sin abrir red. Ejecútalo antes de fusionar, contra una copia del candidato con `HEAD` separado. No lo ejecutes contra el directorio que sirve producción.
+
+1. Copia la [plantilla del lote](#plantilla-del-lote) a un archivo `lote.json` en una carpeta privada y completa los campos `PENDIENTE`. No escribas claves ni datos de clientes. La plantilla sin completar siempre bloquea.
+2. Obtén el listado de archivos con `git diff --name-status <anterior> <candidato>` y cada `blob` con `git ls-tree <candidato> -- <rutas>`. La herramienta comprueba los archivos declarados; no descubre los que falten en el listado. El `blob` se compara con los bytes en disco: `.gitattributes` fija LF para PHP, JS y otros textos, pero un archivo sin esa regla puede quedar con CRLF en Windows y bloquear sin haber cambiado. Para evitarlo, crea la copia con `git -c core.autocrlf=false -c core.eol=lf worktree add --detach <carpeta> <candidato>`.
+3. Lee el SHA publicado en `deploy-version.txt` y pásalo en `--published`. La herramienta no lo consulta.
+4. Ensaya la reversión y guarda su registro junto al manifiesto. El registro debe citar el SHA candidato completo.
+
+```sh
+php bsc-deploy-precheck.php --repo=/ruta/candidato --manifest=/ruta/privada/lote.json --published=<sha-publicado>
+```
+
+Salida `0`: sin fallos en lo comprobado. `1`: bloqueado. `2`: uso incorrecto o entrada ilegible. Las copias de seguridad quedan como declaración: la herramienta no prueba que se puedan restaurar. Tras la fusión, el SHA servido es el de `main` y se verifica como indica la sección siguiente.
+
+La plantilla lista los cambios de datos que VEN-12 tiene pendientes. La limpieza de los 23 textos y el índice de `robots.txt` constan como hechos en #218 y no se incluyen. Dos puntos a confirmar antes de publicar:
+
+- **Página `cookies`.** El arranque del tema crea las páginas que faltan como máximo una vez al día (`inc/setup/theme-setup.php`). Si `/cookies/` responde 404 tras publicar, quien administra el servidor puede ejecutar `wp transient delete bsc_pages_checked` y cargar una página.
+- **Meta Pixel.** El tema no tiene un campo propio para el ID en BSC → Configuración; lo lee de Facebook for WooCommerce.
+
+### Plantilla del lote
+
+```json
+{
+  "lot": "PENDIENTE: identificador del lote aprobado",
+  "candidate_sha": "PENDIENTE: SHA completo revisado en MVP2",
+  "previous_sha": "PENDIENTE: SHA completo que sirve producción",
+  "files": [
+    { "path": "PENDIENTE", "blob": "PENDIENTE: salida de git ls-tree; null si el lote retira el archivo" }
+  ],
+  "backups": {
+    "files": { "reference": "PENDIENTE: referencia privada de la copia", "verified_on": "PENDIENTE" },
+    "database": { "reference": "PENDIENTE: referencia privada de la copia", "verified_on": "PENDIENTE" }
+  },
+  "code_rollback": {
+    "sha": "PENDIENTE: igual a previous_sha",
+    "method": "PENDIENTE: según DEPLOYMENT.md",
+    "rehearsed_on": "PENDIENTE",
+    "evidence": "PENDIENTE"
+  },
+  "data_changes": [
+    {
+      "id": "agotados-ocultos",
+      "change": "Activar woocommerce_hide_out_of_stock_items",
+      "current_value_saved": "PENDIENTE",
+      "rollback": "Restaurar en woocommerce_hide_out_of_stock_items el valor guardado y purgar caché"
+    },
+    {
+      "id": "telefono-obligatorio",
+      "change": "Poner woocommerce_checkout_phone_field en required",
+      "current_value_saved": "PENDIENTE",
+      "rollback": "Restaurar en woocommerce_checkout_phone_field el valor guardado. El código del tema sigue exigiendo teléfono mientras no se revierta"
+    },
+    {
+      "id": "meta-pixel",
+      "change": "Configurar el ID del Pixel en Facebook for WooCommerce",
+      "current_value_saved": "PENDIENTE",
+      "rollback": "Restaurar en el plugin el ID o el estado desconectado anterior"
+    },
+    {
+      "id": "descripcion-tienda",
+      "change": "En blogdescription cambiar solo la antigüedad comercial a +8 años",
+      "current_value_saved": "PENDIENTE",
+      "rollback": "Restaurar en blogdescription el texto guardado y purgar caché"
+    },
+    {
+      "id": "descripcion-seo",
+      "change": "Revisar bsc_seo_default_description y corregir la antigüedad si tiene valor",
+      "current_value_saved": "PENDIENTE",
+      "rollback": "Restaurar en bsc_seo_default_description el texto guardado, o borrar la opción si no existía"
+    },
+    {
+      "id": "pagina-cookies",
+      "change": "Crear la página cookies mediante el arranque del tema",
+      "current_value_saved": "PENDIENTE: anotar si la página ya existía y su estado",
+      "rollback": "Primero revertir el código, porque el tema vuelve a crearla; después enviar a la papelera solo si no existía antes"
+    }
+  ]
+}
+```
+
 ## Verificar el despliegue desde PowerShell
 
 Sube tus cambios a `MVP2` y abre un pull request de `MVP2` hacia `main`. GitHub exige que pase **Sintaxis PHP 8.3**. Al fusionar el PR, el webhook actualiza el tema en producción. El workflow **Verificar deploy en produccion** comprueba el commit publicado y que respondan la portada, la tienda, el carrito y el checkout.
