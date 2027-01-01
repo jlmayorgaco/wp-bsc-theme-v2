@@ -22,6 +22,21 @@ const REASONS = {
   rule_disabled: 'Regla deshabilitada',
   cancelled_by_operator: 'Cancelado por operador',
   instagram_commercial_disabled: 'Promoción de Instagram deshabilitada',
+  unknown_purpose: 'Propósito no reconocido',
+  cancelled_earlier: 'Cancelado antes; no se vuelve a crear',
+  consent_withdrawn: 'La persona retiró su permiso',
+  privacy_erasure: 'Datos borrados a petición',
+  campaign_paused: 'Campaña en pausa',
+  replied: 'La persona contestó',
+  expired_window: 'Venció sin salir; no se envía tarde',
+  control_group: 'Grupo de control',
+  template_missing: 'Sin plantilla aprobada',
+  template_not_approved: 'Plantilla no aprobada',
+  template_changed: 'El texto cambió respecto a la plantilla',
+  budget_missing: 'Sin presupuesto configurado',
+  budget_exceeded: 'Supera el presupuesto',
+  limit_missing: 'Sin máximo de personas configurado',
+  limit_exceeded: 'Supera el máximo de personas',
 };
 const TABS = [
   { id: 'all', label: 'Actividad' },
@@ -52,7 +67,8 @@ const ICONS = {
 function stamp(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Sin fecha';
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' }).format(date) + ' UTC';
+  const format = (timeZone) => new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone }).format(date);
+  return format('UTC') + ' UTC · ' + format('America/Bogota') + ' hora de Bogotá';
 }
 
 const visible = (item, tab) => tab === 'all'

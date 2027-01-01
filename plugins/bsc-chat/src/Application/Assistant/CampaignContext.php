@@ -33,6 +33,13 @@ use Throwable;
  *    arma la cotización. Todo lo demás continúa en la conversación normal con el contexto como dato.
  *  - **El servidor cotiza.** La cotización la arma `$quote` con el precio y el stock vigentes ({@see \BSC\Chat\Application\Sales\QuoteCart}).
  *    Esta clase nunca calcula un precio ni un descuento. Si el producto ya no se puede ofrecer, lo dice (`unavailable`).
+ *  - **La oferta la aplica un motor autorizado.** Una campaña con oferta solo produce cotización si el motor `$apply` la
+ *    devuelve aplicada. Sin motor conectado (estado actual) o si no puede, es `unavailable` (`offer_not_applicable`): no se
+ *    cotiza a precio normal algo que se anunció con oferta. Sin motor ni siquiera se llama a `$quote`, que puede guardar el
+ *    carrito. Una campaña sin oferta cotiza a precio vigente.
+ *  - **El mensaje correcto.** Con el identificador del mensaje contestado solo cuenta el envío de ese mensaje. La identidad
+ *    de quien escribe y la del envío deben coincidir: si una de las dos falta y la otra no, el envío no se reconoce. Un envío
+ *    cuya versión ya cambió (`version` distinta de `current_version`) no se cotiza (`offer_changed`).
  *
  * `line()` entrega una sola frase armada con campos del servidor, sin texto libre, apta para la memoria del hilo (IA12).
  */
@@ -80,6 +87,13 @@ final class CampaignContext {
 	private Closure $quote;
 
 	/**
+	 * Motor de descuento autorizado, si está conectado.
+	 *
+	 * @var Closure|null
+	 */
+	private ?Closure $apply;
+
+	/**
 	 * Inyecta las dependencias.
 	 *
 	 * @param Clock    $clock Reloj UTC.
@@ -87,20 +101,25 @@ final class CampaignContext {
 	 *                 con lo que de verdad se envió a ese hilo (no incluye al grupo de control ni a quien no se contactó).
 	 * @param callable $quote `fn( string $thread_id, list<array{product_id:int,variation_id:?int,quantity:int}> ): Cart`; lanza
 	 *                 {@see OperationRejected} (`offer_unavailable`, `conflict`…) si no puede cotizar.
+	 * @param callable|null $apply `fn( string $thread_id, mixed $cart, array $context ): mixed` que devuelve la cotización con la
+	 *                 oferta aplicada, o null si no puede aplicarla. Sin él, ninguna campaña con oferta se cotiza.
 	 */
-	public function __construct( private readonly Clock $clock, callable $deliveries, callable $quote ) {
+	public function __construct( private readonly Clock $clock, callable $deliveries, callable $quote, ?callable $apply = null ) {
 		$this->deliveries = Closure::fromCallable( $deliveries );
 		$this->quote      = Closure::fromCallable( $quote );
+		$this->apply      = null === $apply ? null : Closure::fromCallable( $apply );
 	}
 
 	/**
 	 * Campaña a la que responde este hilo, si hay una vigente (o recién vencida).
 	 *
-	 * @param int    $team Equipo verificado.
-	 * @param string $thread_id Hilo verificado.
+	 * @param int         $team Equipo verificado.
+	 * @param string      $thread_id Hilo verificado.
+	 * @param string|null $message Mensaje de campaña contestado, si el canal lo informa.
+	 * @param string|null $identity Identidad verificada de quien escribe.
 	 * @return array{status:string,context:array<string,mixed>|null} `status`: `none`, `active`, `expired` o `unavailable`.
 	 */
-	public function for_thread( int $team, string $thread_id ): array {
+	public function for_thread( int $team, string $thread_id, ?string $message = null, ?string $identity = null ): array {
 		if ( $team < 1 || '' === $thread_id ) {
 			return $this->found( 'none', null );
 		}
@@ -115,6 +134,10 @@ final class CampaignContext {
 		$now     = $this->clock->now()->getTimestamp();
 		$current = null;
 		foreach ( $rows as $row ) {
+			if ( is_array( $row ) && ( ( null !== $message && ( $row['message'] ?? null ) !== $message )
+				|| ( $row['identity'] ?? null ) !== $identity ) ) {
+				continue; // Otro mensaje u otra identidad: ni se reconoce.
+			}
 			$context = is_array( $row ) ? $this->context( $row ) : null;
 			if ( null === $context || $context['sent_at'] > $now ) {
 				continue; // Registro mal formado o con fecha futura: no cuenta.
@@ -154,15 +177,17 @@ final class CampaignContext {
 	/**
 	 * Decide qué hacer con el mensaje de alguien que pudo responder a una campaña.
 	 *
-	 * @param int    $team Equipo verificado.
-	 * @param string $thread_id Hilo verificado.
-	 * @param string $text Mensaje de la clienta.
+	 * @param int         $team Equipo verificado.
+	 * @param string      $thread_id Hilo verificado.
+	 * @param string      $text Mensaje de la clienta.
+	 * @param string|null $message Mensaje de campaña contestado.
+	 * @param string|null $identity Identidad verificada de quien escribe.
 	 * @return array{action:string,reason:string,context:array<string,mixed>|null,line:string|null,cart:mixed}
 	 *         `action`: `none` (sin campaña: flujo normal), `continue` (con contexto, flujo normal), `quote` (cotización armada),
 	 *         `expired` (la oferta venció: decirlo y no aplicarla), `unavailable` (no se pudo cotizar o leer) o `declined`.
 	 */
-	public function handle( int $team, string $thread_id, string $text ): array {
-		$found = $this->for_thread( $team, $thread_id );
+	public function handle( int $team, string $thread_id, string $text, ?string $message = null, ?string $identity = null ): array {
+		$found = $this->for_thread( $team, $thread_id, $message, $identity );
 		if ( 'none' === $found['status'] ) {
 			return $this->decision( 'none', 'no_campaign', null );
 		}
@@ -184,6 +209,12 @@ final class CampaignContext {
 		if ( null === $context['product_id'] ) {
 			return $this->decision( 'continue', 'no_product_offered', $context );
 		}
+		if ( true === ( $context['superseded'] ?? false ) ) {
+			return $this->decision( 'unavailable', 'offer_changed', $context );
+		}
+		if ( null !== $context['offer'] && null === $this->apply ) {
+			return $this->decision( 'unavailable', 'offer_not_applicable', $context );
+		}
 		try {
 			$cart = ( $this->quote )(
 				$thread_id,
@@ -199,6 +230,16 @@ final class CampaignContext {
 			return $this->decision( 'unavailable', 'offer_unavailable' === $rejected->reason ? 'product_unavailable' : 'quote_failed', $context );
 		} catch ( Throwable ) {
 			return $this->decision( 'unavailable', 'quote_failed', $context );
+		}
+		if ( null !== $context['offer'] && null !== $this->apply ) {
+			try {
+				$cart = ( $this->apply )( $thread_id, $cart, $context );
+			} catch ( Throwable ) {
+				$cart = null;
+			}
+			if ( null === $cart ) {
+				return $this->decision( 'unavailable', 'offer_not_applicable', $context );
+			}
 		}
 		return $this->decision( 'quote', 'accepted', $context, $cart );
 	}
@@ -259,7 +300,7 @@ final class CampaignContext {
 			);
 			$valid_until = $ends;
 		}
-		return array(
+		$context = array(
 			'campaign'     => $campaign,
 			'goal'         => $goal,
 			'sent_at'      => $sent_at,
@@ -269,6 +310,16 @@ final class CampaignContext {
 			'offer'        => $clean,
 			'valid_until'  => $valid_until,
 		);
+		if ( is_string( $row['message'] ?? null ) ) {
+			$context['message'] = $row['message'];
+		}
+		if ( is_int( $row['version'] ?? null ) ) {
+			$context['version'] = $row['version'];
+		}
+		if ( array_key_exists( 'current_version', $row ) && $row['current_version'] !== ( $row['version'] ?? null ) ) {
+			$context['superseded'] = true;
+		}
+		return $context;
 	}
 
 	/**

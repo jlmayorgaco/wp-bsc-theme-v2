@@ -274,7 +274,8 @@ final readonly class FollowupStore implements Store {
 					$current['version']
 				)
 			);
-			$reserve = 'held' === $state ? ',occurred_at=UTC_TIMESTAMP(6)' : '';
+			// El cupo semanal de un envío se cuenta desde que salió, no desde que se retuvo.
+			$reserve = 'held' === $state || 'done' === $state ? ',occurred_at=UTC_TIMESTAMP(6)' : '';
 			$this->write( $this->db->prepare( "UPDATE {$p}events SET result_ref=%s{$reserve} WHERE id=%s AND kind='outreach.plan' AND CONNECTION_ID()={$conn}", (string) $job['rules_version'], $job['id'] ), false );
 			return;
 		}

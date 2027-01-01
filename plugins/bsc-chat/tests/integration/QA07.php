@@ -87,8 +87,9 @@ function user_can( int $user, string $capability ): bool {
 function current_user_can( string $capability ): bool {
 	return user_can( $GLOBALS['user'], $capability );
 }
+/** OPS10: el personal sintético está asignado al equipo 1 salvo que un escenario diga otra cosa (`false` es sin pertenencia). */
 function get_user_option( string $option, int $user ): int|false {
-	return 'bsc_chat_team_id' === $option ? ( $GLOBALS['qa07_teams'][ $user ] ?? false ) : false;
+	return 'bsc_chat_team_id' === $option ? ( $GLOBALS['qa07_teams'][ $user ] ?? 1 ) : false;
 }
 function get_users( array $args ): array {
 	$found = array();
@@ -374,6 +375,12 @@ function qa07_call( array $row, int $user, string $nonce = 'valid', ?array $body
 	$GLOBALS['user'] = $user;
 	$binding         = qa07_binding( $row['method'], $row['path'] );
 	qa07_check( null !== $binding, 'ruta no registrada ' . $row['method'] . ' ' . $row['path'] );
+	// Los marcadores además del hilo (p. ej. `{event}`) toman su valor sintético: `Routes` los exige todos.
+	foreach ( qa07_params( $row, '' ) as $name => $value ) {
+		if ( 'thread_id' !== $name ) {
+			$params += array( $name => $value );
+		}
+	}
 	$route = $row['path'];
 	foreach ( $params as $name => $value ) {
 		$route = str_replace( '{' . $name . '}', (string) $value, $route );
@@ -575,8 +582,8 @@ try {
 		'inventario'        => static function () use ( $matrix, $registered, $declared, $contracts, $rows ): void {
 			$problems = qa07_inventory( $matrix, $registered, $declared, $contracts );
 			qa07_same( $problems, array(), 'matriz frente a rutas, código y contratos' );
-			qa07_same( count( $registered ), 107, 'rutas registradas por el arranque simulado' );
-			qa07_same( count( $rows ), 137, 'filas: 107 registradas, 16 privadas sin conectar (8 de simulación y 1 de práctica IA), 10 públicas de la web y 4 webhooks' );
+			qa07_same( count( $registered ), 112, 'rutas registradas por el arranque simulado' );
+			qa07_same( count( $rows ), 142, 'filas: 112 registradas, 16 privadas sin conectar (8 de simulación y 1 de práctica IA), 10 públicas de la web y 4 webhooks' );
 			// Las 40 operaciones del contrato inicial están en la matriz con la capacidad del YAML.
 			$openapi = 0;
 			foreach ( $contracts as $operation => $entries ) {
@@ -693,7 +700,7 @@ try {
 		// ------------------------------------------------------ Rutas de hilo: de quién es el hilo decide quién entra
 		'hilos'             => static function () use ( $by_scope, $matrix ): void {
 			$threads = $by_scope( 'thread' );
-			qa07_same( count( $threads ), 21, 'rutas de hilo recorridas' );
+			qa07_same( count( $threads ), 22, 'rutas de hilo recorridas' );
 			$own = array();
 			foreach ( array( 'asesora', 'supervisora', 'administradora' ) as $role ) {
 				$own[ $role ] = qa07_thread( 'own-' . $role, 'Mensaje de prueba de ' . $role, QA07_USER[ $role ] );
@@ -1370,6 +1377,11 @@ try {
 			qa07_error( qa07_call( $quote, QA07_USER['asesora'], 'valid', null, array(), array( 'thread_id' => $other_t ) ), 'not_found', 404, 'otra asesora sin asignar no lee la bolsa' );
 			qa07_error( $moved, 'forbidden', 403, 'una asesora del equipo B no puede recibir hilos del equipo A' );
 			qa07_finding( 'QA07-H03', $listed, 'una asesora del equipo B no puede figurar como candidata de hilos del equipo A' );
+			// OPS10: con permisos pero sin pertenencia no se hereda el equipo 1: ni lista, ni lee, ni puede recibir.
+			$GLOBALS['qa07_teams'][ QA07_USER['asesora_equipo_b'] ] = false;
+			$list = array( 'operation' => 'Inbox_list', 'method' => 'GET', 'path' => '/threads' );
+			qa07_error( qa07_call( $list, QA07_USER['asesora_equipo_b'], 'valid', null, array(), array(), true ), 'forbidden', 403, 'sin pertenencia no hay bandeja' );
+			qa07_error( qa07_call( $assign, QA07_USER['administradora'], 'valid', array( 'version' => qa07_version( $real ), 'assignee_id' => QA07_USER['asesora_equipo_b'] ), array(), array( 'thread_id' => $real ), true ), 'forbidden', 403, 'sin pertenencia no recibe hilos' );
 			unset( $GLOBALS['qa07_teams'] );
 		},
 	);

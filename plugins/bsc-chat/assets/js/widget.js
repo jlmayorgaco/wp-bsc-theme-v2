@@ -86,8 +86,25 @@
 		waExpired: 'El enlace de WhatsApp venció. Pulsa «Seguir por WhatsApp» para pedir otro.',
 		waFailure: 'No pudimos preparar WhatsApp. Revisa tu conexión y pulsa el botón otra vez; tu conversación aquí sigue igual.',
 		waGone: 'Por ahora no podemos seguir por WhatsApp. Puedes seguir escribiendo aquí.',
-		helpDraft: 'Quiero hablar con una asesora sobre: '
+		helpDraft: 'Quiero hablar con una asesora sobre: ',
+		photoSummary: 'Enviar una foto de producto',
+		photoFile: 'Elige una foto (JPG, PNG o WebP, hasta 4 MB)',
+		photoConsent: 'Autorizo enviar esta foto a un servicio externo de análisis, que la procesa y no la conserva.',
+		photoSend: 'Enviar foto',
+		photoBusy: 'Enviando foto…',
+		photoNeedConsent: 'Marca la autorización para revisar la foto, o descríbela por escrito.',
+		photoInvalid: 'Ese archivo no sirve. Usa una foto JPG, PNG o WebP de hasta 4 MB, o descríbela por escrito.',
+		photoReceived: 'Foto recibida. Te respondemos en este chat. No agregamos nada a tu pedido sin tu confirmación.',
+		photoDuplicate: 'Foto recibida. Si no ves respuesta en este chat, escríbenos. No agregamos nada a tu pedido sin tu confirmación.',
+		photoNoThread: 'Primero escríbenos un mensaje y luego envía la foto.',
+		photoHuman: 'Una persona del equipo atiende tu chat. Descríbele la foto por escrito.',
+		photoUnavailable: 'Ahora no podemos revisar fotos. Descríbela por escrito.',
+		photoRevoked: 'Retiraste el permiso: no vamos a usar esa foto. Descríbela por escrito.',
+		photoWait: 'Enviaste varias fotos seguidas. Espera unos minutos antes de intentarlo otra vez, o descríbela por escrito.',
+		photoFailure: 'No pudimos enviar la foto. Revisa tu conexión y pulsa «Enviar foto» otra vez.'
 	};
+	const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+	const PHOTO_MAX_BYTES = 4194304;
 	const NUDGE_KEY = 'bsc-web-nudge';
 	const CONSENT_COOKIE = 'bsc_analytics_consent';
 
@@ -368,11 +385,88 @@
 			root.addEventListener('offline', () => root.clearTimeout(this.timer));
 			root.addEventListener('online', () => this.wake());
 			this.items.forEach((item) => this.draw(item));
+			if (this.host.dataset.photo === '1') this.buildPhoto();
 			this.refresh();
 		}
 
+		// ----- Foto de producto (VT12): solo con permiso expreso; nada se agrega a la bolsa. -----
+		buildPhoto() {
+			const box = element('details', 'bsc-web__contact bsc-web__photo');
+			const form = element('form');
+			form.noValidate = true;
+			const pick = element('label', '', TEXT.photoFile);
+			const file = element('input');
+			file.type = 'file';
+			file.accept = PHOTO_TYPES.join(',');
+			pick.append(file);
+			const agree = element('label', '');
+			const consent = element('input');
+			consent.type = 'checkbox';
+			agree.append(consent, doc.createTextNode(' ' + TEXT.photoConsent));
+			const send = element('button', 'bsc-web__send', TEXT.photoSend);
+			send.type = 'submit';
+			const note = element('p', '');
+			note.setAttribute('role', 'status');
+			form.append(pick, agree, send);
+			box.append(element('summary', '', TEXT.photoSummary), form, note);
+			this.dialog.insertBefore(box, this.status);
+			// La clave se conserva mientras sea la misma foto: repetir el envío no repite la lectura ni el gasto.
+			let key = '';
+			let busy = false;
+			file.addEventListener('change', () => { key = ''; note.textContent = ''; });
+			form.addEventListener('submit', async (event) => {
+				event.preventDefault();
+				if (busy || this.denied) return;
+				const photo = file.files && file.files[0];
+				if (!photo || !PHOTO_TYPES.includes(photo.type) || photo.size < 1 || photo.size > PHOTO_MAX_BYTES) { note.textContent = TEXT.photoInvalid; file.focus(); return; }
+				if (!consent.checked) { note.textContent = TEXT.photoNeedConsent; consent.focus(); return; }
+				busy = true;
+				send.disabled = true;
+				note.textContent = TEXT.photoBusy;
+				key = key || uuid();
+				const state = await this.sendPhoto(photo, key);
+				busy = false;
+				send.disabled = false;
+				// `duplicate`: el servidor ya la tenía de un envío anterior cuya respuesta no llegó.
+				const answered = ['confirm', 'choose', 'health', 'unclear', 'invalid', 'limit', 'duplicate', 'revoked'].includes(state);
+				const known = { duplicate: TEXT.photoDuplicate, revoked: TEXT.photoRevoked, no_thread: TEXT.photoNoThread, discarded: TEXT.photoHuman, unavailable: TEXT.photoUnavailable, declined: TEXT.photoNeedConsent, busy: TEXT.photoWait };
+				note.textContent = known[state] || (answered ? TEXT.photoReceived : TEXT.photoFailure);
+				if (!answered) return;
+				// El permiso vale para una sola foto.
+				consent.checked = false;
+				file.value = '';
+				key = '';
+				this.waiting = true;
+				this.refresh();
+				this.schedule(1000);
+			});
+		}
+
+		/** Sube la foto sin cookie ni nonce; la identidad es la sesión firmada. Devuelve el estado del servidor o `failed`. */
+		async sendPhoto(photo, key) {
+			try {
+				await this.ensure('');
+				const used = this.session;
+				const body = new root.FormData();
+				body.append('session', used);
+				body.append('key', key);
+				body.append('consent', 'yes');
+				body.append('photo', photo);
+				const response = await root.fetch(this.url('photo'), { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', body });
+				// Cuota de subidas: no es un fallo de conexión; la foto y la clave se conservan.
+				if (response.status === 429) return 'busy';
+				const data = response.status === 202 ? await response.json() : null;
+				if (!data || typeof data.state !== 'string' || used !== this.session) return 'failed';
+				this.take(data);
+				this.touch();
+				return data.state;
+			} catch (e) {
+				return 'failed';
+			}
+		}
+
 		focusables() {
-			return Array.from(this.dialog.querySelectorAll('button, textarea, a[href]')).filter((n) => !n.disabled && !n.hidden && n.getClientRects().length > 0);
+			return Array.from(this.dialog.querySelectorAll('button, textarea, input, summary, a[href]')).filter((n) => !n.disabled && !n.hidden && n.getClientRects().length > 0);
 		}
 
 		/** Aviso de analítica de la tienda, si está visible. */

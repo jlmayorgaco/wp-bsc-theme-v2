@@ -38,10 +38,10 @@ final readonly class ThreadLink {
 	 * @param string                 $thread_b Segundo hilo, el mayor.
 	 * @param string                 $channel_b Canal del segundo hilo.
 	 * @param string                 $proof Prueba del vínculo.
-	 * @param int|null               $customer_id Cliente de la cuenta, solo con la prueba de cuenta.
+	 * @param int|null               $customer_id Cliente de la cuenta, solo con la prueba de cuenta. Nulo si el sistema lo retiró al revocar.
 	 * @param DateTimeImmutable      $linked_at Instante del vínculo.
 	 * @param DateTimeImmutable|null $revoked_at Instante en que se deshizo.
-	 * @param int|null               $revoked_by Persona del equipo que lo deshizo.
+	 * @param int|null               $revoked_by Persona del equipo que lo deshizo, o cero si fue el sistema.
 	 * @throws InvalidArgumentException Si algún dato no es válido.
 	 */
 	public function __construct(
@@ -65,9 +65,9 @@ final readonly class ThreadLink {
 			&& in_array( $channel_b, $channels, true )
 			&& in_array( $proof, array( self::PROOF_CODE, self::PROOF_ACCOUNT ), true )
 			&& ( null === $customer_id || $customer_id >= 1 )
-			&& ( self::PROOF_ACCOUNT !== $proof || null !== $customer_id )
+			&& ( self::PROOF_ACCOUNT !== $proof || null !== $customer_id || null !== $revoked_at )
 			&& ( null === $revoked_at ) === ( null === $revoked_by )
-			&& ( null === $revoked_by || $revoked_by >= 1 );
+			&& ( null === $revoked_by || $revoked_by >= 0 );
 		if ( ! $valid ) {
 			throw new InvalidArgumentException( 'invalid_thread_link' );
 		}
@@ -132,6 +132,9 @@ final readonly class ThreadLink {
 	public function revoked( int $actor, DateTimeImmutable $at ): self {
 		if ( ! $this->is_active() ) {
 			throw new InvalidArgumentException( 'link_already_revoked' );
+		}
+		if ( $actor < 1 ) {
+			throw new InvalidArgumentException( 'invalid_thread_link' );
 		}
 		return new self( $this->id, $this->thread_a, $this->channel_a, $this->thread_b, $this->channel_b, $this->proof, $this->customer_id, $this->linked_at, $at, $actor );
 	}

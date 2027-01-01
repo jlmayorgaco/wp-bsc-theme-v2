@@ -261,6 +261,9 @@ export function Team({ config, client }) {
                 ? data.review.waiting + ' en espera' + (data.review.oldest_seconds === null ? '' : ' · la más antigua, ' + duration(data.review.oldest_seconds))
                 : 'Nadie espera'}
             </p>
+            {data.review.waiting > 0 && Number.isFinite(data.review.oldest_business_seconds)
+              ? <p className="bsc-set__hint" data-review-business>{'De esa espera, en horario hábil: ' + duration(data.review.oldest_business_seconds)}</p>
+              : null}
             {reviewNote ? <p className="bsc-app__manual" data-review-note>{reviewNote}</p> : null}
           </section>
           <section className="bsc-set__card" aria-labelledby="bsc-team-settings">

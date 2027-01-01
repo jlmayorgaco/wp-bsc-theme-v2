@@ -22,6 +22,45 @@ $version = array(
 	),
 );
 
+$content = array(
+	'name'        => array(
+		'type' => 'string',
+		'min'  => 1,
+		'max'  => 80,
+	),
+	'kind'        => array(
+		'type'   => 'enum',
+		'values' => array( 'bought_product', 'bought_category', 'lapsed', 'points_expiring', 'asked_not_bought' ),
+	),
+	'days'        => array(
+		'type' => 'int',
+		'min'  => 1,
+		'max'  => 730,
+	),
+	'product_id'  => array(
+		'type'     => 'int',
+		'min'      => 1,
+		'max'      => 2147483647,
+		'required' => false,
+	),
+	'category_id' => array(
+		'type'     => 'int',
+		'min'      => 1,
+		'max'      => 2147483647,
+		'required' => false,
+	),
+	'body'        => array(
+		'type' => 'string',
+		'min'  => 1,
+		'max'  => 1000,
+	),
+	'send_at'     => array(
+		'type' => 'string',
+		'min'  => 20,
+		'max'  => 32,
+	),
+);
+
 return array(
 	array(
 		'operation'  => 'Campaigns_list',
@@ -44,44 +83,50 @@ return array(
 		'path'       => '/campaigns',
 		'capability' => 'bsc_chat_followup',
 		'status'     => 201,
-		'body'       => array(
-			'name'        => array(
-				'type' => 'string',
-				'min'  => 1,
-				'max'  => 80,
-			),
-			'kind'        => array(
+		'body'       => $content,
+	),
+	// CNX02: editar, ciclo de vida, vista previa y prueba local. Todo cambio lleva la versión observada.
+	array(
+		'operation'  => 'Campaigns_update',
+		'method'     => 'PUT',
+		'path'       => '/campaigns/{campaign_id}',
+		'capability' => 'bsc_chat_followup',
+		'status'     => 200,
+		'body'       => $version + $content,
+	),
+	array(
+		'operation'  => 'Campaigns_lifecycle',
+		'method'     => 'POST',
+		'path'       => '/campaigns/{campaign_id}/lifecycle',
+		'capability' => 'bsc_chat_followup',
+		'status'     => 200,
+		'body'       => $version + array(
+			'action'  => array(
 				'type'   => 'enum',
-				'values' => array( 'bought_product', 'bought_category', 'lapsed', 'points_expiring', 'asked_not_bought' ),
+				'values' => array( 'pause', 'resume', 'reschedule', 'archive', 'duplicate' ),
 			),
-			'days'        => array(
-				'type' => 'int',
-				'min'  => 1,
-				'max'  => 730,
-			),
-			'product_id'  => array(
-				'type'     => 'int',
-				'min'      => 1,
-				'max'      => 2147483647,
+			'send_at' => array(
+				'type'     => 'string',
+				'min'      => 20,
+				'max'      => 32,
 				'required' => false,
-			),
-			'category_id' => array(
-				'type'     => 'int',
-				'min'      => 1,
-				'max'      => 2147483647,
-				'required' => false,
-			),
-			'body'        => array(
-				'type' => 'string',
-				'min'  => 1,
-				'max'  => 1000,
-			),
-			'send_at'     => array(
-				'type' => 'string',
-				'min'  => 20,
-				'max'  => 32,
 			),
 		),
+	),
+	array(
+		'operation'  => 'Campaigns_preview',
+		'method'     => 'GET',
+		'path'       => '/campaigns/{campaign_id}/preview',
+		'capability' => 'bsc_chat_followup',
+		'status'     => 200,
+	),
+	array(
+		'operation'  => 'Campaigns_test',
+		'method'     => 'POST',
+		'path'       => '/campaigns/{campaign_id}/test',
+		'capability' => 'bsc_chat_followup',
+		'status'     => 200,
+		'body'       => $version,
 	),
 	array(
 		'operation'  => 'Campaigns_audience',

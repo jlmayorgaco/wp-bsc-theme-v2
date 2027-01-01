@@ -141,6 +141,13 @@ function env_mkt13( array|Closure $deliveries = array( '1|thread-a' => array() )
 	$log           = new stdClass();
 	$log->lookups  = 0;
 	$log->quotes   = 0;
+	$log->applied  = 0;
+	// Motor de descuento simulado: autoriza la oferta y devuelve la cotización sin tocarla. Sin motor, una campaña con oferta no
+	// se cotiza (MKT16 lo comprueba); aquí se prueba que esta clase nunca calcula el descuento por su cuenta.
+	$engine        = static function ( string $thread, Cart $cart, array $context ) use ( $log ): Cart {
+		++$log->applied;
+		return $cart;
+	};
 	$catalog       = new Mkt13Catalog();
 	$store         = new Mkt13Store();
 	$clock         = new FixedClock( new DateTimeImmutable( '@' . $now ) );
@@ -159,7 +166,8 @@ function env_mkt13( array|Closure $deliveries = array( '1|thread-a' => array() )
 		static function ( string $thread, array $lines ) use ( $quote_cart, $store, $log ): Cart {
 			++$log->quotes;
 			return $quote_cart->handle( $thread, 1, $store->current( $thread )?->version ?? 0, $lines );
-		}
+		},
+		$engine
 	);
 	return array(
 		'log'     => $log,
@@ -167,6 +175,7 @@ function env_mkt13( array|Closure $deliveries = array( '1|thread-a' => array() )
 		'store'   => $store,
 		'clock'   => $clock,
 		'context' => $context,
+		'engine'  => $engine,
 	);
 }
 
@@ -186,7 +195,7 @@ function cases_mkt13(): array {
 			$offer = $cart->lines[0]->offer;
 			check_mkt13( 1 === $offer->product_id && 11 === $offer->variation_id && 2 === $cart->lines[0]->quantity, 'recompra: el producto y la cantidad de la campaña' );
 			check_mkt13( 90000 === $cart->subtotal()->cents, 'recompra: precio vigente del catálogo, sin descuento calculado aquí' );
-			check_mkt13( 1 === $env['store']->writes && 1 === $env['log']->quotes, 'recompra: una sola escritura' );
+			check_mkt13( 1 === $env['store']->writes && 1 === $env['log']->quotes && 1 === $env['log']->applied, 'recompra: una sola escritura, y la oferta pasa por el motor' );
 			// El contexto trae solo la campaña y su oferta.
 			$keys = array_keys( $out['context'] );
 			sort( $keys );
@@ -278,6 +287,7 @@ function cases_mkt13(): array {
 			$env = env_mkt13( array( '1|thread-a' => array( $row ) ), MKT13_NOW );
 			$out = $env['context']->handle( 1, 'thread-a', 'sí lo quiero' );
 			check_mkt13( 'quote' === $out['action'] && 'Campaña de recompra; sin oferta hasta el 23 de diciembre.' === $out['line'], 'sin oferta: vigente por el tiempo por defecto (' . $out['line'] . ')' );
+			check_mkt13( 0 === $env['log']->applied, 'sin oferta: el motor de descuento no interviene' );
 			$env = env_mkt13( array( '1|thread-a' => array( $row ) ), $row['sent_at'] + CampaignContext::DEFAULT_TTL );
 			check_mkt13( 'expired' === $env['context']->handle( 1, 'thread-a', 'sí lo quiero' )['action'], 'sin oferta: vence con el tiempo por defecto' );
 		},
@@ -347,7 +357,8 @@ function cases_mkt13(): array {
 			$env['context'] = new CampaignContext(
 				$env['clock'],
 				static fn(): array => array( row_mkt13() ),
-				static fn() => throw new RuntimeException( 'sin conexión' )
+				static fn() => throw new RuntimeException( 'sin conexión' ),
+				$env['engine']
 			);
 			$out            = $env['context']->handle( 1, 'thread-a', 'sí, lo quiero' );
 			check_mkt13( 'unavailable' === $out['action'] && 'quote_failed' === $out['reason'], 'cotización: falla inesperada' );

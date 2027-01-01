@@ -184,6 +184,14 @@
       ]
     },
     {
+      "file": "docs/chat-bsc/contratos/IA33.yaml",
+      "ticket": "IA33",
+      "kind": "extension",
+      "operations": [
+        "Media_view"
+      ]
+    },
+    {
       "file": "docs/chat-bsc/contratos/ADM20.yaml",
       "ticket": "ADM20",
       "kind": "extension",
@@ -277,9 +285,13 @@
         "Campaigns_cancel",
         "Campaigns_create",
         "Campaigns_get",
+        "Campaigns_lifecycle",
         "Campaigns_list",
+        "Campaigns_preview",
         "Campaigns_results",
-        "Campaigns_schedule"
+        "Campaigns_schedule",
+        "Campaigns_test",
+        "Campaigns_update"
       ]
     },
     {
@@ -383,9 +395,13 @@
         "Campaigns_cancel",
         "Campaigns_create",
         "Campaigns_get",
+        "Campaigns_lifecycle",
         "Campaigns_list",
+        "Campaigns_preview",
         "Campaigns_results",
-        "Campaigns_schedule"
+        "Campaigns_schedule",
+        "Campaigns_test",
+        "Campaigns_update"
       ]
     },
     "routes/channel-setup.php": {
@@ -438,6 +454,11 @@
         "Knowledge_get",
         "Knowledge_list",
         "Knowledge_update"
+      ]
+    },
+    "routes/media.php": {
+      "operations": [
+        "Media_view"
       ]
     },
     "routes/notify.php": {

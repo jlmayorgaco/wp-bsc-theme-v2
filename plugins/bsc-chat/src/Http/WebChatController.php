@@ -15,6 +15,7 @@ use BSC\Chat\Infrastructure\Web\VisitorSession;
 use BSC\Chat\Infrastructure\Web\WebChannel;
 use BSC\Chat\Infrastructure\Web\WebEvidence;
 use BSC\Chat\Ports\EventStore;
+use BSC\Chat\Ports\ImageClip;
 use Closure;
 use InvalidArgumentException;
 use JsonException;
@@ -56,6 +57,8 @@ final class WebChatController implements PublicGuard {
 	public const MAX_BODY = 16384;
 	/** Respuestas por lectura. */
 	public const PAGE = 50;
+	/** VT12: tamaño máximo de una foto subida. */
+	public const MAX_PHOTO_BYTES = 4194304;
 
 	/** Operación por ruta (la ruta REST completa, sin consulta). */
 	private const ROUTES = array(
@@ -64,6 +67,7 @@ final class WebChatController implements PublicGuard {
 		'/bsc-chat/v1/web/poll'     => 'poll',
 		'/bsc-chat/v1/web/continue' => 'continue',
 		'/bsc-chat/v1/web/contact'  => 'contact',
+		'/bsc-chat/v1/web/photo'    => 'photo',
 	);
 
 	/**
@@ -79,6 +83,7 @@ final class WebChatController implements PublicGuard {
 		'poll' => array( 60, 60 ),
 		'continue' => array( 20, 60 ),
 		'contact'  => array( 12, 60 ),
+		'photo'    => array( 5, 600 ),
 	);
 
 	/** Ruta de entrada admitida: solo ruta, sin dominio ni consulta. */
@@ -142,6 +147,10 @@ final class WebChatController implements PublicGuard {
 	 * @param callable|null                    $hold `fn(string $sid): ?string`: si devuelve el aviso, tras recibir el mensaje se deja en la bandeja (CAN03).
 	 * @param callable|null                    $continue `fn(string $sid, bool $confirm, ?string $key): array`: continuidad a WhatsApp (CAN04). Sin él la ruta responde `unavailable`.
 	 * @param ProductCards|null                $cards Tarjetas de producto de las respuestas (CX09).
+	 * @param Closure|null                     $contact Contacto voluntario.
+	 * @param WebEvidence|null                 $evidence Evidencia del canal.
+	 * @param Closure|null                     $photo VT12: `fn(string $sid, string $key, ImageClip $clip): string`. Sin él no hay subida de fotos.
+	 * @param Closure|null                     $is_upload `fn(string $path): bool`. Por defecto `is_uploaded_file`.
 	 * @throws InvalidArgumentException Si un límite u origen es inválido.
 	 */
 	public function __construct(
@@ -157,7 +166,9 @@ final class WebChatController implements PublicGuard {
 		?callable $continue = null,
 		?ProductCards $cards = null,
 		private readonly ?Closure $contact = null,
-		private readonly ?WebEvidence $evidence = null
+		private readonly ?WebEvidence $evidence = null,
+		private readonly ?Closure $photo = null,
+		private readonly ?Closure $is_upload = null
 	) {
 		$this->cards    = $cards;
 		$this->hold     = null === $hold ? null : Closure::fromCallable( $hold );
@@ -209,14 +220,19 @@ final class WebChatController implements PublicGuard {
 				$this->consume( 'open', $ip );
 				return true;
 			}
-			$body = $request->get_body();
-			if ( strlen( $body ) > self::MAX_BODY ) {
-				throw new Errors( 'invalid_request' );
-			}
-			try {
-				$data = json_decode( $body, true, 8, JSON_THROW_ON_ERROR );
-			} catch ( JsonException $error ) {
-				throw new Errors( 'invalid_request' );
+			if ( 'photo' === $operation ) {
+				// La foto llega en multipart: los campos de texto vienen aparte del archivo.
+				$data = null === $this->photo ? null : $request->get_body_params();
+			} else {
+				$body = $request->get_body();
+				if ( strlen( $body ) > self::MAX_BODY ) {
+					throw new Errors( 'invalid_request' );
+				}
+				try {
+					$data = json_decode( $body, true, 8, JSON_THROW_ON_ERROR );
+				} catch ( JsonException $error ) {
+					throw new Errors( 'invalid_request' );
+				}
 			}
 			if ( ! is_array( $data ) || array_is_list( $data ) ) {
 				throw new Errors( 'invalid_request' );
@@ -406,6 +422,53 @@ final class WebChatController implements PublicGuard {
 			return ( $this->contact )( $touched['sid'], $action, $body ) + $this->rotation( $touched );
 		} catch ( Throwable $error ) {
 			throw new Errors( 'unavailable' );
+		}
+	}
+
+	/**
+	 * VT12: recibe una foto de la visitante. La propuesta sale por la bandeja de la sesión; aquí solo vuelve un estado.
+	 *
+	 * La identidad sale de la sesión firmada. Sin permiso expreso no se leen los bytes. El temporal de PHP se borra en todos los
+	 * caminos y la imagen no se guarda.
+	 *
+	 * @param array<string,mixed> $fields Campos `session`, `key` y `consent` (`yes`).
+	 * @param array<string,mixed> $files Archivos de la petición, con `photo`.
+	 * @return array<string,mixed> `state` y, si hubo rotación, la `session` nueva.
+	 * @throws Errors Con `forbidden`, `invalid_request` o `unavailable`.
+	 */
+	public function photo( #[\SensitiveParameter] array $fields, array $files ): array {
+		$file     = is_array( $files['photo'] ?? null ) ? $files['photo'] : array();
+		$path     = is_string( $file['tmp_name'] ?? null ) ? $file['tmp_name'] : '';
+		$uploaded = '' !== $path && ( null === $this->is_upload ? is_uploaded_file( $path ) : true === ( $this->is_upload )( $path ) );
+		try {
+			$this->assert_enabled();
+			if ( null === $this->photo ) {
+				throw new Errors( 'unavailable' );
+			}
+			$key = $fields['key'] ?? null;
+			if ( ! is_string( $key ) || 1 !== preg_match( self::UUID, $key ) ) {
+				throw new Errors( 'invalid_request' );
+			}
+			$touched = $this->touch( $fields );
+			if ( 'yes' !== ( $fields['consent'] ?? null ) ) {
+				return array( 'state' => 'declined' ) + $this->rotation( $touched );
+			}
+			$bytes = $uploaded && UPLOAD_ERR_OK === ( $file['error'] ?? null ) ? file_get_contents( $path, false, null, 0, self::MAX_PHOTO_BYTES + 1 ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Temporal local de la subida.
+			$mime  = is_string( $bytes ) && strlen( $bytes ) <= self::MAX_PHOTO_BYTES ? ImageClip::sniff( $bytes ) : null;
+			if ( null === $mime ) {
+				return array( 'state' => 'invalid' ) + $this->rotation( $touched );
+			}
+			try {
+				$state = ( $this->photo )( $touched['sid'], strtolower( $key ), new ImageClip( $bytes, $mime ) );
+			} catch ( Throwable $error ) {
+				throw new Errors( 'unavailable' );
+			}
+			return array( 'state' => $state ) + $this->rotation( $touched );
+		} finally {
+			// Solo se borra un archivo que PHP reconoce como subido en esta petición.
+			if ( $uploaded && is_file( $path ) ) {
+				unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Temporal propio de la subida.
+			}
 		}
 	}
 

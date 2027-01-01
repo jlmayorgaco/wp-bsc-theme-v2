@@ -94,12 +94,13 @@ final class TemplateRegistry implements TemplateStore {
 	}
 
 	/**
-	 * Reserva el nombre antes de hablar con Meta. Repetir con el mismo borrador devuelve `exists` (o `retry` si falló antes).
+	 * Reserva el nombre antes de hablar con Meta. Repetir con el mismo borrador y el mismo contenido devuelve `exists` (o `retry`
+	 * si falló antes). El mismo nombre con otro contenido no se da por conciliado: es `conflict` y pide revisión.
 	 *
 	 * @param array{name:string,category:string,language:string,draft_id:string,text:string,variables:list<string>} $template Plantilla.
 	 * @param int                                                                                                   $now Instante UTC.
 	 * @return string `reserved`, `retry` o `exists`.
-	 * @throws OperationRejected `invalid_request`, `conflict` (otro borrador usa el nombre) o `unavailable`.
+	 * @throws OperationRejected `invalid_request`, `conflict` (otro borrador o contenido usa el nombre) o `unavailable`.
 	 */
 	public function reserve( array $template, int $now ): string {
 		$name = $template['name'];
@@ -109,7 +110,8 @@ final class TemplateRegistry implements TemplateStore {
 		}
 		$row = $this->rows[ $name ] ?? null;
 		if ( null !== $row ) {
-			if ( $row['draft_id'] !== $template['draft_id'] ) {
+			if ( $row['draft_id'] !== $template['draft_id'] || $row['text'] !== $template['text'] || $row['language'] !== $template['language']
+				|| $row['variables'] !== $template['variables'] || ( ! $row['category_changed'] && $row['category'] !== $template['category'] ) ) {
 				throw new OperationRejected( 'conflict' );
 			}
 			if ( self::SUBMIT_FAILED !== $row['status'] ) {
@@ -303,15 +305,25 @@ final class TemplateRegistry implements TemplateStore {
 	/**
 	 * Si una campaña puede salir con su plantilla, y si no, por qué. Se consulta justo antes de cada envío.
 	 *
-	 * @param string $campaign_id Campaña.
+	 * @param string      $campaign_id Campaña.
+	 * @param string|null $body Texto vigente de la campaña; si se da y no es el aprobado, bloquea con `template_changed`.
 	 * @return array{send:bool,code:string,template:string|null,status:string|null,reason:string|null}
 	 */
-	public function gate_campaign( string $campaign_id ): array {
+	public function gate_campaign( string $campaign_id, ?string $body = null ): array {
 		foreach ( $this->rows as $name => $row ) {
 			if ( ! in_array( $campaign_id, $row['campaigns'], true ) ) {
 				continue;
 			}
 			$status = (string) $row['status'];
+			if ( self::APPROVED === $status && null !== $body && trim( $body ) !== trim( (string) $row['text'] ) ) {
+				return array(
+					'send'     => false,
+					'code'     => 'template_changed',
+					'template' => (string) $name,
+					'status'   => $status,
+					'reason'   => null,
+				);
+			}
 			return array(
 				'send'     => self::APPROVED === $status,
 				'code'     => match ( $status ) {

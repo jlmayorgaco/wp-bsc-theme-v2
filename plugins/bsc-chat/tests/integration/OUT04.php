@@ -183,6 +183,8 @@ final class O4Source implements RecoverySource {
 	public int $links = 0;
 	public int $reads = 0;
 	public bool $throw = false;
+	/** Cambia el mundo mientras se crea el enlace: el worker ya tiene la reserva. */
+	public ?Closure $during_link = null;
 	public function candidate( array $scope, string $thread_id ): ?array {
 		++$this->reads;
 		if ( $this->throw ) {
@@ -198,6 +200,9 @@ final class O4Source implements RecoverySource {
 	}
 	public function link( array $scope, string $thread_id, string $cart_id, int $version ): ?string {
 		++$this->links;
+		if ( null !== $this->during_link ) {
+			( $this->during_link )();
+		}
 		return $this->link;
 	}
 }
@@ -652,6 +657,101 @@ $tests['isolation'] = static function (): void {
 	o4_candidate( $e, array( 'cart' => new Cart( 'cart-1', $e['thread'], 2, array( new CartLine( o4_offer( 8500000, true ), 1 ) ) ) ) );
 	$e['recover']->schedule( $e['scope'], $e['thread'] );
 	o4_expect( 3 === count( $e['store']->rows ), 'nueva versión, nuevo trabajo' );
+};
+
+$tests['change_while_composing'] = static function (): void {
+	// CNX01: el cambio llega después de reservar y antes de entregar al transporte.
+	$cases = array(
+		'baja'               => array( static function ( array $e ): void { $e['facts']->now['withdrawn'] = true; }, 'cancelled', 'withdrawn' ),
+		'compra'             => array( static function ( array $e ): void { $e['facts']->now['purchased'] = true; }, 'cancelled', 'purchased' ),
+		'incidencia'         => array( static function ( array $e ): void { $e['facts']->now['issue_open'] = true; }, 'blocked', 'attention_pending' ),
+		'atencion en agenda' => array( static function ( array $e ): void { $e['store']->facts['human_clear'] = false; }, 'blocked', 'attention_pending' ),
+		'interruptor'        => array( static function ( array $e ): void { $e['sw']->on = false; }, 'off', 'off' ),
+	);
+	foreach ( $cases as $label => $case ) {
+		$e = o4_env();
+		o4_candidate( $e );
+		$e['recover']->schedule( $e['scope'], $e['thread'] );
+		$e['clock']->at += 4000;
+		$e['source']->during_link = static function () use ( $e, $case ): void {
+			$case[0]( $e );
+		};
+		$r = $e['recover']->before_send( $e['scope'], $e['thread'] );
+		o4_expect( $case[1] === $r['status'] && $case[2] === $r['reason'] && ! isset( $r['text'] ), 'no sale: ' . $label );
+		o4_expect( 1 === $e['source']->links && 0 === o4_held( $e ) && array() === $e['source']->reminded, 'reserva devuelta: ' . $label );
+	}
+};
+
+$tests['order_changes_while_composing'] = static function (): void {
+	// CNX01: la evidencia sigue sin ver compra; el pedido ligado o el carrito cambian mientras se compone.
+	// Cada caso: pedido de origen, cambio, estado, motivo, estado final del trabajo.
+	$cases = array(
+		'origen pagado'   => array(
+			77,
+			static function ( array $e ): void { $e['paid']->order = array( 'status' => 'processing', 'paid' => true ); },
+			'cancelled', 'paid', 'cancelled',
+		),
+		'cobro en curso'  => array(
+			77,
+			static function ( array $e ): void { $e['paid']->progress = $e['clock']->at; },
+			'verify', 'payment_uncertain', 'cancelled',
+		),
+		'pedido nuevo'    => array(
+			0,
+			static function ( array $e ): void { $e['source']->candidate['order_id'] = 88; },
+			'blocked', 'order_changed', 'held',
+		),
+		'carrito version' => array(
+			0,
+			static function ( array $e ): void {
+				$e['source']->candidate['cart'] = new Cart( 'cart-1', $e['thread'], 2, array( new CartLine( o4_offer( 8500000, true ), 1 ) ) );
+			},
+			'cancelled', 'commerce_changed', 'cancelled',
+		),
+		// `state()` responde `stop` sin conocer el trabajo retenido: debe cerrarse igual.
+		'carrito desaparece' => array(
+			0,
+			static function ( array $e ): void { $e['source']->candidate = null; },
+			'none', 'nothing_to_recover', 'cancelled',
+		),
+		'version nueva pagada' => array(
+			0,
+			static function ( array $e ): void {
+				$e['source']->candidate['cart']     = new Cart( 'cart-1', $e['thread'], 2, array( new CartLine( o4_offer( 8500000, true ), 1 ) ) );
+				$e['source']->candidate['order_id'] = 88;
+				$e['paid']->order                   = array( 'status' => 'processing', 'paid' => true );
+			},
+			'cancelled', 'paid', 'cancelled',
+		),
+	);
+	foreach ( $cases as $label => $case ) {
+		$e = o4_env();
+		o4_candidate( $e, array( 'order_id' => $case[0] ) );
+		$plan = $e['recover']->schedule( $e['scope'], $e['thread'] );
+		$e['clock']->at += 4000;
+		$e['source']->during_link = static function () use ( $e, $case ): void {
+			$case[1]( $e );
+		};
+		$r = $e['recover']->before_send( $e['scope'], $e['thread'] );
+		o4_expect( $case[2] === $r['status'] && $case[3] === $r['reason'] && ! isset( $r['text'] ), 'no sale: ' . $label );
+		o4_expect( false === $e['facts']->now['purchased'] && 1 === $e['source']->links, 'cambio tardío sin compra en la evidencia: ' . $label );
+		o4_expect( 0 === o4_held( $e ) && array() === $e['source']->reminded, 'reserva devuelta y sin marca: ' . $label );
+		o4_expect( $case[4] === $e['store']->rows[ $plan['job_id'] ]['status'], 'trabajo: ' . $label );
+	}
+};
+
+$tests['agenda_closes'] = static function (): void {
+	// CNX01: la respuesta del transporte llega a la agenda; un enviado no queda retenido para siempre.
+	foreach ( array( 'sent' => 'sent', 'ambiguous' => 'uncertain', 'failed' => 'held' ) as $outcome => $status ) {
+		$e = o4_env();
+		o4_candidate( $e );
+		$plan = $e['recover']->schedule( $e['scope'], $e['thread'] );
+		$e['clock']->at += 4000;
+		$send = $e['recover']->before_send( $e['scope'], $e['thread'] );
+		$e['recover']->finished( $send, $outcome );
+		o4_expect( $status === $e['store']->rows[ $plan['job_id'] ]['status'], 'agenda tras ' . $outcome );
+		o4_expect( 'not_held' === $e['recover']->finished( $send, 'sent' ) && $status === $e['store']->rows[ $plan['job_id'] ]['status'], 'cierre repetido ' . $outcome );
+	}
 };
 
 $order = array_keys( $tests );

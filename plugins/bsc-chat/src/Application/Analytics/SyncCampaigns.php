@@ -86,7 +86,16 @@ final class SyncCampaigns {
 		$end    = $start->modify( '+89 days' );
 		$end    = $end > $until ? $until : $end;
 		$source = sprintf( '{"since":"%s","until":"%s"}', $start->format( 'Y-m-d' ), $end->format( 'Y-m-d' ) );
-		$count  = $this->import->import( $source, $now->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s.u' ) );
+		try {
+			$count = $this->import->import( $source, $now->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s.u' ) );
+		} catch ( EmptyAdPeriod $empty ) {
+			// Un tramo reciente vacío sigue siendo un error visible y se repite. Un tramo completo de 90 días que ya quedó
+			// atrás debe avanzar: si no, una pausa larga de anuncios atascaba la cuenta para siempre.
+			if ( $end >= $until ) {
+				throw $empty;
+			}
+			$count = 0;
+		}
 		( $this->save )( $end->format( 'Y-m-d' ) );
 		return $count;
 	}

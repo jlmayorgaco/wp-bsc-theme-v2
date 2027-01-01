@@ -125,6 +125,13 @@ final class AssignOrderCredit {
 				}
 				continue;
 			}
+			// Un retiro de permiso vale desde ya, aunque el crédito guardado todavía no se haya reasignado.
+			if ( ! $this->link->allows( $id, $episode_id ) ) {
+				if ( AttributionPolicy::micros( $at ) < $until ) {
+					$unattributed[] = $none( 'no_permission' );
+				}
+				continue;
+			}
 			if ( ! isset( $cache[ $episode_id ] ) ) {
 				$cache[ $episode_id ] = $this->episode( $episode_id );
 			}

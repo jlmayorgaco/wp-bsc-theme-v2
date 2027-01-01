@@ -96,4 +96,50 @@ cnx01_check( false === $adapter->for_job( $scope, $job )['authorized'] );
 $job['id'] = '55555555-5555-4555-8555-555555555555';
 $schedule->handle( $scope, $job, 'event-4' );
 cnx01_check( 'permission_missing' === $schedule->due( $scope, $job['id'] )['reason'] );
+
+// La respuesta del transporte cierra la agenda. Solo admite cierre un trabajo retenido.
+$contacts->data = array( 'authorized' => true, 'withdrawn' => false, 'purchased' => false, 'issue_open' => false );
+$hold = static function ( string $digit ) use ( $schedule, $scope, $clock ): string {
+	$id = str_repeat( $digit, 8 ) . '-' . str_repeat( $digit, 4 ) . '-4' . str_repeat( $digit, 3 ) . '-8' . str_repeat( $digit, 3 ) . '-' . str_repeat( $digit, 12 );
+	$schedule->handle(
+		$scope,
+		array( 'id' => $id, 'thread_id' => '22222222-2222-4222-8222-222222222222', 'purpose' => 'cart', 'due_at' => gmdate( 'Y-m-d\TH:i:s\Z', $clock->time ) ),
+		'settle-' . $digit
+	);
+	cnx01_check( 'held' === $schedule->due( $scope, $id )['status'] );
+	return $id;
+};
+$sent = $hold( '6' );
+cnx01_check( 'sent' === $schedule->settle( $scope, $sent, 'sent' ) && 'sent' === $store->find( $scope, $sent )['status'] );
+cnx01_check( 'not_held' === $schedule->settle( $scope, $sent, 'failed' ) && 'sent' === $schedule->due( $scope, $sent )['status'] );
+$doubt = $hold( '7' );
+cnx01_check( 'uncertain' === $schedule->settle( $scope, $doubt, 'timeout' ) && 'reconcile' === $store->find( $scope, $doubt )['reason'] );
+$rejected = $hold( '8' );
+cnx01_check( 'released' === $schedule->settle( $scope, $rejected, 'failed' ) && 'held' === $store->find( $scope, $rejected )['status'] );
+cnx01_check( 'sent' === $schedule->settle( $scope, $rejected, 'sent' ) );
+cnx01_check( 'not_held' === $schedule->settle( array_merge( $scope, array( 'team' => 99 ) ), $rejected, 'sent' ) );
+
+// Artículo de reposición: sin suscripción vigente del mismo trabajo e hilo la evidencia queda incompleta.
+$catalog = new class() implements \BSC\Chat\Ports\Catalog {
+	public bool $available = true;
+	public function find( int $product_id, ?int $variation_id = null, ?string $variant_key = null ): ?\BSC\Chat\Domain\Sales\ProductOffer {
+		return new \BSC\Chat\Domain\Sales\ProductOffer( $product_id, $variation_id, $variant_key, 'bodega', $this->available, new \BSC\Chat\Domain\Sales\Money( 100, 'COP' ), 'Producto sintético', 'https://example.invalid/producto' );
+	}
+};
+$restock_job = array( 'id' => $sent, 'thread_id' => '22222222-2222-4222-8222-222222222222' );
+$watch = array( 'id' => $sent, 'status' => 'active', 'request' => array( 'thread_id' => $restock_job['thread_id'], 'product_id' => 10, 'variant_key' => '50ml', 'stock_source' => 'bodega', 'expires_at' => $clock->time + 60 ) );
+$linked = static fn( ?array $row, array $work ): ?bool => \BSC\Chat\Application\Outreach\NotifyRestock::linked_stock( $row, $work, $catalog, $clock->time );
+cnx01_check( true === $linked( $watch, $restock_job ) );
+$catalog->available = false;
+cnx01_check( false === $linked( $watch, $restock_job ) );
+$catalog->available = true;
+cnx01_check( null === $linked( null, $restock_job ) );
+cnx01_check( null === $linked( $watch, array_merge( $restock_job, array( 'thread_id' => $doubt ) ) ) );
+cnx01_check( null === $linked( $watch, array_merge( $restock_job, array( 'id' => $doubt ) ) ) );
+cnx01_check( null === $linked( array_merge( $watch, array( 'status' => 'withdrawal' ) ), $restock_job ) );
+$clock->time += 60;
+cnx01_check( null === $linked( $watch, $restock_job ) );
+
+// Baja o compra con el worker en curso: los casos de `RecoverCart` viven en OUT04 y forman parte de este control.
+( static function (): void { require __DIR__ . '/OUT04.php'; } )();
 echo "CNX01 OK\n";

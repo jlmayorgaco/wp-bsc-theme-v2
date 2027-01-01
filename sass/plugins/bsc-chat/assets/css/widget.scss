@@ -375,6 +375,15 @@ body:has([data-bsc-cookie-panel]:not([hidden])) .bsc-web__launcher {
 	cursor: not-allowed;
 }
 
+// VT12: adjuntar una foto reutiliza la tarjeta de contacto; aquí solo el selector de archivo.
+.bsc-web__photo input[type='file'] {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	margin-top: 4px;
+	font-size: 16px;
+}
+
 // Panel flotante desde 600 px: junto a la burbuja, sin tapar el resto de la página.
 @media (min-width: 37.5rem) {
 	.bsc-web__dialog {

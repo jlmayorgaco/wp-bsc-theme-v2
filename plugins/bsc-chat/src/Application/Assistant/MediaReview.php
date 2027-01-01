@@ -11,7 +11,9 @@ namespace BSC\Chat\Application\Assistant;
 
 use BSC\Chat\Domain\Assistant\StoreReplies;
 
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Inbox\Conversation;
+use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\MediaKind;
 use BSC\Chat\Domain\Inbox\Message;
@@ -56,6 +58,15 @@ final class MediaReview {
 	/** Segundos que una petición de permiso sigue vigente. */
 	private const TTL = 86400;
 
+	/** Segundos tras el permiso durante los que una asesora puede ver la imagen. */
+	public const VIEW_TTL = 86400;
+
+	/** Retirada expresa del permiso, sobre el texto normalizado. Ante la duda gana la privacidad. */
+	private const REVOKE = '/\\b(?:retiro|revoco|quito|cancelo) (?:el |mi |la )?(?:permiso|autorizacion|consentimiento)\\b|\\b(?:borra|borren|borrar|elimina|eliminen|eliminar) (?:mi |la |las |mis |el |los )?(?:foto|fotos|imagen|imagenes|captura|capturas|audio|audios|nota de voz|notas de voz)\\b|\\bya no (?:te |los |las )?(?:autorizo|doy permiso)\\b/u';
+
+	/** Retirada cuyo objeto es un adjunto concreto («borra mi foto», «retiro el permiso de la nota de voz»). */
+	private const NARROW = '/\\b(?:(?:retiro|revoco|revoca|retira|retirar|quito|cancelo|anulo) (?:el |mi |la )?(?:permiso|autorizacion|consentimiento) (?:de |para |sobre )(?:usar |ver |revisar )?(?:el |la |las |los |mi |mis |esa |esta )?|(?:borra|borren|borrar|elimina|eliminen|eliminar) (?:mi |la |las |mis |el |los )?)(?:foto|fotos|imagen|imagenes|captura|capturas|audio|audios|nota de voz|notas de voz)\\b/u';
+
 	/** Mensajes recientes que se miran. */
 	private const LOOKBACK = 40;
 
@@ -74,6 +85,9 @@ final class MediaReview {
 		'unclear'  => 'no se pudo revisar con seguridad',
 		'health'   => 'posible riesgo de salud: derivado a una persona, sin diagnóstico',
 		'claim'    => 'en revisión',
+		'revoked'  => 'la clienta retiró el permiso: ya no se puede ver ni volver a leer',
+		'purged'   => 'la vista venció: se borró la referencia del archivo',
+		'noticed'  => 'llegó por Instagram y no se lee aquí. Ábrela en Instagram',
 	);
 
 	/**
@@ -130,6 +144,12 @@ final class MediaReview {
 	 * @var Closure(string):?array{ref:string,channel:string,seconds:?float}
 	 */
 	private Closure $source;
+	/**
+	 * Borra la referencia y los metadatos guardados de un adjunto. Nulo si el almacén no lo permite.
+	 *
+	 * @var (Closure(string):void)|null
+	 */
+	private ?Closure $purge;
 
 	/**
 	 * Recibe puertos y escrituras locales compartidas.
@@ -156,6 +176,8 @@ final class MediaReview {
 	 * @param string                                $model Modelo, para el libro de uso.
 	 * @param string                                $version Versión del contrato, para el libro de uso.
 	 * @param int                                   $max_image_bytes Tamaño máximo de la imagen.
+	 * @param list<string>                          $image_channels Canales cuyas imágenes se pueden leer.
+	 * @param callable(string):void|null            $purge Borra la referencia guardada de un adjunto.
 	 */
 	public function __construct(
 		private readonly ConversationStore $store,
@@ -179,8 +201,11 @@ final class MediaReview {
 		private readonly ?GuardBudget $budget = null,
 		private readonly string $model = 'media-vision',
 		private readonly string $version = 'media-1',
-		private readonly int $max_image_bytes = 4194304
+		private readonly int $max_image_bytes = 4194304,
+		private readonly array $image_channels = array( 'whatsapp' ),
+		?callable $purge = null
 	) {
+		$this->purge     = null === $purge ? null : Closure::fromCallable( $purge );
 		$this->reply     = Closure::fromCallable( $reply );
 		$this->enabled   = Closure::fromCallable( $enabled );
 		$this->enqueue   = Closure::fromCallable( $enqueue );
@@ -212,6 +237,9 @@ final class MediaReview {
 		$name = $this->name( $kind );
 		if ( null === $name || ! $this->automatic || ! $this->provider_on( $name ) ) {
 			// Sin proveedor encendido, o sin envío automático para pedir el permiso, el adjunto sigue el camino de siempre.
+			if ( 'image' === $name ) {
+				$version = $this->announce( $id, $team, $event, $channel, $version );
+			}
 			return $this->plain->handle( $id, $team, $generation, $version, $kind, $event, $channel, null, $seconds );
 		}
 		$thread = $this->store->get( $id, $team );
@@ -222,7 +250,11 @@ final class MediaReview {
 			// Una segunda entrega del mismo evento no repite ni el permiso ni el gasto.
 			return 'discarded';
 		}
-		if ( ! $thread->accepts_bot_reply( $generation, $thread->version ) || ! ( $this->enabled )( $thread ) ) {
+		if ( ! $this->open( $thread, $generation ) || ! ( $this->enabled )( $thread ) ) {
+			// Alguien tomó el hilo entre el ingreso y este trabajo: la foto no se lee, pero queda a la vista.
+			if ( 'image' === $name ) {
+				$this->announce( $id, $team, $event, $channel, $thread->version );
+			}
 			return 'discarded';
 		}
 		if ( ! $this->declared_ok( $name, $channel, $ref, $seconds, $size, $mime ) ) {
@@ -249,6 +281,12 @@ final class MediaReview {
 		if ( null === $thread ) {
 			return null;
 		}
+		$kinds    = self::withdrawn_kinds( $text );
+		$revoking = array() !== $kinds;
+		// El ingreso suele retirar antes que este turno: la confirmación queda debida hasta que alguien le escriba.
+		if ( $revoking && ( $this->revoke( $id, $team, $kinds ) > 0 || $this->unconfirmed( $id, $team ) ) ) {
+			return $this->acknowledge_revocation( $id, $team );
+		}
 		$group = null;
 		foreach ( $this->groups( $thread ) as $candidate ) {
 			if ( $candidate['sealed'] ) {
@@ -268,7 +306,7 @@ final class MediaReview {
 			// Otra pregunta del bot o otro mensaje de la clienta entre la petición y esta respuesta: el «sí» ya no es de estos adjuntos.
 			return $this->close_group( $thread, $group, 'expired', 'media-unclear', true );
 		}
-		$decision = self::decision( $text );
+		$decision = $revoking ? false : self::decision( $text );
 		if ( null === $decision ) {
 			// Su primera respuesta no es un sí ni un no claro: la petición se cierra y el turno de venta sigue sin perder el mensaje.
 			$this->close_group( $thread, $group, 'expired', 'media-unclear', false );
@@ -308,7 +346,7 @@ final class MediaReview {
 				foreach ( $sources as $entry ) {
 					if ( isset( $open[ $entry['item']['event'] ] ) ) {
 						$any     = true;
-						$current = $this->append_system( $current, 'Adjunto de ' . ( 'voice' === $entry['item']['kind'] ? 'nota de voz' : 'foto' ) . ': ' . self::LABELS['granted'] . ' ' . self::mark( $entry['item']['kind'], 'granted', $entry['item']['event'] ) );
+						$current = $this->append_system( $current, 'Adjunto de ' . ( 'voice' === $entry['item']['kind'] ? 'nota de voz' : 'foto' ) . ': ' . self::LABELS['granted'] . ' ' . self::mark( $entry['item']['kind'], 'granted', $entry['item']['event'], $this->clock->now()->getTimestamp() + self::VIEW_TTL ) );
 					}
 				}
 				return $any ? $current : null;
@@ -326,12 +364,304 @@ final class MediaReview {
 	}
 
 	/**
-	 * Interpreta un sí o un no. Cualquier otra cosa no es una respuesta al permiso.
+	 * Recibe una foto subida desde un canal sin referencia remota (chat web) y la lleva a la misma revisión.
+	 *
+	 * La imagen solo vive en memoria: no se guarda, así que no hay vista posterior para la asesora. El permiso se marca en la
+	 * subida; sin él no se escribe nada ni se llama al proveedor. Repetir el mismo evento no repite la lectura ni el gasto.
+	 * Un reintento que solo alcanzó a anotar el permiso continúa la revisión.
+	 *
+	 * @param string    $id Hilo verificado de la sesión que sube.
+	 * @param int       $team Equipo verificado.
+	 * @param string    $event UUID derivado por el servidor (nunca el que elige el cliente).
+	 * @param ImageClip $clip Bytes en memoria.
+	 * @param bool      $consent Permiso expreso de esta subida.
+	 * @param string    $channel Canal.
+	 * @return string `declined`, `duplicate` (ya recibida), `discarded` (el bot no puede atender), `revoked` (retiró el permiso),
+	 *                `invalid`, `limit`, `unclear`, `health`, `confirm` o `choose`.
+	 */
+	public function review_upload( string $id, int $team, string $event, ImageClip $clip, bool $consent, string $channel = 'web' ): string {
+		if ( ! $consent ) {
+			return 'declined';
+		}
+		$thread = $this->store->get( $id, $team );
+		if ( null === $thread || ! in_array( $channel, $this->image_channels, true ) ) {
+			return 'discarded';
+		}
+		// Solo el permiso anotado no cuenta como recibida: el proceso se cortó antes de reclamarla.
+		$granted = $this->has_state( $thread, $event, 'granted' );
+		if ( $this->has_state( $thread, $event, 'revoked' ) ) {
+			return 'revoked';
+		}
+		foreach ( array( 'claim', 'invalid', 'limit', 'unclear', 'health', 'reviewed' ) as $state ) {
+			if ( $this->has_state( $thread, $event, $state ) ) {
+				return 'duplicate';
+			}
+		}
+		if ( ! $this->open( $thread, $thread->generation ) || ! ( $this->enabled )( $thread ) ) {
+			return 'discarded';
+		}
+		if ( $clip->size < 1 || $clip->size > $this->max_image_bytes || ! ImageClip::is_allowed( $clip->mime ) || ImageClip::sniff( $clip->bytes ) !== $clip->mime ) {
+			return $this->alternative( $thread, 'image', 'invalid', $event, 'media-unclear' );
+		}
+		if ( ! $granted ) {
+			$this->save_marks( $thread, array( self::mark( 'image', 'granted', $event ) ), array( 'Adjunto de foto: ' . self::LABELS['granted'] ) );
+			$thread = $this->store->get( $id, $team );
+		}
+		if ( null === $thread ) {
+			return 'discarded';
+		}
+		$result  = $this->review_image( $thread, $event, $channel, $thread->generation, static fn(): ImageClip => $clip );
+		$current = 'discarded' === $result ? $this->store->get( $id, $team ) : null;
+		// Dos envíos a la vez: el que no logra reclamar la foto sabe que ya la tiene el otro.
+		return null !== $current && $this->open( $current, $current->generation ) && $this->has_state( $current, $event, 'claim' ) ? 'duplicate' : $result;
+	}
+
+	/**
+	 * Entrega la imagen a una asesora ya autorizada sobre el hilo. Se vuelve a pedir al canal: BSC no la guarda.
+	 *
+	 * Requiere un permiso vigente anotado en este hilo. Una retirada o el vencimiento bloquean la vista y borran la referencia.
+	 * No llama al modelo, no escribe al canal y no toca pedidos.
+	 *
+	 * @param string $id Hilo cuya lectura ya autorizó la ruta.
+	 * @param int    $team Equipo.
+	 * @param string $event Evento del adjunto.
+	 * @return array{state:string,mime?:string,data?:string,expires_at?:int} `state`: `ready`, `revoked`, `expired` o `unavailable`.
+	 */
+	public function view( string $id, int $team, string $event ): array {
+		$thread = $this->store->get( $id, $team );
+		if ( null === $thread ) {
+			return array( 'state' => 'unavailable' );
+		}
+		$expires  = null;
+		$closed   = null;
+		$withdrew = array();
+		$pattern  = '/\[media:image:(granted|revoked|purged):' . preg_quote( $event, '/' ) . '(?::([0-9]{1,12}))?\]/D';
+		foreach ( $this->recent( $thread ) as $row ) {
+			if ( 'system' === $row->author && 1 === preg_match( $pattern, $row->body, $match ) ) {
+				if ( 'granted' === $match[1] ) {
+					$expires = (int) ( $match[2] ?? 0 );
+				} else {
+					$closed = 'revoked' === $match[1] ? 'revoked' : 'expired';
+				}
+			} elseif ( null !== $expires && 'customer' === $row->author ) {
+				// Segunda barrera: si el ingreso no alcanzó a retirar, la vista aplica el mismo criterio.
+				$kinds    = self::withdrawn_kinds( $row->body );
+				$withdrew = in_array( 'image', $kinds, true ) ? $kinds : $withdrew;
+			}
+		}
+		if ( null !== $closed ) {
+			$this->forget( $event );
+			return array( 'state' => $closed );
+		}
+		if ( null === $expires ) {
+			return array( 'state' => 'unavailable' );
+		}
+		if ( array() !== $withdrew ) {
+			$this->revoke( $id, $team, $withdrew );
+			return array( 'state' => 'revoked' );
+		}
+		if ( 0 === $expires ) {
+			// Subida sin archivo guardado (chat web) o permiso anterior a la vista: no hay nada que mostrar.
+			return array( 'state' => 'unavailable' );
+		}
+		if ( $expires <= $this->clock->now()->getTimestamp() ) {
+			$this->save_marks( $thread, array( self::mark( 'image', 'purged', $event ) ), array( 'Adjunto de foto: ' . self::LABELS['purged'] ) );
+			$this->forget( $event );
+			return array( 'state' => 'expired' );
+		}
+		$source = ( $this->source )( $event );
+		if ( null === $source || null === $this->images || ! in_array( $source['channel'], $this->image_channels, true ) ) {
+			return array( 'state' => 'unavailable' );
+		}
+		try {
+			$clip = $this->images->fetch_image( $source['channel'], $source['ref'] );
+		} catch ( Throwable $error ) {
+			return array( 'state' => 'unavailable' );
+		}
+		if ( ! $clip instanceof ImageClip || $clip->size < 1 || $clip->size > $this->max_image_bytes || ! ImageClip::is_allowed( $clip->mime ) || ImageClip::sniff( $clip->bytes ) !== $clip->mime ) {
+			return array( 'state' => 'unavailable' );
+		}
+		return array(
+			'state'      => 'ready',
+			'mime'       => $clip->mime,
+			'data'       => base64_encode( $clip->bytes ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Transporte de la imagen.
+			'expires_at' => $expires,
+		);
+	}
+
+	/**
+	 * Retira los permisos del hilo: anota cada adjunto, pedido o concedido, y borra su referencia guardada.
+	 *
+	 * Mira los últimos mensajes (`LOOKBACK`). Puede unirse a la transacción del ingreso; cambia la versión del hilo.
+	 *
+	 * @param string       $id Hilo.
+	 * @param int          $team Equipo.
+	 * @param list<string> $kinds Clases que se retiran: `image`, `voice` o ambas.
+	 * @return int Adjuntos retirados ahora.
+	 */
+	public function revoke( string $id, int $team, array $kinds = array( 'voice', 'image' ) ): int {
+		$events = $this->work->run_or_join(
+			function () use ( $id, $team, $kinds ): array {
+				$current = $this->store->get( $id, $team );
+				if ( null === $current ) {
+					return array();
+				}
+				$open = array();
+				foreach ( $this->recent( $current ) as $row ) {
+					if ( 'system' !== $row->author || 1 !== preg_match( '/\[media:(voice|image):(consent|granted|revoked|purged):([0-9a-f-]{36})(?::[0-9]{1,12})?\]/D', $row->body, $match ) || ! in_array( $match[1], $kinds, true ) ) {
+						continue;
+					}
+					if ( 'consent' === $match[2] || 'granted' === $match[2] ) {
+						$open[ $match[3] ] = $match[1];
+					} else {
+						unset( $open[ $match[3] ] );
+					}
+				}
+				foreach ( $open as $event => $name ) {
+					$current = $this->append_system( $current, 'Adjunto de ' . ( 'voice' === $name ? 'nota de voz' : 'foto' ) . ': ' . self::LABELS['revoked'] . ' ' . self::mark( $name, 'revoked', (string) $event ) );
+				}
+				return array_map( 'strval', array_keys( $open ) );
+			}
+		);
+		foreach ( $events as $event ) {
+			$this->forget( $event );
+		}
+		return count( $events );
+	}
+
+	/**
+	 * Indica si el texto retira el permiso sobre un adjunto.
 	 *
 	 * @param string $text Texto de la clienta.
 	 */
-	public static function decision( #[\SensitiveParameter] string $text ): ?bool {
-		$plain = strtr(
+	public static function revokes( #[\SensitiveParameter] string $text ): bool {
+		return mb_strlen( $text ) <= 300 && 1 === preg_match( self::REVOKE, self::plain_text( $text ) );
+	}
+
+	/**
+	 * Qué adjuntos retira el texto. Cuenta la lista de esta revisión y también la solicitud de privacidad de la política.
+	 *
+	 * Solo se acota a foto o voz cuando la retirada nombra ese adjunto y no queda otra sobre datos o permisos en general.
+	 *
+	 * @param string    $text Texto de la clienta.
+	 * @param bool|null $privacy Lo que ya decidió la política. Nulo para decidirlo aquí.
+	 * @return list<string> Vacío si no retira nada.
+	 */
+	public static function withdrawn_kinds( #[\SensitiveParameter] string $text, ?bool $privacy = null ): array {
+		$privacy ??= true === ( ( new AssistantPolicy() )->opt_out_scope( $text )['privacy'] ?? false );
+		if ( ! $privacy && ! self::revokes( $text ) ) {
+			return array();
+		}
+		$plain = self::plain_text( $text );
+		$rest  = (string) preg_replace( self::NARROW, ' ', $plain, -1, $narrowed );
+		if ( $narrowed < 1 || 1 === preg_match( '/\b(?:datos|informacion|permisos?|autorizacion|autorizaciones|consentimiento|autorizo)\b/u', $rest ) ) {
+			return array( 'voice', 'image' );
+		}
+		$kinds = array();
+		if ( 1 === preg_match( '/\b(?:audio|audios|nota de voz|notas de voz)\b/u', $plain ) ) {
+			$kinds[] = 'voice';
+		}
+		if ( 1 === preg_match( '/\b(?:foto|fotos|imagen|imagenes|captura|capturas)\b/u', $plain ) ) {
+			$kinds[] = 'image';
+		}
+		return $kinds;
+	}
+
+	/**
+	 * VT12: indica si un adjunto se encola para revisión. Una foto de Instagram con asesora, en espera o resuelto no pide
+	 * permiso: no se encola y el ingreso la anota en el hilo.
+	 *
+	 * @param string       $channel Canal del adjunto.
+	 * @param Conversation $thread Hilo al recibirlo.
+	 */
+	public static function queues( string $channel, Conversation $thread ): bool {
+		return 'instagram' !== $channel || ConversationState::Bot === $thread->state;
+	}
+
+	/**
+	 * Gancho del ingreso (`ProcessEvent`): retira en cuanto el mensaje queda guardado, en cualquier estado del hilo.
+	 *
+	 * La revisión solo se construye si el texto retira algo. Un fallo no se traga: el ingreso entero se reintenta.
+	 *
+	 * @param Closure $review `fn(): MediaReview`.
+	 * @return Closure `fn(Conversation $thread, string $text, bool $privacy): void`.
+	 */
+	public static function intake( Closure $review ): Closure {
+		return static function ( Conversation $thread, #[\SensitiveParameter] string $text, bool $privacy ) use ( $review ): void {
+			$kinds = self::withdrawn_kinds( $text, $privacy );
+			if ( array() !== $kinds ) {
+				$review()->revoke( $thread->id, $thread->team_id, $kinds );
+			}
+		};
+	}
+
+	/**
+	 * Indica si hay una retirada anotada a la que todavía nadie le ha contestado.
+	 *
+	 * @param string $id Hilo.
+	 * @param int    $team Equipo.
+	 */
+	private function unconfirmed( string $id, int $team ): bool {
+		$thread  = $this->store->get( $id, $team );
+		$pending = false;
+		foreach ( null === $thread ? array() : $this->recent( $thread ) as $row ) {
+			if ( 'system' === $row->author && 1 === preg_match( '/\[media:(?:voice|image):revoked:/', $row->body ) ) {
+				$pending = true;
+			} elseif ( 'system' !== $row->author && 'customer' !== $row->author ) {
+				$pending = false;
+			}
+		}
+		return $pending;
+	}
+
+	/**
+	 * Confirma a la clienta la retirada, solo si el bot todavía puede escribir. Si no, el turno sigue normal.
+	 *
+	 * @param string $id Hilo.
+	 * @param int    $team Equipo.
+	 */
+	private function acknowledge_revocation( string $id, int $team ): ?string {
+		if ( null === $this->compose( 'media-declined' ) ) {
+			return null;
+		}
+		// La foto pudo haberse analizado ya: no se dice «no la reviso» ni se promete borrado en el proveedor.
+		$text = StoreReplies::MEDIA_WITHDRAWN;
+		return $this->work->run(
+			function () use ( $id, $team, $text ): ?string {
+				$current = $this->store->get( $id, $team );
+				if ( null === $current || ! ( $this->enabled )( $current ) || ! $current->accepts_bot_reply( $current->generation, $current->version ) ) {
+					return null;
+				}
+				$current = $this->store->append( $current->id, $current->team_id, new Message( $current->sequence_no + 1, 'bot', 'text', $text, Delivery::Pending ), $current->version );
+				( $this->enqueue )( $current );
+				return 'revoked';
+			}
+		);
+	}
+
+	/**
+	 * Borra la referencia guardada. Un fallo no reabre nada: la marca del hilo ya bloquea la vista y la relectura.
+	 *
+	 * @param string $event Evento.
+	 */
+	private function forget( string $event ): void {
+		if ( null === $this->purge ) {
+			return;
+		}
+		try {
+			( $this->purge )( $event );
+		} catch ( Throwable $error ) {
+			unset( $error );
+		}
+	}
+
+	/**
+	 * Minúsculas, sin signos ni tildes.
+	 *
+	 * @param string $text Texto de la clienta.
+	 */
+	private static function plain_text( #[\SensitiveParameter] string $text ): string {
+		return strtr(
 			trim( (string) preg_replace( '/\s+/u', ' ', (string) preg_replace( '/[^\p{L}\p{N}\s]+/u', ' ', mb_strtolower( $text ) ) ) ),
 			array(
 				'á' => 'a',
@@ -341,6 +671,15 @@ final class MediaReview {
 				'ú' => 'u',
 			)
 		);
+	}
+
+	/**
+	 * Interpreta un sí o un no. Cualquier otra cosa no es una respuesta al permiso.
+	 *
+	 * @param string $text Texto de la clienta.
+	 */
+	public static function decision( #[\SensitiveParameter] string $text ): ?bool {
+		$plain = self::plain_text( $text );
 		$words = count( preg_split( '/\s+/u', $plain ) ?: array() );
 		if ( '' === $plain || mb_strlen( $plain ) > 80 || $words > 8 ) {
 			return null;
@@ -371,7 +710,7 @@ final class MediaReview {
 		$result  = $this->work->run(
 			function () use ( $thread, $name, $event, $generation, $expires ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
-				if ( null === $current || ! $current->accepts_bot_reply( $generation, $current->version ) || ! ( $this->enabled )( $current ) || $this->has_mark( $current, $event ) ) {
+				if ( null === $current || ! $this->open( $current, $generation ) || ! ( $this->enabled )( $current ) || $this->has_mark( $current, $event ) ) {
 					return 'discarded';
 				}
 				$events = array();
@@ -418,6 +757,9 @@ final class MediaReview {
 	 */
 	private function analyze( Conversation $thread, MediaKind $kind, string $name, string $event, string $channel, #[\SensitiveParameter] string $ref, ?float $seconds, int $generation ): string {
 		if ( 'voice' === $name ) {
+			if ( $this->withdrawn( $thread, $event ) ) {
+				return 'revoked';
+			}
 			if ( null === $this->voice ) {
 				return $this->alternative( $thread, 'voice', 'unclear', $event, 'media-unclear' );
 			}
@@ -426,34 +768,38 @@ final class MediaReview {
 			$current = $this->store->get( $thread->id, $thread->team_id ) ?? $current;
 			return $this->voice->handle( $current->id, $current->team_id, $generation, $current->version, $kind, $event, $channel, $ref, $seconds );
 		}
-		return $this->review_image( $thread, $event, $channel, $ref, $generation );
+		$images = $this->images;
+		if ( null === $images || ! in_array( $channel, $this->image_channels, true ) ) {
+			return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear' );
+		}
+		return $this->review_image( $thread, $event, $channel, $generation, static fn(): ImageClip|TranscriptionFailure => $images->fetch_image( $channel, $ref ) );
 	}
 
 	/**
-	 * Descarga, valida y analiza una imagen, y propone lo leído para que la clienta lo confirme.
+	 * Obtiene, valida y analiza una imagen, y propone lo leído para que la clienta lo confirme.
 	 *
-	 * @param Conversation $thread Hilo.
-	 * @param string       $event Evento.
-	 * @param string       $channel Canal.
-	 * @param string       $ref Referencia del medio.
-	 * @param int          $generation Generación al encolar.
+	 * @param Conversation                                $thread Hilo.
+	 * @param string                                      $event Evento.
+	 * @param string                                      $channel Canal.
+	 * @param int                                         $generation Generación al encolar.
+	 * @param Closure():(ImageClip|TranscriptionFailure) $fetch Descarga del canal o bytes ya subidos.
 	 */
-	private function review_image( Conversation $thread, string $event, string $channel, #[\SensitiveParameter] string $ref, int $generation ): string {
-		if ( null === $this->images || null === $this->analyzer || null === $this->usage || null === $this->budget || ! $this->budget->enabled() ) {
+	private function review_image( Conversation $thread, string $event, string $channel, int $generation, Closure $fetch ): string {
+		if ( null === $this->analyzer || null === $this->usage || null === $this->budget || ! $this->budget->enabled() ) {
 			return $this->alternative( $thread, 'image', 'unclear', $event, 'media-unclear' );
 		}
 		// Reclama el adjunto: una segunda entrega no vuelve a descargar ni a pagar.
 		$claimed = $this->work->run(
 			function () use ( $thread, $event, $generation ): ?Conversation {
 				$current = $this->store->get( $thread->id, $thread->team_id );
-				if ( null === $current || ! $current->accepts_bot_reply( $generation, $current->version ) || ! ( $this->enabled )( $current ) || $this->has_state( $current, $event, 'claim' ) ) {
+				if ( null === $current || ! $this->open( $current, $generation ) || ! ( $this->enabled )( $current ) || $this->has_state( $current, $event, 'claim' ) || $this->has_state( $current, $event, 'revoked' ) ) {
 					return null;
 				}
 				return $this->append_system( $this->wake( $current ), 'Adjunto de foto: ' . self::LABELS['claim'] . ' ' . self::mark( 'image', 'claim', $event ) );
 			}
 		);
 		if ( null === $claimed ) {
-			return 'discarded';
+			return $this->withdrawn( $thread, $event ) ? 'revoked' : 'discarded';
 		}
 		if ( ! ( $this->admit )( $channel, $claimed->id, 'media:' . $event ) ) {
 			return $this->alternative( $claimed, 'image', 'limit', $event, 'media-unclear' );
@@ -468,8 +814,13 @@ final class MediaReview {
 			return $this->alternative( $claimed, 'image', 'limit', $event, 'media-unclear' );
 		}
 		$start = hrtime( true );
+		// «Borra mi foto» puede entrar por otro proceso mientras tanto: se relee antes de descargar y antes de enviar.
+		if ( $this->withdrawn( $claimed, $event ) ) {
+			$this->settle( $claimed->id, $id, 0, $start, false );
+			return 'revoked';
+		}
 		try {
-			$clip = $this->images->fetch_image( $channel, $ref );
+			$clip = $fetch();
 			if ( $clip instanceof ImageClip && ( ! ImageClip::is_allowed( $clip->mime ) || $clip->size < 1 || $clip->size > $this->max_image_bytes || ImageClip::sniff( $clip->bytes ) !== $clip->mime ) ) {
 				$clip = TranscriptionFailure::BadFormat;
 			}
@@ -480,6 +831,11 @@ final class MediaReview {
 			// No hubo llamada al proveedor: el costo es cero.
 			$this->settle( $claimed->id, $id, 0, $start, false );
 			return $this->alternative( $claimed, 'image', 'invalid', $event, 'media-unclear' );
+		}
+		if ( $this->withdrawn( $claimed, $event ) ) {
+			unset( $clip );
+			$this->settle( $claimed->id, $id, 0, $start, false );
+			return 'revoked';
 		}
 		try {
 			$result = $this->analyzer?->analyze( $clip );
@@ -551,6 +907,9 @@ final class MediaReview {
 		return $this->work->run(
 			function () use ( $thread, $event, $text, $shown ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
+				if ( null !== $current && $this->has_state( $current, $event, 'revoked' ) ) {
+					return 'revoked';
+				}
 				if ( null === $current || ! $current->accepts_bot_reply( $current->generation, $current->version ) || ! ( $this->enabled )( $current ) ) {
 					return 'discarded';
 				}
@@ -579,10 +938,13 @@ final class MediaReview {
 		return $this->work->run(
 			function () use ( $thread, $name, $state, $event, $text, $template ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
-				if ( null === $current || ! ( $this->enabled )( $current ) || ! $current->accepts_bot_reply( $current->generation, $current->version ) ) {
+				if ( null !== $current && $this->has_state( $current, $event, 'revoked' ) ) {
+					return 'revoked';
+				}
+				if ( null === $current || ! ( $this->enabled )( $current ) || ! $this->open( $current, $current->generation ) ) {
 					return 'discarded';
 				}
-				$current = $this->append_system( $this->wake( $current ), 'Adjunto de ' . ( 'voice' === $name ? 'nota de voz' : 'foto' ) . ': ' . ( self::LABELS[ $state ] ?? '' ) . ' ' . self::mark( $name, $state, $event ) );
+				$current = $this->append_system( $this->wake( $current ),'Adjunto de ' . ( 'voice' === $name ? 'nota de voz' : 'foto' ) . ': ' . ( self::LABELS[ $state ] ?? '' ) . ' ' . self::mark( $name, $state, $event ) );
 				if ( null === $text ) {
 					// Sin texto aprobado el hilo igual pasa a una persona, sin inventar respuesta.
 					$next = $current->request_human( 'media_' . ( 'voice' === $name ? 'voice' : 'image' ), $this->clock->now() );
@@ -612,6 +974,9 @@ final class MediaReview {
 		return $this->work->run(
 			function () use ( $thread, $event, $text, $payment ): string {
 				$current = $this->store->get( $thread->id, $thread->team_id );
+				if ( null !== $current && $this->has_state( $current, $event, 'revoked' ) ) {
+					return 'revoked';
+				}
 				if ( null === $current || ! ( $this->enabled )( $current ) || ! $current->accepts_bot_reply( $current->generation, $current->version ) ) {
 					return 'discarded';
 				}
@@ -664,6 +1029,57 @@ final class MediaReview {
 				return $current;
 			}
 		);
+	}
+
+	/**
+	 * VT12: deja a la vista una foto de Instagram que no va a pasar por la revisión.
+	 *
+	 * Es un aviso interno: una fila de la clienta sellaría la petición de permiso abierta.
+	 *
+	 * @param string $id Hilo.
+	 * @param int    $team Equipo.
+	 * @param string $event Evento del adjunto.
+	 * @param string $channel Canal: los demás no cambian.
+	 * @param int    $version Versión capturada al encolar.
+	 * @return int La versión nueva si nadie más había cambiado el hilo; si no, la recibida, para que un trabajo atrasado se descarte.
+	 */
+	private function announce( string $id, int $team, string $event, string $channel, int $version ): int {
+		if ( 'instagram' !== $channel ) {
+			return $version;
+		}
+		return $this->work->run(
+			function () use ( $id, $team, $event, $version ): int {
+				$current = $this->store->get( $id, $team );
+				if ( null === $current || $this->has_mark( $current, $event ) ) {
+					return $version;
+				}
+				$unchanged = $current->version === $version;
+				$next      = $this->append_system( $this->wake( $current ), 'Adjunto de foto: ' . self::LABELS['noticed'] . ' ' . self::mark( 'image', 'noticed', $event ) );
+				return $unchanged ? $next->version : $version;
+			}
+		);
+	}
+
+	/**
+	 * Indica si el asistente puede atender el adjunto, contando como entrada legítima la de un hilo que le fue devuelto.
+	 *
+	 * @param Conversation $thread Hilo.
+	 * @param int          $generation Generación capturada.
+	 */
+	private function open( Conversation $thread, int $generation ): bool {
+		$next = $thread->receive_event();
+		return $next->accepts_bot_reply( $generation, $next->version );
+	}
+
+	/**
+	 * Relee el hilo para saber si el permiso de este adjunto se retiró. Un hilo que ya no se puede leer cuenta como retirado.
+	 *
+	 * @param Conversation $thread Hilo.
+	 * @param string       $event Evento del adjunto.
+	 */
+	private function withdrawn( Conversation $thread, string $event ): bool {
+		$current = $this->store->get( $thread->id, $thread->team_id );
+		return null === $current || $this->has_state( $current, $event, 'revoked' );
 	}
 
 	/**
@@ -772,7 +1188,7 @@ final class MediaReview {
 			return false;
 		}
 		if ( 'image' === $name ) {
-			return 'whatsapp' === $channel
+			return in_array( $channel, $this->image_channels, true )
 				&& ( null === $size || ( $size > 0 && $size <= $this->max_image_bytes ) )
 				&& ( null === $mime || ImageClip::is_allowed( $mime ) );
 		}

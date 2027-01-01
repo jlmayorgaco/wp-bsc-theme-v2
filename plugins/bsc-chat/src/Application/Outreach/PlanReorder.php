@@ -981,7 +981,10 @@ final class PlanReorder {
 						'times'   => array(),
 					);
 				}
-				$by[ $id ]['times'][ $order['at'] ] = true;
+				// El ciclo se calcula solo con compras de la misma presentación que la última: otra talla no dura lo mismo.
+				if ( $line['variation_id'] === $by[ $id ]['line']['variation_id'] && $line['variant_key'] === $by[ $id ]['line']['variant_key'] ) {
+					$by[ $id ]['times'][ $order['at'] ] = true;
+				}
 			}
 		}
 		$lines = array();

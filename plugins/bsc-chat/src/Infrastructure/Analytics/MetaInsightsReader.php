@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\Analytics;
 
+use BSC\Chat\Application\Analytics\EmptyAdPeriod;
 use BSC\Chat\Ports\AdSpendReader;
 use Closure;
 use DateTimeImmutable;
@@ -113,7 +114,7 @@ final class MetaInsightsReader implements AdSpendReader {
 			}
 			if ( ! isset( $body['paging']['next'] ) ) {
 				if ( array() === $rows ) {
-					throw new RuntimeException( 'Empty insights batch.' );
+					throw new EmptyAdPeriod( 'Empty insights batch.' );
 				}
 				// BI06 valida duplicados, identificadores y números antes de escribir.
 				$csv = "account_id,ad_id,local_day,timezone_name,currency,adset_id,campaign_id,impressions,clicks,spend_minor\n";

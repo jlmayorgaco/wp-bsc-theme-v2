@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: BSC Conversaciones · IA33 Vista protegida de una foto
+  version: 0.1.0
+  description: >-
+    Una sola lectura para que la asesora responsable vea la foto que la clienta autorizó. Exige sesión, nonce,
+    capacidad, ámbito del hilo, titularidad vigente y un propósito declarado. La respuesta no lleva URL ni
+    referencia del canal y no se guarda en caché. Retirar el permiso o dejar vencer la vista bloquea la lectura
+    y borra la referencia guardada del archivo.
+servers:
+  - url: /wp-json/bsc-chat/v1
+security:
+  - WordPressCookie: []
+    RestNonce: []
+paths:
+  /threads/{thread_id}/media/{event}:
+    get:
+      operationId: Media_view
+      summary: Ver la foto autorizada de un hilo propio
+      x-wp-capability: bsc_chat_reply
+      x-descriptor: plugins/bsc-chat/routes/media.php
+      x-application: BSC\Chat\Application\Assistant\MediaReview
+      parameters:
+        - { in: path, name: thread_id, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: event, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: purpose, required: true, schema: { type: string, enum: [atencion] } }
+      responses:
+        '200':
+          description: La imagen, o el motivo por el que ya no se puede ver.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaView'
+        '400': { description: Falta el propósito, no es uno admitido o un identificador no es válido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin permiso o el hilo no está a cargo de quien pregunta. }
+        '404': { description: Hilo fuera del ámbito o inexistente. }
+        '503': { description: Lectura no disponible. Sin detalle. }
+components:
+  securitySchemes:
+    WordPressCookie: { type: apiKey, in: cookie, name: wordpress_logged_in }
+    RestNonce: { type: apiKey, in: header, name: X-WP-Nonce }
+  schemas:
+    MediaView:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: { type: string, enum: [ready, unavailable, expired, revoked] }
+        mime: { type: string, enum: [image/jpeg, image/png, image/webp], description: Solo con `ready`. }
+        data: { type: string, contentEncoding: base64, description: Solo con `ready`. }
+        expires_at: { type: integer, description: Segundos Unix en que vence la vista. Solo con `ready`. }

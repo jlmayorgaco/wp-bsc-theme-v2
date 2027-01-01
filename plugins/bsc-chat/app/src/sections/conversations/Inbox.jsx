@@ -818,6 +818,7 @@ export function Inbox({ config, client, live, route, session, onPractice }) {
         onOlder={olderMessages}
         onRetry={() => { setHistory({ id: selected.id, status: 'loading', items: [], next: null, loadingOlder: false }); loadHistory(selected.id, undefined, false); }}
         onSeen={markSeen}
+        media={!session.demo && selected.state === 'human' && String(selected.owner_id) === String(userId) && can('reply') ? { api: apiRef.current, canCorrect: can('notes') } : null}
       >
         {selected.callback && selected.state === 'human' && String(selected.owner_id) === String(userId) && can('reply') ? (
           <Callback key={selected.id} thread={selected} api={apiRef.current} onError={fail} />

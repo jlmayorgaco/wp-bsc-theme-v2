@@ -91,7 +91,8 @@ final class ThreadLinks {
 	 * @param array<string,mixed> $row Fila.
 	 */
 	private function hydrate( array $row ): ThreadLink {
-		$link = ThreadLink::between(
+		// La fila ya guarda los extremos en orden canónico. Una revocación del sistema llega con cero y sin cliente.
+		return new ThreadLink(
 			(string) $row['id'],
 			(string) $row['thread_a'],
 			(string) $row['channel_a'],
@@ -99,9 +100,10 @@ final class ThreadLinks {
 			(string) $row['channel_b'],
 			(string) $row['proof'],
 			null === $row['customer_id'] ? null : (int) $row['customer_id'],
-			new DateTimeImmutable( '@' . $row['linked_at'] )
+			new DateTimeImmutable( '@' . $row['linked_at'] ),
+			null === $row['revoked_at'] ? null : new DateTimeImmutable( '@' . $row['revoked_at'] ),
+			null === $row['revoked_at'] ? null : (int) $row['revoked_by']
 		);
-		return null === $row['revoked_at'] ? $link : $link->revoked( (int) $row['revoked_by'], new DateTimeImmutable( '@' . $row['revoked_at'] ) );
 	}
 
 	/**

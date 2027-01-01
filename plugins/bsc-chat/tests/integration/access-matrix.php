@@ -213,7 +213,7 @@ function qa07_thread_rules( array $matrix, array $row ): array {
 function qa07_marker( string $name, string $thread ): string {
 	return match ( $name ) {
 		'thread_id' => $thread,
-		'reply_id', 'job_id' => '11111111-1111-4111-8111-111111111111',
+		'reply_id', 'job_id', 'event' => '11111111-1111-4111-8111-111111111111',
 		'version', 'entry_id', 'gap_id' => '1',
 		'intent' => 'explore',
 		'stage' => 'closing',

@@ -95,7 +95,11 @@ final class ProjectInteraction {
 						$fact['first_agent_at'] ??= $event['occurred_at'];
 					}
 				} elseif ( 'handoff.requested' === $event['kind'] ) {
-					$fact['first_handoff_at'] ??= $event['occurred_at'];
+					if ( null === $fact['first_handoff_at'] ) {
+						$fact['first_handoff_at'] = $event['occurred_at'];
+						// La espera humana empieza aquí: una respuesta anterior de asesora no la cierra ni la vuelve negativa.
+						$fact['first_agent_at'] = null;
+					}
 				} elseif ( 'thread.resolved' === $event['kind'] ) {
 					$fact['resolved_at'] = $event['occurred_at'];
 					$fact['outcome']     = 'resolved';

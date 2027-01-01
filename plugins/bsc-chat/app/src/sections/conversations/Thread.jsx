@@ -8,6 +8,7 @@ import { Icon } from '../../shell/InboxControls.jsx';
 import { channelName } from './store.js';
 import { deliveryLabel } from './Link.jsx';
 import { capabilitySummary, Composer } from './Composer.jsx';
+import { MediaPreview } from './MediaPreview.jsx';
 
 const NEAR_END = 32;
 
@@ -80,12 +81,24 @@ const CANCEL = {
 };
 
 // IA31: marcas internas de los adjuntos (permiso, revisión, transcripción). La asesora ve el estado, nunca la marca ni un enlace al medio.
-const MEDIA_MARK = /\s*\[media:(voice|image):([a-z]+):[0-9a-f-]{36}(?::[0-9]+)?\]/;
+const MEDIA_MARK = /\s*\[media:(voice|image):([a-z]+):([0-9a-f-]{36})(?::[0-9]+)?\]/;
+
+/** IA33: fotos con permiso concedido que siguen sin retirarse ni vencer. El servidor vuelve a decidir al abrir cada una. */
+export function viewableMedia(items) {
+  const open = new Set();
+  items.forEach((message) => {
+    const mark = message.author === 'system' ? MEDIA_MARK.exec(message.body || '') : null;
+    if (!mark || mark[1] !== 'image') return;
+    if (mark[2] === 'granted') open.add(mark[3]);
+    else if (mark[2] === 'revoked' || mark[2] === 'purged') open.delete(mark[3]);
+  });
+  return open;
+}
 const OTHER_MARK = /\s*\[(?:media_consent:granted|auto_transcript:[0-9a-f]{12}|voice_(?:claim|wait):[0-9a-f]{12}|capability:[a-z_:]{1,80})\]/g;
 // CAN06: avisos de capacidad que dejó el servidor. `blocked`: no salió el acuse; `voice_untranscribed`: nota sin texto; `degraded`: se envió en otro formato.
 const CAPABILITY_MARK = /\[capability:(blocked|voice_untranscribed|degraded)(?::([a-z_]{1,40}))?(?::([a-z_]{1,24}))?\]/;
 
-function Message({ message, covered, answeredBy, burst }) {
+function Message({ message, covered, answeredBy, burst, preview }) {
   const date = new Date(message.at);
   const valid = !Number.isNaN(date.getTime());
   const outgoing = message.author !== 'customer';
@@ -114,6 +127,7 @@ function Message({ message, covered, answeredBy, burst }) {
         {message.kind === 'product' ? <strong>Producto</strong> : null}
         {message.kind === 'unsupported' ? <p className="bsc-conv__channel">Contenido no compatible.</p> : null}
         <span>{message.kind === 'link' ? 'Enlace de compra' : text}</span>
+        {preview}
       </div>
       <span className={'bsc-conv__time' + (uncertain || failed || cancelled ? ' bsc-conv__time--uncertain' : '')} data-delivery={message.delivery}>{who + time + status + cover + included}{uncertain ? <span className="bsc-app__sr" data-state="uncertain">. Este mensaje no se vuelve a enviar solo.</span> : null}{cancelled ? <span data-state="cancelled" data-reason={message.cancel_reason || undefined}>{' · ' + why}</span> : null}{queued ? <span className="bsc-app__sr" data-state="queued">. Aceptado en cola, aún sin acuse del canal.</span> : null}{failed ? <span className="bsc-app__sr" data-state="failed">. El canal no lo entregó: escribe de nuevo si hace falta.</span> : null}</span>
     </div>
@@ -122,9 +136,9 @@ function Message({ message, covered, answeredBy, burst }) {
 
 /**
  * @param {{thread:object, history:object, titleRef:object, canSell:boolean, onBack:Function, onBag:Function,
- *   onOlder:Function, onRetry:Function, onSeen:Function}} props
+ *   onOlder:Function, onRetry:Function, onSeen:Function, media?:{api:object, canCorrect:boolean}}} props
  */
-export function Thread({ thread, history, titleRef, canSell, quantity, owner, onBack, onBag, onNext, onOlder, onRetry, onSeen, children }) {
+export function Thread({ thread, history, titleRef, canSell, quantity, owner, onBack, onBag, onNext, onOlder, onRetry, onSeen, media, children }) {
   const scroller = useRef(null);
   const atEnd = useRef(true);
   const last = useRef({ id: '', first: 0, last: 0, height: 0 });
@@ -132,6 +146,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
   const [unseen, setUnseen] = useState(false);
   const items = useMemo(() => ordered(history.items), [history.items]);
   const cover = useMemo(() => coverage(items), [items]);
+  const viewable = useMemo(() => viewableMedia(items), [items]);
   const firstNew = useRef(0);
 
   // El alto cambia al crecer el borrador o aparecer un aviso de WordPress.
@@ -214,6 +229,11 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
 
   let day = '';
   const rows = [];
+  const previewFor = (message) => {
+    const mark = media && message.author === 'system' ? MEDIA_MARK.exec(message.body || '') : null;
+    if (!mark || mark[1] !== 'image' || mark[2] !== 'granted' || !viewable.has(mark[3])) return null;
+    return <MediaPreview key={thread.id + mark[3]} api={media.api} thread={thread} event={mark[3]} canCorrect={media.canCorrect} />;
+  };
   items.forEach((message) => {
     const date = new Date(message.at);
     if (!Number.isNaN(date.getTime())) {
@@ -223,7 +243,7 @@ export function Thread({ thread, history, titleRef, canSell, quantity, owner, on
     const covered = cover.covers.get(message.sequence);
     const answeredBy = cover.answered.get(message.sequence);
     const burst = answeredBy ? (cover.covers.get(answeredBy) || []).length : 0;
-    rows.push(<Message message={message} covered={covered} answeredBy={answeredBy} burst={burst} key={message.sequence ?? message.id} />);
+    rows.push(<Message message={message} covered={covered} answeredBy={answeredBy} burst={burst} preview={previewFor(message)} key={message.sequence ?? message.id} />);
   });
 
   return (

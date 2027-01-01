@@ -1,7 +1,8 @@
 // Campañas · Constructor (ADM16), en `#/campanas/nueva`. Cuatro pasos: cuándo, a quién, qué mensaje y qué límites.
-// Rutas REST de MKT01 (`bsc-chat/v1/campaigns`): crear el borrador, armar la audiencia y programar. Lo que el servidor aún no
-// expone (envío de prueba, costo estimado, vista previa con una clienta real, grupo de control y oferta de MKT10/MKT12) se dice
-// como «no disponible»: la pantalla no inventa rutas ni cifras. Todo texto del servidor entra como texto de React.
+// Rutas REST de MKT01 (`bsc-chat/v1/campaigns`): crear el borrador, armar la audiencia y programar. Con la audiencia armada se
+// puede pedir la vista previa (exclusiones, control, costo y bloqueo) y dejar el texto en el depósito local de pruebas (CNX02).
+// Lo que el servidor aún no expone (vista previa con una clienta real y oferta de MKT12) se dice como «no disponible»: la
+// pantalla no inventa rutas ni cifras. Todo texto del servidor entra como texto de React.
 // Cada escritura lleva versión (si aplica) y una clave de idempotencia que se repite al reintentar; un 4xx la libera.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
@@ -30,8 +31,21 @@ const KINDS = {
   asked_not_bought: 'Preguntaron y no compraron',
 };
 const STEPS = ['Cuándo', 'A quién', 'Qué mensaje', 'Límites y revisión'];
-const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
-const SKIPS = { permission_missing: 'sin autorización vigente', purchased: 'compraron después', agenda_rejected: 'rechazadas por la agenda' };
+const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', paused: 'En pausa', completed: 'Terminada', cancelled: 'Cancelada', archived: 'Archivada' };
+export const SKIPS = { permission_missing: 'sin autorización vigente', purchased: 'compraron después', replied: 'contestaron después', control_group: 'en el grupo de control', agenda_rejected: 'rechazadas por la agenda' };
+/** Motivos por los que el servidor no deja programar. */
+const GATES = {
+  budget_missing: 'Falta configurar el presupuesto y el costo por mensaje.',
+  limit_missing: 'Falta configurar el máximo de personas.',
+  limit_exceeded: 'La audiencia supera el máximo de personas.',
+  budget_exceeded: 'El costo estimado supera el presupuesto.',
+  template_missing: 'No hay una plantilla aprobada para esta campaña.',
+  template_not_approved: 'La plantilla de esta campaña no está aprobada.',
+  template_changed: 'El texto no coincide con la plantilla aprobada.',
+  control_invalid: 'La proporción del grupo de control no es válida.',
+  approval_unavailable: 'No se pudo comprobar la aprobación.',
+};
+const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const DAY = 86400000;
 // UX09: lo escrito se guarda en esta pestaña (sessionStorage, por persona) y la purga de la sesión lo borra.
 const DRAFT = 'campaign:new';
@@ -118,6 +132,7 @@ export function validate(step, form, now = Date.now()) {
     if (!body) errors.body = 'Escribe el mensaje.';
     else if (Array.from(body).length > 1000) errors.body = 'El mensaje admite hasta 1000 caracteres.';
     else if (!/\bBAJA\b/i.test(body)) errors.body = 'El mensaje debe incluir cómo darse de baja con la palabra BAJA.';
+    else if (body.includes('[[') || body.includes('{{')) errors.body = 'Reemplaza los marcadores entre corchetes o llaves: llegarían tal cual a la persona.';
   }
   return errors;
 }
@@ -146,6 +161,98 @@ function Field({ id, label, error, hint, children }) {
 }
 
 const describe = (id, error, hint) => [error ? id + '-error' : '', hint ? id + '-hint' : ''].filter(Boolean).join(' ') || undefined;
+
+/**
+ * Vista previa y prueba local de una campaña (CNX02). La vista previa solo lee; la prueba deja el texto en el depósito local
+ * del servidor y no contacta a nadie. `onDenied(error)` devuelve verdadero si la sesión o el permiso ya no valen.
+ */
+export function CampaignPreview({ client, campaign, onDenied }) {
+  const [preview, setPreview] = useState(null);
+  const [tested, setTested] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const attempts = useRef(createAttempts());
+  const working = useRef(false);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  useEffect(() => {
+    setPreview(null);
+    setTested(false);
+    setProblem('');
+  }, [campaign.id, campaign.version]);
+
+  async function run(task, message) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setProblem('');
+    try {
+      await task();
+    } catch (error) {
+      if (alive.current && !(onDenied && onDenied(error))) setProblem(message);
+    } finally {
+      working.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+
+  const path = 'campaigns/' + encodeURIComponent(campaign.id);
+  const load = () => run(async () => {
+    const result = await client.get(path + '/preview');
+    if (!result || !Number.isInteger(result.recipients)) throw new Error('Respuesta no válida.');
+    if (alive.current) setPreview(result);
+  }, 'No se pudo calcular la vista previa. Puedes reintentar.');
+
+  const test = () => run(async () => {
+    const signature = 'test:' + campaign.id + ':' + campaign.version;
+    let result;
+    try {
+      result = await client.post(path + '/test', { version: campaign.version }, { key: attempts.current.keyFor(signature) });
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) attempts.current.release(signature);
+      throw error;
+    }
+    attempts.current.release(signature);
+    if (alive.current) setTested(Boolean(result) && result.destination === 'local_sink');
+  }, 'No se pudo guardar la prueba. Puedes reintentar.');
+
+  const excluded = preview ? Object.entries(preview.excluded || {}).filter(([, value]) => count(value) > 0) : [];
+  const money = (value) => (Number.isInteger(value) ? COP.format(value) : 'Sin configurar');
+
+  return (
+    <div className="bsc-cmp__preview" data-campaign-preview="">
+      <div className="bsc-aut__actions">
+        {campaign.state === 'ready'
+          ? <button type="button" className="bsc-app__button" data-preview-load="" disabled={busy} onClick={load}>Ver destinatarios y costo</button>
+          : null}
+        {campaign.state !== 'archived'
+          ? <button type="button" className="bsc-app__button" data-test-send="" disabled={busy} onClick={test}>Probar mensaje sin enviar</button>
+          : null}
+      </div>
+      {problem ? <p className="bsc-aut__error" role="alert" data-preview-error="">{problem}</p> : null}
+      {tested ? <p role="status" data-test-result="">Prueba guardada en el depósito local. No se envió nada a nadie.</p> : null}
+      {preview ? (
+        <div data-preview-result="">
+          <dl className="bsc-cmp__facts">
+            <div><dt>Audiencia</dt><dd data-preview-audience="">{people(count(preview.audience))}</dd></div>
+            <div><dt>Quedan fuera</dt><dd data-preview-excluded="">{excluded.length ? excluded.map(([reason, value]) => value + ' ' + (SKIPS[reason] || 'por otro motivo')).join(', ') : 'Nadie'}</dd></div>
+            <div><dt>Grupo de control</dt><dd data-preview-control="">{people(count(preview.control))}</dd></div>
+            <div><dt>Recibirían</dt><dd data-preview-recipients="">{people(count(preview.recipients))}</dd></div>
+            <div><dt>Costo estimado</dt><dd data-preview-cost="">{money(preview.estimated_cost)}</dd></div>
+            <div><dt>Presupuesto</dt><dd>{money(preview.budget)}</dd></div>
+            <div><dt>Máximo de personas</dt><dd>{Number.isInteger(preview.max_recipients) ? preview.max_recipients : 'Sin configurar'}</dd></div>
+          </dl>
+          {preview.blocked ? <p className="bsc-aut__error" role="alert" data-preview-blocked={preview.blocked}>No se puede programar. {GATES[preview.blocked] || 'El servidor lo bloquea.'}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function Builder({ config, client, focus }) {
   const [season] = useState(() => seasonFromHash(config));
@@ -267,7 +374,10 @@ export function Builder({ config, client, focus }) {
         again.current = null;
       } else if (error.status === 409 && campaign) {
         const current = await refresh(campaign.id);
-        setNote(current ? 'La campaña cambió mientras la preparabas. Se recuperó el estado actual (' + (STATES[current.state] || 'desconocido') + '); revisa y sigue.' : '');
+        // Programar sin cambio de versión es una compuerta del servidor, no otra persona editando.
+        const gated = kind === 'schedule' && Boolean(current) && current.version === campaign.version;
+        const changed = current ? 'La campaña cambió mientras la preparabas. Se recuperó el estado actual (' + (STATES[current.state] || 'desconocido') + '); revisa y sigue.' : '';
+        setNote(gated ? 'El servidor no dejó programar: falta el presupuesto, el máximo de personas o la plantilla aprobada, o la salida venció. Revisa «Ver destinatarios y costo».' : changed);
         if (!current) setFailure('No se pudo recuperar el estado de la campaña. Puedes reintentar.');
         again.current = null;
       } else if (error.status === 404) {
@@ -392,6 +502,7 @@ export function Builder({ config, client, focus }) {
             <a className="bsc-app__button" href="#/campanas" data-to-list="">Ver en Campañas</a>
           </div>
           {campaign.state === 'ready' && size === 0 ? <p className="bsc-aut__hint" id="bsc-bld-zero-note">Programar se activa cuando la audiencia tiene al menos una persona.</p> : null}
+          <CampaignPreview client={client} campaign={campaign} onDenied={deny} />
         </section>
       ) : (
         <div className="bsc-bld__form" data-form="">
@@ -496,12 +607,12 @@ export function Builder({ config, client, focus }) {
                 </ul>
                 <p className="bsc-aut__hint">Crear el borrador no envía mensajes. La salida comercial automática está desactivada.</p>
                 <details className="bsc-bld__extras">
-                  <summary>Opciones no disponibles en esta campaña</summary>
+                  <summary>Opciones no disponibles en este paso</summary>
                   <ul className="bsc-bld__limits">
                     <li data-applies="false"><strong>Grupo de control</strong> No se puede configurar aquí.</li>
                     <li data-applies="false"><strong>Oferta</strong> El borrador no incluye un cupón.</li>
-                    <li data-applies="false"><strong>Costo estimado</strong> No disponible para este segmento.</li>
-                    <li data-applies="false"><strong>Envío de prueba y plantilla</strong> Revisa en Meta el mensaje y la plantilla antes de programar.</li>
+                    <li data-applies="false"><strong>Costo estimado</strong> No disponible antes de crear el borrador. Después, arma la audiencia y usa «Ver destinatarios y costo».</li>
+                    <li data-applies="false"><strong>Envío de prueba y plantilla</strong> Con el borrador creado puedes usar «Probar mensaje sin enviar». Revisa la plantilla en Meta antes de programar.</li>
                   </ul>
                 </details>
               </div>

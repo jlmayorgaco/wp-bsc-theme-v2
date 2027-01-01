@@ -34,6 +34,19 @@ final class ControlGroup {
 	}
 
 	/**
+	 * Clave seudónima estable de una clienta: la misma en todos los canales, para que quien queda en control no reciba ninguno.
+	 *
+	 * @param int $customer Cuenta de la tienda.
+	 * @throws InvalidArgumentException Si no es una cuenta.
+	 */
+	public static function customer_key( int $customer ): string {
+		if ( $customer < 1 ) {
+			throw new InvalidArgumentException( 'invalid_control_key' );
+		}
+		return 'customer:' . $customer;
+	}
+
+	/**
 	 * Indica si la persona queda en el grupo de control de la campaña.
 	 *
 	 * @param string $campaign Identificador de la campaña.

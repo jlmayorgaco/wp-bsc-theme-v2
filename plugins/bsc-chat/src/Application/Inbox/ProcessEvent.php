@@ -72,6 +72,12 @@ final class ProcessEvent {
 	 * @var Closure(string,string):bool
 	 */
 	private Closure $enabled;
+	/**
+	 * Retirada del permiso sobre adjuntos.
+	 *
+	 * @var (Closure(Conversation,string,bool):void)|null
+	 */
+	private ?Closure $media;
 
 	/**
 	 * Los callbacks escriben en la misma transacción. La reserva serializa el
@@ -88,6 +94,7 @@ final class ProcessEvent {
 	 * @param callable          $review Registra revisión y detiene automatización si procede.
 	 * @param callable          $turn Persiste una intención de turno agrupado.
 	 * @param callable          $enabled Interruptor vigente del bot.
+	 * @param callable|null     $media Retira adjuntos según el texto ya guardado y la marca de privacidad.
 	 * @phpstan-param callable(string,string):int $team
 	 * @phpstan-param callable(list<ChannelEvent>):list<ChannelEvent> $claim
 	 * @phpstan-param callable(Conversation,ChannelEvent):bool $fresh
@@ -107,8 +114,10 @@ final class ProcessEvent {
 		callable $delivery,
 		callable $review,
 		callable $turn,
-		callable $enabled
+		callable $enabled,
+		?callable $media = null
 	) {
+		$this->media    = null === $media ? null : Closure::fromCallable( $media );
 		$this->team     = Closure::fromCallable( $team );
 		$this->claim    = Closure::fromCallable( $claim );
 		$this->fresh    = Closure::fromCallable( $fresh );
@@ -158,9 +167,9 @@ final class ProcessEvent {
 				'kind' => 'unsupported',
 				'body' => 'Mención en historia.' . $note,
 			),
-			'message.attachment' => array(
+			'message.attachment', 'message.image' => array(
 				'kind' => 'unsupported',
-				'body' => ( $types[ $item->metadata['attachment_type'] ?? '' ] ?? 'Adjunto' ) . '.' . $note,
+				'body' => ( $types[ $item->metadata['attachment_type'] ?? ( 'message.image' === $item->kind ? 'image' : '' ) ] ?? 'Adjunto' ) . '.' . $note,
 			),
 			'message.unsupported', 'unsupported' => array(
 				'kind' => 'unsupported',
@@ -168,6 +177,31 @@ final class ProcessEvent {
 			),
 			default => null,
 		};
+	}
+
+	/**
+	 * Guarda la entrada visible de un hecho que pide revisión.
+	 *
+	 * @param Conversation                   $thread Hilo dentro de la transacción.
+	 * @param array{kind:string,body:string} $entry Entrada de `review_entry`.
+	 */
+	private function annotate( Conversation $thread, array $entry ): Conversation {
+		return $this->store->append( $thread->id, $thread->team_id, new Message( $thread->sequence_no + 1, 'customer', $entry['kind'], $entry['body'], Delivery::Received ), $thread->version );
+	}
+
+	/**
+	 * Atiende la retirada sobre adjuntos y relee el hilo, porque las marcas cambian su versión.
+	 *
+	 * @param Conversation $thread Hilo dentro de la transacción.
+	 * @param string       $text Texto de la clienta.
+	 * @param bool         $privacy Solicitud de privacidad según la política.
+	 */
+	private function retract( Conversation $thread, #[\SensitiveParameter] string $text, bool $privacy ): Conversation {
+		if ( null === $this->media ) {
+			return $thread;
+		}
+		( $this->media )( $thread, $text, $privacy );
+		return $this->store->get( $thread->id, $thread->team_id ) ?? throw new \RuntimeException( 'thread_not_found' );
 	}
 
 	/**
@@ -219,12 +253,19 @@ final class ProcessEvent {
 						if ( ( $item->needs_review || in_array( $item->kind, array( 'comment', 'unsupported' ), true ) ) && ( $this->fresh )( $thread, $item ) ) {
 							// CAN02: la asesora ve por qué la llamaron: el tipo, el texto si lo hay y una nota, nunca la URL del medio.
 							$entry = self::review_entry( $item );
-							if ( null !== $entry ) {
-								$thread = $this->store->append( $thread->id, $team, new Message( $thread->sequence_no + 1, 'customer', $entry['kind'], $entry['body'], Delivery::Received ), $thread->version );
+							// VT12: una foto con permiso de lectura va primero a la revisión. Anotarla siempre como de la clienta
+							// sellaría la petición de permiso que agrupa varias.
+							$photo = 'message.image' === $item->kind;
+							if ( null !== $entry && ! $photo ) {
+								$thread = $this->annotate( $thread, $entry );
 							}
 							( $this->review )( $thread, $item );
 							$thread = $this->store->get( $thread->id, $team ) ?? throw new \RuntimeException( 'thread_not_found' );
-							$stop   = true;
+							// Si el asistente no la va a atender (asesora, espera o sin trabajo), la asesora tiene que verla.
+							if ( null !== $entry && $photo && ConversationState::Bot !== $thread->state ) {
+								$thread = $this->annotate( $thread, $entry );
+							}
+							$stop = true;
 						}
 						continue;
 					}
@@ -236,7 +277,11 @@ final class ProcessEvent {
 						( $this->withdraw )( $thread, $identity, $decision['scope'] );
 						$stop = true;
 					}
+					// Una supresión de datos o revocación (Ley 1581) retira el permiso y además la revisa una persona (DAT01 cierra el trámite).
+					$privacy = $opt_out && $decision['privacy'];
 					if ( strlen( $text ) > 8000 || 1 !== preg_match( '/^.{1,2000}$/usD', $text ) ) {
+						// Un texto demasiado largo no se guarda, pero su retirada vale igual.
+						$thread = $this->retract( $thread, $text, $privacy );
 						if ( ( $this->fresh )( $thread, $item ) ) {
 							( $this->review )( $thread, $item );
 						}
@@ -257,13 +302,13 @@ final class ProcessEvent {
 						}
 					}
 					$thread = $this->store->append( $thread->id, $team, new Message( $thread->sequence_no + 1, 'customer', 'text', $text, Delivery::Received ), $thread->version );
+					// Aquí y no en el turno: una solicitud de privacidad o un hilo con asesora no programan ninguno.
+					$thread = $this->retract( $thread, $text, $privacy );
 					try {
 						$urgent = null !== ( new AssistantPolicy() )->local( new SafeContext( $text ) );
 					} catch ( InvalidArgumentException $error ) {
 						$urgent = true;
 					}
-					// Una supresión de datos o revocación (Ley 1581) retira el permiso y además la revisa una persona (DAT01 cierra el trámite).
-					$privacy = $opt_out && $decision['privacy'];
 					if ( ( $privacy || ( $urgent && ! $opt_out ) ) && $fresh && ConversationState::Bot === $thread->state ) {
 						( $this->review )( $thread, $item );
 						$thread = $this->store->get( $thread->id, $team ) ?? throw new \RuntimeException( 'thread_not_found' );

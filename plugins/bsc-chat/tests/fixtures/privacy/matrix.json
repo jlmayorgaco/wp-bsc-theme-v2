@@ -337,6 +337,25 @@
             "free": []
         },
         {
+            "operation": "Media_view",
+            "contract": [
+                "IA33.yaml"
+            ],
+            "method": "GET",
+            "path": "/threads/{thread_id}/media/{event}",
+            "capability": "bsc_chat_reply",
+            "access": "private",
+            "registered": true,
+            "scope": "thread",
+            "own": [
+                "asesora",
+                "supervisora",
+                "administradora"
+            ],
+            "other": [],
+            "free": []
+        },
+        {
             "operation": "Sales_search",
             "contract": [
                 "openapi.yaml"
@@ -915,6 +934,70 @@
             ],
             "method": "POST",
             "path": "/campaigns",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_update",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "PUT",
+            "path": "/campaigns/{campaign_id}",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_lifecycle",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns/{campaign_id}/lifecycle",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_preview",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "GET",
+            "path": "/campaigns/{campaign_id}/preview",
+            "capability": "bsc_chat_followup",
+            "access": "private",
+            "registered": true,
+            "scope": "global",
+            "allow": [
+                "supervisora",
+                "administradora"
+            ]
+        },
+        {
+            "operation": "Campaigns_test",
+            "contract": [
+                "MKT01.yaml"
+            ],
+            "method": "POST",
+            "path": "/campaigns/{campaign_id}/test",
             "capability": "bsc_chat_followup",
             "access": "private",
             "registered": true,
@@ -2283,7 +2366,7 @@
             "title": "Una asignación explícita a otro equipo excluye a la persona",
             "where": "src/Module.php::member(), people() y agents()",
             "repro": "Con bsc_chat_team_id igual a 2, asignar un hilo del equipo 1 devuelve 403 y la persona queda fuera de GET /agents.",
-            "impact": "La tienda opera el equipo 1. La ausencia de asignación conserva el comportamiento de equipo único."
+            "impact": "La tienda opera el equipo 1. Sin asignación explícita no hay equipo; la instalación asigna una sola vez a quien ya tenía permiso de lectura."
         }
     }
 }

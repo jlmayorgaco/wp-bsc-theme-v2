@@ -107,6 +107,57 @@ final readonly class NotifyRestock {
 	}
 
 	/**
+	 * Concilia la respuesta del transporte con la suscripción y la agenda.
+	 *
+	 * Un rechazo claro devuelve el aviso a `active` para reintentar el mismo trabajo. Un éxito o una respuesta dudosa lo dejan
+	 * consumido. Una baja o compra registrada mientras tanto gana: no se reabre nada.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito autorizado por el servidor.
+	 * @param string                                     $id Identificador de la solicitud.
+	 * @param string                                     $outcome `sent`, `failed`, `aborted` o `ambiguous`.
+	 * @return string `sent`, `uncertain`, `released` o `not_held`.
+	 */
+	public function finished( array $scope, string $id, string $outcome ): string {
+		return $this->store->transaction(
+			function () use ( $scope, $id, $outcome ): string {
+				$watch = $this->store->find( $scope, $id );
+				if ( null === $watch || 'reserved' !== $watch['status'] || isset( $watch['delivery'] ) ) {
+					return 'not_held';
+				}
+				$result = $this->agenda->settle( $scope, $id, $outcome );
+				if ( 'released' === $result ) {
+					$watch['status'] = 'active';
+				} elseif ( 'not_held' !== $result ) {
+					$watch['delivery'] = $result;
+				} else {
+					return $result;
+				}
+				$this->store->save( $scope, $watch );
+				return $result;
+			}
+		);
+	}
+
+	/**
+	 * Existencias del artículo vinculado a un trabajo de reposición, o nulo si el trabajo no tiene suscripción vigente.
+	 *
+	 * @param array<string,mixed>|null $watch Suscripción guardada con el identificador del trabajo.
+	 * @param array<string,mixed>      $job Trabajo de agenda.
+	 * @param Catalog                  $catalog Catálogo de venta web.
+	 * @param int                      $now Instante UTC.
+	 */
+	public static function linked_stock( ?array $watch, array $job, Catalog $catalog, int $now ): ?bool {
+		$request = $watch['request'] ?? null;
+		if ( ! is_array( $request ) || ( $watch['id'] ?? null ) !== ( $job['id'] ?? null )
+			|| ( $request['thread_id'] ?? null ) !== ( $job['thread_id'] ?? null )
+			|| ! in_array( $watch['status'] ?? null, array( 'active', 'reserved' ), true )
+			|| ! is_int( $request['expires_at'] ?? null ) || $request['expires_at'] <= $now ) {
+			return null;
+		}
+		return null !== self::sellable( $request, $catalog );
+	}
+
+	/**
 	 * Cierra la suscripción y cancela el trabajo pendiente.
 	 *
 	 * @param array{account:int,team:int,channel:string} $scope Ámbito autorizado por el servidor.
@@ -160,8 +211,18 @@ final readonly class NotifyRestock {
 	 * @return \BSC\Chat\Domain\Sales\ProductOffer|null
 	 */
 	private function offer( array $watch ): ?\BSC\Chat\Domain\Sales\ProductOffer {
-		$r     = $watch['request'];
-		$offer = $this->catalog->find( $r['product_id'], $r['variation_id'] ?? null, $r['variant_key'] ?? null );
+		return self::sellable( $watch['request'], $this->catalog );
+	}
+
+	/**
+	 * La variante exacta, disponible y con el mismo origen de existencias.
+	 *
+	 * @param array<string,mixed> $r Datos de la solicitud.
+	 * @param Catalog             $catalog Catálogo de venta web.
+	 * @return \BSC\Chat\Domain\Sales\ProductOffer|null
+	 */
+	private static function sellable( array $r, Catalog $catalog ): ?\BSC\Chat\Domain\Sales\ProductOffer {
+		$offer = $catalog->find( $r['product_id'], $r['variation_id'] ?? null, $r['variant_key'] ?? null );
 		return null !== $offer && $offer->available && $offer->product_id === $r['product_id']
 			&& ( $r['variation_id'] ?? null ) === $offer->variation_id && ( $r['variant_key'] ?? null ) === $offer->variant_key
 			&& $offer->stock_source === $r['stock_source'] ? $offer : null;

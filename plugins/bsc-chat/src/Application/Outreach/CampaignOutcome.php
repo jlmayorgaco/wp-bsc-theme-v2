@@ -22,10 +22,11 @@ use Throwable;
  * Reúne la audiencia armada, los envíos asentados y las compras pagadas de esas personas, y se lo da a `CampaignResults`.
  *
  * Solo cuenta lo que existe:
- * - La audiencia es la de la campaña menos quien quedó fuera al programar (`skipped`). Sin audiencia armada no hay cifras:
- *   `reason = no_audience` y los grupos van en null, nunca en cero.
- * - Hoy ninguna campaña reserva grupo de control al programar (MKT10 no está enlazado al envío), así que se usa un reparto con
- *   cero puntos base: todos quedan en «tratados» y el control sale vacío. Ninguna cifra de «aumento» se calcula sin control.
+ * - La audiencia es la de la campaña menos quien quedó fuera al programar (`skipped`), salvo el grupo de control, que quedó
+ *   fuera a propósito y es justo la comparación. Sin audiencia armada no hay cifras: `reason = no_audience` y los grupos van en
+ *   null, nunca en cero.
+ * - El control es el que se guardó al programar (`control_group`), no un sorteo nuevo. Sin control guardado todos quedan en
+ *   «tratados», `control_held` es falso y ninguna cifra de «aumento» se calcula.
  * - La ventana de atribución es de `$days` días desde la hora de salida. Una campaña que aún no salió no tiene compras posibles.
  * - Los importes son enteros en unidad menor, tal como los entrega la fuente. No hay reembolsos descontados.
  */
@@ -45,7 +46,7 @@ final class CampaignOutcome {
 	 *
 	 * @param CampaignStore   $store Campañas.
 	 * @param CampaignResults $results Cálculo.
-	 * @param ControlGroup    $control Reparto aplicado al enviar (hoy sin control).
+	 * @param ControlGroup    $control Reparto para campañas sin control guardado (cero puntos base).
 	 * @param Clock           $clock Reloj UTC.
 	 * @param callable        $purchases `fn( list<int> $customers, int $start, int $end ): list<array{customer:int,order:string,amount:int,at:int}>`.
 	 */
@@ -75,9 +76,13 @@ final class CampaignOutcome {
 		$people = array();
 		$sent   = array();
 		$owner  = array();
+		$held   = array();
 		foreach ( $this->store->members( $scope, $campaign->id ) as $member ) {
 			if ( 'skipped' === $member['state'] ) {
-				continue;
+				if ( 'control_group' !== ( $member['reason'] ?? null ) ) {
+					continue;
+				}
+				$held[] = $member['identity_id'];
 			}
 			$people[]                        = $member['identity_id'];
 			$owner[ $member['customer_id'] ] = $owner[ $member['customer_id'] ] ?? $member['identity_id'];
@@ -90,7 +95,7 @@ final class CampaignOutcome {
 		}
 		$now   = $this->clock->now()->getTimestamp();
 		$start = $campaign->send_at;
-		if ( $now < $start || ! in_array( $campaign->state, array( Campaign::SCHEDULED, Campaign::COMPLETED ), true ) ) {
+		if ( $now < $start || ! in_array( $campaign->state, array( Campaign::SCHEDULED, Campaign::PAUSED, Campaign::COMPLETED ), true ) ) {
 			return $this->empty( $campaign, 'not_started' );
 		}
 		try {
@@ -111,7 +116,7 @@ final class CampaignOutcome {
 			}
 		}
 		try {
-			$data = $this->results->compute( $campaign->id, $people, $purchases, $sent, $start, self::WINDOW_DAYS, $this->control );
+			$data = $this->results->compute( $campaign->id, $people, $purchases, $sent, $start, self::WINDOW_DAYS, $this->control, array() === $held ? null : $held );
 		} catch ( InvalidArgumentException ) {
 			throw new OperationRejected( 'unavailable' );
 		}
@@ -119,7 +124,7 @@ final class CampaignOutcome {
 			'from' => gmdate( 'Y-m-d\TH:i:s\Z', $start ),
 			'days' => self::WINDOW_DAYS,
 		);
-		$data['control_held'] = false;
+		$data['control_held'] = array() !== $held;
 		return $data;
 	}
 
