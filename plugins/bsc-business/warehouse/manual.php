@@ -10,6 +10,8 @@ function bsc_dw_manual_fields(): array {
 		] ],
 		'closure' => [ 'Canal de cierre', [ 'chat' => 'Conversación', 'showroom' => 'Presencial', 'web' => 'Web', 'manual' => 'Manual' ] ],
 		'assisted' => [ 'Asistencia comercial', [ 'yes' => 'Sí', 'no' => 'No' ] ],
+		// Projector reads it only when WooCommerce has no gateway (empty or "Other").
+		'method' => [ 'Medio de pago sin pasarela', [ 'efectivo' => 'Efectivo', 'transferencia' => 'Transferencia', 'tarjeta' => 'Tarjeta' ] ],
 	];
 }
 

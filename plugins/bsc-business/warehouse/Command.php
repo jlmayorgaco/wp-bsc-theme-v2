@@ -21,10 +21,17 @@ final class Command {
 				\WP_CLI::error( 'El corte tiene movimientos pendientes de conciliación.' );
 			}
 		} catch ( \Throwable $e ) {
-			// Never echo a query, raw order, credentials or arbitrary exception text.
-			$code = preg_match( '/^[a-z_0-9]{3,80}$/D', $e->getMessage() ) ? $e->getMessage() : 'verificar_entorno_y_datos';
-			\WP_CLI::error( 'BSC DW · ' . $code );
+			\WP_CLI::error( 'BSC DW · ' . self::reason( $op, $e ) );
 		}
+	}
+
+	/** Never echo a query, raw order, credentials or arbitrary exception text. */
+	public static function reason( string $op, \Throwable $e ): string {
+		// SQLSTATE 23000 on import: the reference or the installment already belongs to another record.
+		if ( 'import' === $op && $e instanceof \PDOException && '23000' === (string) $e->getCode() ) {
+			return 'referencia_o_pago_duplicado';
+		}
+		return preg_match( '/^[a-z_0-9]{3,80}$/D', $e->getMessage() ) ? $e->getMessage() : 'verificar_entorno_y_datos';
 	}
 
 	public static function execute( string $op, array $flags ): array {
@@ -34,10 +41,10 @@ final class Command {
 		}
 		$apply = true === ( $flags['apply'] ?? false );
 		if ( !in_array( $op, [ 'migrate', 'load', 'sync', 'resume', 'rebuild', 'stock', 'publish', 'check', 'close',
-			'status', 'import', 'retention', 'export', 'forget', 'restore-check' ], true ) ) {
+			'status', 'import', 'retention', 'export', 'forget', 'restore-check', 'pending' ], true ) ) {
 			throw new RuntimeException( 'accion_desconocida' );
 		}
-		if ( !$apply && !in_array( $op, [ 'load', 'import', 'status', 'check', 'export', 'retention' ], true ) ) {
+		if ( !$apply && !in_array( $op, [ 'load', 'import', 'status', 'check', 'export', 'retention', 'pending' ], true ) ) {
 			throw new RuntimeException( 'falta_apply' );
 		}
 		if ( 'migrate' === $op ) {
@@ -62,6 +69,10 @@ final class Command {
 			$healthy = $pub && $pub['through_day'] >= $expected && $stock >= $expected && !$reload &&
 				$cursor && $cursor['complete'] && 'ok' === ( $run['state'] ?? null );
 			return compact( 'healthy', 'pub', 'cursor', 'run', 'stock', 'reload' );
+		}
+		// Before any privacy sync: listing what is pending never writes, even with --apply.
+		if ( 'pending' === $op ) {
+			return $publisher->worklist( (string) ( $flags['month'] ?? '' ) );
 		}
 		if ( 'forget' === $op || 'export' === $op || 'retention' === $op ) {
 			if ( '1' !== getenv( 'BSC_DW_PRIVACY' ) || !current_user_can( 'edit_others_shop_orders' ) ) {

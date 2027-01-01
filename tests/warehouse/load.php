@@ -3,6 +3,7 @@ declare(strict_types=1);
 use BSC\Warehouse\{Database,Loader,Publisher,Costs,Report};
 
 require_once __DIR__ . '/inventory.php';
+require_once __DIR__ . '/pending.php';
 $reader = Database::connect( 'READER' );
 foreach ( [ 'SELECT * FROM dw_money', 'DELETE FROM dw_daily' ] as $sql ) {
 	$denied = false;
@@ -41,6 +42,8 @@ try {
 } catch ( RuntimeException $e ) {
 	dw_check( 'revisar_orden_ausente' === $e->getMessage(), 'DW-08 segunda página interrumpida' );
 }
+$list = dw_pending( [ 'month' => '2026-01' ] );
+dw_check( !$list['covered'] && 'carga_incompleta' === $list['reason'], 'DW-05 pending con carga interrumpida' );
 $blocked = false;
 try {
 	$publisher->publish( '2026-02-28' );
@@ -61,6 +64,24 @@ dw_check( 20000000 === (int) $jan['net'] && 21000000 === (int) $jan['cash'] && 1
 dw_check( 16000000 === (int) $feb['net'] && 15000000 === (int) $feb['cash'] && 1 === (int) $feb['issues'] && null === $feb['margin'], 'DW-04 pendiente y costos ausentes visibles' );
 dw_check( !$publisher->reconcile( '2026-02', [ 'wompi' => 19000000, 'transferencia' => -4000000 ] )['canClose'], 'DW-04 no cerrar con devolución sin desglose' );
 dw_check( !$publisher->reconcile( '2026-01', [ 'transferencia' => 100 ] )['canClose'], 'DW-08 cuadrar contra control externo' );
+// DW-05: coverage of the operator list.
+$before = dw_snapshot( $db );
+$list = dw_pending( [ 'month' => '2026-01', 'apply' => true ] );
+dw_check( $list['covered'] && null === $list['reason'] && [ 'from' => '2026-01-01', 'through' => '2026-02-28' ] === $list['coverage']
+	&& dw_snapshot( $db ) === $before, 'DW-05 pending con mes cubierto, sin escrituras' );
+foreach ( [ '2025-12', '2026-03' ] as $month ) {
+	$list = dw_pending( [ 'month' => $month ] );
+	dw_check( !$list['covered'] && 'cobertura_incompleta' === $list['reason'], "DW-05 pending fuera de rango $month" );
+}
+dw_check( dw_pending()['covered'], 'DW-05 pending sin mes informa el rango cargado' );
+// DW-05: an unmatched credit counts on publication and blocks close until it is resolved.
+$db->insert( 'dw_bank', [ 'reference' => str_repeat( 'a', 64 ), 'order_id' => 9106, 'part' => 'sale', 'amount' => 100, 'paid_utc' => '2026-01-20 12:00:00' ] );
+$held = $publisher->publish( '2026-02-28' );
+$check = $publisher->reconcile( '2026-01', [ 'transferencia' => 21000000 ] );
+dw_check( $held['issues'] === $published['issues'] + 1 && 1 === $check['pending'] && !$check['canClose'],
+	'DW-05 abono sin pedido cuenta al publicar y bloquea el cierre' );
+$db->query( 'DELETE FROM dw_bank WHERE order_id=9106' );
+dw_check( $publisher->publish( '2026-02-28' )['issues'] === $published['issues'], 'DW-05 el corte se recupera al resolver el abono' );
 dw_check( $publisher->reconcile( '2026-01', [ 'transferencia' => 21000000 ], true )['canClose'], 'DW-08 cierre conciliado' );
 dw_input( $db, 'cost', 'P1,2026-01-15,L3,60000' );
 $stale = false;
@@ -70,7 +91,10 @@ try {
 	$stale = 'reconstruir_tras_importacion' === $e->getMessage();
 }
 dw_check( $stale, 'DW-09 sin republicar datos obsoletos tras un CSV' );
+$list = dw_pending( [ 'month' => '2026-01' ] );
+dw_check( !$list['covered'] && 'reconstruir_tras_importacion' === $list['reason'] && null === $list['coverage'], 'DW-05 pending con importación sin recalcular' );
 $loader->load( $from, $until, $page, $get, true, 2 );
+dw_check( dw_pending( [ 'month' => '2026-01' ] )['covered'], 'DW-05 pending vuelve a cubrir tras recalcular' );
 $published = $publisher->publish( '2026-02-28' );
 dw_check( 12749999 === (int) Report::month( $reader, '2026-01' )['margin'], 'DW-06 cierre inmutable ante corrección de costos' );
 $db->query( "UPDATE dw_line SET net=net+1 WHERE event_key='90:sale' AND line_id=11" );
@@ -89,3 +113,4 @@ try {
 	$busy = $e->getMessage() === 'lote_en_curso';
 }
 dw_check( $busy, 'DW-09 bloqueo entre dos conexiones' );
+dw_check( 'lote_en_curso' === $db->exclusive( static fn() => dw_pending_error() ), 'DW-05 pending no lee a mitad de un lote' );
