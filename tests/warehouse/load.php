@@ -106,6 +106,7 @@ try {
 }
 dw_check( $failed && $published['run'] === (int) Report::month( $reader, '2026-01' )['run_id'], 'DW-09 conservar último corte ante descuadre' );
 $db->query( "UPDATE dw_line SET net=net-1 WHERE event_key='90:sale' AND line_id=11" );
+dw_check( 'lote_en_curso' === $db->exclusive( static fn() => dw_pending_error() ), 'DW-05 pending no lee a mitad de un lote' );
 $busy = false;
 try {
 	$db->exclusive( static fn() => Database::connect( 'WRITER' )->exclusive( static fn() => false ) );
@@ -113,4 +114,3 @@ try {
 	$busy = $e->getMessage() === 'lote_en_curso';
 }
 dw_check( $busy, 'DW-09 bloqueo entre dos conexiones' );
-dw_check( 'lote_en_curso' === $db->exclusive( static fn() => dw_pending_error() ), 'DW-05 pending no lee a mitad de un lote' );
