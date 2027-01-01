@@ -15,6 +15,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/claim-hold.php';
+
 const BSC_SHIPMENT_EVENTS_META = '_bsc_shipment_events';
 const BSC_SHIPMENT_STATE_META  = '_bsc_shipment_state';
 const BSC_SHIPMENT_CASES_META  = '_bsc_shipment_cases';
@@ -239,7 +241,7 @@ function bsc_shipment_close_case( WC_Order $order, string $case_id ): bool {
 	return true;
 }
 
-/** Hay un reclamo abierto (el ticket pide suspender promociones; esa regla queda para otro cambio). */
+/** Hay un reclamo abierto. La suspensión de promociones por correo que se deriva de él está en inc/claim-hold.php. */
 function bsc_shipment_order_has_open_claim( WC_Order $order ): bool {
 	foreach ( bsc_shipment_get_cases( $order ) as $case ) {
 		if ( 'open' === ( $case['status'] ?? '' ) ) {
@@ -313,6 +315,9 @@ function bsc_shipment_render_admin_cell( WC_Order $order ): string {
 	}
 	$html .= '</select><input type="text" class="bsc-shipment-note" maxlength="500" placeholder="Nota interna">';
 	$html .= '<button type="button" class="button bsc-shipment-add">Registrar evento</button>';
+	if ( bsc_shipment_order_has_open_claim( $order ) ) {
+		$html .= '<div class="bsc-shipment-promo">Reclamo abierto · ' . ( bsc_claim_hold_enabled() ? 'promociones por correo suspendidas' : 'suspensión de promociones por correo apagada' ) . '</div>';
+	}
 	foreach ( bsc_shipment_get_cases( $order ) as $case ) {
 		if ( 'open' !== ( $case['status'] ?? '' ) ) {
 			continue;
