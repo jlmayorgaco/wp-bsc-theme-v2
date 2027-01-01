@@ -12,6 +12,8 @@ require_once __DIR__ . '/../../plugins/bsc-business/ledger.php';
 
 function bsc_is_wompi_gateway_id( $id ) { return 'wompi' === $id; }
 function sanitize_key( $key ) { return strtolower( $key ); }
+function get_post_meta( $id, $key, $single = false ) { return $GLOBALS['dw_products'][ $id ][ $key ] ?? ''; }
+function get_metadata( $type, $id, $key, $single = false ) { return 'order_item' === $type ? $GLOBALS['dw_items'][ $id ][ $key ] ?? '' : ''; }
 
 class TestItem {
 	public array $meta = [];
@@ -28,6 +30,7 @@ class WC_Order {
 	public array $meta = [ '_bsc_wompi_approved_id' => 'approved' ];
 	public array $items = [];
 	public array $refunds = [];
+	public array $refunded = [];
 	public string $method = 'wompi';
 	public string $via = 'checkout';
 	public string $status = 'processing';
@@ -48,6 +51,7 @@ class WC_Order {
 	public function get_shipping_total() { return $this->shipping; }
 	public function get_total_tax() { return '0'; }
 	public function get_items() { return $this->items; }
+	public function get_qty_refunded_for_item( $id ) { return -( $this->refunded[ $id ] ?? 0 ); }
 	public function get_fees() { return []; }
 	public function get_created_via() { return $this->via; }
 	public function get_type() { return 'shop_order'; }
@@ -116,3 +120,5 @@ $wa->via = 'bsc-whatsapp';
 $chat = Projector::project( $wa )['events']['3:sale']['row'];
 dw_check( 'chat' === $chat['channel'] && array_sum( array_column( $rows, 'cash' ) ) === 21000000 &&
 	array_sum( array_column( $rows, 'orders' ) ) + $physical['orders'] + $chat['orders'] === 3, 'DW-05 chat, transferencia y abonos sin doble cierre' );
+
+require __DIR__ . '/regressions.php';

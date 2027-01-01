@@ -7,11 +7,13 @@ final class Inventory {
 	public static function holds( iterable $orders ): array {
 		$out = [];
 		foreach ( $orders as $order ) {
-			foreach ( $order->get_items() as $item ) {
+			foreach ( $order->get_items() as $id => $item ) {
 				$sku = \BSC_Business_Economics::reference( (int) $item->get_product_id(),
 					sanitize_key( $item->get_meta( '_bsc_product_variant_key' ) ), (int) $item->get_variation_id() );
 				if ( 'encargo' === $item->get_meta( '_bsc_stock_source' ) ) {
-					$out[ $sku ]['backorders'] = ( $out[ $sku ]['backorders'] ?? 0 ) + (int) $item->get_quantity();
+					// Woo devuelve la cantidad reembolsada en negativo. Lo reembolsado ya no está pendiente.
+					$open = max( 0, (int) $item->get_quantity() + (int) $order->get_qty_refunded_for_item( $id ) );
+					$out[ $sku ]['backorders'] = ( $out[ $sku ]['backorders'] ?? 0 ) + $open;
 				} elseif ( $order->has_status( [ 'pending', 'on-hold' ] ) && $item->get_meta( '_bsc_stock_allocated_at' )
 					&& !$item->get_meta( '_bsc_stock_released' ) ) {
 					foreach ( [ 'bodega', 'tienda' ] as $site ) {

@@ -200,4 +200,20 @@ Command::execute( 'publish', $apply );
 dw_check( Command::execute( 'status', [] )['healthy'], 'DW-09 corte al día después de sincronizar' );
 $routes = rest_get_server()->get_routes();
 dw_check( !preg_grep( '/bsc[-_]dw|warehouse/i', array_keys( $routes ) ), 'DW-10 sin rutas REST del almacén' );
+
+// DW-04. Borrar un producto no reclasifica sus ventas ni detiene la relectura. Va al final porque race.php usa $product.
+$january = static fn() => Database::connect( 'WRITER' )->query(
+	"SELECT * FROM dw_money WHERE business_day BETWEEN '2026-01-01' AND '2026-01-31' ORDER BY event_key"
+)->fetchAll( PDO::FETCH_ASSOC );
+$closed = $january();
+$product->delete( true );
+wp_cache_flush();
+$items = wc_get_order( $order->get_id() )->get_items();
+dw_check( $closed && 0 === reset( $items )->get_product_id(), 'DW-04 Woo lee 0 como producto de una línea borrada' );
+$rebuilt = Command::execute( 'rebuild', $apply );
+// El reembolso de febrero sigue abierto: su run_id demuestra que el pedido se volvió a proyectar.
+$reread = Database::connect( 'WRITER' )->query( "SELECT run_id,unassigned,issues FROM dw_money WHERE order_id=? AND kind='refund'",
+	[ $order->get_id() ] )->fetch( PDO::FETCH_ASSOC );
+dw_check( $january() === $closed && (int) $reread['run_id'] === $rebuilt['run'] && 0 === (int) $reread['unassigned']
+	&& 0 === (int) $reread['issues'], 'DW-04 relectura con producto borrado conserva enero cerrado' );
 file_put_contents( WP_CONTENT_DIR . '/passed', '1' );
