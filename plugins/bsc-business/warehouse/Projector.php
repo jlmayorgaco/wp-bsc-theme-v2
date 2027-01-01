@@ -49,11 +49,24 @@ final class Projector {
 		return in_array( $value, [ 'cod', 'efectivo', 'tarjeta', 'cheque', 'abono' ], true ) ? $value : 'unknown';
 	}
 
+	/** A declared tender fills the gap on manual orders only; it never replaces a recorded gateway. */
+	private static function tender( WC_Order $order ): string {
+		$recorded = (string) $order->get_payment_method();
+		if ( in_array( $recorded, [ '', 'other' ], true ) && !$order->get_meta( '_bsc_is_showroom_sale' )
+			&& in_array( $order->get_created_via(), [ 'admin', '' ], true ) ) {
+			$declared = (string) $order->get_meta( '_bsc_sale_method' );
+			if ( in_array( $declared, [ 'efectivo', 'transferencia', 'tarjeta' ], true ) ) {
+				return $declared;
+			}
+		}
+		return self::method( $recorded );
+	}
+
 	/** Split the first payment by actual tender. The order total must never be added on top of advances. */
 	private static function payments( WC_Order $order, int $total, int $paid ): array {
 		$time = (int) $order->get_meta( '_bsc_showroom_initial_paid_at' );
 		if ( !$time || !$order->get_meta( '_bsc_is_showroom_sale' ) ) {
-			return [ 'sale' => [ self::method( $order->get_payment_method() ), $total, $paid ] ];
+			return [ 'sale' => [ self::tender( $order ), $total, $paid ] ];
 		}
 		$payments = [];
 		$regular = Contract::cents( $order->get_meta( '_bsc_showroom_initial_paid' ) );
@@ -139,7 +152,7 @@ final class Projector {
 		$advances = 0;
 		$verified = 0;
 		$missing = false;
-		$method = self::method( $order->get_payment_method() );
+		$method = self::tender( $order );
 		foreach ( $parts as $part => [ $tender, $amount, $when ] ) {
 			if ( 'transferencia' === $tender ) {
 				if ( !isset( $bank[ $part ] ) || (int) $bank[ $part ]['amount'] !== $amount ) {

@@ -25,9 +25,7 @@ final class Publisher {
 		Inputs::date( $through );
 		$db = $this->db;
 		return $db->exclusive( function () use ( $db, $through ) {
-			$range = $this->coverage();
-			$start = Contract::day( strtotime( $range['since_utc'] . ' UTC' ) );
-			$last = Contract::day( strtotime( $range['until_utc'] . ' UTC' ) - 86400 );
+			[ 'from' => $start, 'through' => $last ] = self::days( $this->coverage() );
 			$prior = $db->query( 'SELECT through_day FROM dw_publication WHERE id=1' )->fetchColumn();
 			if ( $through > $last || $through < $start || $through >= Contract::day( time() ) || ( $prior && $through < $prior ) ) {
 				throw new RuntimeException( 'cobertura_incompleta' );
@@ -77,33 +75,77 @@ final class Publisher {
 		} );
 	}
 
-	private function coverage(): array {
+	/** @return array{0:?array,1:?string} Loaded range, or the code explaining why it cannot be trusted. */
+	private function loaded(): array {
 		if ( $this->db->query( "SELECT 1 FROM dw_runs WHERE job='inputs' AND state='pending' LIMIT 1" )->fetchColumn() ) {
-			throw new RuntimeException( 'reconstruir_tras_importacion' );
+			return [ null, 'reconstruir_tras_importacion' ];
 		}
 		$range = $this->db->query( "SELECT c.* FROM dw_cursor c JOIN dw_cursor p ON p.job='orders' AND p.complete=1
 			JOIN dw_runs r ON r.id=p.run_id AND r.state='ok' WHERE c.job='coverage'" )->fetch( PDO::FETCH_ASSOC );
+		return $range ? [ $range, null ] : [ null, 'carga_incompleta' ];
+	}
+
+	private function coverage(): array {
+		[ $range, $reason ] = $this->loaded();
 		if ( !$range ) {
-			throw new RuntimeException( 'carga_incompleta' );
+			throw new RuntimeException( $reason );
 		}
 		return $range;
 	}
 
+	/** First and last complete Bogotá days of a loaded range. */
+	private static function days( array $range ): array {
+		return [
+			'from' => Contract::day( strtotime( $range['since_utc'] . ' UTC' ) ),
+			'through' => Contract::day( strtotime( $range['until_utc'] . ' UTC' ) - 86400 ),
+		];
+	}
+
 	private function pending( string $start, string $end ): int {
-		$excluded = (int) $this->db->query(
-			"SELECT COUNT(*) FROM dw_excluded WHERE reason IN ('bank_conflict','unverified') AND business_day BETWEEN ? AND ?",
+		return array_sum( array_map( 'count', $this->discrepancies( $start, $end ) ) );
+	}
+
+	/**
+	 * Operator list. Read-only. An empty list means nothing pending only when `covered` is true;
+	 * without a month that statement is limited to the returned `coverage` range.
+	 */
+	public function worklist( string $month = '' ): array {
+		$start = '' === $month ? '2000-01-01' : Inputs::date( $month . '-01' );
+		$end = '' === $month ? '9999-12-31' : ( new \DateTimeImmutable( $start ) )->format( 'Y-m-t' );
+		// Same lock as load and publish, so the flag and the list describe one state.
+		return $this->db->exclusive( function () use ( $month, $start, $end ) {
+			[ $range, $reason ] = $this->loaded();
+			$coverage = $range ? self::days( $range ) : null;
+			if ( $coverage && '' !== $month && ( $start < $coverage['from'] || $end > $coverage['through'] ) ) {
+				$reason = 'cobertura_incompleta';
+			}
+			$covered = null === $reason;
+			return compact( 'covered', 'reason', 'coverage' ) + $this->discrepancies( $start, $end );
+		} );
+	}
+
+	/**
+	 * Read-only work list behind the pending count: orders without a verified payment and bank
+	 * credits without a matching movement. Amounts in cents; references are never returned.
+	 *
+	 * @return array{orders:array,credits:array}
+	 */
+	public function discrepancies( string $start, string $end ): array {
+		$orders = $this->db->query(
+			"SELECT order_id,reason,business_day,amount,currency FROM dw_excluded
+			 WHERE reason IN ('bank_conflict','unverified') AND business_day BETWEEN ? AND ? ORDER BY business_day,order_id",
 			[ $start, $end ]
-		)->fetchColumn();
+		)->fetchAll( PDO::FETCH_ASSOC );
 		// An unmatched transfer may have no corresponding order in Woo at all.
-		$unmatched = $this->db->query(
-			"SELECT COUNT(*) FROM dw_bank b LEFT JOIN dw_money m ON m.event_key=CONCAT(b.order_id,':',b.part)
+		$credits = $this->db->query(
+			"SELECT b.order_id,b.part,b.amount,b.paid_utc FROM dw_bank b LEFT JOIN dw_money m ON m.event_key=CONCAT(b.order_id,':',b.part)
 			 AND m.method='transferencia' AND m.cash=b.amount
 			 LEFT JOIN dw_excluded e ON e.order_id=b.order_id AND e.reason IN ('bank_conflict','unverified')
 			 AND e.business_day BETWEEN ? AND ?
 			 WHERE m.event_key IS NULL AND e.order_id IS NULL AND
-			 DATE(DATE_SUB(b.paid_utc,INTERVAL 5 HOUR)) BETWEEN ? AND ?", [ $start, $end, $start, $end ]
-		)->fetchColumn();
-		return $excluded + (int) $unmatched;
+			 DATE(DATE_SUB(b.paid_utc,INTERVAL 5 HOUR)) BETWEEN ? AND ? ORDER BY b.paid_utc,b.order_id,b.part", [ $start, $end, $start, $end ]
+		)->fetchAll( PDO::FETCH_ASSOC );
+		return compact( 'orders', 'credits' );
 	}
 
 	/** Net bank/treasury totals, in cents per tender. Omit zero recognition rows on prepaid orders. */

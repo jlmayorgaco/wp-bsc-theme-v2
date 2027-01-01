@@ -143,3 +143,22 @@ mysqldump --defaults-extra-file="$PRIVATE/backup.cnf" --single-transaction --no-
 
 5. Apuntar el proceso aislado a `bsc_dw_restore` con su propio escritor y copia actual del registro de bajas. Comparar conteos, fechas, movimientos por medio y totales publicados con el origen. Ejecutar `restore-check --apply`, comprobar que el detalle retirado sigue ausente y repetir `check` antes de abrir el lector. Documentar tiempo, discrepancias y responsable de la prueba. Si hay una divergencia, mantener el último corte verificado y la copia aislada.
 6. Para apagar, pausar el cron y retirar `BSC_DW_ENABLED` de web y CLI. Conservar datos hasta resolver la incidencia y aplicar la política de retención. Desplegar por el flujo de [DEPLOYMENT.md](../DEPLOYMENT.md) solo después de revisión.
+
+## Medio declarado y lista de pendientes (DW-05)
+
+En pedidos manuales también se puede declarar el medio (efectivo, transferencia o tarjeta) si WooCommerce no tiene pasarela, es decir, vacía u «Otro». Una pasarela registrada prevalece y la transferencia declarada sigue exigiendo el extracto.
+
+```sh
+wp --user="$BSC_DW_WP_USER" bsc-dw pending
+wp --user="$BSC_DW_WP_USER" bsc-dw pending --month=2026-01
+```
+
+El comando solo lee. Devuelve `orders` (pedidos sin pago conciliado) y `credits` (abonos sin movimiento), con importes en centésimas de COP y sin referencias. **Una lista vacía solo indica que no hay pendientes si `covered` es `true`.** `coverage` da el primer y último día completo cargados. Sin `--month`, la respuesta se limita a ese rango.
+
+| `reason` cuando `covered` es `false` | Qué hacer |
+| --- | --- |
+| `carga_incompleta` | Ejecutar la carga inicial o `resume --apply`. `coverage` queda nulo |
+| `reconstruir_tras_importacion` | Ejecutar `rebuild --apply` tras importar un CSV. `coverage` queda nulo |
+| `cobertura_incompleta` | El mes pedido no está entero en `coverage`. Ampliar la carga o esperar a que el mes termine |
+
+Con una carga o publicación en curso responde `lote_en_curso`. En una copia restaurada, ejecutar antes `restore-check --apply`: este comando no comprueba las bajas reaplicadas.

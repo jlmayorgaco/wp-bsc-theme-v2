@@ -63,9 +63,10 @@ function bsc_showroom_payment_methods(): array {
 function bsc_showroom_sale_origins(): array {
 	$options = array( 'whatsapp' => 'WhatsApp', 'talleres' => 'Talleres' );
 	if ( '1' === getenv( 'BSC_DW_ENABLED' ) ) {
-		$options += array( 'showroom' => 'Presencial', 'instagram' => 'Instagram', 'web' => 'Web', 'otro' => 'Otro', 'unknown' => 'Sin confirmar' );
+		$options += array( 'showroom' => 'Presencial', 'instagram' => 'Instagram', 'web' => 'Web', 'otro' => 'Otro' );
 	}
-	return $options;
+	// Always available: without evidence the operator must not be forced to pick a channel.
+	return $options + array( 'unknown' => 'Sin confirmar' );
 }
 
 add_action( 'woocommerce_admin_order_data_after_billing_address', 'bsc_showroom_render_order_origin' );
