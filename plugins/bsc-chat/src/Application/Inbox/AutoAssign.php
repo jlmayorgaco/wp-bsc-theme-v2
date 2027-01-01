@@ -11,6 +11,7 @@ namespace BSC\Chat\Application\Inbox;
 
 use BSC\Chat\Application\Data\Actor;
 use BSC\Chat\Application\OperationRejected;
+use BSC\Chat\Domain\Inbox\BusinessHours;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Shift;
@@ -75,6 +76,8 @@ final class AutoAssign {
 	 * @phpstan-param Closure(int,Shift,int,int):void $store_shift Equipo, horario, quien edita y ahora.
 	 * @phpstan-param Closure(int,bool,int,int,int):void $store_settings Equipo, reparto, espera máxima, quien edita y ahora.
 	 * @phpstan-param Closure(int):list<array{user_id:int,name:string}> $people Equipo.
+	 * @param Closure|null      $holiday Fecha festiva, solo para medir la espera hábil: (DateTimeImmutable) => bool.
+	 * @param Closure|null      $closed Día sin atención, en el que nadie está en turno: (DateTimeImmutable) => bool.
 	 */
 	public function __construct(
 		private readonly Clock $clock,
@@ -89,7 +92,9 @@ final class AutoAssign {
 		private readonly Closure $notify,
 		private readonly Closure $store_shift,
 		private readonly Closure $store_settings,
-		private readonly Closure $people
+		private readonly Closure $people,
+		private readonly ?Closure $holiday = null,
+		private readonly ?Closure $closed = null
 	) {}
 
 	/**
@@ -203,7 +208,7 @@ final class AutoAssign {
 	 * Estado del equipo para la pantalla: ajustes, personas con su turno y la espera.
 	 *
 	 * @param Actor $actor Supervisión autenticada.
-	 * @return array{settings:array{auto_assign:bool,max_wait_seconds:int},members:list<array{user_id:int,name:string,timezone:string,available:bool,configured:bool,windows:list<string>,on_duty:bool,load:int}>,review:array{waiting:int,oldest_seconds:int|null,on_duty:int}}
+	 * @return array{settings:array{auto_assign:bool,max_wait_seconds:int},members:list<array{user_id:int,name:string,timezone:string,available:bool,configured:bool,windows:list<string>,on_duty:bool,load:int}>,review:array{waiting:int,oldest_seconds:int|null,oldest_business_seconds:int|null,on_duty:int}}
 	 * @throws OperationRejected Si falta permiso.
 	 */
 	public function roster( Actor $actor ): array {
@@ -218,7 +223,8 @@ final class AutoAssign {
 		}
 		$members = array();
 		$on_duty = 0;
-		foreach ( $this->names( $team ) as $id => $name ) {
+		$names   = $this->names( $team );
+		foreach ( $names as $id => $name ) {
 			$member    = $this->member( $id, $name, $by_user[ $id ] ?? null, $loads[ $id ] ?? 0, $now );
 			$on_duty  += $member['on_duty'] ? 1 : 0;
 			$members[] = $member;
@@ -231,9 +237,11 @@ final class AutoAssign {
 			),
 			'members'  => $members,
 			'review'   => array(
-				'waiting'        => count( $queue ),
-				'oldest_seconds' => array() === $queue ? null : max( 0, $now->getTimestamp() - $queue[0]['since'] ),
-				'on_duty'        => $on_duty,
+				'waiting'                 => count( $queue ),
+				'oldest_seconds'          => array() === $queue ? null : max( 0, $now->getTimestamp() - $queue[0]['since'] ),
+				// Espera hábil: solo los tramos de quienes siguen en el equipo, sin festivos. La total no cambia.
+				'oldest_business_seconds' => array() === $queue ? null : ( new BusinessHours( array_values( array_intersect_key( $by_user, $names ) ), $this->holiday ) )->seconds( $queue[0]['since'], $now->getTimestamp() ),
+				'on_duty'                 => $on_duty,
 			),
 		);
 	}
@@ -272,6 +280,9 @@ final class AutoAssign {
 	 * @return list<int>
 	 */
 	private function on_duty( int $team, \DateTimeImmutable $now ): array {
+		if ( $this->is_closed( $now ) ) {
+			return array();
+		}
 		$names = $this->names( $team );
 		$ids   = array();
 		foreach ( ( $this->shifts )( $team ) as $shift ) {
@@ -346,6 +357,15 @@ final class AutoAssign {
 	private function warn( int $team, string $thread, int $since, int $waited, int $now ): bool {
 		return $this->work->run_or_join(
 			function () use ( $team, $thread, $since, $waited, $now ): bool {
+				// Tomar el chat cancela el aviso: la lista de esperas pudo leerse antes de la toma.
+				try {
+					$current = $this->threads->get( $thread, $team );
+				} catch ( Throwable $error ) {
+					throw new RuntimeException( 'alert_unverified' );
+				}
+				if ( ! $current instanceof Conversation || ConversationState::Waiting !== $current->state || null !== $current->owner_id ) {
+					return false;
+				}
 				if ( ! ( $this->alert )( $thread, $team, $since, $now ) ) {
 					return false;
 				}
@@ -373,8 +393,17 @@ final class AutoAssign {
 			'available'  => $shift?->available ?? false,
 			'configured' => null !== $shift,
 			'windows'    => $shift?->window_strings() ?? array(),
-			'on_duty'    => $shift?->on_duty( $now ) ?? false,
+			'on_duty'    => ! $this->is_closed( $now ) && ( $shift?->on_duty( $now ) ?? false ),
 			'load'       => $load,
 		);
+	}
+
+	/**
+	 * Si ese instante cae en un día sin atención.
+	 *
+	 * @param \DateTimeImmutable $at Instante.
+	 */
+	private function is_closed( \DateTimeImmutable $at ): bool {
+		return null !== $this->closed && true === ( $this->closed )( $at->setTimezone( new \DateTimeZone( BusinessHours::ZONE ) ) );
 	}
 }

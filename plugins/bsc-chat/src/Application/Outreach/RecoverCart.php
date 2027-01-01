@@ -203,6 +203,12 @@ final class RecoverCart {
 				}
 				$changed = $totals['current']->cents !== $totals['saved']->cents;
 				$text    = $this->compose( $kind, $changed, $totals['current'], $totals['saved'], $url );
+				// Componer y crear el enlace tarda: se relee justo antes de entregar al transporte.
+				$late = $this->last_check( $scope, $thread_id, $state );
+				if ( null !== $late ) {
+					$this->reserve->finish( $ref, $channel, 'aborted' );
+					return $late;
+				}
 			} catch ( Throwable ) {
 				$this->reserve->finish( $ref, $channel, 'aborted' );
 				return self::result( 'error', 'unavailable', $kind, $job_id );
@@ -221,6 +227,7 @@ final class RecoverCart {
 				'version'        => $cart->version,
 				'ref'            => $ref,
 				'channel'        => $channel,
+				'scope'          => $scope,
 			);
 		} catch ( OperationRejected $rejected ) {
 			return 'not_due' === $rejected->reason
@@ -246,6 +253,13 @@ final class RecoverCart {
 			return 'not_held';
 		}
 		$result = $this->reserve->finish( $sent['ref'], $sent['channel'], $outcome );
+		if ( 'not_held' !== $result && is_array( $sent['scope'] ?? null ) && is_string( $sent['job_id'] ?? null ) ) {
+			try {
+				$this->agenda->settle( $sent['scope'], $sent['job_id'], $outcome );
+			} catch ( Throwable ) {
+				unset( $sent['scope'] ); // El trabajo queda retenido: ocupa el cupo y no se reenvía.
+			}
+		}
 		if ( in_array( $outcome, array( 'sent', 'ambiguous' ), true ) && is_string( $sent['cart_id'] ?? null )
 			&& is_int( $sent['version'] ?? null ) && in_array( $sent['kind'] ?? null, array( 'quote', 'cart' ), true ) ) {
 			try {
@@ -255,6 +269,44 @@ final class RecoverCart {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * Última lectura antes del transporte: interruptor, origen, pedido y cobro, permiso, baja, compra, incidencia y agenda.
+	 * Nulo si nada cambió.
+	 *
+	 * El pedido ligado se relee aquí porque la evidencia de compra lo excluye y no informa de cobros en curso.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito.
+	 * @param string                                     $thread_id Hilo.
+	 * @param array<string,mixed>                        $state Estado leído por `state()` antes de componer.
+	 * @return array<string,mixed>|null
+	 */
+	private function last_check( array $scope, string $thread_id, array $state ): ?array {
+		if ( ! $this->on() ) {
+			return self::result( 'off', 'off' );
+		}
+		$fresh = $this->state( $scope, $thread_id );
+		if ( isset( $fresh['stop'] ) ) {
+			// El origen desapareció o cambió de versión: `state()` no conoce el trabajo retenido, así que se cierra aquí.
+			$this->cancel( $scope, $state['job_id'], 'commerce_changed' );
+			return $fresh['stop'];
+		}
+		if ( $fresh['job_id'] !== $state['job_id'] ) {
+			// Otro carrito, versión o motivo: el trabajo anterior ya no corresponde.
+			$this->cancel( $scope, $state['job_id'], 'commerce_changed' );
+			return self::result( 'cancelled', 'commerce_changed', $state['kind'], $state['job_id'] );
+		}
+		if ( $fresh['candidate']['order_id'] !== $state['candidate']['order_id'] ) {
+			// Apareció otro intento de compra mientras se componía: no se envía ahora y el trabajo se reevalúa después.
+			return self::result( 'blocked', 'order_changed', $state['kind'], $state['job_id'] );
+		}
+		$stop = $this->read_facts( $scope, $fresh );
+		if ( null !== $stop ) {
+			return $stop;
+		}
+		$job = $this->agenda->due( $scope, $state['job_id'] );
+		return 'held' === $job['status'] && 'allowed' === $job['reason'] ? null : $this->from_agenda( $job, $state['kind'], $state['job_id'] );
 	}
 
 	/**

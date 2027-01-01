@@ -30,7 +30,7 @@ final class Widget {
 	public const HANDLE = 'bsc-chat-widget';
 
 	/** Versión de los recursos propios. */
-	private const VERSION = '1.1.1';
+	private const VERSION = '1.2.0';
 
 	/**
 	 * Lector del interruptor: módulo activo y canal web encendido.
@@ -38,6 +38,13 @@ final class Widget {
 	 * @var Closure
 	 */
 	private Closure $enabled;
+
+	/**
+	 * VT12: lector del permiso de fotos del chat web. Sin él no se ofrece adjuntar.
+	 *
+	 * @var Closure|null
+	 */
+	private ?Closure $photo;
 
 	/**
 	 * Resultado de la decisión en esta petición, para no repetirla en el pie.
@@ -50,9 +57,11 @@ final class Widget {
 	 * Crea el widget.
 	 *
 	 * @param callable():bool $enabled Verdadero con el módulo activo y el canal web encendido.
+	 * @param callable():bool|null $photo Verdadero con la lectura de fotos web encendida.
 	 */
-	public function __construct( callable $enabled ) {
+	public function __construct( callable $enabled, ?callable $photo = null ) {
 		$this->enabled = Closure::fromCallable( $enabled );
+		$this->photo   = null === $photo ? null : Closure::fromCallable( $photo );
 	}
 
 	/** Registra los ganchos de la tienda. Lo llama `Module` solo con el módulo activo. */
@@ -86,7 +95,8 @@ final class Widget {
 		if ( ! $this->visible() ) {
 			return;
 		}
-		printf( '<div class="bsc-web" data-bsc-web data-rest="%1$s" data-css="%2$s"%3$s></div>' . "\n", esc_url( rest_url( 'bsc-chat/v1' ) ), esc_url( $this->assets() . 'css/widget.css?ver=' . self::VERSION ), $this->session_attributes() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Atributos armados con esc_attr().
+		$photo = null !== $this->photo && true === (bool) ( $this->photo )() ? ' data-photo="1"' : '';
+		printf( '<div class="bsc-web" data-bsc-web data-rest="%1$s" data-css="%2$s"%3$s></div>' . "\n", esc_url( rest_url( 'bsc-chat/v1' ) ), esc_url( $this->assets() . 'css/widget.css?ver=' . self::VERSION ), $this->session_attributes() . $photo ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Atributos armados con esc_attr() y un literal.
 	}
 
 	/**

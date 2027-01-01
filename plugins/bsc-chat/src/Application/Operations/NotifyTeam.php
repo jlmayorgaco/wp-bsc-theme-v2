@@ -103,6 +103,16 @@ final readonly class NotifyTeam {
 	}
 
 	/**
+	 * Si el aviso no llegó a nadie y tampoco consta como ya enviado o silenciado: no hay destinatarias o todo falló.
+	 * Quien registra avisos únicos debe reintentar en ese caso.
+	 *
+	 * @param array{notified:int,muted:int,duplicate:int} $result Resultado de `notify`.
+	 */
+	public static function reached_nobody( array $result ): bool {
+		return 0 === $result['notified'] && 0 === $result['muted'] && 0 === $result['duplicate'];
+	}
+
+	/**
 	 * Entrega a una persona sin dejar escapar ningún fallo.
 	 *
 	 * @param int                  $user Usuario en turno.

@@ -55,6 +55,7 @@ final class MediaFetcher implements AudioSource, ImageSource {
 	 * @param int          $timeout Segundos máximos por solicitud.
 	 * @param Closure|null $clock Reloj monotónico en nanosegundos, para pruebas.
 	 * @param int          $max_image_bytes Tamaño máximo de una imagen.
+	 * @param bool         $instagram_images Permiso propio de Instagram para descargar imágenes. Nunca usa el token.
 	 * @throws InvalidArgumentException Si la configuración es inválida; el mensaje no repite ningún valor.
 	 */
 	public function __construct(
@@ -64,7 +65,8 @@ final class MediaFetcher implements AudioSource, ImageSource {
 		private readonly int $max_bytes = 1048576,
 		private readonly int $timeout = 10,
 		?Closure $clock = null,
-		private readonly int $max_image_bytes = 4194304
+		private readonly int $max_image_bytes = 4194304,
+		private readonly bool $instagram_images = false
 	) {
 		if ( 1 !== preg_match( '/^v[0-9]{1,2}\.[0-9]{1,2}$/D', $version ) || $max_bytes < 1 || $timeout < 1 || $timeout > 60 || $max_image_bytes < 1 ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
@@ -87,13 +89,13 @@ final class MediaFetcher implements AudioSource, ImageSource {
 	 * Descarga la imagen o devuelve el motivo del rechazo. No lanza.
 	 *
 	 * El tipo se deduce de los bytes, no de lo que declare Meta: una imagen cuyo contenido no coincide con el tipo anunciado, o que
-	 * sea SVG, GIF, HTML, un script o un ejecutable, se rechaza. Instagram no entrega imágenes por aquí (CAN02).
+	 * sea SVG, GIF, HTML, un script o un ejecutable, se rechaza. Instagram solo entrega imágenes por aquí con su permiso propio.
 	 *
-	 * @param string $channel Solo whatsapp.
-	 * @param string $ref Id de medio de Graph.
+	 * @param string $channel whatsapp, o instagram si está habilitado.
+	 * @param string $ref Id de medio de Graph (WhatsApp) o URL firmada del evento (Instagram).
 	 */
 	public function fetch_image( string $channel, #[SensitiveParameter] string $ref ): ImageClip|TranscriptionFailure {
-		if ( 'whatsapp' !== $channel ) {
+		if ( 'whatsapp' !== $channel && ! ( 'instagram' === $channel && $this->instagram_images ) ) {
 			return TranscriptionFailure::FetchFailed;
 		}
 		$result = $this->get_media( $channel, $ref, true );
@@ -120,7 +122,7 @@ final class MediaFetcher implements AudioSource, ImageSource {
 				return $this->download( $meta['url'], true, $image );
 			}
 			if ( 'instagram' === $channel ) {
-				return $image ? TranscriptionFailure::FetchFailed : $this->download( $ref, false, false );
+				return $image && ! $this->instagram_images ? TranscriptionFailure::FetchFailed : $this->download( $ref, false, $image );
 			}
 			return TranscriptionFailure::FetchFailed;
 		} catch ( Throwable $error ) {

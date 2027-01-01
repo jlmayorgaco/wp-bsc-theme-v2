@@ -15,13 +15,16 @@ use InvalidArgumentException;
 
 /**
  * Estados: `draft` (sin audiencia), `ready` (audiencia armada), `scheduled` (un contacto por persona en la agenda de OUT02),
- * `completed` (todas las personas llegaron a un estado final) y `cancelled`.
+ * `paused` (sin trabajos pendientes; lo que estaba en curso se concilia), `completed` (todas las personas llegaron a un estado
+ * final), `cancelled` y `archived`.
  *
  * Transiciones permitidas:
- *  - `draft`     → `ready`, `cancelled`
- *  - `ready`     → `ready` (rearmar la audiencia), `scheduled`, `cancelled`
- *  - `scheduled` → `completed`, `cancelled`
- *  - `completed` y `cancelled` son finales.
+ *  - `draft`     → `draft` (editar), `ready`, `cancelled`, `archived`
+ *  - `ready`     → `draft` (editar: pierde la audiencia), `ready` (rearmar), `scheduled`, `cancelled`, `archived`
+ *  - `scheduled` → `paused`, `completed`, `cancelled`
+ *  - `paused`    → `paused` (reprogramar), `scheduled` (reanudar), `cancelled`
+ *  - `completed` y `cancelled` → `archived`
+ *  - `archived` es final.
  *
  * Reglas de contenido: solo WhatsApp (el comercial por Instagram está apagado en la política de contacto); el texto debe
  * incluir cómo darse de baja con un solo mensaje (la palabra BAJA); el instante de salida no puede estar en el pasado ni a
@@ -34,8 +37,10 @@ final readonly class Campaign {
 	public const SCHEDULED = 'scheduled';
 	public const COMPLETED = 'completed';
 	public const CANCELLED = 'cancelled';
+	public const PAUSED    = 'paused';
+	public const ARCHIVED  = 'archived';
 
-	public const STATES = array( self::DRAFT, self::READY, self::SCHEDULED, self::COMPLETED, self::CANCELLED );
+	public const STATES = array( self::DRAFT, self::READY, self::SCHEDULED, self::PAUSED, self::COMPLETED, self::CANCELLED, self::ARCHIVED );
 
 	/** Zona horaria de las clientas. */
 	public const ZONE = 'America/Bogota';
@@ -57,11 +62,13 @@ final readonly class Campaign {
 	 * @var array<string,list<string>>
 	 */
 	private const NEXT = array(
-		self::DRAFT     => array( self::READY, self::CANCELLED ),
-		self::READY     => array( self::READY, self::SCHEDULED, self::CANCELLED ),
-		self::SCHEDULED => array( self::COMPLETED, self::CANCELLED ),
-		self::COMPLETED => array(),
-		self::CANCELLED => array(),
+		self::DRAFT     => array( self::DRAFT, self::READY, self::CANCELLED, self::ARCHIVED ),
+		self::READY     => array( self::DRAFT, self::READY, self::SCHEDULED, self::CANCELLED, self::ARCHIVED ),
+		self::SCHEDULED => array( self::PAUSED, self::COMPLETED, self::CANCELLED ),
+		self::PAUSED    => array( self::PAUSED, self::SCHEDULED, self::CANCELLED ),
+		self::COMPLETED => array( self::ARCHIVED ),
+		self::CANCELLED => array( self::ARCHIVED ),
+		self::ARCHIVED  => array(),
 	);
 
 	/**
@@ -104,7 +111,7 @@ final readonly class Campaign {
 		if ( 1 !== preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $id )
 			|| $team < 1 || $account < 1 || $created_by < 1 || $version < 1 || $audience_size < 0 || self::CHANNEL !== $channel
 			|| ! in_array( $state, self::STATES, true ) || $send_at < 1 || $created_at < 1 || $updated_at < 1
-			|| ( null !== $built_at && $built_at < 1 ) || ( null === $built_at && in_array( $state, array( self::READY, self::SCHEDULED, self::COMPLETED ), true ) ) ) {
+			|| ( null !== $built_at && $built_at < 1 ) || ( null === $built_at && in_array( $state, array( self::READY, self::SCHEDULED, self::PAUSED, self::COMPLETED ), true ) ) ) {
 			throw new InvalidArgumentException( 'invalid_campaign' );
 		}
 		self::check_text( $name, $body );
@@ -125,9 +132,7 @@ final readonly class Campaign {
 	 * @throws InvalidArgumentException Si el contenido o la hora no son válidos.
 	 */
 	public static function create( string $id, int $team, int $account, string $name, Segment $segment, string $body, int $send_at, int $actor, int $now ): self {
-		if ( $send_at < $now || $send_at > $now + self::MAX_AHEAD_DAYS * 86400 ) {
-			throw new InvalidArgumentException( 'invalid_send_at' );
-		}
+		self::check_send_at( $send_at, $now );
 		return new self( $id, $team, $account, trim( $name ), $segment, trim( $body ), $send_at, self::DRAFT, 1, null, 0, $actor, $now, $now );
 	}
 
@@ -187,6 +192,72 @@ final readonly class Campaign {
 	 */
 	public function cancelled( int $now ): self {
 		return $this->move( self::CANCELLED, $now, $this->audience_size, $this->built_at );
+	}
+
+	/**
+	 * En pausa: no quedan trabajos pendientes de salir.
+	 *
+	 * @param int $now Instante UTC.
+	 * @throws InvalidArgumentException Si el estado no lo permite.
+	 */
+	public function paused( int $now ): self {
+		return $this->move( self::PAUSED, $now, $this->audience_size, $this->built_at );
+	}
+
+	/**
+	 * Archivada: se conserva para consulta y no vuelve a despertar.
+	 *
+	 * @param int $now Instante UTC.
+	 * @throws InvalidArgumentException Si el estado no lo permite.
+	 */
+	public function archived( int $now ): self {
+		return $this->move( self::ARCHIVED, $now, $this->audience_size, $this->built_at );
+	}
+
+	/**
+	 * Edita el contenido. Vuelve a borrador y pierde la audiencia armada: hay que armarla y revisarla otra vez.
+	 *
+	 * @param string  $name Nombre.
+	 * @param Segment $segment Segmento.
+	 * @param string  $body Texto.
+	 * @param int     $send_at Salida, UTC.
+	 * @param int     $now Instante UTC.
+	 * @throws InvalidArgumentException Si el estado, el contenido o la hora no lo permiten.
+	 */
+	public function revised( string $name, Segment $segment, string $body, int $send_at, int $now ): self {
+		if ( ! in_array( self::DRAFT, self::NEXT[ $this->state ], true ) ) {
+			throw new InvalidArgumentException( 'invalid_transition' );
+		}
+		self::check_send_at( $send_at, $now );
+		return new self( $this->id, $this->team, $this->account, trim( $name ), $segment, trim( $body ), $send_at, self::DRAFT, $this->version + 1, null, 0, $this->created_by, $this->created_at, max( $now, $this->updated_at ), $this->channel );
+	}
+
+	/**
+	 * Cambia la salida de una campaña en pausa. Sigue en pausa hasta que alguien la reanude.
+	 *
+	 * @param int $send_at Salida nueva, UTC.
+	 * @param int $now Instante UTC.
+	 * @throws InvalidArgumentException Si no está en pausa o la hora no es válida.
+	 */
+	public function moved_to( int $send_at, int $now ): self {
+		if ( self::PAUSED !== $this->state ) {
+			throw new InvalidArgumentException( 'invalid_transition' );
+		}
+		self::check_send_at( $send_at, $now );
+		return new self( $this->id, $this->team, $this->account, $this->name, $this->segment, $this->body, $send_at, self::PAUSED, $this->version + 1, $this->built_at, $this->audience_size, $this->created_by, $this->created_at, max( $now, $this->updated_at ), $this->channel );
+	}
+
+	/**
+	 * La salida no puede estar en el pasado ni demasiado lejos.
+	 *
+	 * @param int $send_at Salida, UTC.
+	 * @param int $now Instante UTC.
+	 * @throws InvalidArgumentException Si queda fuera del rango.
+	 */
+	private static function check_send_at( int $send_at, int $now ): void {
+		if ( $send_at < $now || $send_at > $now + self::MAX_AHEAD_DAYS * 86400 ) {
+			throw new InvalidArgumentException( 'invalid_send_at' );
+		}
 	}
 
 	/**

@@ -5,6 +5,7 @@ import { Fragment, createElement, useEffect, useRef, useState } from '@wordpress
 import { windowState } from './store.js';
 import { ServiceReply } from './ServiceReply.jsx';
 import { Disclosure, Icon } from '../../shell/InboxControls.jsx';
+import { standalone } from '../../shell/pwa.js';
 
 const MODES = {
   reply: { action: 'messages', field: 'Respuesta al cliente', label: 'Respuesta', submit: 'Enviar respuesta', placeholder: 'Escribe una respuesta' },
@@ -199,6 +200,8 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
   const key = thread.id + ':' + mode;
   const [text, setText] = useState(() => drafts.get(key) || '');
   const area = useRef(null);
+  // UX14: en la aplicación instalada no hay envío sin red. En la pestaña del navegador sigue la cola de CNX07.
+  const offlineApp = !online && standalone();
   // Un acuse tardío limpió el borrador enviado: se relee lo que quedó (lo escrito después se conserva).
   useEffect(() => { setText(drafts.get(key) || ''); }, [draftRev]);
   const gate = replyGate(thread);
@@ -219,7 +222,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
   const change = (value) => { setText(value); if (value) drafts.set(key, value); else drafts.delete(key); };
   const send = async (event) => {
     if (event) event.preventDefault();
-    if (busy) return;
+    if (busy || offlineApp) return;
     const clean = text.trim();
     if (!clean) { onSubmit(mode, ''); return; }
     const problem = mode === 'reply' ? textLimitProblem(thread, clean) : '';
@@ -276,7 +279,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
               if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) { event.preventDefault(); send(); }
             }}
           />
-          <button type="submit" className="bsc-conv__button" aria-label={spec.submit} title={spec.submit} disabled={busy}>
+          <button type="submit" className="bsc-conv__button" aria-label={spec.submit} title={spec.submit} disabled={busy || offlineApp}>
             <Icon name={mode === 'note' ? 'lock' : 'send'} />
           </button>
         </form>
@@ -284,7 +287,7 @@ function Editor({ thread, mode, setMode, canNotes, drafts, draftRev, busy, onlin
       )}
       {limit ? <p className="bsc-conv__error" role="alert" data-state="capability-limit">{limit}</p> : null}
       {mode === 'reply' ? <Capabilities thread={thread} /> : null}
-      {!online ? <p className="bsc-conv__note-warn" role="status">Sin conexión. Tu texto sigue aquí y se conserva mientras vuelve la red.</p> : null}
+      {!online ? <p className="bsc-conv__note-warn" role="status">{offlineApp ? 'Sin conexión. El envío está desactivado; tu texto sigue aquí hasta que vuelva la red.' : 'Sin conexión. Tu texto sigue aquí y se conserva mientras vuelve la red.'}</p> : null}
       {failure ? <p className="bsc-conv__error" role="alert">{failure}</p> : null}
     </>
   );

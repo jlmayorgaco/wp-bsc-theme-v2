@@ -134,6 +134,10 @@ components:
               type: [integer, 'null']
               minimum: 0
               description: Nulo si nadie espera.
+            oldest_business_seconds:
+              type: [integer, 'null']
+              minimum: 0
+              description: OPS10. Parte hábil de esa espera según los tramos disponibles del equipo, sin festivos. Nulo si nadie espera o no hay horario con que medir.
             on_duty:
               type: integer
               minimum: 0

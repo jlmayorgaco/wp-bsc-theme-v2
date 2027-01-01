@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Infrastructure\Meta;
 
+use BSC\Chat\Application\Assistant\MediaReview;
 use BSC\Chat\Application\Data\ChannelEvent;
 use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\InboundEvent;
@@ -45,9 +46,10 @@ final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter
 	 * @param Transport $transport Transporte de cuentas aprobadas.
 	 * @param int       $human_agent_seconds Segundos tras el último mensaje de la persona en que una respuesta humana puede llevar la
 	 *                                       etiqueta `HUMAN_AGENT`. Cero (por defecto) la mantiene apagada.
+	 * @param bool      $keep_images Permiso propio de lectura de fotos. Apagado (por defecto), la URL nunca se conserva.
 	 * @throws InvalidArgumentException Si la ampliación supera los siete días.
 	 */
-	public function __construct( private Transport $transport, private int $human_agent_seconds = 0 ) {
+	public function __construct( private Transport $transport, private int $human_agent_seconds = 0, private bool $keep_images = false ) {
 		if ( $human_agent_seconds < 0 || $human_agent_seconds > self::HUMAN_AGENT_MAX ) {
 			throw new InvalidArgumentException( 'invalid_configuration' );
 		}
@@ -168,11 +170,18 @@ final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter
 					$metadata['ad_id'] = $ad_id;
 				}
 			} elseif ( null !== $id && is_array( $message['attachments'] ?? null ) && array() !== $message['attachments'] ) {
-				// Solo el tipo se conserva. La URL del adjunto (de un CDN, caduca) jamás se guarda ni se abre.
+				// Solo el tipo se conserva. La URL del adjunto (de un CDN, caduca) no se guarda, salvo una foto con el permiso de lectura.
 				$type = is_array( $message['attachments'][0] ?? null ) ? ( $message['attachments'][0]['type'] ?? null ) : null;
 				$type = is_string( $type ) && in_array( $type, self::ATTACHMENT_TYPES, true ) ? $type : 'other';
 				$kind = 'story_mention' === $type ? 'story.mention' : 'message.attachment';
 				$metadata['attachment_type'] = $type;
+				$url = $message['attachments'][0]['payload']['url'] ?? null;
+				if ( $this->keep_images && 'image' === $type && 1 === count( $message['attachments'] ) && is_string( $url )
+					&& 1 === preg_match( '#^https://[A-Za-z0-9_.:/+=%?&~@!$*,;-]{1,2040}$#D', $url ) ) {
+					// Queda cifrada con el hecho. Quien descarga vuelve a validar el host y nunca envía un token.
+					$kind                               = 'message.image';
+					$metadata[ MediaReview::IMAGE_REF ] = $url;
+				}
 			} elseif ( null !== $id && true === ( $message['is_unsupported'] ?? false ) ) {
 				$kind = 'message.unsupported';
 			} else {
@@ -222,7 +231,7 @@ final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter
 					'timestamp'  => $timestamp,
 				)
 			);
-			return new ChannelEvent( $event, $kind, $text, 'message.text' === $kind, in_array( $kind, self::REVIEW_KINDS, true ), $metadata );
+			return new ChannelEvent( $event, $kind, $text, 'message.text' === $kind, 'message.image' === $kind || in_array( $kind, self::REVIEW_KINDS, true ), $metadata );
 		} catch ( InvalidArgumentException $error ) {
 			// Un reloj adelantado no descarta el mensaje: el lote falla y Meta lo repite. Lo demás es un hecho ajeno a la cuenta.
 			if ( 'invalid_timestamp' === $error->getMessage() ) {

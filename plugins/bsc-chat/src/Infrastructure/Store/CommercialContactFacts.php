@@ -44,7 +44,8 @@ final class CommercialContactFacts implements ContactFacts {
 		$closed = array( 'authorized' => false, 'withdrawn' => true, 'purchased' => false, 'issue_open' => true );
 		$user = $subject['user_id'] ?? 0;
 		$email = $subject['email'] ?? '';
-		if ( ! in_array( $purpose, array( 'cart', 'repurchase', 'inactive' ), true )
+		// `birthday` (PlanBirthday) exige el mismo permiso de marketing y las mismas comprobaciones que los demás.
+		if ( ! in_array( $purpose, array( 'cart', 'repurchase', 'inactive', 'birthday' ), true )
 			|| ! in_array( $channel, array( 'whatsapp', 'instagram' ), true )
 			|| ! is_int( $user ) || $user < 1 || ! is_string( $email ) || '' === $email
 			|| ! is_int( $subject['origin_at'] ?? null ) || $subject['origin_at'] < 1

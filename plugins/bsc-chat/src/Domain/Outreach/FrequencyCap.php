@@ -28,6 +28,7 @@ final class FrequencyCap {
 	/** Prioridad base por origen: la automatización de un hecho reciente gana a la campaña masiva. */
 	private const PRIORITY = array(
 		'cart'       => 90,
+		'birthday'   => 80,
 		'repurchase' => 70,
 		'replenish'  => 60,
 		'inactive'   => 50,
@@ -58,7 +59,7 @@ final class FrequencyCap {
 	/**
 	 * Prioridad de un origen. Mayor gana. `rank` (0 a 9) desempata entre campañas.
 	 *
-	 * @param string $source Origen: cart, repurchase, replenish, inactive o campaign.
+	 * @param string $source Origen: cart, birthday, repurchase, replenish, inactive o campaign.
 	 * @param int    $rank Ajuste fino dentro del origen.
 	 * @return int|null Nulo si el origen no se conoce o el ajuste sale de rango.
 	 */

@@ -765,6 +765,59 @@ try {
 	check_mkt01( array( 'scheduled' => 1, 'skipped' => 2 ) === $detail['members'], 'detalle con conteos por estado' );
 	throws_mkt01( static fn() => $controller->get( 9, array( 'campaign_id' => uuid_mkt01() ), array(), array() ), Errors::class, '', 'detalle inexistente' );
 
+	// Cupo semanal: retenido hace más de siete días y enviado hoy, sigue contando desde el envío.
+	$clock->set( new DateTimeImmutable( '@' . $now_utc ) );
+	$slow     = $person( 122, array( 'granted' ) );
+	$slow_job = uuid_mkt01();
+	$s['agenda']->handle( $scope, array( 'id' => $slow_job, 'thread_id' => $slow['thread'], 'purpose' => 'replenish', 'due_at' => gmdate( 'Y-m-d\TH:i:s\Z', $now_utc + 600 ) ), 'cupo-' . $slow_job );
+	$clock->set( new DateTimeImmutable( '@' . bogota_mkt01( '2026-03-02 11:00' ) ) );
+	check_mkt01( 'held' === $s['agenda']->due( $scope, $slow_job )['status'], 'cupo: trabajo retenido' );
+	check_mkt01( 1 === $db->query( "UPDATE `{$prefix}bsc_chat_events` SET occurred_at=UTC_TIMESTAMP(6)-INTERVAL 8 DAY WHERE id='{$slow_job}'" ), 'cupo: retención antigua' );
+	$next_job = array( 'id' => uuid_mkt01(), 'thread_id' => $slow['thread'], 'purpose' => 'replenish', 'purpose_class' => 'marketing' );
+	$used     = static fn(): int => $followups->transaction( static fn(): array => $followups->evidence( $scope, $next_job ) )['promotion_count_7d'];
+	check_mkt01( 1 === $used(), 'cupo: la retención cuenta sin importar la fecha' );
+	check_mkt01( 'sent' === $s['agenda']->settle( $scope, $slow_job, 'sent' ), 'cupo: envío conciliado' );
+	check_mkt01( 1 === $used(), 'cupo: el envío reciente cuenta aunque la retención sea antigua' );
+
+	// -- CNX02: `revise` y `unsettled` contra SQL real: edición con tildes, versión obsoleta y reprogramación.
+	$clock->set( new DateTimeImmutable( '@' . $now_utc ) );
+	$person( 121, array( 'granted' ) );
+	$points = array( 121 );
+	$edit   = $make( new Segment( Segment::LAPSED, 30 ), $now_utc + 600 )['id'];
+	$fields = array(
+		'name'    => 'Edición: reposición de sérum, señora Núñez',
+		'kind'    => 'points_expiring',
+		'days'    => 14,
+		'body'    => '¿Cómo va tu piel? Aquí está tu reposición. Si no quieres más mensajes, responde BAJA.',
+		'send_at' => gmdate( 'Y-m-d\TH:i:sP', $now_utc + 1200 ),
+	);
+	$controller->update( 9, array( 'campaign_id' => $edit ), array( 'version' => 1 ) + $fields );
+	$saved = $store->find( $scope, $edit );
+	check_mkt01( $fields['name'] === $saved->name && $fields['body'] === $saved->body && $now_utc + 1200 === $saved->send_at, 'la edición conserva las tildes y la salida' );
+	check_mkt01( 'points_expiring' === $saved->segment->kind && 'draft' === $saved->state && 2 === $saved->version && null === $saved->built_at, 'la edición guarda el segmento y vuelve a borrador' );
+	throws_mkt01( static fn() => $controller->update( 9, array( 'campaign_id' => $edit ), array( 'version' => 1 ) + $fields ), OperationRejected::class, 'conflict', 'editar con versión obsoleta' );
+	throws_mkt01( static fn() => $store->transaction( static fn() => $store->revise( $saved->revised( 'Otra', $saved->segment, $saved->body, $saved->send_at, $now_utc ), 1 ) ), OperationRejected::class, 'conflict', 'el almacén rechaza la versión obsoleta' );
+	check_mkt01( $fields['name'] === $store->find( $scope, $edit )->name, 'la versión obsoleta no pisa nada' );
+
+	$builder->handle( $scope, $edit );
+	$planner->schedule( $scope, $edit );
+	$paused  = $planner->pause( $scope, $edit )['campaign']['version'];
+	$moved   = $planner->reschedule( $scope, $edit, $now_utc + 7200, $paused );
+	$stored  = $store->find( $scope, $edit );
+	check_mkt01( $now_utc + 7200 === $stored->send_at && 'paused' === $stored->state && $paused + 1 === $stored->version && $moved['campaign']['version'] === $stored->version && $fields['body'] === $stored->body, 'reprogramar guarda la salida y conserva el texto' );
+	throws_mkt01( static fn() => $planner->reschedule( $scope, $edit, $now_utc + 9000, $paused ), OperationRejected::class, 'conflict', 'reprogramar con versión obsoleta' );
+	$planner->resume( $scope, $edit, $stored->version );
+	$member = $all( $edit, 'scheduled' )[0];
+	check_mkt01( gmdate( 'Y-m-d\TH:i:s\Z', $now_utc + 7200 ) === $followups->find( $scope, $member['job_id'] )['due_at'], 'el trabajo nuevo sale a la hora reprogramada' );
+
+	// Una cancelada con una persona por conciliar se recorre hasta que queda resuelta.
+	$planner->cancel( $scope, $edit );
+	check_mkt01( ! in_array( $edit, $store->unsettled( $scope ), true ), 'cancelada sin pendientes: no se recorre' );
+	$store->transaction( static fn() => $store->mark_member( $scope, $edit, $member['identity_id'], 'scheduled', 'reconcile', $member['job_id'], $now_utc ) );
+	check_mkt01( in_array( $edit, $store->unsettled( $scope ), true ) && ! in_array( $edit, $store->unsettled( $other ), true ), 'cancelada con pendientes: se recorre solo en su equipo' );
+	$planner->sweep( $scope, static function (): void {} );
+	check_mkt01( ! in_array( $edit, $store->unsettled( $scope ), true ) && 'cancelled' === $all( $edit )[0]['state'], 'la pasada la concilia' );
+
 	echo "MKT01 MySQL OK\n";
 	echo "MKT01 OK\n";
 } catch ( Throwable $error ) {

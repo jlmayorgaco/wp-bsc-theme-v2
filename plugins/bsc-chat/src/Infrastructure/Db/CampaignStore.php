@@ -12,6 +12,8 @@ namespace BSC\Chat\Infrastructure\Db;
 use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Domain\Outreach\Campaign;
 use BSC\Chat\Infrastructure\Security\Encryption;
+use BSC\Chat\Ports\CampaignBacklog;
+use BSC\Chat\Ports\CampaignEditor;
 use BSC\Chat\Ports\CampaignStore as Store;
 use Closure;
 use InvalidArgumentException;
@@ -24,7 +26,7 @@ use wpdb;
  * se decide en SQL con la última decisión de `marketing` de cada identidad (concedida y con evidencia): una baja, que añade
  * una decisión posterior, la excluye en la lectura siguiente.
  */
-final class CampaignStore implements Store {
+final class CampaignStore implements Store, CampaignEditor, CampaignBacklog {
 	/** Filas por sentencia al guardar la audiencia. */
 	private const CHUNK = 200;
 
@@ -134,6 +136,46 @@ final class CampaignStore implements Store {
 	}
 
 	/**
+	 * Guarda contenido, salida y estado si la versión guardada es la esperada.
+	 *
+	 * @param Campaign $next Campaña nueva.
+	 * @param int      $expected_version Versión leída.
+	 * @throws OperationRejected `not_found` o `conflict`.
+	 * @throws RuntimeException Si no se pudo escribir.
+	 */
+	public function revise( Campaign $next, int $expected_version ): void {
+		$conn  = $this->work->connection_id();
+		$data  = $next->to_array();
+		$count = $this->db->query(
+			$this->db->prepare(
+				"UPDATE {$this->prefix}campaigns SET name=CONVERT(UNHEX(%s) USING utf8mb4),segment_json=%s,body=CONVERT(UNHEX(%s) USING utf8mb4),send_at=%d,state=%s,version=%d,built_at=" . $this->nullable( $data['built_at'] ) . ",audience_size=%d,updated_at=%d
+				WHERE id=%s AND team_id=%d AND account_id=%d AND channel=%s AND version=%d AND CONNECTION_ID()={$conn}",
+				bin2hex( $data['name'] ),
+				wp_json_encode( $data['segment'], JSON_THROW_ON_ERROR ),
+				bin2hex( $data['body'] ),
+				$data['send_at'],
+				$data['state'],
+				$data['version'],
+				$data['audience_size'],
+				$data['updated_at'],
+				$data['id'],
+				$data['team'],
+				$data['account'],
+				$data['channel'],
+				$expected_version
+			)
+		);
+		if ( 1 === $count ) {
+			return;
+		}
+		if ( false === $count || '' !== $this->db->last_error ) {
+			throw new RuntimeException( 'campaign_write_failed' );
+		}
+		$exists = $this->rows( $this->db->prepare( "SELECT id FROM {$this->prefix}campaigns WHERE id=%s AND team_id=%d AND account_id=%d AND channel=%s", $data['id'], $data['team'], $data['account'], $data['channel'] ) );
+		throw new OperationRejected( array() === $exists ? 'not_found' : 'conflict' );
+	}
+
+	/**
 	 * Busca una campaña del ámbito.
 	 *
 	 * @param array{account:int,team:int,channel:string} $scope Ámbito.
@@ -176,6 +218,25 @@ final class CampaignStore implements Store {
 			)
 		);
 		return array_map( $this->campaign( ... ), $rows );
+	}
+
+	/**
+	 * Campañas en pausa o canceladas que aún tienen personas por conciliar.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito.
+	 * @return list<string>
+	 */
+	public function unsettled( array $scope ): array {
+		$rows = $this->rows(
+			$this->db->prepare(
+				"SELECT c.id FROM {$this->prefix}campaigns c WHERE c.team_id=%d AND c.account_id=%d AND c.channel=%s AND c.state IN ('paused','cancelled')
+				AND EXISTS (SELECT 1 FROM {$this->prefix}campaign_members m WHERE m.campaign_id=c.id AND m.state='scheduled') ORDER BY c.updated_at,c.id",
+				$scope['team'],
+				$scope['account'],
+				$scope['channel']
+			)
+		);
+		return array_map( static fn( array $row ): string => (string) $row['id'], $rows );
 	}
 
 	/**

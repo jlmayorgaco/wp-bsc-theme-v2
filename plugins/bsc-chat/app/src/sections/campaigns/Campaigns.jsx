@@ -1,17 +1,17 @@
 // Campañas · lista y ciclo de vida (ADM07). Rutas REST de MKT01 (`bsc-chat/v1/campaigns`, capacidad `bsc_chat_followup`):
 // lista con filtro de estado, una campaña con el conteo de su audiencia, armar audiencia, programar y cancelar.
-// El contrato no expone pausar, reanudar, duplicar ni archivar: esta pantalla no los ofrece. Detener una campaña programada es
-// cancelarla (el servidor cancela de inmediato los contactos aún abiertos). Una campaña programada no se edita.
+// En el detalle (CNX02): editar (borrador o lista), pausar, reanudar, reprogramar (en pausa), archivar, duplicar, vista previa y
+// prueba local. Las filas no cambian. Cancelar detiene del todo; una campaña programada no se edita.
 // Todo texto del servidor entra como texto de React. Cada escritura lleva versión y una clave de idempotencia que se repite en
 // el reintento; un 4xx la libera. Un 401 o un 403 retira los datos y lo dice.
 import { Icon } from '../../shell/InboxControls.jsx';
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
-import { Builder } from './Builder.jsx';
+import { Builder, CampaignPreview, SKIPS, bogotaYmd, sendAt, validate } from './Builder.jsx';
 import { Calendar } from './Calendar.jsx';
 import { Results } from './Results.jsx';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
 
-const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
+const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', paused: 'En pausa', completed: 'Terminada', cancelled: 'Cancelada', archived: 'Archivada' };
 const CHANNELS = { whatsapp: 'WhatsApp' };
 const SEGMENTS = {
   bought_product: 'Compraron un producto',
@@ -21,10 +21,11 @@ const SEGMENTS = {
   asked_not_bought: 'Preguntaron y no compraron',
 };
 const MEMBERS = { pending: 'Pendientes', scheduled: 'Programadas', skipped: 'Fuera', sent: 'Enviadas', blocked: 'Bloqueadas', cancelled: 'Canceladas' };
-const SKIPS = { permission_missing: 'sin autorización vigente', purchased: 'compraron después', agenda_rejected: 'rechazadas por la agenda' };
-const CANCELABLE = ['draft', 'ready', 'scheduled'];
+const CANCELABLE = ['draft', 'ready', 'scheduled', 'paused'];
 const LIMIT = 50;
-const UPCOMING = ['draft', 'ready', 'scheduled'];
+const UPCOMING = ['draft', 'ready', 'scheduled', 'paused'];
+const EDITABLE = ['draft', 'ready'];
+const ARCHIVABLE = ['draft', 'ready', 'completed', 'cancelled'];
 
 const validList = (page) => page && Array.isArray(page.items);
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
@@ -45,6 +46,87 @@ function skippedText(skipped) {
   return parts.length ? ' Quedaron fuera: ' + parts.join(', ') + '.' : '';
 }
 
+const bogotaTime = (ms) => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+
+function lifeNote(kind, result) {
+  if (kind === 'pause') {
+    const open = count(result.in_flight);
+    return 'Campaña en pausa: ' + count(result.cancelled_jobs) + ' envíos pendientes cancelados.' + (open ? ' ' + open + ' en curso quedan por conciliar.' : '');
+  }
+  if (kind === 'resume') return 'Campaña reanudada: ' + people(count(result.scheduled)) + '.' + skippedText(result.skipped);
+  if (kind === 'reschedule') return 'Nueva salida guardada. La campaña sigue en pausa: reanúdala para agendarla.';
+  if (kind === 'archive') return 'Campaña archivada.';
+  if (kind === 'duplicate') return 'Copia creada como borrador, sin audiencia, envíos ni aprobaciones.';
+  return 'Cambios guardados. La campaña volvió a borrador: arma la audiencia otra vez.';
+}
+
+/** Acciones de ciclo de vida de la campaña abierta. `run( tipo, datos )` escribe con la versión que se está viendo. */
+function Lifecycle({ item, busy, problem, run }) {
+  const [mode, setMode] = useState('');
+  const [invalid, setInvalid] = useState('');
+  const at = Date.parse(item.send_at);
+  const [form, setForm] = useState(() => ({
+    name: item.name,
+    body: item.body || '',
+    date: Number.isNaN(at) ? '' : bogotaYmd(at),
+    time: Number.isNaN(at) ? '09:00' : bogotaTime(at),
+  }));
+  const set = (patch) => setForm((previous) => ({ ...previous, ...patch }));
+
+  function submit(event) {
+    event.preventDefault();
+    const errors = { ...validate(0, form), ...(mode === 'edit' ? validate(2, form) : {}) };
+    // Reprogramar no cambia el nombre: solo cuentan la fecha y, al editar, todos los campos.
+    if (mode === 'reschedule') delete errors.name;
+    const first = Object.values(errors)[0] || '';
+    setInvalid(first);
+    if (first) return;
+    if (mode === 'reschedule') {
+      run('reschedule', { send_at: sendAt(form.date, form.time) });
+      return;
+    }
+    const segment = item.segment || {};
+    const data = { name: form.name.trim(), kind: segment.kind, days: segment.days, body: form.body.trim(), send_at: sendAt(form.date, form.time) };
+    if (segment.product_id) data.product_id = segment.product_id;
+    if (segment.category_id) data.category_id = segment.category_id;
+    run('edit', data);
+  }
+
+  const button = (kind, label, onClick) => <button type="button" className="bsc-app__button" data-life={kind} disabled={busy} onClick={onClick}>{label}</button>;
+
+  return (
+    <div data-lifecycle="">
+      <div className="bsc-aut__actions">
+        {item.state === 'scheduled' ? button('pause', 'Pausar', () => run('pause', {})) : null}
+        {item.state === 'paused' ? button('resume', 'Reanudar', () => run('resume', {})) : null}
+        {item.state === 'paused' ? button('reschedule', 'Reprogramar', () => { setInvalid(''); setMode('reschedule'); }) : null}
+        {EDITABLE.includes(item.state) ? button('edit', 'Editar', () => { setInvalid(''); setMode('edit'); }) : null}
+        {button('duplicate', 'Duplicar', () => run('duplicate', {}))}
+        {ARCHIVABLE.includes(item.state) ? button('archive', 'Archivar', () => run('archive', {})) : null}
+      </div>
+      {mode ? (
+        <form data-life-form={mode} noValidate onSubmit={submit}>
+          {mode === 'edit' ? (
+            <div>
+              <div className="bsc-cmp__field"><label htmlFor="bsc-life-name">Nombre</label><input id="bsc-life-name" data-life-name="" type="text" maxLength="80" value={form.name} onChange={(event) => set({ name: event.target.value })} /></div>
+              <div className="bsc-cmp__field"><label htmlFor="bsc-life-body">Mensaje</label><textarea id="bsc-life-body" data-life-body="" rows="4" maxLength="1000" value={form.body} onChange={(event) => set({ body: event.target.value })} /></div>
+              <p className="bsc-aut__hint">Al guardar vuelve a borrador y hay que armar la audiencia otra vez.</p>
+            </div>
+          ) : null}
+          <div className="bsc-cmp__field"><label htmlFor="bsc-life-date">Fecha de salida (hora de Bogotá)</label><input id="bsc-life-date" data-life-date="" type="date" value={form.date} onChange={(event) => set({ date: event.target.value })} /></div>
+          <div className="bsc-cmp__field"><label htmlFor="bsc-life-time">Hora</label><input id="bsc-life-time" data-life-time="" type="time" value={form.time} onChange={(event) => set({ time: event.target.value })} /></div>
+          {invalid ? <p className="bsc-cmp__invalid" role="alert" data-life-invalid="">{invalid}</p> : null}
+          <div className="bsc-aut__actions">
+            <button type="submit" className="bsc-app__button bsc-app__button--solid" data-life-save="" disabled={busy}>Guardar</button>
+            <button type="button" className="bsc-app__button" data-life-discard="" disabled={busy} onClick={() => setMode('')}>Descartar</button>
+          </div>
+        </form>
+      ) : null}
+      {problem ? <p className="bsc-aut__error" role="alert" data-life-error="">{problem}</p> : null}
+    </div>
+  );
+}
+
 function CampaignList({ config, client, focus }) {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState('');
@@ -55,6 +137,7 @@ function CampaignList({ config, client, focus }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [problem, setProblem] = useState('');
 
   const attempts = useRef(createAttempts());
   const read = useRef(null);
@@ -120,11 +203,23 @@ function CampaignList({ config, client, focus }) {
   }
 
   /** Falla de una escritura: un 409 recupera lo vigente; el resto deja reintentar con la misma clave. */
-  async function failed(failure, signature, repeat) {
+  async function failed(failure, signature, repeat, scheduling) {
     if (deny(failure)) return;
     if (failure.status >= 400 && failure.status < 500) attempts.current.release(signature);
     if (failure.status === 409) {
-      setNote('La campaña cambió mientras la mirabas. Se recuperó la información actual; revisa y vuelve a intentar.');
+      // Programar sin cambio de versión es una compuerta del servidor, no otra persona editando.
+      let gated = false;
+      if (scheduling) {
+        try {
+          const current = await client.get('campaigns/' + encodeURIComponent(scheduling.id));
+          gated = Boolean(current) && current.version === scheduling.version;
+        } catch (error) {
+          if (deny(error)) return;
+        }
+      }
+      setNote(gated
+        ? 'El servidor no dejó programar: falta el presupuesto, el máximo de personas o la plantilla aprobada, o la salida venció. Abre el detalle y revisa «Ver destinatarios y costo».'
+        : 'La campaña cambió mientras la mirabas. Se recuperó la información actual; revisa y vuelve a intentar.');
       await load();
       return;
     }
@@ -161,7 +256,42 @@ function CampaignList({ config, client, focus }) {
     } catch (failure) {
       setConfirming(null);
       working.current = false;
-      await failed(failure, signature, () => { setError(''); if (kind === 'audience') act(kind, item); else setConfirming({ kind, item }); });
+      await failed(failure, signature, () => { setError(''); if (kind === 'audience') act(kind, item); else setConfirming({ kind, item }); }, kind === 'schedule' ? item : null);
+    } finally {
+      working.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+
+  /** Orden de ciclo de vida sobre la campaña abierta. Si falla sin respuesta, el mismo botón reintenta con la misma clave. */
+  async function life(kind, item, extra) {
+    if (working.current || blocked.current) return;
+    working.current = true;
+    setBusy(true);
+    setProblem('');
+    const path = 'campaigns/' + encodeURIComponent(item.id);
+    const body = kind === 'edit' ? { version: item.version, ...extra } : { version: item.version, action: kind, ...extra };
+    const signature = kind + ':' + item.id + ':' + JSON.stringify(body);
+    try {
+      const options = { key: attempts.current.keyFor(signature) };
+      const result = kind === 'edit' ? await client.put(path, body, options) : await client.post(path + '/lifecycle', body, options);
+      attempts.current.release(signature);
+      setDetail(null);
+      setError('');
+      setNote(lifeNote(kind, result || {}));
+      await load();
+    } catch (failure) {
+      if (!alive.current || deny(failure)) return;
+      if (failure.status >= 400 && failure.status < 500) attempts.current.release(signature);
+      if (failure.status === 409 || failure.status === 404) {
+        setDetail(null);
+        setNote('El servidor no permitió la acción: la campaña cambió o no cumple las condiciones (fecha, presupuesto, máximo de personas o plantilla). Se recuperó la información actual.');
+        await load();
+      } else {
+        setProblem(failure.status === 400
+          ? 'El servidor no aceptó los datos. Revisa nombre, fecha y que el texto incluya BAJA y no tenga marcadores.'
+          : 'No se pudo completar la acción. Puedes reintentar.');
+      }
     } finally {
       working.current = false;
       if (alive.current) setBusy(false);
@@ -169,6 +299,7 @@ function CampaignList({ config, client, focus }) {
   }
 
   async function open(item) {
+    setProblem('');
     setDetail({ item, members: null, loading: true, failed: false });
     try {
       const full = await client.get('campaigns/' + encodeURIComponent(item.id));
@@ -266,7 +397,7 @@ function CampaignList({ config, client, focus }) {
             <p>
               {confirming.kind === 'cancel'
                 ? confirming.item.name + '. Los envíos pendientes no saldrán y no se puede deshacer.'
-                : confirming.item.name + '. Se agendará un mensaje por persona (' + people(count(confirming.item.audience_size)) + ') y se revisará de nuevo la autorización de cada una. Después no se edita.'}
+                : confirming.item.name + '. Se agendará un mensaje por persona (' + people(count(confirming.item.audience_size)) + ') y se revisará de nuevo la autorización de cada una. Después no se edita: puedes pausarla.'}
             </p>
             <div className="bsc-aut__actions">
               <button type="button" className="bsc-app__button" data-keep="" onClick={() => setConfirming(null)} disabled={busy}>{confirming.kind === 'cancel' ? 'Conservar' : 'Volver'}</button>
@@ -293,6 +424,12 @@ function CampaignList({ config, client, focus }) {
                 {Object.entries(detail.members).map(([key, value]) => <li key={key}><span>{MEMBERS[key] || key}</span><strong>{count(value)}</strong></li>)}
                 {Object.keys(detail.members).length === 0 ? <li>Sin personas en la audiencia.</li> : null}
               </ul>
+            ) : null}
+            {detail.members ? (
+              <div>
+                <CampaignPreview key={detail.item.id} client={client} campaign={detail.item} onDenied={deny} />
+                <Lifecycle key={detail.item.id + ':' + detail.item.version} item={detail.item} busy={busy} problem={problem} run={(kind, extra) => life(kind, detail.item, extra)} />
+              </div>
             ) : null}
             <div className="bsc-aut__actions">
               <button type="button" className="bsc-app__button" data-close="" onClick={() => setDetail(null)}>Cerrar</button>

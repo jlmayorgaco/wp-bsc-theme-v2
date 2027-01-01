@@ -34,14 +34,18 @@ final class CampaignResults {
 	 * @param int                       $start Inicio de la ventana de atribución (UTC).
 	 * @param int                       $days Días de la ventana (1 a 90).
 	 * @param ControlGroup              $control Reparto usado al enviar.
+	 * @param array<int,string>|null    $held_out Control guardado al programar; si viene, manda sobre `$control`.
 	 * @return array<string,mixed> Resultados por grupo y comparación.
 	 * @throws InvalidArgumentException Si la ventana o la audiencia son inválidas.
 	 */
-	public function compute( string $campaign, array $audience, array $purchases, array $sent, int $start, int $days, ControlGroup $control ): array {
+	public function compute( string $campaign, array $audience, array $purchases, array $sent, int $start, int $days, ControlGroup $control, ?array $held_out = null ): array {
 		if ( $start < 1 || $days < 1 || $days > 90 || array() === $audience ) {
 			throw new InvalidArgumentException( 'invalid_results_request' );
 		}
-		$groups  = $control->split( $campaign, $audience );
+		$groups  = null === $held_out ? $control->split( $campaign, $audience ) : array(
+			'control'   => array_values( array_unique( array_intersect( $audience, $held_out ) ) ),
+			'treatment' => array_values( array_unique( array_diff( $audience, $held_out ) ) ),
+		);
 		$end     = $start + $days * 86400;
 		$sent_by = array_flip( $sent );
 		$stats   = array();

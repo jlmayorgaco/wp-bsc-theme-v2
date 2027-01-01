@@ -29,6 +29,9 @@ final class InstallCommand {
 	/** Resultado de la última migración pedida desde el administrador, por usuaria. */
 	private const RESULT_PREFIX = 'bsc_chat_migrate_result_';
 
+	/** OPS10: el mismo texto en el aviso del administrador y en la salud del sitio. */
+	private const TEAM_PENDING = 'Falta la asignación inicial del equipo: nadie ve conversaciones ni recibe chats o avisos. Concede antes el permiso de lectura del chat a quien atiende, si nadie lo tiene.';
+
 	/** Registra el comando solo bajo WP-CLI y el aviso solo en el administrador. Con el módulo apagado también: instalar precede a encender. */
 	public static function register(): void {
 		if ( defined( 'WP_CLI' ) && constant( 'WP_CLI' ) && class_exists( '\WP_CLI' ) ) {
@@ -285,15 +288,23 @@ final class InstallCommand {
 		if ( ! Configuration::flag( 'BSC_CHAT_ENABLED' )['value'] ) {
 			return;
 		}
-		$schema = Module::schema_status();
-		if ( $schema['ready'] && array() === $schema['pending'] ) {
+		$schema      = Module::schema_status();
+		$current     = $schema['ready'] && array() === $schema['pending'];
+		$team_absent = TeamMembership::pending();
+		if ( $current && ! $team_absent ) {
 			return;
 		}
-		$detail = null !== $schema['error'] ? 'No se pudo comprobar el esquema.' : (
-			$schema['ready'] ? count( $schema['pending'] ) . ' migración(es) pendiente(s).' : 'El esquema del chat falta o está incompleto.'
-		);
-		if ( $schema['missing'] ) {
-			$detail .= ' Faltan las tablas ' . implode( ', ', $schema['missing'] ) . '.';
+		$detail = '';
+		if ( ! $current ) {
+			$detail = null !== $schema['error'] ? 'No se pudo comprobar el esquema.' : (
+				$schema['ready'] ? count( $schema['pending'] ) . ' migración(es) pendiente(s).' : 'El esquema del chat falta o está incompleto.'
+			);
+			if ( $schema['missing'] ) {
+				$detail .= ' Faltan las tablas ' . implode( ', ', $schema['missing'] ) . '.';
+			}
+		}
+		if ( $team_absent ) {
+			$detail = trim( $detail . ' ' . self::TEAM_PENDING );
 		}
 		echo '<div class="notice notice-warning"><p><strong>Chat BSC.</strong> ' . esc_html( $detail ) . ' ';
 		if ( ! $schema['ready'] ) {
@@ -378,6 +389,9 @@ final class InstallCommand {
 				$critical[] = 'El esquema falta o está incompleto: ejecuta «wp bsc-chat install --yes».';
 			} elseif ( array() !== $health['schema']['pending'] ) {
 				$advice[] = count( $health['schema']['pending'] ) . ' migración(es) pendiente(s): ejecuta «wp bsc-chat migrate --yes».';
+			}
+			if ( TeamMembership::pending() ) {
+				$critical[] = self::TEAM_PENDING . ' Ejecuta «wp bsc-chat install --yes».';
 			}
 			$key = $health['key']['state'];
 			if ( in_array( $key, array( 'lost', 'mismatch', 'invalid' ), true ) ) {

@@ -72,7 +72,11 @@ En **Asistente → Personalidad → Canales** seleccionar los canales que atende
 
 La oferta para dejar un teléfono depende del horario publicado. Fuera de horario, el widget permite solicitar una llamada o una respuesta por WhatsApp con autorización expresa. La solicitud aparece en la bandeja. Solo la responsable que toma el chat y puede responder accede al número no verificado. El control consulta la autorización al abrirse y oculta el dato al cabo de 30 segundos. Confirmar identidad antes de hablar de pedidos. La retirada borra el contacto y los códigos de continuidad de esa sesión. La autorización es para la consulta concreta, sin suscripción a campañas.
 
-La instalación admite un único equipo operativo. Para instalaciones heredadas, las personas con permisos y sin una asignación explícita permanecen en el equipo 1. WordPress puede delimitarlo con la opción de usuario `bsc_chat_team_id` por sitio. Una asignación explícita distinta impide figurar como candidata y recibir el hilo. No habilitar una segunda operación independiente basándose solo en esta opción.
+La instalación admite un único equipo operativo y la pertenencia es explícita: tener permisos del chat no basta. Sin asignación, la persona no ve conversaciones ni recibe chats o avisos, aunque administre el sitio.
+
+Al actualizar una instalación existente, ejecutar `wp bsc-chat install --yes` (en producción, con `--env` y `--prefix`) o usar el botón del aviso de administración. Ese paso asigna una sola vez al equipo 1 a quien ya tiene permiso de lectura. Mientras falte, el administrador muestra el aviso, la salud del sitio queda en estado crítico y no se borran dispositivos de aviso por falta de equipo. Si nadie tiene todavía el permiso de lectura, concederlo antes.
+
+Las altas y bajas posteriores se hacen en el perfil de usuario, con la casilla «Pertenece al equipo de Chat BSC». Por WP-CLI se usa la clave con el prefijo del sitio, que muestra `wp db prefix`. Con el prefijo `wp_`, `wp user meta update <id> wp_bsc_chat_team_id 1` da de alta y el valor `0` retira. Una asignación a otro equipo impide figurar como candidata y recibir el hilo. No habilitar una segunda operación independiente basándose solo en esta opción.
 
 ## Coste y protección de la tienda
 

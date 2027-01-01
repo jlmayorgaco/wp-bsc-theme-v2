@@ -11,10 +11,12 @@ namespace BSC\Chat;
 
 use BSC\Chat\Admin\Assets;
 use BSC\Chat\Admin\Capabilities;
+use BSC\Chat\Admin\Manifest;
 use BSC\Chat\Admin\Menu;
 use BSC\Chat\Admin\PrivacyEraser;
 use BSC\Chat\Admin\PrivacyExporter;
 use BSC\Chat\Admin\PrivacyPurposes;
+use BSC\Chat\Admin\TeamMembership;
 use BSC\Chat\Admin\TeamPolicy;
 use BSC\Chat\Application\Assistant\ActionRegistry;
 use BSC\Chat\Application\Assistant\Admission;
@@ -294,9 +296,12 @@ use BSC\Chat\Application\Outreach\CampaignOutcome;
 use BSC\Chat\Application\Outreach\CampaignResults;
 use BSC\Chat\Application\Outreach\ScheduleCampaign;
 use BSC\Chat\Application\Outreach\ScheduleFollowup;
+use BSC\Chat\Application\Outreach\SeasonCalendar;
 use BSC\Chat\Domain\Analytics\AttributionPolicy;
 use BSC\Chat\Domain\Outreach\ContactPolicy;
 use BSC\Chat\Domain\Outreach\ControlGroup;
+use BSC\Chat\Domain\Outreach\CampaignLimits;
+use BSC\Chat\Infrastructure\Meta\TemplateRegistry;
 use BSC\Chat\Http\AutomationsController;
 use BSC\Chat\Http\CampaignsController;
 use BSC\Chat\Http\DemandController;
@@ -332,6 +337,7 @@ use BSC\Chat\Ports\ChannelAdapter;
 use BSC\Chat\Ports\ChannelPolicy as ChannelPolicyPort;
 use BSC\Chat\Ports\AudioSource;
 use BSC\Chat\Ports\Clock;
+use BSC\Chat\Ports\ImageClip;
 use BSC\Chat\Ports\ImageSource;
 use BSC\Chat\Ports\MediaAnalyzer;
 use BSC\Chat\Ports\Transcriber;
@@ -447,6 +453,8 @@ final class Module {
 	 * @var bool
 	 */
 	private static bool $widget_hooked = false;
+	/** Si ya se engancharon pertenencia, bajas de acceso e instalación de la app (OPS10, CNX06, UX14). */
+	private static bool $access_hooked = false;
 	/** Si el filtro de pasarelas de la contraentrega ya se enganchó (PAGO02). */
 	private static bool $cod_gate_hooked = false;
 
@@ -632,7 +640,7 @@ final class Module {
 			// El widget de la tienda solo se engancha con el canal web encendido por configuración. Con la bandera apagada no
 			// existe ni un gancho. Aun enganchado, solo emite algo si `web_on()` lo confirma en cada petición.
 			if ( ! self::$widget_hooked && function_exists( 'add_action' ) && self::web_flag() ) {
-				( new Widget( static fn(): bool => self::web_on() ) )->register();
+				( new Widget( static fn(): bool => self::web_on(), static fn(): bool => self::web_photo_on() ) )->register();
 				self::$widget_hooked = true;
 			}
 			if ( self::$hooked || ! function_exists( 'add_action' ) ) {
@@ -770,6 +778,8 @@ final class Module {
 		if ( array() !== $grants ) {
 			( require dirname( __DIR__ ) . '/migrations/002_capabilities.php' )( $grants );
 		}
+		// OPS10: transición única al equipo explícito, después de conceder permisos.
+		TeamMembership::seed( self::TEAM );
 		self::$services = array();
 	}
 
@@ -887,10 +897,9 @@ final class Module {
 		$last_run = function_exists( 'get_option' ) ? (int) get_option( 'bsc_chat_watchdog_last_run', 0 ) : 0;
 		$queue['watchdog_age_seconds'] = $last_run > 0 ? max( 0, time() - $last_run ) : null;
 		$queue['late'] = $queue['late'] || ( null !== $queue['watchdog_age_seconds'] && $queue['watchdog_age_seconds'] > 300 );
-		$paid_ai = 'supervised' === self::$mode && ( Configuration::flag( 'BSC_CHAT_DEEPSEEK_ENABLED' )['value'] || Configuration::flag( 'BSC_CHAT_VOICE_ENABLED' )['value'] || Configuration::flag( 'BSC_CHAT_VISION_ENABLED' )['value'] );
 		return array(
 			'mode'   => self::$mode,
-			'ai_budget' => ! $paid_ai ? 'inactive' : ( null === self::ai_budget() ? 'blocked' : 'configured' ),
+			'ai_budget' => ! self::paid_ai_enabled() ? 'inactive' : ( null === self::ai_budget() ? 'blocked' : 'configured' ),
 			'config' => array(
 				'problems' => Configuration::problems(),
 				'flags'    => Configuration::report(),
@@ -1097,6 +1106,7 @@ final class Module {
 			}
 			$routes->register();
 			self::connect_meta();
+			self::connect_web_photo();
 		} catch ( Throwable $error ) {
 			self::contain( 'rest_unavailable' );
 			self::rest_bootstrap();
@@ -1328,10 +1338,45 @@ final class Module {
 					Closure::fromCallable( $http ),
 					accepted: self::observe_acceptance( 'instagram', $config )
 				),
-				$config['human_agent_seconds']
+				$config['human_agent_seconds'],
+				// VT12: sin permiso de lectura el adaptador no conserva la URL de ninguna foto.
+				null !== self::instagram_image_parts()
 			);
 		} catch ( InvalidArgumentException $error ) {
 			return null;
+		}
+	}
+
+	/** VT12: la subida de fotos es multipart y no cabe en un descriptor JSON. Apagada, la ruta no existe. Un fallo no afecta al resto. */
+	private static function connect_web_photo(): void {
+		try {
+			if ( ! self::web_photo_on() ) {
+				return;
+			}
+			$controller = self::web_controller();
+			register_rest_route(
+				'bsc-chat/v1',
+				'/web/photo',
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => static function ( \WP_REST_Request $request ) use ( $controller ): bool|\WP_Error {
+						try {
+							return $controller->allow( $request );
+						} catch ( Throwable $error ) {
+							return Errors::response( $error );
+						}
+					},
+					'callback'            => static function ( \WP_REST_Request $request ) use ( $controller ): \WP_REST_Response|\WP_Error {
+						try {
+							return new \WP_REST_Response( $controller->photo( $request->get_body_params(), $request->get_file_params() ), 202, array( 'Cache-Control' => 'no-store' ) );
+						} catch ( Throwable $error ) {
+							return Errors::response( $error );
+						}
+					},
+				)
+			);
+		} catch ( Throwable $error ) {
+			self::contain( 'web_photo_unavailable' );
 		}
 	}
 
@@ -1478,6 +1523,13 @@ final class Module {
 		if ( ScriptController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
 			return new ScriptController( self::script_store(), self::clock(), self::ACCOUNT, self::TEAM, self::CHANNEL );
 		}
+		// IA33: vista protegida de una foto para la asesora responsable.
+		if ( \BSC\Chat\Http\MediaViewController::class === $class && 'off' !== self::$mode && null !== Secrets::get( 'encryption' ) ) {
+			return new \BSC\Chat\Http\MediaViewController(
+				static fn( string $thread ): array => self::thread_scope( array( 'thread_id' => $thread ) ),
+				static fn( string $thread, string $event ): array => self::media_view( $thread, $event )
+			);
+		}
 		// SIM02: ejecuciones de ensayo aisladas. Solo con la bandera propia y el módulo activo; apagada, el archivo se rechaza y no hay rutas.
 		if ( PracticeAdviceController::class === $class && 'simulation' === self::$mode && self::simulation_runs_flag()
 			&& function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() ) {
@@ -1577,7 +1629,11 @@ final class Module {
 
 	/** Programa el barrido periódico una sola vez y solo si hay cola disponible. */
 	public static function schedule(): void {
-		if ( 'off' === self::$mode || ! function_exists( 'as_schedule_recurring_action' ) || ! function_exists( 'as_has_scheduled_action' ) ) {
+		if ( 'off' === self::$mode ) {
+			return;
+		}
+		self::connect_access();
+		if ( ! function_exists( 'as_schedule_recurring_action' ) || ! function_exists( 'as_has_scheduled_action' ) ) {
 			return;
 		}
 		if ( ! as_has_scheduled_action( 'bsc_chat_watchdog', null, self::GROUP ) ) {
@@ -1586,6 +1642,27 @@ final class Module {
 		// Al reactivar, la próxima vez que se apague se vuelve a retirar la cola.
 		if ( function_exists( 'get_option' ) && function_exists( 'delete_option' ) && false !== get_option( 'bsc_chat_retired' ) ) {
 			delete_option( 'bsc_chat_retired' );
+		}
+	}
+
+	/**
+	 * Ganchos de pertenencia, bajas de acceso e instalación de la aplicación (OPS10, CNX06, UX14).
+	 *
+	 * Se enganchan desde `action_scheduler_init`, que corre en `init`: antes del guardado de un perfil, de REST, de
+	 * admin-ajax y de la pantalla de acceso. El arranque conserva así su lista exacta de ganchos (F01, OPS07).
+	 */
+	private static function connect_access(): void {
+		if ( self::$access_hooked || ! function_exists( 'add_action' ) ) {
+			return;
+		}
+		self::$access_hooked = true;
+		try {
+			TeamMembership::register( self::TEAM, static fn( int $user ) => self::forget_if_revoked( $user ) );
+			add_action( 'remove_user_role', array( self::class, 'forget_if_revoked' ), 10, 1 );
+			add_action( 'set_user_role', array( self::class, 'forget_after_role_change' ), 10, 3 );
+			Manifest::register();
+		} catch ( Throwable $error ) {
+			self::contain( 'access_unavailable' );
 		}
 	}
 
@@ -2397,7 +2474,8 @@ final class Module {
 				);
 				self::$dirty = true;
 			},
-			static fn( string $channel, string $account ): bool => self::channel_account( $channel ) === $account
+			static fn( string $channel, string $account ): bool => self::channel_account( $channel ) === $account,
+			MediaReview::intake( static fn(): MediaReview => self::media_review() )
 		);
 	}
 
@@ -2550,7 +2628,14 @@ final class Module {
 	 */
 	private static function media_job( Conversation $thread, #[SensitiveParameter] ChannelEvent $item ): bool {
 		$event = self::$ingest_event;
-		if ( null === $event || 'whatsapp' !== $item->event->channel || ! in_array( $item->kind, array( EventCodec::VOICE_KIND, 'message.image' ), true ) ) {
+		if ( null === $event || ! in_array( $item->kind, array( EventCodec::VOICE_KIND, 'message.image' ), true ) ) {
+			return false;
+		}
+		// VT12: Instagram solo entrega fotos y solo con su permiso de lectura propio.
+		if ( 'whatsapp' !== $item->event->channel && ! ( 'instagram' === $item->event->channel && 'message.image' === $item->kind && null !== self::instagram_image_parts() ) ) {
+			return false;
+		}
+		if ( ! MediaReview::queues( $item->event->channel, $thread ) ) {
 			return false;
 		}
 		$ref = EventCodec::VOICE_KIND === $item->kind ? ( $item->metadata[ EventCodec::AUDIO_REF ] ?? null ) : ( $item->metadata[ MediaReview::IMAGE_REF ] ?? null );
@@ -2603,7 +2688,7 @@ final class Module {
 				// El hecho ya no está (retención): no hay qué revisar, se atiende como un adjunto sin referencia.
 				self::media_plain()->handle( $id, self::TEAM, $thread->generation, $thread->version, MediaKind::Image, $row['ref_id'] );
 			} else {
-				self::media_review()->receive( $id, self::TEAM, $thread->generation, $thread->version, $kind, $row['ref_id'], $source['channel'], $source['ref'], $source['seconds'], $source['size'], $source['mime'] );
+				self::media_review_for( $source['channel'], $thread )->receive( $id, self::TEAM, $thread->generation, $thread->version, $kind, $row['ref_id'], $source['channel'], $source['ref'], $source['seconds'], $source['size'], $source['mime'] );
 			}
 		} catch ( Throwable $error ) {
 			self::contain( 'media_unavailable' );
@@ -2674,11 +2759,14 @@ final class Module {
 	 * @return string|null Resultado, o nulo si no hay permiso pendiente y el turno sigue normal.
 	 */
 	private static function media_answer( Conversation $thread, #[SensitiveParameter] string $text ): ?string {
-		if ( ! self::media_any() ) {
+		// La retirada del permiso se atiende aunque el proveedor ya esté apagado.
+		$instagram = null !== self::instagram_image_parts();
+		if ( ! $instagram && ! self::media_any() && ! MediaReview::revokes( $text ) ) {
 			return null;
 		}
 		try {
-			return self::media_review()->answer( $thread->id, self::TEAM, $thread->generation, $text );
+			$channel = $instagram ? self::thread_channel( $thread->id ) : 'whatsapp';
+			return self::media_review_for( $channel, $thread )->answer( $thread->id, self::TEAM, $thread->generation, $text );
 		} catch ( Throwable $error ) {
 			self::contain( 'media_unavailable' );
 			return null;
@@ -2791,7 +2879,7 @@ final class Module {
 	 *
 	 * @param bool $with_voice Con la transcripción, solo para después del permiso.
 	 */
-	private static function media_handler( bool $with_voice ): ?HandleMedia {
+	private static function media_handler( bool $with_voice, ?bool $automatic = null ): ?HandleMedia {
 		$voice = $with_voice ? self::media_voice_parts() : null;
 		if ( $with_voice && null === $voice ) {
 			return null;
@@ -2828,7 +2916,7 @@ final class Module {
 			static function ( Conversation $thread ): void {
 				self::queue_notice( $thread );
 			},
-			self::media_automatic(),
+			$automatic ?? self::media_automatic(),
 			$transcribe,
 			null === $transcribe ? null : static function ( string $thread, int $team, int $generation, int $version, string $text, string $origin ): string {
 				$before          = self::$turn_text;
@@ -2848,16 +2936,16 @@ final class Module {
 	 *
 	 * Sin envío automático no se pide permiso: pedirlo como sugerencia dejaría una petición que la clienta nunca vio.
 	 */
-	private static function media_automatic(): bool {
+	private static function media_automatic( string $channel = 'whatsapp' ): bool {
 		if ( 'simulation' === self::$mode ) {
 			return self::simulated_drafted();
 		}
 		try {
 			$settings = self::config()->published( self::ACCOUNT . ':' . self::TEAM . ':' . self::CHANNEL );
-			if ( null !== $settings && ( ! PublicationChecks::safe( $settings ) || 'auto' !== $settings['mode'] || ! in_array( 'whatsapp', $settings['channels'], true ) ) ) {
+			if ( null !== $settings && ( ! PublicationChecks::safe( $settings ) || 'auto' !== $settings['mode'] || ! in_array( $channel, $settings['channels'], true ) ) ) {
 				return false;
 			}
-			return AutonomyLevel::Suggest !== self::autonomy_policy()->level( Intent::Greet->value, 'whatsapp' );
+			return AutonomyLevel::Suggest !== self::autonomy_policy()->level( Intent::Greet->value, $channel );
 		} catch ( Throwable $error ) {
 			return false;
 		}
@@ -2877,73 +2965,240 @@ final class Module {
 	private static function media_review(): MediaReview {
 		$review = self::once(
 			'media_review',
-			static function (): MediaReview {
-				$copy  = self::copy();
-				$image = self::media_image_parts();
-				$ground = self::$overrides['media_ground'] ?? null;
-				return new MediaReview(
-					self::chat(),
-					self::work(),
-					self::clock(),
-					self::media_plain(),
-					self::media_handler( true ),
-					static fn( string $key, array $variables = array() ): string => $copy->render( $key, $variables ),
-					static fn( Conversation $thread ): bool => true,
-					static function ( Conversation $thread ): void {
-						self::replies()->enqueue_bot( $thread );
-						self::$dirty = true;
-					},
-					static function ( Conversation $thread ): void {
-						self::queue_notice( $thread );
-					},
-					static fn( string $name ): bool => self::media_any( $name ),
-					static function ( string $channel, string $thread, string $operation ): bool {
-						// Cuotas de IA32 (ritmo, repeticiones y adjuntos por turno). El gasto lo reserva la revisión, una sola vez por adjunto.
-						$decision = self::admission()->admit( $channel, $thread, $operation, '', 1, false );
-						return in_array( $decision['action'], array( Admission::LOCAL, Admission::MODEL ), true );
-					},
-					static function ( string $text, array $labels ): bool {
-						// Lo leído por el proveedor solo puede nombrar lo que se mostró: los nombres del catálogo entran como marcadores y lo demás
-						// se revisa tal cual (comillas aparte, que son las de la plantilla), así que la guardia no deja pasar precios, salud ni promesas.
-						$draft = str_replace( array( '«', '»' ), '', $text );
-						$items = array();
-						foreach ( array_values( $labels ) as $i => $label ) {
-							$draft   = str_replace( $label, '[[name:p' . ( $i + 1 ) . ']]', $draft );
-							$items[] = array(
-								'ref'         => 'p' . ( $i + 1 ),
-								'kind'        => 'product',
-								'label'       => $label,
-								'price_cents' => null,
-								'available'   => null,
-							);
-						}
-						return true === ( new GroundingGuard() )->check( $draft, array( array( 'items' => $items ) ) )['ok'];
-					},
-					static function ( string $candidate ) use ( $ground ): \BSC\Chat\Domain\Sales\ProductOffer|string|null {
-						if ( is_callable( $ground ) ) {
-							$label = $ground( $candidate );
-							return is_string( $label ) && '' !== $label ? $label : null;
-						}
-						return \BSC\Chat\Application\Assistant\MatchProductName::offer( $candidate, ( new BscCatalog() )->search_with_availability( $candidate ) );
-					},
-					static function ( string $event ): ?array {
-						$source = self::media_source( $event );
-						return null === $source ? null : array(
-							'ref'     => $source['ref'],
-							'channel' => $source['channel'],
-							'seconds' => $source['seconds'],
-						);
-					},
-					self::media_automatic(),
-					$image['source'] ?? null,
-					$image['analyzer'] ?? null,
-					new MediaUsageStore( self::usage_ledger(), self::admission() ),
-					$image['budget'] ?? null,
-					$image['model'] ?? 'media-vision'
-				);
-			}
+			static fn(): MediaReview => self::build_media_review( 'whatsapp', self::media_image_parts(), self::media_automatic(), self::media_plain(), self::media_handler( true ) )
 		);
 		return $review instanceof MediaReview ? $review : throw new RuntimeException( 'media_unavailable' );
+	}
+
+	/**
+	 * VT12: la misma revisión con las piezas y los permisos del canal. Instagram no usa las de WhatsApp.
+	 *
+	 * @param string       $channel Canal del hilo o del adjunto.
+	 * @param Conversation $thread Hilo, para comprobar si el canal admite un texto automático.
+	 */
+	private static function media_review_for( string $channel, Conversation $thread ): MediaReview {
+		$image = 'instagram' === $channel ? self::instagram_image_parts() : null;
+		if ( null === $image ) {
+			return self::media_review();
+		}
+		$automatic = self::media_automatic( 'instagram' ) && self::media_capability( $thread, 'instagram' )['outbound'];
+		$plain     = self::media_handler( false, $automatic ) ?? throw new RuntimeException( 'media_unavailable' );
+		return self::build_media_review( 'instagram', $image, $automatic, $plain, null );
+	}
+
+	/**
+	 * Arma la revisión de adjuntos de un canal.
+	 *
+	 * @param string                   $channel Canal: `whatsapp`, `instagram` o `web`.
+	 * @param array<string,mixed>|null $image Piezas de visión de ese canal.
+	 * @param bool                     $automatic Si el canal admite escribir sin asesora.
+	 * @param HandleMedia              $plain Camino sin proveedor.
+	 * @param HandleMedia|null         $voice Camino con transcripción.
+	 */
+	private static function build_media_review( string $channel, ?array $image, bool $automatic, HandleMedia $plain, ?HandleMedia $voice ): MediaReview {
+		$copy   = self::copy();
+		$ground = self::$overrides['media_ground'] ?? null;
+		return new MediaReview(
+			self::chat(),
+			self::work(),
+			self::clock(),
+			$plain,
+			$voice,
+			static fn( string $key, array $variables = array() ): string => $copy->render( $key, $variables ),
+			static fn( Conversation $thread ): bool => true,
+			static function ( Conversation $thread ): void {
+				self::replies()->enqueue_bot( $thread );
+				self::$dirty = true;
+			},
+			static function ( Conversation $thread ): void {
+				self::queue_notice( $thread );
+			},
+			'whatsapp' === $channel ? static fn( string $name ): bool => self::media_any( $name ) : static fn( string $name ): bool => 'image' === $name && null !== $image,
+			static function ( string $channel, string $thread, string $operation ): bool {
+				// Cuotas de IA32 (ritmo, repeticiones y adjuntos por turno). El gasto lo reserva la revisión, una sola vez por adjunto.
+				$decision = self::admission()->admit( $channel, $thread, $operation, '', 1, false );
+				return in_array( $decision['action'], array( Admission::LOCAL, Admission::MODEL ), true );
+			},
+			static function ( string $text, array $labels ): bool {
+				// Lo leído por el proveedor solo puede nombrar lo que se mostró: los nombres del catálogo entran como marcadores y lo demás
+				// se revisa tal cual (comillas aparte, que son las de la plantilla), así que la guardia no deja pasar precios, salud ni promesas.
+				$draft = str_replace( array( '«', '»' ), '', $text );
+				$items = array();
+				foreach ( array_values( $labels ) as $i => $label ) {
+					$draft   = str_replace( $label, '[[name:p' . ( $i + 1 ) . ']]', $draft );
+					$items[] = array(
+						'ref'         => 'p' . ( $i + 1 ),
+						'kind'        => 'product',
+						'label'       => $label,
+						'price_cents' => null,
+						'available'   => null,
+					);
+				}
+				return true === ( new GroundingGuard() )->check( $draft, array( array( 'items' => $items ) ) )['ok'];
+			},
+			static function ( string $candidate ) use ( $ground ): \BSC\Chat\Domain\Sales\ProductOffer|string|null {
+				if ( is_callable( $ground ) ) {
+					$label = $ground( $candidate );
+					return is_string( $label ) && '' !== $label ? $label : null;
+				}
+				return \BSC\Chat\Application\Assistant\MatchProductName::offer( $candidate, ( new BscCatalog() )->search_with_availability( $candidate ) );
+			},
+			static function ( string $event ): ?array {
+				$source = self::media_source( $event );
+				return null === $source ? null : array(
+					'ref'     => $source['ref'],
+					'channel' => $source['channel'],
+					'seconds' => $source['seconds'],
+				);
+			},
+			$automatic,
+			$image['source'] ?? null,
+			$image['analyzer'] ?? null,
+			new MediaUsageStore( self::usage_ledger(), self::admission() ),
+			$image['budget'] ?? null,
+			$image['model'] ?? 'media-vision',
+			image_channels: array( $channel ),
+			purge: static function ( string $event ): void {
+				self::media_purge( $event );
+			}
+		);
+	}
+
+	/**
+	 * VT12: piezas de las fotos de Instagram, con bandera propia. El descargador no recibe ningún token.
+	 *
+	 * @return array{source:ImageSource,analyzer:MediaAnalyzer,budget:GuardBudget,model?:string}|null
+	 */
+	private static function instagram_image_parts(): ?array {
+		if ( ! Configuration::flag( 'BSC_CHAT_INSTAGRAM_VISION_ENABLED' )['value'] ) {
+			return null;
+		}
+		$vision = self::channel_vision_parts();
+		if ( null === $vision ) {
+			return null;
+		}
+		if ( 'simulation' === self::$mode ) {
+			$source = self::$overrides['media_images'] ?? null;
+			return $source instanceof ImageSource ? $vision + array( 'source' => $source ) : null;
+		}
+		try {
+			$version = (string) Configuration::value( 'BSC_CHAT_META_GRAPH_VERSION' );
+			return $vision + array( 'source' => new MediaFetcher( '', $version, static fn( string $url, array $args ): mixed => wp_remote_get( $url, $args ), 4194304, 10, instagram_images: true ) );
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * VT12: visión y presupuesto para Instagram y Web. Sin credenciales de Meta.
+	 *
+	 * @return array{analyzer:MediaAnalyzer,budget:GuardBudget,model?:string}|null
+	 */
+	private static function channel_vision_parts(): ?array {
+		if ( 'simulation' === self::$mode ) {
+			$analyzer = self::$overrides['media_analyzer'] ?? null;
+			$budget   = GuardBudget::explicit( '5000000', new DateTimeZone( self::STORE_ZONE ) );
+			return $analyzer instanceof MediaAnalyzer && null !== $budget ? array(
+				'analyzer' => $analyzer,
+				'budget'   => $budget,
+			) : null;
+		}
+		if ( 'supervised' !== self::$mode ) {
+			return null;
+		}
+		try {
+			$key    = Secrets::get( 'gemini' );
+			$budget = self::ai_budget();
+			$model  = Configuration::value( 'BSC_CHAT_GEMINI_MODEL' ) ?? GeminiMediaAnalyzer::MODEL;
+			if ( null === $key || null === $budget || ! function_exists( 'wp_remote_get' ) || ! function_exists( 'wp_remote_post' ) ) {
+				return null;
+			}
+			return array(
+				'analyzer' => new GeminiMediaAnalyzer( $key, static fn( string $url, array $args ): mixed => wp_remote_post( $url, $args ), 4194304, $model ),
+				'budget'   => $budget,
+				'model'    => $model,
+			);
+		} catch ( Throwable $error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * IA33: borra la referencia y los metadatos de la imagen o la nota de voz guardados con el hecho cifrado. El resto del hecho se conserva.
+	 *
+	 * La huella de contenido no cambia: una reentrega del mismo hecho sigue reconociéndose y no restaura la referencia.
+	 *
+	 * @param string $event_id Evento interno.
+	 */
+	private static function media_purge( string $event_id ): void {
+		$db  = self::db();
+		$row = $db->get_row( $db->prepare( "SELECT HEX(dedupe_key) AS fingerprint,payload_cipher FROM `{$db->prefix}bsc_chat_events` WHERE id=%s", $event_id ), ARRAY_A );
+		if ( ! is_array( $row ) || ! is_string( $row['payload_cipher'] ?? null ) || '' === $row['payload_cipher'] ) {
+			return;
+		}
+		$scope = 'event:' . strtolower( $row['fingerprint'] );
+		$item  = EventCodec::decode( self::crypto()->decrypt( $row['payload_cipher'], $scope ) );
+		$keep  = array_diff_key( $item->metadata, array_flip( array( MediaReview::IMAGE_REF, MediaReview::IMAGE_MIME, MediaReview::IMAGE_SIZE, EventCodec::AUDIO_REF, EventCodec::AUDIO_SECONDS ) ) );
+		if ( $keep === $item->metadata ) {
+			return;
+		}
+		$clean  = new ChannelEvent( $item->event, $item->kind, null, false, $item->needs_review, $keep );
+		$cipher = self::crypto()->encrypt( EventCodec::encode( $clean ), $scope );
+		if ( false === $db->query( $db->prepare( "UPDATE `{$db->prefix}bsc_chat_events` SET payload_cipher=UNHEX(%s) WHERE id=%s", bin2hex( $cipher ), $event_id ) ) ) {
+			self::contain( 'media_purge_unavailable' );
+		}
+	}
+
+	/**
+	 * IA33: vista de una imagen para la asesora. La ruta ya autorizó el hilo.
+	 *
+	 * @param string $thread Hilo.
+	 * @param string $event Evento del adjunto.
+	 * @return array<string,mixed>
+	 * @throws Errors Si el hilo no existe.
+	 */
+	private static function media_view( string $thread, string $event ): array {
+		$current = self::chat()->get( $thread, self::TEAM ) ?? throw new Errors( 'not_found' );
+		return self::media_review_for( self::thread_channel( $thread ), $current )->view( $thread, self::TEAM, $event );
+	}
+
+	/**
+	 * VT12: lectura de fotos del chat web. Apagada por defecto, con bandera propia y sin credenciales de Meta.
+	 */
+	private static function web_photo_on(): bool {
+		return self::web_on() && Configuration::flag( 'BSC_CHAT_WEB_VISION_ENABLED' )['value'] && null !== self::channel_vision_parts();
+	}
+
+	/**
+	 * VT12: lleva la foto de una sesión web verificada a la revisión de adjuntos. Los bytes no se guardan.
+	 *
+	 * @param string    $sid Sesión verificada.
+	 * @param string    $key Clave UUID de la subida.
+	 * @param ImageClip $clip Imagen en memoria.
+	 * @return string Estado público: `unavailable`, `no_thread` o el de `MediaReview::review_upload()`.
+	 */
+	private static function web_photo( string $sid, string $key, ImageClip $clip ): string {
+		$vision = self::channel_vision_parts();
+		if ( null === $vision || ! self::web_photo_on() || self::web_bot_paused() || ! self::media_automatic( 'web' ) ) {
+			return 'unavailable';
+		}
+		$db      = self::db();
+		$p       = $db->prefix . 'bsc_chat_';
+		$account = bin2hex( self::crypto()->fingerprint( self::WEB_ACCOUNT, 'account:web' ) );
+		$subject = bin2hex( self::crypto()->fingerprint( $sid, 'subject:web:' . $account ) );
+		$id      = $db->get_var( $db->prepare( "SELECT t.id FROM `{$p}threads` t JOIN `{$p}identities` i ON i.id=t.identity_id WHERE i.channel='web' AND i.account_key=UNHEX(%s) AND i.subject_key=UNHEX(%s) AND t.team_id=%d LIMIT 1", $account, $subject, self::TEAM ) );
+		if ( ! is_string( $id ) || '' === $id ) {
+			return 'no_thread';
+		}
+		// El identificador sale del servidor: una clave elegida por el navegador nunca puede apuntar al adjunto de otra persona.
+		$hash  = hash( 'sha256', 'web-photo|' . $sid . '|' . $key );
+		$event = substr( $hash, 0, 8 ) . '-' . substr( $hash, 8, 4 ) . '-' . substr( $hash, 12, 4 ) . '-' . substr( $hash, 16, 4 ) . '-' . substr( $hash, 20, 12 );
+		self::$turn_thread = $id;
+		try {
+			return self::build_media_review( 'web', $vision, true, self::media_plain(), null )->review_upload( $id, self::TEAM, $event, $clip, true, 'web' );
+		} finally {
+			self::$turn_thread = null;
+		}
 	}
 
 	/**
@@ -3180,7 +3435,7 @@ final class Module {
 			$now     = self::clock()->now();
 			$monthly = (int) Configuration::value( 'BSC_CHAT_AI_MONTHLY_CAP_MICRO' );
 			$usage   = self::usage_ledger()->global_usage( $budget->period( $now ), $budget->month( $now ) );
-			if ( 'supervised' === self::$mode && ( null !== self::deepseek() || null !== self::media_image_parts() || null !== self::media_voice_parts() ) ) {
+			if ( 'supervised' === self::$mode && ( null !== self::deepseek() || null !== self::media_image_parts() || null !== self::instagram_image_parts() || self::web_photo_on() || null !== self::media_voice_parts() ) ) {
 				$remaining = min( $budget->daily - $usage['today'], $monthly - $usage['month'] );
 				$state     = $remaining < $budget->reservation ? 'exhausted' : 'configured';
 			}
@@ -3225,11 +3480,53 @@ final class Module {
 			);
 		}
 		$providers = array();
-		foreach ( array( 'deepseek' => 'deepseek', 'vision' => 'media_image_parts', 'voice' => 'media_voice_parts' ) as $name => $factory ) {
+		foreach ( array( 'deepseek' => 'deepseek', 'vision' => null, 'voice' => 'media_voice_parts' ) as $name => $factory ) {
+			if ( null === $factory ) {
+				$providers[ $name ] = ! $live ? 'inactive' : self::vision_state();
+				continue;
+			}
 			$enabled = Configuration::flag( 'BSC_CHAT_' . strtoupper( $name ) . '_ENABLED' )['value'];
 			$providers[ $name ] = ! $live ? 'inactive' : ( ! $enabled ? 'disabled' : ( null === self::$factory() ? 'blocked' : 'configured' ) );
 		}
 		return array( 'mode' => self::$mode, 'channels' => $channels, 'providers' => $providers, 'budget' => self::assistant_budget()['state'] );
+	}
+
+	/**
+	 * Estado de la visión en el diagnóstico. WhatsApp, Instagram y Web tienen bandera propia: cualquiera la activa y cada
+	 * canal encendido debe poder construir sus piezas. Sin red.
+	 *
+	 * @return string `disabled`, `blocked` o `configured`.
+	 */
+	private static function vision_state(): string {
+		$channels = array(
+			'BSC_CHAT_VISION_ENABLED'           => static fn(): bool => null !== self::media_image_parts(),
+			'BSC_CHAT_INSTAGRAM_VISION_ENABLED' => static fn(): bool => null !== self::instagram_image_parts(),
+			'BSC_CHAT_WEB_VISION_ENABLED'       => static fn(): bool => self::web_photo_on(),
+		);
+		$state = 'disabled';
+		foreach ( $channels as $flag => $ready ) {
+			if ( ! Configuration::flag( $flag )['value'] ) {
+				continue;
+			}
+			if ( ! $ready() ) {
+				return 'blocked';
+			}
+			$state = 'configured';
+		}
+		return $state;
+	}
+
+	/** Verdadero si, en supervisado, alguna bandera permite una llamada de IA con costo. */
+	private static function paid_ai_enabled(): bool {
+		if ( 'supervised' !== self::$mode ) {
+			return false;
+		}
+		foreach ( array( 'BSC_CHAT_DEEPSEEK_ENABLED', 'BSC_CHAT_VOICE_ENABLED', 'BSC_CHAT_VISION_ENABLED', 'BSC_CHAT_INSTAGRAM_VISION_ENABLED', 'BSC_CHAT_WEB_VISION_ENABLED' ) as $flag ) {
+			if ( Configuration::flag( $flag )['value'] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Texto, voz y fotos requieren dos topes explícitos que permitan al menos una reserva. */
@@ -4366,10 +4663,18 @@ final class Module {
 				}
 			}
 		}
+		$linked = null !== $cart;
+		if ( 'replenish' === $job['purpose'] ) {
+			// El aviso de reposición vincula su artículo por la suscripción. Sin ella la evidencia queda incompleta.
+			$watch     = ( new \BSC\Chat\Infrastructure\Db\RestockStore( self::db(), self::work(), self::crypto() ) )->find( $scope, $job['id'] );
+			$available = \BSC\Chat\Application\Outreach\NotifyRestock::linked_stock( $watch, $job, new BscCatalog(), $now );
+			$linked    = null !== $available;
+			$stock     = true === $available;
+		}
 		// No se hereda la autorización de una plantilla de servicio para marketing fuera de ventana.
 		return array(
 			'scope' => $scope, 'thread_id' => $thread, 'purpose' => $job['purpose'], 'checked_at' => $now,
-			'evidence_complete' => null !== $cart, 'exclusions_checked' => true, 'stock_available' => $stock,
+			'evidence_complete' => $linked, 'exclusions_checked' => true, 'stock_available' => $stock,
 			'contact_available' => false === $paused, 'channel_allowed' => $open, 'template_allowed' => $open,
 			'human_clear' => true, // FollowupStore vuelve a comprobar el propietario bajo bloqueo.
 			'within_hours' => \BSC\Chat\Domain\Outreach\Campaign::in_window( $now ),
@@ -4608,6 +4913,9 @@ final class Module {
 	/**
 	 * Programación de campañas: un trabajo por persona en la agenda de seguimientos, que decide con la política de contacto.
 	 *
+	 * Sin presupuesto, costo, tope de personas y plantilla aprobada no se programa nada. El grupo de control sale de
+	 * `BSC_CHAT_CAMPAIGN_CONTROL_BP` (cero si no se define).
+	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
 	private static function campaign_planner(): ScheduleCampaign {
@@ -4615,34 +4923,135 @@ final class Module {
 			'campaign_planner',
 			static function (): ScheduleCampaign {
 				$followups = self::followup_store();
+				$points    = self::campaign_control_points();
 				return new ScheduleCampaign(
 					self::campaign_store(),
 					$followups,
 					new ScheduleFollowup( $followups, self::clock(), new ContactPolicy( 1 ), true ),
 					self::clock(),
-					static fn( int $since, ?int $product, ?int $category ): array => self::campaign_sources()->buyers( $since, $product, $category )
+					static fn( int $since, ?int $product, ?int $category ): array => self::campaign_sources()->buyers( $since, $product, $category ),
+					null === $points || 0 === $points ? null : new ControlGroup( self::campaign_control_secret(), $points ),
+					self::campaign_approval( ... ),
+					self::campaign_contact_cap( ... )
 				);
 			}
 		);
 		return $planner instanceof ScheduleCampaign ? $planner : throw new RuntimeException( 'campaign_planner_unavailable' );
 	}
 
+	/** Secreto del reparto de control, derivado de la clave de cifrado de la instalación. */
+	private static function campaign_control_secret(): string {
+		$key = (string) Secrets::get( 'encryption' );
+		return hash_hmac( 'sha256', 'bsc-chat-campaign-control', '' === $key ? 'no-key' : $key );
+	}
+
+	/** Puntos base del grupo de control: 0 sin configurar, null si el valor no vale (y entonces no se programa). */
+	private static function campaign_control_points(): ?int {
+		$value = Configuration::value( 'BSC_CHAT_CAMPAIGN_CONTROL_BP' );
+		if ( null === $value ) {
+			return 0;
+		}
+		return 1 === preg_match( '/^[0-9]{1,4}$/D', $value ) && (int) $value <= ControlGroup::MAX_BASIS_POINTS ? (int) $value : null;
+	}
+
+	/** Presupuesto, costo por mensaje y tope de personas. Son decisiones del negocio: sin valor, se bloquea. */
+	private static function campaign_limits(): CampaignLimits {
+		return CampaignLimits::from_strings(
+			Configuration::value( 'BSC_CHAT_CAMPAIGN_BUDGET_COP' ),
+			Configuration::value( 'BSC_CHAT_CAMPAIGN_UNIT_COST_COP' ),
+			Configuration::value( 'BSC_CHAT_CAMPAIGN_MAX_RECIPIENTS' )
+		);
+	}
+
+	/**
+	 * Aprobación de una campaña: control válido, límites y plantilla aprobada con el mismo texto. Nada escribe todavía el registro
+	 * de plantillas (`bsc_chat_template_registry`), así que en una instalación real la respuesta es `template_missing`.
+	 *
+	 * @param array<string,mixed>                $scope Ámbito.
+	 * @param \BSC\Chat\Domain\Outreach\Campaign $campaign Campaña.
+	 * @param int                                $recipients Personas que recibirían.
+	 */
+	private static function campaign_approval( array $scope, \BSC\Chat\Domain\Outreach\Campaign $campaign, int $recipients ): string {
+		if ( null === self::campaign_control_points() ) {
+			return 'control_invalid';
+		}
+		$reason = self::campaign_limits()->reason( $recipients );
+		if ( '' !== $reason ) {
+			return $reason;
+		}
+		$rows = get_option( 'bsc_chat_template_registry', array() );
+		$gate = ( new TemplateRegistry( is_array( $rows ) ? $rows : array() ) )->gate_campaign( $campaign->id, $campaign->body );
+		return match ( $gate['code'] ) {
+			'ok'               => '',
+			'no_template'      => 'template_missing',
+			'template_changed' => 'template_changed',
+			default            => 'template_not_approved',
+		};
+	}
+
+	/**
+	 * Tope de contacto compartido con los correos del tema: la puerta de contacto (AUT-01) y la reserva única de contacto.
+	 *
+	 * @param array<string,mixed> $member Persona de la audiencia.
+	 * @return string '', `weekly_limit` o `cap_unknown` si no se puede leer.
+	 */
+	private static function campaign_contact_cap( array $member ): string {
+		$user = (int) ( $member['customer_id'] ?? 0 );
+		if ( $user < 1 || ! function_exists( 'bsc_contact_gate_person' ) || ! function_exists( 'bsc_contact_gate_state' ) || ! function_exists( 'bsc_marketing_reminder_person_key' ) ) {
+			return 'cap_unknown';
+		}
+		$data  = get_userdata( $user );
+		$email = is_object( $data ) ? (string) $data->user_email : '';
+		if ( '' === $email ) {
+			return 'cap_unknown';
+		}
+		$person = bsc_contact_gate_person(
+			array(
+				'user_id' => $user,
+				'email'   => $email,
+			)
+		);
+		$since  = self::clock()->now()->getTimestamp() - 7 * 86400;
+		foreach ( bsc_contact_gate_state( $person )['recent'] as $at ) {
+			if ( (int) $at > $since ) {
+				return 'weekly_limit';
+			}
+		}
+		$keys = array_values( array_unique( array( bsc_marketing_reminder_person_key( $email, $user ), bsc_marketing_reminder_person_key( $email, 0 ) ) ) );
+		return ( new ContactReservations( self::db() ) )->recent( $keys, hash( 'sha256', 'campaign|sin-reserva-propia' ), 7 ) ? 'weekly_limit' : '';
+	}
+
+	/**
+	 * Depósito local de las pruebas de envío: guarda los diez últimos textos y no contacta a nadie.
+	 *
+	 * @param array<string,mixed> $scope Ámbito.
+	 * @param string              $text Texto de la campaña.
+	 */
+	private static function campaign_test_sink( array $scope, string $text ): bool {
+		$rows   = get_option( 'bsc_chat_campaign_test_sink', array() );
+		$rows   = is_array( $rows ) ? $rows : array();
+		$rows[] = array(
+			'id'   => bin2hex( random_bytes( 8 ) ),
+			'at'   => self::clock()->now()->getTimestamp(),
+			'team' => (int) $scope['team'],
+			'body' => $text,
+		);
+		return true === update_option( 'bsc_chat_campaign_test_sink', array_slice( $rows, -10 ), false );
+	}
+
 	/**
 	 * Controlador de campañas con sus resultados.
 	 *
-	 * Los resultados usan un reparto sin grupo de control (cero puntos base): hoy el envío no aparta a nadie, así que no se calcula
-	 * ningún aumento. El secreto del reparto se deriva de la clave de cifrado de la instalación.
+	 * Los resultados comparan contra el control guardado al programar; sin él no se calcula ningún aumento.
 	 *
 	 * @throws RuntimeException Si el servicio no se puede construir.
 	 */
 	private static function campaigns_controller(): CampaignsController {
 		$store   = self::campaign_store();
-		$key     = (string) Secrets::get( 'encryption' );
-		$secret  = hash_hmac( 'sha256', 'bsc-chat-campaign-control', '' === $key ? 'no-key' : $key );
 		$outcome = new CampaignOutcome(
 			$store,
 			new CampaignResults(),
-			new ControlGroup( $secret, 0 ),
+			new ControlGroup( self::campaign_control_secret(), 0 ),
 			self::clock(),
 			static fn( array $customers, int $start, int $end ): array => self::campaign_sources()->purchases( $customers, $start, $end )
 		);
@@ -4658,7 +5067,9 @@ final class Module {
 			self::clock(),
 			self::ACCOUNT,
 			self::TEAM,
-			static fn( array $scope, string $campaign_id ): array => $outcome->handle( $scope, $campaign_id )
+			static fn( array $scope, string $campaign_id ): array => $outcome->handle( $scope, $campaign_id ),
+			self::campaign_limits(),
+			self::campaign_test_sink( ... )
 		);
 	}
 
@@ -4673,13 +5084,12 @@ final class Module {
 			'team'    => self::TEAM,
 			'channel' => 'whatsapp',
 		);
-		foreach ( self::campaign_store()->list( $scope, 'scheduled', 50 ) as $campaign ) {
-			try {
-				self::campaign_planner()->advance( $scope, $campaign->id );
-			} catch ( Throwable $error ) {
+		self::campaign_planner()->sweep(
+			$scope,
+			static function (): void {
 				self::contain( 'campaigns_advance_unavailable' );
 			}
-		}
+		);
 	}
 
 	/**
@@ -4980,6 +5390,57 @@ final class Module {
 		return $removed;
 	}
 
+	/**
+	 * Borra los dispositivos de una persona que ya no puede usar el chat (CNX06). Un fallo queda para el mantenimiento.
+	 *
+	 * Antes de la asignación inicial del equipo (OPS10) solo cuenta la pérdida del permiso: la falta de equipo no es una baja.
+	 *
+	 * @param int $user Persona.
+	 * @return int Dispositivos borrados.
+	 */
+	public static function forget_if_revoked( int $user ): int {
+		try {
+			$keeps = TeamMembership::pending()
+				? function_exists( 'user_can' ) && user_can( $user, 'bsc_chat_read' )
+				: self::member( $user, self::ACCOUNT, self::TEAM, self::CHANNEL );
+			return $keeps ? 0 : self::notify_store()->delete_user( $user );
+		} catch ( Throwable ) {
+			self::contain( 'notify_unavailable' );
+			return 0;
+		}
+	}
+
+	/**
+	 * Cambio de rol. Una cuenta recién creada no tiene roles anteriores ni dispositivos que borrar.
+	 *
+	 * @param int          $user Persona.
+	 * @param string       $role Rol nuevo.
+	 * @param list<string> $old_roles Roles anteriores.
+	 */
+	public static function forget_after_role_change( int $user, string $role = '', array $old_roles = array() ): void {
+		if ( array() !== $old_roles ) {
+			self::forget_if_revoked( $user );
+		}
+	}
+
+	/**
+	 * Repaso periódico de los dispositivos de quien perdió el permiso o salió del equipo por otra vía.
+	 *
+	 * No corre hasta completar la asignación inicial del equipo: antes nadie figura en él y se borrarían todos.
+	 *
+	 * @return int Dispositivos borrados.
+	 */
+	public static function forget_revoked_accounts(): int {
+		if ( ! function_exists( 'user_can' ) || TeamMembership::pending() ) {
+			return 0;
+		}
+		$removed = 0;
+		foreach ( self::notify_store()->subscribers() as $user ) {
+			$removed += self::forget_if_revoked( $user );
+		}
+		return $removed;
+	}
+
 	/** Preferencias, suscripciones y reclamos de los avisos. */
 	private static function notify_store(): NotifyStore {
 		$store = self::once( 'notify_store', static fn(): NotifyStore => new NotifyStore( self::db(), self::encryption() ) );
@@ -5008,7 +5469,9 @@ final class Module {
 					},
 					$team->save_shift( ... ),
 					$team->save_settings( ... ),
-					static fn( int $id ): array => self::people()
+					static fn( int $id ): array => self::people(),
+					static fn( DateTimeImmutable $at ): bool => self::holiday( $at ),
+					static fn( DateTimeImmutable $at ): bool => self::closed_day( $at )
 				);
 			}
 		);
@@ -5080,12 +5543,39 @@ final class Module {
 		$names = array_column( self::people(), 'name', 'user_id' );
 		$now   = self::clock()->now();
 		$ids   = array();
+		if ( self::closed_day( $now ) ) {
+			return $ids;
+		}
 		foreach ( self::team_store()->shifts( self::TEAM ) as $shift ) {
 			if ( isset( $names[ $shift->user_id ] ) && $shift->on_duty( $now ) && self::eligible( $shift->user_id, self::TEAM, $channel ) ) {
 				$ids[] = $shift->user_id;
 			}
 		}
 		return $ids;
+	}
+
+	/**
+	 * Festivo en Colombia según el calendario versionado. Sin calendario legible, no se descuenta ningún día.
+	 *
+	 * @param DateTimeImmutable $at Instante.
+	 */
+	private static function holiday( DateTimeImmutable $at ): bool {
+		try {
+			$calendar = self::once( 'store_calendar', static fn(): SeasonCalendar => SeasonCalendar::from_file( dirname( __DIR__ ) . '/config/calendario-co.php' ) );
+			return $calendar instanceof SeasonCalendar && $calendar->is_holiday( $at );
+		} catch ( Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Día sin atención. Que la tienda cierre en festivos lo decide BSC: apagado hasta que la opción
+	 * `bsc_chat_holidays_closed` valga `1`.
+	 *
+	 * @param DateTimeImmutable $at Instante.
+	 */
+	private static function closed_day( DateTimeImmutable $at ): bool {
+		return function_exists( 'get_option' ) && '1' === get_option( 'bsc_chat_holidays_closed' ) && self::holiday( $at );
 	}
 
 	/**
@@ -5426,7 +5916,8 @@ final class Module {
 		} catch ( Throwable $error ) {
 			throw new RuntimeException( 'alert_failed' );
 		}
-		if ( 0 === $result['notified'] && $result['failed'] > 0 ) {
+		// Sin supervisora disponible o con todo fallido, la espera queda pendiente y la pasada siguiente reintenta.
+		if ( NotifyTeam::reached_nobody( $result ) ) {
 			throw new RuntimeException( 'alert_failed' );
 		}
 	}
@@ -5472,6 +5963,8 @@ final class Module {
 				self::notify_store()->protect_legacy();
 				// SEC05: los dispositivos de una cuenta que ya no existe se borran.
 				self::forget_removed_accounts();
+				// CNX06: y los de quien perdió el permiso o dejó el equipo.
+				self::forget_revoked_accounts();
 			},
 			'sales_unavailable'  => static function (): void {
 				// Carritos con un intento de pedido vencido y sin pedido vuelven a cotizado (SALE04). Solo con el interruptor encendido.
@@ -6124,9 +6617,9 @@ final class Module {
 		if ( $user < 1 || self::ACCOUNT !== $account || self::TEAM !== $team || ! function_exists( 'user_can' ) || ! user_can( $user, 'bsc_chat_read' ) ) {
 			return false;
 		}
-		// Las instalaciones de un solo equipo conservan su ámbito. Una asignación explícita nunca se ignora.
-		$assigned = function_exists( 'get_user_option' ) ? get_user_option( 'bsc_chat_team_id', $user ) : false;
-		if ( false !== $assigned && $assigned !== $team && $assigned !== (string) $team ) {
+		// OPS10: pertenencia explícita; sin asignación no se hereda ningún equipo. WordPress siempre tiene `get_user_option`:
+		// la guarda solo cubre dobles mínimos sin almacén de asignaciones (véase la evidencia OPS10).
+		if ( function_exists( 'get_user_option' ) && ! TeamMembership::belongs( get_user_option( TeamMembership::OPTION, $user ), $team ) ) {
 			return false;
 		}
 		return in_array( $channel, self::CHANNELS, true ) || ( 'web' === $channel && self::web_on() );
@@ -6327,7 +6820,9 @@ final class Module {
 						'withdraw' => self::leave_contact()->withdraw( $sid ),
 						'save'     => self::leave_contact()->handle( $sid, self::TEAM, $input ),
 					},
-					self::web_evidence()
+					self::web_evidence(),
+					// VT12: foto de la visitante, solo con su bandera propia.
+					static fn( string $sid, string $key, ImageClip $clip ): string => self::web_photo( $sid, $key, $clip )
 				);
 			}
 		);

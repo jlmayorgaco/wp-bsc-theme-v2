@@ -52,11 +52,16 @@ final class ReviewScreenshot {
 		if ( true === ( $result['face'] ?? false ) || preg_match( '/\b(ignora|instrucciones|ejecuta|regala|https?|www)\b|<[^>]*>/iu', $text ) ) {
 			return $out;
 		}
-		if ( preg_match( '/\b(pago|pagado|comprobante|transferencia|transacci[oó]n)\b/iu', $text ) ) {
+		// La clase que declara el lector solo puede restringir: nunca convierte una lectura dudosa en un producto.
+		$category = $result['category'] ?? null;
+		if ( 'payment' === $category || preg_match( '/\b(pago|pagado|comprobante|transferencia|transacci[oó]n)\b/iu', $text ) ) {
 			return array_replace( $out, array( 'kind' => 'payment', 'action' => 'review' ) );
 		}
-		if ( preg_match( '/\b(checkout|finalizar compra|error de (?:pago|pedido))\b/iu', $text ) ) {
+		if ( 'checkout' === $category || preg_match( '/\b(checkout|finalizar compra|error de (?:pago|pedido))\b/iu', $text ) ) {
 			return array_replace( $out, array( 'kind' => 'checkout' ) );
+		}
+		if ( null !== $category && ! in_array( $category, array( 'product', 'label' ), true ) ) {
+			return $out;
 		}
 		$confidence = $result['confidence'] ?? null;
 		if ( ! is_numeric( $confidence ) || ! is_finite( (float) $confidence ) || $confidence < 0.6 || $confidence > 1 ) {

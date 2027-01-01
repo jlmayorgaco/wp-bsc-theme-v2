@@ -72,6 +72,11 @@ final class Assets {
 		$css   = Screens::root() . '/assets/css/';
 		wp_enqueue_style( 'bsc-chat-tokens', $base . 'css/tokens.css', array(), self::version( $css . 'tokens.css' ) );
 		wp_enqueue_style( 'bsc-chat-spa', $base . 'css/app.css', array( 'bsc-chat-tokens' ), self::version( $css . 'app.css' ) );
+		// CNX06/UX14: suscripción a avisos y registro del worker. Va antes del paquete, que lo usa desde Inicio.
+		wp_enqueue_script( 'bsc-chat-notify', $base . 'js/notify.js', array(), self::version( Screens::root() . '/assets/js/notify.js' ), true );
+		if ( function_exists( 'wp_add_inline_script' ) && Manifest::allowed() ) {
+			wp_add_inline_script( 'bsc-chat-notify', 'window.bscChatDevice = ' . json_encode( Manifest::device_config(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR ) . ';', 'before' );
+		}
 		wp_enqueue_script( 'bsc-chat-spa', $base . 'app/app.js', $asset['dependencies'], $asset['version'], true );
 		// PERF01: lo que WordPress y WooCommerce encolan para sus propias pantallas se retira al final, cuando ya todos encolaron.
 		if ( function_exists( 'add_action' ) ) {

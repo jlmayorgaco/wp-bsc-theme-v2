@@ -118,6 +118,25 @@ function c4_domain(): void {
 	c4_check( ! $revoked->is_active() && 5 === $revoked->revoked_by && $one->is_active(), 'Revocar devuelve otro valor.' );
 	c4_throws( static fn() => $revoked->revoked( 6, c4_at( '2026-12-21T12:00:00' ) ), 'link_already_revoked', 'revocar dos veces' );
 	c4_throws( static fn() => $one->revoked( 0, $now ), 'invalid_thread_link', 'revocar sin actor' );
+
+	// Revocación del sistema (desvinculación o retirada de la identidad): la lee el almacén real, sin cliente y con cero.
+	$store   = ( new ReflectionClass( \BSC\Chat\Infrastructure\Store\ThreadLinks::class ) )->newInstanceWithoutConstructor();
+	$hydrate = new ReflectionMethod( $store, 'hydrate' );
+	$row     = array(
+		'id'          => str_repeat( 'c', 32 ),
+		'thread_a'    => 'aa-1',
+		'channel_a'   => 'whatsapp',
+		'thread_b'    => 'zz-2',
+		'channel_b'   => 'web',
+		'proof'       => ThreadLink::PROOF_ACCOUNT,
+		'customer_id' => null,
+		'linked_at'   => (string) $now->getTimestamp(),
+		'revoked_at'  => (string) ( $now->getTimestamp() + 60 ),
+		'revoked_by'  => '0',
+	);
+	$system  = $hydrate->invoke( $store, $row );
+	c4_check( ! $system->is_active() && 0 === $system->revoked_by && null === $system->customer_id, 'Lee la revocación del sistema.' );
+	c4_throws( static fn() => $hydrate->invoke( $store, array( 'revoked_at' => null, 'revoked_by' => null ) + $row ), 'invalid_thread_link', 'activo por cuenta sin cliente' );
 	echo "CX04 dominio: vínculo.\n";
 }
 

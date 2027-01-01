@@ -168,7 +168,47 @@ final readonly class NotifyInterested {
 	}
 
 	/**
-	 * Cierra el interés (compra, retiro del permiso o vigencia) y cancela el trabajo pendiente.
+	 * Concilia la respuesta del transporte. Un rechazo claro devuelve la fila a `scheduled` para reintentar el mismo
+	 * trabajo, salvo que durante el envío llegara un cierre: entonces cierra con ese motivo, aunque la agenda ya hubiera
+	 * cancelado el trabajo (la baja lo hace). Un éxito o una respuesta dudosa la dejan avisada y no se repite.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito autorizado por el servidor.
+	 * @param string                                     $id Interés.
+	 * @param string                                     $outcome `sent`, `failed`, `aborted` o `ambiguous`.
+	 * @return string `sent`, `uncertain`, `released` o `not_held`.
+	 */
+	public function finished( array $scope, string $id, string $outcome ): string {
+		return $this->store->transaction(
+			function () use ( $scope, $id, $outcome ): string {
+				$row = $this->store->find( $scope, $id );
+				if ( null === $row || 'notified' !== ( $row['status'] ?? null ) || ! isset( $row['job_id'] ) || isset( $row['delivery'] ) ) {
+					return 'not_held';
+				}
+				$result   = $this->agenda->settle( $scope, $row['job_id'], $outcome );
+				$rejected = 'failed' === $outcome || 'aborted' === $outcome;
+				if ( $rejected && isset( $row['close_reason'] ) ) {
+					// Sin efecto si el trabajo ya estaba cancelado.
+					$this->agenda->cancel_restock( $scope, $row['job_id'], $row['close_reason'] );
+					$row['status'] = $row['close_reason'];
+				} elseif ( 'released' === $result ) {
+					$row['status'] = 'scheduled';
+				} elseif ( 'not_held' !== $result ) {
+					$row['delivery'] = $result;
+				} elseif ( $rejected ) {
+					return $result;
+				} else {
+					// La agenda ya no retiene el trabajo, pero el aviso pudo salir: un rechazo tardío no debe reabrirlo.
+					$row['delivery'] = 'sent' === $outcome ? 'sent' : 'uncertain';
+				}
+				$this->store->save( $scope, $row );
+				return $result;
+			}
+		);
+	}
+
+	/**
+	 * Cierra el interés (compra, retiro del permiso o vigencia) y cancela el trabajo pendiente. Con el envío en curso la
+	 * fila sigue `notified` y solo guarda el primer motivo, que {@see self::finished()} aplica si el transporte falla.
 	 *
 	 * @param array{account:int,team:int,channel:string} $scope Ámbito autorizado por el servidor.
 	 * @param string                                     $id Interés.
@@ -182,6 +222,11 @@ final readonly class NotifyInterested {
 		$this->store->transaction(
 			function () use ( $scope, $id, $reason ): void {
 				$row = $this->store->find( $scope, $id );
+				if ( null !== $row && 'notified' === ( $row['status'] ?? null ) && ! isset( $row['delivery'] ) ) {
+					$row['close_reason'] ??= $reason;
+					$this->store->save( $scope, $row );
+					return;
+				}
 				if ( null === $row || ! in_array( $row['status'] ?? null, array( 'active', 'scheduled' ), true ) ) {
 					return;
 				}

@@ -9,6 +9,7 @@ import { Header } from './Header.jsx';
 import { Search, useSearchShortcut } from './Search.jsx';
 import { Nav } from './Nav.jsx';
 import { Empty, Forbidden, RouteState } from './States.jsx';
+import { startWorker, tellWorker } from './pwa.js';
 import { createSession, purgeSession } from '../sections/conversations/store.js';
 import { clearAssistantDraft } from '../sections/assistant/Assistant.jsx';
 import { clearNames } from '../sections/conversations/List.jsx';
@@ -138,6 +139,11 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       window.removeEventListener('pointerdown', onPointer, true);
     };
   }, []);
+
+  useEffect(startWorker, []);
+  // CNX06: con la cola de la tienda vacía, los avisos de espera ya mostrados en este dispositivo sobran.
+  const waiting = demo ? undefined : control.summary?.attention?.waiting;
+  useEffect(() => { if (waiting === 0) tellWorker('bsc-chat:clear'); }, [waiting]);
 
   // El primer rol se anuncia al suscribir el tema, antes de que este efecto escuche: se lee una vez.
   useEffect(() => {
@@ -303,7 +309,11 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       // La purga de la demostración también sale por el canal de la tienda: se descarta su caché y la de las demás pestañas.
       if (storeLive !== live) storeLive.purge();
       if (demoRef.current) closeDemo('Se cerró la demostración porque tu acceso cambió.', false);
-      else setWave((now) => now + 1);
+      else {
+        // Permiso retirado en la tienda: el dispositivo tampoco conserva la suscripción. El servidor ya la borra.
+        tellWorker('bsc-chat:logout');
+        setWave((now) => now + 1);
+      }
     }
   }, [session, control.error]);
   // Otra pestaña perdió el permiso: aquí se purga igual que con un 403 propio (el transporte ya olvidó lo suyo).
@@ -355,6 +365,8 @@ export function Shell({ config, client: storeClient, live: storeLive, views }) {
       live.purge();
       if (storeLive !== live) storeLive.purge();
       live.destroy();
+      // CNX06/UX14: el dispositivo no conserva cachés, suscripción ni avisos de quien sale.
+      tellWorker('bsc-chat:logout');
       if (demoRef.current) {
         // Se intenta borrar la ejecución antes de salir; si el clic ya navegó, caduca sola. La tienda deja de consultar también.
         storeClient.del('simulation/runs/' + demoRef.current.run_id, { confirm: true }).catch(() => {});

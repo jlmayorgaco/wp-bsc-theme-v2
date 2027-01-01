@@ -73,9 +73,11 @@ final class ChooseChannel {
 	 * @param \Closure               $facts `fn( string $campaign, string $person ): array` con la evidencia vigente.
 	 * @param \Closure|null          $audit `fn( string $campaign, string $person, string $channel, string $reason ): void`. Deja el motivo
 	 *                               de cada decisión; un fallo suyo nunca cambia la decisión.
+	 * @param \Closure|null          $gate `fn( string $campaign, string $person ): string` motivo que impide CUALQUIER canal (grupo de
+	 *                               control, tope compartido) o ''. Se consulta en cada elección, también en el respaldo por correo.
 	 * @throws InvalidArgumentException Si falta una función del libro.
 	 */
-	public function __construct( array $ledger, private readonly \Closure $facts, private readonly ?\Closure $audit = null ) {
+	public function __construct( array $ledger, private readonly \Closure $facts, private readonly ?\Closure $audit = null, private readonly ?\Closure $gate = null ) {
 		foreach ( self::REQUIRED as $name ) {
 			if ( ! ( $ledger[ $name ] ?? null ) instanceof \Closure ) {
 				throw new InvalidArgumentException( 'ledger_incomplete' );
@@ -122,7 +124,7 @@ final class ChooseChannel {
 				}
 			}
 			$rejected = ( $this->ledger['rejected'] )( $key );
-			$pick     = $this->pick( $this->read( $campaign, $person ), is_array( $rejected ) ? $rejected : array() );
+			$pick     = $this->gated( $campaign, $person, $this->pick( $this->read( $campaign, $person ), is_array( $rejected ) ? $rejected : array() ) );
 			if ( '' === $pick['channel'] ) {
 				return $this->recorded( $campaign, $person, $this->refusal( $pick['reason'] ) );
 			}
@@ -140,7 +142,7 @@ final class ChooseChannel {
 				'channel' => $pick['channel'],
 			);
 			// Segunda revisión con la reserva en la mano: una baja o una incidencia que llegó en medio gana la carrera.
-			$again = $this->pick( $this->read( $campaign, $person ), is_array( $rejected ) ? $rejected : array() );
+			$again = $this->gated( $campaign, $person, $this->pick( $this->read( $campaign, $person ), is_array( $rejected ) ? $rejected : array() ) );
 			if ( $again['channel'] !== $pick['channel'] ) {
 				$this->drop( $key, 'released' );
 				return $this->recorded( $campaign, $person, $this->refusal( '' === $again['channel'] ? $again['reason'] : 'changed' ) );
@@ -185,6 +187,32 @@ final class ChooseChannel {
 		}
 		unset( $this->held[ $key ] );
 		return true === $ok ? $state : 'not_held';
+	}
+
+	/**
+	 * Aplica la compuerta común a todos los canales. Una compuerta que falla no deja pasar nada.
+	 *
+	 * @param string                               $campaign Campaña.
+	 * @param string                               $person Persona.
+	 * @param array{channel:string,reason:string} $pick Canal candidato.
+	 * @return array{channel:string,reason:string}
+	 */
+	private function gated( string $campaign, string $person, array $pick ): array {
+		if ( '' === $pick['channel'] || null === $this->gate ) {
+			return $pick;
+		}
+		try {
+			$why = ( $this->gate )( $campaign, $person );
+		} catch ( Throwable ) {
+			$why = 'error';
+		}
+		if ( '' === $why ) {
+			return $pick;
+		}
+		return array(
+			'channel' => '',
+			'reason'  => is_string( $why ) ? $why : 'error',
+		);
 	}
 
 	/**

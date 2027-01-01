@@ -3,8 +3,9 @@ info:
   title: BSC Conversaciones · MKT01 Campañas y segmentos
   version: 0.1.0
   description: >-
-    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Seis rutas para crear una campaña con un
-    segmento, armar su audiencia, programarla, consultarla y cancelarla. Ninguna ruta recibe ni devuelve datos de una persona
+    Ampliación versionada del contrato base (openapi.yaml, que no se modifica). Rutas para crear y editar una campaña con un
+    segmento, armar su audiencia, revisarla, probar el texto en un depósito local, programarla, pausarla, reanudarla,
+    reprogramarla, duplicarla, archivarla, consultarla y cancelarla. Ninguna ruta recibe ni devuelve datos de una persona
     (identidad, hilo, teléfono, correo): la audiencia sale del segmento y de la autorización de marketing vigente por canal, y
     la respuesta solo trae conteos y motivos. Toda salida pasa por la agenda de contactos de OUT02. El canal es WhatsApp; el
     horario permitido es de 9:00 a 19:00 en America/Bogota y fuera de él la salida se aplaza. El texto debe incluir cómo darse
@@ -98,6 +99,155 @@ paths:
         '401': { description: Sesión vencida. }
         '403': { description: Sin acceso al equipo. }
         '404': { description: No existe en este equipo. }
+    put:
+      operationId: Campaigns_update
+      x-wp-capability: bsc_chat_followup
+      x-descriptor: plugins/bsc-chat/routes/campaigns.php
+      summary: Edita una campaña sin programar; vuelve a borrador y pierde la audiencia
+      parameters:
+        - { name: campaign_id, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, name, kind, days, body, send_at]
+              properties:
+                version: { type: integer, minimum: 1, maximum: 4294967295, description: Versión que la persona vio. }
+                name: { type: string, minLength: 1, maxLength: 80 }
+                kind: { $ref: '#/components/schemas/SegmentKind' }
+                days: { type: integer, minimum: 1, maximum: 730 }
+                product_id: { type: integer, minimum: 1, maximum: 2147483647, description: Obligatorio solo con bought_product. }
+                category_id: { type: integer, minimum: 1, maximum: 2147483647, description: Obligatorio solo con bought_category. }
+                body: { type: string, minLength: 1, maxLength: 1000, description: "Debe incluir la palabra BAJA y no dejar marcadores `[[ ]]` o `{{ }}` sin rellenar." }
+                send_at: { type: string, format: date-time, minLength: 20, maxLength: 32, description: Con zona horaria; no en el pasado ni a más de 90 días. }
+      responses:
+        '200':
+          description: Campaña en borrador con la versión nueva.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Campaign' }
+        '400': { description: Segmento, texto, hora o nombre inválidos. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '404': { description: No existe en este equipo. }
+        '409': { description: Versión obsoleta o estado que ya no se edita (programada, en pausa o cerrada). }
+  /campaigns/{campaign_id}/lifecycle:
+    post:
+      operationId: Campaigns_lifecycle
+      x-wp-capability: bsc_chat_followup
+      x-descriptor: plugins/bsc-chat/routes/campaigns.php
+      summary: Pausa, reanuda, reprograma, archiva o duplica
+      description: >-
+        `pause` cancela los contactos pendientes y deja para conciliar los que están en curso. `reschedule` (solo en pausa)
+        exige `send_at`. `resume` crea un contacto nuevo solo para quien quedó pendiente y vuelve a pasar las compuertas.
+        `archive` es idempotente y solo admite borrador, lista, completada o cancelada sin envíos por conciliar (409 mientras
+        quede alguno). `duplicate` crea un borrador sin audiencia, envíos, aprobación ni control.
+      parameters:
+        - { name: campaign_id, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, action]
+              properties:
+                version: { type: integer, minimum: 1, maximum: 4294967295, description: Versión que la persona vio. }
+                action: { type: string, enum: [pause, resume, reschedule, archive, duplicate] }
+                send_at: { type: string, format: date-time, minLength: 20, maxLength: 32, description: Obligatorio solo con reschedule. }
+      responses:
+        '200':
+          description: "Siempre `status` y `campaign`; al pausar, además `cancelled_jobs` e `in_flight`."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, campaign]
+                properties:
+                  status: { type: string, enum: [paused, scheduled, exists, archived, duplicated] }
+                  campaign: { $ref: '#/components/schemas/Campaign' }
+                  cancelled_jobs: { type: integer, minimum: 0 }
+                  in_flight: { type: integer, minimum: 0 }
+                  scheduled: { type: integer, minimum: 0 }
+                  skipped: { type: object, additionalProperties: { type: integer, minimum: 0 } }
+                  due_at: { type: [string, 'null'], format: date-time }
+        '400': { description: Cuerpo inválido, o reprogramar sin hora válida. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '404': { description: No existe en este equipo. }
+        '409': { description: Versión obsoleta, estado que no admite la orden o compuerta que la bloquea (ver la vista previa). }
+        '503': { description: No se pudieron releer las compras o las respuestas. }
+  /campaigns/{campaign_id}/preview:
+    get:
+      operationId: Campaigns_preview
+      x-wp-capability: bsc_chat_followup
+      x-descriptor: plugins/bsc-chat/routes/campaigns.php
+      summary: Lo que pasaría al programar, sin escribir nada
+      parameters:
+        - { name: campaign_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Conteos, costo y motivo de bloqueo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audience, excluded, control, recipients, blocked, estimated_cost, budget, max_recipients]
+                properties:
+                  audience: { type: integer, minimum: 0 }
+                  excluded: { type: [object, array], description: "Personas fuera por motivo; lista vacía si no hay ninguna." }
+                  control: { type: integer, minimum: 0 }
+                  recipients: { type: integer, minimum: 0 }
+                  blocked:
+                    type: string
+                    enum: ['', budget_missing, limit_missing, limit_exceeded, budget_exceeded, template_missing, template_not_approved, template_changed, control_invalid, approval_unavailable]
+                  estimated_cost: { type: [integer, 'null'], description: Pesos colombianos; null sin costo por mensaje configurado. }
+                  budget: { type: [integer, 'null'] }
+                  max_recipients: { type: [integer, 'null'] }
+        '400': { description: Marcador de ruta o consulta no válidos. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '404': { description: No existe en este equipo. }
+        '409': { description: Sin audiencia armada. }
+        '503': { description: No se pudieron releer las compras o las respuestas. }
+  /campaigns/{campaign_id}/test:
+    post:
+      operationId: Campaigns_test
+      x-wp-capability: bsc_chat_followup
+      x-descriptor: plugins/bsc-chat/routes/campaigns.php
+      summary: Guarda el texto en el depósito local de pruebas; no envía nada
+      parameters:
+        - { name: campaign_id, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionBody' }
+      responses:
+        '200':
+          description: Texto capturado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, destination, body]
+                properties:
+                  status: { type: string, enum: [captured] }
+                  destination: { type: string, enum: [local_sink] }
+                  body: { type: string }
+        '400': { description: Cuerpo inválido. }
+        '401': { description: Sesión vencida. }
+        '403': { description: Sin acceso al equipo. }
+        '404': { description: No existe en este equipo. }
+        '409': { description: Versión obsoleta o campaña archivada. }
+        '503': { description: El depósito local no respondió. }
   /campaigns/{campaign_id}/audience:
     post:
       operationId: Campaigns_audience
@@ -138,8 +288,10 @@ paths:
       x-descriptor: plugins/bsc-chat/routes/campaigns.php
       summary: Agenda un contacto por persona en la agenda de OUT02
       description: >-
-        Relee autorización y compras de cada persona. Quien pidió la baja, perdió el permiso o compró después de armar la
-        audiencia queda fuera (skipped) con su motivo. La salida se aplaza al horario permitido. Repetir devuelve exists.
+        Relee autorización, compras y respuestas de cada persona. Quien pidió la baja, perdió el permiso, compró o respondió
+        después de armar la audiencia, o cae en el grupo de control, queda fuera (skipped) con su motivo. Antes de escribir
+        comprueba presupuesto, tope de personas y plantilla aprobada. La salida se aplaza al horario permitido. Repetir
+        devuelve exists.
       parameters:
         - { name: campaign_id, in: path, required: true, schema: { type: string } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
@@ -161,7 +313,7 @@ paths:
                   scheduled: { type: integer, minimum: 0 }
                   skipped:
                     type: object
-                    description: Personas dejadas fuera por motivo (permission_missing, purchased, agenda_rejected).
+                    description: Personas dejadas fuera por motivo (permission_missing, purchased, replied, control_group, agenda_rejected).
                     additionalProperties: { type: integer, minimum: 0 }
                   due_at: { type: [string, 'null'], format: date-time }
                   campaign: { $ref: '#/components/schemas/Campaign' }
@@ -169,8 +321,8 @@ paths:
         '401': { description: Sesión vencida. }
         '403': { description: Sin acceso al equipo. }
         '404': { description: No existe en este equipo. }
-        '409': { description: Versión obsoleta o sin audiencia armada. }
-        '503': { description: No se pudieron releer las compras; no se programó a nadie. }
+        '409': { description: "Versión obsoleta, sin audiencia armada, salida vencida o compuerta de presupuesto, tope, plantilla o control." }
+        '503': { description: No se pudieron releer las compras o las respuestas; no se programó a nadie. }
   /campaigns/{campaign_id}/cancel:
     post:
       operationId: Campaigns_cancel
@@ -212,9 +364,9 @@ paths:
       description: >-
         Compara por asignación (intención de tratar) con una ventana de atribución de 30 días desde `send_at`. Solo cuentan
         compras de la audiencia, con importe entero no negativo y un pedido una sola vez. Sin audiencia armada, o antes del
-        envío, o con la campaña fuera de los estados programada y completada, responde 200 sin cifras: `groups`, `lift`, `z`,
-        `significant` e `ignored` van en null y `reason` dice por qué (`no_audience` o `not_started`). Hoy el envío no aparta
-        a nadie (`control_held` falso): no se calcula ningún aumento significativo. Con un grupo de menos de 30 personas
+        envío, o con la campaña fuera de los estados programada, en pausa y completada, responde 200 sin cifras: `groups`,
+        `lift`, `z`, `significant` e `ignored` van en null y `reason` dice por qué (`no_audience` o `not_started`). El control
+        es el que quedó guardado al programar (`control_held` verdadero si lo hubo). Con un grupo de menos de 30 personas
         `significant` es null y `reason` es `sample_too_small`. Si alguien del control recibió el mensaje, `contaminated` es
         verdadero y no se declara significancia. La ruta solo se registra si el módulo entrega el cálculo; sin él no existe.
       parameters:
@@ -234,7 +386,7 @@ components:
   schemas:
     CampaignState:
       type: string
-      enum: [draft, ready, scheduled, completed, cancelled]
+      enum: [draft, ready, scheduled, paused, completed, cancelled, archived]
     SegmentKind:
       type: string
       enum: [bought_product, bought_category, lapsed, points_expiring, asked_not_bought]
@@ -303,7 +455,7 @@ components:
           properties:
             from: { type: string, format: date-time }
             days: { type: integer, const: 30 }
-        control_held: { type: boolean, description: Siempre falso hoy; el envío no aparta un grupo de control. }
+        control_held: { type: boolean, description: Verdadero si al programar quedó al menos una persona en el control. }
     CampaignGroup:
       type: object
       required: [size, sent, buyers, orders, revenue, conversion, revenue_per_person]

@@ -143,6 +143,38 @@ final readonly class ScheduleFollowup {
 	}
 
 	/**
+	 * Registra en la agenda lo que respondió el transporte. Solo un trabajo retenido (`held`) admite cierre.
+	 *
+	 * Sin este cierre un contacto ya enviado seguía retenido y ocupaba el cupo de promociones de la persona sin límite.
+	 * `sent` deja de ocuparlo al pasar la ventana semanal. Cualquier respuesta que no sea un éxito o un fallo claro queda
+	 * `uncertain`: sigue ocupando el cupo y no se reenvía hasta conciliar. `failed` y `aborted` conservan la retención para
+	 * reintentar el mismo trabajo, sin crear otro.
+	 *
+	 * @param array{account:int,team:int,channel:string} $scope Ámbito verificado.
+	 * @param string                                     $id Trabajo.
+	 * @param string                                     $outcome `sent`, `failed`, `aborted` o `ambiguous`.
+	 * @return string `sent`, `uncertain`, `released` o `not_held`.
+	 */
+	public function settle( array $scope, string $id, string $outcome ): string {
+		return $this->store->transaction(
+			function () use ( $scope, $id, $outcome ): string {
+				$job = $this->store->find( $scope, $id );
+				if ( null === $job || 'held' !== ( $job['status'] ?? null ) ) {
+					return 'not_held';
+				}
+				if ( 'failed' === $outcome || 'aborted' === $outcome ) {
+					return 'released';
+				}
+				$job['status'] = 'sent' === $outcome ? 'sent' : 'uncertain';
+				$job['reason'] = 'sent' === $outcome ? 'delivered' : 'reconcile';
+				$job['version'] = (int) $job['version'] + 1;
+				$this->store->save_job( $scope, $job );
+				return $job['status'];
+			}
+		);
+	}
+
+	/**
 	 * Cierra una reserva de reposición si la suscripción dejó de ser válida.
 	 *
 	 * @param array{account:int,team:int,channel:string} $scope Ámbito del canal.

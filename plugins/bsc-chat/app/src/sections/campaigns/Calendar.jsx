@@ -10,8 +10,11 @@ import { bogotaYmd } from './Builder.jsx';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const WEEKDAYS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
-const ACTIVE = ['draft', 'ready', 'scheduled'];
+const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', paused: 'En pausa', completed: 'Terminada', cancelled: 'Cancelada', archived: 'Archivada' };
+const ACTIVE = ['draft', 'ready', 'scheduled', 'paused'];
+/** Lo cancelado o archivado no ocupa el calendario: ya no va a salir. */
+const HIDDEN = ['cancelled', 'archived'];
+const clock = (iso) => (Number.isNaN(Date.parse(iso)) ? '' : new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)));
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (year, month, day) => year + '-' + pad(month + 1) + '-' + pad(day);
@@ -139,7 +142,7 @@ export function Calendar({ config, client }) {
   const canNext = index < last * 12 + 11;
   const monthKey = view.year + '-' + pad(view.month + 1);
   const monthDates = dates.filter((date) => date.date.startsWith(monthKey));
-  const monthCampaigns = items.filter((item) => item.state !== 'cancelled' && bogotaYmd(Date.parse(item.send_at)).startsWith(monthKey));
+  const monthCampaigns = items.filter((item) => !HIDDEN.includes(item.state) && bogotaYmd(Date.parse(item.send_at)).startsWith(monthKey));
 
   function move(delta) {
     const next = new Date(Date.UTC(view.year, view.month + delta, 1));
@@ -223,7 +226,7 @@ export function Calendar({ config, client }) {
           if (cell.blank) return <li key={cell.key} className="bsc-cal__blank" aria-hidden="true" />;
           const commercial = dates.filter((date) => date.date === cell.ymd);
           const holiday = holidays[cell.ymd];
-          const here = items.filter((item) => item.state !== 'cancelled' && bogotaYmd(Date.parse(item.send_at)) === cell.ymd);
+          const here = items.filter((item) => !HIDDEN.includes(item.state) && bogotaYmd(Date.parse(item.send_at)) === cell.ymd);
           const clash = collisionDays.get(cell.ymd);
           const empty = !commercial.length && !holiday && !here.length;
           return (
@@ -251,6 +254,7 @@ export function Calendar({ config, client }) {
                   <li key={item.id} className="bsc-cal__campaign" data-campaign={item.id} data-state={item.state} data-clash={clash && clash.list.includes(item) ? 'true' : undefined}>
                     <a href={'#/campanas/' + encodeURIComponent(item.id)}>{item.name}</a>
                     <small>{STATES[item.state] || 'Desconocido'}</small>
+                    <small data-time="">{clock(item.send_at)} hora de Bogotá</small>
                   </li>
                 ))}
                 {clash ? <li className="bsc-cal__clash" data-clash-note="">Solapamiento: misma audiencia este día.</li> : null}

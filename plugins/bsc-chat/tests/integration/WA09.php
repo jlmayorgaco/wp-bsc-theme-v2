@@ -83,6 +83,10 @@ try {
 		wa09_check( true === $conn->query( strtr( $ddl[ $table ], array( '{prefix}' => $prefix, '{charset}' => 'utf8mb4', '{collate}' => 'utf8mb4_unicode_ci' ) ) ), 'crear ' . $table );
 		$owned[] = $table;
 	}
+	// Desvincular también retira los vínculos entre canales (CRM04).
+	$postsale = require __DIR__ . '/../../migrations/018_postsale.php';
+	wa09_check( true === $conn->query( strtr( $postsale['thread_links'], array( '{prefix}' => $prefix, '{charset}' => 'utf8mb4', '{collate}' => 'utf8mb4_unicode_ci' ) ) ), 'crear thread_links' );
+	$owned[] = 'thread_links';
 	$db = new Wa09Db( $conn, $prefix );
 	$work = new UnitOfWork( $db );
 	$crypto = new Encryption( 'test', array( 'test' => str_repeat( 'e', 32 ) ), str_repeat( 'h', 32 ) );
@@ -172,6 +176,35 @@ try {
 	wa09_check( ! $store->unlink( $t11, 2 ) && $store->unlink( $t11, 1 ), 'desvinculación valida versión' );
 	wa09_check( $store->unlink( $t11, 1 ), 'repetir revocación no cambia el resultado' );
 	wa09_check( '0' === $db->get_var( $db->prepare( "SELECT COUNT(*) FROM `{$prefix}bsc_chat_identities` WHERE id=%s AND customer_id IS NOT NULL", $id11 ) ), 'sin acceso tras desvincular' );
+	// CRM04: desvincular retira los vínculos por código (sin cuenta) y con cuenta, y no toca los de otra identidad.
+	$pair = static function ( ?int $customer ) use ( $fixture, $db, $prefix ): array {
+		[ $mine, $mine_id ] = $fixture();
+		[ $web, $web_id ] = $fixture();
+		wa09_check( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_identities` SET channel='web' WHERE id=%s", $web_id ) ), 'extremo web' );
+		$ends = array( $mine => 'whatsapp', $web => 'web' );
+		ksort( $ends, SORT_STRING );
+		[ $a, $b ] = array_keys( $ends );
+		$link = bin2hex( random_bytes( 16 ) );
+		$account = null === $customer ? 'NULL' : (string) $customer;
+		wa09_check( 1 === $db->query( $db->prepare( "INSERT INTO `{$prefix}bsc_chat_thread_links` (id,thread_a,channel_a,thread_b,channel_b,proof,customer_id,linked_at) VALUES (%s,%s,%s,%s,%s,%s,{$account},UNIX_TIMESTAMP())", $link, $a, $ends[ $a ], $b, $ends[ $b ], null === $customer ? 'code' : 'account' ) ), 'vínculo' );
+		if ( null !== $customer ) {
+			wa09_check( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_identities` SET customer_id=%d,verified_at=UTC_TIMESTAMP() WHERE id=%s", $customer, $mine_id ) ), 'cuenta del hilo' );
+		}
+		return array( $mine, $link );
+	};
+	$links_where = static fn( string $link, string $condition ): string => (string) $db->get_var( $db->prepare( "SELECT COUNT(*) FROM `{$prefix}bsc_chat_thread_links` WHERE id=%s AND {$condition}", $link ) );
+	[ $by_code, $code_link ] = $pair( null );
+	[ $by_account, $account_link ] = $pair( 88 );
+	[ , $other_link ] = $pair( 99 );
+	foreach ( array( 'por código sin cuenta' => array( $by_code, $code_link ), 'con cuenta' => array( $by_account, $account_link ) ) as $label => $case ) {
+		wa09_check( $store->unlink( $case[0], 1 ), 'desvincular ' . $label );
+		wa09_check( '1' === $links_where( $case[1], 'revoked_at IS NOT NULL AND customer_id IS NULL' ), 'vínculo retirado ' . $label );
+		// Fecha centinela: dos llamadas en el mismo segundo no distinguirían si se conserva.
+		wa09_check( 1 === $db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_thread_links` SET revoked_at=1000 WHERE id=%s", $case[1] ) ), 'fecha centinela ' . $label );
+		wa09_check( $store->unlink( $case[0], 1 ), 'repetir ' . $label );
+		wa09_check( '1' === $links_where( $case[1], 'revoked_at=1000 AND customer_id IS NULL' ), 'repetir conserva la fecha ' . $label );
+	}
+	wa09_check( '1' === $links_where( $other_link, 'revoked_at IS NULL AND customer_id=99' ), 'vínculo de otra identidad intacto' );
 	[ $t12, $id12 ] = $fixture();
 	$token = $store->issue( $t12, 1, 'generacion@example.org' )['token'];
 	$db->query( $db->prepare( "UPDATE `{$prefix}bsc_chat_threads` SET generation=2 WHERE id=%s", $t12 ) );

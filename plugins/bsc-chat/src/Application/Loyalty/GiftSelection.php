@@ -78,10 +78,11 @@ final readonly class GiftSelection {
 	}
 
 	/**
-	 * Devuelve únicamente referencias públicas vigentes.
+	 * Devuelve únicamente referencias públicas vigentes. Es lo que ve quien recibe el regalo: sin precio, moneda ni
+	 * presupuesto.
 	 *
 	 * @param string $token Token opaco compartido por el comprador.
-	 * @return list<array{id:int,label:string,url:string,cents:int,currency:string}>
+	 * @return list<array{id:int,label:string,url:string}>
 	 * @throws OperationRejected Si el enlace o las ofertas ya no son válidos.
 	 */
 	public function open( #[\SensitiveParameter] string $token ): array {
@@ -104,7 +105,7 @@ final readonly class GiftSelection {
 	 * @param array<array-key,mixed> $ids Referencias recuperadas del registro o del comando.
 	 * @param int                    $budget Presupuesto en centavos.
 	 * @param int                    $date Fecha límite.
-	 * @return list<array{id:int,label:string,url:string,cents:int,currency:string}>
+	 * @return list<array{id:int,label:string,url:string}>
 	 * @throws OperationRejected Si alguna referencia no es válida.
 	 */
 	private function offers( array $ids, int $budget, int $date ): array {
@@ -124,11 +125,9 @@ final readonly class GiftSelection {
 			}
 			$seen[ $id ] = true;
 			$result[]    = array(
-				'id'       => $id,
-				'label'    => $offer->label,
-				'url'      => $offer->url,
-				'cents'    => $offer->price->cents,
-				'currency' => $offer->price->currency,
+				'id'    => $id,
+				'label' => $offer->label,
+				'url'   => $offer->url,
 			);
 		}
 		return $result;

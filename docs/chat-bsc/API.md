@@ -134,11 +134,12 @@ Inventario de [`contratos/registro.json`](contratos/registro.json). Lo contrasta
 | [`IA13.yaml`](contratos/IA13.yaml) | IA13 | extension | `Knowledge_answer`, `Knowledge_close`, `Knowledge_create`, `Knowledge_delete`, `Knowledge_gaps`, `Knowledge_get`, `Knowledge_list`, `Knowledge_update` | `routes/knowledge.php` |
 | [`IA27.yaml`](contratos/IA27.yaml) | IA27 | extension | `Scripts_approve`, `Scripts_compare`, `Scripts_draft`, `Scripts_get`, `Scripts_list`, `Scripts_preview`, `Scripts_publish`, `Scripts_retire`, `Scripts_revert`, `Scripts_revoke` | `routes/scripts.php` |
 | [`IA23.yaml`](contratos/IA23.yaml) | IA23 | internal | — | — |
+| [`IA33.yaml`](contratos/IA33.yaml) | IA33 | extension | `Media_view` | `routes/media.php` |
 | [`InboxPage.yaml`](contratos/InboxPage.yaml) | PERF03 | schema | — | — |
 | [`Sincronizacion.yaml`](contratos/Sincronizacion.yaml) | CAN05 | schema | — | — |
 | [`CapacidadesCanal.yaml`](contratos/CapacidadesCanal.yaml) | CAN06 | schema | — | — |
 | [`NEG09.yaml`](contratos/NEG09.yaml) | NEG09 | extension | `Demand_lost`, `Demand_objections` | `routes/demand.php` |
-| [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_list`, `Campaigns_results`, `Campaigns_schedule` | `routes/campaigns.php` |
+| [`MKT01.yaml`](contratos/MKT01.yaml) | MKT01 | extension | `Campaigns_audience`, `Campaigns_cancel`, `Campaigns_create`, `Campaigns_get`, `Campaigns_lifecycle`, `Campaigns_list`, `Campaigns_preview`, `Campaigns_results`, `Campaigns_schedule`, `Campaigns_test`, `Campaigns_update` | `routes/campaigns.php` |
 | [`OPS07.yaml`](contratos/OPS07.yaml) | OPS07 | extension | `Notify_preferences`, `Notify_status`, `Notify_subscribe`, `Notify_unsubscribe` | `routes/notify.php` |
 | [`PracticaIA.yaml`](contratos/PracticaIA.yaml) | IA10 | extension | `PracticeAdvice_turn` | `routes/practice-advice.php` |
 | [`OPS13.yaml`](contratos/OPS13.yaml) | OPS13 | extension | `Connection_verify` | `routes/connection-check.php` |
@@ -152,4 +153,5 @@ Cobertura. La base cubre las 39 operaciones de [openapi.yaml](openapi.yaml): 35 
 - **Públicas sin sesión de WordPress.** Los 4 webhooks (firma HMAC de Meta, `security` propia) y las rutas `/web/*` (guardia `WebChatController` y `WebCartController`, límite de frecuencia). Nunca llevan capacidad.
 - **Condicionales.** `routes/simulation.php` solo se monta con `BSC_CHAT_SIMULATION_RUNS` encendida y exige la capacidad propia `bsc_chat_simulate`; apagada, responde 404. Las rutas `/web/*` solo se montan con el canal Web encendido.
 - **Sin ruta HTTP.** `IA23.yaml` (puertos y configuración de transcripción), `InboxPage.yaml` (cómo se resuelve `GET /threads` por dentro, PERF03), `Sincronizacion.yaml` (recuperación por cursor de `GET /threads/{thread_id}/messages?sync=`, CAN05) y `CapacidadesCanal.yaml` (objeto `capabilities` de los hilos y avisos de canal del historial, CAN06).
+- **Fuera del verificador.** `POST /web/photo` (VT12) recibe multipart, así que `Module.php` la registra sin descriptor. La protege la guardia `WebChatController` (sesión firmada, origen y límite de frecuencia), solo existe con la lectura de fotos web encendida y no la cubren este verificador ni la matriz de acceso.
 - **Retiradas.** Ninguna operación está retirada. Si se retira una, va en `retired` del registro y el verificador exige que ya no esté montada ni documentada.

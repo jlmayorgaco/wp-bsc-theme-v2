@@ -4,12 +4,12 @@
 // (grupos tratado y control, diferencia, significancia) más, si existen, `cost_minor` y `roas_milli`. Si la ruta no responde, la
 // pantalla lo dice y ofrece «Reintentar»; no inventa cifras.
 // Regla de la ficha: una métrica ausente NO se dibuja como cero («Sin dato»), y una muestra pequeña se marca «No concluyente».
-// Pausar no existe en el contrato (no hay estado ni ruta): la pantalla lo dice. Detener es cancelar.
+// Pausar y reanudar (CNX02, `POST campaigns/{id}/lifecycle`) se hacen desde el detalle de la lista: la pantalla remite allí. Detener es cancelar.
 // Todo texto del servidor entra como texto de React. Cada escritura lleva versión y una clave de idempotencia.
 import { createElement, useEffect, useRef, useState } from '@wordpress/element';
 import { FatalState, Heading, Modal, createAttempts, fatalKind, when } from '../assistant/common.jsx';
 
-const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', completed: 'Terminada', cancelled: 'Cancelada' };
+const STATES = { draft: 'Borrador', ready: 'Lista para programar', scheduled: 'Programada', paused: 'En pausa', completed: 'Terminada', cancelled: 'Cancelada', archived: 'Archivada' };
 const KINDS = {
   bought_product: 'Compraron un producto',
   bought_category: 'Compraron en una categoría',
@@ -31,7 +31,7 @@ const NO_SOURCE = [
   ['replies', 'Respuestas', 'Las respuestas a campañas todavía no se cuentan por campaña.'],
   ['optouts', 'Bajas', 'Las bajas todavía no se atribuyen a una campaña.'],
 ];
-const CANCELABLE = ['draft', 'ready', 'scheduled'];
+const CANCELABLE = ['draft', 'ready', 'scheduled', 'paused'];
 const IGNORED = { invalid: 'inválidas', outside: 'de personas fuera de la audiencia', window: 'fuera de la ventana', repeated: 'repetidas' };
 const MIN_GROUP = 30;
 
@@ -334,10 +334,10 @@ export function Results({ config, client, id, focus }) {
       {campaign ? (
         <section aria-labelledby="bsc-res-actions" data-section="actions">
           <h2 id="bsc-res-actions">Pausar y detener</h2>
-          <p className="bsc-aut__hint" data-pause-note="">Pausar no está disponible: el servidor no tiene el estado «pausada» ni una ruta para pausar o reanudar. Para frenar los envíos, detén la campaña.</p>
+          <p className="bsc-aut__hint" data-pause-note="">Pausar no está disponible en esta pantalla: se hace desde el detalle de la campaña, en la lista. Detener la cancela del todo.</p>
           {CANCELABLE.includes(campaign.state)
             ? <button type="button" className="bsc-app__button bsc-app__button--solid" data-stop="" disabled={busy} onClick={() => setConfirming(true)}>Detener campaña</button>
-            : <p className="bsc-aut__hint" data-stop-off="">Esta campaña ya está {campaign.state === 'cancelled' ? 'cancelada' : 'terminada'}: no hay envíos que detener.</p>}
+            : <p className="bsc-aut__hint" data-stop-off="">Esta campaña ya está {{ cancelled: 'cancelada', archived: 'archivada' }[campaign.state] || 'terminada'}: no hay envíos que detener.</p>}
         </section>
       ) : null}
 

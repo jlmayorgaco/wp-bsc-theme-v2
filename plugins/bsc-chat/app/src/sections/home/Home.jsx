@@ -7,6 +7,8 @@ import { ApiState, Loading } from '../../shell/States.jsx';
 import { CHANNELS, channelName, duration } from '../../shell/Header.jsx';
 import { sectionHref } from '../../router.js';
 import { pathFor } from '../conversations/store.js';
+import { Device } from '../../shell/Device.jsx';
+import { device } from '../../shell/pwa.js';
 
 const STATES = { active: 'Activo', paused: 'En pausa', down: 'Caído' };
 const ACTIONS = { inbox: 'Ver conversaciones', channels: 'Ver qué hacer', assistant: 'Revisar el tope' };
@@ -265,6 +267,7 @@ export function Home({ config, index, control, client }) {
             ? <progress className="bsc-app__meter" max="100" value={Math.min(100, spend.percent)} aria-label="Gasto frente al tope diario" />
             : null}
         </section>
+        {device() && !client.runId ? <Device client={client} /> : null}
       </div>
     </div>
   );

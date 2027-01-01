@@ -60,9 +60,23 @@ final readonly class WhatsAppIdentityStore {
 					throw new RuntimeException( 'verification_write_failed' );
 				}
 			}
+			// Siempre: los vínculos por código nacen sin cuenta y una verificación vencida deja la identidad sin ella.
+			$this->revoke_thread_links( $row['identity_id'], $conn );
 			$this->revoke_challenges( $row['identity_id'], $conn );
 			return true;
 		} );
+	}
+
+	/** Igual que el borrado de privacidad: los vínculos entre canales de esta identidad se retiran y pierden la cuenta. */
+	private function revoke_thread_links( string $identity, int $conn ): void {
+		$p = $this->db->prefix;
+		$revoked = $this->db->query( $this->db->prepare(
+			"UPDATE `{$p}bsc_chat_thread_links` l JOIN `{$p}bsc_chat_threads` t ON t.id IN (l.thread_a,l.thread_b) SET l.revoked_at=IFNULL(l.revoked_at,UNIX_TIMESTAMP()),l.revoked_by=IFNULL(l.revoked_by,0),l.customer_id=NULL WHERE t.identity_id=%s AND CONNECTION_ID()=%d",
+			$identity, $conn
+		) );
+		if ( false === $revoked ) {
+			throw new RuntimeException( 'verification_write_failed' );
+		}
 	}
 
 	private function revoke_challenges( string $identity, int $conn ): void {
