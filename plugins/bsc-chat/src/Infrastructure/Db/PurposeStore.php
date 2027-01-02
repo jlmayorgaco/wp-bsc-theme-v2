@@ -21,6 +21,9 @@ use RuntimeException;
  * comercial deja la última decisión de marketing en `withdrawn` y sin evidencia: la audiencia de campañas exige un permiso
  * `granted` con evidencia, así que volver a escribir no recrea el permiso. Retirar el vínculo deja la identidad sin cuenta; solo
  * un desafío de verificación nuevo (VerificationStore o WhatsAppIdentityStore) la vuelve a unir.
+ *
+ * Con un registro de bajas (`ErasureRegister`) cada borrado y cada retiro de vínculos se anotan fuera de la base, la exportación se
+ * bloquea mientras haya bajas sin aplicar y `reapply()` las repite solo sobre lo anterior a su fecha.
  */
 final class PurposeStore implements PurposeStorePort {
 	/** Tope de filas leídas por tabla en una exportación. */
@@ -34,28 +37,44 @@ final class PurposeStore implements PurposeStorePort {
 	private readonly string $prefix;
 
 	/**
+	 * Registro ya resuelto. Ver register().
+	 *
+	 * @var ErasureRegister|null
+	 */
+	private ?ErasureRegister $register;
+
+	/**
 	 * Recibe la conexión y los cortes externos.
 	 *
 	 * @param \wpdb        $db Conexión WordPress.
 	 * @param UnitOfWork   $work Transacción compartida.
 	 * @param Closure|null $release `fn( string $identity_id ): int`: suelta la identidad de las campañas (OPS05).
 	 * @param Closure|null $analytics `fn( list<string> $thread_ids ): int`: corta los vínculos de la analítica y cuenta filas cambiadas.
+	 * @param ErasureRegister|null $register Registro de bajas. Por omisión, el configurado por el sitio.
 	 * @throws InvalidArgumentException Si la conexión es ajena al sitio.
 	 */
 	public function __construct(
 		private readonly \wpdb $db,
 		private readonly UnitOfWork $work,
 		private readonly ?Closure $release = null,
-		private readonly ?Closure $analytics = null
+		private readonly ?Closure $analytics = null,
+		?ErasureRegister $register = null
 	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]{1,49}$/D', $db->prefix ) ) {
 			throw new InvalidArgumentException( 'invalid_database' );
 		}
-		$this->prefix = $db->prefix . 'bsc_chat_';
+		$this->prefix   = $db->prefix . 'bsc_chat_';
+		$this->register = $register;
+	}
+
+	/** Registro de bajas, resuelto al usarlo: una ruta mal configurada hace fallar la solicitud a la vista. */
+	private function register(): ?ErasureRegister {
+		return $this->register ??= ErasureRegister::configured();
 	}
 
 	/** @inheritDoc */
 	public function export( string $email, string $purpose, int $offset, int $limit ): array {
+		$this->register()?->assert_applied( $this->db );
 		$customer = $this->customer( $email );
 		if ( ! $customer ) {
 			return array();
@@ -77,13 +96,16 @@ final class PurposeStore implements PurposeStorePort {
 		}
 		$customer = $this->customer( $email );
 		if ( ! $customer ) {
+			$this->reapply();
 			return array( 'identities' => 0, 'changed' => 0, 'retained' => 0 );
 		}
-		return $this->work->run(
+		$done = $this->work->run(
 			function () use ( $customer, $purpose, $offset, $limit ): array {
 				$ids     = $this->verified( $customer, $limit, $offset, true );
 				$changed = 0;
 				$kept    = 0;
+				// Se anota antes de borrar. La venta incluye lo de la cuenta aunque no queden identidades.
+				$ref = $this->note( $purpose, $customer, $ids, 'venta' === $purpose && 0 === $offset );
 				foreach ( $ids as $id ) {
 					$threads = $this->threads( array( $id ) );
 					list( $c, $k ) = match ( $purpose ) {
@@ -100,38 +122,120 @@ final class PurposeStore implements PurposeStorePort {
 					$changed      += $c;
 					$kept         += $k;
 				}
+				if ( null !== $ref ) {
+					ErasureRegister::mark( $this->db, $this->work, $ref );
+				}
 				return array( 'identities' => count( $ids ), 'changed' => $changed, 'retained' => $kept );
 			}
 		);
+		$this->reapply();
+		return $done;
+	}
+
+	/**
+	 * Repite las bajas por finalidad y los retiros de vínculos que esta base no tiene aplicados. Repetirlo no cambia nada.
+	 *
+	 * @return int Bajas aplicadas.
+	 */
+	public function reapply(): int {
+		$register = $this->register();
+		if ( null === $register ) {
+			return 0;
+		}
+		$done = 0;
+		foreach ( $register->pending( $this->db ) as $entry ) {
+			if ( 'completo' === $entry['scope'] ) {
+				continue;
+			}
+			$this->work->run(
+				function () use ( $entry ): void {
+					$at = $entry['at'];
+					foreach ( ErasureRegister::identities( $this->db, $entry['subjects'] ) as $id ) {
+						$threads = $this->threads( array( $id ) );
+						match ( $entry['scope'] ) {
+							'venta'       => $this->erase_sale( $threads, $at ),
+							'seguimiento' => $this->erase_followup( $id, $threads, $at ),
+							'analitica'   => $this->erase_analytics( $threads ),
+							'vinculo'     => $this->unlink_identity( $id, $entry['customer'], $at ),
+						};
+					}
+					if ( 'venta' === $entry['scope'] && $entry['customer'] > 0 ) {
+						$this->erase_sale_customer( $entry['customer'], $at );
+					}
+					ErasureRegister::mark( $this->db, $this->work, $entry['ref'] );
+				}
+			);
+			++$done;
+		}
+		return $done;
+	}
+
+	/**
+	 * Anota una operación dentro de su transacción, antes de cambiar nada.
+	 *
+	 * @param string       $scope Finalidad.
+	 * @param int          $customer Cuenta.
+	 * @param list<string> $ids Identidades del lote.
+	 * @param bool         $account Si incluye datos de la cuenta aunque no haya identidades.
+	 */
+	private function note( string $scope, int $customer, array $ids, bool $account ): ?string {
+		$register = $this->register();
+		if ( null === $register || ( array() === $ids && ! $account ) ) {
+			return null;
+		}
+		return $register->append( $scope, ErasureRegister::now( $this->db ), $customer, ErasureRegister::subjects( $this->db, $ids ) );
 	}
 
 	/** @inheritDoc */
 	public function unlink( string $email, int $limit ): int {
 		$customer = $this->customer( $email );
 		if ( ! $customer ) {
+			$this->reapply();
 			return 0;
 		}
-		return $this->work->run(
+		$count = $this->work->run(
 			function () use ( $customer, $limit ): int {
 				$p   = $this->prefix;
 				$ids = $this->col( $this->db->prepare( "SELECT id FROM `{$p}identities` WHERE customer_id=%d ORDER BY id LIMIT %d FOR UPDATE", $customer, $limit ) );
+				$ref = $this->note( 'vinculo', $customer, $ids, false );
 				foreach ( $ids as $id ) {
-					$threads = $this->threads( array( $id ) );
-					if ( array() !== $threads ) {
-						$in = $this->in( $threads );
-						// Los desafíos de verificación pendientes o usados dejan de servir.
-						$this->write( "UPDATE `{$p}links` SET state=IF(state='active','revoked',state),secret_cipher=NULL,session_key=NULL WHERE thread_id IN ({$in}) AND purpose IN ('identity','wa_identity')" );
-						// Los vínculos entre hilos de canales distintos de la misma titular se retiran y pierden la cuenta.
-						$this->write( "UPDATE `{$p}thread_links` SET revoked_at=IFNULL(revoked_at,UNIX_TIMESTAMP()),revoked_by=IFNULL(revoked_by,0),customer_id=NULL WHERE (thread_a IN ({$in}) OR thread_b IN ({$in}))" );
-					}
-					if ( null !== $this->release ) {
-						( $this->release )( $id );
-					}
-					$this->write( $this->db->prepare( "UPDATE `{$p}identities` SET customer_id=NULL,verified_at=NULL WHERE id=%s AND customer_id=%d", $id, $customer ) );
+					$this->unlink_identity( $id, $customer, null );
+				}
+				if ( null !== $ref ) {
+					ErasureRegister::mark( $this->db, $this->work, $ref );
 				}
 				return count( $ids );
 			}
 		);
+		$this->reapply();
+		return $count;
+	}
+
+	/**
+	 * Retira los vínculos de una identidad. Al reaplicar, una verificación posterior a la baja se conserva.
+	 *
+	 * @param string      $id Identidad.
+	 * @param int         $customer Cuenta.
+	 * @param string|null $at Fecha de la baja que se reaplica.
+	 */
+	private function unlink_identity( string $id, int $customer, ?string $at ): void {
+		if ( null !== $at && ErasureRegister::since( $this->db, $id, $at )['verified'] ) {
+			return;
+		}
+		$p       = $this->prefix;
+		$threads = $this->threads( array( $id ) );
+		if ( array() !== $threads ) {
+			$in = $this->in( $threads );
+			// Los desafíos de verificación pendientes o usados dejan de servir.
+			$this->write( "UPDATE `{$p}links` SET state=IF(state='active','revoked',state),secret_cipher=NULL,session_key=NULL WHERE thread_id IN ({$in}) AND purpose IN ('identity','wa_identity')" );
+			// Los vínculos entre hilos de canales distintos de la misma titular se retiran y pierden la cuenta.
+			$old = null === $at ? '' : ' AND linked_at<=' . self::unix( $at );
+			$this->write( "UPDATE `{$p}thread_links` SET revoked_at=IFNULL(revoked_at,UNIX_TIMESTAMP()),revoked_by=IFNULL(revoked_by,0),customer_id=NULL WHERE (thread_a IN ({$in}) OR thread_b IN ({$in})){$old}" );
+		}
+		if ( null !== $this->release ) {
+			( $this->release )( $id );
+		}
+		$this->write( $this->db->prepare( "UPDATE `{$p}identities` SET customer_id=NULL,verified_at=NULL WHERE id=%s AND customer_id=%d", $id, $customer ) );
 	}
 
 	/**
@@ -216,34 +320,39 @@ final class PurposeStore implements PurposeStorePort {
 	 * Venta de una identidad: carritos sin pedido y sus enlaces de pago. Los pedidos se conservan.
 	 *
 	 * @param list<string> $threads Hilos.
+	 * @param string|null  $at Al reaplicar, solo lo anterior a la baja.
 	 * @return array{0:int,1:int} Filas cambiadas y conservadas.
 	 */
-	private function erase_sale( array $threads ): array {
+	private function erase_sale( array $threads, ?string $at = null ): array {
 		if ( array() === $threads ) {
 			return array( 0, 0 );
 		}
 		$p       = $this->prefix;
 		$in      = $this->in( $threads );
 		$kept    = (int) $this->db->get_var( "SELECT COUNT(*) FROM `{$p}orders` WHERE thread_id IN ({$in})" );
-		$free    = "SELECT c.id FROM `{$p}carts` c WHERE c.thread_id IN ({$in}) AND NOT EXISTS (SELECT 1 FROM `{$p}orders` o WHERE o.cart_id=c.id)";
-		$changed = $this->write( "UPDATE `{$p}links` SET state=IF(state='active','revoked',state),secret_cipher=NULL,session_key=NULL WHERE thread_id IN ({$in}) AND purpose='checkout' AND (secret_cipher IS NOT NULL OR session_key IS NOT NULL OR state='active')" );
+		$old     = null === $at ? '' : $this->db->prepare( ' AND c.updated_at<=%s', $at );
+		$free    = "SELECT c.id FROM `{$p}carts` c WHERE c.thread_id IN ({$in}) AND NOT EXISTS (SELECT 1 FROM `{$p}orders` o WHERE o.cart_id=c.id){$old}";
+		$paylink = null === $at ? '' : $this->db->prepare( " AND cart_id IN (SELECT id FROM `{$p}carts` WHERE updated_at<=%s)", $at );
+		$changed = $this->write( "UPDATE `{$p}links` SET state=IF(state='active','revoked',state),secret_cipher=NULL,session_key=NULL WHERE thread_id IN ({$in}) AND purpose='checkout' AND (secret_cipher IS NOT NULL OR session_key IS NOT NULL OR state='active'){$paylink}" );
 		$changed += $this->write( "DELETE l FROM `{$p}lines` l INNER JOIN ({$free}) f ON f.id=l.cart_id WHERE 1=1" );
-		$changed += $this->write( "DELETE c FROM `{$p}carts` c WHERE c.thread_id IN ({$in}) AND NOT EXISTS (SELECT 1 FROM `{$p}orders` o WHERE o.cart_id=c.id)" );
+		$changed += $this->write( "DELETE c FROM `{$p}carts` c WHERE c.thread_id IN ({$in}) AND NOT EXISTS (SELECT 1 FROM `{$p}orders` o WHERE o.cart_id=c.id){$old}" );
 		return array( $changed, $kept );
 	}
 
 	/**
 	 * Venta de la titular: solicitudes de dirección y encargos. Un encargo con anticipo se anonimiza y se conserva.
 	 *
-	 * @param int $customer Cuenta.
+	 * @param int         $customer Cuenta.
+	 * @param string|null $at Al reaplicar, solo lo anterior a la baja.
 	 * @return array{0:int,1:int} Filas cambiadas y conservadas.
 	 */
-	private function erase_sale_customer( int $customer ): array {
+	private function erase_sale_customer( int $customer, ?string $at = null ): array {
 		$p        = $this->prefix;
-		$changed  = $this->write( $this->db->prepare( "DELETE FROM `{$p}address_requests` WHERE customer_id=%d", $customer ) );
-		$changed += $this->write( $this->db->prepare( "DELETE FROM `{$p}special_orders` WHERE customer_id=%d AND IFNULL(deposit_cents,0)=0", $customer ) );
+		$old      = null === $at ? '' : ' AND created_at<=' . self::unix( $at );
+		$changed  = $this->write( $this->db->prepare( "DELETE FROM `{$p}address_requests` WHERE customer_id=%d", $customer ) . $old );
+		$changed += $this->write( $this->db->prepare( "DELETE FROM `{$p}special_orders` WHERE customer_id=%d AND IFNULL(deposit_cents,0)=0", $customer ) . $old );
 		$kept     = (int) $this->db->get_var( $this->db->prepare( "SELECT COUNT(*) FROM `{$p}special_orders` WHERE customer_id=%d", $customer ) );
-		$changed += $this->write( $this->db->prepare( "UPDATE `{$p}special_orders` SET phone_fp=NULL,cipher='',customer_id=NULL WHERE customer_id=%d AND deposit_cents>0", $customer ) );
+		$changed += $this->write( $this->db->prepare( "UPDATE `{$p}special_orders` SET phone_fp=NULL,cipher='',customer_id=NULL WHERE customer_id=%d AND deposit_cents>0", $customer ) . $old );
 		return array( $changed, $kept );
 	}
 
@@ -252,13 +361,17 @@ final class PurposeStore implements PurposeStorePort {
 	 *
 	 * @param string       $id Identidad.
 	 * @param list<string> $threads Sus hilos.
+	 * @param string|null  $at Al reaplicar, solo lo anterior a la baja: un permiso posterior se respeta.
 	 * @return array{0:int,1:int} Filas cambiadas y conservadas.
 	 */
-	private function erase_followup( string $id, array $threads ): array {
+	private function erase_followup( string $id, array $threads, ?string $at = null ): array {
 		$p       = $this->prefix;
 		$changed = 0;
-		$latest  = $this->rows( $this->db->prepare( "SELECT version,decision FROM `{$p}consents` WHERE identity_id=%s AND purpose='marketing' ORDER BY version DESC LIMIT 1 FOR UPDATE", $id ) )[0] ?? null;
-		if ( null !== $latest && 'withdrawn' !== $latest['decision'] ) {
+		$latest  = $this->rows( $this->db->prepare( "SELECT version,decision,created_at FROM `{$p}consents` WHERE identity_id=%s AND purpose='marketing' ORDER BY version DESC LIMIT 1 FOR UPDATE", $id ) )[0] ?? null;
+		$newer   = null !== $at && null !== $latest && (string) $latest['created_at'] > $at;
+		$active  = null !== $at && ErasureRegister::since( $this->db, $id, $at )['active'];
+		$cut     = fn( string $column ): string => null === $at ? '' : $this->db->prepare( " AND {$column}<=%s", $at );
+		if ( null !== $latest && 'withdrawn' !== $latest['decision'] && ! $newer ) {
 			$changed += $this->write(
 				$this->db->prepare(
 					"INSERT INTO `{$p}consents` (id,identity_id,purpose,version,decision,source,policy_version,evidence_cipher,created_at) SELECT %s,%s,'marketing',%d,'withdrawn','privacy_erasure','dat01',NULL,UTC_TIMESTAMP(6) FROM DUAL WHERE 1=1",
@@ -268,14 +381,17 @@ final class PurposeStore implements PurposeStorePort {
 				)
 			);
 		}
-		$changed += $this->write( $this->db->prepare( "UPDATE `{$p}consents` SET evidence_cipher=NULL WHERE identity_id=%s AND purpose='marketing' AND evidence_cipher IS NOT NULL", $id ) );
-		$changed += $this->write( $this->db->prepare( "DELETE FROM `{$p}restock` WHERE identity_id=%s", $id ) );
+		$changed += $this->write( $this->db->prepare( "UPDATE `{$p}consents` SET evidence_cipher=NULL WHERE identity_id=%s AND purpose='marketing' AND evidence_cipher IS NOT NULL", $id ) . $cut( 'created_at' ) );
+		// Los avisos de reposición no tienen fecha: al reaplicar solo se borran si no hubo actividad posterior.
+		if ( ! $active ) {
+			$changed += $this->write( $this->db->prepare( "DELETE FROM `{$p}restock` WHERE identity_id=%s", $id ) );
+		}
 		if ( array() !== $threads ) {
 			$in       = $this->in( $threads );
-			$changed += $this->write( "UPDATE `{$p}events` e INNER JOIN `{$p}jobs` j ON j.id=e.id SET e.payload_cipher=NULL WHERE j.thread_id IN ({$in}) AND j.kind='followup' AND j.purpose='marketing' AND e.payload_cipher IS NOT NULL" );
-			$changed += $this->write( "UPDATE `{$p}jobs` SET state='cancelled',lease_id=NULL,lease_until=NULL,version=version+1,last_reason='privacy_erasure' WHERE thread_id IN ({$in}) AND kind='followup' AND purpose='marketing' AND state IN ('pending','leased','held')" );
+			$changed += $this->write( "UPDATE `{$p}events` e INNER JOIN `{$p}jobs` j ON j.id=e.id SET e.payload_cipher=NULL WHERE j.thread_id IN ({$in}) AND j.kind='followup' AND j.purpose='marketing' AND e.payload_cipher IS NOT NULL" . $cut( 'j.created_at' ) );
+			$changed += $this->write( "UPDATE `{$p}jobs` SET state='cancelled',lease_id=NULL,lease_until=NULL,version=version+1,last_reason='privacy_erasure' WHERE thread_id IN ({$in}) AND kind='followup' AND purpose='marketing' AND state IN ('pending','leased','held')" . $cut( 'created_at' ) );
 		}
-		if ( null !== $this->release ) {
+		if ( null !== $this->release && ! $newer ) {
 			$changed += (int) ( $this->release )( $id );
 		}
 		return array( $changed, null === $latest ? 0 : 1 );
@@ -321,6 +437,15 @@ final class PurposeStore implements PurposeStorePort {
 		}
 		$p = $this->prefix;
 		return $this->col( "SELECT id FROM `{$p}threads` WHERE identity_id IN ({$this->in( $ids )}) ORDER BY id" );
+	}
+
+	/**
+	 * Segundos Unix de una fecha UTC de la base.
+	 *
+	 * @param string $at Fecha.
+	 */
+	private static function unix( string $at ): int {
+		return ( new \DateTimeImmutable( $at, new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
 	}
 
 	/**

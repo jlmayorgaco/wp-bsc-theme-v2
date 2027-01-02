@@ -29,6 +29,6 @@ Lectura crítica del cobro del chat y del tema, sin dar nada por correcto. Cada 
 
 ## Límites sin verificar
 
-- `WhatsAppOrder::place` completo con las tablas del chat sobre WooCommerce real. Las pruebas usan su mismo contrato: transacción externa más `within_existing_transaction(allocate)`. Sus carreras de carrito y aviso las cubre QA03 con dobles de WooCommerce.
-- El aviso único a la clienta tras una caída lo cubren `OnPaid` y QA03 (dobles). Aquí, «un aviso» es la nota de verificación del pedido.
+- `WhatsAppOrder::place` y el aviso único de `OnPaid` ya se prueban con tablas reales y cortes en `tests/rev01-whatsapp-order-integration.php` (21 de 21, con y sin HPOS). No cubre cupones, canje de puntos desde el chat, el diálogo de aprobación ni dos conversaciones simultáneas sobre `place`.
+- Tras un corte justo después de `payment_complete`, el aviso espera a la siguiente reentrega o conciliación de Wompi: el barrido de `OnPaid` no recoge un pedido sin la marca de aprobación.
 - La opción `cron` de WordPress no es segura frente a escrituras concurrentes (núcleo). No se midió su efecto sobre `bsc_expire_stock_reservation`.

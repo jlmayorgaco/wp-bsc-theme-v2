@@ -19,6 +19,7 @@ use BSC\Chat\Http\RequestGuard;
 use BSC\Chat\Http\Routes;
 use BSC\Chat\Infrastructure\Db\AuditStore;
 use BSC\Chat\Infrastructure\Db\ChatStore;
+use BSC\Chat\Infrastructure\Db\ErasureRegister;
 use BSC\Chat\Infrastructure\Db\ReplyQueue;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\ChannelPolicy;
@@ -98,6 +99,7 @@ final class OrderLink {
 
 	/** Avisos tras enviar. Solo estos códigos se aceptan de la dirección. */
 	private const NOTICES = array(
+		'restore_pending' => array( 'alert', 'El chat está cerrado: hay bajas de privacidad sin aplicar. Avisa a quien administra el sitio.' ),
 		'sent'          => array( 'status', 'El mensaje quedó en la cola de envío. Aparecerá en la conversación en cuanto se entregue.' ),
 		'stale'         => array( 'alert', 'La conversación cambió mientras escribías. Revisa el hilo y vuelve a intentarlo.' ),
 		'conflict'      => array( 'alert', 'Ese envío ya se había hecho con otro contenido. Recarga la página y vuelve a escribirlo.' ),
@@ -257,6 +259,10 @@ final class OrderLink {
 		if ( $this->actor < 1 || ! $this->allowed( self::READ ) ) {
 			return $this->reply( 403 );
 		}
+		// DAT01: tras restaurar una copia no se lee ni se escribe en el hilo hasta reaplicar las bajas.
+		if ( ErasureRegister::reads_blocked( $this->db ) ) {
+			return $this->reply( 200, $this->panel( '', '<p role="alert">' . esc_html( self::NOTICES['restore_pending'][1] ) . '</p>' ) );
+		}
 		try {
 			$facts = ( $this->order )( $order );
 			if ( ! is_array( $facts ) ) {
@@ -282,7 +288,7 @@ final class OrderLink {
 	 * @return list<array{order:int,url:string}>
 	 */
 	public function orders_of_thread( string $thread_id ): array {
-		if ( ! $this->enabled || $this->actor < 1 || ! $this->allowed( self::READ ) || 1 !== preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di', $thread_id ) ) {
+		if ( ! $this->enabled || $this->actor < 1 || ! $this->allowed( self::READ ) || 1 !== preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di', $thread_id ) || ErasureRegister::reads_blocked( $this->db ) ) {
 			return array();
 		}
 		$t = $this->db->prefix . 'bsc_chat_';
@@ -329,6 +335,9 @@ final class OrderLink {
 		);
 		if ( ! $this->enabled ) {
 			return $result( 404, 'off' );
+		}
+		if ( ErasureRegister::reads_blocked( $this->db ) ) {
+			return $result( 503, 'restore_pending' );
 		}
 		$order   = $post['order'] ?? null;
 		$version = $post['version'] ?? null;

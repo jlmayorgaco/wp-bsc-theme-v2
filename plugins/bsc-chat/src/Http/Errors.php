@@ -28,6 +28,7 @@ final class Errors extends RuntimeException {
 		'window_closed'     => array( 422, 'La ventana de respuesta del canal está cerrada o no se pudo verificar. El texto libre no sale: hace falta una plantilla aprobada o esperar a que la clienta escriba. Puedes dejar una nota privada.' ),
 		'rate_limited'      => array( 429, 'Demasiadas solicitudes. Espera un momento.' ),
 		'unavailable'       => array( 503, 'Servicio no disponible.' ),
+		'restore_pending'   => array( 503, 'Hay bajas sin aplicar. Los datos del chat quedan cerrados hasta reaplicarlas.' ),
 	);
 
 	/**
