@@ -14,6 +14,13 @@ final class Command {
 		try {
 			$report = self::execute( $op, $flags );
 			\WP_CLI::line( json_encode( $report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE ) );
+			// Exit 1: failed control, or stale/unreconciled cut (below). Exit 3: current cut with warnings only.
+			if ( false === ( $report['ok'] ?? null ) ) {
+				\WP_CLI::halt( 1 );
+			}
+			if ( 'status' === $op && 'aviso' === $report['level'] ) {
+				\WP_CLI::halt( 3 );
+			}
 			if ( 'status' === $op && !$report['healthy'] ) {
 				\WP_CLI::error( 'Corte vencido, sin datos o incompleto.' );
 			}
@@ -31,6 +38,10 @@ final class Command {
 		if ( PHP_SAPI !== 'cli' || '1' !== getenv( 'BSC_DW_ENABLED' ) || '1' !== getenv( 'BSC_DW_OPERATOR' )
 			|| !current_user_can( 'manage_options' ) || !current_user_can( 'manage_woocommerce' ) ) {
 			throw new RuntimeException( 'acceso_denegado' );
+		}
+		// Read-only controls, routed before the write switch: none of them changes the warehouse.
+		if ( in_array( $op, [ 'cost-check', 'fingerprint', 'verify-copy' ], true ) ) {
+			return self::control( $op, $flags );
 		}
 		$apply = true === ( $flags['apply'] ?? false );
 		if ( !in_array( $op, [ 'migrate', 'load', 'sync', 'resume', 'rebuild', 'stock', 'publish', 'check', 'close',
@@ -53,15 +64,7 @@ final class Command {
 		$yesterday = $now->modify( '-1 day' )->format( 'Y-m-d' );
 		$publisher = new Publisher( $db );
 		if ( 'status' === $op ) {
-			$pub = $db->query( 'SELECT * FROM dw_publication WHERE id=1' )->fetch( PDO::FETCH_ASSOC );
-			$cursor = $db->query( "SELECT * FROM dw_cursor WHERE job='orders'" )->fetch( PDO::FETCH_ASSOC );
-			$run = $db->query( 'SELECT *,TIMESTAMPDIFF(SECOND,started,finished) seconds FROM dw_runs ORDER BY id DESC LIMIT 1' )->fetch( PDO::FETCH_ASSOC );
-			$expected = $now->format( 'H' ) >= 6 ? $yesterday : $now->modify( '-2 days' )->format( 'Y-m-d' );
-			$stock = $db->query( 'SELECT MAX(business_day) FROM dw_stock' )->fetchColumn();
-			$reload = (bool) $db->query( "SELECT 1 FROM dw_runs WHERE job='inputs' AND state='pending' LIMIT 1" )->fetchColumn();
-			$healthy = $pub && $pub['through_day'] >= $expected && $stock >= $expected && !$reload &&
-				$cursor && $cursor['complete'] && 'ok' === ( $run['state'] ?? null );
-			return compact( 'healthy', 'pub', 'cursor', 'run', 'stock', 'reload' );
+			return Health::status( $db, $now );
 		}
 		if ( 'forget' === $op || 'export' === $op || 'retention' === $op ) {
 			if ( '1' !== getenv( 'BSC_DW_PRIVACY' ) || !current_user_can( 'edit_others_shop_orders' ) ) {
@@ -112,6 +115,13 @@ final class Command {
 			return $publisher->reconcile( (string) ( $flags['month'] ?? '' ), $controls, 'close' === $op );
 		}
 		if ( 'publish' === $op ) {
+			// DW-09. --if-stale only recovers a missed cut; it never creates the first one.
+			if ( true === ( $flags['if-stale'] ?? false ) ) {
+				$through = $db->query( 'SELECT through_day FROM dw_publication WHERE id=1' )->fetchColumn();
+				if ( !$through || $through >= Health::expected( $now ) ) {
+					return [ 'skipped' => true, 'through' => $through ?: null ];
+				}
+			}
 			return $publisher->publish( $flags['through'] ?? $yesterday );
 		}
 		if ( 'America/Bogota' !== wp_timezone_string() || 'COP' !== get_woocommerce_currency() ) {
@@ -122,6 +132,14 @@ final class Command {
 			return [ 'locations' => Inventory::capture( $db ) ];
 		}
 		$cursor = $db->query( "SELECT * FROM dw_cursor WHERE job='orders'" )->fetch( PDO::FETCH_ASSOC );
+		$ledger = get_option( 'bsc_bi_schema' ) ? \BSC_Business_Ledger::load( '2000-01-01' ) : [];
+		$loader = new Loader( $db, new Costs( $db, $ledger ) );
+		$source = [ \BSC_Business_Store::class, 'changes' ];
+		// DW-09. A cut-off batch keeps its own range: finish it before computing the next one.
+		$recovered = [];
+		if ( $cursor && !$cursor['complete'] && ( 'sync' === $op || 'rebuild' === $op ) ) {
+			$recovered = [ 'recovered' => $loader->load( $cursor['since_utc'], $cursor['until_utc'], $source, 'wc_get_order', true )['run'] ];
+		}
 		$time = static fn( string $day ) => ( new DateTimeImmutable( Inputs::date( $day ), $zone ) )->getTimestamp();
 		if ( 'resume' === $op ) {
 			if ( !$cursor || $cursor['complete'] ) {
@@ -151,9 +169,23 @@ final class Command {
 			}
 			$until = gmdate( 'Y-m-d H:i:s', $time( $to ) + DAY_IN_SECONDS );
 		}
-		$ledger = get_option( 'bsc_bi_schema' ) ? \BSC_Business_Ledger::load( '2000-01-01' ) : [];
-		$loader = new Loader( $db, new Costs( $db, $ledger ) );
-		return $loader->load( $from, $until, [ \BSC_Business_Store::class, 'changes' ], 'wc_get_order', $apply );
+		return $loader->load( $from, $until, $source, 'wc_get_order', $apply ) + $recovered;
+	}
+
+	private static function control( string $op, array $flags ): array {
+		$db = Database::connect( 'WRITER' );
+		// A partial copy may lack any table: report it as different instead of failing on the schema.
+		if ( 'verify-copy' === $op ) {
+			return Backup::verify( $db, json_decode( (string) stream_get_contents( STDIN ), true ) );
+		}
+		if ( (int) $db->query( 'SELECT MAX(version) FROM dw_schema' )->fetchColumn() !== Schema::VERSION ) {
+			throw new RuntimeException( 'migracion_requerida' );
+		}
+		if ( 'fingerprint' === $op ) {
+			return Backup::fingerprint( $db );
+		}
+		self::checkRegister( $db );
+		return CostControl::check( $db, STDIN, (string) ( $flags['month'] ?? '' ) );
 	}
 
 	private static function checkRegister( Database $db ): void {

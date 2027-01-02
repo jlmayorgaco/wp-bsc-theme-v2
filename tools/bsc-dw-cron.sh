@@ -9,7 +9,12 @@ warehouse() {
     wp --path="$BSC_DW_WP_PATH" --user="$BSC_DW_WP_USER" bsc-dw "$@"
 }
 case "${1:-}" in
-    sync|stock) warehouse "$1" --apply ;;
+    sync)
+        # Finishes a cut-off batch first, then publishes only if a nightly cut was missed.
+        warehouse sync --apply
+        warehouse publish --apply --if-stale
+        ;;
+    stock) warehouse stock --apply ;;
     nightly)
         # GNU date. Extend coverage first, then revisit the last 90 complete business days.
         warehouse sync --apply

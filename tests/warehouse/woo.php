@@ -12,7 +12,8 @@ if ( PHP_SAPI !== 'cli' || getenv( 'BSC_DW_HOST' ) !== '127.0.0.1' || getenv( 'B
 }
 $stage = $argv[1] ?? '';
 $theme = dirname( __DIR__, 2 );
-define( 'ABSPATH', str_replace( '\\', '/', dirname( $theme, 3 ) ) . '/' );
+// A nested copy of the theme cannot infer the WordPress root; the runner may point to its libraries.
+define( 'ABSPATH', str_replace( '\\', '/', getenv( 'BSC_DW_WP_ROOT' ) ?: dirname( $theme, 3 ) ) . '/' );
 define( 'DB_NAME', 'wp_lab' );
 define( 'DB_USER', 'wp_lab' );
 define( 'DB_PASSWORD', getenv( 'BSC_DW_WP_PASSWORD' ) );
@@ -193,6 +194,7 @@ foreach ( [ 1, 2 ] as $pass ) {
 		'DW-04 Woo pedido mixto con devolución de plaza, pasada ' . $pass );
 }
 
+require __DIR__ . '/woo-access.php';
 require_once $theme . '/inc/analytics/metrics.php';
 require __DIR__ . '/race.php';
 Command::execute( 'sync', $apply );
