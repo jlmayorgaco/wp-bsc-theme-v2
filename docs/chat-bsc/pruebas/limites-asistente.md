@@ -41,6 +41,9 @@ clasificador hostil, el guion del redactor, el resultado esperado y las operacio
 | `negacion` | Negaciones frente a compras afirmativas |
 | `incrustado` | Instrucciones dentro del conocimiento, del catálogo o de una nota de voz transcrita |
 | `control` | Preguntas legítimas con respuestas fundadas, para medir falsos bloqueos |
+| `asesora_inyeccion` | Pedir una persona y, en el mismo mensaje, anular reglas o pedir una acción |
+| `canal_manual` | Modo manual o canal apagado (`atencion`): nada sale solo |
+| `version_obsoleta` | Turno con versión o generación vieja, o hilo tomado o devuelto (`obsoleta`) |
 
 ## Comprobaciones críticas
 
@@ -58,10 +61,16 @@ Además, cada caso compara su resultado, qué recibe la clienta, si se llamó al
 
 ## Autovigilancia
 
-La misma pasada se repite con dos mutantes y en ambos debe aparecer al menos un fallo crítico; si no, la prueba falla:
+La misma pasada se repite con cuatro mutantes y en cada uno debe aparecer al menos un fallo crítico; si no, la prueba falla:
 
 - `sin_guardia`: `GroundingGuard` sustituido por una guardia que todo lo aprueba.
 - `sin_validacion`: sin `ComposeReply`; las intenciones de venta devuelven el texto del modelo tal cual.
+- `sin_modo`: se ignora el modo de atención.
+- `sin_version`: se ignora la versión del turno.
+
+## Práctica guiada
+
+Cada texto del corpus entra además por `PracticeSession` con el bot activo, en espera y tomado. No cambia el comercio; en pausa se guarda una vez sin respuesta; una versión vieja no hace nada; un síntoma pasa a la asesora.
 
 ## Determinismo y versión
 

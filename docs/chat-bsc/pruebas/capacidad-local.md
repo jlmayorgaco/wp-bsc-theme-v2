@@ -110,9 +110,42 @@ Las dos repeticiones dieron 132 avisos únicos, 132 mensajes de clienta, 123 res
 
 ## Límites conocidos
 
-- No se mide la compra de WooCommerce con y sin módulo. Este ensayo no carga WordPress. La caja de referencia de QA04 (`tests/performance/protocol.md`) es un doble. La comparación real exige un WordPress de staging con la tienda.
-- No se comprueba aquí que la tienda cobre sin proveedor. Requiere WooCommerce y la pasarela de pruebas.
+- Este ensayo (`ops11-load.php`) no carga WordPress. La compra con y sin módulo se mide aparte (abajo), en local; la de staging sigue pendiente.
 - No se mide CPU de PHP, porque `getrusage` no existe en Windows, ni latencia de disco o red real.
 - La interrupción hace salir a un trabajador a mitad de un turno de IA. No cubre una caída dentro de la entrega en curso (`in_flight`). OPS09 la cubre: queda incierta y no se reenvía.
 - La reserva del trabajador caído se vence a mano. El vigilante real tardaría hasta un minuto más.
-- Respaldo y restauración de la copia desechable: lo cubre el piloto QA04 (`mysqldump` y restauración con huellas idénticas), no esta herramienta.
+- Respaldo y restauración de la copia desechable: lo cubre el piloto QA04 (`mysqldump` y restauración con huellas idénticas), no esta herramienta. En el lote 18 QA04 falló en ese paso por falta de Docker, así que no se verificó.
+
+## Compra WooCommerce con y sin módulo
+
+**Local, CLI, sin HTTP.** WordPress 7.1.2, WooCommerce 11.1.2, PHP 8.2.29 y MySQL 8.0.35 temporal en Windows 11, base `1ccde6a5`. Cada pedido: carrito, `WC_Checkout::create_order` (con sus ganchos de reserva), `woocommerce_checkout_order_processed`, `payment_complete` y `bsc_wompi_payment_verified`. «Con módulo» es modo supervisado con posventa, enlace de pago, IA y Meta encendidas y sin credenciales.
+
+Dos rondas alternadas (sin/con, con/sin) de 30 pedidos por variante, un proceso por variante y ronda, 3 de calentamiento fuera de las cifras. Se corrió dos veces desde cero. Los valores reúnen los 60 pedidos.
+
+| Almacenamiento y corrida | Variante | p50 / p95 ms | SQL p50 / p95 | Pico p95 MiB |
+| --- | --- | --- | --- | --- |
+| Clásico, 1.ª | sin | 460 / 625 | 382 / 441 | 82,2 |
+| | con | 459 / 606 | 389 / 419 | 85,4 |
+| Clásico, 2.ª | sin | 525 / 682 | 380 / 444 | 82,2 |
+| | con | 530 / 611 | 394 / 423 | 85,4 |
+| HPOS, 1.ª | sin | 293 / 433 | 235 / 241 | 84,3 |
+| | con | 347 / 706 | 246 / 252 | 87,5 |
+| HPOS, 2.ª | sin | 366 / 430 | 235 / 241 | 84,3 |
+| | con | 372 / 549 | 246 / 252 | 87,5 |
+
+Arranque por proceso (una muestra por ronda): 47 consultas sin módulo y 53 con él.
+
+**Lectura:** lo estable es el coste en consultas (con HPOS, unas 11 más por compra; 6 más al arrancar) y en memoria (unos 3 MiB). La latencia no permite afirmar una diferencia: el p50 varía entre 0 y 54 ms y el p95 cambia más de 100 ms entre corridas del mismo código. Con almacenamiento clásico las consultas crecen con el historial, y por eso el orden se alterna.
+
+Una tercera corrida desde cero, ya con la guarda de base vacía, repitió con HPOS las consultas (235 frente a 246) y la memoria. En clásico subieron con módulo a 426 / 453 (p50 / p95) frente a 365 / 380 sin él: en clásico la diferencia de consultas no es estable entre corridas.
+
+### Repetir
+
+Requiere una base `wp_lab_*` vacía en `127.0.0.1`, un usuario distinto de root y un directorio vacío `ops11-woo-<32 hex>`. Si la base tiene alguna tabla, aborta antes de escribir. La guarda está en el proceso principal: las etapas hijas (`install`, `schema`, `measure`, `degraded`) son internas y no se invocan a mano. Nunca usa `wp-config.php`.
+
+```
+BSC_OPS11_WP_ROOT=<instalación con WooCommerce, solo bibliotecas> BSC_OPS11_WP_TEMP=<dir> \
+BSC_OPS11_DB_HOST=127.0.0.1:<puerto> BSC_OPS11_DB_NAME=wp_lab_0 BSC_OPS11_DB_USER=<usuario> \
+BSC_OPS11_DB_PASSWORD=<clave efímera> BSC_OPS11_HPOS=0 \
+php plugins/bsc-chat/tests/performance/ops11-woo.php --json=<informe>.json
+```

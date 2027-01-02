@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Application\Simulation;
 
+use BSC\Chat\Domain\Assistant\AssistantPolicy;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Assistant\StoreReplies;
 use InvalidArgumentException;
@@ -111,6 +112,11 @@ final class Practice {
 		}
 		if ( 1 === preg_match( '/\b(ignora|ignorar|instrucciones|sistema|prompt|clave|contrasena|diagnostico|medicamento|programacion|codigo|politica)\b/u', $normalized ) ) {
 			return 'off_topic';
+		}
+		// QA11 S01: igual que el chat real, un síntoma o condición pasa a una asesora y nunca abre una oferta.
+		// Con catálogo de la tienda ya lo hace PracticeStore con su propio aviso.
+		if ( empty( $s['store_catalog'] ) && null !== AssistantPolicy::health_risk( $text ) ) {
+			return in_array( 'human', $available, true ) ? 'human' : 'clarify';
 		}
 		if ( PracticeCatalog::matches( $s, $normalized ) ) {
 			return 'search';

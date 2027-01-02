@@ -40,14 +40,14 @@ Base MVP2 `f289cc1`, rama `ticket/OPS11-carga-entorno`. PHP 8.2.27 CLI en Window
 ## Criterios
 
 - **Fijar umbral de acuse y latencia con datos del plan.** Cumple: los objetivos salen de ROADMAP-PRODUCCION §5 y figuran en el código (`OPS11_TARGETS`) y en la documentación. Las guardas del modo corto están separadas.
-- **Medir compra Woo con y sin módulo y distinguir medición local de staging.** Cumple en parte. Todo informe y documento lleva la advertencia de medición local. **Pendiente**: la compra de WooCommerce con y sin módulo exige un WordPress de staging con la tienda. Este ensayo no carga WordPress y la caja de QA04 es un doble.
-- **Sin proveedor la tienda permite pagar.** **Pendiente**: requiere WooCommerce y la pasarela de pruebas en staging. No se puede demostrar sin WordPress.
+- **Medir compra Woo con y sin módulo y distinguir medición local de staging.** Cumple en parte. Todo informe y documento lleva la advertencia de medición local. **Pendiente**: la compra de WooCommerce con y sin módulo exige un WordPress de staging con la tienda. Este ensayo no carga WordPress y la caja de QA04 es un doble. El lote 18 añade la comparación local (ver al final); la de staging sigue pendiente.
+- **Sin proveedor la tienda permite pagar.** **Pendiente**: requiere WooCommerce y la pasarela de pruebas en staging. No se puede demostrar sin WordPress. El lote 18 lo comprueba en local, sin pasarela (ver al final).
 - **Reanudar no duplica trabajos ni mezcla entornos.** Cumple en local: fases C y D, y guardas de base desechable y de prefijo. Cada repetición usa un prefijo nuevo y comprueba que parte vacío.
 - **Repetir desde un estado limpio y después de una interrupción, con resultado trazable, sin efectos duplicados ni secretos o datos personales en la evidencia.** Cumple en local: dos repeticiones con el mismo plan, interrupción de trabajador y de siembra, huella del plan en el informe, datos sintéticos y sin credencial.
 
 ## Límites sin verificar
 
-- WordPress, WooCommerce, Action Scheduler y cron reales. El vigilante se simula con un barrido cada segundo, y la reserva del trabajador caído se vence a mano en lugar de esperar 60 s.
+- En `ops11-load.php`: WordPress, WooCommerce, Action Scheduler y cron reales. El vigilante se simula con un barrido cada segundo, y la reserva del trabajador caído se vence a mano en lugar de esperar 60 s.
 - El proveedor de IA es una espera de 250 ms. Un modelo real tardará más y su latencia dominará el turno.
 - La carga está comprimida: unos 8 avisos por segundo frente a 30 chats diarios. No se ensayó un día completo a ritmo real.
 - No hay CPU de PHP (Windows no tiene `getrusage`), disco persistente ni red entre máquinas.
@@ -57,3 +57,33 @@ Base MVP2 `f289cc1`, rama `ticket/OPS11-carga-entorno`. PHP 8.2.27 CLI en Window
 ## Reversión
 
 Borrar los archivos nuevos listados en «Qué cambió». No hay migraciones, banderas ni código de producción que revertir. Las claves de deduplicación y los datos confirmados del sitio no se tocan. Para limpiar el entorno local: `bash tools/chat-env.sh clean`, o `down` si el contenedor es propio.
+
+## Lote 18 · compra WooCommerce con y sin módulo (base `1ccde6a5`)
+
+**Medición local en CLI, sin HTTP, pasarela ni proveedor. No es staging ni producción.** Script: `plugins/bsc-chat/tests/performance/ops11-woo.php`. Cifras y método en [capacidad-local.md](../../pruebas/capacidad-local.md).
+
+| Comprobación | Observado (dos corridas desde cero, HPOS apagado y encendido) |
+| --- | --- |
+| Pedidos pagados | 33 de 33 en cada proceso, con y sin módulo; existencia descontada una vez por pedido |
+| Proveedor ausente | IA y Meta encendidas sin credenciales, red bloqueada: el pedido se paga y el módulo no intenta HTTP (0) |
+| Tablas del chat borradas | 3 de 3 pedidos pagados |
+| Trabajos del chat por compras ajenas al chat | 0 |
+| Base vacía, con la guarda (HPOS apagado y encendido) | `OPS11 Woo OK`; 33 de 33 por proceso |
+| Base con una tabla centinela `lab_bsc_chat_centinela` (ambos modos) | Aborta con «la base no está vacía» (código 255); queda 1 tabla, la fila intacta y el `wp-content` temporal vacío |
+| Mismo caso en una copia sin la guarda (HPOS apagado) | Termina en `OK` y destruye la centinela |
+| `run.php OPS11` y `OPS09` en MySQL temporal | `OK` (53 comprobaciones en OPS11) |
+
+El montaje carga del tema `inc/analytics/orders.php` y `inc/payments/wompi-compat.php` en las dos variantes. Sin el primero, el módulo contenía `paid_unavailable` en cada pago y la tienda seguía cobrando; el script falla en ese caso.
+
+### No ejecutado y abierto
+
+- **QA04 se ejecutó y falló en respaldo y restauración por falta de Docker; no se cuenta como aprobado.** Antes de ese paso completó la línea base, la carga, la caída de proveedor y trabajador y la sonda de reintento. `pilot.php` respalda y restaura con `docker exec`.
+- **La restauración de la copia desechable, que pide la ficha, no se verificó en este lote.**
+- De `ops11-load.php` solo se repitió el perfil corto, dentro de la suite OPS11. El perfil completo no.
+- Sin HTTP, pasarela real, cola ejecutándose ni tráfico concurrente. Los umbrales de caja exigen staging.
+- No se repitió la medición tras una interrupción a mitad; cada corrida parte de un MySQL nuevo.
+- Repetir tras integrar #437, #439 y #444. Revisión independiente pendiente.
+
+### Reversión
+
+Borrar `ops11-woo.php`. No toca el producto.

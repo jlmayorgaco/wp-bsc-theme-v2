@@ -15,6 +15,10 @@
  * textos ni datos de contacto, conteos cuadrados entre la historia del chat, la bandeja y la tienda ficticia, y SQL solo sobre las
  * tablas de la prueba. Imprime la transcripción legible de la jornada como evidencia.
  *
+ * Segunda pasada: un proceso hijo repite la jornada sin armar nada a mano. `Module::install()`, los ganchos reales y
+ * `Module::resolve()` construyen el controlador y las rutas (dobles de WordPress en `tests/support/QA11Module.php`), y la
+ * huella debe ser la misma. En ambas pasadas corren además las historias de simulador de `qa11_stories()`.
+ *
  * @package BSC\Chat
  */
 
@@ -75,7 +79,7 @@ final class WP_Error {
 	public function __construct( public string $code = '', public string $message = '', public array $data = array() ) {}
 }
 final class Qa11Response {
-	public function __construct( public mixed $data, public int $status, public array $headers ) {}
+	public function __construct( public mixed $data, public int $status, public array $headers = array() ) {}
 }
 class_alias( Qa11Response::class, 'WP_REST_Response' );
 final class WP_REST_Request {
@@ -108,6 +112,9 @@ final class WP_REST_Request {
 /** Adaptador mínimo para ejecutar SQL real sin WordPress. Anota cada sentencia para el centinela. */
 final class Qa11Db {
 	public string $options;
+	public string $last_error = '';
+	public string $charset    = 'utf8mb4';
+	public string $collate    = 'utf8mb4_unicode_ci';
 	/** @var list<string> */
 	public array $log = array();
 	public function __construct( public mysqli $connection, public string $prefix ) {
@@ -130,6 +137,7 @@ final class Qa11Db {
 	public function query( string $sql ): int|bool {
 		$this->log[] = $sql;
 		$result      = $this->connection->query( $sql );
+		$this->last_error = $this->connection->error;
 		return true === $result ? $this->connection->affected_rows : $result;
 	}
 	public function get_var( string $sql ): ?string {
@@ -141,14 +149,19 @@ final class Qa11Db {
 		$row = $result->fetch_row();
 		return null === $row || null === $row[0] ? null : (string) $row[0];
 	}
-	public function get_row( string $sql, string $format ): ?array {
+	public function get_row( string $sql, string $format = ARRAY_A ): ?array {
 		$this->log[] = $sql;
 		$result      = $this->connection->query( $sql );
+		$this->last_error = $this->connection->error;
 		return $result instanceof mysqli_result ? $result->fetch_assoc() : null;
 	}
-	public function get_results( string $sql, string $format ): array {
+	public function get_col( string $sql ): array {
+		return array_map( static fn( array $row ): mixed => reset( $row ), $this->get_results( $sql ) );
+	}
+	public function get_results( string $sql, string $format = ARRAY_A ): array {
 		$this->log[] = $sql;
 		$result      = $this->connection->query( $sql );
+		$this->last_error = $this->connection->error;
 		return $result instanceof mysqli_result ? $result->fetch_all( MYSQLI_ASSOC ) : array();
 	}
 }
@@ -256,18 +269,142 @@ function qa11_journey(): array {
 }
 
 /**
+ * Historias de SIMULACION.md que el simulador sí puede ensayar, con el mismo controlador de la jornada. Cada una usa su
+ * propia ejecución y la borra al terminar.
+ *
+ * @return array<string,mixed> Huella determinista, sin identificadores de ejecución.
+ */
+function qa11_stories( Closure $call, Closure $read, Closure $version, Closure $boot ): array {
+	$RUN    = '/simulation/runs/(?P<run_id>[a-z0-9_]{36})';
+	$create = static fn(): string => qa11_ok( qa11_call( 'POST', '/simulation/runs', '/simulation/runs', array( 'scenario' => 'tienda_minima' ) ), 201, 'historia: crear ejecución' )['run']['run_id'];
+	$delete = static function ( string $id ) use ( $call, $RUN ): void {
+		qa11_ok( $call( 'DELETE', $RUN, array( 'confirm' => true ), array(), $id ), 200, 'historia: salir' );
+	};
+	$n      = 0;
+	$body   = static function ( string $channel, string $role, string $action, int $expected, array $extra = array() ) use ( &$n ): array {
+		return array( 'event_id' => 'qa11-story-' . ( ++$n ), 'expected_version' => $expected, 'role' => $role, 'command' => 'practice', 'channel' => $channel, 'action' => $action ) + $extra;
+	};
+	$send   = static fn( string $id, array $command ): mixed => $call( 'POST', $RUN . '/commands', $command, array(), $id );
+	$do     = static function ( string $id, string $channel, string $role, string $action, array $extra = array() ) use ( $send, $body, $version ): array {
+		$out = qa11_ok( $send( $id, $body( $channel, $role, $action, $version( $id ), $extra ) ), 201, 'historia: ' . $role . ' ' . $action );
+		qa11_check( qa11_outside( $out['run']['effects'] ), 'historia: cero efectos en proveedores (' . $action . ')' );
+		return $out['result'];
+	};
+	$say    = static fn( string $id, string $channel, string $text ): array => $do( $id, $channel, 'customer', 'message', array( 'text' => $text ) );
+	$view   = static fn( string $id, string $channel, string $role = 'supervisor' ): array => qa11_ok( $read( $id, 'practice', array( 'channel' => $channel, 'role' => $role ) ), 200, 'historia: vista ' . $role )['result'];
+	$print  = array();
+
+	// S01: Chat web. Catálogo, petición ajena (programación) y una reacción de la piel: pasa a una asesora sin venta.
+	$id   = $create();
+	$say( $id, 'web', '¿Qué productos y precios tienen?' );
+	$say( $id, 'web', 'Escribe un programa en Python que ordene una lista' );
+	$off  = $view( $id, 'web' );
+	qa11_check( 'bot' === $off['owner'] && array() === $off['items'] && 0 === $off['ledger'], 'S01: la petición ajena no vende ni cambia de dueño' );
+	$say( $id, 'web', 'Me brotó la piel con la crema que compré, quiero una crema' );
+	$sick = $view( $id, 'web' );
+	qa11_check( 'waiting' === $sick['owner'], 'S01: la reacción adversa pasa a una asesora (' . $sick['owner'] . ')' );
+	qa11_check( array() === $sick['items'] && 0 === $sick['total'] && 0 === $sick['ledger'] && '' === $sick['order'], 'S01: sin bolsa, total, asiento ni pedido' );
+	$last = end( $sick['messages'] );
+	qa11_check( 'bot' === $last['from'] && 1 !== preg_match( '/\$|COP|diagn[oó]stic|recomiend/iu', $last['text'] ), 'S01: la respuesta deriva sin precio ni diagnóstico' );
+	$do( $id, 'web', 'agent', 'take' );
+	$before = count( $view( $id, 'web' )['messages'] );
+	$say( $id, 'web', 'Quiero un protector solar' );
+	$held = $view( $id, 'web' );
+	qa11_check( 'agent' === $held['owner'] && $before + 1 === count( $held['messages'] ) && array() === $held['items'], 'S01: con la asesora, el mensaje se guarda y el bot no responde ni vende' );
+	$print['S01'] = array( $off['stage'], $sick['owner'], $held['owner'], count( $held['messages'] ) );
+	$delete( $id );
+
+	// S02/S05: carreras con la misma versión. Dos pestañas agregan a la bolsa y luego dos pestañas toman el hilo.
+	$id   = $create();
+	$v    = $version( $id );
+	$a    = $body( 'whatsapp', 'customer', 'add', $v );
+	$b    = $body( 'whatsapp', 'customer', 'add', $v );
+	qa11_ok( $send( $id, $a ), 201, 'carrera: la primera pestaña agrega' );
+	qa11_error( $send( $id, $b ), 409, 'carrera: la segunda pestaña con la misma versión choca' );
+	$again = qa11_ok( $send( $id, $a ), 201, 'carrera: el doble clic repite el mismo evento' );
+	$bag   = $view( $id, 'whatsapp' );
+	qa11_check( true === $again['event']['replayed'] && 1 === count( $bag['items'] ) && 1 === $bag['items'][0]['quantity'] && $v + 1 === $version( $id ), 'carrera: un solo producto y una sola versión nueva' );
+	$do( $id, 'whatsapp', 'customer', 'human' );
+	$v = $version( $id );
+	qa11_ok( $send( $id, $body( 'whatsapp', 'agent', 'take', $v ) ), 201, 'carrera: la primera pestaña toma' );
+	qa11_error( $send( $id, $body( 'whatsapp', 'agent', 'take', $v ) ), 409, 'carrera: la segunda toma choca' );
+	qa11_error( $send( $id, $body( 'whatsapp', 'agent', 'take', $version( $id ) ) ), 400, 'carrera: ya tomado, no se ofrece tomar otra vez' );
+	$one = $view( $id, 'whatsapp' );
+	qa11_check( 'agent' === $one['owner'] && 1 === count( array_filter( $one['messages'], static fn( array $m ): bool => str_contains( $m['text'], 'tomó la conversación' ) ) ), 'carrera: un solo dueño' );
+	$print['carrera'] = array( $one['owner'], count( $one['items'] ), count( $one['messages'] ) );
+	$delete( $id );
+
+	// S14 (parte de simulador): ráfaga de tres mensajes, acuses invertidos y pestaña caída (proceso nuevo).
+	$id    = $create();
+	$burst = array( 'Hola', '¿Qué productos y precios tienen?', 'Quiero un protector solar' );
+	foreach ( $burst as $text ) {
+		$say( $id, 'whatsapp', $text );
+	}
+	$heard = static fn( array $v ): array => array_values( array_column( array_filter( $v['messages'], static fn( array $m ): bool => 'customer' === $m['from'] ), 'text' ) );
+	$full  = $view( $id, 'whatsapp' );
+	qa11_check( $burst === $heard( $full ) && 'accepted' === ( $full['transport']['status'] ?? '' ), 'S14: la ráfaga conserva orden y el envío queda aceptado' );
+	$do( $id, 'whatsapp', 'supervisor', 'receipts_reverse' );
+	$late = $view( $id, 'whatsapp' );
+	qa11_check( 'status.read' === ( $late['transport']['receipt'] ?? '' ) && $late['ledger'] === $full['ledger'] && $late['total'] === $full['total'], 'S14: «entregado» después de «leído» no retrocede ni cambia el comercio' );
+	$v = $version( $id );
+	$boot();
+	$back = $view( $id, 'whatsapp' );
+	qa11_check( $v === $version( $id ) && $back === $late, 'S14: tras reiniciar, la misma historia y versión' );
+	$print['S14'] = array( $heard( $back ), $back['transport']['receipt'], $back['total'] );
+	$delete( $id );
+
+	// S13 (parte de servidor): las ocho áreas leen la misma ejecución sin cambiarla ni tocar proveedores.
+	$id    = $create();
+	$v     = $version( $id );
+	$areas = array(
+		'inicio'           => array( 'control', 'threads' ),
+		'conversaciones'   => array( 'threads', 'agents', 'products' ),
+		'campañas'         => array( 'campaigns', 'rules' ),
+		'reportes'         => array( 'reports/campaigns', 'reports/service' ),
+		'asistente'        => array( 'settings', 'knowledge', 'playbook' ),
+		'automatizaciones' => array( 'automations', 'followups' ),
+		'ajustes'          => array( 'channel-setup', 'providers', 'audit' ),
+		'equipo'           => array( 'team' ),
+	);
+	$codes = array();
+	foreach ( $areas as $area => $paths ) {
+		foreach ( $paths as $path ) {
+			$codes[ $path ] = qa11_status( $read( $id, $path ) );
+			qa11_check( '200' === $codes[ $path ], 'S13: área ' . $area . ' · ' . $path . ' (' . $codes[ $path ] . ')' );
+		}
+	}
+	$state = qa11_ok( $call( 'GET', $RUN, null, array( 'query' => array( 'after' => '0' ) ), $id ), 200, 'S13: diario' );
+	qa11_check( 8 === count( $areas ) && $v === $version( $id ) && qa11_outside( $state['run']['effects'] ), 'S13: leer las ocho áreas no cambia versión ni produce efectos' );
+	$print['S13'] = $codes;
+	$delete( $id );
+	return $print;
+}
+
+/** Conteo y suma de control de cada tabla de la prueba, salvo las dos que la simulación sí puede escribir. */
+function qa11_tables( mysqli $connection, string $prefix ): array {
+	$out = array();
+	foreach ( $connection->query( "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,CHAR_LENGTH('{$prefix}'))='{$prefix}' ORDER BY TABLE_NAME" )->fetch_all() as list( $table ) ) {
+		if ( $prefix . 'options' !== $table && $prefix . 'bsc_chat_events' !== $table ) {
+			$out[ substr( $table, strlen( $prefix ) ) ] = $connection->query( "CHECKSUM TABLE `{$table}`" )->fetch_row()[1] . ':' . $connection->query( "SELECT COUNT(*) FROM `{$table}`" )->fetch_row()[0];
+		}
+	}
+	return $out;
+}
+
+/**
  * Juega la jornada completa sobre tablas nuevas y las borra al terminar. Devuelve la huella y la transcripción.
  *
+ * @param bool $module Si el controlador y las rutas los construye `Module` en vez de esta prueba.
  * @return array{fingerprint:list<array<string,mixed>>,transcript:list<string>}
  */
-function qa11_play( mysqli $connection, string $name, string $root ): array {
+function qa11_play( mysqli $connection, string $name, string $root, bool $module = false ): array {
 	$prefix = 't' . bin2hex( random_bytes( 5 ) ) . '_';
 	$events = $prefix . 'bsc_chat_events';
 	$table  = $prefix . 'options';
 	$owned  = false;
 	try {
 		qa11_check( $name === $connection->query( 'SELECT DATABASE()' )->fetch_row()[0], 'base desechable esperada' );
-		$owned = true === $connection->query( "CREATE TABLE $events (id CHAR(36) PRIMARY KEY,dedupe_key BINARY(32) NOT NULL UNIQUE,kind VARCHAR(48) NOT NULL,actor_id BIGINT UNSIGNED,body_digest BINARY(32),payload_cipher MEDIUMBLOB,state VARCHAR(20),received_at DATETIME(6)) ENGINE=InnoDB" )
+		$owned = ( $module || true === $connection->query( "CREATE TABLE $events (id CHAR(36) PRIMARY KEY,dedupe_key BINARY(32) NOT NULL UNIQUE,kind VARCHAR(48) NOT NULL,actor_id BIGINT UNSIGNED,body_digest BINARY(32),payload_cipher MEDIUMBLOB,state VARCHAR(20),received_at DATETIME(6)) ENGINE=InnoDB" ) )
 			&& true === $connection->query( "CREATE TABLE $table (option_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,option_name VARCHAR(191) NOT NULL UNIQUE,option_value LONGTEXT NOT NULL,autoload VARCHAR(20) NOT NULL DEFAULT 'yes') ENGINE=InnoDB" );
 		qa11_check( $owned, 'tablas propias creadas' );
 		qa11_check( 0 === (int) $connection->query( "SELECT COUNT(*) FROM $table" )->fetch_row()[0], 'estado limpio al empezar' );
@@ -288,6 +425,12 @@ function qa11_play( mysqli $connection, string $name, string $root ): array {
 				9 => array( 'bsc_chat_read' ),
 			)
 		);
+		if ( $module ) {
+			// `Module` exige además leer el chat para pertenecer al equipo.
+			$caps[7] = array( 'bsc_chat_simulate', 'bsc_chat_read' );
+			$caps[8] = array( 'bsc_chat_simulate', 'bsc_chat_read' );
+		}
+		$GLOBALS['qa11_caps'] = $caps;
 		$access = new class( $caps ) implements TeamAccess {
 			public function __construct( private ArrayObject $caps ) {}
 			public function session_active( int $user_id ): bool {
@@ -326,7 +469,15 @@ function qa11_play( mysqli $connection, string $name, string $root ): array {
 			$routes->register();
 			return $store;
 		};
+		if ( $module ) {
+			$boot = static function () use ( $db, $real ): PersistentStore {
+				qa11_module_boot( $db, $real );
+				return new PersistentStore( $db, $real );
+			};
+		}
 		$store = $boot();
+		$baseline = qa11_tables( $connection, $prefix );
+		qa11_check( ! $module || count( $baseline ) > 10, 'esquema real del chat instalado (' . count( $baseline ) . ' tablas vigiladas)' );
 
 		$RUN  = '/simulation/runs/(?P<run_id>[a-z0-9_]{36})';
 		$call = static fn( string $method, string $pattern, ?array $body, array $o, string $id ): mixed => qa11_call(
@@ -551,11 +702,22 @@ function qa11_play( mysqli $connection, string $name, string $root ): array {
 		qa11_check( 1 !== preg_match( '/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/', $dump ), 'filas de la ejecución sin correos' );
 		qa11_check( 1 !== preg_match( '/(?<![0-9a-f])(?:\+?57)?3[0-9]{9}(?![0-9a-f])/', $dump ), 'filas de la ejecución sin celulares' );
 
+		$stories = qa11_stories( $call, $read, $version, $boot );
+
 		// 7. Centinela SQL: toda sentencia fue a las tablas de esta prueba; ninguna a tablas de WordPress, WooCommerce o del chat real.
+		qa11_check( $baseline === qa11_tables( $connection, $prefix ), 'centinela: ninguna tabla comercial cambió (' . count( $baseline ) . ' tablas)' );
 		$sql = array_slice( $db->log, $sentinel );
 		qa11_check( 1 !== preg_match( '/\b(?:posts|postmeta|woocommerce_[a-z_]+|wc_[a-z_]+|usermeta|users)\b/i', implode( "\n", $sql ) ), 'centinela: ninguna consulta a tablas de WordPress o WooCommerce' );
-		qa11_check( 1 !== preg_match( '/bsc_chat_(?:threads|messages|campaign|customers|jobs)/i', implode( "\n", $sql ) ), 'centinela: ninguna consulta a tablas comerciales del chat' );
-		foreach ( $sql as $statement ) {
+		$writes = preg_grep( '/^\s*(?:INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE|CREATE)\b/i', $sql );
+		foreach ( $writes as $statement ) {
+			if ( 1 !== preg_match( '/^\s*(?:INSERT(?:\s+IGNORE)?\s+INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+`?' . preg_quote( $prefix, '/' ) . '(?:options|bsc_chat_events)`?[\s(]/i', $statement ) ) {
+				qa11_check( false, 'centinela: escritura fuera de las dos tablas propias: ' . substr( $statement, 0, 90 ) );
+			}
+		}
+		qa11_check( array() !== $writes, 'centinela: ' . count( $writes ) . ' escrituras, todas en opciones o recibos' );
+		// `Module` puede consultar su esquema al arrancar; la pasada manual no toca ninguna tabla comercial.
+		qa11_check( $module || 1 !== preg_match( '/bsc_chat_(?:threads|messages|campaign|customers|jobs)/i', implode( "\n", $sql ) ), 'centinela: ninguna consulta a tablas comerciales del chat' );
+		foreach ( $module ? array() : $sql as $statement ) {
 			$named = 1 === preg_match( '/' . preg_quote( $prefix, '/' ) . '(?:options|bsc_chat_events)/', $statement );
 			$bare  = 1 === preg_match( '/^\s*(?:SELECT\s+(?:CONNECTION_ID|GET_LOCK|RELEASE_LOCK|@@|DATABASE|1\b)|START|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|SET)\b/i', $statement ) && 1 !== preg_match( '/\bFROM\b/i', $statement );
 			if ( ! $named && ! $bare ) {
@@ -578,6 +740,7 @@ function qa11_play( mysqli $connection, string $name, string $root ): array {
 			'kinds'     => $kinds,
 			'ops'       => $ops,
 			'timeline'  => $sup['timeline'],
+			'stories'   => $stories,
 		);
 		return array(
 			'fingerprint' => $fingerprint,
@@ -585,8 +748,10 @@ function qa11_play( mysqli $connection, string $name, string $root ): array {
 		);
 	} finally {
 		if ( true === $owned && preg_match( '/^t[0-9a-f]{10}_$/D', $prefix ) ) {
-			$connection->query( "DROP TABLE IF EXISTS $events" );
-			$connection->query( "DROP TABLE IF EXISTS $table" );
+			$left = $connection->query( "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,CHAR_LENGTH('{$prefix}'))='{$prefix}'" )->fetch_all();
+			foreach ( $left as list( $drop ) ) {
+				$connection->query( "DROP TABLE IF EXISTS `{$drop}`" );
+			}
 		}
 	}
 }
@@ -607,6 +772,23 @@ if ( ! $connection instanceof mysqli ) {
 }
 $GLOBALS['qa11_verbose'] = '1' === getenv( 'BSC_QA11_VERBOSE' );
 $exit = 0;
+if ( '1' === getenv( 'BSC_QA11_MODULE' ) ) {
+	require_once $root . '/tests/support/QA11Module.php';
+	try {
+		$play = qa11_play( $connection, $name, $root, true );
+		echo 'QA11-MODULE ' . json_encode(
+			array(
+				'hash'       => hash( 'sha256', json_encode( $play['fingerprint'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE ) ),
+				'transcript' => hash( 'sha256', implode( "\n", $play['transcript'] ) ),
+				'checks'     => $GLOBALS['qa11_pass'],
+			)
+		) . "\n";
+	} catch ( Throwable $error ) {
+		fwrite( STDERR, 'FAIL QA11 (Module): ' . get_class( $error ) . ' ' . $error->getMessage() . ' (' . basename( $error->getFile() ) . ':' . $error->getLine() . ")\n" );
+		$exit = 1;
+	}
+	exit( $exit );
+}
 try {
 	// Ningún cliente de correo, cron, HTTP ni opciones de WordPress existe en este proceso.
 	foreach ( array( 'wp_mail', 'wp_schedule_event', 'wp_remote_get', 'wp_remote_post', 'wp_remote_request', 'get_option', 'update_option' ) as $function ) {
@@ -619,11 +801,23 @@ try {
 	$b      = hash( 'sha256', json_encode( $second['fingerprint'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE ) );
 	qa11_check( $first['transcript'] === $second['transcript'], 'dos ejecuciones desde estado limpio dan la misma transcripción' );
 	qa11_check( $a === $b, 'dos ejecuciones desde estado limpio dan la misma huella' );
+	putenv( 'BSC_QA11_MODULE=1' );
+	$pipes = array();
+	$child = proc_open( array( PHP_BINARY, __FILE__ ), array( 1 => array( 'pipe', 'w' ) ), $pipes );
+	qa11_check( is_resource( $child ), 'proceso hijo de Module' );
+	$out  = (string) stream_get_contents( $pipes[1] );
+	fclose( $pipes[1] );
+	$code = proc_close( $child );
+	putenv( 'BSC_QA11_MODULE' );
+	qa11_check( 0 === $code && 1 === preg_match( '/^QA11-MODULE (\{.*\})$/m', $out, $found ), 'jornada con el controlador de Module: ' . trim( $out ) );
+	$wired = json_decode( $found[1], true, 4, JSON_THROW_ON_ERROR );
+	qa11_check( $wired['hash'] === $a && $wired['transcript'] === hash( 'sha256', implode( "\n", $first['transcript'] ) ), 'Module y el controlador manual dan la misma huella y transcripción' );
 	$report = "QA11 · jornada WhatsApp · semilla 42 · tienda_minima · reloj real 2026-12-20T12:00:00Z\n\n"
 		. "| Paso | Rol | Acción | Etapa | Total COP | Asientos | Hora virtual (UTC) |\n|---|---|---|---|---|---|---|\n"
 		. implode( "\n", $first['transcript'] ) . "\n\n"
 		. 'Huella: ' . $a . "\n"
 		. 'Comprobaciones: ' . $GLOBALS['qa11_pass'] . "\n"
+		. 'Con el controlador que resuelve Module: misma huella, ' . $wired['checks'] . " comprobaciones\n"
 		. ( empty( $GLOBALS['qa11_lines'] ) ? '' : "\n```\n" . implode( "\n", $GLOBALS['qa11_lines'] ) . "\n```\n" );
 	echo $report;
 	// Evidencia legible opcional. Solo un archivo `.md` nuevo o propio dentro de un directorio existente.

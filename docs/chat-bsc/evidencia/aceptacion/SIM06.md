@@ -41,9 +41,44 @@ SIM06 pasa 90/90 comprobaciones. Una mutación que quita el registro de la tiend
 - Con el clasificador caído la clienta no recibe aviso, solo el equipo. Avisar con la plantilla de traspaso en ese caso cambia el comportamiento de IA15 e IA25 y requiere decisión del negocio.
 - No hay plazo máximo por consulta al almacén. Un WooCommerce lento que no falla alarga el turno. Un plazo duro necesita medir latencias reales.
 - El registro de incidentes escribe en `error_log`. Un panel o alerta en Salud de la tienda queda para OPS.
-- No se ensayaron proveedores reales, Meta sandbox, webhooks de Wompi firmados ni la vista en navegador (1366 × 768 y 390 × 844). `tests/e2e/smoke/bsc-chat-sim06.spec.js` y `ChannelEvents.jsx` de la ficha no se crearon.
+- No se ensayaron proveedores reales, Meta sandbox ni webhooks de Wompi firmados. La vista en navegador se añadió después (ver «Lote 18»); `ChannelEvents.jsx` sigue sin crear.
 - La revisión independiente queda pendiente antes de cerrar.
 
 ## Reversión
 
 Quitar `incidents:` en `Module::simulated_compose` (o no definir la constante) deja el comportamiento anterior. Revertir el commit elimina la clase y la prueba sin tocar datos ni permisos.
+
+## Lote 18 · traspaso a una persona (base `1ccde6a5`)
+
+Lo anterior (90 comprobaciones) se conserva. `SIM06.php` suma las secciones 8 a 13, sin base de datos ni red.
+
+| Escenario | Camino real | Observado |
+| --- | --- | --- |
+| Toma concurrente | `Transfer` + `DeliverMessage` | Un dueño; la segunda toma con la misma versión da `stale_thread`; ni el bot pendiente ni la otra asesora llegan al proveedor; la dueña envía una vez |
+| Dos pestañas | `PracticeSession` + `Run` | La versión vieja da conflicto; repetir el mismo evento no duplica mensaje ni envío; un `meta_timeout` queda incierto y visible |
+| Fuera de horario y festivo | `EscapeHatch` + `BusinessHours` | Domingo, noche y festivo dicen cuándo vuelven, sin minutos; dentro de horario no; pedirlo dos veces no duplica |
+| Ventana vencida | `Meta\ChannelPolicy` | A 86 399 s sale una vez; a 86 400 s, 0 llamadas; un eco no la reabre; motivo en español para la asesora |
+| Eco y acuses | `ProcessEvent`, `Delivery` | El eco se concilia una vez, sin mensaje ni turno; no puede construirse como turno; lo incierto se resuelve y lo confirmado no retrocede |
+| Costo | `ComposeReply` + `GuardBudget` | Una reserva y un costo por llamada; el evento repetido no cobra; sin cupo, 0 llamadas, plantilla y aviso |
+
+**Resultado:** `php plugins/bsc-chat/tests/run.php SIM06` → 116 pasaron, 0 fallaron.
+
+**Mutaciones**, cada una hace fallar la suite: entrega sin comprobar dueño; toma sin versión; horario ignorado; ventana sin límite; eco como turno; sin reserva de cupo; simulador sin versión; acuse que retrocede.
+
+**Cruce con MySQL temporal** (`OK`): CAN01, CAN02, CAN03, CAN05, CX02, IA05, META05. La carrera con dos conexiones está en CAN03; la cancelación auditada y la conciliación del eco, en CAN01 y CAN02. En `SIM06.php` la concurrencia es de versiones en memoria.
+
+Degradación: `run.php CAN06` (sin base) → `OK`, 181 comprobaciones.
+
+**Navegador:** `tests/e2e/smoke/bsc-chat-sim06.spec.js`, 390 × 844 y 1366 × 768, 2 de 2: pestaña duplicada, conflicto visible, toma única, red cortada y reintento con una sola respuesta, envío incierto visible, teclado, sin solicitudes externas. Sin la comprobación de versión, falla en los dos tamaños.
+
+### Abierto
+
+- **El eco de la app nativa no detiene al bot**, contra [ARQUITECTURA.md](../../ARQUITECTURA.md), «Acuses». La suite lo imprime como `ABIERTO`. Detalle en [recorridos-locales.md](../../pruebas/recorridos-locales.md).
+- No se añadió un caso propio para «un turno por canal llega a una bandeja sin mezclar identidades».
+- Sin proveedores reales. `ChannelEvents.jsx` no se creó (depende de #444).
+- Con un menú de WordPress real a 390 px no se probó: la carcasa del fixture no tiene barra de administración.
+- Repetir tras integrar #437, #439 y #444. Revisión independiente pendiente.
+
+### Reversión
+
+Borrar las secciones 8 a 13 de `SIM06.php` y `bsc-chat-sim06.spec.js`. No hay cambios de producto, datos ni permisos.
