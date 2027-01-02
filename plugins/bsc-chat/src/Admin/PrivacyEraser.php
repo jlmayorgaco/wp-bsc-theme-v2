@@ -77,10 +77,15 @@ final class PrivacyEraser {
 		$count   = $this->retention->erase( $email );
 		$profile = null === $this->profile ? 0 : (int) ( $this->profile )( $email );
 		$web     = null === $this->contacts ? 0 : (int) ( $this->contacts )( $email );
+		$notes   = array( 'Se conservan bajas y referencias contables.' );
+		$skipped = $this->retention->unreadable();
+		if ( $skipped > 0 ) {
+			$notes[] = 'Hay eventos de ingreso sin conversación que no se pudieron leer y quedan sin cambios: no se sabe de quién son. Sin revisar: ' . $skipped . '. Comprobar las claves de cifrado.';
+		}
 		return array(
 			'items_removed'  => $count + $profile + $web > 0,
 			'items_retained' => true,
-			'messages'       => array( 'Se conservan bajas y referencias contables.' ),
+			'messages'       => $notes,
 			'done'           => $count < Retention::PAGE_SIZE,
 		);
 	}

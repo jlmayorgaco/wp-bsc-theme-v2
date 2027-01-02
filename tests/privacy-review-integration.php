@@ -7,18 +7,17 @@
  * esas opciones no se cargan en cada página y que los avisos de fallo de correo no copian datos personales al registro de PHP.
  * Al final muestra, como dato informativo, cuántas líneas de los registros locales tienen forma de correo o de celular (solo
  * conteos). Limpia cada fila centinela aunque falle.
+ *
+ * Uso: powershell -File tools/test-payment-lab.ps1 -Woo tests/privacy-review-integration.php -Hpos 1 (laboratorio aislado, sin
+ * wp-config ni red). Los registros que cuenta al final son los del laboratorio, no los de un sitio real.
  */
-if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) {
+if ( 'cli' !== PHP_SAPI ) {
 	exit( 1 );
 }
-define( 'DISABLE_WP_CRON', true );
 $GLOBALS['rev02_mail_calls'] = 0;
 $GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][]      = array( 'function' => static function () { ++$GLOBALS['rev02_mail_calls']; return false; }, 'accepted_args' => 0 );
 $GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array( 'function' => static fn() => new WP_Error( 'blocked', 'Local test only' ), 'accepted_args' => 0 );
-require dirname( __DIR__, 4 ) . '/wp-load.php';
-if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) {
-	exit( 2 );
-}
+require __DIR__ . '/support/isolated-wp.php';
 add_filter( 'wp_doing_ajax', '__return_true', PHP_INT_MAX );
 add_filter( 'wp_die_ajax_handler', static fn() => static function () { throw new RuntimeException( 'wp_die' ); }, PHP_INT_MAX );
 

@@ -61,7 +61,7 @@ El retiro de vínculos deja `customer_id` y `verified_at` en NULL en las identid
 ## Límites sin verificar
 
 - No hay interfaz. El retiro de vínculos por cuenta se expone como `Module::privacy_unlink()`, y `Privacy.jsx` y la prueba Playwright `bsc-chat-dat01.spec.js` (1366 × 768 y 390 × 844) quedan pendientes.
-- No se probó restaurar una copia de seguridad ni volver a aplicar las restricciones antes de habilitar lecturas. Exige un procedimiento de respaldo que el repositorio no tiene.
+- La restauración de una copia se trata en la segunda entrega, al final de este documento. Lo que allí queda abierto sigue abierto.
 - No se probó contra la base real ni contra WooCommerce real: el almacén no tiene sentencias sobre tablas de pedidos, lo que se comprueba por inspección en la prueba.
 - Las solicitudes de dirección y los encargos se exportan con metadatos (pedido, producto, cantidad, anticipo y fecha), sin descifrar su texto.
 - La conservación configurable (plazos por finalidad) y las excepciones autorizadas necesitan decisión del negocio.
@@ -69,3 +69,103 @@ El retiro de vínculos deja `customer_id` y `verified_at` en NULL en las identid
 ## Reversión
 
 Revertir el commit. No hay migraciones ni datos nuevos que deshacer. Las bajas `privacy_erasure` ya escritas son filas válidas de `consents` y deben quedarse.
+
+## Segunda entrega: retirada y restauración sin reaparición
+
+Base `1ccde6a`, Windows 11, PHP 8.2.29, MySQL 8.0.35 temporal en `127.0.0.1:39519`, WooCommerce 11.1.2. Datos sintéticos, sin red, sin `wp-config.php` y sin la base de la tienda. **La ficha queda parcial.**
+
+### Resultado inicial
+
+Con la suite anterior en verde (12 de 12), dos casos nuevos fallaron sobre el código de la base:
+
+- Los eventos sin conversación (pendientes y acuses) conservaban su contenido después del borrado completo, y procesar el pendiente recreaba el mensaje.
+- Una pestaña web antigua seguía leyendo la respuesta de la bandeja de salida después del borrado.
+
+Además, nada fuera de la base recordaba una baja: al restaurar una copia volvían los datos y se podían exportar.
+
+### Cambio
+
+| Archivo | Cambio |
+|---|---|
+| `src/Infrastructure/Db/ErasureRegister.php` (nuevo) | Registro externo de solo anexar (una línea JSON por baja): identificador opaco, fecha UTC, finalidad, número de cuenta y huellas de canal. Sin correo, teléfono ni texto. Se escribe y sincroniza **antes** de borrar; si no se puede escribir, no se borra. Rechaza rutas relativas o dentro de la raíz web. |
+| `src/Infrastructure/Db/PrivacyStore.php` | Anota, borra y deja en la base una marca `privacy.erasure` en la misma transacción. Exportar se niega mientras falte una marca. `reapply()` ejecuta las bajas pendientes sin tocar lo posterior a su fecha. Limpia los eventos sin conversación y la bandeja de las sesiones web. |
+| `src/Infrastructure/Db/PurposeStore.php` | Lo mismo para `venta`, `seguimiento`, `analitica` y el retiro de vínculos. |
+| `src/Infrastructure/Db/EventStore.php` | Un evento entrante fechado antes de un borrado completo se cierra sin contenido al reclamarlo, aunque la copia restaurada no conozca la identidad. |
+| `ops/reapply-erasures.php` (nuevo) | Herramienta de operación: recorre los borradores de WordPress del chat, muestra sus avisos y comprueba que no quede nada pendiente. Está en el plugin porque el despliegue elimina `tools/`. Sin `declare(strict_types=1)`, porque `wp eval-file` evalúa el contenido y esa declaración termina en error fatal. |
+| `src/Ports/ReportsUnreadable.php` (nuevo), `Retention.php`, `PrivacyEraser.php` | Cuentan y muestran los eventos que un borrado no pudo leer. |
+| `tests/integration/DAT01.php` | Diez casos nuevos sobre MySQL. Los doce anteriores se conservan. |
+| `tests/dat01-reapply-erasures-integration.php` (raíz del tema, nuevo) | Restauración con el módulo real y los ganchos de privacidad de WordPress. |
+
+### Activación y procedimiento de restauración
+
+El registro está **apagado por defecto**. Sin la constante no hay marcas, bloqueo de exportación ni filtro de reinyección (la limpieza de eventos sueltos y de la bandeja web sí aplica siempre).
+
+1. En la configuración del sitio: `define( 'BSC_CHAT_ERASURE_REGISTER', '/ruta/fuera/de/la/web/bsc-bajas.jsonl' );`. La carpeta debe existir, ser escribible por PHP y respaldarse aparte de la base.
+2. Al restaurar una copia de la base, **no** restaurar una versión anterior del registro.
+3. Antes de volver a atender: `wp --user=<administradora> eval-file wp-content/themes/<tema>/plugins/bsc-chat/ops/reapply-erasures.php`, con el chat encendido.
+4. Solo después, abrir la bandeja y los canales. Si la herramienta muestra «Sin revisar», hay eventos que no se pudieron leer.
+
+### Registro mal configurado o ilegible
+
+El registro se consulta al procesar un mensaje, no al recibirlo: **la recepción sigue guardando los mensajes, pero no se procesan**. Pasa con una ruta relativa o dentro de la raíz web (`privacy_register_path`), un archivo dañado (`privacy_register_corrupt`) o sin permiso de lectura (`privacy_register_unreadable`). Las herramientas de privacidad fallan con ese mismo código. Con la ruta inválida no borran ni exportan nada. Con el archivo dañado no exportan, pero un borrado sí anota su baja y borra, y termina con el error al comprobar las anteriores: hay que repetirlo después de reparar.
+
+Cada trabajo de ingreso se intenta cuatro veces (esperas de 30, 120 y 600 segundos, unos 12,5 minutos) y queda en `failed`. El mensaje cifrado sigue guardado. Para recuperar:
+
+1. Corregir la constante, los permisos o la línea dañada del archivo. No vaciar ni reemplazar el archivo: eso pierde bajas.
+2. Los trabajos que sigan en `pending` continúan solos.
+3. Los que ya estén en `failed` **no se reencolan solos** y no hay un comando para hacerlo. No marcarlos como revisados. Con copia previa de la base, ejecutar (sustituyendo `<prefijo>` por el de las tablas):
+
+```sql
+UPDATE <prefijo>bsc_chat_jobs j INNER JOIN <prefijo>bsc_chat_events e ON e.id=j.ref_id
+SET j.state='pending', j.attempts=0, j.due_at=UTC_TIMESTAMP(6), j.version=j.version+1
+WHERE j.state='failed' AND j.kind IN ('meta_ingest_whatsapp','meta_ingest_instagram','web_ingest')
+  AND e.state='pending' AND e.payload_cipher IS NOT NULL;
+```
+
+El barrido periódico del chat los vuelve a encolar. Reprocesar un ingreso no duplica mensajes.
+
+### Eventos que no se pueden leer
+
+Un evento de ingreso sin conversación que no se descifra o no se interpreta puede ser de cualquier persona. El borrado **no se detiene**: el evento queda sin cambios, la respuesta de la herramienta de privacidad dice cuántos hay sin revisar y el registro de errores de PHP anota el conteo. No se dan por limpios. Repetir el borrado de la misma persona no los vuelve a revisar, porque ya no le quedan identidades.
+
+### Criterios
+
+| Criterio | Esperado | Observado | Estado |
+|---|---|---|---|
+| Reinyectar un evento procesado y recargar una pestaña antigua no hace reaparecer cuerpo, adjunto ni vínculo | Nada vuelve | Evento pendiente sin conversación, acuse, copia anterior al evento y copia anterior a la identidad: sin mensaje ni identidad recreados. La sesión web antigua queda revocada y sin bandeja. No hay un caso propio con adjuntos | Cubierto en servicio, con los límites de abajo |
+| Restaurar una copia y reaplicar antes de habilitar lecturas | Lecturas bloqueadas hasta reaplicar | **Exportar** queda bloqueado (`privacy_restore_pending`); reaplicar dos veces deja lo mismo y conserva mensajes y verificaciones posteriores. La **bandeja de atención no se bloquea** | **Abierto** |
+| Borrado interrumpido dos veces, trazable por ID opaco | Sin restaurar etiquetas ni campañas | Caso anterior en verde. Nuevo: corte a mitad del borrado, la baja ya anotada y el resto se completa al reaplicar | Cumplido en local |
+| Identidad sin verificar bloquea exportar; supresión mínima; contabilidad aparte | Igual que antes | Casos anteriores en verde | Cumplido en local |
+| 1366 × 768 y 390 × 844, teclado y recuperación, sin proveedores reales | Prueba Playwright | No hay interfaz ni `bsc-chat-dat01.spec.js` | **Abierto** |
+
+### Comandos y resultados
+
+Requiere `BSC_WP_ROOT` (WordPress con WooCommerce y Wompi, solo lectura) para las pruebas `-Woo`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-payment-lab.ps1 -Suites DAT01 -Full
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-payment-lab.ps1 -Woo tests/dat01-reapply-erasures-integration.php -Hpos 1
+```
+
+- `DAT01`: 4 casos en memoria y 18 sobre MySQL, todos en verde. `OPS02` y `OPS05`: en verde.
+- Los casos de la primera ronda contra los almacenes de la base (con la clase del registro): 7 fallan y 8 pasan en MySQL.
+- `dat01-reapply-erasures-integration`: 16 de 16 con HPOS y sin HPOS. En la misma orden, roles 55 de 55 y las pruebas de privacidad del tema y de cobros en verde, cada una sobre una base y una carpeta de contenido nuevas.
+- Antes de las correcciones de revisión, los casos nuevos fallaban: el evento ilegible abortaba el borrado (`Syntax error`), el registro con ruta inválida impedía construir `EventStore`, y la herramienta cargada como `eval-file` terminaba con código 255 (`strict_types declaration must be the very first statement`).
+- Batería completa del chat en el laboratorio (`-Suites` con los 248 identificadores de `tests/unit` y `tests/integration`): 243 en verde y 5 en rojo. `ADM18`, `MKT02`, `NEG03`, `QA04` y `WA13` fallan con el mismo mensaje en una copia limpia de la base. `QA04` exige Docker; `WA13` busca WooCommerce en una ruta relativa al sitio y pasa desde una copia colocada como tema.
+
+### Límites sin verificar
+
+- La bandeja, la búsqueda y los informes muestran los datos restaurados hasta que se reaplica: bloquearlas exige `Module.php`, que hoy modifica el PR #444. Hasta entonces la protección es el orden del procedimiento.
+- Faltan `Privacy.jsx` y la prueba de navegador.
+- Canal web: tras restaurar una copia anterior al evento, un reenvío idempotente desde una pestaña antigua llega sin fecha de origen (la de recepción) y podría aceptarse.
+- Fuera del registro: contactos web y traspasos por teléfono, el perfil de WooCommerce creado desde el chat y la analítica no vinculada a identidades del chat.
+- Si el registro se pierde y la copia restaurada es anterior a la primera marca, nada lo detecta y el filtro de reinyección queda abierto. Con marcas en la base, exportar se niega (`privacy_register_missing`).
+- Los eventos con la misma marca de segundo que la baja se tratan como anteriores.
+- Los eventos ilegibles quedan con su contenido cifrado. Si después se recupera la clave, uno pendiente anterior a la baja solo se descarta con el registro activado; sin registro podría procesarse y recrear el mensaje.
+- La limpieza de eventos sin conversación descifra todos los pendientes de ingreso por lotes. Con 8000 acuses ajenos, la revisión independiente midió 0,13 s en una sola pasada local; no se midió con más volumen ni repetido. No se probó un borrado simultáneo con la recepción del mismo remitente (posible interbloqueo: la transacción no reintenta).
+- El registro crece sin plazo y contiene identificadores seudónimos: su conservación debe decidirla el negocio, igual que los plazos por finalidad y las excepciones autorizadas.
+- No se ejecutó `npm run check` ni se probó en un sitio real. Aquí no se ejecutó WP-CLI: la prueba evalúa el contenido del archivo como lo hace `eval-file` (`eval` tras un cierre de PHP), además de cargarlo con `require`.
+
+### Reversión
+
+Revertir los archivos de `src/`, la herramienta y las pruebas. No hay migraciones. Las marcas `privacy.erasure` son filas de eventos ya procesadas y el código anterior las ignora. Conservar el archivo del registro: lo ya borrado no vuelve y sirve para reaplicar si se recupera el cambio.

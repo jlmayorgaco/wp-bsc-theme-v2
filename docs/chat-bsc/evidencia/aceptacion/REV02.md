@@ -61,3 +61,51 @@ Conteos informativos sobre los registros locales: 51 archivos, 26 385 líneas, 2
 ## Reversión
 
 Quitar el bloque REV02 de `inc/privacy-data.php`. Se pierden los exportadores, los borradores y los filtros de la cédula, y no cambia ningún dato guardado. Las pruebas y la documentación son archivos nuevos y se pueden quitar sin efecto. Lo ya borrado por una solicitud de privacidad no vuelve: así funciona un borrado de WordPress.
+
+## Segunda entrega: laboratorio aislado, roles y mensaje encolado
+
+Base `1ccde6a`, Windows 11, PHP 8.2.29, MySQL 8.0.35 temporal en `127.0.0.1:39519`, WooCommerce 11.1.2. Sustituye a `bsc.local`, que no se usó. No cambia código de producción propio de esta ficha. **La ficha sigue abierta.**
+
+| Archivo | Cambio |
+|---|---|
+| `tests/privacy-review-integration.php` | Arranca en el laboratorio; las mismas 22 aserciones. |
+| `tests/privacy-review-roles-integration.php` (nuevo) | Módulo real en simulación: anónima, clienta, lectora, asesora y supervisión contra las mismas rutas, y un mensaje del bot ya encolado. |
+
+### Comandos y resultados
+
+- `privacy-review-integration`: 22 de 22, con y sin HPOS. Los registros que cuenta son los del laboratorio, no los de un sitio.
+- `privacy-review-roles-integration`: 55 de 55, con y sin HPOS.
+- `php tests/privacy-review-probes.php`: 6 guardias en verde y 5 hallazgos abiertos.
+- `QA07`, `SEC01`, `SEC02`, `SEC03` y `SEC05`: en verde dentro de la batería completa.
+- Batería completa del chat en el laboratorio (`-Suites` con los 248 identificadores de `tests/unit` y `tests/integration`): 243 en verde y 5 en rojo. `ADM18`, `MKT02`, `NEG03`, `QA04` y `WA13` fallan con el mismo mensaje en una copia limpia de la base. `QA04` exige Docker; `WA13` busca WooCommerce en una ruta relativa al sitio y pasa desde una copia colocada como tema.
+
+### Observado por rol
+
+| Ruta | Anónima | Clienta | Lectora | Asesora responsable | Supervisión |
+|---|---|---|---|---|---|
+| Historial sin responsable | — | — | 200 | — | — |
+| Historial con responsable | 401 | 403 | 403 | 200 | 200 |
+| Bandeja | 401 | 403 | 200 sin el texto ajeno | 200 | 200 |
+| Notas | 401 | 403 | 403 | 200 | 403 |
+| Consentimientos | 404 | 404 | 404 | 404 | 404 (REV02-N1) |
+| Autonomía y salud | 401 | 403 | 403 | 403 | 200 |
+
+«—»: no probado. Las respuestas rechazadas no llevan el texto, la nota ni el teléfono centinela. Las escrituras rechazadas (responder, pausar, cambiar autonomía) no cambian hilos, mensajes ni pausas.
+
+### Autonomía con un mensaje en cola
+
+- Bajar `greeting` a sugerencia **no** retira el mensaje del bot ya encolado: sale por el transporte de prueba (REV02-A1 confirmado por conducta).
+- Pausar el canal lo retiene, también al repetir el trabajo.
+
+### Criterios
+
+| Criterio | Estado |
+|---|---|
+| Acceso directo a REST frente a controles visibles, lectoras, asesoras y supervisión | REST por rol cumplido en local. **Abierto**: no se compararon los controles visibles en un navegador |
+| Cualquier fuga o acción fuera de alcance bloquea el paso | **Abierto**: REV02-A1 es una acción posterior a retirar la autonomía. C1, C2, C3 y A2 siguen sin decisión; N1 espera `Module.php` |
+| Repetir desde estado limpio y tras interrupción | Cumplido en local: cada laboratorio parte de cero y repetir el trabajo interrumpido no envía |
+| Verificación de la ficha: `npm run check` | **Abierto**: no se ejecutó |
+
+### Reversión
+
+Quitar la prueba nueva y devolver el arranque anterior de `privacy-review-integration.php`. No hay datos ni migraciones.

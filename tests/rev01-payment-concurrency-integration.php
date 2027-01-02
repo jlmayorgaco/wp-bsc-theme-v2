@@ -16,21 +16,13 @@
  *    a. variante con instantánea previa (sobreventa por lectura obsoleta), b. producto simple (control),
  *    c. reposición concurrente de una variante (unidad fantasma).
  *
- * Uso local: bash rt2.sh <worktree> tests/rev01-payment-concurrency-integration.php (BSC_LOCAL_INTEGRATION=1, bsc.local).
+ * Uso: powershell -File tools/test-payment-lab.ps1 -Woo tests/rev01-payment-concurrency-integration.php -Hpos 1 (y -Hpos 0).
+ * Los procesos hijos cargan el mismo laboratorio y el mismo tema.
  */
-if ( 'cli' !== PHP_SAPI || '1' !== getenv( 'BSC_LOCAL_INTEGRATION' ) ) { exit( 1 ); }
+if ( 'cli' !== PHP_SAPI ) { exit( 1 ); }
 $rev01_worker = 'worker' === ( $argv[1] ?? '' );
-$GLOBALS['wp_filter']['pre_http_request'][PHP_INT_MAX][] = array( 'function' => static fn() => new WP_Error( 'qa_offline' ), 'accepted_args' => 0 );
-$GLOBALS['wp_filter']['pre_wp_mail'][PHP_INT_MAX][] = array( 'function' => '__return_true', 'accepted_args' => 0 );
-$rev01_theme = (string) getenv( 'BSC_REV01_THEME' );
-if ( $rev01_worker && preg_match( '/^[A-Za-z0-9_-]+$/D', $rev01_theme ) ) {
-	// El proceso hijo carga el mismo tema que el padre (también un worktree), solo en este proceso.
-	foreach ( array( 'pre_option_stylesheet', 'pre_option_template' ) as $rev01_hook ) {
-		$GLOBALS['wp_filter'][ $rev01_hook ][10][] = array( 'function' => static fn() => $rev01_theme, 'accepted_args' => 1 );
-	}
-}
-require_once dirname( __DIR__, 4 ) . '/wp-load.php';
-if ( 'bsc.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! preg_match( '/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/D', DB_HOST ) ) { exit( 1 ); }
+// Laboratorio aislado: base wp_lab temporal, sin wp-config ni red (tools/test-payment-lab.ps1).
+require __DIR__ . '/support/isolated-wp.php';
 add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 add_filter( 'action_scheduler_allow_async_request_runner', '__return_false', PHP_INT_MAX );
 add_filter( 'woocommerce_defer_transactional_emails', '__return_false', PHP_INT_MAX );
@@ -214,7 +206,7 @@ function rev01_spawn( array $spec ): array {
 	$spec['dir'] = $GLOBALS['rev01_tmp'];
 	$file = $GLOBALS['rev01_tmp'] . '/spec-' . ( ++$n ) . '.json';
 	file_put_contents( $file, wp_json_encode( $spec ) );
-	$env = array_merge( getenv(), array( 'BSC_LOCAL_INTEGRATION' => '1', 'BSC_REV01_THEME' => get_stylesheet() ) );
+	$env = getenv();
 	$cmd = array( PHP_BINARY );
 	if ( php_ini_loaded_file() ) { array_push( $cmd, '-c', php_ini_loaded_file() ); }
 	array_push( $cmd, __FILE__, 'worker', $file );
@@ -392,5 +384,5 @@ try {
 	foreach ( glob( $rev01_tmp . '/*' ) ?: array() as $file ) { unlink( $file ); }
 	is_dir( $rev01_tmp ) && rmdir( $rev01_tmp );
 }
-echo wp_json_encode( array( 'checks' => $rev01_checks, 'failures' => $rev01_failures, 'storage' => 'MySQL/HPOS local', 'api' => 'Wompi interceptado', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;
+echo wp_json_encode( array( 'checks' => $rev01_checks, 'failures' => $rev01_failures, 'storage' => wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController::class )->custom_orders_table_usage_is_enabled() ? 'HPOS' : 'posts', 'api' => 'Wompi interceptado', 'fixture_cleanup' => 'complete' ) ) . PHP_EOL;
 exit( $rev01_failures ? 1 : 0 );

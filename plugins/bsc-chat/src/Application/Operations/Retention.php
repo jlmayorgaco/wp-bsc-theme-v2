@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Application\Operations;
 
 use BSC\Chat\Ports\PrivacyStore;
+use BSC\Chat\Ports\ReportsUnreadable;
 use InvalidArgumentException;
 
 /** Coordina lotes limitados sin depender de WordPress. */
@@ -48,6 +49,11 @@ final class Retention {
 	public function erase( string $email ): int {
 		$this->validate_email( $email );
 		return $this->store->erase( $email, self::PAGE_SIZE );
+	}
+
+	/** Eventos que el último borrado no pudo leer y dejó sin revisar. */
+	public function unreadable(): int {
+		return $this->store instanceof ReportsUnreadable ? $this->store->unreadable() : 0;
 	}
 
 	/**

@@ -14,7 +14,12 @@
  *   conservan (obligación contable), este último anonimizado;
  * - analítica: se cortan los vínculos personales y los cobros siguen;
  * - retirar el vínculo deja la identidad sin cuenta sin borrar pedidos ni mensajes, y volver a escribir no lo recrea;
- * - la secuencia completa de WordPress (finalidades y después atención) deja la baja en pie cuando la persona vuelve a escribir.
+ * - la secuencia completa de WordPress (finalidades y después atención) deja la baja en pie cuando la persona vuelve a escribir;
+ * - los eventos sin conversación y la bandeja de una pestaña web antigua tampoco conservan contenido;
+ * - un evento ilegible no impide el borrado y se informa; un fallo de lectura no da la baja por aplicada; un registro mal
+ *   configurado no detiene la recepción;
+ * - el registro de bajas externo: restaurar una copia bloquea exportar hasta reaplicar, un hecho anterior reinyectado no vuelve,
+ *   reaplicar dos veces da lo mismo, lo posterior a la baja se conserva y un registro perdido o dañado cierra las lecturas.
  *
  * Sin MySQL imprime `DAT01 SALTADO MySQL` y solo corre lo de memoria.
  *
@@ -39,10 +44,16 @@ spl_autoload_register(
 		}
 	}
 );
-defined( 'ABSPATH' ) || define( 'ABSPATH', sys_get_temp_dir() . '/' );
+// Raíz web ficticia: el registro de bajas de la prueba queda fuera de ella.
+defined( 'ABSPATH' ) || define( 'ABSPATH', sys_get_temp_dir() . '/dat01-raiz/' );
 defined( 'ARRAY_A' ) || define( 'ARRAY_A', 'ARRAY_A' );
 
 use BSC\Chat\Admin\PrivacyEraser;
+use BSC\Chat\Application\Data\ChannelEvent;
+use BSC\Chat\Application\Data\InboundEvent;
+use BSC\Chat\Application\Inbox\ProcessEvent;
+use BSC\Chat\Infrastructure\Db\EventStore;
+use BSC\Chat\Infrastructure\Meta\EventCodec;
 use BSC\Chat\Admin\PrivacyPurposes;
 use BSC\Chat\Application\Analytics\EraseSubject;
 use BSC\Chat\Application\Operations\PrivacyJobs;
@@ -53,6 +64,7 @@ use BSC\Chat\Infrastructure\Analytics\MySqlAnalyticsStore;
 use BSC\Chat\Infrastructure\Db\AuditStore;
 use BSC\Chat\Infrastructure\Db\CampaignStore;
 use BSC\Chat\Infrastructure\Db\ChatStore;
+use BSC\Chat\Infrastructure\Db\ErasureRegister;
 use BSC\Chat\Infrastructure\Db\PrivacyStore;
 use BSC\Chat\Infrastructure\Db\PurposeStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
@@ -173,6 +185,21 @@ class wpdb { // phpcs:ignore Generic.Classes.OpeningBraceSameLine,PEAR.Classes.C
 	}
 }
 
+/** La misma conexión, con una lectura que falla a propósito. */
+final class Dat01FailingDb extends wpdb {
+	public string $needle = '';
+	public int $from      = 1;
+	private int $seen     = 0;
+
+	public function get_results( string $sql, string $format = ARRAY_A ): array {
+		if ( '' !== $this->needle && str_contains( $sql, $this->needle ) && ++$this->seen >= $this->from ) {
+			$this->last_error = 'lectura simulada';
+			return array();
+		}
+		return parent::get_results( $sql, $format );
+	}
+}
+
 /** Almacén en memoria que anota las llamadas. */
 final class Dat01Memory implements PurposePort {
 	/** @var list<string> */
@@ -290,6 +317,7 @@ dat01_check( $link instanceof mysqli, 'conexión MySQL' );
 $prefix = 't' . bin2hex( random_bytes( 5 ) ) . '_';
 $db     = new wpdb( $link, $prefix );
 $exit   = 0;
+$books  = array();
 $map    = array(
 	'{prefix}'  => $prefix,
 	'{charset}' => 'utf8mb4',
@@ -411,7 +439,49 @@ try {
 		)
 	);
 
+	// Ingreso real: recepción durable, reserva idempotente y proceso del mensaje, sin turno del asistente.
+	$events  = new EventStore( $db, $work, $crypto );
+	$process = new ProcessEvent( $chat, $work, static fn(): int => 2, $events->claim( ... ), $events->fresh( ... ), static function (): void {}, static function (): void {}, static function (): void {}, static function (): void {}, static fn(): bool => false );
+	$message = static function ( string $subject, string $ref, string $text, ?int $at = null, string $kind = 'message.text' ): ChannelEvent {
+		return new ChannelEvent( new InboundEvent( 'whatsapp', 'proveedor-1', $subject, $ref, $ref, new DateTimeImmutable( '@' . ( $at ?? time() ) ) ), $kind, 'message.text' === $kind ? $text : null, 'message.text' === $kind );
+	};
+	$receive = static fn( ChannelEvent $item ): string => $events->record( 'whatsapp', 'proveedor-1', $item->event->event_id, $item->kind, EventCodec::encode( $item ), 'meta_ingest_whatsapp' );
+	$handle  = static function ( string $id ) use ( $events, $process ): void {
+		foreach ( $events->batches( array( $id ) ) as $batch ) {
+			$process->handle( $batch );
+		}
+	};
+	$full    = static fn( mixed $register = null ): PrivacyStore => new PrivacyStore( $db, $work, $crypto, null, null, null, ...( null === $register ? array() : array( $register ) ) );
+
 	$real = array(
+		'los eventos sin conversación (pendientes y acuses) se limpian y no recrean el mensaje' => static function () use ( $person, $full, $mine, $db, $p, $count, $message, $receive, $handle ): void {
+			$who     = $person();
+			$other   = $person();
+			$pending = $receive( $message( $who['subject'], 'pend-' . $who['customer'], 'Texto ficticio pendiente', time() - 5 ) );
+			$status  = $receive( $message( $who['subject'], 'ack-' . $who['customer'], '', time() - 5, 'status.delivered' ) );
+			$handle( $status );
+			$foreign = $receive( $message( $other['subject'], 'pend-' . $other['customer'], 'Texto ficticio ajeno', time() - 5 ) );
+			dat01_check( 3 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id IN ('{$pending}','{$status}','{$foreign}') AND thread_id IS NULL AND payload_cipher IS NOT NULL" ), 'semilla: tres eventos sin conversación' );
+			$mine( $who );
+			$full()->erase( $who['email'], 50 );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id IN ('{$pending}','{$status}') AND payload_cipher IS NOT NULL" ), 'quedó contenido en eventos sin conversación' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id='{$foreign}' AND state='pending' AND payload_cipher IS NOT NULL" ), 'el evento de otra persona no cambia' );
+			$handle( $pending );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}messages` WHERE thread_id='{$who['thread']}'" ), 'el evento pendiente recreó el mensaje' );
+		},
+		'el borrado completo vacía la bandeja de una sesión web antigua' => static function () use ( $person, $full, $mine, $q, $p, $count, $chat ): void {
+			$who = $person();
+			$sid = bin2hex( random_bytes( 16 ) );
+			$web = $chat->identity( new Identity( 'web', 'bsc-web', $sid ) );
+			$chat->thread( $web->id, 2 );
+			$q( "UPDATE `{$p}identities` SET customer_id={$who['customer']},verified_at=UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE WHERE id='{$web->id}'" );
+			$q( "INSERT INTO `{$p}web_sessions` (sid,gen,prev_until,rotated_at,created_at,expires_at,revoked,out_seq) VALUES ('{$sid}',1,0," . time() . ',' . time() . ',' . ( time() + 3600 ) . ',0,1)' );
+			$q( "INSERT INTO `{$p}web_outbox` (sid,seq,body_cipher,created_at) VALUES ('{$sid}',1,'respuesta'," . ( time() - 5 ) . ')' );
+			$GLOBALS['dat01_web'][ $who['customer'] ] = $web->id;
+			$full()->erase( $who['email'], 50 );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}web_outbox` WHERE sid='{$sid}'" ), 'la pestaña antigua todavía lee la respuesta' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}web_sessions` WHERE sid='{$sid}' AND revoked=1" ), 'la sesión antigua sigue activa' );
+		},
 		'una identidad sin verificar no exporta ni se borra por finalidad' => static function () use ( $person, $purposes, $print, $mine, $count, $p ): void {
 			$who    = $person( false );
 			$before = $print( $who );
@@ -572,6 +642,294 @@ try {
 			dat01_check( array() === $campaigns->people( $scope, 500, null, array( $back->id ) ), 'sin permiso nuevo no vuelve a campañas' );
 		},
 	);
+
+	// ===== Registro de bajas externo y restauración de copia. =====
+	$book = static function () use ( &$books, $q, $p ): ErasureRegister {
+		// Cada caso es un sitio con su propio registro: sin marcas de casos anteriores.
+		$q( "DELETE FROM `{$p}events` WHERE kind='privacy.erasure'" );
+		$path = sys_get_temp_dir() . '/dat01-bajas-' . bin2hex( random_bytes( 8 ) ) . '.jsonl';
+		$books[] = $path;
+		return new ErasureRegister( $path );
+	};
+	$path_of = static function () use ( &$books ): string {
+		return (string) end( $books );
+	};
+	$tables = static fn(): array => array_values( array_filter( $db->get_col( "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,CHAR_LENGTH('$prefix'))='$prefix' ORDER BY TABLE_NAME" ), static fn( string $t ): bool => ! str_starts_with( $t, $prefix . 'bk_' ) ) );
+	$backup = static function () use ( $tables, $q, $prefix ): void {
+		foreach ( $tables() as $table ) {
+			$copy = $prefix . 'bk_' . substr( $table, strlen( $prefix ) );
+			$q( "DROP TABLE IF EXISTS `{$copy}`" );
+			$q( "CREATE TABLE `{$copy}` LIKE `{$table}`" );
+			$q( "INSERT INTO `{$copy}` SELECT * FROM `{$table}`" );
+		}
+	};
+	$restore = static function () use ( $tables, $q, $prefix ): void {
+		foreach ( $tables() as $table ) {
+			$q( "DELETE FROM `{$table}`" );
+			$q( "INSERT INTO `{$table}` SELECT * FROM `" . $prefix . 'bk_' . substr( $table, strlen( $prefix ) ) . '`' );
+		}
+	};
+	$state = static function () use ( $tables, $db ): string {
+		$out = '';
+		foreach ( $tables() as $table ) {
+			$out .= $table . ':' . ( $db->get_results( "CHECKSUM TABLE `{$table}`" )[0]['Checksum'] ?? '?' ) . ';';
+		}
+		return $out;
+	};
+	// Servicios con registro, compuestos como en el módulo.
+	$wired = static function ( ErasureRegister $register, ?Closure $cut = null ) use ( $db, $work, $crypto, $release, $unlinker, $chat ): array {
+		$full     = new PrivacyStore( $db, $work, $crypto, null, null, $cut ?? static function ( string $identity, array $threads ) use ( $release, $unlinker ): void {
+			$release( $identity );
+			$unlinker( $threads );
+		}, $register );
+		$purposes = new PurposeStore( $db, $work, $release, $unlinker, $register );
+		return array( $full, $purposes, new EventStore( $db, $work, $crypto, $register ) );
+	};
+	// La operadora reaplica con las herramientas de privacidad y una dirección sin cuenta (igual que ops/reapply-erasures.php).
+	$replay = static function ( PrivacyStore $full, PurposeStore $purposes ): void {
+		$erasers = ( new PrivacyEraser( new Retention( $full ) ) )->filter( ( new PrivacyPurposes( new PrivacyJobs( $purposes ) ) )->erasers( array() ) );
+		foreach ( $erasers as $eraser ) {
+			( $eraser['callback'] )( 'reaplicar-bajas@example.invalid', 1 );
+		}
+	};
+	$reader = static function ( EventStore $store ) use ( $chat, $work ): Closure {
+		$process = new ProcessEvent( $chat, $work, static fn(): int => 2, $store->claim( ... ), $store->fresh( ... ), static function (): void {}, static function (): void {}, static function (): void {}, static function (): void {}, static fn(): bool => false );
+		return static function ( ChannelEvent $item ) use ( $store, $process ): string {
+			$id = $store->record( 'whatsapp', 'proveedor-1', $item->event->event_id, $item->kind, EventCodec::encode( $item ), 'meta_ingest_whatsapp' );
+			foreach ( $store->batches( array( $id ) ) as $batch ) {
+				$process->handle( $batch );
+			}
+			return $id;
+		};
+	};
+	$bodies = static fn( array $who ): array => $chat->messages( $who['thread'], 2, 0 );
+	$fresh_person = static function () use ( $person, $q, $p ): array {
+		$who = $person();
+		// La semilla escribe un mensaje ficticio sin cifrar; aquí se necesita leer los reales.
+		$q( "DELETE FROM `{$p}messages` WHERE thread_id IN ('{$who['thread']}','{$who['thread2']}')" );
+		return $who;
+	};
+
+	$real += array(
+		'la baja se anota fuera de la base antes de borrar; un corte bloquea exportar y reaplicar conserva lo posterior' => static function () use ( $fresh_person, $book, $path_of, $wired, $reader, $message, $bodies, $mine, $db, $q, $p, $count, $campaigns, $scope ): void {
+			$who      = $fresh_person();
+			$register = $book();
+			list( $broken ) = $wired( $register, static function (): void {
+				throw new RuntimeException( 'corte simulado' );
+			} );
+			list( $full, $purposes, $events ) = $wired( $register );
+			$write = $reader( $events );
+			$write( $message( $who['subject'], 'viejo-' . $who['customer'], 'Texto antiguo ficticio', time() - 10 ) );
+			$mine( $who );
+			dat01_throws( static fn() => $broken->erase( $who['email'], 50 ), 'corte simulado', 'corte a mitad' );
+			dat01_check( 1 === count( $bodies( $who ) ), 'el corte revierte el borrado' );
+			$entry = $register->entries();
+			dat01_check( 1 === count( $entry ) && 'completo' === $entry[0]['scope'] && 2 === count( $entry[0]['subjects'] ), 'la baja quedó anotada antes de borrar' );
+			$raw = (string) file_get_contents( $path_of() );
+			dat01_check( ! str_contains( $raw, $who['email'] ) && ! str_contains( $raw, $who['subject'] ) && ! str_contains( $raw, 'Texto' ) && ! str_contains( $raw, 'example.invalid' ), 'el registro no guarda correo, teléfono ni texto' );
+			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_restore_pending', 'exportar la atención bloqueado' );
+			dat01_throws( static fn() => $purposes->export( $who['email'], 'venta', 0, 50 ), 'privacy_restore_pending', 'exportar por finalidad bloqueado' );
+			// Después de la baja: un mensaje y una verificación nuevos.
+			$write( $message( $who['subject'], 'nuevo-' . $who['customer'], 'Texto posterior ficticio', time() + 2 ) );
+			$q( "UPDATE `{$p}identities` SET customer_id={$who['customer']},verified_at=UTC_TIMESTAMP(6) WHERE id='{$who['wa']}'" );
+			dat01_check( 1 === $full->reapply(), 'una baja pendiente' );
+			$left = $bodies( $who );
+			dat01_check( 1 === count( $left ) && 'Texto posterior ficticio' === $left[0]->body, 'solo queda el mensaje posterior' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE id='{$who['wa']}' AND customer_id={$who['customer']} AND verified_at IS NOT NULL" ), 'la verificación posterior se conserva' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE id='{$who['ig']}' AND customer_id IS NOT NULL" ), 'la identidad no reverificada queda sin cuenta' );
+			dat01_check( 0 === $full->reapply(), 'reaplicar otra vez no hace nada' );
+			$full->export( $who['email'], 0, 50 );
+		},
+		'copia restaurada anterior al evento: exportar bloqueado, el hecho reinyectado no vuelve y reaplicar dos veces da lo mismo' => static function () use ( $fresh_person, $book, $wired, $reader, $replay, $backup, $restore, $state, $message, $bodies, $mine, $db, $p, $count, $chat, $q ): void {
+			$who = $fresh_person();
+			$sid = bin2hex( random_bytes( 16 ) );
+			$web = $chat->identity( new Identity( 'web', 'bsc-web', $sid ) );
+			$chat->thread( $web->id, 2 );
+			$q( "UPDATE `{$p}identities` SET customer_id={$who['customer']},verified_at=UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE WHERE id='{$web->id}'" );
+			$q( "INSERT INTO `{$p}web_sessions` (sid,gen,prev_until,rotated_at,created_at,expires_at,revoked,out_seq) VALUES ('{$sid}',1,0," . time() . ',' . time() . ',' . ( time() + 3600 ) . ',0,1)' );
+			$q( "INSERT INTO `{$p}web_outbox` (sid,seq,body_cipher,created_at) VALUES ('{$sid}',1,'respuesta'," . ( time() - 20 ) . ')' );
+			$GLOBALS['dat01_web'] = $web->id;
+			$register = $book();
+			list( $full, $purposes, $events ) = $wired( $register );
+			$write = $reader( $events );
+			$backup(); // Copia ANTERIOR al evento.
+			$old = $message( $who['subject'], 'antes-' . $who['customer'], 'Texto que debe desaparecer', time() - 10 );
+			$write( $old );
+			dat01_check( 1 === count( $bodies( $who ) ), 'semilla: el evento se procesó' );
+			$backup_after = $state();
+			$mine_ids = array( $who['wa'], $who['ig'], $web->id );
+			$full->erase( $who['email'], 50 );
+			dat01_check( 0 === count( $bodies( $who ) ), 'borrado' );
+			$restore();
+			dat01_check( $backup_after !== $state(), 'la copia es otra' );
+			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_restore_pending', 'la copia restaurada no exporta' );
+			dat01_throws( static fn() => $purposes->export( $who['email'], 'analitica', 0, 50 ), 'privacy_restore_pending', 'ni por finalidad' );
+			// El proveedor reintenta el mismo evento antes de reaplicar.
+			$id = $write( $old );
+			dat01_check( 0 === count( $bodies( $who ) ), 'el hecho anterior a la baja recreó el mensaje' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id='{$id}' AND state='processed' AND payload_cipher IS NULL AND thread_id IS NULL" ), 'se da por procesado sin contenido' );
+			$replay( $full, $purposes );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE id IN ('" . implode( "','", $mine_ids ) . "') AND customer_id IS NOT NULL" ), 'sin vínculos' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}web_outbox` WHERE sid='{$sid}'" ) && 1 === $count( "SELECT COUNT(*) FROM `{$p}web_sessions` WHERE sid='{$sid}' AND revoked=1" ), 'la pestaña antigua no recupera nada' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}campaign_members` WHERE identity_id='{$who['wa']}' AND state IN ('pending','scheduled')" ), 'no restaura campañas' );
+			dat01_check( array() === $full->export( $who['email'], 0, 50 ), 'ya exporta, sin nada' );
+			$once = $state();
+			$replay( $full, $purposes );
+			dat01_check( $once === $state(), 'reaplicar dos veces da lo mismo' );
+		},
+		'copia anterior a la identidad: el evento reinyectado no crea identidad ni mensaje y lo posterior sí entra' => static function () use ( $book, $wired, $reader, $backup, $restore, $message, $fresh_person, $mine, $p, $count, $chat, $crypto ): void {
+			$subject  = '57300' . random_int( 1000000, 9999999 );
+			$register = $book();
+			list( $full, , $events ) = $wired( $register );
+			$write = $reader( $events );
+			$backup(); // Antes de que la persona exista.
+			$who = $fresh_person();
+			$old = $message( $who['subject'], 'primero-' . $who['customer'], 'Primer texto ficticio', time() - 10 );
+			$write( $old );
+			$mine( $who );
+			$full->erase( $who['email'], 50 );
+			$restore();
+			$known = static fn(): int => $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE id IN ('{$who['wa']}','{$who['ig']}')" );
+			dat01_check( 0 === $known(), 'la copia no tiene la identidad' );
+			$before = $count( "SELECT COUNT(*) FROM `{$p}identities`" );
+			$write( $old );
+			dat01_check( $before === $count( "SELECT COUNT(*) FROM `{$p}identities`" ), 'el reintento creó una identidad' );
+			$write( $message( $who['subject'], 'despues-' . $who['customer'], 'Vuelvo a escribir', time() + 2 ) );
+			dat01_check( $before + 1 === $count( "SELECT COUNT(*) FROM `{$p}identities`" ), 'un mensaje posterior sí entra' );
+			dat01_check( 1 === $full->reapply(), 'reaplicar la baja' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}messages` m INNER JOIN `{$p}threads` t ON t.id=m.thread_id INNER JOIN `{$p}identities` i ON i.id=t.identity_id WHERE i.subject_key=UNHEX('" . bin2hex( $crypto->fingerprint( $who['subject'], 'subject:whatsapp:' . bin2hex( $crypto->fingerprint( 'proveedor-1', 'account:whatsapp' ) ) ) ) . "')" ), 'y reaplicar no lo borra' );
+		},
+		'copia restaurada: las bajas por finalidad y el retiro de vínculos se repiten' => static function () use ( $fresh_person, $book, $wired, $replay, $backup, $restore, $state, $mine, $db, $p, $count ): void {
+			$who      = $fresh_person();
+			$other    = $fresh_person();
+			$register = $book();
+			list( $full, $purposes ) = $wired( $register );
+			$backup();
+			$mine( $who );
+			$jobs = new PrivacyJobs( $purposes );
+			$jobs->erase( $who['email'], 'seguimiento', 1 );
+			$jobs->erase( $who['email'], 'venta', 1 );
+			$jobs->erase( $who['email'], 'analitica', 1 );
+			$mine( $other );
+			$jobs->unlink( $other['email'] );
+			dat01_check( array( 'seguimiento', 'venta', 'analitica', 'vinculo' ) === array_column( $register->entries(), 'scope' ), 'cada operación anotada con su finalidad' );
+			$restore();
+			dat01_throws( static fn() => $jobs->export( $who['email'], 'seguimiento', 1 ), 'privacy_restore_pending', 'exportar bloqueado' );
+			$replay( $full, $purposes );
+			dat01_check( 'withdrawn' === $db->get_var( "SELECT decision FROM `{$p}consents` WHERE identity_id='{$who['wa']}' AND purpose='marketing' ORDER BY version DESC LIMIT 1" ), 'la baja comercial vuelve' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}campaign_members` WHERE identity_id='{$who['wa']}' AND state IN ('pending','scheduled')" ) && 0 === $count( "SELECT COUNT(*) FROM `{$p}carts` WHERE id='{$who['open']}'" ), 'sin campaña ni carrito abierto' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}orders` WHERE order_id={$who['order']}" ), 'el pedido se conserva' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE customer_id={$other['customer']}" ), 'el retiro de vínculos vuelve' );
+			$once = $state();
+			$replay( $full, $purposes );
+			dat01_check( $once === $state(), 'reaplicar dos veces da lo mismo' );
+		},
+		'registro perdido, dañado o sin permiso de escritura: no se exporta ni se borra a ciegas' => static function () use ( $fresh_person, $book, $path_of, $wired, $mine, $db, $p, $count, $work, $crypto ): void {
+			$who      = $fresh_person();
+			$register = $book();
+			list( $full ) = $wired( $register );
+			$mine( $who );
+			$lost = new PrivacyStore( $db, $work, $crypto, null, null, null, new ErasureRegister( sys_get_temp_dir() . '/dat01-sin-carpeta/' . bin2hex( random_bytes( 4 ) ) . '/bajas.jsonl' ) );
+			dat01_throws( static fn() => $lost->erase( $who['email'], 50 ), 'privacy_register_unwritable', 'sin poder anotar no se borra' );
+			dat01_check( 2 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE customer_id={$who['customer']}" ), 'nada cambió' );
+			dat01_throws( static fn() => new ErasureRegister( 'bajas.jsonl' ), 'privacy_register_path', 'ruta relativa' );
+			dat01_throws( static fn() => new ErasureRegister( ABSPATH . 'bajas.jsonl' ), 'privacy_register_path', 'dentro de la raíz web' );
+			$full->erase( $who['email'], 50 );
+			$path = $path_of();
+			$good = (string) file_get_contents( $path );
+			file_put_contents( $path, '{"ref":"incompleta', FILE_APPEND );
+			dat01_check( 1 === count( $register->entries() ), 'una escritura cortada al final se ignora' );
+			$register->append( 'venta', '2026-01-01 00:00:00.000000', 1, array() );
+			dat01_check( 2 === count( $register->entries() ), 'y la siguiente anotación no la corrompe' );
+			file_put_contents( $path, '' );
+			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_missing', 'registro perdido' );
+			file_put_contents( $path, "no es json\n" . $good );
+			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_corrupt', 'registro dañado' );
+		},
+		'un evento ajeno ilegible no impide el borrado: queda igual y se informa cuántos hay sin revisar' => static function () use ( $person, $full, $mine, $db, $work, $p, $count, $message, $receive ): void {
+			$who   = $person();
+			$other = $person();
+			$own   = $receive( $message( $who['subject'], 'propio-' . $who['customer'], 'Texto ficticio propio', time() - 5 ) );
+			// Mismo secreto de huellas, pero cifrado con una versión de clave que este sitio ya no tiene.
+			$lost   = new EventStore( $db, $work, new Encryption( 'v0', array( 'v0' => str_repeat( 'f', 32 ) ), str_repeat( 'h', 32 ) ) );
+			$item   = $message( $other['subject'], 'ilegible-' . $other['customer'], 'Texto ficticio ajeno', time() - 5 );
+			$locked = $lost->record( 'whatsapp', 'proveedor-1', $item->event->event_id, $item->kind, EventCodec::encode( $item ), 'meta_ingest_whatsapp' );
+			// Y uno que se descifra pero no se puede interpretar.
+			$garbled = ( new EventStore( $db, $work, new Encryption( 'v1', array( 'v1' => str_repeat( 'e', 32 ) ), str_repeat( 'h', 32 ) ) ) )->record( 'whatsapp', 'proveedor-1', 'roto-' . $other['customer'], 'message.text', 'no es json', 'meta_ingest_whatsapp' );
+			$print   = static fn(): string => json_encode( array( $db->get_results( "SELECT id,state,MD5(payload_cipher) AS body FROM `{$p}events` WHERE id IN ('{$locked}','{$garbled}') ORDER BY id" ), $db->get_results( "SELECT state,version FROM `{$p}jobs` WHERE ref_id IN ('{$locked}','{$garbled}') ORDER BY ref_id" ) ) );
+			$before  = $print();
+			$mine( $who );
+			$out = ( new PrivacyEraser( new Retention( $full() ) ) )->erase( $who['email'], 1 );
+			dat01_check( $out['done'] && $out['items_removed'], 'el borrado termina' );
+			dat01_check( 0 === $count( "SELECT COUNT(*) FROM `{$p}messages` WHERE thread_id='{$who['thread']}'" ) && 0 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE customer_id={$who['customer']}" ), 'la titular queda borrada' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id='{$own}' AND payload_cipher IS NULL" ), 'su evento legible se limpia' );
+			dat01_check( $before === $print(), 'los eventos ilegibles no cambian' );
+			dat01_check( 2 === count( $out['messages'] ) && str_contains( $out['messages'][1], 'Sin revisar: 2' ) && ! str_contains( $out['messages'][1], $other['subject'] ), 'se informa el conteo sin datos personales: ' . json_encode( $out['messages'] ) );
+			$db->query( "DELETE FROM `{$p}jobs` WHERE ref_id IN ('{$locked}','{$garbled}')" );
+			$db->query( "DELETE FROM `{$p}events` WHERE id IN ('{$locked}','{$garbled}')" );
+		},
+		'un fallo de lectura detiene la baja y no la marca como aplicada' => static function () use ( $fresh_person, $book, $q, $link, $prefix, $crypto, $chat, $p, $count ): void {
+			$who = $fresh_person();
+			$sid = bin2hex( random_bytes( 16 ) );
+			$web = $chat->identity( new Identity( 'web', 'bsc-web', $sid ) );
+			$q( "UPDATE `{$p}identities` SET customer_id={$who['customer']},verified_at=UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE WHERE id='{$web->id}'" );
+			$q( "INSERT INTO `{$p}web_sessions` (sid,gen,prev_until,rotated_at,created_at,expires_at,revoked,out_seq) VALUES ('{$sid}',1,0," . time() . ',' . time() . ',' . ( time() + 3600 ) . ',0,1)' );
+			$register = $book();
+			$skin = new class() implements BSC\Chat\Ports\SkinProfileStore {
+				public function read( array $scope ): ?array {
+					return null;
+				}
+				public function save( array $scope, int $revision, BSC\Chat\Domain\Loyalty\SkinProfile $profile, string $policy ): ?int {
+					return null;
+				}
+				public function withdraw( array $scope ): ?int {
+					return null;
+				}
+				public function export_customer( int $customer ): ?array {
+					return null;
+				}
+				public function erase_customer( int $customer ): int {
+					return 0;
+				}
+			};
+			// La base falla al leer lo que contiene `$needle`, a partir de la lectura `$from`.
+			$broken = static function ( string $needle, int $from ) use ( $link, $prefix, $crypto, $register, $skin ): PrivacyStore {
+				$failing         = new Dat01FailingDb( $link, $prefix );
+				$failing->needle = $needle;
+				$failing->from   = $from;
+				return new PrivacyStore( $failing, new UnitOfWork( $failing ), $crypto, $skin, null, null, $register );
+			};
+			$applied = static fn(): int => $count( "SELECT COUNT(*) FROM `{$p}events` WHERE kind='privacy.erasure'" );
+			// Las tres primeras lecturas de huellas anotan la baja; la cuarta es la del canal al borrar la primera identidad.
+			dat01_throws( static fn() => $broken( 'SELECT channel,HEX(account_key)', 4 )->erase( $who['email'], 50 ), 'privacy_read_failed', 'canal ilegible' );
+			dat01_check( 0 === $applied() && 1 === $count( "SELECT COUNT(*) FROM `{$p}web_sessions` WHERE sid='{$sid}' AND revoked=0" ), 'la baja queda pendiente y nada a medias' );
+			dat01_throws( static fn() => $broken( 'FROM `' . $p . 'skin_profile`', 1 )->reapply(), 'privacy_read_failed', 'perfil de piel ilegible' );
+			dat01_check( 0 === $applied(), 'sigue pendiente' );
+		},
+		// Debe ser el último caso: la constante vale para todo el proceso.
+		'un registro con ruta inválida no detiene la recepción; el proceso y la privacidad fallan a la vista' => static function () use ( $person, $db, $work, $crypto, $chat, $p, $count, $message, $mine ): void {
+			$who = $person();
+			define( 'BSC_CHAT_ERASURE_REGISTER', 'ruta-relativa.jsonl' );
+			$events = new EventStore( $db, $work, $crypto );
+			$item   = $message( $who['subject'], 'ruta-' . $who['customer'], 'Texto ficticio en espera', time() - 5 );
+			$id     = $events->record( 'whatsapp', 'proveedor-1', $item->event->event_id, $item->kind, EventCodec::encode( $item ), 'meta_ingest_whatsapp' );
+			$process = new ProcessEvent( $chat, $work, static fn(): int => 2, $events->claim( ... ), $events->fresh( ... ), static function (): void {}, static function (): void {}, static function (): void {}, static function (): void {}, static fn(): bool => false );
+			dat01_throws( static function () use ( $events, $process, $id ): void {
+				foreach ( $events->batches( array( $id ) ) as $batch ) {
+					$process->handle( $batch );
+				}
+			}, 'privacy_register_path', 'procesar' );
+			dat01_check( 1 === $count( "SELECT COUNT(*) FROM `{$p}events` WHERE id='{$id}' AND state='pending' AND payload_cipher IS NOT NULL" ), 'el mensaje sigue guardado y pendiente' );
+			$mine( $who );
+			// Los almacenes se construyen (las herramientas se registran en WordPress) y fallan al usarse, sin borrar nada.
+			$full     = new PrivacyStore( $db, $work, $crypto );
+			$purposes = new PurposeStore( $db, $work );
+			dat01_throws( static fn() => $full->erase( $who['email'], 50 ), 'privacy_register_path', 'borrar atención' );
+			dat01_throws( static fn() => $purposes->erase( $who['email'], 'venta', 0, 50 ), 'privacy_register_path', 'borrar venta' );
+			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_path', 'exportar' );
+			dat01_check( 2 === $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE customer_id={$who['customer']}" ), 'nada cambió' );
+		},
+	);
 	$run( $real, 'mysql' );
 	if ( $failed > 0 ) {
 		$exit = 1;
@@ -583,6 +941,9 @@ try {
 	$tables = $db->get_col( "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,CHAR_LENGTH('$prefix'))='$prefix'" );
 	foreach ( $tables as $table ) {
 		$db->query( "DROP TABLE IF EXISTS `{$table}`" );
+	}
+	foreach ( $books as $path ) {
+		is_file( $path ) && unlink( $path );
 	}
 	$left = (string) $db->get_var( "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,CHAR_LENGTH('$prefix'))='$prefix'" );
 	if ( '0' !== $left ) {

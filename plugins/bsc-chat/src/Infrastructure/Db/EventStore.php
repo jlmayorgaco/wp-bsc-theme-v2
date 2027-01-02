@@ -36,23 +36,33 @@ final class EventStore implements EventStorePort {
 	private readonly string $jobs;
 
 	/**
+	 * Registro de bajas ya resuelto (DAT01). Solo lo usa claim().
+	 *
+	 * @var ErasureRegister|null
+	 */
+	private ?ErasureRegister $register;
+
+	/**
 	 * Usa la misma conexión que la unidad de trabajo.
 	 *
 	 * @param wpdb       $db         Conexión de WordPress.
 	 * @param UnitOfWork $work       Unidad de trabajo compartida.
 	 * @param Encryption $encryption Cifrado y huellas con claves separadas.
+	 * @param ErasureRegister|null $register Registro de bajas. Por omisión, el configurado por el sitio.
 	 * @throws InvalidArgumentException Si el prefijo no es válido.
 	 */
 	public function __construct(
 		private readonly wpdb $db,
 		private readonly UnitOfWork $work,
-		private readonly Encryption $encryption
+		private readonly Encryption $encryption,
+		?ErasureRegister $register = null
 	) {
 		if ( ! $work->uses_connection( $db ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $db->prefix ) || strlen( $db->prefix . 'bsc_chat_events' ) > 64 ) {
 			throw new InvalidArgumentException( 'invalid_table_prefix' );
 		}
 		$this->events = $db->prefix . 'bsc_chat_events';
 		$this->jobs   = $db->prefix . 'bsc_chat_jobs';
+		$this->register = $register;
 	}
 
 	/**
@@ -223,6 +233,19 @@ final class EventStore implements EventStorePort {
 			if ( 'pending' !== $row['state'] ) {
 				continue;
 			}
+			// DAT01: un hecho anterior a la baja que llega otra vez (reintento del proveedor o copia restaurada) se
+			// da por procesado y pierde su contenido. No crea identidad, mensaje ni vínculo. Lo posterior sí entra.
+			if ( $this->erased( $item ) ) {
+				$sql = $this->db->prepare(
+					"UPDATE `{$this->events}` SET state='processed',payload_cipher=NULL,occurred_at=%s WHERE dedupe_key=UNHEX(%s) AND state='pending' AND CONNECTION_ID()={$conn}",
+					$event->occurred_at->format( 'Y-m-d H:i:s.u' ),
+					$key
+				);
+				if ( 1 !== $this->db->query( $sql ) ) {
+					throw new RuntimeException( 'event_claim_failed' );
+				}
+				continue;
+			}
 			$sql = $this->db->prepare(
 				"UPDATE `{$this->events}` SET state='processed',occurred_at=%s WHERE dedupe_key=UNHEX(%s) AND state='pending' AND CONNECTION_ID()={$conn}",
 				$event->occurred_at->format( 'Y-m-d H:i:s.u' ),
@@ -294,6 +317,24 @@ final class EventStore implements EventStorePort {
 		if ( false === $this->db->query( $cancel ) || 1 !== $this->db->query( $insert ) ) {
 			throw new RuntimeException( 'turn_write_failed' );
 		}
+	}
+
+	/**
+	 * Si el hecho es anterior a una baja completa de su remitente. Usa las mismas huellas que la identidad del canal.
+	 *
+	 * @param ChannelEvent $item Entrada autenticada.
+	 */
+	private function erased( ChannelEvent $item ): bool {
+		// Se resuelve aquí y no al construir: recibir y guardar un mensaje nunca depende del registro.
+		$this->register ??= ErasureRegister::configured();
+		if ( null === $this->register ) {
+			return false;
+		}
+		$event   = $item->event;
+		$account = bin2hex( $this->encryption->fingerprint( $event->account, 'account:' . $event->channel ) );
+		$subject = bin2hex( $this->encryption->fingerprint( $event->sender, 'subject:' . $event->channel . ':' . $account ) );
+		$until   = $this->register->erased_until( $event->channel, $account, $subject );
+		return null !== $until && $event->occurred_at->format( 'Y-m-d H:i:s.u' ) <= $until;
 	}
 
 	/**

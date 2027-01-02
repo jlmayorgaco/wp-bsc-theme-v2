@@ -22,3 +22,57 @@ Hallazgos y recorrido: [revisión de pagos](../../pruebas/revision-pagos.md).
 ## Reversión
 
 Revertir el commit de `includes/class-bsc-stock.php` devuelve la lectura sin bloqueo. No hay migraciones ni marcas nuevas: las claves de deduplicación (`_bsc_wompi_events`, `_bsc_stock_allocation_cycle`, `_bsc_stock_restore_events`, `event_key` de puntos) y los datos confirmados se conservan igual. La prueba nueva volvería a fallar en 5a y 5c.
+
+## Segunda entrega: laboratorio aislado y pedido del chat con tablas reales
+
+Base `1ccde6a`, Windows 11, PHP 8.2.29, MySQL 8.0.35 temporal en `127.0.0.1:39519`, WooCommerce 11.1.2. Sustituye al entorno `bsc.local` de los pasos anteriores, que no se usó. No cambia código de producción.
+
+### Qué se añadió
+
+| Archivo | Cambio |
+|---|---|
+| `tools/test-payment-lab.ps1` (nuevo) | MySQL y WordPress temporales: verifica `@@datadir`, usa claves efímeras, corta red y correo y borra solo su carpeta. |
+| `tests/support/isolated-wp.php` (nuevo) | Instala y carga WordPress, WooCommerce (con o sin HPOS) y Wompi con llaves sintéticas, con el tema de la copia. |
+| `tests/rev01-payment-concurrency-integration.php` | Los mismos cinco escenarios, ahora en el laboratorio. |
+| `tests/rev01-whatsapp-order-integration.php` (nuevo) | `WhatsAppOrder::place` real con carrito, hilo, vínculo, cola y `OnPaid` reales; cortes en procesos independientes y tres reintentos. |
+
+### Comandos y resultados
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-payment-lab.ps1 -Woo tests/rev01-payment-concurrency-integration.php -Hpos 1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-payment-lab.ps1 -Woo tests/rev01-whatsapp-order-integration.php -Hpos 1
+```
+
+Repetir con `-Hpos 0`. Cada orden crea un estado limpio.
+
+| Prueba | HPOS | Sin HPOS |
+|---|---|---|
+| Concurrencia (escenarios 1 a 5) | 21 de 21 | 21 de 21 |
+| Pedido del chat | 21 de 21 | 21 de 21 |
+
+### Pedido del chat: observado
+
+| Corte | Resultado |
+|---|---|
+| Antes del COMMIT del turno | No queda pedido, asignación, mensaje ni entrega. De tres reintentos, el primero crea y los otros dos reciben `cart_conflict`. |
+| Después del COMMIT y antes del acuse | Los tres reintentos reciben `cart_conflict`: un pedido, un vínculo, una unidad asignada, un enlace y una entrega. |
+| Justo después de `payment_complete` | El pedido queda pagado sin la marca de aprobación del tema; la primera reentrega la completa. Sin duplicar inventario. |
+| Dentro de la transacción del aviso | No queda marca ni mensaje. Tres reentregas, tres `handle()` y el barrido dejan **un solo aviso** de pago y una sola nota de verificación. |
+
+Observación para quien lleve los pagos del tema: entre el corte posterior a `payment_complete` y la siguiente conciliación, `OnPaid` considera el pedido sin acreditar y su barrido no lo recoge. El aviso depende de que Wompi reenvíe o de que corra la conciliación programada. No hay doble efecto.
+
+Batería completa del chat en el laboratorio (`-Suites` con los 248 identificadores de `tests/unit` y `tests/integration`): 243 en verde y 5 en rojo. `ADM18`, `MKT02`, `NEG03`, `QA04` y `WA13` fallan con el mismo mensaje en una copia limpia de la base. `QA04` exige Docker; `WA13` busca WooCommerce en una ruta relativa al sitio y pasa desde una copia colocada como tema.
+
+### Criterios
+
+| Criterio | Estado |
+|---|---|
+| Caída después de persistir y antes del acuse: una reserva, una venta y un aviso | Cumplido en local, con Wompi interceptado |
+| Una diferencia económica o un comando sin propietario bloquea con prueba mínima | Sin diferencias nuevas. Sigue pendiente la decisión humana sobre el cobro tardío sin unidad (F7) |
+| Repetir desde estado limpio y tras interrupción | Cumplido en local |
+| Verificación de la ficha: `npm run check` | **Abierto**: no se ejecutó (recompila artefactos compartidos con el PR #444) |
+| Revisor distinto | **Abierto**: falta la revisión independiente de esta entrega |
+
+### Límites y reversión
+
+No se probó con Wompi real, con el plugin de puntos canjeando desde el chat, con cupones en el pedido del chat ni con dos conversaciones simultáneas sobre `place` (las carreras de inventario están en el escenario 5). El turno de la prueba reproduce la transacción de `Module::whatsapp_checkout_turn`, sin su diálogo de aprobación. Revertir es quitar los archivos nuevos y el cambio de arranque de la prueba de concurrencia; no hay datos ni migraciones.
