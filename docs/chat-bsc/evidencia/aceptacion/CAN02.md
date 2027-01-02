@@ -13,7 +13,7 @@ Ejecutor: `sonnet-can02`. Incluye la ampliación de reserva (entradas visibles, 
 | `src/Module.php` (ediciones mínimas) | `override('meta_instagram')`; `instagram_config()`, `instagram_adapter()`; `connect_meta()` usa `MetaEndpoints::connect`; `adapter()` devuelve el adaptador de Instagram con cuenta, claves y cliente completos; `use` de `Instagram`. |
 | `src/Infrastructure/Meta/GraphHttp.php` | Sin cambios (ya aceptaba `graph.instagram.com`; se prueba). |
 | `src/Http/WebhookController.php` | Sin cambios (su validación de `entry.id` y firma por canal ya cubría Instagram; se prueba). |
-| `tests/integration/CAN02.php` | 9 escenarios, cada uno en ambos órdenes sobre el arranque real de QA07. |
+| `tests/integration/CAN02.php` | 9 escenarios en la entrega original (hoy son 25; los del eco están en [SIM06.md](SIM06.md)), cada uno en ambos órdenes sobre el arranque real de QA07. |
 
 ## Resultado frente a lo esperado
 
@@ -50,7 +50,7 @@ Ejecutor: `sonnet-can02`. Incluye la ampliación de reserva (entradas visibles, 
 | `HUMAN_AGENT` | Puerto `HumanAgentChannelAdapter`; `ChannelPolicy` permite `human_agent` solo en Instagram, servicio, autor humano (`grant.human`), opción encendida (`human_agent_seconds`, apagada por defecto; en producción `BSC_CHAT_INSTAGRAM_HUMAN_AGENT_DAYS` de 1 a 7), pasadas 24 h y antes de 7 días. `WindowStatus` lo muestra como abierto; `DeliverMessage` envía con la etiqueta | `can02_agente_humano_30h`: asesora a 23 h (sin etiqueta), a 30 h con opción apagada (422) y encendida (sale con `MESSAGE_TAG/HUMAN_AGENT`), a 7 días (422); política: bot, pedido, campaña, plantilla, WhatsApp y 0 s se bloquean |
 | Respuesta privada | `ChannelPolicy` permite `private_reply` a un comentario de menos de 7 días sin contestar; `Module::comment_open` lo cierra tras la primera respuesta aceptada; sale con `recipient.comment_id` | `can02_respuesta_privada`: ofrecida, enviada una vez, segunda 422, después de un DM sale como DM, a 8 días 422 |
 | «Visto» | `Receipts` acepta Instagram: aplica `read` por mid, aparca el que llega antes y no retrocede | `can02_acuses_y_eco` |
-| Eco | `message.echo` de Instagram llega a `Receipts`: por mid confirma un envío conocido; si no, confirma el **único** envío incierto del mismo destinatario con el mismo texto (cifrado, comparado en `Module`) y le guarda el mid. Eco de la aplicación nativa o ambiguo: no cambia nada ni se aparca. WhatsApp no cambia | `can02_acuses_y_eco`, META05 |
+| Eco | `message.echo` de Instagram llega a `Receipts`: por mid confirma un envío conocido; si no, confirma el **único** envío incierto del mismo destinatario con el mismo texto (cifrado, comparado en `Module`) y le guarda el mid. Eco de la aplicación nativa o ambiguo: no concilia ni se aparca; desde el lote 18 detiene el hilo para revisión ([SIM06.md](SIM06.md)). WhatsApp no cambia | `can02_acuses_y_eco`, `can02_eco_*`, META05 |
 | Credenciales | `Secrets`: `meta_ig_token`, `meta_ig_app`, `meta_ig_verify` (`BSC_CHAT_META_IG_*`). Instagram exige las tres propias juntas; nunca usa las de WhatsApp como respaldo | `can02_credenciales` (solo el mapa de `Secrets`; el respaldo está en `Module::instagram_config`, en modo supervisado, que no se ejecuta en pruebas) |
 | Dos cuentas | Dos cuentas de Instagram con secretos y tokens propios, webhooks intercalados con el mismo IGSID y el mismo mid | `can02_dos_cuentas` (controlador, adaptador e identidades) |
 
@@ -65,7 +65,7 @@ Segunda vuelta: `bash tools/chat-test.sh CAN02 CAN01 META04 QA07 SEC03 F03 ADM20
 1. **Una sola cuenta de Instagram en `Module`** (`BSC_CHAT_INSTAGRAM_ACCOUNT`). Dos cuentas se probaron en webhook, adaptador, salida e identidades, no a través de `Module::receive`, que rechaza cuentas no configuradas.
 2. **Ventana**: solo un `message.text` entrante abre las 24 h (conservador). Una respuesta a historia o un adjunto no la abren aunque Meta los cuente.
 3. **Respuesta privada**: «ya contestado» se deduce de que una persona haya escrito en el hilo después del comentario con un envío aceptado o incierto. La interfaz muestra la ventana abierta, pero no distingue visualmente «respuesta privada» de un mensaje normal.
-4. **Eco**: sin el texto exacto (o con dos envíos inciertos iguales) no concilia; el envío queda «Por confirmar». No detecta que una asesora respondió desde la aplicación nativa para tomar el hilo.
+4. **Eco**: sin el texto exacto (o con dos envíos inciertos iguales) no concilia; el envío queda «Por confirmar». Corregido en el lote 18: una respuesta desde la aplicación nativa detiene el hilo, sin asignarlo. Límites en [SIM06.md](SIM06.md).
 5. **Credenciales**: resuelto. Instagram exige sus tres claves propias juntas (`InstagramCredentials::decide`, función pura, sin respaldo clave a clave con WhatsApp). `ProviderKeys`, `ChannelChecklist`, `ProjectViews` y la pantalla de claves (`Providers.jsx`) las muestran y validan; probado en `can02_todo_o_nada` y `can02_lista_de_claves`, y en el e2e de `sec02`. No queda límite.
 6. Todo es doble: ningún comportamiento real de Meta (formato exacto de `entry`, `read`, `is_echo`, `reply_to`, límites de 1000 bytes, códigos de error, aceptación de la etiqueta) está confirmado.
 
@@ -80,7 +80,7 @@ Segunda vuelta: `bash tools/chat-test.sh CAN02 CAN01 META04 QA07 SEC03 F03 ADM20
 | Definir `BSC_CHAT_INSTAGRAM_ACCOUNT` (ID numérico), `BSC_CHAT_META_GRAPH_VERSION` y `BSC_CHAT_META_ENABLED`; HTTPS público y suscripción de `messages`, `messaging_postbacks`, `messaging_reactions`, `messaging_seen`, `messaging_referrals` y `comments` | BSC / titular técnico |
 | Decidir si se solicita la ampliación `HUMAN_AGENT` y por cuántos días (`BSC_CHAT_INSTAGRAM_HUMAN_AGENT_DAYS`, 1 a 7); apagada por defecto. Verificar con Meta la elegibilidad y que la respuesta no sea promocional | BSC (decisión) |
 | Distinguir en la interfaz la respuesta privada y la de agente humano (texto de ayuda, aviso de «una sola vez») | UX / CAN06 |
-| Detectar respuesta desde la aplicación nativa (eco sin envío propio) y proponer tomar el hilo | IA31 / ficha de canales posterior |
+| Proponer tomar el hilo desde la interfaz tras una respuesta desde la aplicación nativa (la detección y la detención ya están, lote 18) | IA31 / ficha de canales posterior |
 | Prueba con cuenta de prueba autorizada: reto, firma, mensaje, eco, reacción, visto, adjunto, mención, comentario, respuesta privada, etiqueta y ventana reales | QA02 con autorización expresa del titular |
 | Revisión de privacidad de los datos de Instagram (Ley 1581) | BSC |
 

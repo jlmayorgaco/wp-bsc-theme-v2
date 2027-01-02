@@ -12,6 +12,7 @@ namespace BSC\Chat\Application\Inbox;
 use BSC\Chat\Domain\Inbox\Conversation;
 use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Message;
+use BSC\Chat\Domain\Inbox\NativeEcho;
 
 /** Arma el resumen con reglas y datos del hilo, sin modelo ni notas privadas. */
 final class ThreadSummary {
@@ -68,6 +69,8 @@ final class ThreadSummary {
 		return match ( $reason ) {
 			self::SUGGESTION                      => 'El asistente dejó una sugerencia para que la revises.',
 			'action_or_classification_unavailable' => 'El asistente no pudo resolver la consulta.',
+			NativeEcho::NATIVE                    => 'Alguien respondió desde la aplicación del canal. El asistente se detuvo.',
+			NativeEcho::UNVERIFIED                => 'Llegó una respuesta del canal sin confirmar como propia. El asistente se detuvo.',
 			null, ''                              => 'Espera a una asesora.',
 			default                               => $this->short( $reason ),
 		};

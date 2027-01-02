@@ -16,6 +16,9 @@
  * - con la ventana de 24 h vencida el servidor rechaza el texto y conserva la nota; sin la etiqueta `HUMAN_AGENT` nada sale;
  * - la etiqueta `HUMAN_AGENT` y la respuesta privada, probadas contra el adaptador con un transporte falso;
  * - una recepción interrumpida se completa una sola vez; un reloj adelantado hace que Meta repita el lote en vez de perderlo.
+ * - una respuesta desde la aplicación nativa detiene al bot (turno y salida pendientes), sin duplicar al repetirse; los ecos propios,
+ *   también los que ganan la carrera al ID, no lo detienen; una plantilla solo es propia si un enlace del bot la explica;
+ *   resuelto sigue resuelto y otro canal no se toca.
  *
  * @package BSC\Chat
  */
@@ -29,12 +32,21 @@ if ( 'cli' !== PHP_SAPI || isset( $_SERVER['REQUEST_METHOD'] ) ) {
 $GLOBALS['can02_passed'] = 0;
 
 use BSC\Chat\Application\Data\ChannelEvent;
+use BSC\Chat\Application\Data\DeliveryResult;
+use BSC\Chat\Application\Data\MessageDeliveryContext;
+use BSC\Chat\Application\Inbox\DeliverMessage;
+use BSC\Chat\Application\Inbox\HaltOnNativeReply;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
+use BSC\Chat\Infrastructure\Db\AuditStore;
+use BSC\Chat\Infrastructure\Db\ChatStore;
+use BSC\Chat\Infrastructure\Db\MessageDeliveryStore;
+use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Meta\EventCodec;
 use BSC\Chat\Infrastructure\Meta\Instagram;
 use BSC\Chat\Infrastructure\Meta\Transport;
 use BSC\Chat\Module;
+use BSC\Chat\Ports\MessageDeliveryStore as DeliveryStorePort;
 
 const CAN02_SECRET  = 'can02-app-secret-de-ensayo';
 const CAN02_VERIFY  = 'can02-verify-de-ensayo';
@@ -61,12 +73,71 @@ final class Can02Http {
 		if ( $next instanceof Throwable ) {
 			throw $next;
 		}
+		if ( $next instanceof Closure ) {
+			return $next( $url, $token, $payload );
+		}
 		return $next ?? self::ok( 'mid.OUT.' . ++$this->n );
 	}
 
 	public static function ok( string $id, string $to = CAN02_IGSID ): array {
 		return array( 'status' => 200, 'body' => array( 'recipient_id' => $to, 'message_id' => $id ) );
 	}
+}
+
+/** Conexión real que, dentro de una Fiber, manda cada consulta sin esperarla y cede el turno mientras MySQL la retiene. */
+final class Can02FiberLink extends mysqli {
+	/** @var list<int> */
+	public array $errors = array();
+
+	public function query( string $query, int $result_mode = MYSQLI_STORE_RESULT ): mysqli_result|bool {
+		if ( null === Fiber::getCurrent() ) {
+			return parent::query( $query, $result_mode );
+		}
+		parent::query( $query, MYSQLI_ASYNC );
+		while ( true ) {
+			$read   = array( $this );
+			$error  = array( $this );
+			$reject = array( $this );
+			if ( mysqli_poll( $read, $error, $reject, 0, 300000 ) > 0 ) {
+				break;
+			}
+			Fiber::suspend();
+		}
+		$result = $this->reap_async_query();
+		if ( $this->errno ) {
+			$this->errors[] = $this->errno;
+		}
+		return $result;
+	}
+}
+
+// El autocargador del módulo aún no está registrado al declarar la clase.
+require_once dirname( __DIR__, 2 ) . '/src/Ports/MessageDeliveryStore.php';
+
+/** Almacén de entrega que deja a la prueba decidir cómo se registra el resultado. */
+final class Can02Store implements DeliveryStorePort {
+	public function __construct( private readonly DeliveryStorePort $store, private readonly Closure $record ) {}
+
+	public function start( string $job_id, callable $authorize ): ?MessageDeliveryContext {
+		return $this->store->start( $job_id, $authorize );
+	}
+
+	public function record( string $job_id, DeliveryResult $result, DateTimeImmutable $at ): void {
+		( $this->record )( $job_id, $result, $at );
+	}
+}
+
+/** Cambia cómo registra la entrega del módulo. Devuelve la función que la restaura. */
+function can02_on_record( Closure $record ): Closure {
+	$deliver  = ( new ReflectionMethod( Module::class, 'deliver' ) )->invoke( null );
+	$services = new ReflectionProperty( Module::class, 'services' );
+	$parts    = array();
+	foreach ( array( 'store', 'policy', 'clock', 'allows', 'adapter', 'resolve_link', 'product_card' ) as $name ) {
+		$parts[ $name ] = ( new ReflectionProperty( DeliverMessage::class, $name ) )->getValue( $deliver );
+	}
+	$parts['store'] = new Can02Store( $parts['store'], $record );
+	$services->setValue( null, array_merge( $services->getValue(), array( 'deliver' => new DeliverMessage( ...array_values( $parts ) ) ) ) );
+	return static fn() => $services->setValue( null, array_merge( $services->getValue(), array( 'deliver' => $deliver ) ) );
 }
 
 function can02_pause( bool $paused ): bool {
@@ -105,6 +176,7 @@ function can02_up( array $extra = array(), bool $open = true, bool $whatsapp = f
 }
 
 function can02_down( array $saved ): void {
+	can02_auto_greeting( false );
 	if ( null !== ( $GLOBALS['can02_was_paused'] ?? null ) ) {
 		can02_pause( $GLOBALS['can02_was_paused'] );
 	}
@@ -243,6 +315,27 @@ function can02_turns(): int {
 	return qa07_count( 'jobs', "kind='assistant.turn'" );
 }
 
+/** Eco de plantilla (la forma en que vuelve una tarjeta) con un ID que no está guardado. */
+function can02_template_echo( string $mid, string $to, int $at ): array {
+	return array(
+		'sender'    => array( 'id' => CAN02_ACCOUNT ),
+		'recipient' => array( 'id' => $to ),
+		'timestamp' => $at * 1000,
+		'message'   => array( 'mid' => $mid, 'is_echo' => true, 'attachments' => array( array( 'type' => 'template', 'payload' => array() ) ) ),
+	);
+}
+
+/** Pone un enlace en el último texto saliente: así queda guardado el mensaje del que sale una tarjeta. */
+function can02_give_link( string $thread ): string {
+	$out    = can02_outbound( $thread );
+	$id     = $out[ count( $out ) - 1 ]['id'];
+	$crypto = ( new ReflectionMethod( Module::class, 'crypto' ) )->invoke( null );
+	$cipher = $crypto->encrypt( 'Sérum calmante https://bsc.test/producto/serum', 'message:' . $thread . ':' . $id );
+	$db     = $GLOBALS['wpdb'];
+	qa07_check( false !== $db->query( $db->prepare( 'UPDATE `' . qa07_table( 'messages' ) . '` SET body_cipher=%s WHERE id=%s', $cipher, $id ) ), 'enlace guardado' );
+	return $id;
+}
+
 /** Hilo de Instagram creado por el webhook firmado, tomado por la asesora. */
 function can02_open_thread( int $owner ): string {
 	qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.' . bin2hex( random_bytes( 4 ) ), 'Hola, ¿tienen el sérum?' ) ) ) )->status, 200, 'ingreso firmado' );
@@ -269,6 +362,53 @@ function can02_last_inbound( string $thread ): DateTimeImmutable {
 function can02_clock( DateTimeImmutable $last, int $seconds ): void {
 	require_once dirname( __DIR__ ) . '/Fakes/FixedClock.php';
 	Module::override( 'clock', new \BSC\Chat\Tests\Fakes\FixedClock( $last->modify( ( $seconds >= 0 ? '+' : '' ) . $seconds . ' seconds' ) ) );
+}
+
+/**
+ * El saludo del canal queda en automático: el bot contesta sin revisión, como en un canal activado. Sin el muestreo de uno de cada
+ * cinco turnos, que depende del ID aleatorio del hilo. Con `$on` en falso se olvida la política inyectada.
+ */
+function can02_auto_greeting( bool $on = true ): void {
+	$db       = $GLOBALS['wpdb'];
+	$work     = ( new ReflectionMethod( Module::class, 'work' ) )->invoke( null );
+	$store    = ( new ReflectionMethod( Module::class, 'autonomy_store' ) )->invoke( null );
+	$services = new ReflectionProperty( Module::class, 'services' );
+	$kept     = array_filter( $services->getValue(), static fn( string $key ): bool => 'autonomy_policy' !== $key && ! str_starts_with( $key, 'process_turn:' ), ARRAY_FILTER_USE_KEY );
+	if ( $on ) {
+		( new \BSC\Chat\Infrastructure\Db\AutonomyStore( $db, $work ) )->set_level( 'greeting', 'instagram', \BSC\Chat\Domain\Assistant\AutonomyLevel::Suggest, \BSC\Chat\Domain\Assistant\AutonomyLevel::Template, 7, 'CAN02', new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ) );
+		$kept['autonomy_policy'] = new \BSC\Chat\Application\Assistant\AutonomyPolicy( $store, ( new ReflectionMethod( Module::class, 'clock' ) )->invoke( null ), sample_every: 0, work: $work );
+	}
+	$services->setValue( null, $kept );
+}
+
+function can02_pending( string $kind ): int {
+	return qa07_count( 'jobs', "kind='{$kind}' AND state IN ('pending','queued')" );
+}
+
+/** Corre un solo trabajo pendiente de esa clase, para fijar el orden entre el eco y el resto. */
+function can02_run_job( string $kind ): string {
+	$id = (string) $GLOBALS['wpdb']->get_var( 'SELECT id FROM `' . qa07_table( 'jobs' ) . "` WHERE kind='{$kind}' AND state IN ('pending','queued') ORDER BY created_at DESC LIMIT 1" );
+	qa07_check( '' !== $id, 'hay un trabajo pendiente ' . $kind );
+	$GLOBALS['wpdb']->query( 'UPDATE `' . qa07_table( 'jobs' ) . "` SET due_at=UTC_TIMESTAMP(6) WHERE id='{$id}'" );
+	$GLOBALS['queue'] = array_values( array_diff( $GLOBALS['queue'], array( $id ) ) );
+	qa07_do( 'bsc_chat_job', $id );
+	return $id;
+}
+
+/** Webhook firmado y solo su trabajo de ingreso. */
+function can02_deliver_echo( string $raw ): void {
+	qa07_same( can02_send_signed( $raw )->status, 200, 'eco acusado' );
+	can02_run_job( 'meta_ingest_instagram' );
+}
+
+/** @return array<string,mixed> */
+function can02_row( string $thread ): array {
+	return (array) $GLOBALS['wpdb']->get_row( 'SELECT state,reason,owner_id,version,generation,sequence_no FROM `' . qa07_table( 'threads' ) . "` WHERE id='{$thread}'", ARRAY_A );
+}
+
+function can02_transfer( string $action, string $thread, int $user ): void {
+	$row = array( 'operation' => 'Inbox_' . $action, 'method' => 'POST', 'path' => '/threads/{thread_id}/' . $action );
+	qa07_ok( qa07_call( $row, $user, 'valid', array( 'version' => qa07_version( $thread ) ), array(), array( 'thread_id' => $thread ), true ), 200, 'transición ' . $action );
 }
 
 $GLOBALS['can02_scenarios'] = array(
@@ -1202,6 +1342,404 @@ $GLOBALS['can02_scenarios'] = array(
 			qa07_check( $ia->id !== $ib->id && $chat->thread( (string) $ia->id, 1 )->id !== $chat->thread( (string) $ib->id, 1 )->id, 'identidad e hilo distintos por cuenta' );
 		} finally {
 			$GLOBALS['routes'] = $saved;
+		}
+		++$GLOBALS['can02_passed'];
+	},
+	// Respuesta de una persona desde la aplicación nativa: el bot se detiene, no sale nada suyo y repetir el eco no hace nada.
+	'can02_eco_nativo_detiene'   => static function (): void {
+		[ $http, $saved ] = can02_up();
+		try {
+			$asesora = QA07_USER['asesora'];
+			can02_auto_greeting();
+			// 1. Con un turno pendiente: el eco llega antes de que el bot conteste.
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.turno', 'Hola', 9 ) ) ) )->status, 200, 'entrada' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$thread = can02_thread();
+			qa07_same( array( can02_state( $thread ), can02_pending( 'assistant.turn' ) ), array( 'bot', 1 ), 'turno pendiente del bot' );
+			$native = can02_batch( array( can02_echo( 'mid.APP.1' ) ) );
+			can02_deliver_echo( $native );
+			$halted = can02_row( $thread );
+			qa07_same( array( $halted['state'], $halted['reason'] ), array( 'waiting', 'native_reply' ), 'el hilo pasa a espera por la respuesta nativa' );
+			qa07_drain();
+			qa07_same( array( count( $http->calls ), count( can02_outbound( $thread ) ), qa07_count( 'messages' ) ), array( 0, 0, 1 ), 'el turno pendiente no contesta ni escribe' );
+			foreach ( array( $native, $native, $native ) as $repeat ) {
+				qa07_same( can02_send_signed( $repeat )->status, 200, 'eco repetido acusado' );
+				qa07_drain();
+			}
+			qa07_same( array( can02_row( $thread ), qa07_count( 'messages' ), count( $http->calls ) ), array( $halted, 1, 0 ), 'repetir el eco no cambia versión, mensajes ni salidas' );
+
+			// 2. Tomado por la asesora: el eco nativo no le quita el hilo ni anula lo suyo.
+			can02_transfer( 'take', $thread, $asesora );
+			$owned = can02_row( $thread );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.2' ) ) ) );
+			qa07_same( can02_row( $thread ), $owned, 'con propietaria no cambia nada' );
+
+			// 3. Devuelto al bot: un duplicado del eco viejo no lo frena, y responde una sola vez al mensaje nuevo.
+			can02_transfer( 'resume', $thread, $asesora );
+			qa07_same( can02_send_signed( $native )->status, 200, 'duplicado tardío acusado' );
+			qa07_drain();
+			qa07_same( can02_state( $thread ), 'bot', 'el duplicado no deshace la devolución al bot' );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.despues', 'Hola', 1 ) ) ) )->status, 200, 'mensaje nuevo' );
+			can02_run_job( 'meta_ingest_instagram' );
+			qa07_same( count( ( new ReflectionMethod( Module::class, 'turns' ) )->invoke( null )->burst( $thread )['ids'] ?? array() ), 1, 'el turno no arrastra lo que atendió la persona' );
+			qa07_drain();
+			qa07_same( array( count( $http->calls ), can02_state( $thread ) ), array( 1, 'bot' ), 'el bot contesta una vez tras la devolución' );
+
+			// 4. Con la respuesta del bot redactada y sin salir: se cancela, no se envía.
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.otra', 'Hola', 8, CAN02_OTHER ) ) ) )->status, 200, 'otra persona' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$other = can02_thread();
+			can02_run_job( 'assistant.turn' );
+			qa07_same( array( array_column( can02_outbound( $other ), 'delivery' ), can02_pending( 'message.send' ) ), array( array( 'pending' ), 1 ), 'respuesta del bot en la cola' );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.3', CAN02_OTHER ) ) ) );
+			qa07_drain();
+			qa07_same( array( array_column( can02_outbound( $other ), 'delivery' ), count( $http->calls ), can02_state( $other ) ), array( array( 'cancelled' ), 1, 'waiting' ), 'la salida pendiente se cancela sin llamar al proveedor' );
+
+			// 5. Un turno que se rindió deja el mensaje sin marcar: al detener se cierra, y tras devolver el hilo no reaparece.
+			$third = '17841400000003';
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.rendido', 'Hola', 8, $third ) ) ) )->status, 200, 'tercera persona' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$lost = can02_thread();
+			$GLOBALS['wpdb']->query( 'UPDATE `' . qa07_table( 'jobs' ) . "` SET state='failed' WHERE thread_id='{$lost}' AND kind='assistant.turn'" );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.4', $third ) ) ) );
+			can02_transfer( 'take', $lost, $asesora );
+			can02_transfer( 'resume', $lost, $asesora );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.rendido2', 'Hola', 1, $third ) ) ) )->status, 200, 'vuelve a escribir' );
+			can02_run_job( 'meta_ingest_instagram' );
+			qa07_same( count( ( new ReflectionMethod( Module::class, 'turns' ) )->invoke( null )->burst( $lost )['ids'] ?? array() ), 1, 'el mensaje ya atendido no reaparece' );
+		} finally {
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// Los ecos propios no detienen al bot: ID conocido, eco que gana la carrera al ID y envío incierto.
+	'can02_eco_propio_y_carrera' => static function (): void {
+		[ $http, $saved ] = can02_up();
+		try {
+			can02_auto_greeting();
+			$say = static function ( string $mid ): void {
+				qa07_same( can02_send_signed( can02_batch( array( can02_dm( $mid, 'Hola', 1 ) ) ) )->status, 200, 'entrada ' . $mid );
+				qa07_drain();
+			};
+			$say( 'mid.IN.a' );
+			$thread = can02_thread();
+			qa07_same( array( count( $http->calls ), can02_state( $thread ) ), array( 1, 'bot' ), 'el bot contesta solo' );
+			$text = (string) $http->calls[0][2]['message']['text'];
+			$same = can02_row( $thread );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.OUT.1', CAN02_IGSID, 1, $text ) ) ) );
+			qa07_same( can02_row( $thread ), $same, 'el eco con ID conocido no detiene' );
+
+			// El eco llega mientras el envío sigue en vuelo, antes de guardar el ID.
+			$during = static function ( string $mid, ?string $echoed ) use ( $thread ): Closure {
+				return static function ( string $url, string $token, array $payload ) use ( $mid, $echoed, $thread ): array {
+					qa07_same( array_column( can02_outbound( $thread ), 'delivery' )[ count( can02_outbound( $thread ) ) - 1 ], 'in_flight', 'el envío está en vuelo' );
+					can02_deliver_echo( can02_batch( array( can02_echo( $mid, CAN02_IGSID, 0, $echoed ?? (string) $payload['message']['text'] ) ) ) );
+					return Can02Http::ok( 'mid.RACE.' . $mid );
+				};
+			};
+			$http->queue[] = $during( 'propio', null );
+			$say( 'mid.IN.b' );
+			qa07_same( array( count( $http->calls ), can02_state( $thread ), array_column( can02_outbound( $thread ), 'delivery' ) ), array( 2, 'bot', array( 'accepted', 'accepted' ) ), 'el eco propio adelantado no detiene' );
+
+			// Envío incierto: el eco con su texto lo confirma (CAN02) y no detiene.
+			$http->queue[] = new RuntimeException( 'timeout' );
+			$say( 'mid.IN.c' );
+			qa07_same( array_column( can02_outbound( $thread ), 'delivery' )[2], 'uncertain', 'envío incierto' );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.TARDE', CAN02_IGSID, 0, (string) $http->calls[2][2]['message']['text'] ) ) ) );
+			qa07_same( array( array_column( can02_outbound( $thread ), 'delivery' )[2], can02_state( $thread ) ), array( 'accepted', 'bot' ), 'conciliado y con el bot' );
+
+			// Otro texto mientras el bot envía: es una persona. Lo que ya salió queda registrado y nada más sale.
+			$http->queue[] = $during( 'persona', 'Yo te ayudo con eso' );
+			$say( 'mid.IN.d' );
+			$row = can02_row( $thread );
+			qa07_same( array( count( $http->calls ), $row['state'], $row['reason'], array_column( can02_outbound( $thread ), 'delivery' )[3] ), array( 4, 'waiting', 'native_reply', 'accepted' ), 'la persona detiene aunque haya un envío en vuelo' );
+			$say( 'mid.IN.e' );
+			qa07_same( count( $http->calls ), 4, 'después el bot no vuelve a contestar' );
+
+			// Una foto enviada desde la aplicación también es una persona.
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.f', 'Hola', 1, CAN02_OTHER ) ) ) )->status, 200, 'otra persona' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$other = can02_thread();
+			$photo = can02_echo( 'mid.APP.foto', CAN02_OTHER );
+			$photo['message'] = array( 'mid' => 'mid.APP.foto', 'is_echo' => true, 'attachments' => array( array( 'type' => 'image', 'payload' => array( 'url' => CAN02_URL ) ) ) );
+			can02_deliver_echo( can02_batch( array( $photo ) ) );
+			qa07_same( array( can02_state( $other ), count( $http->calls ) ), array( 'waiting', 4 ), 'una foto desde la aplicación detiene' );
+		} finally {
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// Una plantilla con ID desconocido solo es propia si un enlace del bot, saliendo o recién aceptado, la explica.
+	'can02_eco_plantilla'        => static function (): void {
+		[ $http, $saved ] = can02_up();
+		try {
+			can02_auto_greeting();
+			$sender = 17841400000500;
+			$write  = static function ( string $from ) use ( $http ): void {
+				// El doble responde por esta persona; con otro destinatario el envío quedaría incierto.
+				$http->queue = array( Can02Http::ok( 'mid.OUT.t' . $from, $from ) );
+				qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.t' . $from, 'Hola', 1, $from ) ) ) )->status, 200, 'entrada ' . $from );
+			};
+			$stops  = static function ( string $thread, string $from, int $at, string $label ) use ( $http ): void {
+				$calls = count( $http->calls );
+				$raw   = can02_batch( array( can02_template_echo( 'mid.TPL.' . $from, $from, $at ) ) );
+				can02_deliver_echo( $raw );
+				$row = can02_row( $thread );
+				qa07_same( array( $row['state'], $row['reason'] ), array( 'waiting', 'echo_unverified' ), $label . ': detiene' );
+				qa07_drain();
+				qa07_same( count( $http->calls ), $calls, $label . ': 0 salidas nuevas' );
+				qa07_same( can02_send_signed( $raw )->status, 200, $label . ': eco repetido' );
+				qa07_drain();
+				qa07_same( array( can02_row( $thread ), count( $http->calls ) ), array( $row, $calls ), $label . ': repetirlo no cambia nada' );
+			};
+
+			// Sin ningún envío nuestro en el hilo.
+			$from = (string) ++$sender;
+			$write( $from );
+			can02_run_job( 'meta_ingest_instagram' );
+			$thread = can02_thread();
+			qa07_same( array( can02_state( $thread ), count( can02_outbound( $thread ) ) ), array( 'bot', 0 ), 'aún no hay envíos' );
+			$stops( $thread, $from, time(), 'sin envíos previos' );
+
+			// Solo un texto del bot sin enlace.
+			$from = (string) ++$sender;
+			$write( $from );
+			qa07_drain();
+			$thread = can02_thread();
+			qa07_same( array_column( can02_outbound( $thread ), 'delivery' ), array( 'accepted' ), 'saludo sin enlace aceptado' );
+			$stops( $thread, $from, time(), 'texto sin enlace' );
+
+			// Con enlace: el margen se mide a los dos lados de la hora del eco.
+			$margin = \BSC\Chat\Domain\Inbox\NativeEcho::TEMPLATE_MARGIN;
+			foreach ( array(
+				'recién aceptado'                 => array( 'accepted', 0, true ),
+				'entregado, dentro del margen'    => array( 'delivered', -( $margin - 10 ), true ),
+				'leído, aceptado tras el eco'     => array( 'read', $margin - 10, true ),
+				'muy posterior al último enlace'  => array( 'accepted', -3600, false ),
+				'justo fuera del margen'          => array( 'accepted', -( $margin + 10 ), false ),
+				'eco muy anterior al envío'       => array( 'accepted', $margin + 10, false ),
+				'enlace incierto'                 => array( 'uncertain', 0, false ),
+			) as $label => [ $delivery, $offset, $own ] ) {
+				$from = (string) ++$sender;
+				$write( $from );
+				qa07_drain();
+				$thread = can02_thread();
+				$id     = can02_give_link( $thread );
+				$at     = time();
+				$GLOBALS['wpdb']->query( 'UPDATE `' . qa07_table( 'messages' ) . "` SET delivery='{$delivery}',sent_at='" . gmdate( 'Y-m-d H:i:s', $at + $offset ) . "' WHERE id='{$id}'" );
+				if ( ! $own ) {
+					$stops( $thread, $from, $at, $label );
+					continue;
+				}
+				$same = can02_row( $thread );
+				can02_deliver_echo( can02_batch( array( can02_template_echo( 'mid.TPL.' . $from, $from, $at ) ) ) );
+				qa07_same( array( can02_row( $thread ), $same['state'] ), array( $same, 'bot' ), $label . ': es la tarjeta, sigue en bot' );
+			}
+
+			// En vuelo: la plantilla llega antes de que se guarde el resultado del envío.
+			$from   = (string) ++$sender;
+			$during = null;
+			$flight = static function () use ( $from, &$during ): array {
+				$thread = can02_thread();
+				qa07_same( array_column( can02_outbound( $thread ), 'delivery' ), array( 'in_flight' ), 'el envío está en vuelo' );
+				can02_give_link( $thread );
+				can02_deliver_echo( can02_batch( array( can02_template_echo( 'mid.TPL.' . $from, $from, time() ) ) ) );
+				$during = can02_state( $thread );
+				return Can02Http::ok( 'mid.OUT.vuelo', $from );
+			};
+			$write( $from );
+			$http->queue = array( $flight );
+			qa07_drain();
+			$thread = can02_thread();
+			qa07_same( array( $during, can02_state( $thread ), array_column( can02_outbound( $thread ), 'delivery' ) ), array( 'bot', 'bot', array( 'accepted' ) ), 'la tarjeta en vuelo no detiene' );
+		} finally {
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// Resuelto sigue resuelto; la siguiente entrada va a una persona. Otro canal con el mismo remitente no se toca.
+	'can02_eco_resuelto_y_ambito' => static function (): void {
+		[ $http, $saved ] = can02_up();
+		try {
+			$asesora = QA07_USER['asesora'];
+			can02_auto_greeting();
+			Module::receive( array( qa07_event( CAN02_IGSID, 'wa-mismo-id', 'Hola' ) ) );
+			qa07_drain();
+			$whatsapp = can02_thread();
+			$before   = can02_row( $whatsapp );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.r1', 'Hola', 9 ) ) ) )->status, 200, 'entrada' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$thread = (string) $GLOBALS['wpdb']->get_var( 'SELECT t.id FROM `' . qa07_table( 'threads' ) . '` t JOIN `' . qa07_table( 'identities' ) . "` i ON i.id=t.identity_id WHERE i.channel='instagram'" );
+			qa07_check( $thread !== $whatsapp, 'dos hilos con el mismo remitente en canales distintos' );
+			can02_transfer( 'take', $thread, $asesora );
+			qa07_drain();
+			can02_transfer( 'resolve', $thread, $asesora );
+			$resolved = can02_row( $thread );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.viejo', CAN02_IGSID, 3600 ) ) ) );
+			qa07_same( can02_row( $thread ), $resolved, 'una respuesta anterior a la resolución no lo marca' );
+			sleep( 1 );
+			can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.nuevo', CAN02_IGSID, 0 ) ) ) );
+			$marked = can02_row( $thread );
+			qa07_same( array( $marked['state'], $marked['reason'] ), array( 'resolved', 'native_reply' ), 'sigue resuelto y queda marcado' );
+			qa07_same( can02_row( $whatsapp ), $before, 'el hilo de WhatsApp no se toca' );
+			$turns = can02_turns();
+			$calls = count( $http->calls );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.r2', 'Gracias', 0 ) ) ) )->status, 200, 'la clienta contesta' );
+			qa07_drain();
+			$row = can02_row( $thread );
+			qa07_same( array( $row['state'], $row['reason'], can02_turns(), count( $http->calls ) ), array( 'waiting', 'native_reply', $turns, $calls ), 'la respuesta va a una persona, sin turno ni salida del bot' );
+			can02_transfer( 'take', $thread, $asesora );
+			can02_transfer( 'resume', $thread, $asesora );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.r3', 'Hola', 0 ) ) ) )->status, 200, 'mensaje tras devolver' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$burst = ( new ReflectionMethod( Module::class, 'turns' ) )->invoke( null )->burst( $thread );
+			qa07_same( array( $burst['text'] ?? null, count( $burst['ids'] ?? array() ) ), array( 'Hola', 1 ), 'el turno devuelto cubre solo el mensaje nuevo' );
+			qa07_drain();
+		} finally {
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// El eco propio llega a la vez que la respuesta de la API: tiene el hilo bloqueado cuando `record` intenta registrar el envío.
+	'can02_eco_cruce_registro'   => static function (): void {
+		[ $http, $saved ] = can02_up();
+		$restore          = null;
+		$link             = null;
+		try {
+			can02_auto_greeting();
+			preg_match( '/:([0-9]+)$/D', (string) getenv( 'BSC_CHAT_TEST_DB_HOST' ), $port );
+			$link   = new Can02FiberLink( '127.0.0.1', (string) getenv( 'BSC_CHAT_TEST_DB_USER' ), (string) getenv( 'BSC_CHAT_TEST_DB_PASSWORD' ), (string) getenv( 'BSC_CHAT_TEST_DB_NAME' ), (int) $port[1] );
+			$db     = new Qa07Db( $link, $GLOBALS['wpdb']->prefix );
+			$work   = new UnitOfWork( $db );
+			$crypto = ( new ReflectionMethod( Module::class, 'crypto' ) )->invoke( null );
+			$audit  = new AuditStore( $db, $work );
+			$second = new MessageDeliveryStore( $db, $work, new ChatStore( $db, $work, $crypto, $audit ), $crypto, $audit, static fn(): array => array() );
+
+			$halt     = ( new ReflectionMethod( Module::class, 'native_replies' ) )->invoke( null );
+			$property = new ReflectionProperty( HaltOnNativeReply::class, 'evidence' );
+			$evidence = $property->getValue( $halt );
+			$race     = array( 'waited' => false, 'error' => null, 'records' => 0 );
+			$restore  = can02_on_record(
+				static function ( string $job, DeliveryResult $result, DateTimeImmutable $at ) use ( $second, $http, $halt, $property, $evidence, &$race ): void {
+					++$race['records'];
+					$record = new Fiber(
+						static function () use ( $second, $job, $result, $at, &$race ): void {
+							try {
+								$second->record( $job, $result, $at );
+							} catch ( Throwable $error ) {
+								$race['error'] = $error->getMessage();
+							}
+						}
+					);
+					// Con el hilo ya bloqueado por el eco y antes de mirar los envíos abiertos.
+					$property->setValue(
+						$halt,
+						static function ( mixed ...$args ) use ( $record, $evidence, &$race ): array {
+							$record->start();
+							$race['waited'] = $record->isSuspended();
+							return $evidence( ...$args );
+						}
+					);
+					can02_deliver_echo( can02_batch( array( can02_echo( 'mid.CRUCE', CAN02_IGSID, 0, (string) $http->calls[0][2]['message']['text'] ) ) ) );
+					$property->setValue( $halt, $evidence );
+					while ( $record->isSuspended() ) {
+						$record->resume();
+					}
+				}
+			);
+			$http->queue[] = Can02Http::ok( 'mid.CRUCE' );
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.cruce', 'Hola', 1 ) ) ) )->status, 200, 'entrada' );
+			qa07_drain();
+			$thread = can02_thread();
+			qa07_same( $link->errors, array(), 'sin interbloqueo (1213) en el registro' );
+			qa07_same( $race, array( 'waited' => true, 'error' => null, 'records' => 1 ), 'el registro esperó al eco y terminó' );
+			$sent = can02_outbound( $thread );
+			qa07_same( array( array_column( $sent, 'delivery' ), (int) ( $sent[0]['keyed'] ?? 0 ), can02_state( $thread ), count( $http->calls ) ), array( array( 'accepted' ), 1, 'bot', 1 ), 'aceptado con su ID, con el bot y una sola llamada' );
+			qa07_same( qa07_count( 'events', "kind='message.echo' AND state='pending'" ), 0, 'el eco también terminó' );
+		} finally {
+			if ( null !== $restore ) {
+				$restore();
+			}
+			if ( null !== $link ) {
+				$link->close();
+			}
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// Un `in_flight` que nadie está enviando no explica el eco: solo la reserva vigente del trabajo lo hace.
+	'can02_eco_envio_abandonado' => static function (): void {
+		[ $http, $saved ] = can02_up();
+		$restore          = null;
+		try {
+			can02_auto_greeting();
+			// El proveedor aceptó, pero el resultado no llegó a guardarse: el mensaje queda en `in_flight`.
+			$restore = can02_on_record(
+				static function (): void {
+					throw new RuntimeException( 'registro perdido' );
+				}
+			);
+			$cases = array(
+				'trabajo incierto' => array( CAN02_IGSID, "state='uncertain',lease_id=NULL,lease_until=NULL", 'waiting', 'echo_unverified' ),
+				'reserva vencida'  => array( CAN02_OTHER, "state='in_flight',lease_until=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND)", 'waiting', 'echo_unverified' ),
+				'envío en curso'   => array( '17841400000003', "state='in_flight',lease_until=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 60 SECOND)", 'bot', null ),
+			);
+			$n     = 0;
+			foreach ( $cases as $label => [ $sender, $job, $state, $reason ] ) {
+				qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.perdido' . ++$n, 'Hola', 1, $sender ) ) ) )->status, 200, 'entrada' );
+				qa07_drain();
+				$thread = can02_thread();
+				$sent   = can02_outbound( $thread );
+				qa07_same( array( array_column( $sent, 'delivery' ), count( $http->calls ) ), array( array( 'in_flight' ), $n ), $label . ': quedó en vuelo' );
+				$GLOBALS['wpdb']->query( 'UPDATE `' . qa07_table( 'jobs' ) . "` SET {$job} WHERE kind='message.send' AND ref_id='{$sent[0]['id']}'" );
+				can02_deliver_echo( can02_batch( array( can02_echo( 'mid.APP.perdido' . $n, $sender, 0, (string) $http->calls[ $n - 1 ][2]['message']['text'] ) ) ) );
+				$row = can02_row( $thread );
+				qa07_same( array( $row['state'], $row['reason'] ), array( $state, $reason ), $label . ': eco con el mismo texto' );
+				qa07_drain();
+				qa07_same( count( $http->calls ), $n, $label . ': sin salidas nuevas' );
+			}
+		} finally {
+			if ( null !== $restore ) {
+				$restore();
+			}
+			can02_down( $saved );
+		}
+		++$GLOBALS['can02_passed'];
+	},
+
+	// Otro trabajador tiene el hilo bloqueado: el eco no se pierde, se reintenta y detiene una sola vez.
+	'can02_eco_bloqueo'          => static function (): void {
+		[ $http, $saved ] = can02_up();
+		try {
+			can02_auto_greeting();
+			qa07_same( can02_send_signed( can02_batch( array( can02_dm( 'mid.IN.lock', 'Hola', 9 ) ) ) )->status, 200, 'entrada' );
+			can02_run_job( 'meta_ingest_instagram' );
+			$thread = can02_thread();
+			$before = can02_row( $thread );
+			$second = qa07_mysqli( (string) getenv( 'BSC_CHAT_TEST_DB_HOST' ), (string) getenv( 'BSC_CHAT_TEST_DB_NAME' ), (string) getenv( 'BSC_CHAT_TEST_DB_USER' ), (string) getenv( 'BSC_CHAT_TEST_DB_PASSWORD' ) );
+			$GLOBALS['wpdb']->query( 'SET SESSION innodb_lock_wait_timeout=1' );
+			$second->query( 'START TRANSACTION' );
+			$second->query( 'SELECT id FROM `' . qa07_table( 'threads' ) . "` WHERE id='{$thread}' FOR UPDATE" )->fetch_all();
+			qa07_same( can02_send_signed( can02_batch( array( can02_echo( 'mid.APP.lock' ) ) ) )->status, 200, 'eco' );
+			$job = can02_run_job( 'meta_ingest_instagram' );
+			$second->query( 'ROLLBACK' );
+			$second->close();
+			$GLOBALS['wpdb']->query( 'SET SESSION innodb_lock_wait_timeout=50' );
+			$state = (string) $GLOBALS['wpdb']->get_var( 'SELECT state FROM `' . qa07_table( 'jobs' ) . "` WHERE id='{$job}'" );
+			qa07_same( array( $state, can02_row( $thread ), qa07_count( 'events', "kind='message.echo' AND state='pending'" ) ), array( 'pending', $before, 1 ), 'el intento fallido no deja nada a medias' );
+			$GLOBALS['wpdb']->query( 'UPDATE `' . qa07_table( 'jobs' ) . "` SET due_at=UTC_TIMESTAMP(6) WHERE id='{$job}'" );
+			qa07_do( 'bsc_chat_job', $job );
+			$row = can02_row( $thread );
+			qa07_same( array( $row['state'], $row['reason'], (int) $row['generation'] ), array( 'waiting', 'native_reply', (int) $before['generation'] + 1 ), 'el reintento detiene una vez' );
+			qa07_drain();
+			qa07_same( count( $http->calls ), 0, 'nada salió' );
+		} finally {
+			can02_down( $saved );
 		}
 		++$GLOBALS['can02_passed'];
 	},

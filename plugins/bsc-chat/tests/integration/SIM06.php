@@ -9,6 +9,11 @@
  * recuperarse y anota el incidente sin datos personales. Wompi se ensaya en PAGO01 (el pago solo lo acredita el evento
  * verificado; «ya pagué» no paga) y la emisión de guías con caída en ENV01.
  *
+ * Secciones 8 a 13: traspaso a una persona. Toma concurrente (`Transfer`), dos pestañas (simulador con `PracticeSession`),
+ * fuera de horario (`EscapeHatch` y `BusinessHours`), ventana vencida (`Meta\ChannelPolicy`), eco (`ProcessEvent`, `HaltOnNativeReply` y
+ * `Delivery`) y costo (`ComposeReply` y `GuardBudget`). La concurrencia aquí es de versiones, en memoria; la carrera con dos
+ * conexiones MySQL está en CAN03; la conciliación del eco y la parada con base y módulo reales, en CAN01 y CAN02.
+ *
  * Sin WordPress, sin base de datos y sin red: todo transporte es un cierre guionado que cuenta sus llamadas.
  *
  * @package BSC\Chat
@@ -18,7 +23,9 @@ declare(strict_types=1);
 
 use BSC\Chat\Application\Actions\CheckStock;
 use BSC\Chat\Application\Assistant\ActionRegistry;
+use BSC\Chat\Application\Assistant\BusinessHours;
 use BSC\Chat\Application\Assistant\ComposeReply;
+use BSC\Chat\Application\Assistant\EscapeHatch;
 use BSC\Chat\Application\Assistant\GuardBudget;
 use BSC\Chat\Application\Assistant\ProcessTurn;
 use BSC\Chat\Application\Assistant\Tools\CatalogTool;
@@ -26,12 +33,21 @@ use BSC\Chat\Application\Assistant\Tools\KnowledgeTool;
 use BSC\Chat\Application\Assistant\Tools\ShippingTool;
 use BSC\Chat\Application\Assistant\Tools\ToolRegistry;
 use BSC\Chat\Application\Actions\ExplainShipping;
+use BSC\Chat\Application\Data\Actor;
+use BSC\Chat\Application\Data\ChannelEvent;
 use BSC\Chat\Application\Data\DeliveryResult;
+use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
 use BSC\Chat\Application\Inbox\DeliverMessage;
+use BSC\Chat\Application\Inbox\HaltOnNativeReply;
+use BSC\Chat\Application\Inbox\ProcessEvent;
 use BSC\Chat\Application\Inbox\ThreadSummary;
+use BSC\Chat\Application\Inbox\Transfer;
 use BSC\Chat\Application\Knowledge\FindAnswer;
+use BSC\Chat\Application\OperationRejected;
 use BSC\Chat\Application\Operations\ProviderIncident;
+use BSC\Chat\Application\Simulation\PracticeSession;
+use BSC\Chat\Application\Simulation\Run;
 use BSC\Chat\Domain\Assistant\Intent;
 use BSC\Chat\Domain\Assistant\SafeContext;
 use BSC\Chat\Domain\Inbox\Conversation;
@@ -39,12 +55,16 @@ use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Domain\Inbox\Message;
+use BSC\Chat\Domain\Inbox\NativeEcho;
 use BSC\Chat\Domain\Knowledge\Entry;
 use BSC\Chat\Domain\Sales\Money;
 use BSC\Chat\Domain\Sales\ProductOffer;
 use BSC\Chat\Infrastructure\AI\GroundingGuard;
 use BSC\Chat\Infrastructure\AI\HistoryContext;
+use BSC\Chat\Infrastructure\Meta\ChannelPolicy as MetaPolicy;
 use BSC\Chat\Infrastructure\Meta\Transport;
+use BSC\Chat\Infrastructure\Simulation\MetaSandbox;
+use BSC\Chat\Infrastructure\Simulation\World;
 use BSC\Chat\Infrastructure\Store\CarrierSandbox;
 use BSC\Chat\Ports\ChannelPolicy;
 use BSC\Chat\Ports\ContextBuilder;
@@ -119,7 +139,9 @@ final class SIM06Threads implements ConversationStore {
 	/** @var list<Message> */
 	public array $messages = array();
 	public function __construct( public Conversation $thread ) {}
-	public function identity( Identity $identity ): Identity { throw new LogicException(); }
+	public function identity( Identity $identity ): Identity {
+		return new Identity( $identity->channel, $identity->account, $identity->subject, null, null, $this->thread->identity_id );
+	}
 	public function thread( string $identity_id, int $team_id ): Conversation { return $this->thread; }
 	public function get( string $id, int $team_id ): ?Conversation { return $id === $this->thread->id && $team_id === $this->thread->team_id ? $this->thread : null; }
 	public function save( Conversation $thread, int $expected, ?int $actor_id = null ): void {
@@ -151,7 +173,13 @@ final class SIM06Work implements UnitOfWork {
 final class SIM06Usage implements UsageStore {
 	/** @var list<array<string,mixed>> */
 	public array $settled = array();
-	public function reserve( string $thread, string $request, string $period, int $amount, int $daily, int $limit, int $failures ): bool { return true; }
+	/** @var list<string> Solicitudes que pidieron cupo. */
+	public array $reserved = array();
+	public bool $allow = true;
+	public function reserve( string $thread, string $request, string $period, int $amount, int $daily, int $limit, int $failures ): bool {
+		$this->reserved[] = $request;
+		return $this->allow;
+	}
 	public function settle( string $thread, string $request, ?int $cost, ?int $input, ?int $output, int $latency, string $model, string $version, bool $failed ): void {
 		$this->settled[] = compact( 'cost', 'model', 'failed' );
 	}
@@ -401,7 +429,7 @@ sim06_check( 'discarded' === $again && 2 === count( $w['threads']->by( 'bot' ) )
 final class SIM06Deliveries implements MessageDeliveryStore {
 	/** @var list<DeliveryResult> */
 	public array $records = array();
-	public function __construct( public Conversation $thread, public Identity $identity, public Message $message ) {}
+	public function __construct( public Conversation $thread, public Identity $identity, public Message $message, public array $events = array() ) {}
 	public function start( string $job_id, callable $authorize ): ?MessageDeliveryContext {
 		$context = new MessageDeliveryContext(
 			$this->thread,
@@ -412,7 +440,7 @@ final class SIM06Deliveries implements MessageDeliveryStore {
 			false,
 			'service',
 			array( 'channel' => 'whatsapp', 'account' => 'sim-account', 'sender' => SIM06_PHONE, 'purpose' => 'service', 'granted' => true ),
-			array()
+			$this->events
 		);
 		return $authorize( $context ) ? $context : null;
 	}
@@ -487,7 +515,256 @@ $open   = new ProviderIncident( static function ( array $i ) use ( &$kept ): voi
 sim06_check( false === $broken->record( 'ai', 'writer_timeout', 'x' ), 'Incidente: un destino roto no rompe el turno' );
 sim06_check( false === $open->record( 'deepseek', 'writer_timeout', 'x' ) && true === $open->record( 'meta', 'Error: ' . SIM06_PHONE, 'x' ) && 'unknown' === $kept[0]['reason'] && '2026-03-02T15:00:00Z' === $kept[0]['at'], 'Incidente: proveedor fuera de lista descartado y código libre reducido a unknown' );
 
-// 8. Cero llamadas reales: no hay cliente HTTP de WordPress ni de PHP en este proceso.
+/** Código de la excepción de una operación, o vacío si terminó. */
+function sim06_error( callable $operation ): string {
+	try {
+		$operation();
+	} catch ( OperationRejected $error ) {
+		return $error->reason;
+	} catch ( DomainException $error ) {
+		return $error->getMessage();
+	}
+	return '';
+}
+
+/** Entrega de un mensaje del hilo dado, con un proveedor que siempre acepta. */
+function sim06_send( Conversation $thread, Message $message, ChannelPolicy $policy, FixedClock $clock, array $events = array() ): array {
+	$calls     = (object) array( 'n' => 0 );
+	$store     = new SIM06Deliveries( $thread, new Identity( 'whatsapp', 'sim-account', SIM06_PHONE ), $message, $events );
+	$transport = new Transport(
+		'whatsapp',
+		'v22.0',
+		array( 'sim-account' => array( 'destination' => '570000000000', 'token' => 'sim-token' ) ),
+		$clock,
+		static function () use ( $calls ): array {
+			++$calls->n;
+			return array( 'status' => 200, 'body' => array( 'message_id' => 'wamid.sim06.' . $calls->n ) );
+		}
+	);
+	$deliver   = new DeliverMessage( $store, $policy, $clock, static fn(): bool => true, static fn(): Transport => $transport );
+	$first     = $deliver->handle( 'job-send', static fn() => null );
+	$again     = $deliver->handle( 'job-send', static fn() => null );
+	return array( 'first' => $first, 'again' => $again, 'calls' => $calls->n, 'delivery' => $store->message->delivery );
+}
+
+// 8. Toma concurrente: dos asesoras ven la misma versión del hilo en espera. Gana una; solo ella puede sacar un mensaje.
+$threads = new SIM06Threads( ( new Conversation( 'sim06-take', 'sim06-identity', SIM06_TEAM, ConversationState::Bot, null, 1, 1, 1 ) )->request_human( 'customer_request', $clock->now() ) );
+$notices = (object) array( 'n' => 0 );
+$yes     = static fn(): bool => true;
+$move    = new Transfer( $threads, new SIM06Work(), $yes, $yes, static fn(): bool => false, $clock, static function () use ( $notices ): void { ++$notices->n; } );
+$seen    = $threads->thread->version;
+$take    = static fn( int $agent ): string => sim06_error( static fn() => $move->take( new Actor( $agent, SIM06_TEAM, array() ), 'sim06-take', $seen, 1, 'whatsapp' ) );
+$first   = $take( 7 );
+$second  = $take( 8 );
+$repeat  = $take( 7 );
+sim06_check( '' === $first && 'stale_thread' === $second && 7 === $threads->thread->owner_id && ConversationState::Human === $threads->thread->state, "Toma concurrente: un solo dueño; la segunda asesora recibe stale_thread ({$first}|{$second})" );
+sim06_check( 'stale_thread' === $repeat && $seen + 1 === $threads->thread->version && 0 === $notices->n, 'Toma concurrente: repetir la toma no cambia versión; tomar no genera avisos' );
+$owned = $threads->thread;
+$seq   = $owned->sequence_no;
+$late  = sim06_send( $owned, new Message( $seq, 'bot', 'text', $handoff, Delivery::Pending ), $policy, $clock );
+$other = sim06_send( $owned, new Message( $seq, 'agent', 'text', 'Soy la otra asesora', Delivery::Pending, 8 ), $policy, $clock );
+$mine  = sim06_send( $owned, new Message( $seq, 'agent', 'text', 'Soy tu asesora', Delivery::Pending, 7 ), $policy, $clock );
+sim06_check( 0 === $late['calls'] && 0 === $other['calls'], 'Toma concurrente: ni el bot pendiente ni la otra asesora llegan al proveedor' );
+sim06_check( 1 === $mine['calls'] && Delivery::Sent === $mine['delivery'] && 'done' === $mine['again'], 'Toma concurrente: una sola salida de la dueña; repetir el trabajo no reenvía' );
+
+// 9. Dos pestañas en el simulador: misma versión, un efecto; el doble clic con el mismo evento no duplica.
+$sim_now = new FixedClock( new DateTimeImmutable( '2026-12-20T12:00:00Z' ) );
+$run     = Run::start( World::memory_store(), World::factory(), $sim_now, 'site-1', 7, 42, 'America/Bogota', new DateTimeImmutable( '2026-12-20T14:00:00Z' ) );
+$sends   = (object) array( 'n' => 0 );
+$spy     = static function ( string ...$args ) use ( $sends ): array {
+	++$sends->n;
+	return MetaSandbox::exchange( ...$args );
+};
+$version = static fn(): int => $run->describe()['version'];
+$command = static function ( string $role, string $action, string $event, int $expected, array $extra = array() ) use ( $run, $spy ): array {
+	return PracticeSession::command( $run, array( 'channel' => 'whatsapp', 'role' => $role, 'action' => $action, 'event_id' => $event, 'expected_version' => $expected ) + $extra, $spy );
+};
+$view    = static fn(): array => PracticeSession::read( $run, array( 'channel' => 'whatsapp', 'role' => 'supervisor' ) )['result'];
+$command( 'customer', 'human', 'sim06-human', $version() );
+$seen    = $version();
+$command( 'agent', 'take', 'sim06-take-a', $seen );
+$tab_b   = sim06_error( static fn() => $command( 'agent', 'take', 'sim06-take-b', $seen ) );
+sim06_check( 'conflict' === $tab_b && 'agent' === $view()['owner'], "Dos pestañas: la segunda toma con la versión vieja responde conflicto ({$tab_b})" );
+$seen    = $version();
+$before  = count( $view()['messages'] );
+$sent    = $sends->n;
+$command( 'agent', 'reply', 'sim06-reply', $seen );
+$one     = array( count( $view()['messages'] ), $sends->n );
+$double  = $command( 'agent', 'reply', 'sim06-reply', $seen );
+$stale   = sim06_error( static fn() => $command( 'agent', 'reply', 'sim06-reply-b', $seen ) );
+sim06_check( $before + 1 === $one[0] && $sent + 1 === $one[1] && $one === array( count( $view()['messages'] ), $sends->n ) && 'conflict' === $stale, 'Dos pestañas: una sola respuesta y una sola salida; repetir el evento o usar la versión vieja no duplica' );
+$command( 'supervisor', 'meta_timeout', 'sim06-timeout', $version() );
+$lost    = $view();
+$count   = $sends->n;
+$command( 'supervisor', 'meta_timeout', 'sim06-timeout', $version() - 1 );
+sim06_check( 'uncertain' === ( $lost['transport']['status'] ?? '' ) && str_contains( implode( ' ', $lost['effects'] ), 'Se desconoce si llegó' ) && $count === $sends->n, 'Resultado incierto visible en el simulador; repetir el mismo evento no vuelve a enviar' );
+
+// 10. Fuera de horario y festivo: la clienta que pide una persona sabe cuándo vuelven, sin minutos inventados.
+$hours  = BusinessHours::from_array( array( 'weekly' => array_fill_keys( array( 'mon', 'tue', 'wed', 'thu', 'fri', 'sat' ), array( array( '09:00', '18:00' ) ) ) ) );
+$queue  = array( 'ahead' => 0, 'on_duty' => 2, 'pace_seconds' => 300 );
+$moment = static fn( string $local ): FixedClock => new FixedClock( new DateTimeImmutable( $local, new DateTimeZone( 'America/Bogota' ) ) );
+foreach ( array(
+	'domingo'        => array( '2026-03-08 10:00:00', 'fuera de horario. Una asesora te responderá mañana a las 9:00' ),
+	'noche'          => array( '2026-03-03 22:00:00', 'fuera de horario. Una asesora te responderá mañana a las 9:00' ),
+	'festivo lunes'  => array( '2026-03-23 10:00:00', 'fuera de horario. Una asesora te responderá mañana a las 9:00' ),
+	'dentro'         => array( '2026-03-03 10:00:00', 'Hay alguien del equipo en turno' ),
+) as $label => [ $local, $expected ] ) {
+	$threads = new SIM06Threads( new Conversation( 'sim06-hours', 'sim06-identity', SIM06_TEAM ) );
+	$sent    = (object) array( 'enqueued' => 0, 'notified' => 0 );
+	$hatch   = new EscapeHatch(
+		$threads,
+		new SIM06Work(),
+		$moment( $local ),
+		new SIM06Copy(),
+		static fn(): array => $queue,
+		static fn(): BusinessHours => $hours,
+		static function () use ( $sent ): void { ++$sent->enqueued; },
+		static function () use ( $sent ): void { ++$sent->notified; }
+	);
+	$t     = $threads->thread;
+	$out   = $hatch->handle( $t->id, SIM06_TEAM, $t->generation, $t->version, 'Quiero hablar con una asesora' );
+	$reply = (string) $out['reply'];
+	sim06_check( 'handoff' === $out['action'] && ConversationState::Waiting === $threads->thread->state && str_contains( $reply, $expected ) && ! str_contains( $reply, 'minutos' ), "Horario ({$label}): traspaso y mensaje coherente con el horario" );
+	$again = $hatch->handle( $t->id, SIM06_TEAM, $t->generation, $t->version, 'Quiero hablar con una asesora' );
+	sim06_check( 'duplicate' === $again['action'] && 1 === count( $threads->by( 'bot' ) ) && 1 === $sent->enqueued && 1 === $sent->notified, "Horario ({$label}): pedirlo dos veces no duplica mensaje, salida ni aviso" );
+}
+
+// 11. Ventana vencida con la política real de Meta: 0 llamadas al proveedor y motivo legible para la asesora.
+$meta  = new MetaPolicy( $clock, array( 'whatsapp' => array( 'sim-account' => array( 'version' => 'v1', 'window_seconds' => 86400, 'templates' => array() ) ) ) );
+$fact  = static fn( int $ago, bool $echo = false ): array => array(
+	'event' => new InboundEvent( 'whatsapp', 'sim-account', SIM06_PHONE, 'e' . $ago, 'm' . $ago, $clock->now()->modify( "-{$ago} seconds" ) ),
+	'kind'  => 'message.text',
+	'echo'  => $echo,
+	'private' => true,
+);
+$bot    = new Conversation( 'sim06-window', 'sim06-identity', SIM06_TEAM, ConversationState::Bot, null, 3, 1, 2 );
+$answer = new Message( 2, 'bot', 'text', $handoff, Delivery::Pending );
+$inside = sim06_send( $bot, $answer, $meta, $clock, array( $fact( 86399 ) ) );
+$edge   = sim06_send( $bot, $answer, $meta, $clock, array( $fact( 86400 ) ) );
+$echoed = sim06_send( $bot, $answer, $meta, $clock, array( $fact( 90000 ), $fact( 60, true ) ) );
+sim06_check( 1 === $inside['calls'] && Delivery::Sent === $inside['delivery'], 'Ventana: un segundo antes de las 24 h sale una vez' );
+sim06_check( 0 === $edge['calls'] && Delivery::Sent !== $edge['delivery'] && 0 === $echoed['calls'], 'Ventana vencida: 0 llamadas; un eco propio no la reabre' );
+$matrix = $meta->capabilities( 'whatsapp', 'sim-account', 'closed', array( 'granted' => true ) );
+sim06_check( true === $matrix['review'] && 'window_closed' === $matrix['reason'] && str_contains( (string) $matrix['formats']['text']['text'], '24 horas está cerrada' ), 'Ventana vencida: queda para una persona con el motivo en español' );
+
+// 12. Eco e inversión de acuses: el eco propio no hace nada; una respuesta desde la aplicación nativa detiene al bot.
+$threads = new SIM06Threads( new Conversation( 'sim06-echo', 'sim06-identity', SIM06_TEAM ) );
+$seen    = array();
+$log     = (object) array( 'receipts' => 0, 'reviews' => 0, 'turns' => array(), 'halted' => 0, 'known' => true, 'open' => array() );
+$native  = new HaltOnNativeReply(
+	$threads,
+	static fn(): Conversation => $threads->thread,
+	static fn(): array => array( 'known' => $log->known, 'open' => $log->open, 'card' => false ),
+	$clock,
+	static function () use ( $log ): void { ++$log->halted; }
+);
+$process = new ProcessEvent(
+	$threads,
+	new SIM06Work(),
+	static fn(): int => SIM06_TEAM,
+	static function ( array $batch ) use ( &$seen ): array {
+		$fresh = array();
+		foreach ( $batch as $item ) {
+			if ( ! isset( $seen[ $item->event->event_id ] ) ) {
+				$seen[ $item->event->event_id ] = true;
+				$fresh[] = $item;
+			}
+		}
+		return $fresh;
+	},
+	static fn(): bool => true,
+	static function (): void {},
+	static function ( ChannelEvent $item ) use ( $native, $log ): void { $native->handle( $item, static function () use ( $log ): void { ++$log->receipts; } ); },
+	static function () use ( $log ): void { ++$log->reviews; },
+	static function ( Conversation $thread, array $items ) use ( $log ): void { $log->turns[] = count( $items ); },
+	static fn(): bool => true
+);
+$event = static fn( string $id, string $kind, ?string $text = null ): ChannelEvent => new ChannelEvent( new InboundEvent( 'instagram', 'sim-account', 'sim-sender', $id, $id, $clock->now() ), $kind, $text, 'message.text' === $kind, false, 'message.echo' === $kind && null !== $text ? array( 'echo_text' => $text ) : array() );
+$echo  = $event( 'mid.echo', 'message.echo', 'Respuesta del bot' );
+// Ningún adaptador puede presentar un eco como una pregunta nueva de la clienta.
+$forged = '';
+try {
+	new ChannelEvent( new InboundEvent( 'instagram', 'sim-account', 'sim-sender', 'mid.forged', 'mid.forged', $clock->now() ), 'message.echo', 'Otra', true );
+} catch ( InvalidArgumentException $error ) {
+	$forged = $error->getMessage();
+}
+sim06_check( 'invalid_channel_event' === $forged, 'Eco: no puede construirse como entrada que abra turno' );
+$process->handle( array( $echo ) );
+$process->handle( array( $echo ) );
+sim06_check( 1 === $log->receipts && array() === $threads->messages && array() === $log->turns && 0 === $log->reviews && 1 === $threads->thread->version && 0 === $log->halted, 'Eco propio: se concilia una vez, sin mensaje, turno, aviso ni parada; repetido no hace nada' );
+$text = $event( 'mid.text', 'message.text', 'Gracias' );
+$process->handle( array( $event( 'mid.echo2', 'message.echo', 'Otra' ), $text ) );
+$process->handle( array( $text ) );
+sim06_check( array( 1 ) === $log->turns && 1 === count( $threads->by( 'customer' ) ), 'Eco propio en ráfaga: el turno solo lleva el mensaje de la clienta, una vez' );
+$log->known = false;
+$app        = $event( 'mid.app', 'message.echo', 'Te ayudo yo' );
+$version    = $threads->thread->version;
+$process->handle( array( $app ) );
+$stopped = $threads->thread;
+$process->handle( array( $app ) );
+$process->handle( array( $event( 'mid.text2', 'message.text', 'Listo' ) ) );
+sim06_check( ConversationState::Waiting === $stopped->state && NativeEcho::NATIVE === $stopped->reason && $version + 1 === $stopped->version && 1 === $log->halted && array( 1 ) === $log->turns, 'Eco de la app nativa: el hilo pasa a espera una vez y el mensaje siguiente no abre turno' );
+sim06_check( 'Alguien respondió desde la aplicación del canal. El asistente se detuvo.' === ( new ThreadSummary() )->build( $stopped, array() )['waiting'], 'Eco de la app nativa: la asesora lee por qué espera' );
+$once = $threads->thread;
+$process->handle( array( $event( 'mid.app2', 'message.echo', 'Sigo' ) ) );
+sim06_check( $once === $threads->thread && 1 === $log->halted, 'Eco de la app nativa: una segunda respuesta no repite la parada' );
+
+// 12b. Reglas: solo no detiene lo demostrablemente propio.
+$send = static fn( string $body, string $delivery, string $kind = 'text', string $author = 'bot' ): array => compact( 'author', 'kind', 'body', 'delivery' );
+$card = "Sérum calmante\n\n$65.000 https://bsc.test/producto/serum";
+foreach ( array(
+	'ID conocido'                          => array( null, true, 'x', null, array() ),
+	'plantilla que explica un enlace'      => array( null, false, null, 'template', array(), true ),
+	'plantilla sin envío que la explique'  => array( NativeEcho::UNVERIFIED, false, null, 'template', array() ),
+	'plantilla con un texto sin enlace'    => array( NativeEcho::UNVERIFIED, false, null, 'template', array( $send( 'Hola', 'in_flight' ) ) ),
+	'mismo texto saliendo'                 => array( null, false, ' Hola ', null, array( $send( 'Hola', 'in_flight' ) ) ),
+	'primer fragmento de la tarjeta'       => array( null, false, 'Sérum calmante $65.000', null, array( $send( $card, 'in_flight' ) ) ),
+	'sin envíos pendientes'                => array( NativeEcho::NATIVE, false, 'Hola', null, array() ),
+	'otro texto saliendo'                  => array( NativeEcho::NATIVE, false, 'Yo sigo', null, array( $send( 'Hola', 'in_flight' ) ) ),
+	'foto desde la app'                    => array( NativeEcho::NATIVE, false, null, null, array() ),
+	'texto de un envío ya incierto'        => array( NativeEcho::UNVERIFIED, false, 'Hola', null, array( $send( 'Hola', 'uncertain' ) ) ),
+	'enlace saliendo, texto no comparable' => array( NativeEcho::UNVERIFIED, false, 'Paga aquí https://pago.test/a', null, array( $send( 'pedido-7', 'in_flight', 'link' ) ) ),
+	'enlace incierto y foto'               => array( NativeEcho::UNVERIFIED, false, null, null, array( $send( 'pedido-7', 'uncertain', 'link' ) ) ),
+	'la URL sola no confunde'              => array( NativeEcho::NATIVE, false, 'https://otra.test', null, array( $send( 'https://bsc.test/p', 'in_flight' ) ) ),
+) as $label => $case ) {
+	[ $expected, $known, $said, $attachment, $open ] = $case;
+	sim06_check( $expected === NativeEcho::reason( $known, $said, $attachment, $open, $case[5] ?? false ), 'Regla del eco: ' . $label );
+}
+
+// 12c. Estados: espera conserva motivo y reloj, propietaria no cambia y resuelto sigue resuelto.
+$now     = $clock->now();
+$later   = $now->modify( '+60 seconds' );
+$waiting = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Waiting, null, 4, 2, 1, 'bsc_consult', $now );
+$halted  = $waiting->halt( NativeEcho::NATIVE, $later, $later );
+sim06_check( 'bsc_consult' === $halted->reason && $halted->waiting_since === $waiting->waiting_since && 3 === $halted->generation, 'En espera: conserva el motivo y el reloj, y anula lo pendiente' );
+$owned = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Human, 7, 4, 2, 1 );
+sim06_check( $owned === $owned->halt( NativeEcho::NATIVE, $later, $later ), 'Con propietaria: no cambia' );
+$resolved = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Resolved, null, 4, 2, 1, null, null, $now );
+$marked   = $resolved->halt( NativeEcho::NATIVE, $later, $later );
+sim06_check( $resolved === $resolved->halt( NativeEcho::NATIVE, $now, $later ), 'Resuelto: una respuesta anterior a la resolución no lo marca' );
+sim06_check( ConversationState::Resolved === $marked->state && NativeEcho::NATIVE === $marked->reason && $marked === $marked->halt( NativeEcho::NATIVE, $later, $later ), 'Resuelto: sigue resuelto, marcado una sola vez' );
+sim06_check( ConversationState::Waiting === $marked->reopen( $later )->state && ConversationState::Bot === $resolved->reopen( $later )->state, 'Resuelto y marcado: la siguiente entrada va a una persona; sin marca, al bot' );
+
+$receipt = static fn( string $now, string $next ): string => Delivery::apply_receipt( Delivery::from( $now ), Delivery::from( $next ) )->value;
+sim06_check( array( 'delivered', 'delivered', 'read', 'delivered', 'failed' ) === array( $receipt( 'uncertain', 'delivered' ), $receipt( 'delivered', 'uncertain' ), $receipt( 'read', 'accepted' ), $receipt( 'delivered', 'failed' ), $receipt( 'failed', 'uncertain' ) ), 'Acuses invertidos o tardíos: lo incierto se resuelve y lo confirmado no retrocede' );
+
+// 13. Costo: una reserva por llamada al modelo, repetir el evento no cobra otra vez y sin cupo no hay llamada ni precio.
+$writer = new SIM06Writer( $healthy() );
+$w      = sim06_world( $writer, $catalog, sim06_classifier( Intent::Stock ), 'whatsapp', $clock );
+$out    = sim06_handle( $w );
+$usage  = $w['usage'];
+sim06_check( 'pending' === $out && 2 === $writer->calls && 2 === count( $usage->reserved ) && 2 === count( array_unique( $usage->reserved ) ) && array( 49, 49 ) === array_column( $usage->settled, 'cost' ), 'Costo: dos llamadas, dos reservas distintas y el costo conciliado de cada una' );
+$replay = $w['turn']->handle( $w['threads']->thread->id, SIM06_TEAM, 1, 2, SIM06_TEXT );
+sim06_check( 'discarded' === $replay && 2 === $writer->calls && 2 === count( $usage->reserved ), 'Costo: el evento repetido no reserva ni llama de nuevo' );
+$writer                = new SIM06Writer( $healthy() );
+$w                     = sim06_world( $writer, $catalog, sim06_classifier( Intent::Stock ), 'whatsapp', $clock );
+$w['usage']->allow     = false;
+$out                   = sim06_handle( $w );
+$bots                  = $w['threads']->by( 'bot' );
+sim06_check( 'handoff' === $out && 0 === $writer->calls && array() === $w['usage']->settled && 1 === count( $bots ) && $handoff === $bots[0]->body && ConversationState::Waiting === $w['threads']->thread->state && 1 === $w['counts']->notified, 'Sin cupo: 0 llamadas al modelo, plantilla de traspaso y una persona avisada' );
+sim06_check( sim06_no_invented( $w ), 'Sin cupo: ningún precio ni producto inventado' );
+
+// 14. Cero llamadas reales: no hay cliente HTTP de WordPress ni de PHP en este proceso.
 sim06_check( ! function_exists( 'wp_remote_request' ) && ! function_exists( 'wp_remote_post' ) && ! function_exists( 'wp_mail' ), 'Sin red: ningún cliente HTTP ni de correo de WordPress cargado' );
 
 echo "SIM06: {$sim06_pass} pasaron, {$sim06_fail} fallaron\n";

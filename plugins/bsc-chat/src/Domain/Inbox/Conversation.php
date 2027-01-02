@@ -151,14 +151,47 @@ final readonly class Conversation {
 	/**
 	 * Conserva el historial y exige una entrada válida para responder.
 	 *
+	 * @param DateTimeImmutable|null $now Instante de la entrada. Con él, un hilo respondido desde la app del canal tras resolverse
+	 *                                    vuelve a una persona y no al bot.
 	 * @return self Hilo reabierto para una entrada legítima.
 	 * @throws DomainException Si el hilo no está resuelto.
 	 */
-	public function reopen(): self {
+	public function reopen( ?DateTimeImmutable $now = null ): self {
 		if ( ConversationState::Resolved !== $this->state ) {
 			throw new DomainException( 'invalid_transition' );
 		}
+		if ( null !== $now && NativeEcho::is_reason( $this->reason ) ) {
+			return $this->transition( ConversationState::Waiting, null, $this->reason, $now );
+		}
 		return $this->transition( ConversationState::Bot, null, 'awaiting_event' );
+	}
+
+	/**
+	 * Detiene la automatización porque alguien respondió desde la aplicación del canal.
+	 *
+	 * Con bot pasa a espera. En espera conserva motivo y reloj y solo anula las salidas pendientes. Con propietaria no cambia.
+	 * Resuelto sigue resuelto y queda marcado, salvo que la respuesta sea anterior a la resolución.
+	 *
+	 * @param string            $reason     Motivo de `NativeEcho`.
+	 * @param DateTimeImmutable $replied_at Hora de la respuesta según el canal.
+	 * @param DateTimeImmutable $now        Instante local.
+	 * @return self El mismo hilo si no hay nada que detener.
+	 * @throws InvalidArgumentException Si el motivo no es de un eco.
+	 */
+	public function halt( string $reason, DateTimeImmutable $replied_at, DateTimeImmutable $now ): self {
+		if ( ! NativeEcho::is_reason( $reason ) ) {
+			throw new InvalidArgumentException( 'invalid_reason' );
+		}
+		if ( ConversationState::Bot === $this->state ) {
+			return $this->transition( ConversationState::Waiting, null, $reason, $now );
+		}
+		if ( ConversationState::Human === $this->state || NativeEcho::is_reason( $this->reason ) ) {
+			return $this;
+		}
+		if ( ConversationState::Waiting === $this->state ) {
+			return $this->transition( ConversationState::Waiting, null, $this->reason, $this->waiting_since );
+		}
+		return $replied_at <= $this->resolved_at ? $this : $this->transition( ConversationState::Resolved, null, $reason, null, $this->resolved_at );
 	}
 
 	/**

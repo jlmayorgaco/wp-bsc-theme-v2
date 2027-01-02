@@ -221,7 +221,9 @@ final class MessageDeliveryStore implements StorePort {
 				$m    = $this->prefix . 'messages';
 				$t    = $this->prefix . 'threads';
 				$conn = $this->work->connection_id();
-				$row  = $this->one(
+				// El hilo va primero, como en `start` y en el eco del canal: el JOIN podría tomar antes el mensaje e interbloquearse.
+				$this->one( $this->db->prepare( "SELECT id FROM {$t} WHERE id=(SELECT thread_id FROM {$j} WHERE id=%s) FOR UPDATE", $job_id ) );
+				$row = $this->one(
 					$this->db->prepare(
 						"SELECT m.id,m.delivery,t.team_id,t.id AS thread_id,t.version FROM {$j} j JOIN {$m} m ON m.id=j.ref_id AND m.thread_id=j.thread_id JOIN {$t} t ON t.id=j.thread_id WHERE j.id=%s AND j.kind='message.send' AND j.state='in_flight' FOR UPDATE",
 						$job_id
