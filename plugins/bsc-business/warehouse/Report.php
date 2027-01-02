@@ -21,6 +21,17 @@ final class Report {
 		return $row ?: null;
 	}
 
+	/** DW-08. «sin_cobertura» is unknown, never zero. «sin_movimientos» needs the whole month covered. */
+	public static function period( string $start, string $end, ?string $from, ?string $through, bool $records ): string {
+		if ( !$from || !$through || $end < $from || $start > $through ) {
+			return 'sin_cobertura';
+		}
+		if ( $start < $from || $end > $through ) {
+			return 'cobertura_parcial';
+		}
+		return $records ? 'con_movimientos' : 'sin_movimientos';
+	}
+
 	public static function render(): void {
 		if ( !bsc_business_can_manage_finance() || !getenv( 'BSC_DW_READER_USER' ) ) {
 			return;
@@ -28,13 +39,21 @@ final class Report {
 		try {
 			$now = new \DateTimeImmutable( 'yesterday', new \DateTimeZone( Contract::ZONE ) );
 			$month = $now->format( 'Y-m' );
-			$row = self::month( Database::connect( 'READER' ), $month );
+			$reader = Database::connect( 'READER' );
+			$row = self::month( $reader, $month );
+			$cover = $row ? null : $reader->query( 'SELECT from_day,through_day FROM dw_publication WHERE id=1' )->fetch( \PDO::FETCH_ASSOC );
 		} catch ( \Throwable $e ) {
 			echo '<p role="alert">Almacén sin conexión. El informe habitual sigue disponible.</p>';
 			return;
 		}
 		if ( !$row ) {
-			echo '<p>Sin movimientos publicados para el mes del último día completo.</p>';
+			$period = self::period( $now->format( 'Y-m-01' ), $now->format( 'Y-m-t' ), $cover['from_day'] ?? null, $cover['through_day'] ?? null, false );
+			$text = [
+				'sin_cobertura' => "Sin cobertura para $month: no hay carga publicada de ese mes. No significa ventas en cero.",
+				'cobertura_parcial' => "Cobertura parcial de $month: no hay movimientos publicados en los días cubiertos. El mes completo sigue sin conocerse.",
+				'sin_movimientos' => "Sin movimientos en $month, con el mes completo dentro de la cobertura publicada.",
+			];
+			echo '<p>' . esc_html( $text[ $period ] ) . '</p>';
 			return;
 		}
 		echo '<details><summary>' . esc_html( "Cierre comercial · $month · COP" ) . '</summary>';

@@ -94,7 +94,8 @@ final class Loader {
 				} while ( !$last );
 			} catch ( \Throwable $e ) {
 				if ( $apply ) {
-					$db->query( "UPDATE dw_runs SET finished=UTC_TIMESTAMP(),state='failed',seen=?,skipped=?,reason='page_failed' WHERE id=?", [ $seen, $skipped, $run ] );
+					$db->query( "UPDATE dw_runs SET finished=UTC_TIMESTAMP(),state='failed',seen=?,skipped=?,reason=? WHERE id=?",
+						[ $seen, $skipped, Health::code( $e, 'page_failed' ), $run ] );
 				}
 				throw $e;
 			}

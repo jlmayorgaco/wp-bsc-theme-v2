@@ -71,7 +71,8 @@ final class Publisher {
 					return compact( 'run', 'start', 'through', 'days', 'issues' );
 				} );
 			} catch ( \Throwable $e ) {
-				$db->query( "UPDATE dw_runs SET state='failed',finished=UTC_TIMESTAMP(),reason='publication_failed' WHERE id=?", [ $run ] );
+				$db->query( "UPDATE dw_runs SET state='failed',finished=UTC_TIMESTAMP(),reason=? WHERE id=?",
+					[ Health::code( $e, 'publication_failed' ), $run ] );
 				throw $e;
 			}
 		} );
@@ -112,7 +113,7 @@ final class Publisher {
 		$end = ( new \DateTimeImmutable( $start ) )->format( 'Y-m-t' );
 		$db = $this->db;
 		return $db->exclusive( function () use ( $db, $start, $end, $month, $external, $close ) {
-			$this->coverage();
+			$range = $this->coverage();
 			$rows = $db->query(
 				'SELECT method,SUM(cash) amount FROM (SELECT method,cash,business_day FROM dw_money UNION ALL
 				 SELECT method,cash,business_day FROM dw_archive) x WHERE business_day BETWEEN ? AND ? GROUP BY method HAVING SUM(cash)<>0 ORDER BY method',
@@ -136,7 +137,14 @@ final class Publisher {
 				}
 				$db->query( 'INSERT INTO dw_closed VALUES(?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE month_key=month_key', [ $month, $report['run_id'] ] );
 			}
-			return compact( 'month', 'report', 'cash', 'excluded', 'pending', 'canClose', 'close' );
+			// DW-08. Whether the month was loaded at all, apart from whether it had anything.
+			$records = (bool) $db->query( 'SELECT 1 FROM dw_money WHERE business_day BETWEEN ? AND ?
+				UNION ALL SELECT 1 FROM dw_archive WHERE business_day BETWEEN ? AND ?
+				UNION ALL SELECT 1 FROM dw_excluded WHERE business_day BETWEEN ? AND ? LIMIT 1',
+				[ $start, $end, $start, $end, $start, $end ] )->fetchColumn();
+			$period = Report::period( $start, $end, Contract::day( strtotime( $range['since_utc'] . ' UTC' ) ),
+				Contract::day( strtotime( $range['until_utc'] . ' UTC' ) - 86400 ), $records );
+			return compact( 'month', 'period', 'report', 'cash', 'excluded', 'pending', 'canClose', 'close' );
 		} );
 	}
 }

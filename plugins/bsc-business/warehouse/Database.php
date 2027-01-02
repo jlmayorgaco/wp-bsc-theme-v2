@@ -62,8 +62,17 @@ final class Database {
 		}
 	}
 
+	private function lockName(): string {
+		return 'bsc-dw:' . substr( (string) $this->pdo->query( 'SELECT DATABASE()' )->fetchColumn(), 0, 54 );
+	}
+
+	/** Whether any session holds the batch lock. Read-only; it does not try to take it. */
+	public function busy(): bool {
+		return null !== $this->query( 'SELECT IS_USED_LOCK(?)', [ $this->lockName() ] )->fetchColumn();
+	}
+
 	public function exclusive( callable $work ) {
-		$name = 'bsc-dw:' . substr( (string) $this->pdo->query( 'SELECT DATABASE()' )->fetchColumn(), 0, 54 );
+		$name = $this->lockName();
 		if ( 1 !== (int) $this->query( 'SELECT GET_LOCK(?,0)', [ $name ] )->fetchColumn() ) {
 			throw new RuntimeException( 'lote_en_curso' );
 		}
