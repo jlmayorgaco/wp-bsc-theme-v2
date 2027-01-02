@@ -21,7 +21,7 @@ Qué parte de cada historia de [SIMULACION.md](../plan/SIMULACION.md) se comprob
 | S11 Campaña con control, respuesta, reembolso | No | BI16 | No | MKT14–16 y BI14–15 no tienen suite con ese nombre. |
 | S12 Revocar, exportar, retirar, reiniciar | Parcial: permiso retirado (403/404) y reinicio | DAT01, SIM01 | SEC04, QA11 (permiso retirado) | Exportar y retirar perfil con un acuse en vuelo. |
 | S13 Selector en vuelo, dos pestañas, ocho áreas | Parcial: las ocho áreas leen sin cambiar nada | SIM08, SIM09 | SIM03, SIM09, QA11 | — en navegador lo cubre SIM09; no se repitió dentro de la jornada QA11. |
-| S14 Ráfaga, corrección, eco, lectura invertida, caída | Parcial: ráfaga, acuses invertidos y reinicio | MSG02, CAN05, SIM06 (eco) | MSG02, CAN05 | Corrección dentro de la ráfaga. El eco de la app nativa no detiene al bot (ver abajo). |
+| S14 Ráfaga, corrección, eco, lectura invertida, caída | Parcial: ráfaga, acuses invertidos y reinicio | MSG02, CAN05, CAN02 y SIM06 (eco) | MSG02, CAN05 | Corrección dentro de la ráfaga. La respuesta desde la app nativa detiene al bot en Instagram, no en WhatsApp (ver abajo). |
 | S15 Captura con pago e instrucciones; voz con baja | No | IA31–IA33 (dobles de visión y voz), IA34 (texto de captura), BAJA01 (baja por nota de voz) | No en este lote | No hay lector OCR ni transcripción reales. |
 
 ## Resultados de la corrida
@@ -31,8 +31,8 @@ Qué parte de cada historia de [SIMULACION.md](../plan/SIMULACION.md) se comprob
 - Aparte, sin base de datos: `run.php SEG01` → `OK`, 20 comprobaciones (recuperación y recompra sin duplicar, del lado del chat).
 - Navegador: `bsc-chat-sim03/04/05/06/09` y `bsc-chat-qa11`, 33 de 33; `bsc-chat-msg01/msg02/sec04/can03/can05`, 42 de 42.
 
-## Hallazgo abierto: eco de la app nativa
+## Eco de la app nativa: corregido en Instagram, pendiente en WhatsApp
 
-[ARQUITECTURA.md](../ARQUITECTURA.md), «Acuses», pide que una respuesta humana desde la app del canal detenga la automatización y quede para revisión. No ocurre: `ProcessEvent` descarta el eco, `Receipts` ignora el que no corresponde a un envío propio y `halts` de `EventCodec` no lo consume nadie (CAN06 solo comprueba la etiqueta). `SIM06.php` imprime `ABIERTO …` mientras el bot siga respondiendo; no lo cuenta como aprobado.
+La corrida de arriba encontró que una respuesta humana desde la app del canal no detenía la automatización ([ARQUITECTURA.md](../ARQUITECTURA.md), «Acuses»). Después se corrigió para Instagram: el hilo queda en espera, marcado para revisión, y el eco propio no lo detiene. Se verificó con CAN02 (MySQL temporal) y SIM06 (en memoria), con dobles de Meta; el recorrido no pasa por el simulador ni por el navegador. El lote añadió además a WEB05 un turno por canal en una misma bandeja.
 
-No se cambió aquí: toca el camino central de la bandeja y hay que distinguir el eco propio que llega antes de guardar su ID.
+WhatsApp sigue sin cubrir: su adaptador no interpreta los ecos de coexistencia. Detalle, reglas y límites en [SIM06.md](../evidencia/aceptacion/SIM06.md).

@@ -10,9 +10,9 @@
  * verificado; «ya pagué» no paga) y la emisión de guías con caída en ENV01.
  *
  * Secciones 8 a 13: traspaso a una persona. Toma concurrente (`Transfer`), dos pestañas (simulador con `PracticeSession`),
- * fuera de horario (`EscapeHatch` y `BusinessHours`), ventana vencida (`Meta\ChannelPolicy`), eco (`ProcessEvent` y
+ * fuera de horario (`EscapeHatch` y `BusinessHours`), ventana vencida (`Meta\ChannelPolicy`), eco (`ProcessEvent`, `HaltOnNativeReply` y
  * `Delivery`) y costo (`ComposeReply` y `GuardBudget`). La concurrencia aquí es de versiones, en memoria; la carrera con dos
- * conexiones MySQL está en CAN03 y la conciliación del eco y la cancelación auditada, en CAN01 y CAN02.
+ * conexiones MySQL está en CAN03; la conciliación del eco y la parada con base y módulo reales, en CAN01 y CAN02.
  *
  * Sin WordPress, sin base de datos y sin red: todo transporte es un cierre guionado que cuenta sus llamadas.
  *
@@ -39,6 +39,7 @@ use BSC\Chat\Application\Data\DeliveryResult;
 use BSC\Chat\Application\Data\InboundEvent;
 use BSC\Chat\Application\Data\MessageDeliveryContext;
 use BSC\Chat\Application\Inbox\DeliverMessage;
+use BSC\Chat\Application\Inbox\HaltOnNativeReply;
 use BSC\Chat\Application\Inbox\ProcessEvent;
 use BSC\Chat\Application\Inbox\ThreadSummary;
 use BSC\Chat\Application\Inbox\Transfer;
@@ -54,6 +55,7 @@ use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Identity;
 use BSC\Chat\Domain\Inbox\Message;
+use BSC\Chat\Domain\Inbox\NativeEcho;
 use BSC\Chat\Domain\Knowledge\Entry;
 use BSC\Chat\Domain\Sales\Money;
 use BSC\Chat\Domain\Sales\ProductOffer;
@@ -645,10 +647,17 @@ sim06_check( 0 === $edge['calls'] && Delivery::Sent !== $edge['delivery'] && 0 =
 $matrix = $meta->capabilities( 'whatsapp', 'sim-account', 'closed', array( 'granted' => true ) );
 sim06_check( true === $matrix['review'] && 'window_closed' === $matrix['reason'] && str_contains( (string) $matrix['formats']['text']['text'], '24 horas está cerrada' ), 'Ventana vencida: queda para una persona con el motivo en español' );
 
-// 12. Eco e inversión de acuses: el eco no crea turno ni mensaje y repetirlo no hace nada más.
+// 12. Eco e inversión de acuses: el eco propio no hace nada; una respuesta desde la aplicación nativa detiene al bot.
 $threads = new SIM06Threads( new Conversation( 'sim06-echo', 'sim06-identity', SIM06_TEAM ) );
 $seen    = array();
-$log     = (object) array( 'receipts' => 0, 'reviews' => 0, 'turns' => array() );
+$log     = (object) array( 'receipts' => 0, 'reviews' => 0, 'turns' => array(), 'halted' => 0, 'known' => true, 'open' => array() );
+$native  = new HaltOnNativeReply(
+	$threads,
+	static fn(): Conversation => $threads->thread,
+	static fn(): array => array( 'known' => $log->known, 'open' => $log->open, 'card' => false ),
+	$clock,
+	static function () use ( $log ): void { ++$log->halted; }
+);
 $process = new ProcessEvent(
 	$threads,
 	new SIM06Work(),
@@ -665,13 +674,13 @@ $process = new ProcessEvent(
 	},
 	static fn(): bool => true,
 	static function (): void {},
-	static function () use ( $log ): void { ++$log->receipts; },
+	static function ( ChannelEvent $item ) use ( $native, $log ): void { $native->handle( $item, static function () use ( $log ): void { ++$log->receipts; } ); },
 	static function () use ( $log ): void { ++$log->reviews; },
 	static function ( Conversation $thread, array $items ) use ( $log ): void { $log->turns[] = count( $items ); },
 	static fn(): bool => true
 );
-$event = static fn( string $id, string $kind, ?string $text = null ): ChannelEvent => new ChannelEvent( new InboundEvent( 'instagram', 'sim-account', 'sim-sender', $id, $id, $clock->now() ), $kind, $text, 'message.text' === $kind );
-$echo  = $event( 'mid.echo', 'message.echo', 'Respuesta de la asesora' );
+$event = static fn( string $id, string $kind, ?string $text = null ): ChannelEvent => new ChannelEvent( new InboundEvent( 'instagram', 'sim-account', 'sim-sender', $id, $id, $clock->now() ), $kind, $text, 'message.text' === $kind, false, 'message.echo' === $kind && null !== $text ? array( 'echo_text' => $text ) : array() );
+$echo  = $event( 'mid.echo', 'message.echo', 'Respuesta del bot' );
 // Ningún adaptador puede presentar un eco como una pregunta nueva de la clienta.
 $forged = '';
 try {
@@ -682,15 +691,60 @@ try {
 sim06_check( 'invalid_channel_event' === $forged, 'Eco: no puede construirse como entrada que abra turno' );
 $process->handle( array( $echo ) );
 $process->handle( array( $echo ) );
-sim06_check( 1 === $log->receipts && array() === $threads->messages && array() === $log->turns && 0 === $log->reviews && 1 === $threads->thread->version, 'Eco: se concilia una vez, sin mensaje, turno ni aviso; repetido no hace nada' );
+sim06_check( 1 === $log->receipts && array() === $threads->messages && array() === $log->turns && 0 === $log->reviews && 1 === $threads->thread->version && 0 === $log->halted, 'Eco propio: se concilia una vez, sin mensaje, turno, aviso ni parada; repetido no hace nada' );
 $text = $event( 'mid.text', 'message.text', 'Gracias' );
 $process->handle( array( $event( 'mid.echo2', 'message.echo', 'Otra' ), $text ) );
 $process->handle( array( $text ) );
-sim06_check( array( 1 ) === $log->turns && 1 === count( $threads->by( 'customer' ) ), 'Eco en ráfaga: el turno solo lleva el mensaje de la clienta, una vez' );
-if ( array() !== $log->turns ) {
-	// ARQUITECTURA.md (acuses): una respuesta desde la app del canal debería detener la automatización. Hoy no lo hace.
-	echo "ABIERTO Eco de la app nativa: el bot sigue respondiendo el siguiente mensaje (ARQUITECTURA.md, Acuses; no se cuenta como aprobado)\n";
+sim06_check( array( 1 ) === $log->turns && 1 === count( $threads->by( 'customer' ) ), 'Eco propio en ráfaga: el turno solo lleva el mensaje de la clienta, una vez' );
+$log->known = false;
+$app        = $event( 'mid.app', 'message.echo', 'Te ayudo yo' );
+$version    = $threads->thread->version;
+$process->handle( array( $app ) );
+$stopped = $threads->thread;
+$process->handle( array( $app ) );
+$process->handle( array( $event( 'mid.text2', 'message.text', 'Listo' ) ) );
+sim06_check( ConversationState::Waiting === $stopped->state && NativeEcho::NATIVE === $stopped->reason && $version + 1 === $stopped->version && 1 === $log->halted && array( 1 ) === $log->turns, 'Eco de la app nativa: el hilo pasa a espera una vez y el mensaje siguiente no abre turno' );
+sim06_check( 'Alguien respondió desde la aplicación del canal. El asistente se detuvo.' === ( new ThreadSummary() )->build( $stopped, array() )['waiting'], 'Eco de la app nativa: la asesora lee por qué espera' );
+$once = $threads->thread;
+$process->handle( array( $event( 'mid.app2', 'message.echo', 'Sigo' ) ) );
+sim06_check( $once === $threads->thread && 1 === $log->halted, 'Eco de la app nativa: una segunda respuesta no repite la parada' );
+
+// 12b. Reglas: solo no detiene lo demostrablemente propio.
+$send = static fn( string $body, string $delivery, string $kind = 'text', string $author = 'bot' ): array => compact( 'author', 'kind', 'body', 'delivery' );
+$card = "Sérum calmante\n\n$65.000 https://bsc.test/producto/serum";
+foreach ( array(
+	'ID conocido'                          => array( null, true, 'x', null, array() ),
+	'plantilla que explica un enlace'      => array( null, false, null, 'template', array(), true ),
+	'plantilla sin envío que la explique'  => array( NativeEcho::UNVERIFIED, false, null, 'template', array() ),
+	'plantilla con un texto sin enlace'    => array( NativeEcho::UNVERIFIED, false, null, 'template', array( $send( 'Hola', 'in_flight' ) ) ),
+	'mismo texto saliendo'                 => array( null, false, ' Hola ', null, array( $send( 'Hola', 'in_flight' ) ) ),
+	'primer fragmento de la tarjeta'       => array( null, false, 'Sérum calmante $65.000', null, array( $send( $card, 'in_flight' ) ) ),
+	'sin envíos pendientes'                => array( NativeEcho::NATIVE, false, 'Hola', null, array() ),
+	'otro texto saliendo'                  => array( NativeEcho::NATIVE, false, 'Yo sigo', null, array( $send( 'Hola', 'in_flight' ) ) ),
+	'foto desde la app'                    => array( NativeEcho::NATIVE, false, null, null, array() ),
+	'texto de un envío ya incierto'        => array( NativeEcho::UNVERIFIED, false, 'Hola', null, array( $send( 'Hola', 'uncertain' ) ) ),
+	'enlace saliendo, texto no comparable' => array( NativeEcho::UNVERIFIED, false, 'Paga aquí https://pago.test/a', null, array( $send( 'pedido-7', 'in_flight', 'link' ) ) ),
+	'enlace incierto y foto'               => array( NativeEcho::UNVERIFIED, false, null, null, array( $send( 'pedido-7', 'uncertain', 'link' ) ) ),
+	'la URL sola no confunde'              => array( NativeEcho::NATIVE, false, 'https://otra.test', null, array( $send( 'https://bsc.test/p', 'in_flight' ) ) ),
+) as $label => $case ) {
+	[ $expected, $known, $said, $attachment, $open ] = $case;
+	sim06_check( $expected === NativeEcho::reason( $known, $said, $attachment, $open, $case[5] ?? false ), 'Regla del eco: ' . $label );
 }
+
+// 12c. Estados: espera conserva motivo y reloj, propietaria no cambia y resuelto sigue resuelto.
+$now     = $clock->now();
+$later   = $now->modify( '+60 seconds' );
+$waiting = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Waiting, null, 4, 2, 1, 'bsc_consult', $now );
+$halted  = $waiting->halt( NativeEcho::NATIVE, $later, $later );
+sim06_check( 'bsc_consult' === $halted->reason && $halted->waiting_since === $waiting->waiting_since && 3 === $halted->generation, 'En espera: conserva el motivo y el reloj, y anula lo pendiente' );
+$owned = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Human, 7, 4, 2, 1 );
+sim06_check( $owned === $owned->halt( NativeEcho::NATIVE, $later, $later ), 'Con propietaria: no cambia' );
+$resolved = new Conversation( 'sim06-state', 'sim06-identity', SIM06_TEAM, ConversationState::Resolved, null, 4, 2, 1, null, null, $now );
+$marked   = $resolved->halt( NativeEcho::NATIVE, $later, $later );
+sim06_check( $resolved === $resolved->halt( NativeEcho::NATIVE, $now, $later ), 'Resuelto: una respuesta anterior a la resolución no lo marca' );
+sim06_check( ConversationState::Resolved === $marked->state && NativeEcho::NATIVE === $marked->reason && $marked === $marked->halt( NativeEcho::NATIVE, $later, $later ), 'Resuelto: sigue resuelto, marcado una sola vez' );
+sim06_check( ConversationState::Waiting === $marked->reopen( $later )->state && ConversationState::Bot === $resolved->reopen( $later )->state, 'Resuelto y marcado: la siguiente entrada va a una persona; sin marca, al bot' );
+
 $receipt = static fn( string $now, string $next ): string => Delivery::apply_receipt( Delivery::from( $now ), Delivery::from( $next ) )->value;
 sim06_check( array( 'delivered', 'delivered', 'read', 'delivered', 'failed' ) === array( $receipt( 'uncertain', 'delivered' ), $receipt( 'delivered', 'uncertain' ), $receipt( 'read', 'accepted' ), $receipt( 'delivered', 'failed' ), $receipt( 'failed', 'uncertain' ) ), 'Acuses invertidos o tardíos: lo incierto se resuelve y lo confirmado no retrocede' );
 

@@ -245,7 +245,7 @@ final class ProcessEvent {
 					}
 					$fresh = ( $this->fresh )( $thread, $item );
 					if ( $fresh && ConversationState::Resolved === $thread->state ) {
-						$next = $thread->reopen();
+						$next = $thread->reopen( $item->event->occurred_at );
 						$this->store->save( $next, $thread->version );
 						$thread = $next;
 					}

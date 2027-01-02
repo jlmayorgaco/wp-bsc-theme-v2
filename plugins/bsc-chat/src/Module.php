@@ -96,6 +96,7 @@ use BSC\Chat\Application\Inbox\AddNote;
 use BSC\Chat\Application\Inbox\AutoAssign;
 use BSC\Chat\Application\Inbox\ConversationTurn;
 use BSC\Chat\Application\Inbox\DeliverMessage;
+use BSC\Chat\Application\Inbox\HaltOnNativeReply;
 use BSC\Chat\Application\Inbox\IngestBatch;
 use BSC\Chat\Application\Inbox\InboxQueries;
 use BSC\Chat\Application\Inbox\MarkRead;
@@ -137,6 +138,7 @@ use BSC\Chat\Domain\Inbox\ConversationState;
 use BSC\Chat\Domain\Inbox\Delivery;
 use BSC\Chat\Domain\Inbox\Message;
 use BSC\Chat\Domain\Inbox\Identity;
+use BSC\Chat\Domain\Inbox\NativeEcho;
 use BSC\Chat\Http\AssistantController;
 use BSC\Chat\Http\AutonomyController;
 use BSC\Chat\Http\ChannelsController;
@@ -168,6 +170,7 @@ use BSC\Chat\Infrastructure\Db\InboxRevision;
 use BSC\Chat\Infrastructure\Db\InboxToolsStore;
 use BSC\Chat\Infrastructure\Db\KnowledgeStore;
 use BSC\Chat\Infrastructure\Db\MessageDeliveryStore;
+use BSC\Chat\Infrastructure\Db\NativeEchoStore;
 use BSC\Chat\Infrastructure\Db\NotifyStore;
 use BSC\Chat\Infrastructure\Db\OperationsRecovery;
 use BSC\Chat\Infrastructure\Db\OperationsStore;
@@ -1427,6 +1430,31 @@ final class Module {
 		return $receipts instanceof Receipts ? $receipts : throw new RuntimeException( 'receipts_unavailable' );
 	}
 
+	/** Una respuesta desde la aplicación del canal detiene el bot, el turno pendiente y las salidas automáticas del hilo. */
+	private static function native_replies(): HaltOnNativeReply {
+		$native = self::once(
+			'native_replies',
+			static function (): HaltOnNativeReply {
+				$deliveries = new MessageDeliveryStore( self::db(), self::work(), self::chat(), self::crypto(), self::audit(), static fn(): array => array() );
+				$echoes     = new NativeEchoStore( self::db(), self::work(), self::crypto(), self::chat(), $deliveries->provider_key( ... ) );
+				return new HaltOnNativeReply(
+					self::chat(),
+					static fn( ChannelEvent $item ): ?Conversation => self::channel_account( $item->event->channel ) === $item->event->account ? $echoes->lock( $item, self::TEAM ) : null,
+					$echoes->evidence( ... ),
+					self::clock(),
+					static function ( Conversation $before, Conversation $after ): void {
+						self::turns()->close( $after->id );
+						if ( ConversationState::Bot === $before->state ) {
+							self::queue_notice( $after );
+						}
+						self::$dirty = true;
+					}
+				);
+			}
+		);
+		return $native instanceof HaltOnNativeReply ? $native : throw new RuntimeException( 'native_replies_unavailable' );
+	}
+
 	/**
 	 * Sin clave de cifrado, o con una que no es la de esta instalación, deja solo las rutas de proveedores.
 	 *
@@ -2366,7 +2394,12 @@ final class Module {
 				$fresh = $events->fresh( $thread, $item ) || $turns->late( $thread, $item );
 				// Con el hilo en espera, con una asesora o resuelto, lo anterior sin responder no es de un turno futuro.
 				if ( ConversationState::Bot !== $thread->state ) {
-					$turns->close( $thread->id, ConversationState::Resolved === $thread->state && $fresh ? $item : null );
+					// Tras un eco nativo, la entrada que reabre va a una persona: tampoco queda para un turno futuro.
+					$native = ConversationState::Resolved === $thread->state && NativeEcho::is_reason( $thread->reason );
+					$turns->close( $thread->id, ConversationState::Resolved === $thread->state && $fresh && ! $native ? $item : null );
+					if ( $native && $fresh ) {
+						self::queue_notice( $thread );
+					}
 				}
 				if ( $fresh ) {
 					self::wake_on_message( $thread );
@@ -2378,7 +2411,8 @@ final class Module {
 			},
 			// CAN01: los acuses actualizan el mensaje sin retroceder. Uno que llega antes que el ID del proveedor se aparca.
 			static function ( ChannelEvent $item ): void {
-				self::receipts()->record( $item );
+				// Un eco además puede ser la respuesta de una persona desde la aplicación del canal.
+				self::native_replies()->handle( $item, static fn() => self::receipts()->record( $item ) );
 			},
 			static function ( Conversation $thread, ChannelEvent $item ) use ( $transfer, $turns ): void {
 				// IA31: una nota de voz o una foto de WhatsApp con referencia pasa primero por la revisión de adjuntos (permiso, límites, alternativa).

@@ -139,6 +139,10 @@ final readonly class Instagram implements BatchAdapter, HumanAgentChannelAdapter
 				if ( is_string( $message['text'] ?? null ) && '' !== trim( $message['text'] ) && strlen( $message['text'] ) <= 8000 && 1 === preg_match( '//u', $message['text'] ) ) {
 					$metadata['echo_text'] = $message['text'];
 				}
+				// Nuestra tarjeta vuelve así. El tipo solo no prueba que sea propia: `NativeEcho` exige un enlace nuestro que la explique.
+				if ( is_array( $message['attachments'] ?? null ) && 1 === count( $message['attachments'] ) && 'template' === ( $message['attachments'][0]['type'] ?? null ) ) {
+					$metadata['attachment_type'] = 'template';
+				}
 			} elseif ( isset( $item['reaction'] ) && is_array( $item['reaction'] ) ) {
 				$id   = $this->message_id( $item['reaction']['mid'] ?? null );
 				$kind = 'reaction';

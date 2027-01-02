@@ -973,6 +973,64 @@ try {
 	} catch ( InvalidArgumentException $error ) {
 		w5_check( 'unknown_account' === $error->getMessage(), 'Module::receive no es la puerta del canal web' );
 	}
+
+	// ---------------------------------------------------------- Un turno por canal llega a la misma bandeja sin mezclar identidades
+	Module::override( 'clock', null );
+	putenv( 'BSC_CHAT_WEB_ENABLED=1' );
+	$GLOBALS['routes'] = array();
+	w5_do( 'after_setup_theme' );
+	w5_do( 'rest_api_init' );
+	$transport = new W5Transport();
+	Module::override( 'transport', $transport );
+	$chat   = ( new ReflectionMethod( Module::class, 'chat' ) )->invoke( null );
+	$same   = 'misma-persona';
+	$said   = array( 'web' => 'Turno que entra por la web', 'whatsapp' => 'Turno que entra por WhatsApp', 'instagram' => 'Turno que entra por Instagram' );
+	$known  = array_column( $db->get_results( "SELECT id FROM `{$prefix}bsc_chat_threads`" ), 'id' );
+	$people = w5_count( 'identities' );
+	$turns  = w5_count( 'jobs', "kind='assistant.turn'" );
+	$visit  = w5_open( '203.0.113.90' );
+	w5_check( 202 === w5_send( $visit, $said['web'], null, '203.0.113.90' )[0], 'turno web aceptado' );
+	// El mismo identificador de remitente en los dos canales de Meta.
+	$inbound = array(
+		'whatsapp'  => w5_event( 'whatsapp', 'turno-' . bin2hex( random_bytes( 6 ) ), $said['whatsapp'], $same ),
+		'instagram' => w5_event( 'instagram', 'turno-' . bin2hex( random_bytes( 6 ) ), $said['instagram'], $same ),
+	);
+	foreach ( $inbound as $event ) {
+		Module::receive( array( $event ) );
+	}
+	w5_drain();
+	$fresh = array_values( array_diff( array_column( $db->get_results( "SELECT id FROM `{$prefix}bsc_chat_threads`" ), 'id' ), $known ) );
+	w5_check( 3 === count( $fresh ) && w5_count( 'identities' ) === $people + 3 && w5_count( 'jobs', "kind='assistant.turn'" ) === $turns + 3, 'tres canales: tres identidades, tres hilos y tres turnos' );
+	$inbox = array_column( w5_ok( w5_call( 'GET', '/threads', array(), array( 'limit' => 50 ) ) )['items'], 'channel', 'id' );
+	$mine  = array();
+	foreach ( $fresh as $id ) {
+		$bodies = array_map( static fn( $message ): string => $message->body, array_values( array_filter( $chat->messages( $id, 1, 0 ), static fn( $message ): bool => 'customer' === $message->author ) ) );
+		$channel = (string) ( $inbox[ $id ] ?? '' );
+		w5_check( isset( $said[ $channel ] ) && array( $said[ $channel ] ) === $bodies && 1 === w5_count( 'jobs', "kind='assistant.turn' AND thread_id='{$id}'" ), 'la bandeja muestra el canal correcto, con su único mensaje y su único turno: ' . $channel . ' ' . json_encode( $bodies ) );
+		$mine[ $channel ] = $id;
+	}
+	w5_check( 3 === count( $mine ), 'los tres en la misma bandeja' );
+	foreach ( $inbound as $event ) {
+		Module::receive( array( $event ) );
+	}
+	w5_drain();
+	w5_check( w5_count( 'jobs', "kind='assistant.turn'" ) === $turns + 3 && w5_count( 'messages', "author='customer' AND thread_id IN ('" . implode( "','", $mine ) . "')" ) === 3, 'repetir los eventos no añade mensaje ni turno' );
+	// Cada respuesta de la asesora sale solo por el canal, la cuenta y el destinatario de su hilo.
+	foreach ( w5_ok( w5_call( 'GET', '/control' ) )['channels'] as $control_row ) {
+		if ( true === $control_row['paused'] ) {
+			w5_ok( w5_call( 'POST', '/pause', array( 'version' => $control_row['version'], 'channel' => $control_row['channel'], 'paused' => false ) ) );
+		}
+	}
+	foreach ( $mine as $channel => $id ) {
+		$version = static fn(): int => (int) $db->get_var( "SELECT version FROM `{$prefix}bsc_chat_threads` WHERE id='{$id}'" );
+		w5_ok( w5_call( 'POST', '/threads/{thread_id}/take', array( 'version' => $version() ), array(), array( 'thread_id' => $id ), 5 ) );
+		w5_ok( w5_call( 'POST', '/threads/{thread_id}/messages', array( 'version' => $version(), 'text' => 'Respuesta para ' . $channel ), array(), array( 'thread_id' => $id ), 5 ), 202 );
+		w5_drain();
+	}
+	$routed = $transport->sent;
+	sort( $routed );
+	w5_check( array( array( 'bsc-simulacion-ig', $same, 'Respuesta para instagram' ), array( 'bsc-simulacion-wa', $same, 'Respuesta para whatsapp' ) ) === $routed, 'cada salida de Meta va por su cuenta y con su texto: ' . json_encode( $routed ) );
+	w5_check( array( 'Respuesta para web' ) === array_column( w5_ok( w5_poll( $visit, 0, '203.0.113.90' ) )['messages'], 'text' ), 'la visitante web recibe solo lo suyo' );
 	echo "WEB05 OK\n";
 } catch ( Throwable $error ) {
 	fwrite( STDERR, 'WEB05 FALLÓ: ' . $error->getMessage() . ' en ' . basename( $error->getFile() ) . ':' . $error->getLine() . "\n" );
