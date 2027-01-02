@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Http;
 
 use BSC\Chat\Application\Data\CommandInput;
+use BSC\Chat\Infrastructure\Db\ErasureRegister;
 use Closure;
 use Throwable;
 use WeakMap;
@@ -135,6 +136,28 @@ final class Routes {
 		'Ops_pause'          => array( 'POST', '/pause', 'bsc_chat_configure', 'Pause', 200 ),
 	);
 
+
+	/**
+	 * DAT01: únicas operaciones abiertas mientras haya bajas sin aplicar (copia restaurada). Ninguna devuelve contenido de
+	 * conversaciones: sirven para pausar y diagnosticar, reponer claves, seguir recibiendo mensajes y no frenar el carrito
+	 * ni el pago. Cualquier otra, incluidas las que se declaren después, queda cerrada.
+	 */
+	private const OPEN_WHILE_RESTORING = array(
+		'Ops_status',
+		'Ops_pause',
+		'Providers_status',
+		'Providers_save',
+		'Providers_delete',
+		'Providers_generate',
+		'Web_open',
+		'Web_send',
+		'Web_contact',
+		'Web_context',
+		'Web_cartOffer',
+		'Web_cartAdd',
+		'Web_cartCheckout',
+		'Web_nudge',
+	);
 
 	/**
 	 * Funciones de aplicación registradas por operación.
@@ -544,7 +567,25 @@ final class Routes {
 			}
 		};
 		$authorize();
+		// DAT01: después de autorizar, para que quien no tiene acceso reciba la misma respuesta de siempre.
+		$this->assert_restore_applied( $operation );
 		return compact( 'actor', 'params', 'body', 'query', 'authorize' );
+	}
+
+	/**
+	 * Cierra las operaciones con datos de chat mientras falten bajas por aplicar. Sin registro configurado no hace nada.
+	 *
+	 * @param string $operation ID registrado.
+	 * @throws Errors Con `restore_pending`.
+	 */
+	private function assert_restore_applied( string $operation ): void {
+		if ( ! defined( 'BSC_CHAT_ERASURE_REGISTER' ) || in_array( $operation, self::OPEN_WHILE_RESTORING, true ) ) {
+			return;
+		}
+		require_once dirname( __DIR__ ) . '/Infrastructure/Db/ErasureRegister.php';
+		if ( ErasureRegister::reads_blocked() ) {
+			throw new Errors( 'restore_pending' );
+		}
 	}
 
 	/**

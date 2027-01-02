@@ -44,6 +44,7 @@ spl_autoload_register(
 		}
 	}
 );
+require_once $root . '/tests/support/dat01-short-write.php';
 // Raíz web ficticia: el registro de bajas de la prueba queda fuera de ella.
 defined( 'ABSPATH' ) || define( 'ABSPATH', sys_get_temp_dir() . '/dat01-raiz/' );
 defined( 'ARRAY_A' ) || define( 'ARRAY_A', 'ARRAY_A' );
@@ -824,6 +825,93 @@ try {
 			$replay( $full, $purposes );
 			dat01_check( $once === $state(), 'reaplicar dos veces da lo mismo' );
 		},
+		'quien vuelve tras la baja conserva lo que no tiene fecha (reposición y rutina) al reaplicar; quien no vuelve lo pierde' => static function () use ( $fresh_person, $book, $wired, $reader, $message, $mine, $db, $work, $q, $p, $count, $release, $unlinker ): void {
+			$undated = static fn( array $who ): array => array(
+				$count( "SELECT COUNT(*) FROM `{$p}restock` WHERE identity_id='{$who['wa']}'" ),
+				$count( "SELECT COUNT(*) FROM `{$p}prefs` WHERE identity_id='{$who['wa']}'" ),
+			);
+			$routine = static function ( array $who ) use ( $q, $p ): void {
+				$q( "INSERT INTO `{$p}prefs` (identity_id,customer_id,profile_cipher,revision) VALUES ('{$who['wa']}',{$who['customer']},'rutina',1)" );
+			};
+			// Baja completa interrumpida: anotada y sin aplicar. La persona vuelve por una de las dos vías, o no vuelve.
+			$register = $book();
+			list( $broken ) = $wired( $register, static function (): void {
+				throw new RuntimeException( 'corte simulado' );
+			} );
+			list( $full, , $events ) = $wired( $register );
+			$write  = $reader( $events );
+			$people = array();
+			foreach ( array( 'escribe', 'verifica', 'ausente' ) as $way ) {
+				$who = $fresh_person();
+				$routine( $who );
+				$mine( $who );
+				dat01_check( array( 1, 1 ) === $undated( $who ), 'semilla: reposición y rutina' );
+				dat01_throws( static fn() => $broken->erase( $who['email'], 50 ), 'corte simulado', 'baja anotada y sin aplicar: ' . $way );
+				$people[ $way ] = $who;
+			}
+			$write( $message( $people['escribe']['subject'], 'vuelve-' . $people['escribe']['customer'], 'Vuelvo a escribir', time() + 2 ) );
+			$q( "UPDATE `{$p}identities` SET verified_at=UTC_TIMESTAMP(6) + INTERVAL 2 SECOND WHERE id='{$people['verifica']['wa']}'" );
+			dat01_check( 3 === $full->reapply(), 'tres bajas pendientes' );
+			dat01_check( array( 1, 1 ) === $undated( $people['escribe'] ), 'quien volvió a escribir conserva reposición y rutina: ' . json_encode( $undated( $people['escribe'] ) ) );
+			dat01_check( array( 1, 1 ) === $undated( $people['verifica'] ), 'quien volvió a verificarse conserva reposición y rutina: ' . json_encode( $undated( $people['verifica'] ) ) );
+			dat01_check( array( 0, 0 ) === $undated( $people['ausente'] ), 'quien no volvió las pierde: ' . json_encode( $undated( $people['ausente'] ) ) );
+
+			// Lo mismo con la baja de seguimiento comercial, que solo toca la reposición.
+			$register = $book();
+			list( , $purposes, $events ) = $wired( $register );
+			$cut    = new PurposeStore( $db, $work, static function (): int {
+				throw new RuntimeException( 'corte simulado' );
+			}, $unlinker, $register );
+			$write  = $reader( $events );
+			$people = array();
+			foreach ( array( 'escribe', 'ausente' ) as $way ) {
+				$who = $fresh_person();
+				$mine( $who );
+				dat01_throws( static fn() => ( new PrivacyJobs( $cut ) )->erase( $who['email'], 'seguimiento', 1 ), 'corte simulado', 'seguimiento anotado y sin aplicar: ' . $way );
+				$people[ $way ] = $who;
+			}
+			$write( $message( $people['escribe']['subject'], 'vuelve-s-' . $people['escribe']['customer'], 'Vuelvo a escribir', time() + 2 ) );
+			dat01_check( 2 === $purposes->reapply(), 'dos bajas de seguimiento pendientes' );
+			dat01_check( 1 === $undated( $people['escribe'] )[0], 'quien volvió conserva el aviso de reposición' );
+			dat01_check( 0 === $undated( $people['ausente'] )[0], 'quien no volvió lo pierde' );
+		},
+		'adjuntos: la referencia y el pie de una foto no reaparecen al restaurar, reintentar y reaplicar' => static function () use ( $fresh_person, $book, $wired, $reader, $replay, $backup, $restore, $mine, $db, $p, $count, $crypto ): void {
+			$who      = $fresh_person();
+			$register = $book();
+			list( $full, $purposes, $events ) = $wired( $register );
+			$write = $reader( $events );
+			$photo = static function ( string $tag, string $media ) use ( $who ): ChannelEvent {
+				return new ChannelEvent( new InboundEvent( 'whatsapp', 'proveedor-1', $who['subject'], $tag . $who['customer'], $tag . $who['customer'], new DateTimeImmutable( '@' . ( time() - 10 ) ) ), 'message.image', 'Pie de foto ficticio ' . $media, false, true, array( 'image_ref' => $media, 'image_mime' => 'image/jpeg' ) );
+			};
+			/** Cuántos eventos guardan todavía, descifrados, la referencia o el pie de alguna de las fotos. */
+			$holding = static function () use ( $db, $p, $crypto ): int {
+				$found = 0;
+				foreach ( $db->get_results( "SELECT HEX(dedupe_key) AS k,payload_cipher FROM `{$p}events` WHERE payload_cipher IS NOT NULL" ) as $row ) {
+					try {
+						$plain = $crypto->decrypt( $row['payload_cipher'], 'event:' . strtolower( $row['k'] ) );
+					} catch ( Throwable ) {
+						continue;
+					}
+					$found += str_contains( $plain, '900100200' ) || str_contains( $plain, '900100300' ) ? 1 : 0;
+				}
+				return $found;
+			};
+			$done = $photo( 'foto-', '900100200' );
+			$write( $done );
+			// Una segunda foto queda recibida y sin procesar: todavía no tiene conversación.
+			$waiting = $events->record( 'whatsapp', 'proveedor-1', 'espera-' . $who['customer'], 'message.image', EventCodec::encode( $photo( 'espera-', '900100300' ) ), 'meta_ingest_whatsapp' );
+			dat01_check( 2 === $holding() && '' !== $waiting, 'semilla: dos fotos con su referencia guardada' );
+			$backup();
+			$mine( $who );
+			$full->erase( $who['email'], 50 );
+			dat01_check( 0 === $holding(), 'el borrado quita las dos referencias' );
+			$restore();
+			dat01_check( 2 === $holding(), 'la copia las trae de vuelta' );
+			$replay( $full, $purposes );
+			dat01_check( 0 === $holding(), 'reaplicar las vuelve a quitar' );
+			$write( $done );
+			dat01_check( 0 === $holding() && 0 === $count( "SELECT COUNT(*) FROM `{$p}messages` WHERE thread_id='{$who['thread']}'" ), 'el reintento de la foto no recrea adjunto ni mensaje' );
+		},
 		'registro perdido, dañado o sin permiso de escritura: no se exporta ni se borra a ciegas' => static function () use ( $fresh_person, $book, $path_of, $wired, $mine, $db, $p, $count, $work, $crypto ): void {
 			$who      = $fresh_person();
 			$register = $book();
@@ -837,11 +925,36 @@ try {
 			$full->erase( $who['email'], 50 );
 			$path = $path_of();
 			$good = (string) file_get_contents( $path );
-			file_put_contents( $path, '{"ref":"incompleta', FILE_APPEND );
-			dat01_check( 1 === count( $register->entries() ), 'una escritura cortada al final se ignora' );
-			$register->append( 'venta', '2026-01-01 00:00:00.000000', 1, array() );
-			dat01_check( 2 === count( $register->entries() ), 'y la siguiente anotación no la corrompe' );
-			file_put_contents( $path, '' );
+			$add = static fn( ErasureRegister $book ): string => $book->append( 'venta', '2026-01-01 00:00:00.000000', 1, array() );
+			$other = $fresh_person();
+			$mine( $other );
+			$kept = static fn(): int => $count( "SELECT COUNT(*) FROM `{$p}identities` WHERE customer_id={$other['customer']}" );
+			foreach ( array( 'línea cortada' => $good . '{"ref":"incompleta', 'archivo vacío' => '' ) as $case => $broken ) {
+				file_put_contents( $path, $broken );
+				dat01_check( ( '' === $broken ? 0 : 1 ) === count( $register->entries() ), $case . ': la recepción lee las líneas completas' );
+				dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_corrupt', $case . ': no se exporta' );
+				dat01_throws( static fn() => $add( $register ), 'privacy_register_corrupt', $case . ': no se anota encima' );
+				dat01_throws( static fn() => $full->erase( $other['email'], 50 ), 'privacy_register_corrupt', $case . ': no se borra' );
+				dat01_check( $broken === file_get_contents( $path ) && 2 === $kept(), $case . ': ni el archivo ni los datos cambian' );
+			}
+			// Escritura propia que falla a la mitad (disco lleno): el archivo vuelve a como estaba y el reintento entra.
+			$new  = new ErasureRegister( $path . '.nuevo' );
+			file_put_contents( $path, $good );
+			$GLOBALS['dat01_short_write'] = true;
+			try {
+				dat01_throws( static fn() => $add( $register ), 'privacy_register_unwritable', 'escritura a medias' );
+				dat01_throws( static fn() => $add( $new ), 'privacy_register_unwritable', 'primera escritura a medias' );
+			} finally {
+				unset( $GLOBALS['dat01_short_write'] );
+			}
+			clearstatcache();
+			dat01_check( $good === file_get_contents( $path ), 'no queda fragmento' );
+			dat01_check( ! file_exists( $path . '.nuevo' ), 'el primer uso fallido no deja un archivo vacío' );
+			$add( $register );
+			$add( $new );
+			dat01_check( 2 === count( $register->entries() ) && 1 === count( $new->entries() ), 'el reintento anota' );
+			unlink( $path . '.nuevo' );
+			unlink( $path );
 			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_missing', 'registro perdido' );
 			file_put_contents( $path, "no es json\n" . $good );
 			dat01_throws( static fn() => $full->export( $who['email'], 0, 50 ), 'privacy_register_corrupt', 'registro dañado' );

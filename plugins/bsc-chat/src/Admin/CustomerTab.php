@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace BSC\Chat\Admin;
 
 use BSC\Chat\Application\Loyalty\PointsValue;
+use BSC\Chat\Infrastructure\Db\ErasureRegister;
 use BSC\Chat\Infrastructure\Db\SkinProfileStore;
 use BSC\Chat\Infrastructure\Db\UnitOfWork;
 use BSC\Chat\Infrastructure\Store\ProductFacts;
@@ -197,6 +198,10 @@ final class CustomerTab {
 			return $this->reply( 403 );
 		}
 		$name = $this->safe_name( $customer );
+		// DAT01: tras restaurar una copia no se lee nada del chat hasta reaplicar las bajas.
+		if ( ErasureRegister::reads_blocked( $this->db ) ) {
+			return $this->reply( 200, $this->panel( $name, '<p role="alert">El chat está cerrado: hay bajas de privacidad sin aplicar. Avisa a quien administra el sitio.</p>' ) );
+		}
 		try {
 			$identities = $this->identities( $customer );
 			if ( array() === $identities ) {

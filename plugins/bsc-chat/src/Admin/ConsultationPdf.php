@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BSC\Chat\Admin;
 
+use BSC\Chat\Infrastructure\Db\ErasureRegister;
 use RuntimeException;
 
 final class ConsultationPdf {
@@ -77,6 +78,19 @@ final class ConsultationPdf {
 			&& null !== self::read( $matches[1], $thread );
 	}
 
+	/**
+	 * Estado HTTP y archivo de una descarga. DAT01: con bajas sin aplicar no se entrega ningún adjunto guardado.
+	 *
+	 * @return array{0:int,1:string|null}
+	 */
+	public static function deliver( #[\SensitiveParameter] string $token ): array {
+		if ( ErasureRegister::reads_blocked() ) {
+			return array( 503, null );
+		}
+		$pdf = self::read( $token );
+		return null === $pdf ? array( 410, null ) : array( 200, $pdf );
+	}
+
 	/** La clave viaja en el fragmento y en el POST, nunca en la URL que recibe el servidor. */
 	public static function download(): never {
 		nocache_headers();
@@ -87,10 +101,10 @@ final class ConsultationPdf {
 			exit;
 		}
 		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
-			$pdf = self::read( is_string( $_POST['token'] ?? null ) ? $_POST['token'] : '' );
+			list( $status, $pdf ) = self::deliver( is_string( $_POST['token'] ?? null ) ? $_POST['token'] : '' );
 			if ( null === $pdf ) {
-				status_header( 410 );
-				exit( 'Este enlace ya no está disponible. Pídele uno nuevo a tu asesora.' );
+				status_header( $status );
+				exit( 503 === $status ? 'El archivo no está disponible por ahora. Inténtalo más tarde.' : 'Este enlace ya no está disponible. Pídele uno nuevo a tu asesora.' );
 			}
 			header( 'Content-Type: application/pdf' );
 			header( 'Content-Disposition: attachment; filename="Rutina-BSC.pdf"' );
